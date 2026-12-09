@@ -283,6 +283,8 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<
   const plan = useMemo(() => equationPlan(puzzle, a0, mode, t), [puzzle, a0, mode, t]);
   const beats = useProof(plan.steps, onSolutionShown, ProofMotion.lead, plan.tiles, true);
   const { landed, settled } = beats;
+  // The youngest players see a box and a ? tile instead of x.
+  const box = puzzle.difficulty === 'easy' ? '□' : 'x', tile = puzzle.difficulty === 'easy' ? '?' : 'x';
   // Picture help keeps the trays where they are while units leave: the tallest load of any state sets the height.
   const help = useContext(HelpProofContext);
   const loadHeight = help ? Math.max(...plan.states.map(st => Math.max((st.a ? 56 : 0) + Math.ceil(st.b / 3) * 48, Math.ceil(st.c / 3) * 48))) + 12 : undefined;
@@ -295,13 +297,13 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<
   const move = moveIndex >= 0 ? plan.moves[moveIndex] : null;
   if (!plan.tiles) {
     return <RevealSurface beats={beats} style={styles.frame}>
-      <Text nativeID="play-proof-equation" testID="play-proof-equation" style={styles.eqLine}>{equationLabel(shown)}</Text>
+      <Text nativeID="play-proof-equation" testID="play-proof-equation" style={styles.eqLine}>{equationLabel(shown, box)}</Text>
     </RevealSurface>;
   }
   // A miss redraws the entry scale itself (same size, same place) and plays the child's moves on its own tiles.
   if (mode === 'attempt' && !plan.ok) {
-    return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={equationLabel(plan.states[0])}>
-      <EquationBoardModel equation={shown} imbalance lean={settled}
+    return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={equationLabel(plan.states[0], box)}>
+      <EquationBoardModel equation={shown} imbalance lean={settled} unknown={tile}
         driven={move ? { from: plan.states[moveIndex], to: plan.states[moveIndex + 1], landed: move.operation === 'add' && move.amount > 0 ? 1 : 0, progress }
           : { from: shown, to: shown, landed: 2, progress }} />
     </ProofFrame>;
@@ -309,9 +311,9 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<
   const leaving = move?.operation === 'add' && move.amount < 0 ? -move.amount : 0;
   const arriving = move?.operation === 'add' && move.amount > 0 ? move.amount : 0;
   const sharing = move?.operation === 'divide' ? move.amount : 0;
-  const xLabel = settled && plan.ok && shown.a === 1 && shown.b === 0 ? String(shown.c) : 'x';
+  const xLabel = settled && plan.ok && shown.a === 1 && shown.b === 0 ? String(shown.c) : tile;
   const side = (units: number) => <UnitRow count={units} leaving={leaving ? { n: leaving, progress } : null} arriving={arriving ? { n: arriving, progress } : null} />;
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={equationLabel(plan.states[0])}>
+  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={equationLabel(plan.states[0], box)}>
     <BalanceScale wide proofFocus={move ? 1 : .5} loadHeight={loadHeight}
       left={<View style={styles.eqPan}>
         <ProofLanding landed={landed > 0 && plan.stepMove[at] >= 0}><View style={styles.wrapRow}>{Array.from({ length: shown.a }, (_, i) => <XTile key={i} label={xLabel} fading={sharing && i > 0 ? progress : null} />)}</View></ProofLanding>
@@ -585,12 +587,17 @@ function PatternProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<P
   const all = [...seq, plan.chosen];
   const labels = [...seq.slice(1), plan.next].map((v, i) => stepLabel(all[i], v, plan.rule));
   const hop = Math.min(labels.length - 1, Math.max(0, beats.landed));
+  // A repeating row has no hops: one band covers each run of the group, and the last run reaches the new tile.
+  const group = plan.group;
+  const block = group ? Math.min(Math.floor(seq.length / group), Math.max(0, beats.landed)) * group : 0;
+  const band = group ? { from: Math.min(block, seq.length - 1), to: Math.min(block + group - 1, seq.length), label: null }
+    : { from: hop, to: hop + 1, label: labels[hop] };
   const tileStyle = { width: PATTERN_TILE, minWidth: PATTERN_TILE, height: PATTERN_TILE, minHeight: PATTERN_TILE };
   // A hop band lives in a lane above the row; an equal lane below keeps the row centred. A miss shows no band: one amber tile, and the equation says the rest.
   return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={seq.join(', ')}>
     <View style={[styles.patternBox, { width: xs.at(-1)! + PATTERN_TILE / 2 }]}>
       <View style={{ height: HOP_LANE }}>
-        {!beats.settled && <HopBand key={`${hop}-${beats.runId}`} runKey={`${hop}-${beats.runId}`} x0={xs[hop]} x1={xs[hop + 1]} label={labels[hop]} />}
+        {!beats.settled && <HopBand key={`${band.from}-${beats.runId}`} runKey={`${band.from}-${beats.runId}`} x0={xs[band.from]} x1={Math.max(xs[band.to], xs[band.from] + PATTERN_TILE / 2)} label={band.label} />}
       </View>
       <View style={[styles.inline, { gap: PATTERN_GAP }]}>
         {all.map((v, i) => <Num key={i} value={v} flat={i < all.length - 1} tone={i === all.length - 1 ? (beats.settled ? plan.ok ? 'given' : 'plain' : 'active') : 'given'} fit={PATTERN_TILE} style={tileStyle} />)}

@@ -3,7 +3,7 @@ const tr=(en,lv,ru)=>({en,lv,ru});
 export const BRIDGE_TEXT={
  ratio_table:tr('Complete the missing amount in the ratio table.','Aizpildi trūkstošo daudzumu attiecību tabulā.','Заполни пропущенное количество в таблице отношений.'),
  signed_place:tr('Place the number on the number line.','Atzīmē skaitli uz skaitļu taisnes.','Отметь число на числовой прямой.'),
- signed_move:tr('Start at the first number. Find where the move ends.','Sāc pie pirmā skaitļa. Atrodi pārvietojuma beigas.','Начни с первого числа. Найди, где закончится перемещение.'),
+ signed_move:tr('Start at the first number. Find where the move ends.','Sāc no pirmā skaitļa. Atrodi pārvietojuma beigas.','Начни с первого числа. Найди, где закончится перемещение.'),
  equation_board:tr('Leave one x alone by doing the same operation to both sides.','Atstāj vienu x atsevišķi, abās pusēs veicot vienādu darbību.','Оставь один x отдельно, выполняя одинаковые действия с обеими частями.'),
  coordinate_plot:tr('Place the point at the given coordinates.','Atzīmē punktu dotajās koordinātās.','Отметь точку с заданными координатами.'),
  coordinate_translate:tr('Move point A by the shown changes in x and y.','Pārvieto punktu A par norādītajām x un y izmaiņām.','Перемести точку A на указанные изменения x и y.'),
@@ -19,11 +19,18 @@ const titles={
  medium:[tr('Equivalent ratios','Vienādas attiecības','Равные отношения'),tr('Numbers below zero','Skaitļi zem nulles','Числа меньше нуля'),tr('One-step equations','Vienas darbības vienādojumi','Уравнения в одно действие'),tr('Move points on a map','Pārvieto punktus kartē','Перемещай точки на карте')],
  hard:[tr('Unit rates and ratio scaling','Vienības likmes un attiecību mērogošana','Единичные нормы и масштабирование отношений'),tr('Calculate across zero','Aprēķini pāri nullei','Вычисления через ноль'),tr('Two-step equations','Divu darbību vienādojumi','Уравнения в два действия'),tr('Four-quadrant maps','Četru kvadrantu kartes','Карты с четырьмя квадрантами')],
 };
-export const BRIDGE_PLANS=[
+const pilotPlans=[
  ['easy','multiplication',8,'ratio_table'],['easy','numbers',8,'signed_line'],['easy','addition',8,'equation_board'],['easy','numbers',9,'coordinate_map'],
  ['medium','multiplication',8,'ratio_table'],['medium','subtraction',8,'signed_line'],['medium','addition',8,'equation_board'],['medium','operations',9,'coordinate_map'],
  ['hard','measurement',8,'ratio_table'],['hard','operations',8,'signed_line'],['hard','operations',9,'equation_board'],['hard','measurement',9,'coordinate_map'],
-].map(([difficulty,topic,n,type],i)=>({id:`${difficulty}-${topic}-explore-${n}`,difficulty,type,title:titles[difficulty][i%4]}));
+].map(([difficulty,topic,n,type],i)=>({id:`${difficulty}-${topic}-explore-${n}`,difficulty,type,title:titles[difficulty][i%4]}))
+ // The medium operations path teaches stories here now; coordinates stay with the spatial topics.
+ .filter(plan=>plan.id!=='medium-operations-explore-9');
+export const spatialCoordinates = { id: 'medium-spatial-lesson-8', type: 'coordinate_map', difficulty: 'medium',
+ title: tr('Points on a grid', 'Punkti režģī', 'Точки на сетке') };
+// The easy numbers path (ages 5–7) teaches the number line and bigger numbers in these two places instead.
+const retaught = new Set(['easy-numbers-explore-8', 'easy-numbers-explore-9']);
+export const BRIDGE_PLANS = [...pilotPlans.filter(plan => !retaught.has(plan.id)), spatialCoordinates];
 export const BRIDGE_TYPES=['ratio_table','signed_line','equation_board','coordinate_map'];
 function payload(type,tier,i){
  const guided=i<3;
@@ -58,7 +65,7 @@ export function bridgeSolution(type,p){
  return p.mode==='plot'?p.end:{x:p.start.x+p.end.x,y:p.start.y+p.end.y};
 }
 export function applyBridgePilot({puzzles,lessons,pathExtras}){
- for(const plan of BRIDGE_PLANS){
+ for(const plan of pilotPlans){
   const lesson=lessons.find(l=>l.id===plan.id); lesson.title=plan.title;lesson.description=BRIDGE_TEXT.description;
   const ids=[...['practice','boss','challenge'].flatMap(kind=>lesson.levels.filter(l=>l.kind===kind).flatMap(l=>l.puzzleIds)),...pathExtras[lesson.id]];
   for(const locale of ['en','lv'])ids.forEach((id,i)=>{

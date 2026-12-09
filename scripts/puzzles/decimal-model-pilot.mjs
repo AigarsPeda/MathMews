@@ -3,13 +3,13 @@ const place = (hundredths, digits = 2, mode = 'build', exchangeUnit = 'hundredth
 // Tasks follow the visible ten-step path: practice, applications, challenge, reviews.
 export const DECIMAL_PILOT_LESSONS = [
   { id: 'medium-fractions-explore-7', title: { en: 'Tenths as decimals', lv: 'Desmitdaļas decimāldaļās' }, tasks: [
-    grid(30,10,1), place(60,1), grid(40,10,1), place(20,1), grid(70,10,1), place(90,1), grid(50,10,1), place(80,1), grid(10,10,1), place(100,1),
+    place(30,1), grid(40,10,1), grid(60,10,1), place(70,1), grid(90,10,1), grid(50,10,1), place(20,1), place(80,1), grid(10,10,1), place(100,1),
   ] },
   { id: 'medium-fractions-explore-8', title: { en: 'Hundredths and zero placeholders', lv: 'Simtdaļas un nulles pierakstā' }, tasks: [
-    grid(40), place(35), grid(7), place(60), grid(24), place(9), grid(80,100,1), place(52), grid(5), place(90),
+    place(5), grid(9), grid(15), place(24), grid(35), place(40,1), grid(52), place(60), grid(80,100,1), place(90),
   ] },
   { id: 'medium-fractions-explore-9', title: { en: 'Build and exchange decimals', lv: 'Veido un samaini decimāldaļas' }, tasks: [
-    place(125), place(46,2,'bundle'), place(73,2,'split'), grid(58), place(104), grid(62), place(109), place(163), place(87,2,'bundle'), place(206),
+    grid(85), place(104), place(146,2,'bundle'), place(153,2,'split'), grid(90), place(164), place(172,2,'split'), place(163), place(187,2,'bundle'), place(206),
   ] },
 ];
 const number = (n, digits, lv) => `${Math.floor(n/100)}${lv?',':'.'}${String(n%100).padStart(2,'0').slice(0,digits)}`;
@@ -30,7 +30,7 @@ export function applyDecimalModelPilot({ puzzles, lessons, pathExtras }) {
         : mode==='build' ? (lv?'Pirms komata ir vieni, aiz tā ir desmitdaļas un tad simtdaļas. Nulle saglabā cipara vietu.':'Ones come before the decimal point, then tenths and hundredths. A zero holds an empty place.')
         : (lv?'Desmit simtdaļas ir viena desmitdaļa. Samainot daudzums nemainās.':'Ten hundredths equal one tenth. Exchanging keeps the total unchanged.');
       const explanation=type==='decimal_grid' ? `${n*scale/100}/${scale} = ${label}.` : mode==='build'
-        ? `${Math.floor(n/100)} × 1 + ${Math.floor(n%100/10)} × ${number(10,1,lv)}${digits===2?` + ${n%10} × ${number(1,2,lv)}`:''} = ${label}.`
+        ? `${lv?'Reizini katru ciparu ar tā vietas vērtību':'Multiply each digit by its place value'}: ${Math.floor(n/100)} × 1 + ${Math.floor(n%100/10)} × ${number(10,1,lv)}${digits===2?` + ${n%10} × ${number(1,2,lv)}`:''} = ${label}.`
         : `${number(10,2,lv)} = ${number(10,1,lv)}. ${lv?'Kopā joprojām':'The total is still'} ${label}.`;
       for(const key of Object.keys(p)) delete p[key];
       Object.assign(p,{id,difficulty,ageRange,learning:{...learning,representation:type==='decimal_grid'?'fraction-model':'objects',reasoningSteps:mode==='bundle'||mode==='split'?2:1},topic:'fractions',type,question,hint,explanation,payload:{...payload,guided:i<3},helpTemplate:type==='decimal_grid'?`decimal_grid_${scale}`:`decimal_place_${digits===1?'tenths':mode}`});

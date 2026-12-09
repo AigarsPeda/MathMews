@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Canvas, Group, Path } from '@shopify/react-native-skia';
 import { glyphs } from '../glyphs/library';
-import { Pressable, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { Ink, ProofMotion, Quantity, Radius, Shape } from '@/constants/puzzle-theme';
@@ -11,7 +11,6 @@ import { DiagramIcon } from '../kit/DiagramIcon';
 import { EntryBuild, IdleHint, MovablePiece } from '../kit/PracticeAffordances';
 import { RevealSurface } from '../kit/RevealSurface';
 import { HelpProofContext } from '../kit/HelpProofContext';
-import { landTick } from '../kit/proofHaptics';
 import { useRevealBeats } from '../kit/useRevealBeats';
 import { CountingCounter } from './CountingCounter';
 import { QuantityEquation } from './QuantityEquation';
@@ -24,9 +23,9 @@ import { canSnapshotModel, useModelPaint } from './useModelPaint';
 import { useProofAnnouncement } from './useProofAnnouncement';
 
 type Point = {x: number; y: number};
-function TransferPiece({ from, to, turn, size, model, progress, entry, index, selected, landed }: {
+function TransferPiece({ from, to, turn, size, model, progress, entry, index, landed }: {
   from: Point; to: Point; turn: number; size: number; model: CountingTask; progress: SharedValue<number>;
-  landed: boolean; entry: boolean; index: number; selected: boolean;
+  landed: boolean; entry: boolean; index: number;
 }) {
   const moving = turn >= 0;
   const motion = useAnimatedStyle(() => {
@@ -36,7 +35,7 @@ function TransferPiece({ from, to, turn, size, model, progress, entry, index, se
   const secondary = moving && model.kind === 'join';
   const face = model.object ? <DiagramIcon name={model.object} size={size} tone={secondary ? 'secondary' : 'primary'} /> :
     <CountingCounter diameter={size * .73} hue={secondary ? 'violet' : 'teal'} />;
-  return <Animated.View style={[styles.piece, {left: from.x, top: from.y, width: size, height: size}, selected && styles.picked, motion]}>
+  return <Animated.View style={[styles.piece, {left: from.x, top: from.y, width: size, height: size}, motion]}>
     <ProofLanding landed={landed}>{entry ? <EntryBuild index={index}>{face}</EntryBuild> : face}</ProofLanding>
   </Animated.View>;
 }
@@ -52,7 +51,6 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
   const help = useContext(HelpProofContext);
   const [measured, setWidth] = useState(0);
   const [manual, setManual] = useState(() => Math.min(model.right, practice.snapshot.transfers));
-  const [picked, pick] = useState<boolean | null>(null);
   const [touched, touch] = useState(false);
   const editing = interactive && !running;
   const first = useFirstQuantityEncounter('transfer', editing && measured > 0);
@@ -125,33 +123,28 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
   const center = (p: Point) => ({x: p.x + size / 2, y: p.y + size / 2});
   function transfer(forward: boolean) {
     const next = Math.max(0, Math.min(model.right, manual + (forward ? 1 : -1)));
-    practice.saveTransfers(next); setManual(next); pick(null);
+    practice.saveTransfers(next); setManual(next);
     hand.set(beats.reduced ? next : withTiming(next, {duration: ProofMotion.travel}));
   }
   function tray(main: boolean) {
     const donor = main !== join;
-    const legal = picked !== null && picked !== donor;
-    const canPick = donor ? manual < model.right : manual > 0;
+    const canMove = donor ? manual < model.right : manual > 0;
     const label = main ? t('countingScene.inTray', {count: model.left + (join ? moved : -moved)}) :
       t(join ? 'countingScene.toAddLabel' : 'countingScene.cardLabel', {count: join ? model.right - moved : moved});
     const bounds = {left: main ? 0 : mainWidth + gap, top: main ? mainTop : cardTop, width: main ? mainWidth : cardWidth, height: main ? mainHeight : maxCard};
     const testID = main ? 'counting-main-tray' : 'counting-bank-tray';
     const trayTint = !main && !join ? Quantity.amber : main ? Quantity.teal : Quantity.violet;
-    const starCard = !join && !main && model.object === 'star';
-    const fill = interactive && legal && !starCard ? trayTint.light : trayTint.soft;
     if (!editing) return <View key={testID} testID={testID} accessible accessibilityRole="image" accessibilityLabel={label}
       style={[styles.tray, bounds, {backgroundColor: trayTint.soft}]} />;
-    const activate = () => { touch(true); if (legal && picked !== null) transfer(picked); else if (canPick) pick(picked === donor ? null : donor); };
+    const activate = () => { if (canMove) { touch(true); transfer(donor); } };
     const hint = donor ? t(join ? 'countingScene.move.piece' : 'countingScene.card') : t('challenges.undoStep');
-    const actions = [{name: 'activate'}, ...(canPick ? [{name: 'move', label: hint}] : [])];
-    const onAction = (e: AccessibilityActionEvent) => { touch(true); if (e.nativeEvent.actionName === 'move' && canPick) transfer(donor); else activate(); };
-    const control = { testID, accessibilityLabel: label, accessibilityHint: hint, accessibilityActions: actions,
-      onAccessibilityAction: onAction, style: [styles.tray, bounds, {backgroundColor: fill}] };
-    if (canPick && !legal) return <MovablePiece key={testID} {...control} selected={picked === donor} onPress={activate}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, {bottom: Shape.lip, borderRadius: Radius.tray, backgroundColor: fill}]} />
+    const actions = [{name: 'activate'}, ...(canMove ? [{name: 'move', label: hint}] : [])];
+    if (canMove) return <MovablePiece key={testID} testID={testID} accessibilityLabel={label} accessibilityHint={hint}
+      accessibilityActions={actions} onAccessibilityAction={activate} onPress={activate} style={[styles.tray, bounds]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, {bottom: Shape.lip, borderRadius: Radius.tray, backgroundColor: trayTint.soft}]} />
     </MovablePiece>;
-    return <Pressable key={testID} {...control} disabled={!legal} accessibilityRole="button"
-      onPress={() => {landTick(); activate();}} />;
+    return <Pressable key={testID} testID={testID} disabled accessibilityRole="button" accessibilityState={{ disabled: true }}
+      accessibilityLabel={label} style={[styles.tray, bounds, {backgroundColor: trayTint.soft}]} />;
   }
   const board = <View testID="practice-board" onLayout={e => setWidth(e.nativeEvent.layout.width)}>
     <QuantityStage model={model.kind} locked={!interactive}><View ref={drawing} collapsable={false} nativeID={running ? 'play-proof-model' : 'play-entry-model'} testID={running ? 'play-proof-model' : 'play-entry-model'}
@@ -174,12 +167,12 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
           const movable = turn >= 0 && turn < model.right;
           const from = movable ? source(turn) : slot(true, id);
           return <TransferPiece key={id} from={from} to={movable ? destination(turn) : from} turn={movable ? turn : -1}
-            {...{size, model, progress}} entry={!running} index={id} landed={movable && moved > turn} selected={editing && movable && (picked === true && turn === manual || picked === false && turn === manual - 1)} />;
+            {...{size, model, progress}} entry={!running} index={id} landed={movable && moved > turn} />;
         })}
       </Animated.View>
       {editing && first && model.right > 0 && <IdleHint movable={interactive && !running} firstEncounter={first} interacted={touched || moved > 0} from={center(source(0))} to={center(destination(0))} />}
     </View>
-    {showCue && (viewport?.availableModelHeight ?? Infinity) > height + 64 && <Caption>{t('friendlyQ.shareHint')}</Caption>}
+    {showCue && (viewport?.availableModelHeight ?? Infinity) > height + 64 && <Caption>{t('friendlyQ.transferHint')}</Caption>}
     </QuantityStage>
     {running && <QuantityEquation large={!!help} text={equation} settled={beats.settled} />}
   </View>;
@@ -187,7 +180,6 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
 }
 const styles = StyleSheet.create({
   tray: {position: 'absolute', borderRadius: Radius.tray}, piece: {position: 'absolute', alignItems: 'center', justifyContent: 'center'},
-  picked: {backgroundColor: Quantity.berry.light, borderRadius: 12},
   plus: {position: 'absolute', height: 24, alignItems: 'center', justifyContent: 'center'},
   across: {width: 24, height: 5, backgroundColor: Ink.text, borderRadius: 2}, down: {position: 'absolute', width: 5, height: 24, backgroundColor: Ink.text, borderRadius: 2},
 });

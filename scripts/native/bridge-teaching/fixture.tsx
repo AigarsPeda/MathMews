@@ -6,7 +6,7 @@ import { GameContext, useGame } from '@/contexts/GameProvider';
 import { LocaleContext } from '@/contexts/LocaleProvider';
 import i18n from '@/i18n';
 import type { AppLocale } from '@/types/locale';
-import type { Puzzle, PuzzleDifficulty } from '@/types/puzzle';
+import type { PuzzleDifficulty } from '@/types/puzzle';
 import { applyPuzzleAnswer } from '@/utils/game-operations';
 import { createDefaultGameSave } from '@/utils/game-storage';
 import { Redirect, useLocalSearchParams } from 'expo-router';
@@ -16,19 +16,18 @@ import { Modal, Pressable, ScrollView, Text, TurboModuleRegistry, useWindowDimen
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const PREVIOUS_FAST_REFRESH = true;
-const cases: Record<string, { difficulty: PuzzleDifficulty; match: (puzzle: Puzzle) => boolean }> = {
-  'ratio-easy': { difficulty: 'easy', match: p => p.type === 'ratio_table' && p.payload.a === 1 && p.payload.b === 2 && p.payload.targetA === 2 },
-  'ratio-medium': { difficulty: 'medium', match: p => p.type === 'ratio_table' && p.payload.a === 2 && p.payload.b === 3 && p.payload.targetA === 4 },
-  'ratio-hard': { difficulty: 'hard', match: p => p.type === 'ratio_table' && p.payload.a === 3 && p.payload.b === 12 && p.payload.targetA === 1 },
-  'ratio-dense': { difficulty: 'medium', match: p => p.type === 'ratio_table' && p.payload.targetA === 20 },
-  'equation-easy': { difficulty: 'easy', match: p => p.type === 'equation_board' && p.payload.a === 1 && p.payload.b === 1 && p.payload.c === 4 },
-  'equation-medium': { difficulty: 'medium', match: p => p.type === 'equation_board' && p.payload.a === 2 && p.payload.b === 0 && p.payload.c === 12 },
-  'equation-hard': { difficulty: 'hard', match: p => p.type === 'equation_board' && p.payload.a === 2 && p.payload.b === 3 && p.payload.c === 9 },
-  'equation-dense': { difficulty: 'hard', match: p => p.type === 'equation_board' && p.payload.a === 4 && p.payload.b === 3 && p.payload.c === 39 },
-  'equation-multiple-divide': { difficulty: 'medium', match: p => p.type === 'equation_board' && p.payload.a === 4 && p.payload.b === 0 && p.payload.c === 28 },
-  'equation-divide-first': { difficulty: 'hard', match: p => p.type === 'equation_board' && p.payload.a === 3 && p.payload.b === -3 && p.payload.c === 12 },
-  'equation-zero': { difficulty: 'easy', match: p => p.type === 'equation_board' && p.payload.a === 1 && p.payload.b === p.payload.c },
-  'equation-negative': { difficulty: 'medium', match: p => p.type === 'equation_board' && p.payload.a === 1 && p.payload.b === -2 && p.payload.c === -1 },
+const cases: Record<string, [PuzzleDifficulty, string]> = {
+  'ratio-easy': ['easy', 'v2-easy-multiplication-explore-8-1'],
+  'ratio-medium': ['medium', 'v2-medium-multiplication-explore-8-1'],
+  'ratio-hard': ['hard', 'v2-hard-measurement-explore-8-2'],
+  'ratio-dense': ['medium', 'v2-medium-medium-multiplication-explore-8-path-review-2'],
+  'equation-easy': ['easy', 'v2-easy-addition-explore-8-1'],
+  'equation-medium': ['medium', 'v2-medium-addition-explore-8-4'],
+  'equation-hard': ['hard', 'v2-hard-operations-explore-9-1'],
+  'equation-dense': ['hard', 'v2-hard-operations-lesson-9-boss-3'],
+  'equation-multiple-divide': ['hard', 'v2-hard-operations-explore-9-4'],
+  'equation-divide-first': ['hard', 'v2-hard-hard-operations-explore-9-path-review-1'],
+  'equation-negative': ['hard', 'v2-hard-operations-explore-9-3'],
 };
 
 export default function BridgeTeachingFixture() {
@@ -52,7 +51,7 @@ export default function BridgeTeachingFixture() {
     </View>
     <Pressable testID="bridge-qa-menu" accessibilityRole="button" accessibilityLabel="Review case"
       onPress={() => { setMenuLocale(selection.locale); setMenuNarrow(selection.narrow); setMenuOpen(true); }}
-      style={{ position: 'absolute', right: 12, top: insets.top + 44, minHeight: 22, paddingHorizontal: 6, justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D7DDE8', borderRadius: 5 }}>
+      style={{ position: 'absolute', left: 80, top: insets.top, minHeight: 22, paddingHorizontal: 6, justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D7DDE8', borderRadius: 5 }}>
       <Text allowFontScaling={false} style={{ fontSize: 10, color: '#24314B' }}>Review case</Text>
     </Pressable>
     <Modal visible={menuOpen} transparent animationType="none" onRequestClose={() => setMenuOpen(false)}>
@@ -88,10 +87,10 @@ export default function BridgeTeachingFixture() {
 function ReviewSession({ caseName, locale }: { caseName: string; locale: AppLocale }) {
   const realGame = useGame();
   const { fontScale } = useWindowDimensions();
-  const item = cases[caseName];
-  const puzzle = getPuzzlesByDifficulty(locale, item.difficulty).find(item.match)!;
-  const base = PUZZLE_PATHS.find(lesson => lesson.levels.some(level => level.puzzleIds.includes(puzzle.id)))!;
-  const sourceLevel = base.levels.find(level => level.puzzleIds.includes(puzzle.id))!;
+  const [difficulty, id] = cases[caseName];
+  const puzzle = getPuzzlesByDifficulty(locale, difficulty).find(candidate => candidate.id === id)!;
+  const base = PUZZLE_PATHS.find(lesson => lesson.levels.some(level => level.puzzleIds.includes(puzzle.id)) || puzzle.id.includes(lesson.id + '-path-review-'))!;
+  const sourceLevel = base.levels.find(level => level.puzzleIds.includes(puzzle.id)) ?? base.levels[0];
   const level = { ...sourceLevel, kind: 'practice' as const, timeLimitSeconds: undefined, puzzleIds: [puzzle.id] };
   // Keep a next step in the isolated session so dismissing a result stays on this fixture route.
   const lesson = { ...base, levels: [level, ...base.levels.filter(candidate => candidate.id !== level.id)] };

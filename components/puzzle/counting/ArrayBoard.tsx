@@ -1,4 +1,4 @@
-import { Canvas, Oval, Group, RoundedRect, useCanvasRef } from '@shopify/react-native-skia';
+import { Canvas, Oval, Group, Rect, RoundedRect, useCanvasRef } from '@shopify/react-native-skia';
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, useWindowDimensions } from 'react-native';
@@ -17,8 +17,8 @@ import { modelInk, useModelPaint } from './useModelPaint';
 /** Picture help keeps this much clear of the row band's edge on each side. */
 const HELP_SIDE = 8;
 
-export function ArrayBoard({ model, measuredWidth, landed, running, beats, interactive = false }: {
-  model: Extract<QuantityTaskModel, { kind: 'array' }>; measuredWidth: number; landed: number; running: boolean; beats?: RevealBeats; interactive?: boolean;
+export function ArrayBoard({ model, measuredWidth, landed, running, beats, tiled = false, interactive = false }: {
+  model: Extract<QuantityTaskModel, { kind: 'array' }>; measuredWidth: number; landed: number; running: boolean; tiled?: boolean; beats?: RevealBeats; interactive?: boolean;
 }) {
   const { t } = useTranslation();
   const { fontScale, width: screenWidth } = useWindowDimensions();
@@ -27,17 +27,18 @@ export function ArrayBoard({ model, measuredWidth, landed, running, beats, inter
   const viewport = useProofViewport();
   const budget = viewport ? Math.max(1, viewport.availableModelHeight - 8) : undefined;
   const help = useContext(HelpProofContext);
-  const gap = help ? 4 : Shape.space.loose;
+  const gap = tiled ? 0 : help ? 4 : Shape.space.loose;
   // Picture help fills the sheet width with big pieces; Play keeps its compact pieces.
-  const size = help ? Math.max(36, Math.min(96, Math.floor((width - 2 * HELP_SIDE - (columns - 1) * gap) / columns), Math.floor(help.height / rows) - gap)) : fontScale >= 2 ? 34 : 38;
-  const across = Math.max(1, Math.min(columns, Math.floor((width - (help ? 2 * HELP_SIDE : 12) + gap) / (size + gap))));
+  const tileSize = Math.max(1, Math.floor(Math.min(44, width / columns, (budget ?? (help ? help.height : 260)) / rows)));
+  const size = tiled ? tileSize : help ? Math.max(36, Math.min(96, Math.floor((width - 2 * HELP_SIDE - (columns - 1) * gap) / columns), Math.floor(help.height / rows) - gap)) : fontScale >= 2 ? 34 : 38;
+  const across = tiled ? columns : Math.max(1, Math.min(columns, Math.floor((width - (help ? 2 * HELP_SIDE : 12) + gap) / (size + gap))));
   const lines = Math.ceil(columns / across);
   // The mouse's drawing spans 59 of its 64 units: picture help draws it a little larger so it fills the cell.
-  const zoom = help && object ? 1.08 : 1;
+  const zoom = !tiled && help && object ? 1.08 : 1;
   const step = size + gap;
   // Picture help gives each row room to breathe, up to what the model area allows.
-  const rowHeight = help ? Math.max(lines * step, Math.min(Math.round(lines * step * 1.3), Math.floor(help.height / rows))) : Math.max(44, lines * step);
-  const rowWidth = Math.min(width, across * step - (help ? gap : 0) + (help ? 2 * HELP_SIDE : 12));
+  const rowHeight = tiled ? size : help ? Math.max(lines * step, Math.min(Math.round(lines * step * 1.3), Math.floor(help.height / rows))) : Math.max(44, lines * step);
+  const rowWidth = tiled ? columns * size : Math.min(width, across * step - (help ? gap : 0) + (help ? 2 * HELP_SIDE : 12));
   const insetX = (rowWidth - across * step + gap) / 2, insetY = (rowHeight - lines * step) / 2;
   const canvasHeight = rowHeight * rows, canvasWidth = rowWidth;
   const canvas = useCanvasRef();
@@ -71,14 +72,20 @@ export function ArrayBoard({ model, measuredWidth, landed, running, beats, inter
       <QuantityEntryBuild editing={interactive && !running} ready={measuredWidth > 0}>
         <Canvas ref={canvas} accessible={false} style={{width: canvasWidth, height: canvasHeight}}>
           {rowList.map(({ i, x, y }) => <Group key={i} transform={[{ translateX: x }, { translateY: y }]}>
-            <RoundedRect x={0} y={0} width={rowWidth} height={rowHeight - (help ? Shape.space.loose : gap)} r={Radius.piece}
-              color={running && i < landed ? help ? Quantity.teal.soft : Quantity.teal.light : (interactive && (pressedRow === i || hintVisible && !touched && i === 0)) || marked.has(i) ? Quantity.violet.light : Ink.tray} />
-            {cells.map((cell, col) => <Group key={col} transform={[{ translateX: cell.x + size * (1 - zoom) / 2 }, { translateY: cell.y + size * (1 - zoom) / 2 }, { scale: size * zoom / 64 }]}>
-              {object ? <DiagramGlyph name={object} displaySize={size * zoom} /> : <>
-                <Oval x={6} y={6} width={52} height={52} color={Quantity.teal.edge} />
-                <Oval x={6} y={6} width={52} height={52 - Shape.lip * 64 / size} color={Quantity.teal.fill} />
-              </>}
-            </Group>)}
+            {tiled ? <>
+              <Rect x={0} y={0} width={rowWidth} height={size} color={Quantity.teal.grid} />
+              {cells.map((cell, col) => <Rect key={col} x={cell.x + .75} y={.75} width={size - 1.5} height={size - 1.5}
+                color={running && i < landed ? Quantity.teal.fill : marked.has(i) || pressedRow === i || hintVisible && !touched && i === 0 ? Quantity.violet.light : Quantity.teal.light} />)}
+            </> : <>
+              <RoundedRect x={0} y={0} width={rowWidth} height={rowHeight - (help ? Shape.space.loose : gap)} r={Radius.piece}
+                color={running && i < landed ? help ? Quantity.teal.soft : Quantity.teal.light : (interactive && (pressedRow === i || hintVisible && !touched && i === 0)) || marked.has(i) ? Quantity.violet.light : Ink.tray} />
+              {cells.map((cell, col) => <Group key={col} transform={[{ translateX: cell.x + size * (1 - zoom) / 2 }, { translateY: cell.y + size * (1 - zoom) / 2 }, { scale: size * zoom / 64 }]}>
+                {object ? <DiagramGlyph name={object} displaySize={size * zoom} /> : <>
+                  <Oval x={6} y={6} width={52} height={52} color={Quantity.teal.edge} />
+                  <Oval x={6} y={6} width={52} height={52 - Shape.lip * 64 / size} color={Quantity.teal.fill} />
+                </>}
+              </Group>)}
+            </>}
           </Group>)}
         </Canvas>
       </QuantityEntryBuild>

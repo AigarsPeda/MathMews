@@ -1,3 +1,4 @@
+import { lvCount } from './count-forms.mjs';
 /** Teaching sequence revisions. Stable IDs keep saved progress and reward registrations. */
 const text = (en, lv) => ({ en, lv });
 const hash = value => [...value].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 0);
@@ -24,8 +25,8 @@ export function arithmetic(stage, slot, boss, locale) {
   if(stage===4) return {...base,type:'balance',correctIndex:0,question:lv?'Kura daļa trūkst?':'Which part is missing?',payload:{leftDisplay:`${a} + ?`,rightValue:total,choices:[b,b+1,b+2].map(String)}};
   if(stage===5) return {...base,type:'pair_sum',question:lv?`Izvēlies divas kartītes, kuru summa ir ${total}.`:`Choose two tiles that make ${total}.`,payload:{numbers:[a,b,1,total-1],target:total,correctIndices:[0,1]},hint:lv?'Izvēlies vienu kartīti un atrodi trūkstošo daļu.':'Choose one tile and find the missing part.'};
   if(stage===7 || stage===6 && slot%2===1) return {...base,type:'fix_mistake',question:lv?'Kurš labojums dod pareizo kopskaitu?':'Which repair gives the correct total?',payload:{wrongWork:[`${a} + ${b} = ${total-1}`],choices:[total,total-1,total+1].map(n=>`${a} + ${b} = ${n}`)},correctIndex:0};
-  if(stage===2 || stage===9 && slot===1) return {...base,type:'number_line',question:lv?`Sāc ar ${a} un lec ${b} soļus uz priekšu.`:`Start at ${a} and jump forward ${b}.`,payload:{start:a,jump:b,min:0,max:total+3,correctValue:total}};
-  return {...base,type:'multiple_choice',question:lv?`Kaķim ir ${a} lentes, un viņš pievieno vēl ${b}. Cik lenšu kopā?`:`The cat has ${a} ribbons and adds ${b} more. How many altogether?`,choices:[total,total-1,total+1].map(String),correctIndex:0,...(total<=20?{taskVisual:{kind:'join',left:a,right:b,object:'ribbon'}}:{})};
+  if(stage===2 || stage===9 && slot===1) return {...base,type:'number_line',question:lv?`Sāc ar ${a} un lec ${b} ${lvCount(b, 'soli', 'soļus')} uz priekšu.`:`Start at ${a} and jump forward ${b}.`,payload:{start:a,jump:b,min:0,max:total+3,correctValue:total}};
+  return {...base,type:'multiple_choice',question:lv?`Kaķim ir ${a} ${lvCount(a, 'lente', 'lentes')}, un viņš pievieno vēl ${b}. Cik lenšu kopā?`:`The cat has ${a} ribbons and adds ${b} more. How many altogether?`,choices:[total,total-1,total+1].map(String),correctIndex:0,...(total<=20?{taskVisual:{kind:'join',left:a,right:b,object:'ribbon'}}:{})};
 }
 function fraction(stage,slot,boss,locale) {
   const lv=locale==='lv', d=stage===0?2:stage===1?4:[3,4,6,8][(slot+(boss?1:0))%4], n=stage<3?1:1+slot%(d-1);

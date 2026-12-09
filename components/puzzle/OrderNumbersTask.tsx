@@ -132,7 +132,8 @@ export function OrderNumbersTask({
                       selected={!answered && selectedSlot === index}
                       onPress={() => tapSlot(index)}
                       style={[
-                        selectedSlot === index ? numberTileFaces.lifted : styles.tileResting, { width: col, minWidth: col, height: col, minHeight: col, borderRadius: Shape.tile(col) },
+                        selectedSlot === index ? numberTileFaces.lifted : styles.tileResting, { width: col, minWidth: col, height: col, minHeight: col, paddingHorizontal: 0, borderRadius: Shape.tile(col) },
+                        !answered && selectedSlot !== null && selectedSlot !== index && styles.destination,
                         isWrongSlot && styles.tileWrong,
                       ]}
                       accessibilityLabel={t("puzzleTypes.orderTile", { value, position: index + 1 })}
@@ -188,6 +189,7 @@ const styles = StyleSheet.create({
   },
   // One tile colour in every state: teal. Amber only flags the one wrong tile after a miss.
   tileResting: { borderWidth: 0, borderBottomWidth: 3, borderBottomColor: Quantity.teal.edge, backgroundColor: Quantity.teal.fill },
+  destination: { backgroundColor: Quantity.berry.soft, borderColor: Quantity.berry.edge, borderWidth: 2 },
   tileWrong: { backgroundColor: Quantity.amber.fill, borderBottomColor: Quantity.amber.edge },
   relations: { position: "absolute", left: 0, top: 0 },
   less: { position: "absolute", width: moderateScale(18), textAlign: "center", fontSize: moderateScale(20), lineHeight: moderateScale(26),

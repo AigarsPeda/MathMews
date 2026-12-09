@@ -32,7 +32,7 @@ export function getBridgeAttemptHint(puzzle: BridgePuzzle, state: BridgeState, a
     if (a <= 0 || ![a, b, c].every(Number.isSafeInteger) || a * (original.c - original.b) !== original.a * (c - b)) {
       return hint('equationCheck', 'equationCheckDetail');
     }
-    if (b > 0) return hint('equationSubtract', 'equationConstantDetail');
+    if (b > 0) return puzzle.difficulty === 'easy' ? hint('equationSubtractBox', 'equationConstantDetailBox') : hint('equationSubtract', 'equationConstantDetail');
     if (b < 0) return hint('equationAdd', 'equationConstantDetail');
     return hint('equationDivide', 'equationDivideDetail');
   }

@@ -7,7 +7,7 @@ import { Ink, PuzzleColors, Quantity, Radius, Shape } from '@/constants/puzzle-t
 import { PressFace } from './PressFace';
 import { moderateScale } from '@/utils/scale';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 
 /** Neutral work surface behind a model. Never pressable. */
 export function ModelTray({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -25,15 +25,13 @@ export function ValueChip({ label, size = 'md', tone, style, textStyle }: {
   </View>;
 }
 
-/**
- * A value nobody has entered yet. Passive unknowns use a soft zone;
- * an `active` well is the slot the learner is filling (berry tint).
- */
-export function UnknownWell({ label = '?', active = false, filled = false, size = 'md', style }: {
+/** The outlined answer space can also announce the learner's typed value. */
+export function UnknownWell({ label = '?', active = false, filled = false, size = 'md', style, labelProps }: {
   label?: string; active?: boolean; filled?: boolean; size?: 'sm' | 'md' | 'lg'; style?: StyleProp<ViewStyle>;
+  labelProps?: Pick<TextProps, 'testID' | 'accessibilityLabel' | 'accessibilityLiveRegion'>;
 }) {
   return <View style={[styles.chip, styles[`chip_${size}`], filled ? styles.wellFilled : styles.well, active && styles.wellActive, style]}>
-    <Text style={[styles.chipText, styles[`chipText_${size}`], !filled && styles.wellText, active && styles.wellActiveText]}>{label}</Text>
+    <Text {...labelProps} style={[styles.chipText, styles[`chipText_${size}`], !filled && styles.wellText, active && styles.wellActiveText]}>{label}</Text>
   </View>;
 }
 
@@ -76,9 +74,10 @@ const styles = StyleSheet.create({
   chipText_sm: { fontSize: moderateScale(16) },
   chipText_md: { fontSize: moderateScale(20) },
   chipText_lg: { fontSize: moderateScale(26) },
-  well: { backgroundColor: Ink.tray },
+  // An unknown is a white box with a dark outline, like the mystery box on the scale: it never melts into the tray behind it.
+  well: { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: Ink.text },
   wellFilled: { backgroundColor: Ink.guide },
-  wellText: { color: Ink.soft },
+  wellText: { color: Ink.text },
   wellActive: { backgroundColor: PuzzleColors.selectedSurface },
   wellActiveText: { color: PuzzleColors.primaryDark },
   tile: { minWidth: moderateScale(52), minHeight: moderateScale(52), alignItems: 'center', justifyContent: 'center', paddingHorizontal: moderateScale(10) },

@@ -10,8 +10,11 @@ export function shapeGeometry(sides: number, rectangle: boolean) {
   const vertices = rectangle
     ? [{ x: 10, y: 35 }, { x: 130, y: 35 }, { x: 130, y: 105 }, { x: 10, y: 105 }]
     : Array.from({ length: sides }, (_, i) => {
-        const angle = i * 2 * Math.PI / sides - Math.PI / 2;
-        return { x: 70 + 58 * Math.cos(angle), y: 70 + 58 * Math.sin(angle) };
+        // Corner first at the top, except the square: it sits flat on a side, so a child reads it as a square.
+        const square = sides === 4;
+        const angle = i * 2 * Math.PI / sides - Math.PI / 2 - (square ? Math.PI / 4 : 0);
+        const radius = square ? 64 : 58;
+        return { x: 70 + radius * Math.cos(angle), y: 70 + radius * Math.sin(angle) };
       });
   // Centre the visible bounds as well as the canvas (especially noticeable for triangles).
   const ys = vertices.map(point => point.y);

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Pressable, Text, TurboModuleRegistry, View, type TurboModule } from 'react-native';
 const PREVIOUS_FAST_REFRESH = true;
-const lessons = ['medium-multiplication-explore-8','medium-subtraction-explore-8','medium-addition-explore-8','medium-operations-explore-9'];
+const lessons = ['medium-multiplication-explore-8','medium-subtraction-explore-8','medium-addition-explore-8','medium-spatial-lesson-8'];
 const locales: AppLocale[] = ['en','lv','ru'];
 export default function BridgeFeedbackFixture() {
   const realGame = useGame();
@@ -20,7 +20,7 @@ export default function BridgeFeedbackFixture() {
   const current = useRef(save);
   const [language] = useState(()=>i18n.cloneInstance({lng:'en'}));
   const locale = locales[Math.floor(slot/4)];
-  const lesson = PUZZLE_PATHS.find(l=>l.id===lessons[slot%4])!, level = lesson.levels[0];
+  const lesson = PUZZLE_PATHS.find(l=>l.id===lessons[slot%4])!, level = lesson.levels[slot % 4 === 3 ? 1 : 0];
   useEffect(()=>{
     if(!__DEV__)return;
     const settings=TurboModuleRegistry.getEnforcing<TurboModule & {setHotLoadingEnabled(enabled:boolean):void}>('DevSettings');

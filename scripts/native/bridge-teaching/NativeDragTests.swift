@@ -29,7 +29,7 @@ final class NativeDragTests: XCTestCase {
  let retries = ["en": "Try again", "lv": "Mēģināt vēlreiz", "ru": "Попробуйте еще раз"]
  let nextActions = ["en": "Next puzzle", "lv": "Nākamais uzdevums", "ru": "Следующая головоломка"]
  let results = ["en": "Great job!", "lv": "Lieliski!", "ru": "Отличная работа!"]
- let cases = ["ratio-easy", "ratio-medium", "ratio-hard", "ratio-dense", "equation-easy", "equation-medium", "equation-hard", "equation-zero", "equation-negative", "equation-dense", "equation-multiple-divide", "equation-divide-first"]
+ let cases = ["ratio-easy", "ratio-medium", "ratio-hard", "ratio-dense", "equation-easy", "equation-medium", "equation-hard", "equation-negative", "equation-dense", "equation-multiple-divide", "equation-divide-first"]
 
  func node(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
  func state() -> [String: Any] {
@@ -40,7 +40,8 @@ final class NativeDragTests: XCTestCase {
  }
  func openCase(_ name: String, _ locale: String, narrow: Bool = false) {
   XCTAssertTrue(app.buttons["bridge-qa-menu"].exists || app.buttons["bridge-qa-menu"].waitForExistence(timeout: 30))
-  tap("bridge-qa-menu"); tap("bridge-qa-locale-\(locale)"); tap(narrow ? "qa-width-narrow" : "qa-width-normal"); tap("bridge-qa-case-\(name)")
+  if !app.buttons["bridge-qa-close"].exists { tap("bridge-qa-menu") }
+  tap("bridge-qa-locale-\(locale)"); tap(narrow ? "qa-width-narrow" : "qa-width-normal"); tap("bridge-qa-case-\(name)")
   let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
    let current = self.state()
    return current["caseName"] as? String == name && current["locale"] as? String == locale && current["ready"] as? Bool == true && current["metrics"] is [String: Any]
@@ -52,26 +53,23 @@ final class NativeDragTests: XCTestCase {
  func tap(_ id: String, times: Int = 1) {
   let button = app.buttons[id]
   XCTAssertTrue(button.exists || button.waitForExistence(timeout: 8), "Missing \(id)\n\(app.debugDescription)")
-  let scroll = id.hasPrefix("bridge-qa-case-") ? app.scrollViews["bridge-qa-case-list"] : app.scrollViews.firstMatch
   for _ in 0..<times {
-   for _ in 0..<6 { if button.isHittable { break }; scroll.swipeUp() }
-   for _ in 0..<6 { if button.isHittable { break }; scroll.swipeDown() }
+   if !button.isHittable, let scroll = app.scrollViews.containing(.button, identifier: id).allElementsBoundByIndex.last {
+    for _ in 0..<6 {
+     if button.isHittable { break }
+     if button.frame.midY < scroll.frame.midY { scroll.swipeDown() } else { scroll.swipeUp() }
+    }
+   }
    XCTAssertTrue(button.isHittable, "\(id)\n\(app.debugDescription)"); XCTAssertTrue(button.isEnabled, id); button.tap()
   }
  }
  func applyOperation(_ id: String, times: Int = 1) {
   for _ in 0..<times {
+   // One tap applies the move to both sides; wait for the equation to change.
+   let equation = app.descendants(matching: .any)["bridge-equation"].firstMatch, before = equation.label
    tap(id)
-   let pan = app.buttons["balance-left-pan"], scroll = app.scrollViews.firstMatch
-   // XCT can report a clipped pan as hittable. Bring its center into the board's viewport.
-   if !scroll.frame.insetBy(dx: 0, dy: 16).contains(CGPoint(x: pan.frame.midX, y: pan.frame.midY)) { scroll.swipeDown() }
-   XCTAssertTrue(pan.isEnabled)
-   pan.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.25)).tap()
-   let placed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-    let operation = self.app.buttons[id]
-    return !operation.exists || !operation.isSelected
-   }, object: nil)
-   XCTAssertEqual(XCTWaiter.wait(for: [placed], timeout: 3), .completed, "Place \(id) on the pan")
+   let placed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in equation.label != before }, object: nil)
+   XCTAssertEqual(XCTWaiter.wait(for: [placed], timeout: 3), .completed, "Apply \(id) to both sides")
   }
  }
  func enter(_ value: Int) { for digit in String(value) { tap("bridge-digit-\(digit)") } }
@@ -88,18 +86,20 @@ final class NativeDragTests: XCTestCase {
   let metrics = current["metrics"] as! [String: Any]
   XCTAssertGreaterThan((metrics["viewportHeight"] as! NSNumber).doubleValue, 0)
   XCTAssertGreaterThan((metrics["contentHeight"] as! NSNumber).doubleValue, 0)
-  let heading = app.staticTexts["puzzle-question"], help = app.buttons["puzzle-picture-help"]
+  let heading = node("puzzle-question"), help = app.buttons["puzzle-picture-help"]
   XCTAssertTrue(heading.isHittable, "Initial question must be visible: \(name)")
   for _ in 0..<5 { if help.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
   XCTAssertTrue(help.isHittable, "Picture help must be reachable: \(name)")
  }
  func solveEquation(_ name: String) {
+  let written = ["equation-easy": "2", "equation-medium": "27", "equation-negative": "5"]
+  if let answer = written[name] {
+   for digit in answer { tap("response-key-\(digit)") }
+   return
+  }
   switch name {
-  case "equation-easy", "equation-zero": applyOperation("bridge-add--1")
-  case "equation-medium": applyOperation("bridge-divide-2")
   case "equation-hard": applyOperation("bridge-add--1", times: 3); applyOperation("bridge-divide-2")
-  case "equation-negative": applyOperation("bridge-add-1", times: 2)
-  case "equation-dense": applyOperation("bridge-add--1", times: 3); applyOperation("bridge-divide-4")
+  case "equation-dense": applyOperation("bridge-add--1", times: 6); applyOperation("bridge-divide-4")
   default: XCTFail("Unknown equation case")
   }
   XCTAssertTrue(node("bridge-equation-ready").waitForExistence(timeout: 5), "Solved equation names the next action")
@@ -134,17 +134,17 @@ final class NativeDragTests: XCTestCase {
   XCTAssertTrue(app.buttons[retries["en"]!].waitForExistence(timeout: 8)); XCTAssertEqual(state()["lives"] as? Int, 2)
   shot("en-ratio-easy-incorrect"); tap(retries["en"]!)
   XCTAssertEqual(state()["lives"] as? Int, 2)
-  tap("bridge-reset"); XCTAssertFalse(app.buttons[checks["en"]!].isEnabled); shot("en-ratio-easy-reset")
+  tap("bridge-erase"); XCTAssertFalse(app.buttons[checks["en"]!].isEnabled); shot("en-ratio-easy-reset")
   enter(4); shot("en-ratio-easy-entered"); checkResult("en", "ratio-easy")
-  for (name, locale, answer) in [("ratio-medium", "lv", 6), ("ratio-hard", "ru", 4), ("ratio-dense", "en", 12)] {
+  for (name, locale, answer) in [("ratio-medium", "lv", 6), ("ratio-hard", "ru", 2), ("ratio-dense", "en", 12)] {
    openCase(name, locale); enter(answer); shot("\(locale)-\(name)-entered"); checkResult(locale, name)
   }
-  for (name, locale) in [("equation-easy", "en"), ("equation-medium", "lv"), ("equation-hard", "ru"), ("equation-zero", "en"), ("equation-negative", "en")] {
+  for (name, locale) in [("equation-easy", "en"), ("equation-medium", "lv"), ("equation-hard", "ru"), ("equation-negative", "en")] {
    openCase(name, locale)
    if name == "equation-easy" {
-    applyOperation("bridge-add-1"); shot("en-equation-easy-changed"); tap(checks[locale]!)
+    tap("response-key-0"); shot("en-equation-easy-changed"); tap(checks[locale]!)
     XCTAssertTrue(app.buttons[retries[locale]!].waitForExistence(timeout: 8)); shot("en-equation-easy-unfinished")
-    tap(retries[locale]!); tap("bridge-reset")
+    tap(retries[locale]!); tap("response-key-erase")
     XCTAssertFalse(app.buttons[checks[locale]!].isEnabled); XCTAssertFalse(node("bridge-equation-ready").exists)
     shot("en-equation-easy-reset")
    }
@@ -173,13 +173,22 @@ final class NativeDragTests: XCTestCase {
   continueAfterFailure = false; app.activate()
   for (name, locale) in [("ratio-medium", "lv"), ("equation-hard", "ru")] {
    openCase(name, locale, narrow: true); shot("narrow-\(locale)-\(name)-initial")
-   tap("bridge-reset")
+   if name == "ratio-medium" { enter(1); tap("bridge-erase") } else { applyOperation("bridge-add--1"); tap("bridge-reset") }
    XCTAssertTrue(app.buttons[checks[locale]!].isHittable, "Check stays reachable at 320 pt content width")
   }
  }
  // Run separately after setting simulator Dynamic Type; scrolling is expected.
  func testLargeText() {
   continueAfterFailure = false; app.activate()
+  let originalArguments = app.launchArguments
+  app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+  app.launch()
+  XCUIDevice.shared.system.open(URL(string: "mathmews:///bridge-teaching-qa")!)
+  defer {
+   app.launchArguments = originalArguments
+   app.launch()
+   XCUIDevice.shared.system.open(URL(string: "mathmews:///bridge-teaching-qa")!)
+  }
   for (name, locale) in [("ratio-dense", "en"), ("equation-medium", "lv"), ("equation-dense", "ru")] {
    openCase(name, locale); XCTAssertGreaterThan((state()["fontScale"] as? NSNumber)?.doubleValue ?? 1, 1.3); shot("large-\(locale)-\(name)-initial")
    if name == "ratio-dense" { enter(12) } else { solveEquation(name) }

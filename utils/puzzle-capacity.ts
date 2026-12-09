@@ -14,11 +14,12 @@ export function jugMeasure(model: CapacityModel) {
   return { start, end, capacity, full, remainder, portions };
 }
 
-/** Calibrated graduations in ml. The rim may be a partial interval. */
+/** Calibrated graduations in ml, or one mark per cup. The rim may be a partial interval. */
 export function jugScale(model: CapacityModel, capacity: number) {
   const portions = model.task === 'containers' || model.task === 'servings';
-  const minor = model.task === 'litres' ? 250 : portions ? model.portion : 100;
-  const interval = model.task === 'litres' ? 1000 : portions ? model.portion : 200;
+  const cups = model.unit === 'cups';
+  const minor = model.scale?.minor ?? (cups ? 1 : model.task === 'litres' ? 250 : portions ? model.portion : 100);
+  const interval = model.scale?.major ?? (cups ? 1 : model.task === 'litres' ? 1000 : portions ? model.portion : 200);
   const marks = Array.from({ length: Math.ceil(capacity / minor) }, (_, i) => i * minor).concat(capacity);
   const majors = marks.filter(value => value === capacity || value % interval === 0);
   const closest = Math.min(...majors.slice(1).map((value, i) => value - majors[i]));

@@ -768,7 +768,7 @@ def compact_place_label(text, node, stage, config):
     strings = locale_strings(locale)
     spoken, separator, verdict = text.partition(" · ")
     if separator and (stage != "checked" or response.get("kind") != "judge" or verdict not in {
-        strings["puzzleTypes"][key].rstrip(" ✓✔✗✘") for key in ("trueLabel", "falseLabel")
+        strings["puzzleTypes"][key].rstrip(" ✓✔✗✘") for key in ("yesLabel", "noLabel")
     }):
         return None
     # Each spoken unit maps back to its printed place. Keep unbundled counts intact.

@@ -33,7 +33,7 @@ Who appears in the stories (owner: both the cat and a few friends):
 - Use at most two characters in one puzzle. A person's name replaces an abstract label only when the picture shows that person's things.
 
 ## 3. Learning path (the order of puzzles)
-A lesson path has 8 puzzles: practice, then a challenge, then more practice or a 3-puzzle boss.
+A lesson path today has 8 puzzles: practice, then a challenge, then more practice or a 3-puzzle boss. This is not fixed. A lesson may gain puzzles and a topic may gain lessons when that makes learning smoother, so topics need not have the same number of lessons or puzzles (owner, 2026-11-28). Fluid learning matters most. New puzzles get new ids; existing ids keep their place where possible.
 1. **One idea per lesson.** The title names it: "Add by joining groups", "Find the missing part".
 2. **Ramp:**
    - start with the easiest case, which is small numbers, objects and one step;

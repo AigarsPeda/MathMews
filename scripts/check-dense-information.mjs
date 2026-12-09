@@ -157,8 +157,8 @@ const modelProps = (puzzle, reveal) => ({ model: puzzle.everyday.model, onSoluti
 // Each registry entry verifies the actual labels and drawing nodes from one family.
 const families = [{
   file: 'components/puzzle/JugPour.tsx', component: 'JugPour', markPrefix: 'jug-tick-',
-  ids: ['v2-medium-capacity-lesson-10-4', 'v2-medium-capacity-lesson-2-4', 'v2-easy-capacity-lesson-1-7',
-    'v2-medium-capacity-lesson-7-1', 'v2-easy-capacity-lesson-6-4', 'v2-easy-capacity-lesson-9-4', 'v2-hard-capacity-lesson-5-1'],
+  ids: ['v2-medium-capacity-lesson-6-2', 'v2-hard-capacity-lesson-4-9', 'v2-easy-capacity-lesson-5-8',
+    'v2-medium-capacity-lesson-5-4', 'v2-easy-capacity-lesson-7-8', 'v2-medium-capacity-lesson-9-6', 'v2-hard-capacity-lesson-5-6'],
   props: modelProps,
   check({ model }, beat, normal, locale) {
     const portionStrip = model.task === 'servings' || model.task === 'containers';
@@ -216,7 +216,7 @@ const families = [{
   },
 }, {
   file: 'components/puzzle/ClockDiagram.tsx', component: 'ClockDiagram', markPrefix: 'clock-dial-tick-', props: modelProps,
-  ids: ['v2-medium-time-lesson-4-4', 'v2-easy-time-lesson-10-10', 'v2-medium-time-lesson-7-7', 'v2-easy-time-lesson-3-4', 'v2-easy-time-lesson-1-1'],
+  ids: ['v2-medium-time-lesson-6-4', 'v2-easy-time-lesson-9-4', 'v2-medium-time-lesson-7-4', 'v2-easy-time-lesson-3-4', 'v2-easy-time-lesson-1-1'],
   check({ model }, beat, info, locale) {
     assert.equal(info.drawn.length, 12);
     assert.equal(new Set(info.drawn.map(line => line.join(','))).size, 12);
@@ -245,7 +245,7 @@ const families = [{
 // Number lines exercise the actual Play tasks and solution route.
 const lineFixtures = {
   NumberLineTask: ['v2-easy-subtraction-explore-10-4', 'v2-medium-subtraction-lesson-9-boss-2'],
-  FractionNumberLineTask: ['v2-easy-fractions-explore-6-2', 'v2-medium-fractions-equivalent-2'],
+  FractionNumberLineTask: ['v2-easy-fractions-explore-3-2', 'v2-medium-fractions-equivalent-2'],
 };
 const adaptNumberLine = (mocks, beat) => {
   const native = mocks['react-native'];

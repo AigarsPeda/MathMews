@@ -193,8 +193,8 @@ export type EquationPlan = {
   tiles: boolean; isolated: boolean; steps: ProofStep[]; final: string; ok: boolean;
 };
 
-const eq = ({ a, b, c }: EquationState) => `${a === 1 ? '' : a}x${b === 0 ? '' : ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}`} = ${minus(c)}`;
-const lhs = (s: EquationState) => eq(s).split(' = ')[0];
+const eq = ({ a, b, c }: EquationState, u = 'x') => `${a === 1 ? '' : a}${u}${b === 0 ? '' : ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}`} = ${minus(c)}`;
+const lhs = (s: EquationState, u = 'x') => eq(s, u).split(' = ')[0];
 export { eq as equationLabel };
 
 function moveOn(s: EquationState, m: EquationMove): EquationState | null {
@@ -211,6 +211,7 @@ export function equationPlan(puzzle: EquationBoardPuzzle, answer: PuzzleAnswer, 
   const start = { ...puzzle.payload } as EquationState;
   const { a, b, c } = start;
   const x = (c - b) / a;
+  const u = puzzle.difficulty === 'easy' ? '□' : 'x';
   const submitted = answer.kind === 'bridge' ? answer.state : null;
   const reached = submitted?.equation ?? null;
   const solvedState = !!reached && reached.a === 1 && reached.b === 0;
@@ -218,7 +219,7 @@ export function equationPlan(puzzle: EquationBoardPuzzle, answer: PuzzleAnswer, 
   let moves = submitted?.equationMoves ?? [];
   let states: EquationState[] = [start];
   for (const m of moves) { const next = moveOn(states.at(-1)!, m); if (!next) { states = [start]; moves = []; break; } states.push(next); }
-  const replays = moves.length > 0 && !!reached && eq(states.at(-1)!) === eq(reached);
+  const replays = moves.length > 0 && !!reached && eq(states.at(-1)!, u) === eq(reached, u);
   const ok = solvedState || (mode === 'worked' && !submitted);
   if (!replays || (mode === 'worked' && !solvedState)) {
     if (mode === 'attempt' && reached && !solvedState) {
@@ -242,26 +243,27 @@ export function equationPlan(puzzle: EquationBoardPuzzle, answer: PuzzleAnswer, 
     states = [start];
     for (const move of moves) states.push(moveOn(states.at(-1)!, move)!);
   }
-  const steps: ProofStep[] = [{ ms: B[120], caption: eq(start) }];
+  const steps: ProofStep[] = [{ ms: B[120], caption: eq(start, u) }];
   const stepState = [0], stepMove = [-1];
   moves.forEach((m, i) => {
     const from = states[i], to = states[i + 1];
     const both = m.operation === 'add' ? `${m.amount < 0 ? '−' : '+'} ${Math.abs(m.amount)}` : `÷ ${m.amount}`;
     // Show the operation on both sides before units move, then commit the new counts and equation together.
-    steps.push({ ms: B[120], hold: 0, caption: m.operation === 'add' ? `${lhs(from)} ${both} = ${minus(from.c)} ${both}` : `(${lhs(from)}) ${both} = ${minus(from.c)} ${both}` });
+    steps.push({ ms: B[120], hold: 0, caption: m.operation === 'add' ? `${lhs(from, u)} ${both} = ${minus(from.c)} ${both}` : `(${lhs(from, u)}) ${both} = ${minus(from.c)} ${both}` });
     stepState.push(i); stepMove.push(-1);
-    steps.push({ ms: B[300], caption: eq(to) });
+    steps.push({ ms: B[300], caption: eq(to, u) });
     stepState.push(i + 1); stepMove.push(i);
   });
   const last = states.at(-1)!;
   const isolated = last.a === 1 && last.b === 0;
-  if (!moves.length && states.length > 1) { steps.push({ ms: B[240], caption: eq(last) }); stepState.push(1); stepMove.push(-1); }
+  if (!moves.length && states.length > 1) { steps.push({ ms: B[240], caption: eq(last, u) }); stepState.push(1); stepMove.push(-1); }
   let final: string;
   if (isolated) {
-    final = `x = ${minus(last.c)}`;
+    final = `${u} = ${minus(last.c)}`;
   } else {
     // One short line: the equation itself is already on the scale and in the verdict chip.
-    final = t('operationsReveal.xNotAlone', { defaultValue: 'x is not on its own yet.' });
+    final = u === 'x' ? t('operationsReveal.xNotAlone', { defaultValue: 'x is not on its own yet.' })
+      : t('operationsReveal.boxNotAlone', { defaultValue: 'The box is not alone yet.' });
   }
   const tiles = states.every(s => s.b >= 0 && s.c >= 0 && s.c <= 24 && s.b <= 10 && s.a <= 4) && Number.isInteger(x);
   return { a, b, c, x, moves, states, stepState, stepMove, tiles, isolated, steps, final, ok: ok && isolated };
@@ -514,36 +516,53 @@ export function pairPlan(puzzle: PairSumPuzzle, [i, j]: [number, number]): PairP
 
 /* ---------- patterns ---------- */
 
-export type PatternRule = { op: '+' | '−' | '×'; n: number };
+export type PatternRule = { op: '+' | '−' | '×' | '÷'; n: number };
 export function patternRule(values: readonly number[]): PatternRule | null {
   if (values.length < 2) return null;
   const diffs = values.slice(1).map((v, i) => v - values[i]);
   if (diffs.every(d => d === diffs[0]) && diffs[0] !== 0) return { op: diffs[0] > 0 ? '+' : '−', n: Math.abs(diffs[0]) };
   const ratios = values.slice(1).map((v, i) => values[i] === 0 ? NaN : v / values[i]);
   if (ratios.every(r => r === ratios[0]) && Number.isInteger(ratios[0]) && ratios[0] > 1) return { op: '×', n: ratios[0] };
+  const parts = values.slice(1).map((v, i) => v === 0 ? NaN : values[i] / v);
+  if (parts.every(r => r === parts[0]) && Number.isInteger(parts[0]) && parts[0] > 1) return { op: '÷', n: parts[0] };
   return null;
 }
-export const applyRule = (v: number, r: PatternRule) => r.op === '+' ? v + r.n : r.op === '−' ? v - r.n : v * r.n;
+export const applyRule = (v: number, r: PatternRule) => r.op === '+' ? v + r.n : r.op === '−' ? v - r.n : r.op === '×' ? v * r.n : v / r.n;
+/** The length of a short group that starts again and again, such as 2 in 1, 2, 1, 2; otherwise null. */
+export function repeatingGroup(values: readonly number[]): number | null {
+  if (patternRule(values) || values.every(v => v === values[0])) return null;
+  for (let size = 2; size < values.length; size++) if (values.every((v, i) => i < size || v === values[i - size])) return size;
+  return null;
+}
 export const ruleLabel = (r: PatternRule) => `${r.op}${r.n}`;
 /** The step between two values, written the way the rule is written. */
 export function stepLabel(from: number, to: number, r: PatternRule | null) {
   if (r?.op === '×' && from !== 0 && Number.isInteger(to / from)) return `×${to / from}`;
+  if (r?.op === '÷' && to !== 0 && Number.isInteger(from / to)) return `÷${from / to}`;
   return to >= from ? `+${to - from}` : `−${from - to}`;
 }
 
-export type PatternPlan = { sequence: number[]; next: number; chosen: number; rule: PatternRule | null; steps: ProofStep[]; final: string; ok: boolean };
+export type PatternPlan = { sequence: number[]; next: number; chosen: number; rule: PatternRule | null; group: number | null; steps: ProofStep[]; final: string; ok: boolean };
 export function patternPlan(puzzle: PatternNextPuzzle, choiceIndex: number): PatternPlan {
   const { sequence, choices } = puzzle.payload;
   const rule = patternRule(sequence);
   const last = sequence[sequence.length - 1];
-  const next = rule ? applyRule(last, rule) : Number(choices[puzzle.correctIndex]);
+  const group = repeatingGroup(sequence);
+  const next = rule ? applyRule(last, rule) : group ? sequence[sequence.length % group] : Number(choices[puzzle.correctIndex]);
   const chosen = Number(choices[choiceIndex]);
   const ok = chosen === next;
-  const transitions = sequence.slice(1).map((v, i) => `${sequence[i]} ${stepLabel(sequence[i], v, rule).replace(/^([+−×])/, '$1 ')} = ${v}`);
-  const shown = `${last} ${stepLabel(last, chosen, rule).replace(/^([+−×])/, '$1 ')} = ${chosen}`;
+  // A repeating row is proved group by group; there is no sum between its neighbours.
+  if (group) {
+    const unit = sequence.slice(0, group).join(', ');
+    const final = ok ? `${unit} → ${chosen}` : `${chosen} ≠ ${next}`;
+    return { sequence, next, chosen, rule, group, ok, final,
+      steps: [{ ms: B[120], caption: unit }, ...Array.from({ length: Math.ceil(sequence.length / group) - 1 }, () => ({ ms: B[240], caption: unit })), { ms: B[240], caption: final }] };
+  }
+  const transitions = sequence.slice(1).map((v, i) => `${sequence[i]} ${stepLabel(sequence[i], v, rule).replace(/^([+−×÷])/, '$1 ')} = ${v}`);
+  const shown = `${last} ${stepLabel(last, chosen, rule).replace(/^([+−×÷])/, '$1 ')} = ${chosen}`;
   const final = ok ? shown : `${stepLabel(last, chosen, rule)} ≠ ${rule ? ruleLabel(rule) : '?'}`;
   return {
-    sequence, next, chosen, rule, ok, final,
+    sequence, next, chosen, rule, group, ok, final,
     steps: [
       { ms: B[120], caption: transitions[0] },
       ...transitions.slice(1).map(caption => ({ ms: B[180], caption })),
@@ -580,7 +599,7 @@ export function repairPlan(puzzle: RepairPatternPuzzle, values: number[], mode: 
   for (let k = 0; k < checked; k++) {
     const g = gaps[k], before = full[g - 1] ?? null, v = values[k];
     const expect = solution[k];
-    const text = before !== null && rule ? `${before} ${ruleLabel(rule).replace(/^([+−×])/, '$1 ')} = ${expect}` : `${expect}`;
+    const text = before !== null && rule ? `${before} ${ruleLabel(rule).replace(/^([+−×÷])/, '$1 ')} = ${expect}` : `${expect}`;
     steps.push({ ms: B[200], caption: v === expect ? text : `${before ?? "?"} ${rule ? ruleLabel(rule) : "?"} ≠ ${v}` });
   }
   const final = ok ? '' : steps.at(-1)!.caption;

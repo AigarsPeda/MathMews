@@ -12,6 +12,7 @@ interface Glyph {
   accent?: string;
   accentMaterial?: keyof typeof materials;
   detail?: string;
+  detailMaterial?: keyof typeof materials;
   line?: string;
   darkAccent?: boolean;
   bottomLip?: boolean;
@@ -94,7 +95,9 @@ export const glyphs: Record<DiagramIconName, Glyph> = {
   plant: {
     bottomLip: true,
     material: 'sage',
-    body: 'M29 45 L28 33 C14 32 8 23 8 13 C21 12 30 19 32 29 C32 14 42 6 55 6 Q55 27 35 32 L34 45 Z',
+    body: 'M29 41 L29 34 Q13 33 9 19 Q24 18 30 29 L30 14 H34 L34 27 Q40 17 55 17 Q52 31 35 34 L34 41 Z',
+    detailMaterial: 'coral',
+    detail: 'M32 5 C37 0 42 4 41 9 C49 9 48 17 41 18 C43 25 36 28 32 22 C27 28 20 24 23 18 C15 16 16 9 23 9 C22 3 28 1 32 5 Z',
     accentMaterial: 'terracotta',
     accent: 'M14 37 Q14 35 17 35 H48 Q51 35 50 39 L46 54 Q45 58 41 58 H23 Q20 58 19 55 Z',
   },

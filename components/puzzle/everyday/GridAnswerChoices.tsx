@@ -16,12 +16,15 @@ type BoardProps = Choices & { free?: boolean; claim?: boolean };
 
 export function GridAnswerChoices({ model, choices, selectedIndex, correctIndex, answered, incorrectAttempt, isCorrect, onSelect, onSolutionShown, mode, free, claim }: BoardProps) {
   const { t } = useTranslation();
-  const action = model.task === 'translate' ? [model.dx && `${model.dx < 0 ? '←' : '→'} ${Math.abs(model.dx)}`, model.dy && `${model.dy < 0 ? '↑' : '↓'} ${Math.abs(model.dy)}`].filter(Boolean).join('   ') : undefined;
   const prompt = t(claim ? 'everyday.gridClaim' : free ? 'everyday.gridTapCell' : 'everyday.gridTapMark');
   const locked = !!mode || answered || !!onSolutionShown;
+  const moves = [model.dx && `${model.dx < 0 ? '←' : '→'} ${Math.abs(model.dx)}`, model.dy && `${model.dy < 0 ? '↑' : '↓'} ${Math.abs(model.dy)}`].filter(Boolean).join('   ');
+  // A move the child must work out keeps the same lane, but is named only once the answer is checked.
+  const action = model.task !== 'translate' ? undefined : model.hideMove && !locked ? '?' : moves;
   const attemptedCell = (mode === 'attempt' || (!mode && answered && incorrectAttempt)) && selectedIndex !== null && selectedIndex >= 0
     ? Number(choices[selectedIndex]) : undefined;
-  return <GridDiagram playback={!!mode} attemptedCell={attemptedCell} model={model} onSolutionShown={onSolutionShown} instruction={claim && model.task !== 'translate' ? prompt : action}
+  return <GridDiagram playback={!!mode} attemptedCell={attemptedCell} model={model} onSolutionShown={onSolutionShown} instruction={model.task === 'translate' ? action : claim || free ? prompt : undefined}
+    cellCue={free && model.task === 'translate' ? prompt : undefined}
     renderCells={({ pad, pitch }) => choices.map((choice, index) => {
       const square = Number(choice), row = Math.floor((square - 1) / model.size), column = (square - 1) % model.size;
       const letter = gridChoiceLetter(choices, square);
@@ -46,7 +49,7 @@ export function GridAnswerChoices({ model, choices, selectedIndex, correctIndex,
       if (claim || locked) return <View key={choice} accessible accessibilityLabel={accessibleName} style={[styles.cell, placement]}>{marker}</View>;
       return <Pressable key={choice} testID={'grid-choice-' + choice} accessibilityRole="button" accessibilityLabel={accessibleName}
         accessibilityState={{ selected, disabled: answered }} accessibilityHint={prompt} disabled={answered} onPress={() => onSelect(index)}
-        style={[styles.cell, placement]}>{marker}</Pressable>;
+        style={[styles.cell, placement]}>{marker}{selected && !free && !result && <View pointerEvents="none" style={[styles.selection, { left: disc.left, top: disc.top, width: diameter, height: diameter, borderRadius: diameter / 2 }]} />}</Pressable>;
     })} />;
 }
 
@@ -59,7 +62,7 @@ export function GridResponseChoices({ AnswerRow = Fragment, model, choices, resp
   if (response.kind === 'judge') return <View style={styles.judge}>
     <GridAnswerChoices {...state} model={model} choices={[response.proposed]} selectedIndex={null} correctIndex={-1} claim onSelect={() => {}} />
     {!state.mode && <AnswerRow>
-      <View style={styles.buttons}>{[true, false].map(answer => <ChoiceButton key={String(answer)} label={t(answer ? 'puzzleTypes.trueLabel' : 'puzzleTypes.falseLabel').replace(/\s*[✓✔✗✘]\s*$/u, '')}
+      <View style={styles.buttons}>{[true, false].map(answer => <ChoiceButton key={String(answer)} label={t(answer ? 'puzzleTypes.yesLabel' : 'puzzleTypes.noLabel').replace(/\s*[✓✔✗✘]\s*$/u, '')}
         selected={value === answer} disabled={state.answered} onPress={() => onChange(answer)}
         result={(state.answered || state.incorrectAttempt) && value === answer ? state.isCorrect ? 'correct' : 'wrong' : null} style={styles.option} />)}</View>
     </AnswerRow>}
@@ -75,6 +78,7 @@ export function GridResponseChoices({ AnswerRow = Fragment, model, choices, resp
 
 const styles = StyleSheet.create({
   cell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  selection: { position: 'absolute', borderColor: C.text, borderWidth: 3 },
   result: { position: 'absolute', backgroundColor: C.card, borderRadius: 6 },
   dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: Quantity.berry.edge },
   judge: { gap: 8 }, buttons: { flexDirection: 'row', gap: 8 }, option: { flex: 1, minHeight: 52 },

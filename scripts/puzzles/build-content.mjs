@@ -1,3 +1,4 @@
+import { lvCount } from './count-forms.mjs';
 import { applyPuzzleClarity } from './puzzle-clarity.mjs';
 import { applyBridgePilot, BRIDGE_PLANS } from "./bridge-pilot.mjs";
 import { appendEverydayTopics } from './everyday-topics.mjs';
@@ -7,6 +8,7 @@ import { applyHardReasoning } from './hard-reasoning.mjs';
 import { simplifyEasyFractions } from './easy-fractions.mjs';
 import { varyFractionExamples } from './fraction-variety.mjs';
 import { applyActivityMix } from './activity-mix.mjs';
+import { applyFixMistakeWording, applyRussianDash } from './text-polish.mjs';
 import { smoothMediumFractions } from './medium-fraction-transition.mjs';
 import { smoothHardFractions } from './hard-fraction-transition.mjs';
 import { applyFoundationProgression } from './foundation-progression.mjs';
@@ -21,6 +23,22 @@ import assert from 'node:assert/strict';
 import { bossStories } from './boss-stories.mjs';
 import { applyResearchRevisions, arithmetic, pathFractionReview } from './research-revisions.mjs';
 import { applyProgressionRevisions } from './progression-revisions.mjs';
+import { applyAdditionPath } from './addition-path.mjs';
+import { applySubtractionPath } from './subtraction-path.mjs';
+import { applyFractionPath } from './fraction-path.mjs';
+import { applyOperationsPath } from './operations-path.mjs';
+import { applyMultiplicationPath } from './multiplication-path.mjs';
+import { applyPercentagesPath } from './percentages-path.mjs';
+import { applyLogicPath } from './logic-path.mjs';
+import { applyTimePath } from './time-path.mjs';
+import { applyMoneyPath } from './money-path.mjs';
+import { applyCapacityPath } from './capacity-path.mjs';
+import { applyDataPath } from './data-path.mjs';
+import { applySpatialPath } from './spatial-path.mjs';
+import { applyNumbersPath } from './numbers-path.mjs';
+import { applyDivisionPath } from './division-path.mjs';
+import { applyPatternsPath } from './patterns-path.mjs';
+import { applyMeasurementPath } from './measurement-path.mjs';
 import { expandLessons } from './expanded-lessons.mjs';
 import { completeLessonSpecials, bossTasks } from './lesson-specials.mjs';
 import { lessonBossScenes } from './lesson-boss-stories.mjs';
@@ -60,7 +78,7 @@ function addSet(a, b) {
   const sum = a + b;
   const addHint = text(`Start with ${a} and count on ${b}, or split the added amount into useful parts.`, `Sāc ar ${a} un skaiti vēl ${b} vai sadali pieskaitāmo ērtās daļās.`);
   return [
-    choice('addition', text(`The cat packs ${a} red ribbons and ${b} blue ribbons. How many ribbons?`, `Kaķis saliek ${a} sarkanas un ${b} zilas lentes. Cik lenšu kopā?`), sum, [sum - 1, sum + 1], text(`Start with ${a} and count on ${b}.`, `Sāc ar ${a} un skaiti vēl ${b}.`), text(`${a} + ${b} = ${sum} ribbons.`, `${a} + ${b} = ${sum} lentes.`), undefined, sum <= 20 ? { kind: "join", left: a, right: b, object: "ribbon" } : undefined),
+    choice('addition', text(`The cat packs ${a} red ribbons and ${b} blue ribbons. How many ribbons?`, `Kaķis saliek ${a} ${lvCount(a, 'sarkanu lenti', 'sarkanas lentes')} un ${b} ${lvCount(b, 'zilu lenti', 'zilas lentes')}. Cik lenšu kopā?`), sum, [sum - 1, sum + 1], text(`Start with ${a} and count on ${b}.`, `Sāc ar ${a} un skaiti vēl ${b}.`), text(`${a} + ${b} = ${sum} ribbons.`, `${a} + ${b} = ${sum} ${lvCount(sum, 'lente', 'lentes')}.`), undefined, sum <= 20 ? { kind: "join", left: a, right: b, object: "ribbon" } : undefined),
     task('balance', 'equality', text('Fill the missing part of the sum.', 'Aizpildi trūkstošo summas daļu.'), { leftDisplay: `${a} + ?`, rightValue: sum, choices: [String(b), String(b + 1), String(b + 2)] }, text(`What must join ${a} to make ${sum}?`, `Kas jāpieskaita ${a}, lai iegūtu ${sum}?`), text(`${a} + ${b} = ${sum}.`, `${a} + ${b} = ${sum}.`), { correctIndex: 0 }),
     task('pair_sum', 'mental_math', text(`Choose two tiles that make ${sum}.`, `Izvēlies divas kartītes, kuru summa ir ${sum}.`), { numbers: [a, b, 1, sum - 1, 2, sum - 2], target: sum, correctIndices: [0, 1] }, text('Choose one number and find its missing partner.', 'Izvēlies skaitli un atrodi tā trūkstošo pārinieku.'), text(`Any two different tiles adding to ${sum} work.`, `Der jebkuras divas atšķirīgas kartītes, kuru summa ir ${sum}.`)),
     task('fix_mistake', 'addition', text('Minka tried adding. Which repair is right?', 'Minka mēģināja saskaitīt. Kurš labojums ir pareizs?'), { wrongWork: [`${a} + ${b} = ${sum - 1}`], choices: [`${a} + ${b} = ${sum}`, `${a} + ${b} = ${sum + 1}`, `${a} + ${b} = ${sum + 2}`] }, addHint, text(`The total is ${sum}, not ${sum - 1}.`, `Summa ir ${sum}, nevis ${sum - 1}.`), { correctIndex: 0 }),
@@ -69,7 +87,7 @@ function addSet(a, b) {
 function subtractSet(a, b) {
   const result = a - b;
   return [
-    choice('subtraction', text(`There are ${a} paper stars. Use ${b} on a card. How many stay in the box?`, `Ir ${a} papīra zvaigznes. ${b} pielīmē kartītei. Cik paliek kastē?`), result, [result + 1, a + b], hint.subtract, text(`${a} − ${b} = ${result} stay.`, `${a} − ${b} = ${result} paliek.`), undefined, a <= 20 ? { kind: "take_away", left: a, right: b, object: "star" } : undefined),
+    choice('subtraction', text(`There are ${a} paper stars. Use ${b} on a card. How many stay in the box?`, `Ir ${a} ${lvCount(a, 'papīra zvaigzne', 'papīra zvaigznes')}. ${b} pielīmē kartītei. Cik paliek kastē?`), result, [result + 1, a + b], hint.subtract, text(`${a} − ${b} = ${result} stay.`, `${a} − ${b} = ${result} paliek.`), undefined, a <= 20 ? { kind: "take_away", left: a, right: b, object: "star" } : undefined),
     task('number_line', 'subtraction', text('Move back on the number line.', 'Pārvietojies atpakaļ pa skaitļu taisni.'), { start: a, jump: -b, min: 0, max: a + 3, correctValue: result }, text('Count moves after the starting point.', 'Skaiti soļus pēc sākuma punkta.'), text(`${a} − ${b} = ${result}.`, `${a} − ${b} = ${result}.`)),
     task('true_false', 'subtraction', text('Check the cat’s subtraction.', 'Pārbaudi kaķa atņemšanu.'), { statement: `${a} − ${b} = ${result + 1}` }, hint.subtract, text(`False. ${a} − ${b} = ${result}.`, `Nepareizi. ${a} − ${b} = ${result}.`), { isTrue: false }),
     task('fix_mistake', 'subtraction', text('Which calculation repairs Minka’s work?', 'Kurš aprēķins izlabo Minkas darbu?'), { wrongWork: [`${a} − ${b} = ${result - 1}`], choices: [`${a} − ${b} = ${result}`, `${a} − ${b} = ${result + 2}`, `${a} + ${b} = ${a + b}`] }, hint.subtract, text(`Take away ${b}, leaving ${result}.`, `Atņem ${b}, paliek ${result}.`), { correctIndex: 0 }),
@@ -81,7 +99,7 @@ function numberSet(values) {
     task('order_numbers', 'comparison', text('Put the number tiles from smallest to largest.', 'Sakārto skaitļu kartītes no mazākā līdz lielākajam.'), { numbers: values, correctOrder: sorted }, text('Find the smallest tile first.', 'Vispirms atrodi mazāko kartīti.'), text(`The order is ${sorted.join(', ')}.`, `Secība ir ${sorted.join(', ')}.`)),
     task('compare', 'comparison', text('Which tray has more toy mice?', 'Kurā paplātē ir vairāk rotaļu peļu?'), { optionA: String(sorted[1]), optionB: String(sorted[3]), object: "mouse" }, text('Compare the amounts.', 'Salīdzini daudzumus.'), text(`${sorted[3]} > ${sorted[1]}.`, `${sorted[3]} > ${sorted[1]}.`), { correctIndex: 1 }),
     choice('comparison', text(`Which number is between ${sorted[0]} and ${sorted[2]}?`, `Kurš skaitlis ir starp ${sorted[0]} un ${sorted[2]}?`), sorted[1], [sorted[0], sorted[3]], text('The endpoints are not between themselves.', 'Robežskaitļi nav starp pašiem sevi.'), text(`${sorted[0]} < ${sorted[1]} < ${sorted[2]}.`, `${sorted[0]} < ${sorted[1]} < ${sorted[2]}.`), 'number_range'),
-    task('number_line', 'addition', text('Make a forward jump.', 'Veic lēcienu uz priekšu.'), { start: sorted[0], jump: sorted[1], min: 0, max: sorted[3] + sorted[1], correctValue: sorted[0] + sorted[1] }, text('Start at the marked number and count forward.', 'Sāc pie atzīmētā skaitļa un skaiti uz priekšu.'), text(`${sorted[0]} + ${sorted[1]} = ${sorted[0] + sorted[1]}.`, `${sorted[0]} + ${sorted[1]} = ${sorted[0] + sorted[1]}.`)),
+    task('number_line', 'addition', text('Make a forward jump.', 'Veic lēcienu uz priekšu.'), { start: sorted[0], jump: sorted[1], min: 0, max: sorted[3] + sorted[1], correctValue: sorted[0] + sorted[1] }, text('Start at the marked number and count forward.', 'Sāc no atzīmētā skaitļa un skaiti uz priekšu.'), text(`${sorted[0]} + ${sorted[1]} = ${sorted[0] + sorted[1]}.`, `${sorted[0]} + ${sorted[1]} = ${sorted[0] + sorted[1]}.`)),
   ];
 }
 // Each activity has its own example. Sharing an example would let an earlier answer
@@ -113,8 +131,8 @@ function patternSet(examples) {
 function multiplySet(groups, size, claimCorrect = true) {
   const total = groups * size;
   return [
-    choice('multiplication', text(`Make ${groups} rows with ${size} toy mice in each. How many mice?`, `Izveido ${groups} rindas, katrā pa ${size} rotaļu pelēm. Cik peļu kopā?`), total, [groups + size, total + size], hint.groups, text(`${groups} × ${size} = ${total}.`, `${groups} × ${size} = ${total}.`), undefined, { kind: "array", rows: groups, columns: size, object: "mouse" }),
-    task('function_machine', 'multiplication', text('Which rule makes the right number of toys?', 'Kurš likums dod pareizo rotaļlietu skaitu?'), { input: groups, output: total, choices: [`×${size}`, `+${groups+size===total?size+1:size}`, `×${size + 1}`] }, hint.groups, text(`Multiply by ${size}.`, `Reizini ar ${size}.`), { correctIndex: 0 }),
+    choice('multiplication', text(`Make ${groups} rows with ${size} toy mice in each. How many mice?`, `Izveido ${groups} ${lvCount(groups, 'rindu', 'rindas')}, katrā pa ${size} ${lvCount(size, 'rotaļu pelei', 'rotaļu pelēm')}. Cik peļu kopā?`), total, [groups + size, total + size], hint.groups, text(`${groups} × ${size} = ${total}.`, `${groups} × ${size} = ${total}.`), undefined, { kind: "array", rows: groups, columns: size, object: "mouse" }),
+    task('function_machine', 'multiplication', text('Which rule makes the right number of toys?', 'Kāds likums dod pareizo rotaļlietu skaitu?'), { input: groups, output: total, choices: [`×${size}`, `+${groups+size===total?size+1:size}`, `×${size + 1}`] }, hint.groups, text(`Multiply by ${size}.`, `Reizini ar ${size}.`), { correctIndex: 0 }),
     task('true_false', 'multiplication', text('Check the equal-group claim.', 'Pārbaudi apgalvojumu par vienādām grupām.'), { statement: `${groups} × ${size} = ${total + (claimCorrect ? 0 : 1)}` }, hint.groups, text(`${claimCorrect ? "True" : "False"}. ${groups} groups of ${size} make ${total}.`, `${claimCorrect ? "Pareizi" : "Nepareizi"}. ${groups} grupas pa ${size} ir ${total}.`), { isTrue: claimCorrect }),
     task('balance', 'equality', text('How many toys are in each equal row?', 'Cik rotaļlietu ir katrā vienādajā rindā?'), { leftDisplay: `${groups} × ?`, rightValue: total, choices: [String(size), String(size + 1), String(size + 2)] }, hint.groups, text(`${groups} × ${size} = ${total}.`, `${groups} × ${size} = ${total}.`), { correctIndex: 0, helpTemplate: 'multiplication' }),
   ];
@@ -131,7 +149,7 @@ function divideSet(total, people, object = "cookie") {
 }
 function fractionSet(n, d, advanced = false) {
   if (advanced) return [
-    { ...choice('fractions', text(`A tray has ${d * 4} seedlings. ${n}/${d} are flowers. How many flowers?`, `Paplātē ir ${d * 4} stādi. ${n}/${d} ir puķes. Cik puķu?`), n * 4, [n * 4 + 1, d * 4 - n === n * 4 ? n * 4 - 1 : d * 4 - n], hint.fractions, text(`One part is 4 seedlings. ${n} parts make ${n * 4}.`, `Viena daļa ir 4 stādi. ${n} daļas ir ${n * 4}.`), 'fraction_of_set'), fractionExample: { numerator: n, denominator: d, whole: d * 4 } },
+    { ...choice('fractions', text(`A tray has ${d * 4} seedlings. ${n}/${d} are flowers. How many flowers?`, `Paplātē ir ${d * 4} stādi. ${n}/${d} ir puķes. Cik puķu?`), n * 4, [n * 4 + 1, d * 4 - n === n * 4 ? n * 4 - 1 : d * 4 - n], hint.fractions, text(`One part is 4 seedlings. ${n} parts make ${n * 4}.`, `Vienā daļā ir 4 stādi. ${n} ${lvCount(n, 'daļā', 'daļās')} ir ${n * 4}.`), 'fraction_of_set'), fractionExample: { numerator: n, denominator: d, whole: d * 4 } },
     task('fraction_equivalent', 'fractions', text('Choose the fraction with the same value.', 'Izvēlies tikpat lielu daļu.'), { numerator: n, denominator: d, choices: [`${n * 2}/${d * 2}`, `${n}/${d * 2}`, `${n * 2}/${d}`] }, text('Split every part into two equal smaller parts.', 'Sadali katru daļu divās vienādās mazākās daļās.'), text(`${n}/${d} = ${2*n}/${2*d}.`, `${n}/${d} = ${2*n}/${2*d}.`), { correctIndex: 0 }),
     task('compare', 'fractions', text('The ribbons have the same length. Which colored amount is larger?', 'Lentes ir vienāda garuma. Kurš iekrāsotais daudzums ir lielāks?'), { optionA: `${n}/${d}`, optionB: `${n + 1}/${d}` }, hint.fractions, text(`${n+1}/${d} > ${n}/${d}.`, `${n+1}/${d} > ${n}/${d}.`), { correctIndex: 1, helpTemplate: 'fraction_equivalent' }),
     task('fraction_match', 'fractions', text('Match the fractions to equal-part models.', 'Savieno daļas ar vienādo daļu attēliem.'), { pairs: [{numerator:n,denominator:d,visual:'pie'},{numerator:n+1,denominator:d,visual:'grid'}] }, hint.fractions, text('The shaded count is the numerator; all equal parts give the denominator.', 'Iekrāsoto daļu skaits ir skaitītājs, visu vienādo daļu skaits ir saucējs.')),
@@ -168,8 +186,8 @@ function percentSet(price, percent, claimCorrect = true) {
 function measureSet(length, width) {
   const area = length * width;
   return [
-    choice('multiplication', text(`A garden has ${length} rows of ${width} square planting spaces. How many square spaces?`, `Dārzā ir ${length} rindas, katrā ${width} kvadrātveida stādvietas. Cik stādvietu kopā?`), area, [length + width, 2 * (length + width)], hint.groups, text(`${length} × ${width} = ${area} square spaces.`, `${length} × ${width} = ${area} kvadrātveida stādvietas.`), undefined, { kind: "array", rows: length, columns: width, object: "planting_tile" }),
-    choice('operations', text(`${area} grams of clay fill ${width} equal bags. How many grams for ${width + 2} bags?`, `${area} grami māla piepilda ${width} vienādus maisiņus. Cik gramu vajag ${width+2} maisiņiem?`), length * (width + 2), [area + 2, area * 2], text('Find the amount for one bag first.', 'Vispirms atrodi daudzumu vienam maisiņam.'), text(`${area} ÷ ${width} × ${width+2} = ${length * (width+2)} grams.`, `${area} ÷ ${width} × ${width+2} = ${length * (width+2)} grami.`), 'rate'),
+    choice('multiplication', text(`A garden has ${length} rows of ${width} square planting spaces. How many square spaces?`, `Dārzā ir ${length} ${lvCount(length, 'rinda', 'rindas')}, katrā ${width} ${lvCount(width, 'kvadrātveida stādvieta', 'kvadrātveida stādvietas')}. Cik stādvietu kopā?`), area, [length + width, 2 * (length + width)], hint.groups, text(`${length} × ${width} = ${area} square spaces.`, `${length} × ${width} = ${area} ${lvCount(area, 'kvadrātveida stādvieta', 'kvadrātveida stādvietas')}.`), undefined, { kind: "array", rows: length, columns: width, object: "planting_tile" }),
+    choice('operations', text(`${area} grams of clay fill ${width} equal bags. How many grams for ${width + 2} bags?`, `${area} ${lvCount(area, 'grams', 'grami')} māla piepilda ${width} vienādus maisiņus. Cik gramu vajag ${width+2} maisiņiem?`), length * (width + 2), [area + 2, area * 2], text('Find the amount for one bag first.', 'Vispirms atrodi daudzumu vienam maisiņam.'), text(`${area} ÷ ${width} × ${width+2} = ${length * (width+2)} grams.`, `${area} ÷ ${width} × ${width+2} = ${length * (width+2)} ${lvCount(length * (width+2), 'grams', 'grami')}.`), 'rate'),
     task('estimate', 'estimation', text('What is the total to the nearest ten?', 'Kāda ir summa, noapaļojot līdz tuvākajam desmitam?'), { en: { expression: `${area + 1} + ${area + 2}`, choices: [`About ${Math.round((area * 2 + 3)/10)*10}`, `About ${area*3}`, `About ${area*4}`] }, lv: { expression: `${area+1} + ${area+2}`, choices: [`Aptuveni ${Math.round((area*2+3)/10)*10}`, `Aptuveni ${area*3}`, `Aptuveni ${area*4}`] } }, text('Keep track of the size of the whole answer.', 'Pievērs uzmanību visas atbildes lielumam.'), text(`The total is ${area * 2 + 3}, which rounds to ${Math.round((area * 2 + 3)/10)*10}.`, `Summa ir ${area * 2 + 3}, noapaļojot iegūst ${Math.round((area * 2 + 3)/10)*10}.`), { correctIndex: 0 }),
     task('balance', 'equality', text('Find the missing number of equal rows.', 'Atrodi trūkstošo vienādo rindu skaitu.'), { leftDisplay: `? × ${width}`, rightValue: area, choices: [String(length), String(length+1), String(length+2)] }, hint.groups, text(`${length} × ${width} = ${area}.`, `${length} × ${width} = ${area}.`), { correctIndex: 0, helpTemplate: 'multiplication' }),
   ];
@@ -177,8 +195,8 @@ function measureSet(length, width) {
 function logicSet(base, claim = "multiply") {
   return [
     choice('logic', text(`A number is greater than ${base}, less than ${base+4}, and even. Choose the number.`, `Skaitlis ir lielāks par ${base}, mazāks par ${base+4} un pāra. Izvēlies skaitli.`), base+2, [base+1, base+4], text('Check every clue, including the endpoints.', 'Pārbaudi visas norādes, arī robežas.'), text(`${base+2} is even and lies strictly between the endpoints.`, `${base+2} ir pāra skaitlis un atrodas stingri starp robežām.`), 'number_range'),
-    claim === 'subtract' ? task('true_false', 'subtraction', text('Subtracting a positive whole number always gives a smaller result. Is that true?', 'Atņemot pozitīvu veselu skaitli, rezultāts vienmēr ir mazāks. Vai tā ir?'), { statement: `${base} > ${base} − 7`, hideStatement: true }, text('Consider what changes when a positive amount is taken away.', 'Padomā, kas mainās, atņemot pozitīvu daudzumu.'), text(`True. For example, ${base} − 7 = ${base-7}, which is smaller than ${base}.`, `Pareizi. Piemēram, ${base} − 7 = ${base-7}, kas ir mazāks par ${base}.`), { isTrue: true }) :
-    task('true_false', 'multiplication', text('Multiplying two positive whole numbers always gives a result larger than either number. Is that true?', 'Divu pozitīvu veselu skaitļu reizinājums vienmēr ir lielāks par abiem skaitļiem. Vai tā ir?'), { statement: `${base} × 1 > ${base}`, hideStatement: true }, text('What happens when you multiply by one?', 'Kas notiek, reizinot ar vienu?'), text(`False. ${base} × 1 = ${base}, so it stays equal.`, `Nepareizi. ${base} × 1 = ${base}, tātad tas nemainās.`), { isTrue: false }),
+    claim === 'subtract' ? task('true_false', 'subtraction', text('Subtracting a positive whole number always gives a smaller result. Is that true?', 'Atņemot pozitīvu veselu skaitli, rezultāts vienmēr ir mazāks. Vai tā ir taisnība?'), { statement: `${base} > ${base} − 7`, hideStatement: true }, text('Consider what changes when a positive amount is taken away.', 'Padomā, kas mainās, atņemot pozitīvu daudzumu.'), text(`True. For example, ${base} − 7 = ${base-7}, which is smaller than ${base}.`, `Pareizi. Piemēram, ${base} − 7 = ${base-7}, kas ir mazāks par ${base}.`), { isTrue: true }) :
+    task('true_false', 'multiplication', text('Multiplying two positive whole numbers always gives a result larger than either number. Is that true?', 'Divu pozitīvu veselu skaitļu reizinājums vienmēr ir lielāks par abiem skaitļiem. Vai tā ir taisnība?'), { statement: `${base} × 1 > ${base}`, hideStatement: true }, text('What happens when you multiply by one?', 'Kas notiek, reizinot ar vienu?'), text(`False. ${base} × 1 = ${base}, so it stays equal.`, `Nepareizi. ${base} × 1 = ${base}, tātad tas nemainās.`), { isTrue: false }),
     task('order_numbers', 'comparison', text('Arrange the clues from smallest to largest.', 'Sakārto norādes no mazākās līdz lielākajai.'), { numbers: [base+8,base+2,base+6,base], correctOrder:[base,base+2,base+6,base+8] }, text('Compare the numbers before moving them.', 'Pirms pārvietošanas salīdzini skaitļus.'), text(`${base} < ${base+2} < ${base+6} < ${base+8}.`, `${base} < ${base+2} < ${base+6} < ${base+8}.`)),
     choice('logic', text(`A box holds fewer than ${base} balls. Which amount is impossible?`, `Kastē ir mazāk nekā ${base} bumbiņas. Kurš daudzums nav iespējams?`), base+1, [base-1,base-2], text('Test each amount against “fewer than”.', 'Pārbaudi katru daudzumu pret nosacījumu “mazāk nekā”.'), text(`${base+1} is greater than ${base}.`, `${base+1} ir lielāks par ${base}.`), 'number_range'),
   ];
@@ -264,7 +282,7 @@ special(mediumShare,'parcels','boss',text('The parcel station','Sūtījumu staci
 ]);
 special(mediumRoutes,'lanterns','boss',text('Light the lantern trail','Iededz laternu taku'),text('Carry power from one lantern to the next. Each repaired route lights another part of the trail.', 'Pārnes enerģiju no vienas laternas uz nākamo. Katrs salabotais ceļš iededz vēl vienu takas daļu.'),[
   task('operation_path','operations',text('The first lantern starts at 12. Use 4, then 4, to reach 20.', 'Pirmā laterna sāk ar 12. Izmanto 4 un tad 4, lai sasniegtu 20.'),{start:12,target:20,steps:[{operand:4,operator:'+'},{operand:4,operator:'+'}]},hint.route,text('12 + 4 + 4 = 20. The first lantern is lit.', '12 + 4 + 4 = 20. Pirmā laterna deg.')),
-  task('function_machine','operations',text('The second lantern changes 20 into 13. Which rule fits?', 'Otrā laterna pārvērš 20 par 13. Kurš likums der?'),{input:20,output:13,choices:['÷2+3','−2+3','÷2−3']},hint.route,text('20 ÷ 2 + 3 = 13. The second lantern is lit.', '20 ÷ 2 + 3 = 13. Otrā laterna deg.'),{correctIndex:0}),
+  task('function_machine','operations',text('The second lantern changes 20 into 13. Which rule fits?', 'Otrā laterna pārvērš 20 par 13. Kāds likums der?'),{input:20,output:13,choices:['÷2+3','−2+3','÷2−3']},hint.route,text('20 ÷ 2 + 3 = 13. The second lantern is lit.', '20 ÷ 2 + 3 = 13. Otrā laterna deg.'),{correctIndex:0}),
   task('target_build','operations',text('Use 4, 13 and 2 in that order to light the final lantern at 30.', 'Izmanto 4, 13 un 2 šādā secībā, lai iedegtu pēdējo laternu pie 30.'),{numbers:[4,13,2],target:30,solution:['+','×']},hint.route,text('4 + 13 × 2 = 30. The whole trail is lit!', '4 + 13 × 2 = 30. Visa taka ir izgaismota!')),
 ]);
 special(hardFractions,'garden','boss',text('The garden plan','Dārza plāns'),text('Choose the flower area, finish the border and prepare the supplies.', 'Izvēlies puķu laukumu, pabeidz apmali un sagatavo krājumus.'),[
@@ -316,7 +334,7 @@ finale('medium','subtraction','lift',text('The mountain supply lift','Kalnu krā
 finale('medium','multiplication','theatre',text('The firefly theatre','Jāņtārpiņu teātris'),text('Arrange the audience, extend the rows and prepare the final performance.', 'Sakārto skatītāju vietas, pagarini rindas un sagatavo izrādi.'),[
   choice('multiplication',text('The theatre has 7 rows of 8 seats. How many fireflies can sit?', 'Teātrī ir 7 rindas pa 8 vietām. Cik jāņtārpiņu var apsēsties?'),56,[54,15],hint.groups,text('7 × 8 = 56 seats are ready.', '7 × 8 = 56 vietas ir gatavas.')),
   task('balance','equality',text('Keep 7 equal rows but make 63 seats. How many seats go in each row?', 'Saglabā 7 vienādas rindas, bet izveido 63 vietas. Cik vietu katrā rindā?'),{leftDisplay:'7 × ?',rightValue:63,choices:['9','8','10']},hint.groups,text('7 × 9 = 63. Each row now has 9 seats.', '7 × 9 = 63. Katrā rindā tagad ir 9 vietas.'),{correctIndex:0,helpTemplate:'multiplication'}),
-  task('function_machine','multiplication',text('Add an eighth row of 9. Which rule turns 9 into the total number of seats?', 'Pievieno astoto rindu ar 9 vietām. Kurš likums pārvērš 9 par visu vietu skaitu?'),{input:9,output:72,choices:['×8','+8','×7']},hint.groups,text('9 × 8 = 72. The theatre is ready!', '9 × 8 = 72. Teātris ir gatavs!'),{correctIndex:0}),
+  task('function_machine','multiplication',text('Add an eighth row of 9. Which rule turns 9 into the total number of seats?', 'Pievieno astoto rindu ar 9 vietām. Kāds likums pārvērš 9 par visu vietu skaitu?'),{input:9,output:72,choices:['×8','+8','×7']},hint.groups,text('9 × 8 = 72. The theatre is ready!', '9 × 8 = 72. Teātris ir gatavs!'),{correctIndex:0}),
 ]);
 finale('medium','fractions','fountain',text('Restore the mosaic fountain','Atjauno mozaīkas strūklaku'),text('Lay the blue mosaic, replace its tiles and finish the matching border.', 'Ieklāj zilo mozaīku, nomaini flīzes un pabeidz atbilstošu apmali.'),[
   task('fraction_build','fractions',text('The fountain has 8 equal mosaic sections. Color 3/8 blue.', 'Strūklakai ir 8 vienādi mozaīkas laukumi. Iekrāso 3/8 zilus.'),{numerator:3,denominator:8},hint.fractions,text('3 of 8 equal sections are blue.', '3 no 8 vienādiem laukumiem ir zili.')),
@@ -326,11 +344,11 @@ finale('medium','fractions','fountain',text('Restore the mosaic fountain','Atjau
 finale('hard','operations','observatory',text('Restart the observatory','Iedarbini observatoriju'),text('Route the power, align the telescope and tune the star tracker.', 'Novadi enerģiju, noregulē teleskopu un noskaņo zvaigžņu sekotāju.'),[
   task('operation_path','operations',text('The power starts at 84. Use 7, then 9, to reach 21.', 'Enerģija sākas ar 84. Izmanto 7 un tad 9, lai sasniegtu 21.'),{start:84,target:21,steps:[{operand:7,operator:'÷'},{operand:9,operator:'+'}]},hint.route,text('84 ÷ 7 + 9 = 21. The power is connected.', '84 ÷ 7 + 9 = 21. Enerģija ir pieslēgta.')),
   task('target_build','operations',text('Align the telescope at 27. Keep 21, 3, 2 in order and choose the operations.', 'Noregulē teleskopu pie 27. Saglabā 21, 3, 2 secību un izvēlies darbības.'),{numbers:[21,3,2],target:27,solution:['+','×']},text('Multiplication happens before addition.', 'Reizināšanu veic pirms saskaitīšanas.'),text('21 + 3 × 2 = 27. The telescope is aligned.', '21 + 3 × 2 = 27. Teleskops ir noregulēts.')),
-  task('function_machine','operations',text('The tracker turns 27 into 79. Which rule fits?', 'Sekotājs pārvērš 27 par 79. Kurš likums der?'),{input:27,output:79,choices:['×3−2','×3+2','+3']},hint.route,text('27 × 3 − 2 = 79. The stars are in view!', '27 × 3 − 2 = 79. Zvaigznes ir redzamas!'),{correctIndex:0}),
+  task('function_machine','operations',text('The tracker turns 27 into 79. Which rule fits?', 'Sekotājs pārvērš 27 par 79. Kāds likums der?'),{input:27,output:79,choices:['×3−2','×3+2','+3']},hint.route,text('27 × 3 − 2 = 79. The stars are in view!', '27 × 3 − 2 = 79. Zvaigznes ir redzamas!'),{correctIndex:0}),
 ]);
 finale('hard','patterns','signal',text('The distant signal tower','Tālais signālu tornis'),text('Decode the signal, tune the amplifier and send the final transmission.', 'Atšifrē signālu, noskaņo pastiprinātāju un nosūti pēdējo pārraidi.'),[
   task('pattern_next','patterns',text('The signal pulses 3, 6, 12, 24. Find the next pulse.', 'Signāls pulsē 3, 6, 12, 24. Atrodi nākamo impulsu.'),{sequence:[3,6,12,24],choices:['48','36','25']},text('Look for a multiplication rule between neighboring pulses.', 'Meklē reizināšanas likumu starp blakus impulsiem.'),text('24 × 2 = 48. The signal is decoded.', '24 × 2 = 48. Signāls ir atšifrēts.'),{correctIndex:0}),
-  task('function_machine','patterns',text('The amplifier changes 48 into 80. Which rule fits?', 'Pastiprinātājs pārvērš 48 par 80. Kurš likums der?'),{input:48,output:80,choices:['+32','×2','+24']},hint.route,text('48 + 32 = 80. The amplifier works.', '48 + 32 = 80. Pastiprinātājs darbojas.'),{correctIndex:0}),
+  task('function_machine','patterns',text('The amplifier changes 48 into 80. Which rule fits?', 'Pastiprinātājs pārvērš 48 par 80. Kāds likums der?'),{input:48,output:80,choices:['+32','×2','+24']},hint.route,text('48 + 32 = 80. The amplifier works.', '48 + 32 = 80. Pastiprinātājs darbojas.'),{correctIndex:0}),
   choice('patterns',text('Complete the transmission code. Which value is missing? 80, 40, ?, 10, 5.', 'Pabeidz pārraides kodu. Kurš skaitlis trūkst? 80, 40, ?, 10, 5.'),20,[30,40],text('Look for a rule that fits all the code values.', 'Meklē likumu, kas der visiem koda skaitļiem.'),text('80, 40, 20, 10, 5. Each value is half the one before. The message is ready!', '80, 40, 20, 10, 5. Katrs skaitlis ir puse no iepriekšējā. Ziņa ir gatava!')),
 ]);
 finale('hard','measurement','shelter',text('Build the rooftop shelter','Uzbūvē jumta patvērumu'),text('Measure the roof, scale the delivery and estimate the spare supplies.', 'Izmēri jumtu, pārrēķini piegādi un aptuveni novērtē rezerves krājumus.'),[
@@ -429,6 +447,13 @@ simplifyEasyFractions({ puzzles, lessons, pathExtras });
 smoothMediumFractions({ puzzles, lessons, pathExtras });
 smoothHardFractions({ puzzles, lessons, pathExtras });
 varyFractionExamples({ puzzles, lessons, pathExtras });
+applyAdditionPath({ puzzles, lessons, pathExtras });
+applySubtractionPath({ puzzles, lessons, pathExtras });
+applyFractionPath({ puzzles, lessons, pathExtras });
+applyOperationsPath({ puzzles, lessons, pathExtras });
+applyMultiplicationPath({ puzzles, lessons, pathExtras, topics });
+applyPercentagesPath({ puzzles, lessons, pathExtras });
+applyLogicPath({ puzzles, lessons, pathExtras });
 writeGenerated('data/puzzle-bridge-lessons.json', BRIDGE_PLANS.map(({id,type,difficulty})=>({id,type,difficulty})));
 addRussianLearningText(topics);
 addRussianLearningText(lessons);
@@ -436,8 +461,19 @@ addRussianLearningText(lessonBossScenes);
 puzzles.ru = Object.fromEntries(['easy', 'medium', 'hard'].map(tier => [tier, puzzles.en[tier].map(russianPuzzle)]));
 const everydayReviews = appendEverydayTopics({ topics, lessons, puzzles, pathExtras });
 Object.assign(everydayReviews, appendCatPlans({ topics, lessons, puzzles, pathExtras }));
+applyTimePath({ puzzles, lessons, pathExtras, everydayReviews });
+applyMoneyPath({ puzzles, lessons, pathExtras, everydayReviews });
+applyCapacityPath({ puzzles, lessons, pathExtras, everydayReviews });
+applyDataPath({ puzzles, lessons, pathExtras, everydayReviews });
+applySpatialPath({ puzzles, lessons, pathExtras, everydayReviews });
+applyNumbersPath({ puzzles, lessons, pathExtras });
+applyDivisionPath({ puzzles, lessons, pathExtras });
+applyPatternsPath({ puzzles, lessons, pathExtras, everydayReviews });
+applyMeasurementPath({ puzzles, lessons, pathExtras });
 applyPuzzleClarity({ puzzles });
 applyActivityMix({ puzzles, lessons, pathExtras });
+applyFixMistakeWording({ puzzles });
+applyRussianDash({ puzzles, everydayReviews });
 assert.equal(new Set(lessons.map(lesson => lesson.id)).size, lessons.length, "Lesson IDs must be unique");
 writeGenerated('data/puzzle-path-extras.json', pathExtras);
 writeGenerated('data/everyday-reviews.json', everydayReviews);

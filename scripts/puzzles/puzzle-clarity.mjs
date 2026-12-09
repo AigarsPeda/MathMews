@@ -1,3 +1,20 @@
+import { ruForm } from './count-forms.mjs';
+import { fractionPathIds } from './fraction-path.mjs';
+import { operationsPathIds } from './operations-path.mjs';
+import { multiplicationPathIds } from './multiplication-path.mjs';
+import { additionBoardIds } from './addition-path.mjs';
+import { timePathIds } from './time-path.mjs';
+import { moneyPathIds } from './money-path.mjs';
+import { capacityPathIds } from './capacity-path.mjs';
+import { dataPathIds } from './data-path.mjs';
+import { spatialPathIds } from './spatial-path.mjs';
+import { numbersPathIds } from './numbers-path.mjs';
+import { divisionPathIds } from './division-path.mjs';
+import { measurementPathIds } from './measurement-path.mjs';
+import { logicPathIds } from './logic-path.mjs';
+import { patternsPathIds } from './patterns-path.mjs';
+import { catPlanPathIds } from './cat-plans.mjs';
+import { percentagesPathIds } from './percentages-path.mjs';
 /** Presentation-only revisions. Never change IDs, operands, choices or answers. */
 const T = (en, lv, ru) => ({ en, lv, ru });
 const hints = {
@@ -18,9 +35,15 @@ const objectWords = [
 ];
 export function applyPuzzleClarity({ puzzles }) {
   for (const tier of ['easy', 'medium', 'hard']) for (let index = 0; index < puzzles.en[tier].length; index++) {
+    if ([fractionPathIds, operationsPathIds, multiplicationPathIds, timePathIds, moneyPathIds, capacityPathIds, dataPathIds, spatialPathIds, numbersPathIds, divisionPathIds, percentagesPathIds, measurementPathIds, logicPathIds, patternsPathIds, catPlanPathIds, additionBoardIds].some(ids => ids.has(puzzles.en[tier][index].id))) continue; // Worded on a learning path.
     const source = structuredClone(puzzles.en[tier][index]);
     let question, hint, explanation, contextObjects;
-    if (source.type === 'equation_board') question = T('Get one x on its own.', 'Atstāj vienu x atsevišķi.', 'Оставь слева только x.');
+    if (source.type === 'equation_board') {
+      const { a, b, c } = source.payload;
+      question = source.topic === 'addition' && a === 1 && source.difficulty === 'easy' ? T(`□ + ${b} = ${c}. Get □ alone on the scale.`, `□ + ${b} = ${c}. Atstāj □ vienu uz svariem.`, `□ + ${b} = ${c}. Оставь на весах только □.`)
+        : source.topic === 'addition' && a === 1 ? T(`x + ${b} = ${c}. Get x alone on the scale.`, `x + ${b} = ${c}. Atstāj x vienu uz svariem.`, `x + ${b} = ${c}. Оставь на весах только x.`)
+        : T('Get one x on its own.', 'Atstāj vienu x atsevišķi.', 'Оставь слева только x.');
+    }
     if (source.type === 'ratio_table') {
       const n = source.payload.targetA;
       question = T(`How many litres are in ${n} ${n === 1 ? 'bottle' : 'bottles'}?`, `Cik litru ir ${n} ${n === 1 ? 'pudelē' : 'pudelēs'}?`, `Сколько литров в ${n} ${n === 1 ? 'бутылке' : 'бутылках'}?`);
@@ -28,7 +51,7 @@ export function applyPuzzleClarity({ puzzles }) {
     }
     // Removed story scenes cannot supply visual information to these models.
     if (source.id === 'v2-easy-numbers-train-1') question = T('Arrange the numbered stops from smallest to largest.', 'Sakārto pieturu numurus no mazākā līdz lielākajam.', 'Расположи номера остановок от меньшего к большему.');
-    if (source.type === 'function_machine' && /gear|lantern|tracker|amplifier/.test(source.question)) question = T('Which rule turns this machine’s input into its output?', 'Kurš likums pārveido šīs mašīnas ievadi izvadē?', 'Какое правило превращает входное число машины в выходное?');
+    if (source.type === 'function_machine' && /gear|lantern|tracker|amplifier/.test(source.question)) question = T('Which rule turns this machine’s input into its output?', 'Kāds likums pārveido šīs mašīnas ievadi izvadē?', 'Какое правило превращает входное число машины в выходное?');
     if (source.type === 'operation_path') question = T('Choose operations for the shown steps to reach the target from the starting number.', 'Izvēlies parādīto soļu darbības, lai no sākuma skaitļa sasniegtu mērķi.', 'Выбери действия для показанных шагов, чтобы из начального числа получить целевое.');
     if (source.type === 'target_build' && /lantern|telescope/.test(source.question)) question = T('Keep the numbers in order. Choose operations that make the shown target.', 'Saglabā skaitļu secību. Izvēlies darbības, kas dod parādīto mērķa skaitli.', 'Сохрани порядок чисел. Выбери действия, которые дают указанное целевое число.');
     if (source.type === 'pattern_next' && /music box|signal/.test(source.question)) question = T('Continue the number pattern. What comes next?', 'Turpini skaitļu virkni. Kurš skaitlis ir nākamais?', 'Продолжи числовую последовательность. Какое число следующее?');
@@ -36,11 +59,9 @@ export function applyPuzzleClarity({ puzzles }) {
     if (source.id === 'v2-medium-fractions-fountain-1') question = T('The whole has 8 equal parts. Color 3/8.', 'Veselajam ir 8 vienādas daļas. Iekrāso 3/8.', 'Целое состоит из 8 равных частей. Закрась 3/8.');
     if (source.id === 'v2-easy-fractions-kite-3') question = T('Match 2/6 and 4/6 to their pictures.', 'Savieno 2/6 un 4/6 ar attēliem.', 'Соедини 2/6 и 4/6 с рисунками.');
     if (source.id === 'v2-hard-logic-vault-2') { question = T('Is this division equation correct?', 'Vai šī dalīšanas vienādība ir pareiza?', 'Верно ли это равенство с делением?'); hint = T('Check division by multiplying the proposed answer by the divisor.', 'Pārbaudi dalīšanu, reizinot piedāvāto atbildi ar dalītāju.', 'Проверь деление: умножь предложенный ответ на делитель.'); }
-    if (source.id === 'v2-easy-addition-picnic-3') question = T('Seven ribbons are ready. How many more make thirteen ribbons?', 'Septiņas lentes ir gatavas. Cik vēl vajag, lai būtu trīspadsmit lentes?', 'Семь лент готовы. Сколько ещё нужно, чтобы стало тринадцать лент?');
     if (source.id === 'v2-medium-division-parcels-2') question = T('Share 28 parcels into 4 equal groups. How many in each group?', 'Sadali 28 paciņas 4 vienādās grupās. Cik katrā grupā?', 'Раздели 28 посылок на 4 равные группы. Сколько в каждой группе?');
     if (source.id === 'v2-medium-division-parcels-3') question = T('Share 31 whole parcels into 4 equal groups. How many in each group, and how many remain?', 'Sadali 31 veselu paciņu 4 vienādās grupās. Cik katrā grupā, un cik paliek pāri?', 'Раздели 31 целую посылку на 4 равные группы. Сколько в каждой группе и сколько останется?');
     if (source.id === 'v2-hard-fractions-garden-3') question = T('Each of the 18 planting spaces needs 3 plants. How many plants?', 'Katrā no 18 stādīšanas vietām vajag 3 augus. Cik augu vajag?', 'На каждом из 18 мест для посадки нужно 3 растения. Сколько растений нужно?');
-    if (source.id === 'v2-medium-multiplication-theatre-1') question = T('There are 7 rows of 8 chairs. How many chairs altogether?', 'Ir 7 rindas ar 8 krēsliem katrā. Cik krēslu ir kopā?', 'Есть 7 рядов по 8 стульев. Сколько всего стульев?');
     if (source.id === 'v2-hard-measurement-rates-2') question = T('54 grams of clay fill 3 equal boxes. How many grams fill 5 such boxes?', '54 grami māla piepilda 3 vienādas kastes. Cik gramu piepilda 5 tādas kastes?', '54 грамма глины заполняют 3 одинаковые коробки. Сколько граммов заполнят 5 таких коробок?');
     if (source.type === 'fair_share') hint = hints.share;
     if (source.type === 'route_grid') hint = hints.route;
@@ -51,17 +72,8 @@ export function applyPuzzleClarity({ puzzles }) {
     if (/Try multiplying the last two/.test(source.hint)) hint = T('Multiplication and division come before addition and subtraction. Test the whole expression in that order.', 'Reizināšanu un dalīšanu izpilda pirms saskaitīšanas un atņemšanas. Pārbaudi visu izteiksmi šajā secībā.', 'Умножение и деление выполняют до сложения и вычитания. Проверь всё выражение в этом порядке.');
     if (/\bbells\b/.test(source.question)) {
       const [items, groups] = source.question.match(/\d+/g);
-      question = T(`Share ${items} cookies equally among ${groups} boxes. How many per box?`, `Sadali ${items} cepumus vienādi ${groups} kastēs. Cik katrā kastē?`, `Разложи ${items} печений поровну в ${groups} коробок. Сколько в каждой коробке?`);
+      question = T(`Share ${items} cookies equally among ${groups} boxes. How many per box?`, `Sadali ${items} cepumus vienādi ${groups} kastēs. Cik katrā kastē?`, `Разложи ${items} ${ruForm(items, 'печенье', 'печенья', 'печений')} поровну в ${groups} ${ruForm(groups, 'коробку', 'коробки', 'коробок')}. Сколько в каждой коробке?`);
     }
-    if (source.id === 'v2-medium-subtraction-lift-1') {
-      question = T('There are 92 parcels. Send 37 away. How many remain?', 'Ir 92 paciņas. Nosūti 37 paciņas. Cik paliek?', 'Есть 92 посылки. Отправь 37. Сколько останется?');
-      explanation = T('92 − 37 = 55 parcels.', '92 − 37 = 55 paciņas.', '92 − 37 = 55 посылок.');
-    }
-    if (source.id === 'v2-medium-subtraction-lift-2') {
-      question = T('Of 55 parcels, 28 remain. How many were sent away?', 'No 55 paciņām paliek 28. Cik paciņu nosūtīja?', 'Из 55 посылок осталось 28. Сколько отправили?');
-      explanation = T('55 − 27 = 28. 27 parcels were sent.', '55 − 27 = 28. Nosūtīja 27 paciņas.', '55 − 27 = 28. Отправили 27 посылок.');
-    }
-    if (source.id === 'v2-medium-subtraction-lift-3') question = T('Use 19 of the remaining 28 parcels. Repair the number left.', 'Izmanto 19 no atlikušajām 28 paciņām. Izlabo atlikušo skaitu.', 'Используй 19 из оставшихся 28 посылок. Исправь число оставшихся.');
     if (source.id === 'v2-hard-fractions-garden-3') explanation = T('18 × 3 = 54 plants.', '18 × 3 = 54 augi.', '18 × 3 = 54 растения.');
     if (source.id === 'v2-hard-measurement-rates-2') hint = T('Find the amount for one equal container, then multiply by the number of containers needed.', 'Atrodi daudzumu vienam vienādam traukam un reizini ar vajadzīgo trauku skaitu.', 'Найди количество для одной одинаковой ёмкости, затем умножь на нужное число ёмкостей.');
     if (source.type === 'fraction_strip') hint = T('The bottom number counts all the equal parts of a whole. The top number counts the parts to shade.', 'Apakšējais skaitlis rāda visas vienādās veselā daļas. Augšējais skaitlis rāda iekrāsojamās daļas.', 'Нижнее число показывает все равные части целого. Верхнее число показывает, сколько частей нужно закрасить.');
@@ -70,7 +82,9 @@ export function applyPuzzleClarity({ puzzles }) {
     if (!source.everyday && !source.taskVisual?.object && !source.payload?.object) {
       contextObjects = objectWords.filter(([pattern]) => pattern.test(displayedQuestion)).map(([, object]) => ({ object }));
       if (['addition', 'subtraction'].includes(source.topic) && source.type === 'multiple_choice' && contextObjects.length) {
-        const arithmetic = source.explanation.match(/^(\d+)\s*([+−-])\s*(\d+)\s*=/);
+        // Skip a closing place-value line such as "3 × 10 + 3 = 33": its 10 and 3 are not the story's amounts.
+        const arithmetic = source.explanation.match(/^(\d+)\s*([+−-])\s*(\d+)\s*=/) ?? source.explanation.match(/(?<![×÷]\s?)\b(\d+)\s*([+−-])\s*(\d+)\s*=\s*\d+\.?$/)
+          ?? source.explanation.match(/(?<![×÷]\s?)\b(\d+)\s*([+−-])\s*(\d+)\s*=\s*\d+/);
         if (arithmetic) { const object = contextObjects[0].object; contextObjects = [{object, count:Number(arithmetic[1]), role:'start', primary:true}, {object, count:Number(arithmetic[3]), role:arithmetic[2] === '+' ? 'add' : 'remove'}]; }
       }
     }

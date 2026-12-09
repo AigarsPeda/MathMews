@@ -18,7 +18,7 @@ import { Fragment, useCallback, useContext, useState, type ComponentType, type R
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text as NativeText, useWindowDimensions, View } from 'react-native';
 
-type Props = { puzzle: BridgePuzzle; value: BridgeState | null; onChange: (value: BridgeState | null) => void; answered: boolean; readOnly?: boolean;
+type Props = { /** A typed answer shown inside the balance's mystery box. */ unknownLabel?: string; puzzle: BridgePuzzle; value: BridgeState | null; onChange: (value: BridgeState | null) => void; answered: boolean; readOnly?: boolean;
   /** A read-only model whose question was answered correctly: draw the worked route. */
   solved?: boolean; submitted?: number | Point;
   playbackOwnsControls?: boolean;
@@ -30,14 +30,14 @@ type Props = { puzzle: BridgePuzzle; value: BridgeState | null; onChange: (value
   quietGivens?: boolean };
 
 /** Quiet secondary control (reset, erase, shortcuts): text only, still a 44 pt target. */
-function QuietButton({ id, label, onPress, disabled }: { id: string; label: string; onPress: () => void; disabled?: boolean }) {
+function QuietButton({ id, label, onPress, disabled, neutral }: { neutral?: boolean; id: string; label: string; onPress: () => void; disabled?: boolean }) {
   return <Pressable testID={id} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.quiet, pressed && styles.quietPressed, disabled && styles.disabled]}>
-    <Text style={styles.quietText}>{label}</Text>
+    style={({ pressed }) => [styles.quiet, neutral && styles.neutral, pressed && (neutral ? styles.neutralPressed : styles.quietPressed), disabled && styles.disabled]}>
+    <Text style={[styles.quietText, neutral && styles.neutralText]}>{label}</Text>
   </Pressable>;
 }
 
-export function BridgeTask({ AnswerRow = Fragment, puzzle, value, onChange, answered, readOnly: modelOnly = false, solved = false, quietGivens = false, submitted: coordinateAttempt, onSolutionShown, checkedModel, checkedResult, playbackOwnsControls = false }: Props) {
+export function BridgeTask({ unknownLabel, AnswerRow = Fragment, puzzle, value, onChange, answered, readOnly: modelOnly = false, solved = false, quietGivens = false, submitted: coordinateAttempt, onSolutionShown, checkedModel, checkedResult, playbackOwnsControls = false }: Props) {
   const { t } = useTranslation();
   // Alternate-response tasks also mount this read-only model inside the playback host.
   const captionHost = useContext(PlayProofCaptionContext);
@@ -58,8 +58,8 @@ export function BridgeTask({ AnswerRow = Fragment, puzzle, value, onChange, answ
   const disabled = locked || readOnly;
   const submitted = value?.value == null ? '?' : String(value.value);
   const answerLabel = puzzle.type === 'ratio_table' ? t('bridge.litresAnswer', { amount: submitted }) : t('play.answerLabel', { answer: submitted });
-  const scalarWell = readOnly ? <Text style={styles.note}>{submitted}</Text> : <View testID="bridge-value" accessible accessibilityLabel={result ? `${answerLabel}. ${t(result === 'correct' ? 'mood.correct' : 'play.tryAgain')}` : answerLabel} style={styles.equationRow}>
-    <UnknownWell size={puzzle.type === 'ratio_table' ? 'lg' : 'md'} label={submitted} filled={value?.value != null} active={!disabled}
+  const scalarWell = readOnly ? <UnknownWell label={submitted} /> : <View testID="bridge-value" accessible accessibilityLabel={result ? `${answerLabel}. ${t(result === 'correct' ? 'mood.correct' : 'play.tryAgain')}` : answerLabel} style={styles.equationRow}>
+    <UnknownWell size={puzzle.type === 'ratio_table' ? 'lg' : 'md'} label={submitted} filled={value?.value != null} active={!disabled && value?.value != null}
       style={result === 'correct' ? styles.correctWell : result === 'wrong' ? styles.wrongWell : undefined} />
     {result && <ResultMark kind={result} />}
   </View>;
@@ -124,7 +124,6 @@ export function BridgeTask({ AnswerRow = Fragment, puzzle, value, onChange, answ
       return { operation, amount, next, available, action };
     });
     const moves = value?.equationMoves ?? [];
-    const picked = candidates.find(c => c.operation === pickedOp?.operation && c.amount === pickedOp.amount && c.available);
     function apply(candidate: typeof candidates[number]) {
       if (disabled || isolated || !candidate.available || !candidate.next) return;
       const { operation, amount, next } = candidate;
@@ -132,18 +131,19 @@ export function BridgeTask({ AnswerRow = Fragment, puzzle, value, onChange, answ
       onChange({ equation: next, equationMoves: [...moves, { operation, amount }] });
     }
     model = <>
-      <View nativeID="play-entry-model" testID="play-entry-model"><EquationBoardModel equation={equation}
-        pan={disabled || isolated ? undefined : { label: t('placement.bothPans'), enabled: !!picked, active: !!picked, onPress: () => { if (picked) apply(picked); } }} /></View>
+      {/* One tap does the move to both sides at once; there is no separate "tap the pan" step. */}
+      <View nativeID="play-entry-model" testID="play-entry-model"><EquationBoardModel equation={equation} unknown={unknownLabel ?? (puzzle.difficulty === 'easy' ? '?' : 'x')}
+        readyText={readOnly ? undefined : t(puzzle.difficulty === 'easy' ? 'bridge.equationReadyBox' : 'bridge.equationReady')} /></View>
       {readOnly || isolated ? null : <>
         <AnswerRow><View testID="bridge-operations" style={styles.operations}>{candidates.map(candidate => {
           const { operation, amount, action, next, available } = candidate;
           if (operation === 'divide' && !next) return null;
           const label = t(`bridge.action_${action}`, { amount: Math.abs(amount) });
           return <NumberTile key={`${operation}-${amount}`} testID={`bridge-${operation}-${amount}`} label={fontScale > 1.2 ? `${action === 'divide' ? '÷' : action === 'subtract' ? '−' : '+'}${Math.abs(amount)}` : label}
-            accessibilityLabel={label} disabled={disabled || !available} selected={picked === candidate}
+            accessibilityLabel={t(`bridge.actionBoth_${action}`, { amount: Math.abs(amount) })} disabled={disabled || !available}
             accessibilityActions={[{ name: 'apply', label: t(`bridge.actionBoth_${action}`, { amount: Math.abs(amount) }) }]}
             onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'apply') apply(candidate); }}
-            onPress={() => setPickedOp(picked === candidate ? null : { operation, amount })}
+            onPress={() => apply(candidate)}
             style={[styles.operation, fontScale > 1.2 && styles.largeOperation, !available && styles.operationOff]}
             textStyle={[styles.actionText, !available && styles.actionOff]} />;
         })}</View></AnswerRow>
@@ -168,13 +168,14 @@ export function BridgeTask({ AnswerRow = Fragment, puzzle, value, onChange, answ
         {mode === 'plot' && !quietGivens && <View style={styles.equationRow}>
           <Text style={styles.equation}>{formatPoint(end)}</Text>
         </View>}
-        {mode === 'translate' && !quietGivens ? <View style={styles.equationRow}>
+        {/* A zero move is how "read point A" puzzles are stored, so it gets no arrow chip. */}
+        {mode === 'translate' && !quietGivens && (end.x !== 0 || end.y !== 0) ? <View style={styles.equationRow}>
           <NativeText style={styles.moveChip} accessibilityLabel={t('bridge.moveBy', { x: signed(end.x), y: signed(end.y) })}>
             {[end.x && `${end.x < 0 ? '←' : '→'} ${Math.abs(end.x)}`, end.y && `${end.y < 0 ? '↓' : '↑'} ${Math.abs(end.y)}`].filter(Boolean).join('   ')}
           </NativeText>
         </View> : null}
         <View accessible={!worked && mode !== 'plot'} accessibilityLabel={mode === 'distance' ? `A ${formatPoint(start)}, B ${formatPoint(end)}` : `A ${formatPoint(start)}`}>
-          <CoordinateGrid moveChip={mode === 'translate' && !quietGivens} puzzleId={puzzle.id} playback={checkedDiagram} testID="bridge-plot" min={min} max={max} side={side}
+          <CoordinateGrid moveChip={mode === 'translate' && !quietGivens && (end.x !== 0 || end.y !== 0)} puzzleId={puzzle.id} playback={checkedDiagram} testID="bridge-plot" min={min} max={max} side={side}
             points={[...(mode !== 'plot' ? [{ at: start, label: 'A' }] : []),
               ...(mode === 'distance' ? [{ at: end, label: 'B' }] : [])]}
             learner={mode !== 'distance' ? point : null} route={route} submitted={coordinateAttempt}
@@ -209,12 +210,14 @@ export function BridgeTask({ AnswerRow = Fragment, puzzle, value, onChange, answ
   }
   return <View style={styles.wrap} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
     {!readOnly && puzzle.payload.guided && puzzle.type === 'signed_line' ? <Text style={styles.guide}>{t(`bridge.guide_${puzzle.type}`)}</Text> : null}
+    {/* A guided balance says how the buttons work, never which one to press. */}
+    {!readOnly && puzzle.payload.guided && puzzle.type === 'equation_board' && value == null ? <Text style={styles.guide}>{t('bridge.guide_equation_board_buttons')}</Text> : null}
     {model}
     {!readOnly && !retained && (!scalar || AnswerRow === Fragment) && !(answered && puzzle.type === 'coordinate_map' && !retained) ? <View style={styles.footer}>
-      {puzzle.type === 'signed_line' ? <QuietButton id="bridge-zero" label={t('bridge.selectZero')} onPress={() => onChange({ value: 0 })} disabled={locked || puzzle.payload.min > 0 || puzzle.payload.max < 0} /> : null}
-      {puzzle.type === 'coordinate_map' && puzzle.payload.mode !== 'distance' ? <QuietButton id="bridge-origin" label={t('bridge.selectOrigin')} onPress={() => onChange({ point: { x: 0, y: 0 } })} disabled={locked} /> : null}
+      {puzzle.type === 'signed_line' ? <QuietButton id="bridge-zero" label={t('bridge.selectZero')} onPress={() => onChange({ value: 0 })} disabled={locked || value?.value === 0 || puzzle.payload.min > 0 || puzzle.payload.max < 0} /> : null}
+      {puzzle.type === 'coordinate_map' && puzzle.payload.mode !== 'distance' ? <QuietButton neutral id="bridge-origin" label={t('bridge.selectOrigin')} onPress={() => onChange({ point: { x: 0, y: 0 } })} disabled={locked} /> : null}
       {/* equation_board: no links on entry; one quiet reset appears only after the first move. */}
-      {(puzzle.type === 'equation_board' ? value != null : (value != null || pickedOp != null || puzzle.type === 'signed_line')) && <QuietButton id="bridge-reset" label={t('geometryModels.reset')} onPress={() => { setPickedOp(null); onChange(null); }} disabled={locked} />}
+      {(puzzle.type === 'equation_board' ? value != null : (value != null || pickedOp != null)) && <QuietButton id="bridge-reset" label={t('geometryModels.reset')} onPress={() => { setPickedOp(null); onChange(null); }} disabled={locked} />}
     </View> : null}
   </View>;
 }
@@ -246,6 +249,9 @@ const styles = StyleSheet.create({
   axis: { fontSize: moderateScale(20), fontWeight: '800', fontStyle: 'italic', color: Ink.text, width: moderateScale(16), textAlign: 'center' },
   footer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: moderateScale(16) },
   quiet: { minHeight: 44, paddingHorizontal: moderateScale(12), borderRadius: Radius.control, alignItems: 'center', justifyContent: 'center' },
+  neutral: { backgroundColor: Ink.tray },
+  neutralPressed: { backgroundColor: Ink.guide },
+  neutralText: { color: Ink.soft },
   quietPressed: { backgroundColor: Colors.selectedSurface },
   quietText: { fontSize: moderateScale(16), fontWeight: '700', color: Colors.primaryDark, textAlign: 'center' },
   disabled: { opacity: 0.4 },

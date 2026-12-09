@@ -1,9 +1,110 @@
 import assert from 'node:assert/strict';
 
+const same = list => list.every(n => Math.abs(n - list[0]) < 1e-9);
+const jumps = row => row.slice(1).map((n, i) => n - row[i]);
+const oneRule = row => same(jumps(row)) || same(row.slice(1).map((n, i) => n / row[i])) || same(jumps(jumps(row)));
+/** The single choice that satisfies `fits`; anything else leaves the review without an answer. */
+const only = (choices, fits) => { const found = choices.filter(fits); assert.equal(found.length, 1, `exactly one of ${choices} fits`); return found[0]; };
+function solvePatternReview(p, choices) {
+  let m;
+  const list = text => text.split(', ').map(Number);
+  if ((m = p.match(/^((?:Red|Blue|Green|Yellow)(?:, (?:red|blue|green|yellow))+)\. What comes next\?$/))) {
+    const row = m[1].toLowerCase().split(', '), size = [2, 3].find(n => row.every((c, i) => i < n || c === row[i - n]));
+    const next = row[row.length - size];
+    return next[0].toUpperCase() + next.slice(1);
+  }
+  if ((m = p.match(/^What comes next\? ([\d, ]+), \?\.$/))) return only(choices, c => oneRule([...list(m[1]), +c]));
+  if ((m = p.match(/^Which number is missing\? ([\d?, ]+)\.$/))) return only(choices, c => oneRule(list(m[1].replace('?', c))));
+  if ((m = p.match(/^The ([+−])(\d+) machine gets (\d+)\. What comes out\?$/))) return +m[3] + (m[1] === '+' ? 1 : -1) * +m[2];
+  if ((m = p.match(/^Which rule fits\? ([\d, ]+)\.$/))) return only(choices, c => jumps(list(m[1])).every(d => d === Number(c.replace('−', '-'))));
+  // One changed number: without it, the other four sit on one rule at their own places. Equal steps are tried first,
+  // then steps that change evenly.
+  if ((m = p.match(/^(?:Find the wrong number|One number is wrong): ([\d, ]+)\. Which one\?$/))) {
+    const row = list(m[1]);
+    const slopes = points => points.slice(1).map(([i, n], k) => (n - points[k][1]) / (i - points[k][0]));
+    const curve = points => { const first = slopes(points); return first.slice(1).map((d, k) => (d - first[k]) / (points[k + 2][0] - points[k][0])); };
+    const rest = c => row.map((n, i) => [i, n]).filter(([i]) => i !== row.indexOf(+c));
+    const straight = choices.some(c => row.includes(+c) && same(slopes(rest(c))));
+    return only(choices, c => row.includes(+c) && same((straight ? slopes : curve)(rest(c))));
+  }
+  if ((m = p.match(/^A machine multiplies (\d+) by (\d+) and adds (\d+)\. What comes out\?$/))) return +m[1] * +m[2] + +m[3];
+  if ((m = p.match(/^A machine: (\d+) → (\d+), (\d+) → (\d+), (\d+) → (\d+)\. What does (\d+) become\?$/))) {
+    const [a, b, c, d, e, f, x] = m.slice(1).map(Number), slope = (d - b) / (c - a);
+    assert.equal(b + slope * (e - a), f, p);
+    return b + slope * (x - a);
+  }
+  if ((m = p.match(/^Add all whole numbers from 1 to (\d+)\. What is the total\?$/))) return Array.from({ length: +m[1] }, (_, i) => i + 1).reduce((a, b) => a + b, 0);
+  if ((m = p.match(/^What is the (\d+)(?:st|nd|rd|th) square number\?$/))) return Number(m[1]) ** 2;
+  if ((m = p.match(/^A pattern starts ([\d, ]+)\. What is number (\d+)\?$/))) {
+    const row = list(m[1]);
+    assert.ok(same(jumps(row)), p);
+    return row[0] + (+m[2] - 1) * (row[1] - row[0]);
+  }
+  return undefined;
+}
+
+/** Easy numbers and medium division path reviews (wave 11). */
+function solveNumberDivisionReview(p, choices) {
+  let m;
+  if ((m = p.match(/^Which is the (smallest|biggest): (\d+), (\d+) or (\d+)\?$/))) return (m[1] === 'smallest' ? Math.min : Math.max)(+m[2], +m[3], +m[4]);
+  if ((m = p.match(/^Anna has (\d+) stars and Max has (\d+)\. How many more does Anna have\?$/))) return +m[1] - +m[2];
+  if ((m = p.match(/^Anna has (\d+) stars and Max has (\d+)\. (\d+) friends share them all\. How many each\?$/))) return (+m[1] + +m[2]) / +m[3];
+  if ((m = p.match(/^Which number is one (more|less) than (\d+)\?$/))) return +m[2] + (m[1] === 'more' ? 1 : -1);
+  if ((m = p.match(/^10 and (\d+) make which number\?$/))) return 10 + +m[1];
+  if ((m = p.match(/^(\d+) is 10 and how many more\?$/))) return +m[1] - 10;
+  if ((m = p.match(/^Start at (\d+)\. Hop (\d+) steps? (forward|back)\. Where do you land\?$/))) return +m[1] + (m[3] === 'back' ? -1 : 1) * +m[2];
+  if ((m = p.match(/^Share (\d+) cat treats equally among (\d+) cats\. How many (does each cat get|are left over)\?$/))) return m[3] === 'are left over' ? +m[1] % +m[2] : +m[1] / +m[2];
+  if ((m = p.match(/^Put (\d+) toy mice into baskets, (\d+) in each\. How many baskets\?$/))) return +m[1] / +m[2];
+  if ((m = p.match(/^(\d+) × (\d+) = (\d+)\. What is \3 ÷ \1\?$/))) return +m[2];
+  if ((m = p.match(/^What is (\d+) ÷ (\d+)\?$/))) return +m[1] / +m[2];
+  if ((m = p.match(/^(\d+) children ride in cars with (\d+) seats\. How many cars are needed\?$/))) return Math.ceil(+m[1] / +m[2]);
+  if ((m = p.match(/^(\d+) ÷ \? = (\d+)\. Which number is hidden\?$/))) return +m[1] / +m[2];
+  return undefined;
+}
+
 // Solve the displayed questions, independently of the generator's answer/explanation.
 export function solveAlignedReview(q) {
   const p = q.prompt.en, ns = p.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
   let m;
+  // Pattern reviews (wave 11): rows, machines and square numbers.
+  const patterns = solvePatternReview(p, q.choices);
+  if (patterns !== undefined) return patterns;
+  const counted = solveNumberDivisionReview(p, q.choices);
+  if (counted !== undefined) return counted;
+  // Hard measurement reviews (wave 7).
+  if (/^The cat’s mat has|^A garden bed is/.test(p)) return ns[0]*ns[1];
+  if (p.startsWith('A cat pen is')) return 2*(ns[0]+ns[1]);
+  if (p.startsWith('A rug covers')) return ns[0]/ns[1];
+  if (p.startsWith('A pen uses')) return ns[0]/2-ns[1];
+  if (p.startsWith('Pen A is')) { const a=2*(ns[0]+ns[1]), b=2*(ns[2]+ns[3]); return a>b?'A':a<b?'B':'A = B'; }
+  if (p.startsWith('A room is')) return ns[0]*ns[1]-ns[2]*ns[3];
+  if (p.startsWith('An L-shaped floor')) return ns[0]*ns[1]+ns[2]*ns[3];
+  if (p.startsWith('Anna measures')) { const to = p.match(/How many (\w+) is that/)[1]; return ns[0]*{cm:100,mm:10,g:1000,ml:1000}[to]; }
+  if (p.startsWith('The cat walks')) {
+    const points = [...p.replaceAll('−','-').matchAll(/\((-?\d+), (-?\d+)\)/g)].map(m => [+m[1], +m[2]]);
+    return points.slice(1).reduce((sum,[x,y],i) => sum+Math.abs(x-points[i][0])+Math.abs(y-points[i][1]), 0);
+  }
+  if (/^A garden is .*gap for a gate/.test(p)) return 2*(ns[0]+ns[1])-ns[2];
+  // Fraction reviews (wave 3).
+  const parts = s => s.split('/').map(Number), value = ([n,d]) => n/d;
+  const listed = () => p.match(/\d+\/\d+/g);
+  if (p === 'How many of the equal parts are colored?') return q.diagram.colored;
+  if (p.startsWith('A bar has') && p.includes('equal squares')) return ns[0]*ns[1]/ns[2];
+  if (p === 'Which fraction of this whole is colored?') return `${q.diagram.colored}/${q.diagram.parts}`;
+  if (p === 'Which fraction shows the same colored amount?') return q.choices.find(c => parts(c)[0]*q.diagram.parts === parts(c)[1]*q.diagram.colored);
+  if (p.startsWith('The strip shows') && p.includes('bigger than that')) { const bigger = q.choices.filter(c => value(parts(c)) > q.diagram.colored / q.diagram.parts); assert.equal(bigger.length, 1, p); return bigger[0]; }
+  if (p.startsWith('Which is the biggest:')) return listed().sort((a,b) => value(parts(b)) - value(parts(a)))[0];
+  if (p.startsWith('Which of these is more than one half')) { const over = listed().filter(f => value(parts(f)) > 0.5); assert.equal(over.length, 1, p); return over[0]; }
+  if ((m = p.match(/^What is (\d+)\/(\d+) of (\d+)/))) return +m[1]*+m[3]/+m[2];
+  if ((m = p.match(/^Which fraction equals (\d+)\/(\d+)/))) { const equals = q.choices.filter(c => parts(c)[0]*+m[2] === parts(c)[1]*+m[1]); assert.equal(equals.length, 1, p); return equals[0]; }
+  if ((m = p.match(/^Work out (\d+) × (\d+)\/(\d+)/))) return `${+m[1]*+m[2]}/${m[3]}`;
+  if ((m = p.match(/^Work out (\d+)\/(\d+) \+ (\d+)\/(\d+)/))) {
+    const [a,b,c,d] = m.slice(1).map(Number); let common = Math.max(b,d); while (common % b || common % d) common++;
+    return `${a*common/b + c*common/d}/${common}`;
+  }
+  if ((m = p.match(/^Which mixed number equals (\d+)\/(\d+)/))) return `${Math.floor(+m[1] / +m[2])} ${+m[1] % +m[2]}/${m[2]}`;
+  if ((m = p.match(/^Which decimal equals (\d+)\/(\d+)/))) return Math.round(+m[1]/+m[2]*100)/100;
+  if (p.startsWith('A team plays')) return ns[0] - ns[0]*ns[1]/ns[2] - ns[0]*ns[3]/ns[4];
   if ((m = p.match(/area (\d+) square units and width (\d+)/))) return +m[1] / +m[2];
   if ((m = p.match(/perimeter (\d+) units and width (\d+)/))) return +m[1] / 2 - +m[2];
   if (p.startsWith('Equal-sized strips')) {
@@ -52,13 +153,27 @@ export function solveAlignedReview(q) {
   if (p.includes('rows with') && p.includes('seeds')) return ns[0]*ns[1];
   if (/groups? holds?/.test(p)) return ns[1]/ns[0]*ns[2];
   if (p.startsWith('Start at') && p.includes('step')) return ns[0]+(p.includes('left')?-ns[1]:ns[1]);
-  if ((m=p.match(/Find x: (\d*)x(?: ([+−]) (\d+))? = (-?\d+)/))) return (+m[4]-(m[2]==='−'?-1:1)*+(m[3]??0))/+(m[1]||1);
+  if ((m=p.match(/(?:Find x: |^)(\d*)[x□](?: ([+−]) (\d+))? = (-?\d+)/))) return (+m[4]-(m[2]==='−'?-1:1)*+(m[3]??0))/+(m[1]||1);
   if (p.includes('grid units separate')) return Math.abs(ns[2]-ns[0])+Math.abs(ns[3]-ns[1]);
   if (p.startsWith('Which ordered pair')) return `(${ns[0]}, ${ns[1]})`;
   if (p.startsWith('Start at (')) return `(${ns[0]+ns[2]}, ${ns[1]+ns[3]})`;
+  // Operations reviews (wave 4).
+  if ((m = p.match(/^A machine (adds|takes away|multiplies by) (\d+)(?:, then adds (\d+))?\. (\d+) goes in/))) {
+    const [,verb,n,extra,input] = m, first = verb === 'adds' ? +input + +n : verb === 'takes away' ? +input - +n : +input * +n;
+    return first + +(extra ?? 0);
+  }
+  if ((m = p.match(/^A machine (added|multiplied by) (\d+) and (\d+) came out/))) return m[1] === 'added' ? +m[3] - +m[2] : +m[3] / +m[2];
+  if ((m = p.match(/^Start at (\d+)\. Add (\d+), then multiply by (\d+)/))) return (+m[1] + +m[2]) * +m[3];
+  if ((m = p.match(/^Start at (\d+)\. Multiply by (\d+), then subtract (\d+)/))) return +m[1] * +m[2] - +m[3];
+  if (p.startsWith('How much bigger is')) return ns[0]*ns[1]-ns[2]-ns[3];
+  if ((m = p.match(/^Which number is missing: (\d+) × □ \+ (\d+) = (\d+)/))) return (+m[3] - +m[2]) / +m[1];
+  if (p.startsWith('Anna has') && p.includes('stickers')) return ns[0]-ns[1]*ns[2];
+  if (p.startsWith('A school orders')) return ns[0]*ns[1]-ns[2];
+  if (p.startsWith('A number is multiplied by')) return (ns[2]-ns[1])/ns[0];
+  if (p.startsWith('Max wrote')) return ns[0]+ns[1]*ns[2];
   if (p.startsWith('What is the value of')) {
     // Restricted arithmetic grammar, evaluated independently with ordinary precedence.
-    const expr=p.slice('What is the value of '.length,-1).replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-');
+    const expr=p.slice('What is the value of '.length,-1).replaceAll('×','*').replaceAll('÷','/').replaceAll('−','-').replaceAll('²','**2');
     assert.match(expr,/^[\d\s+*/().-]+$/);
     return Function(`return (${expr})`)();
   }
@@ -71,6 +186,7 @@ export function checkReviewAlignment({load}) {
   const {getModelReview}=load('@/constants/model-review');
   const {getTopicReview}=load('@/constants/topic-review');
   const {getBridgeReview}=load('@/constants/bridge-review');
+  const {getMeasurementReview}=load('@/constants/measurement-review');
   const {numericReview}=load('@/utils/review-question');
   const clone=x=>JSON.parse(JSON.stringify(x));
   let solved=0;
@@ -90,7 +206,7 @@ export function checkReviewAlignment({load}) {
         const numbers=s=>(s.replace(/(\d),(\d)/g,'$1.$2').match(/-?\d+(?:\.\d+)?/g)??[]).map(Number).sort((a,b)=>a-b);
         assert.deepEqual(numbers(q.prompt[lang]),numbers(q.prompt.en),`${l.id}/${lang}: prompt quantities`);
       }
-      const aligned=getBridgeReview(l,day)??getModelReview(l,day)??getTopicReview(l,day,stage);
+      const aligned=getMeasurementReview(l,day)??getBridgeReview(l,day)??getModelReview(l,day)??getTopicReview(l,day,stage);
       if(aligned){
         const expected=solveAlignedReview(q);
         assert.notEqual(expected,undefined,`${l.id}: independent solver covers ${q.prompt.en}`);
@@ -104,9 +220,9 @@ export function checkReviewAlignment({load}) {
     if(l.topicId!=='fractions'||['medium-fractions-explore-7','medium-fractions-explore-8','medium-fractions-explore-9'].includes(l.id))
       assert.ok(seen.size>=(l.format === 'path' ? 3 : l.id==='easy-multiplication-rows'?5:8),`${l.id}: fresh givens, not just shuffled choices (${seen.size})`);
   }
-  for(const id of ['hard-measurement-area','hard-measurement-explore-3','hard-measurement-explore-6','medium-fractions-explore-9','medium-operations-explore-9','hard-measurement-explore-9']){
+  for(const id of ['hard-measurement-area','hard-measurement-explore-3','hard-measurement-explore-6','medium-fractions-explore-9','hard-measurement-explore-9']){
     const l=LEARNING_CATALOG.lessons.find(l=>l.id===id),prompts=Array.from({length:90},(_,i)=>getLearningReview(l,20760+i).prompt.en).join('\n');
-    const required=id.endsWith('area')?['area']:id.endsWith('explore-3')?['perimeter','area']:id.endsWith('explore-6')?['width','height','larger perimeter']:id.startsWith('medium-fractions')?['Exchange one tenth','Exchange ten hundredths','How many hundredths']:['grid units','Change x','ordered pair'];
+    const required=id.endsWith('area')?['rows of']:id.endsWith('explore-3')?['area','fence']:id.endsWith('explore-6')?['cupboard','L-shaped']:id.startsWith('medium-fractions')?['Exchange one tenth','Exchange ten hundredths','How many hundredths']:['grid steps','then up to'];
     required.forEach(word=>assert.ok(prompts.includes(word),`${id}: review ${word}`));
   }
   // Bounds, deduplication and rank variation at zero and near an upper bound.

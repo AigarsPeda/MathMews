@@ -87,6 +87,15 @@ for (const p of allPuzzles.filter(p => ['number_line', 'signed_line', 'fraction_
 const { fractionRevealPlan } = loadPure('@/utils/fraction-reveal');
 for (const p of allPuzzles) {
   const plan = fractionRevealPlan(p);
+  if (p.fractionExample?.arithmetic) {
+    const { numerator, denominator, arithmetic } = p.fractionExample;
+    const terms = [`${numerator}/${denominator}`];
+    if ('multiplier' in arithmetic) terms.unshift(arithmetic.multiplier, '×');
+    else for (const term of arithmetic.terms) terms.push(term.operator, `${term.numerator}/${term.denominator}`);
+    assert.ok(p.question.includes(terms.join(' ')), p.id);
+    assert.equal(plan, null, p.id); // Static arithmetic uses the ordinary checked-answer caption.
+    continue;
+  }
   if ((p.type?.startsWith('fraction_') && p.type !== 'fraction_number_line') || p.fractionExample || p.payload?.rule === 'fractions') assert.ok(plan, p.id);
   if (!plan) continue;
   for (const { numerator, denominator } of plan.diagrams) {
@@ -146,7 +155,8 @@ for (const puzzle of allPuzzles.filter(p => p.everyday?.model.kind === 'grid')) 
   const stops = gridStops(m);
   let col = (m.start - 1) % m.size, row = Math.floor((m.start - 1) / m.size);
   for (let step = 1; step <= gridSteps(m); step++) {
-    if (m.task === 'rotate') [col, row] = [m.size - 1 - row, col];
+    if (m.task === 'rotate') [col, row] = m.clockwise === false ? [row, m.size - 1 - col] : [m.size - 1 - row, col];
+    else if (m.task === 'reflect' && m.axis === 'horizontal') row = m.size - 1 - row;
     else if (m.task === 'reflect') col = m.size - 1 - col;
     else if (step <= Math.abs(m.dx)) col += Math.sign(m.dx);
     else row += Math.sign(m.dy);
@@ -156,8 +166,10 @@ for (const puzzle of allPuzzles.filter(p => p.everyday?.model.kind === 'grid')) 
   assert.equal(stops[0].square, m.start);
   assert.equal(stops.at(-1).square, Number(puzzle.choices[puzzle.correctIndex]), puzzle.id);
   if (m.task === 'reflect') {
-    assert.equal(gridPose(m, .5).x, m.size / 2);
-    assert.equal(gridPose(m, 1).scaleX, -1);
+    // Halfway through the flip the mark sits on its mirror line, then it faces the other way across it.
+    const [along, facing] = m.axis === 'horizontal' ? ['y', 'scaleY'] : ['x', 'scaleX'];
+    assert.equal(gridPose(m, .5)[along], m.size / 2);
+    assert.equal(gridPose(m, 1)[facing], -1);
   }
 }
 const { shapeGeometry } = loadPure('@/utils/puzzle-shapes');
@@ -758,7 +770,7 @@ orderTree = renderOrder({ ...orderProps, answered: true }); tiles()[2].props.onP
 assert.equal(moves.length, 3, 'Answered boards ignore taps');
 // Hard inference tasks must not print a target or counterexample before success.
 const renderFractionBuild = renderHarness('components/puzzle/FractionBuildTask.tsx', 'FractionBuildTask');
-const garden = allPuzzles.find(p => p.id === 'v2-hard-fractions-garden-2');
+const garden = allPuzzles.find(p => p.id === 'v2-easy-fractions-lesson-4-challenge-1');
 assert.equal(garden.payload.hideTarget, true);
 const fractionProps = { puzzle: garden, shadedPieces: 0, selectedSlices: [], onChangeShaded() {}, onToggleSlice() {} };
 for (const state of [{ answered: false, isCorrect: false }, { answered: true, isCorrect: false }]) {
@@ -819,7 +831,11 @@ assert.ok(submittedJudge.props.label.includes(judgePuzzle.response.proposed), 'T
     return model.props;
   }
   for (const mode of ['bundle', 'split']) {
-    const puzzle = allPuzzles.find(p => p.type === 'place_value' && p.payload.mode === mode && p.response?.kind === 'choose');
+    // Wave 2: the exchange puzzle of medium subtraction is no longer one of the converted ones, so a choose variant is built from it when none is authored.
+    const authored = allPuzzles.find(p => p.type === 'place_value' && p.payload.mode === mode && p.response?.kind === 'choose');
+    const source = allPuzzles.find(p => p.type === 'place_value' && p.payload.mode === mode);
+    const split = mode === 'split', t = Math.floor(source.payload.start / 10) - (split ? 1 : 0), o = source.payload.start % 10 + (split ? 10 : 0);
+    const puzzle = authored ?? { ...source, response: { kind: 'choose', options: [`${t} × 10 + ${o} × 1`, `${t + 1} × 10 + ${o} × 1`, `${t} × 10 + ${o + 1} × 1`], correctIndex: 0 } };
     const index = (puzzle.response.correctIndex + 1) % puzzle.response.options.length;
     const [tens, ones] = puzzle.response.options[index].split('+').map(term => parseInt(term.trim(), 10));
     const model = miss(puzzle, 'PlaceValueBuildReveal', task => task.onResponseChange(String(index)));
@@ -921,8 +937,8 @@ for (const difficulty of ['easy', 'medium']) {
   assert.ok(nodes(clockScreen.tree()).some(n => n.type?.name === 'CheckedDrawingTransition' && n.props.preparing));
 }
 // A phase change must preserve the XL prompt slot that anchors the fraction drawing.
-for (const id of ['v2-easy-fractions-explore-6-2', 'v2-medium-fractions-explore-6-4',
-  'v2-easy-fractions-lesson-1-boss-2', 'v2-hard-fractions-explore-10-1']) {
+for (const id of ['v2-easy-fractions-explore-3-2', 'v2-medium-fractions-lesson-4-boss-1',
+  'v2-easy-fractions-lesson-1-boss-2', 'v2-hard-fractions-explore-10-3']) {
   const puzzle = allPuzzles.find(p => p.id === id);
   const play = screen(puzzle, { fontScale: 2.64 });
   const assertPrompt = () => {
@@ -969,7 +985,7 @@ for (const id of ['v2-easy-addition-ten-2', 'v2-easy-subtraction-take-3']) {
       'react-i18next': { useTranslation: () => ({ t: tr, i18n: { language: locale } }) },
     }, 2.64);
     const editor = () => nodes(render(renderTaskView(localPlay.task()).props));
-    const labels = ['trueLabel', 'falseLabel'].map(key => tr(`puzzleTypes.${key}`).replace(/\s*[✓✔✗✘]\s*$/u, ''));
+    const labels = ['yesLabel', 'noLabel'].map(key => tr(`puzzleTypes.${key}`).replace(/\s*[✓✔✗✘]\s*$/u, ''));
     const buttons = editor().filter(n => n.type === 'Pressable' && labels.includes(n.props.accessibilityLabel));
     assert.deepEqual(buttons.map(n => n.props.accessibilityLabel), labels);
     assert.deepEqual(buttons.map(n => n.props.children.props.children), ['✓', '×']);
@@ -1014,11 +1030,12 @@ for (const correct of [false, true]) {
   if (correct) assert.ok(offset >= promptHeight);
   else assert.equal(offset, 0, 'A miss restores the full question above the clock');
   play.refresh();
-  assert.equal(element('play-full-question').children.type, 'StoryHost', 'The checked clock keeps the measured prompt layout');
+  // Wave 6: time lessons tell a real story, so the question itself stays above the clock.
+  assert.equal(element('play-full-question').children.type, 'Pressable', 'The checked clock keeps the measured prompt layout');
 }
 
 // Large checked boards share a scroll with their controls when the countable model needs the stage.
-for (const id of ['v2-medium-fractions-explore-9-4', 'v2-easy-fractions-lesson-7-challenge-1']) {
+for (const id of ['v2-medium-fractions-explore-9-1', 'v2-easy-fractions-lesson-8-challenge-1']) {
   const puzzle = allPuzzles.find(p => p.id === id);
   for (const fontScale of [1, 2.64]) {
     const play = screen(puzzle, { fontScale });
@@ -1089,10 +1106,11 @@ const hardOperations = screen(allPuzzles.find(p => p.id === 'v2-hard-operations-
 const compareEntry = screen(allPuzzles.find(p => p.type === 'compare' && !p.response));
 assert.ok(!compareEntry.text().includes(en.play.mechanicIntro.compare), 'The compare trays supply the answer controls');
 {
-  const sequence = allPuzzles.find(p => p.id === 'v2-easy-patterns-jumps-3');
+  const sequence = allPuzzles.find(p => p.id === 'v2-easy-patterns-fives-3');
   const entry = nodes(screen(sequence, { fontScale: 2.64 }).tree());
   const heading = entry.find(n => n.props.testID === 'play-full-question');
-  assert.equal(heading.props.children.props.children, 'Which number belongs in the gap?');
+  // The closing question stays under the row's lead; the row itself becomes tiles.
+  assert.equal(heading.props.children.props.children, 'Max skips along. Which number is missing?');
   assert.equal(entry.find(n => n.props.testID === 'puzzle-question').props.accessibilityLabel, sequence.question);
 }
 assert.ok(!hardOperations.text().includes(en.play.mechanicIntro.target_buildHard), 'The target builder supplies its own first-encounter cue');
@@ -1125,6 +1143,16 @@ function puzzleCardNodes(props) {
   return nodes(renderPuzzleCard(props)).flatMap(node =>
     node.type?.name === 'StoryQuestion' ? nodes(renderStoryQuestion(node.props)) : [node]);
 }
+const fractionArithmetic = allPuzzles.find(p => p.fractionExample?.arithmetic && p.response?.kind === 'write');
+const fractionAnswer = fractionArithmetic.choices[fractionArithmetic.correctIndex];
+for (const response of [undefined, fractionArithmetic.response,
+  { kind: 'choose', options: fractionArithmetic.choices, correctIndex: fractionArithmetic.correctIndex },
+  { kind: 'judge', proposed: fractionAnswer, isCorrect: true }]) {
+  const puzzle = { ...fractionArithmetic, response };
+  const models = puzzleCardNodes({ puzzle }).filter(node => node.type === 'FractionGivenModel');
+  assert.equal(models.length, 1, response?.kind ?? 'plain choice');
+  assert.equal(models[0].props.example, puzzle.fractionExample);
+}
 for (const puzzle of [allPuzzles.find(p => p.everyday?.model.kind === 'money' && !p.response), allPuzzles.find(p => p.type === 'budget_plan')]) {
   const heading = checked => puzzleCardNodes({ puzzle, checked }).find(node => node.type === 'StoryHost');
   assert.ok(heading(false));
@@ -1151,19 +1179,26 @@ for (const puzzle of [allPuzzles.find(p => p.everyday?.model.kind === 'money' &&
 }
 for (const task of ['read', 'elapsed', 'start', 'finish']) {
   const puzzle = allPuzzles.find(p => p.everyday?.model.kind === 'clock' && p.everyday.model.task === task && !p.response);
-  const story = task === 'start' || task === 'finish';
+  // Wave 6: time lessons show their whole story. Only clock tasks in other topics use the short prompt.
+  assert.equal(puzzle.topic, 'time');
   const storyHost = node => node.type === 'StoryHost';
-  assert.equal(puzzleCardNodes({ puzzle }).some(storyHost), story);
+  assert.equal(puzzleCardNodes({ puzzle }).some(storyHost), false);
   const xl = nodes(screen(puzzle, { fontScale: 2.64 }).tree());
-  assert.equal(xl.some(storyHost), story);
+  assert.equal(xl.some(storyHost), false);
   const questionButton = xl.find(n => n.props.testID === 'puzzle-question');
-  assert.equal(nodes(questionButton).some(n => n.type === 'DiagramIcon' && n.props.name === 'cat'), story);
+  assert.equal(nodes(questionButton).some(n => n.type === 'DiagramIcon' && n.props.name === 'cat'), false);
   assert.equal(questionButton.props.accessibilityLabel, puzzle.question);
   assert.equal(puzzleCardNodes({ puzzle, checked: true }).some(storyHost), false);
   const cue = props => nodes(renderStory({ ...storyProps, puzzle, ...props })).find(n => n.type === 'ClockResponseHint');
   assert.equal(!!cue({}), task === 'read');
   if (task === 'read') assert.equal(cue({ selectedIndex: 0 }).props.interacted, true);
   assert.equal(cue({ answered: true }), undefined);
+}
+for (const task of ['start', 'finish']) {
+  const puzzle = allPuzzles.find(p => p.topic === 'cat-plans' && p.everyday?.model.kind === 'clock' && p.everyday.model.task === task);
+  const card = puzzleCardNodes({ puzzle });
+  assert.equal(card.some(node => node.type === 'StoryHost'), false, `Cat plans keep the whole ${task} story on screen`);
+  assert.ok(card.some(node => node.props?.testID === 'puzzle-question'), `Cat plans show the ${task} story as the question`);
 }
 for (const kind of ['judge', 'write']) {
   const puzzle = allPuzzles.find(p => p.everyday?.model.kind === 'clock' && p.response?.kind === kind);
@@ -1461,7 +1496,7 @@ for (const mode of ['area','perimeter','compare','missing_area','missing_perimet
             assert.equal(label, `${String.fromCharCode(65 + index)} · ${translate('everyday.gridSquare', { number: cell })}`);
           }
           if (puzzle.response?.kind === 'judge') {
-            const expected = translate(attempt.answer.value ? 'puzzleTypes.trueLabel' : 'puzzleTypes.falseLabel').replace(/\s*[✓✔✗✘]\s*$/u, '');
+            const expected = translate(attempt.answer.value ? 'puzzleTypes.yesLabel' : 'puzzleTypes.noLabel').replace(/\s*[✓✔✗✘]\s*$/u, '');
             assert.ok(label === expected || label.endsWith(` · ${expected}`), `${locale}/${puzzle.id}: the mark belongs to the child's verdict`);
             if (puzzle.type === 'coordinate_map') assert.ok(label.startsWith(puzzle.response.proposed + ' · '));
           }
@@ -1638,7 +1673,12 @@ console.log('Geometry screen checks passed: all five modes, empty drafts, correc
 }
 
 for(const type of ['ratio_table','signed_line','equation_board','coordinate_map'])for(const tier of ['easy','medium','hard']) {
- const puzzle=allPuzzles.find(p=>p.type===type&&p.difficulty===tier);
+ // Easy numbers (ages 5–7) now teaches the plain number line, so the Easy tier has no signed line or coordinate map.
+ if (tier === 'easy' && ['signed_line', 'coordinate_map'].includes(type)) continue;
+ // Owner decision (2026-12-09): Easy and Medium balances are answered with a number; only Hard keeps the step buttons.
+ if (tier !== 'hard' && type === 'equation_board') { assert.ok(allPuzzles.filter(p => p.type === type && p.difficulty === tier).every(p => p.response), `${tier} balances take a number`); continue; }
+ const puzzle=allPuzzles.find(p=>p.type===type&&p.difficulty===tier&&!p.response);
+ assert.ok(puzzle, `${tier} ${type}`);
  const target=loadPure('@/utils/bridge-models').bridgeTarget(puzzle),state=screen(puzzle);
  const wrong=type==='equation_board'?{equation:{a:1,b:0,c:999}}:typeof target==='number'?{value:999}:{point:{x:99,y:99}};
  const right=type==='equation_board'?{equation:{a:1,b:0,c:target}}:typeof target==='number'?{value:target}:{point:target};
@@ -1687,7 +1727,8 @@ checkBridgeFeedback({ load: loadPure });
 
 // Real PlaySession: hints escalate only on accepted distinct mistakes, with drafts intact.
 for (const locale of ['en','lv','ru']) for (const type of ['ratio_table','signed_line','equation_board','coordinate_map']) {
-  const puzzle=allPuzzles.find(p=>p.type===type&&p.difficulty==='medium');
+  // Only Hard balances keep the step buttons (owner decision, 2026-12-09), so the equation board is checked there.
+  const puzzle=allPuzzles.find(p=>p.type===type&&p.difficulty===(type==='equation_board'?'hard':'medium') && !p.response);
   const target=loadPure('@/utils/bridge-models').bridgeTarget(puzzle), state=screen(puzzle,{locale});
   const strings=JSON.parse(fs.readFileSync(`locales/${locale}.json`)).play.attemptHints;
   const wrongs=type==='equation_board'

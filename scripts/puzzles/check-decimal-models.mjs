@@ -11,6 +11,21 @@ export function checkDecimalModels({ load }) {
   const { helpKeyFor }=load('@/constants/help-examples');
   const en=readPuzzles('en', 'medium'), lv=readPuzzles('lv', 'medium');
   const boards=en.filter(p=>p.type.startsWith('decimal_'));assert.equal(boards.length,30);
+  const blockTargets = new Map([
+    ['v2-medium-fractions-explore-7-4', 70], ['v2-medium-fractions-lesson-7-challenge-1', 80],
+    ['v2-medium-fractions-explore-8-4', 24], ['v2-medium-medium-fractions-explore-8-path-review-2', 90],
+    ['v2-medium-fractions-lesson-9-challenge-1', 163], ['v2-medium-fractions-lesson-9-boss-2', 164],
+  ]);
+  for (const locale of ['en', 'lv', 'ru']) {
+    const mats = readPuzzles(locale, 'medium').filter(p => p.payload?.blockMat);
+    assert.deepEqual(new Map(mats.map(p => [p.id, p.payload.hundredths])), blockTargets);
+    for (const p of mats) {
+      assert.equal(p.payload.mode, 'build');
+      assert.equal(p.response, undefined, p.id);
+      assert.equal(decimalTotal(initialDecimalPlace(p)), 0, p.id);
+      assert.ok(p.question.includes(decimalLabel(p.payload.hundredths, p.payload.digits, locale)), p.id);
+    }
+  }
   const messageKeys = ['en', 'lv', 'ru'].map(locale => {
     const labels = JSON.parse(fs.readFileSync(`locales/${locale}.json`)).decimalModels;
     const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;

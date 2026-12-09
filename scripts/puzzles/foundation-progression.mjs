@@ -1,11 +1,32 @@
 /** Explicit lesson ranges replace unrelated random quantities in the foundation tracks. */
 import { balanceTruthValues, revisePairTiles } from './progression-revisions.mjs';
 import fs from 'node:fs';
+import { lvCount } from './count-forms.mjs';
 import { taskFingerprint } from './task-repetition.mjs';
 
 const plans = JSON.parse(fs.readFileSync(new URL('../../data/puzzle-foundations.json', import.meta.url), 'utf8'));
 
 const { easyTables: EASY_TABLES, mediumTables: MEDIUM_TABLES } = plans;
+
+// Foundation stories keep their setting when their quantities change.
+const storyCounts = [
+  ['sarkanu lenti', 'sarkanas lentes'], ['zilu lenti', 'zilas lentes'],
+  ['rotaļu pele', 'rotaļu peles'], ['papīra zvaigzne', 'papīra zvaigznes'],
+  ['papīra lapa', 'papīra lapas'], ['viesis', 'viesi'],
+  ['gliemežvāku', 'gliemežvākus'], ['cepums', 'cepumi'], ['cepumu', 'cepumus'],
+  ['grāmata', 'grāmatas'], ['grāmatu', 'grāmatām'],
+];
+const storyQuantity = new RegExp('(\\d+)(?: (' + storyCounts.flat().join('|') + ')(?!\\p{L}))?', 'gu');
+function changeStoryQuantities(question, values, locale) {
+  let index = 0;
+  if (locale !== 'lv') return question.replace(/\d+/g, () => values[index++]);
+  return question.replace(storyQuantity, (_, old, noun) => {
+    const n = values[index++];
+    if (!noun) return n;
+    const forms = storyCounts.find(pair => pair.includes(noun));
+    return n + ' ' + lvCount(n, ...forms);
+  });
+}
 
 function replace(p, spec, locale, slot, constrained = false) {
   const { id, difficulty, ageRange, learning } = p;
@@ -16,8 +37,7 @@ function replace(p, spec, locale, slot, constrained = false) {
   if (difficulty === 'medium' && localized.type === 'multiple_choice' && ['addition', 'subtraction'].includes(localized.topic)) {
     // Keep each authored story while changing its quantities to the lesson's range.
     const values = localized.question.match(/\d+/g);
-    let index = 0;
-    localized.question = p.question.replace(/\d+/g, () => values[index++]);
+    localized.question = changeStoryQuantities(p.question, values, locale);
     const [a, b] = values.map(Number), add = localized.topic === 'addition';
     localized.explanation = `${a} ${add ? '+' : '−'} ${b} = ${add ? a + b : a - b}.`;
   }

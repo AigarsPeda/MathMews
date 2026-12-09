@@ -1,3 +1,4 @@
+import { UnknownWell } from '../kit/PuzzleKit';
 import { LineDot, placeLineLabels } from '../number-line/LineMarks';
 import { ProofEquationSlot } from '../everyday/ProofEquationSlot';
 import { useProofViewport } from '../PlayProofCaption';
@@ -18,9 +19,11 @@ import { PuzzleText } from '../PuzzleText';
 import { EntryBuild, StoryIdleCue } from '../kit/PracticeAffordances';
 
 export function splitNumberSequence(question: string) {
-  const match = /(?:^|\s)((?:[−-]?\d+|\?)(?:,\s*(?:[−-]?\d+|\?)){2,7})[.!]?\s*$/.exec(question);
+  // The row may close the text or be followed by one short question without numbers ("… 8, 10. Which number is missing?").
+  const match = /(?:^|\s)((?:[−-]?\d+|\?)(?:,\s*(?:[−-]?\d+|\?)){2,7})[.!]?(?:\s+([^\d?]*\?))?\s*$/.exec(question);
   if (!match || !match[1].split(',').some(value => value.trim() === '?')) return null;
-  return { question: question.slice(0, match.index).trim(), terms: match[1].split(/,\s*/) };
+  const lead = question.slice(0, match.index).trim(), ask = match[2]?.trim();
+  return { question: ask ? `${lead.replace(/:$/, '.')} ${ask}`.trim() : lead, terms: match[1].split(/,\s*/) };
 }
 
 export function SequenceGivens({ idle = false, terms, solution, attemptValue, settled, writtenAnswer, revealing, landed, beats }: { idle?: boolean; attemptValue?: string; writtenAnswer?: ReactNode; beats?: RevealBeats; terms: string[]; solution?: string; settled: boolean; revealing: boolean; landed: number }) {
@@ -50,19 +53,25 @@ export function SequenceGivens({ idle = false, terms, solution, attemptValue, se
       const hop = delta && example >= start && example < start + row.length - 1;
       const x = (example - start) * (tileWidth + 4) + tileWidth / 2;
       return <View key={start} style={styles.sequenceRow}>
-        {hop && <View testID="sequence-proof-hops" style={{height: hopHeight}}>
-          <Canvas accessible={false} style={StyleSheet.absoluteFill}>
+        {/* Finding the step is the task, so the worked hop appears only with the answer. Its lane is kept so the row does not move. */}
+        {hop && <View testID={revealing || settled ? "sequence-proof-hops" : undefined} style={{height: hopHeight}}>
+          {(revealing || settled) && <><Canvas accessible={false} style={StyleSheet.absoluteFill}>
             {/* friendly-ok: This band connects the two terms that demonstrate the step. */}
             <Path color={Quantity.violet.fill} style="stroke" strokeWidth={10} strokeCap="round" path={`M${x} ${hopHeight - 5} Q${x + (tileWidth + 4) / 2} ${hopHeight - 32} ${x + tileWidth + 4} ${hopHeight - 5}`} />
           </Canvas>
-          <PuzzleText style={[styles.hop, {left: x, width: tileWidth + 4}]}>{delta}</PuzzleText>
+          <PuzzleText style={[styles.hop, {left: x, width: tileWidth + 4}]}>{delta}</PuzzleText></>}
         </View>}
         <View style={styles.terms}>{row.map((term, i) => {
+          if (term === '?' && (writtenAnswer || answer == null)) {
+            return <EntryBuild key={i} index={start + i}><View style={{ width: tileWidth, minHeight: 60, justifyContent: 'center' }}>
+              <StoryIdleCue active={idle}>{writtenAnswer ?? <UnknownWell size="lg" style={{ width: tileWidth, minHeight: 60 }} />}</StoryIdleCue>
+            </View></EntryBuild>;
+          }
           const palette = term !== '?' ? Quantity.teal : revealing && answer ? Quantity.violet : Quantity.amber;
           const label = <DenseLabel role="sequence">{term === '?' ? answer ?? '?' : term}</DenseLabel>;
           return <EntryBuild key={i} index={start + i}><View style={[styles.termLip, {width: tileWidth, backgroundColor: palette.edge}]}>
             <View style={[styles.termFace, {backgroundColor: palette.fill}]}>
-              {term === '?' ? <StoryIdleCue active={idle}>{writtenAnswer ?? label}</StoryIdleCue> : label}
+              {label}
             </View>
           </View></EntryBuild>;
         })}</View>

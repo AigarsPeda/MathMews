@@ -1,9 +1,9 @@
-import { EntryBuild, IdleHint, MovablePiece } from '../kit/PracticeAffordances';
+import { EntryBuild, IdleHint } from '../kit/PracticeAffordances';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CountingCounter } from './CountingCounter';
 import { ProofWindow } from './ProofWindow';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { Ink, Motion, ProofMotion, Quantity, Radius, Shape } from '@/constants/puzzle-theme';
@@ -138,7 +138,6 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
     reducedSteps: true, minTotal: 0, lead: join ? ProofMotion.lead : 0, onDone: running && measured ? onSolutionShown : undefined,
   });
   const drawing = useModelPaint(running && measured, clock);
-  const [picked, setPicked] = useState<boolean | null>(null);
   const [manual, setManual] = useState(0);
   const [movingTo, setMovingTo] = useState<number | null>(null);
   const moving = movingTo !== null;
@@ -232,7 +231,7 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
   const boardHeight = compactEditor ? Math.max(mainTray.top + mainTray.height, bankTray.top + bankTray.height) : layout.height;
   // A first-use cue follows the trays in the outer scroll area. Keep both touch targets
   // visible whenever the space above the keypad can hold the floor-sized drawing.
-  const trayViewportHeight = editorHeight == null || !modelViewport ? undefined
+  const trayViewportHeight = !editing || editorHeight == null || !modelViewport ? undefined
     : Math.max(editorHeight, Math.min(boardHeight, modelViewport.availableModelHeight));
   const tray = (main: boolean) => {
     const bounds = main ? mainTray : bankTray;
@@ -289,31 +288,16 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
         if (!editing && !main && running && join && !bankCount) return null;
         if (!editing) return <View key={String(main)} accessible accessibilityRole="image" accessibilityLabel={label}
           testID={main ? 'counting-main-tray' : 'counting-bank-tray'} style={targetStyle} />;
-        const canPick = donor ? !!next : manual > 0;
-        const pickedHere = picked === donor;
-        const legal = picked !== null && !pickedHere;
-        function activate() {
-          setInteracted(true);
-          if (moving) return;
-          if (legal && picked !== null) { moveOne(picked); setPicked(null); }
-          else if (canPick) setPicked(pickedHere ? null : donor);
-        }
-        const moveLabel = donor ? action : t('challenges.undoStep');
-        const control = {
-          testID: main ? 'counting-main-tray' : 'counting-bank-tray',
-          accessibilityLabel: label || action, accessibilityHint: moveLabel, style: targetStyle, onPress: activate,
-          accessibilityActions: [{ name: 'activate' }, ...(canPick ? [{ name: 'move', label: moveLabel }] : [])],
-          onAccessibilityAction: (event: AccessibilityActionEvent) => {
-            setInteracted(true);
-            if (moving) return;
-            if (event.nativeEvent.actionName === 'move' && canPick) { setPicked(null); moveOne(donor); }
-            else activate();
-          },
+        const canMove = !moving && (donor ? !!next : manual > 0);
+        const activate = () => {
+          if (canMove) { setInteracted(true); moveOne(donor); }
         };
-        return pickedHere || (donor && !legal && canPick)
-          ? <MovablePiece key={String(main)} {...control} borderless selected={pickedHere} />
-          : <Pressable key={String(main)} {...control} accessibilityRole="button" accessibilityState={{selected: false}}
-              onPress={() => { landTick(); activate(); }} style={[targetStyle, legal && {backgroundColor: (main ? Quantity.teal : join ? Quantity.violet : Quantity.amber).light}]} />;
+        const hint = donor ? action : t('challenges.undoStep');
+        return <Pressable key={String(main)} testID={main ? 'counting-main-tray' : 'counting-bank-tray'}
+          accessibilityRole="button" accessibilityLabel={label || action} accessibilityHint={hint}
+          disabled={!canMove} accessibilityState={{ disabled: !canMove }} style={targetStyle}
+          accessibilityActions={canMove ? [{ name: 'activate' }, { name: 'move', label: hint }] : undefined}
+          onAccessibilityAction={activate} onPress={() => { landTick(); activate(); }} />;
       })}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.foreground]}>
         {[...marks(true), ...marks(false)]}
@@ -323,7 +307,7 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
       </View>
     </View></ProofWindow></View></LandingFrame>
     {running && <QuantityEquation text={equation} settled={settled} />}
-    {showCue && <View onLayout={e => setCueHeight(e.nativeEvent.layout.height)}><Caption>{t('friendlyQ.shareHint')}</Caption></View>}
+    {showCue && <View onLayout={e => setCueHeight(e.nativeEvent.layout.height)}><Caption>{t('friendlyQ.transferHint')}</Caption></View>}
   </View>;
   return running ? <RevealSurface beats={clock}>{body}</RevealSurface> : body;
 

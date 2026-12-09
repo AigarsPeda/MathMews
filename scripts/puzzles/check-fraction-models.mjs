@@ -1,7 +1,7 @@
 import { readPuzzles } from './catalog.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FRACTION_PILOT_LESSONS } from './fraction-model-pilot.mjs';
+import { FRACTION_BOARD_LESSONS } from './fraction-path.mjs';
 
 export function checkFractionModels({ load }) {
   const clone = v => JSON.parse(JSON.stringify(v));
@@ -17,7 +17,7 @@ export function checkFractionModels({ load }) {
   assert.deepEqual(baseKeys(labels[0].fractionModels), baseKeys(labels[1].fractionModels));
   for (const l of labels) assert.ok(Object.values(l.fractionModels).every(v => typeof v === 'string' && v.length > 0));
   const boards = en.filter(p => ['fraction_number_line','fraction_strip'].includes(p.type));
-  assert.equal(boards.length,28);
+  assert.equal(boards.length,32); // Wave 3: six board lessons plus a few reviews and challenges.
   const positions = new Set();
   for (const p of boards) {
     const counterpart = lv.find(q=>q.id===p.id), { numerator:n,denominator:d } = p.payload;
@@ -84,8 +84,8 @@ export function checkFractionModels({ load }) {
   const { PUZZLE_PATHS, getPathStepState, isPathAvailable } = load('@/constants/puzzle-path');
   const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
   const { beginTimedChallenge } = load('@/utils/timed-challenge');
-  for(const plan of FRACTION_PILOT_LESSONS) {
-    const lesson=PUZZLE_PATHS.find(l=>l.id===plan.id);
+  for(const id of FRACTION_BOARD_LESSONS) {
+    const lesson=PUZZLE_PATHS.find(l=>l.id===id);
     const first=lesson.levels.slice(0,4).map(l=>en.find(p=>p.id===l.puzzleIds[0]));
     assert.ok(first.slice(0,3).every(p=>p.payload.guided)&&!first[3].payload.guided,'Guidance fades before independent placement');
     assert.ok(lesson.levels.slice(4,7).every(l=>!boards.some(p=>p.id===l.puzzleIds[0])),'Existing symbolic and picture transfer tasks remain');
@@ -104,5 +104,5 @@ export function checkFractionModels({ load }) {
       if(count===7) assert.deepEqual(clone(restored.progress.challengeAttempt),before.progress.challengeAttempt);
     }
   }
-  console.log('Verified 28 bilingual fraction boards, all tick/partition answers, exact equivalence, endpoints, reset, guidance, and saves at every pilot step.');
+  console.log('Verified 32 bilingual fraction boards, all tick/partition answers, exact equivalence, endpoints, reset, guidance, and saves at every pilot step.');
 }

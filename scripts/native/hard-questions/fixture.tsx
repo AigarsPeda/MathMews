@@ -16,9 +16,9 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const tasks = {
-  Fractions: "v2-hard-fractions-garden-2", Claims: "v2-hard-logic-clues-2",
+  Fractions: "v2-easy-fractions-lesson-4-challenge-1", Claims: "v2-hard-logic-clues-2",
   Area: "v2-hard-measurement-area-1", Operations: "v2-hard-operations-connected-2",
-  Discount: "v2-hard-percentages-quarters-4", Estimate: "v2-hard-measurement-area-3",
+  Discount: "v2-hard-money-lesson-5-1", Estimate: "v2-hard-operations-explore-4-2",
 };
 function Button({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={{ padding: 12, borderRadius: 12, backgroundColor: "#F3EEFF" }}><Text>{label}</Text></Pressable>;
@@ -32,7 +32,7 @@ export default function HardQuestionFixture() {
   const [slices, setSlices] = useState<number[]>([]), [selected, setSelected] = useState<number | null>(null);
   const [operators, setOperators] = useState<(MathOperator | null)[]>([null, null]);
   if (!__DEV__) return <Redirect href="/" />;
-  const puzzle = getPuzzlesByDifficulty(locale, "hard").find(item => item.id === id)!;
+  const puzzle = getPuzzlesByDifficulty(locale, id === tasks.Fractions ? "easy" : "hard").find(item => item.id === id)!;
   function reset(next: string) { setId(next); setAnswered(false); setCorrect(false); setSlices([]); setSelected(null); setOperators([null, null]); }
   return <I18nextProvider i18n={language}><SafeAreaView style={{ flex: 1, backgroundColor: "#FFF5EB" }}>
     <ScrollView contentContainerStyle={{ padding: 18, gap: 14 }}>

@@ -21,6 +21,7 @@ const correctMarkPop = new Keyframe({
 const resultFade = FadeIn.duration(ProofMotion.fade).reduceMotion(ReduceMotion.Never);
 
 type ChoiceButtonProps = {
+  picture?: React.ReactNode;
   label: string;
   /** Spoken answer when the visible label is a formatted form of it. */
   accessibilityAnswer?: string;
@@ -41,7 +42,7 @@ type ChoiceButtonProps = {
  * a checked answer shows a check or cross while the hit frame stays fixed.
  */
 export function ChoiceButton({
-  label,
+  label, picture,
   accessibilityAnswer,
   fitSubmission = false,
   fitLabel = false,
@@ -74,11 +75,11 @@ export function ChoiceButton({
             radius={Shape.card(64)} raised={!disabled} />
         </Animated.View>
         <View style={[styles.content, fitSubmission && styles.submissionContent]}>
-          {fitSubmission ? <View style={styles.answerWords}>
+          {picture ?? (fitSubmission ? <View style={styles.answerWords}>
             {label.trim().split(/\s+/u).map((word, index) => <Text key={index} style={[textStyle, styles.answerWord]}
               numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} android_hyphenationFrequency="none">{word}</Text>)}
           </View> : <Text style={textStyle} numberOfLines={fitLabel ? 1 : undefined}
-            adjustsFontSizeToFit={fitLabel} minimumFontScale={fitLabel ? .5 : undefined}>{label}</Text>}
+            adjustsFontSizeToFit={fitLabel} minimumFontScale={fitLabel ? .5 : undefined}>{label}</Text>)}
           {result ? <Animated.View key={result} entering={showCorrect && !reducedMotion ? correctMarkPop : resultFade}>
             <ResultMark kind={result} size={fitSubmission ? 14 : moderateScale(16)} />
           </Animated.View> : null}

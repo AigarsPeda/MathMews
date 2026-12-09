@@ -15,17 +15,19 @@ export function gridPose(model: GridModel, step: number) {
   const startY = Math.floor((model.start - 1) / model.size) + .5;
   const centre = model.size / 2;
   if (model.task === 'rotate') {
-    const angle = step * Math.PI / 2;
+    const angle = step * (model.clockwise === false ? -Math.PI : Math.PI) / 2;
     const dx = startX - centre, dy = startY - centre;
     return { x: centre + dx * Math.cos(angle) - dy * Math.sin(angle),
-      y: centre + dx * Math.sin(angle) + dy * Math.cos(angle), angle, scaleX: 1 };
+      y: centre + dx * Math.sin(angle) + dy * Math.cos(angle), angle, scaleX: 1, scaleY: 1 };
   }
   if (model.task === 'reflect') {
-    const scaleX = Math.cos(Math.PI * step);
-    return { x: centre + (startX - centre) * scaleX, y: startY, angle: 0, scaleX };
+    const flip = Math.cos(Math.PI * step);
+    // A horizontal mirror swaps top and bottom; the default vertical mirror swaps left and right.
+    if (model.axis === 'horizontal') return { x: startX, y: centre + (startY - centre) * flip, angle: 0, scaleX: 1, scaleY: flip };
+    return { x: centre + (startX - centre) * flip, y: startY, angle: 0, scaleX: flip, scaleY: 1 };
   }
   const across = Math.min(step, Math.abs(model.dx));
-  return { x: startX + Math.sign(model.dx) * across, y: startY + Math.sign(model.dy) * (step - across), angle: 0, scaleX: 1 };
+  return { x: startX + Math.sign(model.dx) * across, y: startY + Math.sign(model.dy) * (step - across), angle: 0, scaleX: 1, scaleY: 1 };
 }
 
 export function gridStops(model: GridModel) {

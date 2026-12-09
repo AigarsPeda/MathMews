@@ -4,6 +4,7 @@ import { useRevealBeats, type RevealBeats } from '@/components/puzzle/kit/useRev
 import { numberTileFaces, PuzzleDragBoard, PuzzleDragTile, PuzzleDropArea, PuzzleDropSlot, TileLabel } from '@/components/puzzle/PuzzleDragBoard';
 import { PuzzleText as Text } from '@/components/puzzle/PuzzleText';
 import { Announce } from '@/components/puzzle/tiles/Announce';
+import { PlacementCue } from '@/components/puzzle/tiles/ChoicePlacement';
 import { FeedbackTile, landTick } from '@/components/puzzle/tiles/TileMotion';
 import { Ink, ProofMotion, Quantity, Radius } from '@/constants/puzzle-theme';
 import type { SortBucketsPuzzle } from '@/types/puzzle';
@@ -125,6 +126,7 @@ export function SortBucketsTask({ puzzle, initialAnswer, answered, onAnswerChang
         </View>
       </PuzzleDropArea>}
     </PuzzleDragBoard>
+    {!answered && !proof && <PlacementCue instruction={t("challenges.dragOrTapCue")} picked={picked === null ? undefined : labels[picked]} />}
   </View>;
 }
 

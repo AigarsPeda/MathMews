@@ -1,5 +1,6 @@
 import { GridDiagram } from '@/components/puzzle/GridDiagram';
 import { BarChart, type BarControls } from '@/components/puzzle/BarChart';
+import { PictureChart } from './everyday/PictureChart';
 import { MoneyReveal } from '@/components/puzzle/MoneyReveal';
 import { MoneyPurse } from './everyday/MoneyPurse';
 import type { MoneyInput } from '@/utils/puzzle-money';
@@ -19,6 +20,8 @@ export function EverydayDiagram({ model, onSolutionShown, onSelectGroup, selecte
     return <ClockDiagram model={model} clockInput={clockInput} clockAttempt={clockAttempt} elapsedUnit={elapsedUnit} onSolutionShown={onSolutionShown} />;
   } else if (model.kind === 'bars') {
     return <BarChart onSelectGroup={onSelectGroup} selectedGroup={selectedGroup} submitted={submitted} key={JSON.stringify(model)} model={model} onSolutionShown={onSolutionShown} />;
+  } else if (model.kind === 'pictograph') {
+    return <PictureChart submitted={submitted} key={JSON.stringify(model)} model={model} onSolutionShown={onSolutionShown} />;
   } else if (model.kind === 'shapes') {
     return <ShapeDiagram model={model} submitted={submitted} onSolutionShown={onSolutionShown} />;
   } else if (model.kind === 'grid') {

@@ -64,7 +64,7 @@ export function FunctionMachineTask({ AnswerRow = Fragment, puzzle, selectedInde
     {plan && beats.settled && <PuzzleText style={{ textAlign: 'center', fontWeight: '800', color: Ink.text }}>{plan.final}</PuzzleText>}
     {!answered && <AnswerRow><View onLayout={layout.onLayout} style={layout.container}>
       {choices.map((choice, index) => <NumberTile key={index} testID={`machine-rule-${choice}`} label={choice} accessibilityLabel={ruleWords(choice, t)}
-        style={layout.item} selected={placement.picked === index} accessibilityActions={[{ name: 'place', label: socket }]}
+        style={layout.item} selected={selectedIndex === index} accessibilityActions={[{ name: 'place', label: socket }]}
         onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'place') placement.place(index); }} onPress={() => placement.pick(index)} />)}
     </View></AnswerRow>}
   </View>;

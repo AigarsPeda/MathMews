@@ -16,12 +16,15 @@ export function russianText(text) {
     slot + ' ' + ruForm(numbers[index], ...forms.split('|'))).replace(/__N(\d+)__/g, (_, index) => numbers[Number(index)].replace('.', ','));
 }
 
+/** Hand-written Russian for puzzles whose wording comes from a generator (id → question, hint, explanation and, when worded, choices, payload and response). */
+export const russianOverrides = new Map();
+
 /** Localize display text only. IDs, quantities, answers and scene data stay shared. */
 export function addRussianLearningText(value) {
   if (Array.isArray(value)) {
     value.forEach(addRussianLearningText);
   } else if (value && typeof value === 'object') {
-    if (typeof value.en === 'string' && typeof value.lv === 'string') value.ru = russianText(value.en);
+    if (typeof value.en === 'string' && typeof value.lv === 'string') value.ru ??= russianText(value.en);
     else Object.values(value).forEach(addRussianLearningText);
   }
 }
@@ -37,11 +40,10 @@ function localizePayload(value, displayText = false) {
 
 export function russianPuzzle(puzzle) {
   const result = structuredClone(puzzle);
-  for (const key of ['question', 'hint', 'explanation']) result[key] = russianText(result[key]);
-  if (puzzle.id === 'v2-hard-fractions-explore-10-1') {
-    result.question = 'В лотке 48 саженцев. 5/12 — цветы. Сколько цветов?';
-  }
-  if (result.choices) result.choices = result.choices.map(russianText);
-  if (result.payload) result.payload = localizePayload(result.payload);
+  const override = russianOverrides.get(puzzle.id);
+  for (const key of ['question', 'hint', 'explanation']) result[key] = override?.[key] ?? russianText(result[key]);
+  if (result.choices) result.choices = override?.choices ?? result.choices.map(russianText);
+  if (result.payload) result.payload = override?.payload ?? localizePayload(result.payload);
+  if (override?.response) result.response = override.response;
   return result;
 }

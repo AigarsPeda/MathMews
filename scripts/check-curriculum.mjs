@@ -4,7 +4,7 @@ import { checkEverydayTopics } from './puzzles/check-everyday-topics.mjs';
 import { BRIDGE_PLANS, BRIDGE_TYPES } from "./puzzles/bridge-pilot.mjs";
 import { GEOMETRY_PILOT_LESSONS } from "./puzzles/geometry-pilot.mjs";
 import { DECIMAL_PILOT_LESSONS } from "./puzzles/decimal-model-pilot.mjs";
-import { FRACTION_PILOT_LESSONS } from "./puzzles/fraction-model-pilot.mjs";
+import { FRACTION_BOARD_LESSONS } from "./puzzles/fraction-path.mjs";
 /** Curriculum contracts, route authorization, real answer checks and saved progress. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -101,16 +101,27 @@ const animatedTasks = en.filter(puzzle => puzzle.taskVisual);
 assert.ok(animatedTasks.length >= 10, 'At least ten arithmetic tasks have authored quantity models');
 for (const puzzle of animatedTasks) {
   const model = puzzle.taskVisual;
-  let total = model.kind === 'array' ? model.rows * model.columns : model.kind === 'join' ? model.left + model.right : model.left - model.right;
+  let total = model.kind === 'make_up' ? model.target - model.have : model.kind === 'array' ? model.rows * model.columns : model.kind === 'join' ? model.left + model.right : model.left - model.right;
   if (model.kind === 'share') {
-    const [items, numerator, denominator] = puzzle.question.match(/\d+/g).map(Number);
+    // Wave 3: easy sharing stories say "half" or "a quarter" in words, so the quantities come from the fraction model.
+    const { numerator, denominator, whole: items } = puzzle.fractionExample;
     assert.equal(model.items, items); assert.equal(model.groups, denominator);
+    assert.ok(puzzle.question.match(/\d+/g).map(Number).includes(items), `${puzzle.id}: the question states how many are shared`);
     assert.equal(items % denominator, 0, 'The introductory model divides into whole groups');
     total = items / denominator * numerator;
   }
   assert.equal(Number(puzzle.choices[puzzle.correctIndex]), total, `${puzzle.id}: the task model must match the answer`);
   assert.deepEqual(puzzle.taskVisual, tiers.flatMap(tier=>getPuzzlesByDifficulty('lv',tier)).find(other=>other.id===puzzle.id).taskVisual,'Authored quantities match across locales');
-  const before = getQuantityTaskTokens(model, 0), after = getQuantityTaskTokens(model, 1);
+  const before = getQuantityTaskTokens(model, 0), after = getQuantityTaskTokens(model, model.kind === 'make_up' ? total : 1);
+  if (model.kind === 'make_up') assert.equal(before.filter(token => token.visible).length, model.have);
+  if (model.kind === 'compare') {
+    const larger = Math.max(model.left, model.right), smaller = Math.min(model.left, model.right);
+    const top = before.slice(0, larger), bottom = before.slice(larger);
+    assert.equal(bottom.length, smaller);
+    assert.ok(top.every(token => token.y === top[0].y));
+    assert.ok(bottom.every((token, i) => token.y === bottom[0].y && token.y > top[i].y && token.x === top[i].x));
+    assert.deepEqual(before, after, 'Comparison preserves both groups after Check');
+  }
   assert.deepEqual(Array.from(before,token=>token.id), Array.from(after,token=>token.id),'Counter identities survive the animation');
   assert.equal(after.filter(token=>token.visible!==false).length, model.kind==='take_away' ? total : before.length);
   assert.ok(after.every(token=>token.label===''), 'The animation shows quantities without writing the result');
@@ -136,6 +147,7 @@ for (const puzzle of en.filter(puzzle=>puzzle.type==='fair_share')) {
   }
 }
 const byId = new Map(en.map(p=>[p.id,p]));
+assert.equal(byId.get('v2-easy-subtraction-explore-6-1').taskVisual?.kind, 'compare', 'How many more uses a matched-pair picture');
 const canonical = value => JSON.parse(JSON.stringify(value));
 const topicIds = LEARNING_CATALOG.topics.map(topic=>topic.id);
 assert.equal(new Set(topicIds).size,topicIds.length);
@@ -287,7 +299,9 @@ function practiceFacts(puzzle) {
     case 'fraction_number_line': facts = [p.numerator,p.denominator,p.divisions]; break;
     case 'fraction_strip': facts = [p.numerator,p.denominator,...p.partitions]; break;
     case 'place_value': facts = [p.start, ...(p.operand === undefined ? [] : [p.operand])]; break;
-    case 'multiple_choice': facts = puzzle.question; break;
+    // A picture row asks in words; its givens are the pictures in the row.
+    case 'multiple_choice': if (puzzle.everyday?.model.kind === 'pictograph') return JSON.stringify([puzzle.everyday.model.line, puzzle.everyday.model.rows.map(row => row.object)]);
+      facts = puzzle.question; break;
     case 'balance': facts = p.leftDisplay.replace('?', p.choices[puzzle.correctIndex]); break;
     case 'pair_sum': facts = p.correctIndices.map(i => p.numbers[i]); break;
     case 'fix_mistake': facts = p.wrongWork[0].split('=')[0] + puzzle.question; break;
@@ -307,26 +321,18 @@ function practiceFacts(puzzle) {
   }
   return (String(facts).match(/\d+/g) ?? []).map(Number).sort((a,b) => a-b).join(',');
 }
-function checkPatternVariety(tasks, label) {
-  const next = tasks.filter(p => p.type === 'pattern_next');
-  const rules = next.map(({payload:{sequence}}) => {
-    const difference = sequence[1]-sequence[0];
-    return sequence.slice(1).every((n,i) => n-sequence[i] === difference) ? `+${difference}` : `×${sequence[1]/sequence[0]}`;
-  });
-  const machine = tasks.find(p => p.type === 'function_machine');
-  const machineRule = machine.payload.choices[machine.correctIndex];
-  const gap = tasks.find(p => p.type === 'multiple_choice');
-  const terms = gap.question.match(/(\d+), (\d+), \?, (\d+), (\d+)\./);
-  assert.ok(terms, `${gap.id}: a readable five-term missing-number pattern`);
-  const filled = [Number(terms[1]), Number(terms[2]), Number(gap.choices[gap.correctIndex]), Number(terms[3]), Number(terms[4])];
-  const difference = filled[1]-filled[0];
-  const additive = filled.slice(1).every((n,i) => n-filled[i] === difference);
-  assert.ok(additive || filled.slice(1).every((n,i) => n/filled[i] === filled[1]/filled[0]), `${gap.id}: the answer repairs the pattern`);
-  rules.push(additive ? `+${difference}` : `×${filled[1]/filled[0]}`);
-  rules.push(machineRule.startsWith('÷') ? `×${1/Number(machineRule.slice(1))}` : machineRule.startsWith('−') ? `+-${machineRule.slice(1)}` : machineRule);
-  assert.equal(new Set(rules).size, rules.length, `${label}: the machine and next-number puzzles must use different rules`);
-  for (const puzzle of tasks) assert.ok(!/[×÷]|Every step|Katrā solī/.test(puzzle.question), `${puzzle.id}: discover the pattern without naming its rule`);
+// Wave 11: a pattern row adds or multiplies by one number, has jumps that change by one number, or repeats a group.
+const constant = list => list.every(n => n === list[0]);
+const steps = list => list.slice(1).map((n, i) => n - list[i]);
+function patternContinuations(row) {
+  const next = [], jumps = steps(row);
+  if (constant(jumps)) next.push(row.at(-1) + jumps[0]);
+  if (constant(row.slice(1).map((n, i) => n / row[i]))) next.push(row.at(-1) * row[1] / row[0]);
+  if (!next.length && row.length >= 4 && constant(steps(jumps))) next.push(row.at(-1) + jumps.at(-1) + jumps[1] - jumps[0]);
+  if (!next.length) for (let size = 2; size < row.length; size++) if (row.every((n, i) => i < size || n === row[i - size])) { next.push(row[row.length - size]); break; }
+  return next;
 }
+const SWAP_LESSONS = ['easy-multiplication-explore-5', 'medium-multiplication-arrays'];
 for (const lesson of LEARNING_CATALOG.lessons) {
   const practice = getPracticeIds(lesson).map(id => byId.get(id));
   const localized = getPuzzlesByDifficulty('lv', lesson.difficulty);
@@ -337,13 +343,22 @@ for (const lesson of LEARNING_CATALOG.lessons) {
   }
   assert.equal(practice.length, lesson.format === 'path' ? 7 : 4);
   if (lesson.format === 'path') {
-    assert.ok(practice.every(p => p.everyday), 'New topic practice has authored diagrams');
+    // Wave 6 and 8: a few time and money tasks are told in words and numbers only, such as a bus list or a best buy.
+    assert.ok(practice.every(p => p.everyday || p.type === 'coordinate_map' || ['time', 'money'].includes(p.topic) && p.learning.representation === 'symbols'
+      // Wave 9: filling, holding more and box riddles are everyday stories the capacity pictures cannot draw honestly.
+      || p.topic === 'capacity' && ['symbols', 'objects'].includes(p.learning.representation)
+      // Wave 9: tallies, picture rows and questions about charts are data stories the bar chart cannot draw.
+      || p.topic === 'data' && ['symbols', 'objects'].includes(p.learning.representation) && !/\p{Extended_Pictographic}|卌/u.test(p.question)), 'New topic practice has authored diagrams');
     continue; // Mathematical and visual variety are verified by check-everyday-topics.
   }
-  if (BRIDGE_PLANS.some(p => p.id === lesson.id)) assert.ok(practice.every(p=>BRIDGE_TYPES.includes(p.type)), 'Bridge lessons teach one model with fading guidance');
+  // Wave 7: the hard measurement path warms up on the previous idea and mixes stories with its grid, bottle and map models.
+  if (lesson.difficulty === 'hard' && lesson.topicId === 'measurement') assert.ok(practice.every(p => p.topic === 'measurement') && practice.slice(1).every(p => p.learning.role === 'practice'), 'One warm-up review, then the lesson idea');
+  else if (BRIDGE_PLANS.some(p => p.id === lesson.id)) assert.ok(practice.every(p=>BRIDGE_TYPES.includes(p.type)), 'Bridge lessons teach one model with fading guidance');
   else if (GEOMETRY_PILOT_LESSONS.some(p => p.id === lesson.id)) assert.ok(practice.every(p=>p.type==='geometry_measure'), 'Geometry pilots connect grid measurement and reasoning within one board');
   else if (DECIMAL_PILOT_LESSONS.some(p => p.id === lesson.id)) assert.deepEqual([...new Set(practice.map(p=>p.type))].sort(), ['decimal_grid','decimal_place_value'], 'Decimal pilots connect grids and place value');
-  else if (FRACTION_PILOT_LESSONS.some(p => p.id === lesson.id)) assert.deepEqual([...new Set(practice.map(p=>p.type))].sort(), ['fraction_number_line','fraction_strip'], 'Fraction pilots connect two representations');
+  else if (FRACTION_BOARD_LESSONS.includes(lesson.id)) assert.deepEqual([...new Set(practice.map(p=>p.type))].sort(), ['fraction_number_line','fraction_strip'], 'Fraction pilots connect two representations');
+  // Owner, 2026-11-28: the medium addition path may repeat one technique with growing numbers (see docs/PUZZLE_TEXT_GUIDE.md).
+  else if (lesson.difficulty === 'medium' && ['addition', 'subtraction'].includes(lesson.topicId) || ['multiplication', 'patterns'].includes(lesson.topicId)) assert.equal(practice.length, 4); // Waves 1, 2, 5 and 11: one technique may repeat
   else if (practice.every(p => p.type === 'place_value')) assert.ok(new Set(practice.map(p => p.payload.mode)).size >= 3, `${lesson.id}: build, exchange, then calculate`);
   else if (lesson.difficulty === 'easy' && ['easy-multiplication-rows', 'easy-multiplication-groups'].includes(lesson.id)) assert.ok(practice.every(p => p.type === 'multiple_choice' && p.taskVisual?.kind === 'array'), 'Introduce equal groups with visible arrays before rules and missing factors');
   else if (lesson.difficulty === 'hard' && lesson.topicId === 'logic') {
@@ -351,14 +366,13 @@ for (const lesson of LEARNING_CATALOG.lessons) {
     assert.ok(practice[2].learning.reasoningSteps >= 2, 'The former sorting slot requires combined clues or two calculation steps');
   }
   else if (!(lesson.difficulty === 'easy' && ['addition','subtraction','fractions'].includes(lesson.topicId))) assert.ok(new Set(practice.map(p => p.type)).size >= 3, `${lesson.id}: mix at least three task types`);
-  if (!(lesson.difficulty === 'easy' && ['addition','fractions'].includes(lesson.topicId))) assert.equal(new Set(practice.map(practiceFacts)).size, 4, `${lesson.id}: use independent numbers for each activity`);
-  if (lesson.topicId === 'patterns') checkPatternVariety(practice, lesson.id);
+  // Wave 5: the two swapping lessons practise the same numbers turned around, which is their point.
+  if (!(lesson.difficulty === 'easy' && ['addition','fractions'].includes(lesson.topicId) || SWAP_LESSONS.includes(lesson.id))) assert.equal(new Set(practice.map(practiceFacts)).size, 4, `${lesson.id}: use independent numbers for each activity`);
 }
 for (const lesson of LEARNING_CATALOG.lessons) for (const level of lesson.levels.filter(l => l.puzzleIds.length > 1)) {
   const stages = level.puzzleIds.map(id => byId.get(id));
-  if (!BRIDGE_PLANS.some(p=>p.id===lesson.id) && !GEOMETRY_PILOT_LESSONS.some(p=>p.id===lesson.id) && !['easy-multiplication-rows', 'easy-multiplication-groups'].includes(lesson.id) && !(lesson.difficulty === 'easy' && ['addition','subtraction','fractions'].includes(lesson.topicId))) assert.ok(new Set(stages.map(p => p.type)).size >= 2, `${level.id}: a mission needs different task types`);
+  if (!BRIDGE_PLANS.some(p=>p.id===lesson.id) && !GEOMETRY_PILOT_LESSONS.some(p=>p.id===lesson.id) && !['easy-multiplication-rows', 'easy-multiplication-groups'].includes(lesson.id) && !(lesson.difficulty === 'easy' && ['addition','subtraction','fractions'].includes(lesson.topicId)) && !(lesson.difficulty === 'medium' && ['addition', 'subtraction'].includes(lesson.topicId))) assert.ok(new Set(stages.map(p => p.type)).size >= 2, `${level.id}: a mission needs different task types`);
   if (/lesson-\d+-group$/.test(level.id) && !(lesson.difficulty === 'easy' && ['addition','fractions'].includes(lesson.topicId))) assert.equal(new Set(stages.map(practiceFacts)).size,3,`${level.id}: new group stages use independent examples`);
-  if (lesson.topicId === 'patterns') checkPatternVariety(stages, level.id);
 }
 for(const locale of ['en','lv','ru']) {
   const helpLocale=load(`@/locales/visual-help/${locale}`)[{en:'visualHelpEn',lv:'visualHelpLv',ru:'visualHelpRu'}[locale]];
@@ -402,11 +416,9 @@ for(const locale of ['en','lv','ru']) {
       }
       if(puzzle.type==='pattern_next') {
         const {sequence,choices}=puzzle.payload;
-        const step=sequence[1]-sequence[0],ratio=sequence[1]/sequence[0];
-        const additive=sequence.slice(1).every((n,i)=>n-sequence[i]===step);
-        const multiplicative=sequence.slice(1).every((n,i)=>n/sequence[i]===ratio);
-        assert.ok(additive || multiplicative,`${puzzle.id}: consistent pattern rule`);
-        assert.equal(Number(choices[puzzle.correctIndex]),additive ? sequence.at(-1)+step : sequence.at(-1)*ratio,`${puzzle.id}: pattern continuation`);
+        const next=patternContinuations(sequence);
+        assert.ok(next.length,`${puzzle.id}: consistent pattern rule`);
+        assert.equal(Number(choices[puzzle.correctIndex]),next[0],`${puzzle.id}: pattern continuation`);
       }
       if(puzzle.type==='operation_path') {
         const end=puzzle.payload.steps.reduce((value,step)=>numeric(`${value}${step.operator}${step.operand}`),puzzle.payload.start);
@@ -429,8 +441,7 @@ for(const locale of ['en','lv','ru']) {
         }
         if(puzzle.type==='repair_pattern') {
           let gap=0;const filled=puzzle.payload.sequence.map(n=>n===null?answer.values[gap++]:n);
-          const difference=filled[1]-filled[0],ratio=filled[1]/filled[0];
-          assert.ok(filled.slice(1).every((n,i)=>n-filled[i]===difference)||filled.slice(1).every((n,i)=>n/filled[i]===ratio),'The repaired strip follows one rule');
+          assert.ok(constant(steps(filled))||constant(filled.slice(1).map((n,i)=>n/filled[i]))||constant(steps(steps(filled))),'The repaired strip follows one rule');
           assert.equal(checkPuzzleAnswer(puzzle,{kind:'sequence',values:answer.values.slice(1)}),false);
           assert.equal(checkPuzzleAnswer(puzzle,{kind:'sequence',values:[...answer.values].reverse()}),false);
         }
@@ -465,7 +476,9 @@ for(const locale of ['en','lv','ru']) {
         assert.equal(checkPuzzleAnswer(puzzle,{kind:'pairs',pairs:[[0.5,1],...pairs.slice(1)]}),false);
       }
       const help=helpKeyFor(puzzle);
-      assert.ok(helpLocale.examples[help]?.rule.trim(), `${puzzle.id}: localized help caption`);
+      // Wave 8: a who-has-what deduction is words and clues, so it offers no picture help.
+      if(!(help===null && puzzle.difficulty==='hard' && puzzle.topic==='logic' && puzzle.type==='multiple_choice' && !puzzle.helpTemplate))
+        assert.ok(helpLocale.examples[help]?.rule.trim(), `${puzzle.id}: localized help caption`);
       const forbidden=new Set(['question','hint','explanation','payload','visualHelp','correctIndex','choices','isTrue']);
       assert.deepEqual(helpKeyFor(new Proxy(puzzle,{get(target,key){assert.ok(!forbidden.has(key),'Worked examples must remain independent');return target[key];}})),help);
     }

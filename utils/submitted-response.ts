@@ -1,5 +1,5 @@
 import type { CheckedAttempt } from '@/utils/checked-attempt';
-import { equationText } from '@/utils/bridge-models';
+import { equationText, unknownSymbol } from '@/utils/bridge-models';
 import { compactPlaceValue, placeValueWords } from '@/utils/place-value-words';
 import { gridChoiceLetter } from '@/utils/puzzle-grid';
 import { formatPuzzleMoney } from '@/utils/puzzle-money';
@@ -13,6 +13,7 @@ export function submittedLabel({ puzzle, answer }: Pick<CheckedAttempt, 'puzzle'
     if (model?.kind === 'capacity' && /^\d+(?:[.,]\d+)?$/.test(text)) {
       const value = locale === 'en' ? text.replace(',', '.') : text.replace('.', ',');
       if (model.task === 'containers' || model.task === 'servings') return value;
+      if (model.unit === 'cups') return t('jugSolution.cups', { count: Number(text.replace(',', '.')) });
       return t(model.task === 'litres' ? 'jugSolution.litres' : 'jugSolution.ml', { value });
     }
     if (model?.kind === 'clock' && /^0\d:\d{2}$/.test(text)) return text.slice(1);
@@ -27,7 +28,7 @@ export function submittedLabel({ puzzle, answer }: Pick<CheckedAttempt, 'puzzle'
     return text;
   };
   const gridChoice = (options: readonly string[], choice: string) => `${gridChoiceLetter(options, Number(choice))} · ${t('everyday.gridSquare', { number: choice })}`;
-  const judge = (value: boolean) => t(value ? 'puzzleTypes.trueLabel' : 'puzzleTypes.falseLabel').replace(/\s*[✓✔✗✘]\s*$/u, '');
+  const judge = (value: boolean) => t(value ? 'puzzleTypes.yesLabel' : 'puzzleTypes.noLabel').replace(/\s*[✓✔✗✘]\s*$/u, '');
   switch (answer.kind) {
     case 'distribution': {
       if (puzzle.type !== 'fair_share') return '';
@@ -62,7 +63,7 @@ export function submittedLabel({ puzzle, answer }: Pick<CheckedAttempt, 'puzzle'
     case 'value': return String(answer.value);
     case 'bridge': {
       const { equation, point, value } = answer.state;
-      return equation ? equationText(equation) : point ? '(' + point.x + ', ' + point.y + ')' : puzzle.type === 'ratio_table' ? t('jugSolution.litres', { value }) : String(value);
+      return equation ? equationText(equation, unknownSymbol(puzzle.difficulty)) : point ? '(' + point.x + ', ' + point.y + ')' : puzzle.type === 'ratio_table' ? t('jugSolution.litres', { value }) : String(value);
     }
     case 'operators': return answer.operators.join('  ');
     case 'pair': return puzzle.type === 'pair_sum' ? answer.indices.map(i => puzzle.payload.numbers[i]).join(' + ') : '';

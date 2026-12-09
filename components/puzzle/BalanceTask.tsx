@@ -29,7 +29,7 @@ export function BalanceTask({ AnswerRow = Fragment, puzzle, onSolutionShown, sel
       pan={!answered ? { label: placement.picked === null && selectedIndex !== null ? t('challenges.returnToBank') : pan, active: placement.picked !== null, enabled: placement.enabled, onPress: placement.activate } : undefined} /></View>
     <AnswerRow><View style={styles.rack}>
       {choices.map((choice, index) => <NumberTile key={index} testID={`balance-choice-${index}`} label={choice} disabled={answered}
-        selected={placement.picked === index} onPress={() => placement.pick(index)}
+        selected={selectedIndex === index} onPress={() => placement.pick(index)}
         accessibilityActions={[{ name: 'place', label: pan }]}
         onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'place') placement.place(index); }} />)}
     </View></AnswerRow>

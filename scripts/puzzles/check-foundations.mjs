@@ -7,6 +7,9 @@ import fs from 'node:fs';
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 /** Check actual questions across all ten positions, including challenges and reviews. */
+/** The biggest number each easy numbers lesson may show, from counting to ten up to comparing two-digit numbers. */
+const NUMBER_RANGE = [10, 10, 12, 15, 20, 20, 20, 20, 100, 100];
+
 export function checkFoundations({ load }) {
   const catalog = read('data/puzzle-curriculum.json'), extras = read('data/puzzle-path-extras.json');
   const { getLearningReview } = load('@/constants/learning-review');
@@ -24,14 +27,18 @@ export function checkFoundations({ load }) {
       const tasks = path(lesson);
       assert.equal(tasks.length, 10);
       if (lesson.difficulty === 'easy' && lesson.topicId === 'numbers') {
-        const max = stage === 0 ? 10 : 20;
+        const max = NUMBER_RANGE[stage];
         for (const p of tasks) {
           const values = p.type === 'order_numbers' ? p.payload.numbers : p.type === 'compare' ? [p.payload.optionA, p.payload.optionB]
             : p.type === 'number_line' ? [p.payload.start, p.payload.correctValue, p.payload.max]
-              : p.type === 'sort_buckets' ? [...p.payload.numbers, p.payload.boundary] : p.choices;
+              : p.type === 'sort_buckets' ? [...p.payload.numbers, p.payload.boundary]
+                : p.type === 'true_false' ? p.payload.statement.match(/\d+/g)
+                  : p.type === 'fix_mistake' ? p.payload.choices[p.correctIndex].match(/\d+/g)
+                    : [...p.question.match(/\d+/g) ?? [], ...p.choices.filter(c => /^\d+$/.test(c))];
           assert.ok(values.every(n => Number(n) >= 0 && Number(n) <= max), `${p.id}: no larger numbers appear in a boss, challenge or review before practice`);
-          if (p.type === 'multiple_choice') {
-            const [lower, upper] = p.question.match(/\d+/g).map(Number);
+          const range = p.type === 'multiple_choice' && p.helpTemplate === 'number_range' && p.question.match(/(\d+)\D+(\d+)[^?\d]*\?$/);
+          if (range && !p.question.includes('?,') && !p.question.includes(', ?')) {
+            const [lower, upper] = [Number(range[1]), Number(range[2])];
             for (let seed = 0; seed < 12; seed++) {
               const shuffled = shufflePuzzleChoices(p, `foundation/${seed}`);
               shuffled.choices.forEach((n, index) => assert.equal(checkPuzzleAnswer(shuffled, { kind: 'choice', index }), Number(n) > lower && Number(n) < upper, `${p.id}: every mathematically valid range answer is accepted`));
@@ -48,7 +55,8 @@ export function checkFoundations({ load }) {
       }
       if (lesson.difficulty === 'easy' && lesson.topicId === 'multiplication' && stage < 2) {
         assert.ok(tasks.slice(0, 7).every(p => p.type === 'multiple_choice' && p.taskVisual?.kind === 'array'), 'Teach visible equal groups before machine rules, claims or missing factors');
-        assert.ok(tasks.filter(p => p.taskVisual).every(p => [2, 5].includes(p.taskVisual.columns)), 'Early groups use twos and fives');
+        // Wave 5: the first two lessons count small equal groups, two to five in each.
+        assert.ok(tasks.filter(p => p.taskVisual).every(p => p.taskVisual.columns >= 2 && p.taskVisual.columns <= 5), 'Early groups stay small');
       }
       if (lesson.difficulty === 'medium' && lesson.topicId === 'division') {
         assert.ok(tasks.every(p => p.type !== 'repair_pattern'), 'Division challenges test sharing instead of unexplained powers');
@@ -80,7 +88,7 @@ export function checkFoundations({ load }) {
           if (lesson.difficulty === 'easy' && stage < 2) assert.ok(numbers.some(n => [2, 5].includes(n)));
         }
         if (lesson.topicId === 'division') assert.ok(numbers[1] <= 12 && Number(q.choices[q.correctIndex]) <= 10, 'Daily sharing uses known facts, not two-digit quotients');
-        if (lesson.difficulty === 'easy' && lesson.topicId === 'numbers') assert.ok(q.choices.every(c => Number(c) <= (stage === 0 ? 10 : 20)), 'Daily number choices stay inside the lesson range');
+        if (lesson.difficulty === 'easy' && lesson.topicId === 'numbers') assert.ok(q.choices.every(c => Number(c) <= NUMBER_RANGE[stage]), 'Daily number choices stay inside the lesson range');
         if (lesson.difficulty === 'medium' && lesson.topicId === 'fractions' && stage >= 6 && stage <= 8) {
           assert.equal(Number(q.choices[q.correctIndex]), solveAlignedReview(q), 'Decimal reviews check grids, digit positions and both exchange directions');
         }

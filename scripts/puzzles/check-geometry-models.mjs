@@ -1,7 +1,10 @@
 import { readPuzzles } from './catalog.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { GEOMETRY_PILOT_LESSONS } from './geometry-pilot.mjs';
+import { HARD_MEASUREMENT } from './measurement-hard.mjs';
+// Wave 7: the measurement path decides the grid tasks; these four lessons teach area, perimeter, comparison and missing sides.
+const GRID_LESSONS = ['hard-measurement-area', 'hard-measurement-explore-3', 'hard-measurement-explore-4', 'hard-measurement-explore-5'];
+const gridSpecs = Object.values(HARD_MEASUREMENT).flatMap(p => [...p.practice, p.stretch, ...p.boss, ...p.extra]).filter(s => s.type === 'geometry_measure');
 
 export function checkGeometryModels({load}) {
  const clone=v=>JSON.parse(JSON.stringify(v));
@@ -11,7 +14,9 @@ export function checkGeometryModels({load}) {
  const {getPuzzleDraftAnswer,getPuzzleAttemptHint}=load('@/utils/puzzle-attempt');
  const {helpKeyFor}=load('@/constants/help-examples');
  const puzzles=Object.fromEntries(['en','lv','ru'].map(locale=>[locale,readPuzzles(locale, 'hard')]));
- const en=puzzles.en.filter(p=>p.type==='geometry_measure');assert.equal(en.length,30);
+ const en=puzzles.en.filter(p=>p.type==='geometry_measure');assert.equal(en.length,gridSpecs.length);
+ const facts=list=>list.map(({guided,...payload})=>JSON.stringify(payload)).sort();
+ assert.deepEqual(facts(en.map(p=>clone(p.payload))),facts(gridSpecs.map(s=>clone(s.payload))),'Grid puzzles match the measurement path');
  const labels=['en','lv','ru'].map(l=>JSON.parse(fs.readFileSync(`locales/${l}.json`)).geometryModels);
  for(const label of labels){assert.deepEqual(Object.keys(label).sort(),Object.keys(labels[0]).sort());assert.ok(Object.values(label).every(v=>v.length));}
  const comparisons=new Set();
@@ -70,10 +75,10 @@ export function checkGeometryModels({load}) {
  const {PUZZLE_PATHS,getPathStepState,isPathAvailable}=load('@/constants/puzzle-path');
  const {createDefaultGameSave,parseGameSaveFromValue}=load('@/utils/game-storage');
  const {beginTimedChallenge}=load('@/utils/timed-challenge');
- for(const plan of GEOMETRY_PILOT_LESSONS){
-  const lesson=PUZZLE_PATHS.find(l=>l.id===plan.id),tasks=lesson.levels.map(l=>puzzles.en.find(p=>p.id===l.puzzleIds[0]));
-  assert.equal(tasks.length,10);assert.deepEqual(clone(tasks.map(p=>{const {guided,...payload}=p.payload;return payload;})),plan.tasks);
-  assert.ok(tasks.slice(0,3).every(p=>p.payload.guided)&&tasks.slice(3).every(p=>!p.payload.guided));
+ for(const id of GRID_LESSONS){
+  const lesson=PUZZLE_PATHS.find(l=>l.id===id),tasks=lesson.levels.map(l=>puzzles.en.find(p=>p.id===l.puzzleIds[0]));
+  assert.equal(tasks.length,10);
+  assert.equal(tasks.filter(p=>p?.payload?.guided).length,3,`${id}: three guided boards`);
   for(const locale of ['en','lv','ru'])for(let count=0;count<=10;count++){
    const save=createDefaultGameSave();save.wallet.coins=241;
    save.progress.completedPuzzleIds=lesson.levels.slice(0,count).flatMap(l=>l.puzzleIds);
@@ -87,5 +92,5 @@ export function checkGeometryModels({load}) {
    if(count===7)assert.deepEqual(clone(restored.progress.challengeAttempt),before.progress.challengeAttempt);
   }
  }
- console.log('Verified 30 geometry tasks in English, Latvian and Russian: exact area/perimeter, boundary edges, equal-area comparisons, missing sides, answer entry, guidance and progress across every lesson boundary.');
+ console.log(`Verified ${en.length} geometry tasks in English, Latvian and Russian: exact area/perimeter, boundary edges, equal-area comparisons, missing sides, answer entry, guidance and progress across every lesson boundary.`);
 }

@@ -186,7 +186,7 @@ function DecimalMatContents({ state, units, controls, preview, capacity = state,
           <DenseLabel role="title" maxFontSizeMultiplier={1.8} adjustsFontSizeToFit minimumFontScale={.65}>{unitName}</DenseLabel>
         </Pressable>
         <Pressable collapsable={false} style={{ height: fullWidthExchange ? rowHeights[Math.floor(index / perRow)] : counts[index] }} disabled={!action || exchangeTarget?.disabled}
-          testID={exchangeTarget ? 'decimal-exchange' : undefined} accessibilityRole={action ? 'button' : 'image'} onPress={action}
+          testID={exchangeTarget ? 'decimal-exchange' : `decimal-column-${unit}`} accessibilityRole={action ? 'button' : 'image'} accessibilityState={action ? { disabled: !!exchangeTarget?.disabled } : undefined} onPress={action}
           accessible accessibilityLabel={exchangeTarget?.label ?? t('decimalModels.unitCount', { count, unit: unitName })}
           accessibilityHint={exchangeTarget ? t('decimalModels.unitCount', { count, unit: unitName }) : undefined}
           accessibilityActions={onRemove && count ? [{ name: 'remove', label: removeLabel }] : undefined}

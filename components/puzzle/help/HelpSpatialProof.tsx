@@ -21,32 +21,39 @@ const NUMBER_PT = 24;
 
 function Grid({ model, size, beats }: { model: GridModel; size: number; beats: Beats }) {
   const flip = model.task === 'reflect';
+  const across = flip && model.axis === 'horizontal';
+  const way = model.task === 'rotate' && model.clockwise === false ? -1 : 1;
   const pitch = size / model.size, centre = size / 2, drop = pitch * MARKER_DROP;
   const origin = gridPose(model, 0), target = gridStops(model).at(-1)!.square;
-  const row = Math.floor(origin.y);
+  // The tinted lane runs from the start square to its mirror image: a row, or a column for a horizontal mirror.
+  const lane = Math.floor(across ? origin.x : origin.y);
   const position = beats.position;
   const progress = useDerivedValue(() => flip ? Math.min(1, Math.max(0, (position.value - 1) / 3)) : beatProgress(position.value, 1));
   const x = useDerivedValue(() => flip
-    ? (origin.x + (model.size - 2 * origin.x) * progress.value) * pitch
+    ? (across ? origin.x : origin.x + (model.size - 2 * origin.x) * progress.value) * pitch
     : gridPose(model, progress.value).x * pitch);
-  const y = useDerivedValue(() => gridPose(model, flip ? 0 : progress.value).y * pitch + drop);
+  const y = useDerivedValue(() => flip
+    ? (across ? origin.y + (model.size - 2 * origin.y) * progress.value : origin.y) * pitch + drop
+    : gridPose(model, progress.value).y * pitch + drop);
   const lipY = useDerivedValue(() => y.value + 3);
-  const arc = `M ${centre} ${pitch / 2 + drop} A ${pitch} ${pitch} 0 0 1 ${centre + pitch} ${centre + drop}`;
+  const arc = `M ${centre} ${pitch / 2 + drop} A ${pitch} ${pitch} 0 0 ${way > 0 ? 1 : 0} ${centre + way * pitch} ${centre + drop}`;
   return <View style={{ width: size, height: size }}>
     <Canvas style={StyleSheet.absoluteFill}>
       {Array.from({ length: model.size ** 2 }, (_, i) => {
-        const col = i % model.size;
-        const onRow = flip && Math.floor(i / model.size) === row;
-        const landing = onRow && col === model.size - 1 - Math.floor(origin.x) && beats.landed >= model.size;
-        const active = onRow ? (col === 0 || beats.landed >= col + 1) : (i + 1 === model.start || (beats.landed > 0 && i + 1 === target));
-        const hue = landing ? amber : onRow ? teal : violet;
+        const col = i % model.size, row = Math.floor(i / model.size);
+        const onLane = flip && (across ? col : row) === lane;
+        const place = across ? row : col;
+        const landing = onLane && i + 1 === target && beats.landed >= model.size;
+        const active = onLane ? (place === 0 || beats.landed >= place + 1) : (i + 1 === model.start || (beats.landed > 0 && i + 1 === target));
+        const hue = landing ? amber : onLane ? teal : violet;
         const cell = { x: col * pitch + 2, y: Math.floor(i / model.size) * pitch + 2, width: pitch - 4, r: 9 };
         return <Group key={i}>
           <RoundedRect {...cell} height={pitch - 4} color={active ? hue.edge : Shape.emptyLip} />
           <RoundedRect {...cell} height={pitch - 7} color={active ? hue.light : Shape.empty} />
         </Group>;
       })}
-      {flip ? <RoundedRect x={centre - 8} y={0} width={16} height={size} r={8} color={violet.fill} />
+      {flip ? across ? <RoundedRect x={0} y={centre - 8} width={size} height={16} r={8} color={violet.fill} />
+        : <RoundedRect x={centre - 8} y={0} width={16} height={size} r={8} color={violet.fill} />
         : <>
           <Path path={arc} end={progress} style="stroke" strokeWidth={14} strokeCap="round" color={teal.fill} />
           <Circle cx={centre} cy={centre + drop} r={11} color={teal.edge} />
@@ -148,12 +155,12 @@ export function HelpSpatialProof({ model, height, onSolutionShown }: { model: Sp
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const size = Math.max(100, Math.min(width - 32, height));
-  const key = model.kind === 'grid' ? (model.task === 'rotate' ? 'grid_turn' : 'grid_flip') : model.kind === 'solid' ? 'volume' : 'symmetry';
-  const count = { grid_flip: 4, grid_turn: 1, volume: 2, symmetry: 3 }[key];
+  const key = model.kind === 'grid' ? (model.task === 'rotate' ? model.clockwise === false ? 'grid_turn_back' : 'grid_turn' : model.axis === 'horizontal' ? 'grid_flip_across' : 'grid_flip') : model.kind === 'solid' ? 'volume' : 'symmetry';
+  const count = { grid_flip: 4, grid_flip_across: 4, grid_turn: 1, grid_turn_back: 1, volume: 2, symmetry: 3 }[key];
   // The folded half rests on the other for a moment: that is where the child sees the two halves match.
   const beats = useHelpBeats(count, onSolutionShown, count === 1 ? 1500 : count === 2 ? 1150 : 750,
     key === 'symmetry' ? landed => landed === 2 ? 650 : 240 : key === 'volume' ? landed => landed >= 2 ? 1100 : 300 : 240);
-  const mirrorCount = key === 'grid_flip' && beats.landed > 0
+  const mirrorCount = (key === 'grid_flip' || key === 'grid_flip_across') && beats.landed > 0
     ? beats.landed <= 2 ? String(beats.landed) : `2  │  ${beats.landed - 2}`
     : undefined;
   const layerCount = Math.max(1, beats.landed);

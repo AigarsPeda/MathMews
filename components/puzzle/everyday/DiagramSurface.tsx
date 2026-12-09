@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { Quantity, Motion, PuzzleColors } from '@/constants/puzzle-theme';
+import { Motion, PuzzleColors } from '@/constants/puzzle-theme';
 import { JugGrip } from './JugGrip';
 import { RevealSurface } from '../kit/RevealSurface';
 import type { RevealBeats } from '../kit/useRevealBeats';
@@ -13,9 +13,9 @@ export function DiagramSurface({ beats, playing, children, replayable }: { repla
 }
 
 /** A learner-controlled pointer. Touching above or below it moves one scale division. */
-export function AdjustableTrace({ marks, majors, target, name, contact, height, width, label, style, selectedValue, onMark, hint, jugGrip, bare }: {
+export function AdjustableTrace({ marks, majors, target, name, contact, height, width, label, style, selectedValue, onMark, hint, jugGrip }: {
   marks: readonly number[]; majors: readonly number[]; target: number; name: string; contact: string;
-  hint?: string; jugGrip?: boolean; bare?: boolean; selectedValue?: number; onMark?: (value: number) => void;
+  hint?: string; jugGrip?: boolean; selectedValue?: number; onMark?: (value: number) => void;
   height: number; width: number; label: (value: number) => string; style?: ViewStyle;
 }) {
   const { t } = useTranslation();
@@ -44,14 +44,15 @@ export function AdjustableTrace({ marks, majors, target, name, contact, height, 
       if (event.nativeEvent.actionName === 'decrement') move(-1);
     }}
     onStartShouldSetResponder={() => true}
-    onResponderGrant={event => move(event.nativeEvent.locationY < y + 8 ? 1 : -1)}
+    onResponderGrant={event => move(trace.index === 0 || event.nativeEvent.locationY < y + 8 ? 1 : -1)}
     onResponderMove={onMark && (event => {
       const at = top * (1 - (event.nativeEvent.locationY - 8) / height);
       goTo(marks.reduce((best, n, i) => Math.abs(at - n) < Math.abs(at - marks[best]) ? i : best, 0));
     })}
     onResponderTerminationRequest={onMark && (() => false)}
     style={[{ position: 'absolute', height: height + 16, width: Math.max(44, width) }, style]}>
-    {bare ? null : jugGrip ? <JugGrip x={width / 2} y={y + 8} /> : <><View pointerEvents="none" style={[styles.halo, { top: y - 6, left: (width - pointerWidth) / 2 - 10, width: pointerWidth + 20, opacity: value === target ? 1 : 0 }]} /><View pointerEvents="none" style={[styles.pointer, { top: y + 4, left: (width - pointerWidth) / 2, width: pointerWidth }]} /></>}
+    {jugGrip ? <JugGrip x={width / 2} y={y + 8} /> : trace.index > 0 && <View pointerEvents="none"
+      style={[styles.pointer, { top: y + 4, left: (width - pointerWidth) / 2, width: pointerWidth }]} />}
   </View>;
 }
 
@@ -63,5 +64,4 @@ export function DiagramCaption({ settled, children }: { settled: boolean; childr
 const styles = StyleSheet.create({
   surface: { alignSelf: 'stretch' },
   pointer: { position: 'absolute', height: 8, borderRadius: 4, backgroundColor: PuzzleColors.primary },
-  halo: { position: 'absolute', height: 28, borderRadius: 14, backgroundColor: Quantity.violet.soft },
 });

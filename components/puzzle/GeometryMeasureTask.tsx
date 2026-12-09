@@ -60,7 +60,7 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
   const pairUnits = other ? width + other.width : 0;
   const largestWidth = Math.max(width, other?.width ?? 0);
   const compactDimensions = !!help || available < (other ? pairUnits : width) * floor + (other ? 3 : 2) * (fullSideWidth + 10);
-  const sideWidth = compactDimensions ? Math.ceil(String(Math.max(height, other?.height ?? 0)).length * (help ? 16 : 12) * fontScale + 5) : fullSideWidth;
+  const sideWidth = compactDimensions ? Math.max(missing ? 36 : 0, Math.ceil(String(Math.max(height, other?.height ?? 0)).length * (help ? 16 : 12) * fontScale + 5)) : fullSideWidth;
   const sideSpace = sideWidth + 10;
   // A's side label sits to its left, B's to its right, so only B's wider top label needs a gap between them.
   const pairGap = 40;
@@ -81,7 +81,9 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
   const widthInside = largeType && mode === 'missing_perimeter';
   const figureBudget = (widthInside ? Math.min(78, screen * .09) : Math.min(missing ? 185 : 220, screen * .26)) - laneHeight * (largeType ? 1 : .5);
   const cellFloor = mode === 'area' ? 44 : measure === 'perimeter' ? (mode === 'compare' && !largeType ? 28 : 24) : floor;
-  const unit = help ? Math.max(1, Math.min((available - 2 * sideSpace - 2) / width, (help.height - laneHeight - 34) / height)) : Math.max(cellFloor, Math.min(88, figureBudget / (maxRows * figureCount), horizontal));
+  // Side-by-side pairs were chosen with `floor`, so they keep to it; the larger floor would push the side labels off screen.
+  const minimumUnit = other && !stacked ? Math.min(cellFloor, Math.max(floor, horizontal)) : cellFloor;
+  const unit = help ? Math.max(1, Math.min((available - 2 * sideSpace - 2) / width, (help.height - laneHeight - 34) / height)) : Math.max(minimumUnit, Math.min(88, figureBudget / (maxRows * figureCount), horizontal));
   const tallFigure = maxRows * unit * figureCount + (stacked ? 64 * fontScale : 0) > screen * .36;
   const firstShape = useRef<View>(null), secondShape = useRef<View>(null), stageRef = useRef<View>(null);
   // Where each shape and the tape lane sit inside the stage, so the sides can lift off and slide into the tape.
@@ -165,7 +167,7 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
       </View>);
     return <Figure style={[styles.figure, paired && {width: drawingWidth}]}>
       {!widthInside && <Text style={[styles.dimension, help && styles.helpDimension, {width: topLabelWidth}]}>{name ? `${name} · ` : null}{compactDimensions ? w : dimension(w)}</Text>}
-      <View style={{width: drawingWidth, alignItems: 'center', marginBottom: sideBelow ? 26 * fontScale : 0}}>
+      <View style={{width: drawingWidth, alignItems: 'center', marginBottom: sideBelow ? Math.max(missing ? 36 : 0, 26 * fontScale) : 0}}>
         {paint ? <CoverGrid columns={w} rows={h} unit={size} covered={covered} onChange={setCovered} available={available} /> :
         <View ref={name === 'B' ? secondShape : firstShape} collapsable={false} onLayout={perimeterTape ? remeasure : undefined} testID={`geometry-shape-${name || 'main'}`} accessible={!fillRows && !editableFigure} accessibilityLabel={missing && !done ? t('geometryModels.unknownShape', { width: w }) : t('geometryModels.shape', { name, width: w, height: h })} style={{ ...box, backgroundColor: Shape.seamColor }}>
           {perimeterTape && <View style={{...box, backgroundColor: selectedFigure || help ? figureColor.fill : figureColor.light, borderRadius: 10}} />}
@@ -213,7 +215,8 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
           <Text style={styles.dimension}>{w}</Text>
         </View>}
         <View pointerEvents="none" style={[styles.sideLane, sideBelow ? {top: '100%', alignSelf: 'center'} : sideLeft ? {right: drawingWidth + 8, width: sideWidth, top: 0, bottom: 0, alignItems: 'flex-end'} : {left: drawingWidth + 8, width: sideWidth, top: 0, bottom: 0, alignItems: 'flex-start'}]}>
-          <Text style={[styles.side, help && styles.helpDimension]} accessibilityHint={compactDimensions && (!missing || done) ? dimension(h) : undefined}>{missing && !done ? (checkedResult === 'wrong' && value !== null ? value : '?') : compactDimensions ? h : dimension(h)}</Text>
+          {missing && !done && !(checkedResult === 'wrong' && value !== null) ? <UnknownWell size="sm" /> :
+            <Text style={[styles.side, help && styles.helpDimension]} accessibilityHint={compactDimensions && (!missing || done) ? dimension(h) : undefined}>{missing && !done ? value : compactDimensions ? h : dimension(h)}</Text>}
         </View>
       </View>
     </Figure>;

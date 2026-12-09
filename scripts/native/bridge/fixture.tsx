@@ -1,4 +1,6 @@
 /** Real boards and shared grading with isolated drafts. Never writes player progress. */
+import { PuzzleResponseTask } from '@/components/puzzle/PuzzleResponseTask';
+import type { ResponseValue } from '@/utils/puzzle-response';
 import { BridgeTask } from '@/components/puzzle/BridgeTask';
 import { isBridgePuzzle, type BridgeState } from '@/utils/bridge-models';
 import type { PuzzleDifficulty } from '@/types/puzzle';
@@ -17,13 +19,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 const PREVIOUS_FAST_REFRESH = true;
 // Each case exercises a particular board and solution, independent of lesson ordering.
 const scenarios: [PuzzleDifficulty, string][] = [
-  ['easy', 'v2-easy-multiplication-explore-8-1'], ['easy', 'v2-easy-numbers-explore-8-1'],
-  ['easy', 'v2-easy-addition-explore-8-1'], ['easy', 'v2-easy-numbers-explore-9-1'],
+  ['easy', 'v2-easy-multiplication-explore-8-1'], ['medium', 'v2-medium-subtraction-explore-8-4'],
+  ['easy', 'v2-easy-addition-explore-8-1'], ['medium', 'v2-medium-spatial-lesson-8-2'],
   ['medium', 'v2-medium-multiplication-explore-8-1'], ['medium', 'v2-medium-subtraction-explore-8-1'],
-  ['medium', 'v2-medium-addition-explore-8-4'], ['medium', 'v2-medium-operations-explore-9-1'],
-  ['hard', 'v2-hard-measurement-explore-8-1'], ['hard', 'v2-hard-operations-explore-8-1'],
-  ['hard', 'v2-hard-operations-explore-9-1'], ['hard', 'v2-hard-measurement-explore-9-1'],
-  ['medium', 'v2-medium-subtraction-lesson-8-boss-3'], ['hard', 'v2-hard-measurement-explore-9-4'],
+  ['medium', 'v2-medium-addition-explore-8-4'], ['medium', 'v2-medium-spatial-lesson-8-2'],
+  ['hard', 'v2-hard-measurement-explore-8-2'], ['hard', 'v2-hard-operations-explore-8-1'],
+  ['hard', 'v2-hard-operations-explore-9-1'], ['hard', 'v2-hard-hard-measurement-explore-10-path-review-2'],
+  ['medium', 'v2-medium-subtraction-lesson-8-boss-3'], ['hard', 'v2-hard-measurement-explore-9-2'],
 ];
 export default function BridgeFixture() {
   useEffect(() => {
@@ -36,12 +38,14 @@ export default function BridgeFixture() {
   const [locale, setLocale] = useState<'en' | 'lv' | 'ru'>('en');
   const [slot, setSlot] = useState(0);
   const [point, setPoint] = useState<BridgeState | null>(null);
+  const [response, setResponse] = useState<ResponseValue>(null);
   const [result, setResult] = useState('');
   const [difficulty, id] = scenarios[slot];
   const puzzle = getPuzzlesByDifficulty(locale, difficulty).find(candidate => candidate.id === id)!;
   if (!__DEV__) return <Redirect href="/" />;
-  const answer = getPuzzleDraftAnswer(puzzle, { bridge: point, numberLine: null, choice: null, operators: [], shaded: 0, pairIndices: [], order: [], matchedCount: 0, pairs: [], challenge: null });
-  const reset = () => { setPoint(null); setResult(''); };
+  const written = puzzle.type === 'equation_board' && puzzle.response?.kind === 'write';
+  const answer = getPuzzleDraftAnswer(puzzle, { response: written ? response : undefined, bridge: point, numberLine: null, choice: null, operators: [], shaded: 0, pairIndices: [], order: [], matchedCount: 0, pairs: [], challenge: null });
+  const reset = () => { setPoint(null); setResponse(null); setResult(''); };
   const control = (label: string, id: string, action: () => void, disabled = false) => <Pressable accessibilityRole="button" testID={id} disabled={disabled} onPress={action} style={{ padding: 12, minHeight: 48 }}><Text>{label}</Text></Pressable>;
   return <I18nextProvider i18n={language}><SafeAreaView style={{ flex: 1, backgroundColor: Colors.background, width: locale !== 'en' ? 320 : '100%', alignSelf: 'center' }}>
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
@@ -51,7 +55,8 @@ export default function BridgeFixture() {
     </View>
     <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }}>
       <Text style={{ fontSize: 24, fontWeight: '900', color: Colors.text }}>{puzzle.question}</Text>
-      {isBridgePuzzle(puzzle) ? <BridgeTask key={`${slot}-${locale}`} puzzle={puzzle} value={point}
+      {written ? <PuzzleResponseTask puzzle={puzzle} value={response} onChange={next => { setResponse(next); setResult(''); }}
+        answered={result === 'Correct'} isCorrect={result === 'Correct'} /> : isBridgePuzzle(puzzle) ? <BridgeTask key={`${slot}-${locale}`} puzzle={puzzle} value={point}
         onChange={n => { setPoint(n); setResult(''); }} answered={result === 'Correct'} /> : null}
     </ScrollView>
     <View style={{ paddingHorizontal: 20 }}>

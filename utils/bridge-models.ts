@@ -42,6 +42,8 @@ export function transformEquation(s: EquationState, operation: 'add' | 'divide',
     : [s.a, s.b, s.c].every(v => v % n === 0) ? { a: s.a / n, b: s.b / n, c: s.c / n } : null;
   return next && next.a > 0 && [next.a, next.b, next.c].every(v => Number.isSafeInteger(v) && Math.abs(v) <= 200) ? next : null;
 }
-export function equationText({ a, b, c }: EquationState) {
-  return `${a === 1 ? '' : a}x${b === 0 ? '' : ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}`} = ${c}`;
+/** The unknown is a box for the youngest players and x from medium on. */
+export const unknownSymbol = (difficulty?: string) => difficulty === 'easy' ? '□' : 'x';
+export function equationText({ a, b, c }: EquationState, unknown = 'x') {
+  return `${a === 1 ? '' : a}${unknown}${b === 0 ? '' : ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}`} = ${c}`;
 }

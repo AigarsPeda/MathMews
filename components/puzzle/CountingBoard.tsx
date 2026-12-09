@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import type { QuantityTaskModel } from '@/types/puzzle';
 import { quantityEquation } from '@/utils/quantity-task-scene';
 import { QuantityStage } from './counting/QuantityStage';
+import { ComparisonBoard } from './counting/ComparisonBoard';
+import { MakeUpBoard } from './counting/MakeUpBoard';
 import { ArrayBoard } from './counting/ArrayBoard';
 import { CountingTrays } from './counting/CountingTrays';
 import { TransferBoard } from './counting/TransferBoard';
@@ -14,16 +16,18 @@ import { RevealSurface } from './kit/RevealSurface';
 import { useRevealBeats } from './kit/useRevealBeats';
 
 type BoardProps = {
-  model: Exclude<QuantityTaskModel, {kind: 'share'}>; running: boolean; solved?: boolean; interactive?: boolean; selectedGroups?: number;
+  model: Exclude<QuantityTaskModel, {kind: 'share'}>; running: boolean; tiled?: boolean; solved?: boolean; interactive?: boolean; selectedGroups?: number;
   showExpression: boolean; description: string; onSolutionShown?: () => void;
 };
 export function CountingBoard(props: BoardProps) {
   const {model} = props;
+  if (model.kind === 'compare') return <ComparisonBoard {...props} model={model} />;
+  if (model.kind === 'make_up') return <MakeUpBoard {...props} model={model} />;
   if (model.kind === 'array') return <ArrayScene {...props} model={model} />;
   return model.left + (model.kind === 'join' ? model.right : 0) <= 20
     ? <TransferBoard {...props} model={model} /> : <CountingTrays {...props} model={model} />;
 }
-function ArrayScene({model, running, interactive, onSolutionShown, description}: BoardProps & {model: Extract<QuantityTaskModel, {kind: 'array'}>}) {
+function ArrayScene({model, tiled, running, interactive, onSolutionShown, description}: BoardProps & {model: Extract<QuantityTaskModel, {kind: 'array'}>}) {
   const [width, setWidth] = useState(0);
   const help = useContext(HelpProofContext);
   const beats = useRevealBeats(running ? width ? model.rows : null : 0, {awaitInitialPaint: running && canSnapshotCanvas,
@@ -33,7 +37,7 @@ function ArrayScene({model, running, interactive, onSolutionShown, description}:
   const body = <View onLayout={e => setWidth(e.nativeEvent.layout.width)} testID="practice-board">
     <QuantityStage model="array" locked={!interactive}><View collapsable={false} accessible={!interactive} accessibilityRole={interactive ? undefined : 'image'} accessibilityLabel={description}
       nativeID={running ? 'play-proof-model' : 'play-entry-model'} testID={running ? 'play-proof-model' : 'play-entry-model'}>
-      <ArrayBoard beats={running && width ? beats : undefined} measuredWidth={width} {...{model, running, interactive}} landed={beats.landed} />
+      <ArrayBoard beats={running && width ? beats : undefined} measuredWidth={width} {...{model, tiled, running, interactive}} landed={beats.landed} />
     </View></QuantityStage>
     {running && <QuantityEquation large={!!help} text={equation} settled={beats.settled} />}
   </View>;

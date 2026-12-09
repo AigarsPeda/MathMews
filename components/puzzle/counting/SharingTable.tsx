@@ -2,6 +2,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { QuantityStage } from './QuantityStage';
 import { useProofViewport } from '../PlayProofCaption';
 import { useQuantityPractice } from './QuantityPractice';
+import { Caption } from '../kit/Focus';
 import { HelpProofContext } from '../kit/HelpProofContext';
 import { landTick } from '../kit/proofHaptics';
 import { ProofLanding } from '../kit/ProofFeedback';
@@ -29,10 +30,13 @@ export function sharingSlot(box: Box, slot: number) {
   return {x: box.x + (box.width - box.columns * pitch) / 2 + slot % box.columns * pitch,
     y: box.y + (box.insetY ?? pad) + Math.floor(slot / box.columns) * pitch};
 }
-export function sharingTableLayout(width: number, slots: number[], items: number, groups: number, badges = false, pitch = cell, stacked = false, fill = false) {
-  const padding = badges ? 2 : pad;
-  const across = Math.max(1, Math.min(groups, Math.floor((width + gap) / ((stacked ? 1 : 2) * pitch + 2 * padding + gap))));
-  const columns = Math.max(1, Math.min(stacked ? 1 : Math.ceil(Math.sqrt(Math.max(1, items / groups))),
+export function sharingTableLayout(width: number, slots: number[], items: number, groups: number, badges = false, pitch = cell, stacked = false, fill = false, wide = false) {
+  const padding = badges ? 2 : wide ? pad / 2 : pad;
+  const fits = Math.max(1, Math.min(groups, Math.floor((width + gap) / ((stacked ? 1 : 2) * pitch + 2 * padding + gap))));
+  // Balance the rows (4 trays sit 2 + 2, not 3 + 1) so a lone last tray never hangs below the window.
+  const across = Math.ceil(groups / Math.ceil(groups / fits));
+  // Wide trays lay each share out in one long row, which saves height when the window is short.
+  const columns = Math.max(1, Math.min(stacked ? 1 : wide ? Math.ceil(Math.max(1, items / groups)) : Math.ceil(Math.sqrt(Math.max(1, items / groups))),
     Math.floor(((width + gap) / across - gap - 2 * padding) / pitch)));
   // Picture help spreads the groups over the whole width when they sit in one row.
   const dishWidth = fill && across === groups ? (width - (groups - 1) * gap) / groups : columns * pitch + 2 * padding;
@@ -44,13 +48,13 @@ export function sharingTableLayout(width: number, slots: number[], items: number
   for (let first = 0; first < groups; first += across) {
     const n = Math.min(across, groups - first);
     const capacity = Math.max(1, Math.floor(items / groups), ...slots.slice(first, first + n));
-    const insetY = badges ? 38 : pad;
+    const insetY = badges ? 38 : padding;
     const height = Math.ceil(capacity / columns) * pitch + insetY + padding;
     for (let i = 0; i < n; i++) boxes.push({ x: (width - n * dishWidth - (n - 1) * gap) / 2 + i * (dishWidth + gap),
       y, width: dishWidth, height, columns, insetY, pitch });
     y += height + gap;
   }
-  return { boxes, height: y };
+  return { boxes, height: y - gap };
 }
 
 export type DealFlight = {id: number; destination: number; slot: number};
@@ -162,7 +166,14 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
     pitch = selectedGroups > 0 ? 56 : 76;
     while (pitch > cell && sharingTableLayout(width, counts, items, groups, badges, pitch, stacked, fill).height > help.height) pitch--;
   }
-  const { boxes: positionedBoxes, height } = sharingTableLayout(width, counts, items, groups, badges, pitch, stacked, fill);
+  const [cueHeight, setCueHeight] = useState(0);
+  const visibleHeight = viewport && viewport.availableModelHeight > 0 ? Math.max(1, viewport.availableModelHeight - 8 - (disabled ? 0 : cueHeight + 8)) : undefined;
+  // Outside picture help, keep the last tray inside the window.
+  // First try wider trays, then shrink the cells a little (never below 36 pt).
+  const tooTall = (p: number, w: boolean) => !!visibleHeight && sharingTableLayout(width, counts, items, groups, badges, p, stacked, fill, w).height > visibleHeight;
+  const wide = !help && tooTall(pitch, false);
+  if (!help) while (pitch > 36 && tooTall(pitch, wide)) pitch--;
+  const { boxes: positionedBoxes, height } = sharingTableLayout(width, counts, items, groups, badges, pitch, stacked, fill, wide);
   const leftEdge = Math.min(...positionedBoxes.map(box => box.x));
   const boardWidth = Math.max(...positionedBoxes.map(box => box.x + box.width)) - leftEdge;
   const boxes = positionedBoxes.map(box => ({ ...box, x: box.x - leftEdge }));
@@ -177,7 +188,6 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
     defaultValue: object === 'cookie' ? 'Plate {{n}}' : 'Tray {{n}}' }) : t('friendlyQ.supply', { defaultValue: 'Supply' });
   const activeBox = attemptTray == null ? undefined : boxes[attemptTray];
   const focus = activeBox ? (activeBox.y + activeBox.height / 2) / height : 0;
-  const visibleHeight = viewport && viewport.availableModelHeight > 0 ? Math.max(1, viewport.availableModelHeight - 8) : undefined;
   const inspectedId = attemptTray == null ? -1 : locations.indexOf(attemptTray);
   const selectedPlace = disabled || selected === null ? null : locations[selected];
   const spokenStatus = beats?.settled && attemptTray != null ? `${name(attemptTray)}, ${currentPlaces.filter(p => p === attemptTray).length}` : status(currentPlaces);
@@ -195,8 +205,8 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
   return <View style={styles.wrap} onTouchStart={!disabled && !interacted ? () => setInteracted(true) : undefined} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
     {width > 0 && <QuantityStage model={object === 'cookie' ? 'cookies' : 'share'} locked={disabled}><View ref={drawing} collapsable={false} accessible={!!beats} accessibilityRole={beats ? "image" : undefined} accessibilityLabel={beats ? spokenStatus : undefined} nativeID={modelID} testID={modelID}
       style={{alignSelf: 'center', width: boardWidth}}>
-      <ProofWindow focus={focus} height={visibleHeight} contentHeight={height}><View style={{height}}>{boxes.map((box, i) => <Pressable key={i} disabled={disabled}
-      accessibilityRole={disabled ? "image" : "button"} accessibilityLabel={name(i) + ', ' + currentPlaces.filter(p => p === i).length}
+      <ProofWindow focus={focus} height={visibleHeight} contentHeight={height}><View style={{height}}>{boxes.map((box, i) => <Pressable key={i} disabled={disabled || selected === null || selectedPlace === i}
+      accessibilityRole={disabled ? "image" : "button"} accessibilityState={{ disabled: disabled || selected === null || selectedPlace === i }} accessibilityLabel={name(i) + ', ' + currentPlaces.filter(p => p === i).length}
       accessibilityHint={badges && i ? (i <= selectedGroups ? t('objectScenes.flowers', {count: 1}) : t('taskObjects.leaf')) : undefined}
       onPress={() => { setInteracted(true); if (selected !== null) move(selected, i); }}
       style={[styles.tray, { left: box.x, top: box.y, width: box.width, height: box.height },
@@ -236,6 +246,9 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
         to={{ x: firstPlate.x + firstPlate.width / 2, y: firstPlate.y + firstPlate.height / 2 }} />
     </View>}
     </View></ProofWindow></View></QuantityStage>}
+    {!disabled && <View onLayout={e => setCueHeight(e.nativeEvent.layout.height)}>
+      <Caption>{t(object === 'cookie' ? 'friendlyQ.cookieHint' : 'friendlyQ.shareHint')}</Caption>
+    </View>}
   </View>;
 }
 

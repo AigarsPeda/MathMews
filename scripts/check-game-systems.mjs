@@ -122,9 +122,10 @@ for (const tier of ['easy', 'medium', 'hard']) {
       else if ('correctIndex' in variant) assert.equal(checkPuzzleAnswer(variant, { kind: 'choice', index: variant.correctIndex }), true);
     }
     const key = helpKeyFor(p);
-    assert.ok(key, p.id);
+    // Wave 8: a who-has-what deduction is words and clues, so it offers no picture help.
+    if (!key) assert.ok(p.difficulty === 'hard' && p.topic === 'logic' && (p.type ?? 'multiple_choice') === 'multiple_choice' && !p.helpTemplate, p.id);
     const help = HELP_EXAMPLES[key];
-    for (const field of ['title', 'question', 'rule']) assert.ok(helpLocales[locale].examples[key][field]?.trim(), `${p.id}: localized help ${field}`);
+    if (key) for (const field of ['title', 'question', 'rule']) assert.ok(helpLocales[locale].examples[key][field]?.trim(), `${p.id}: localized help ${field}`);
     const privateFields = new Set(['question', 'hint', 'explanation', 'payload', 'visualHelp', 'correctIndex', 'choices', 'isTrue']);
     const independentPuzzle = new Proxy(p, {
       get(target, key) {

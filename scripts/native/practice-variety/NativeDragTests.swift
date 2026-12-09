@@ -11,12 +11,14 @@ final class NativeDragTests: XCTestCase {
  }
  func solve(_ answer: String) {
   let socket = app.buttons["machine-rule-socket"], gap = app.buttons["pattern-next-gap"]
-  if socket.exists {
+  if app.buttons["response-key-0"].exists {
+   for digit in answer { app.buttons["response-key-" + String(digit)].tap() }
+  } else if app.buttons[answer].exists {
+   app.buttons[answer].tap()
+  } else if socket.exists {
    app.buttons["machine-rule-" + answer].tap()
-   socket.tap()
   } else if gap.exists {
    app.buttons[answer].tap()
-   gap.tap()
   } else {
    let choice = app.buttons.matching(NSPredicate(format: "label == %@ OR label == %@", "Answer \(answer)", "Atbilde \(answer)")).firstMatch
    XCTAssertTrue(choice.waitForExistence(timeout: 3), app.debugDescription)
@@ -28,32 +30,32 @@ final class NativeDragTests: XCTestCase {
  func next() { app.buttons["Next activity"].tap() }
  func testPatternMissionsChangeRulesAndInteraction() {
   app.buttons["Music boss"].tap()
-  solve("15"); next(); solve("+5"); next()
-  XCTAssertTrue(app.staticTexts["Finish the tune. Which beat is missing?"].exists)
-  shot("music-boss-missing-beat"); solve("16")
+  solve("31"); next(); solve("+1"); next()
+  XCTAssertTrue(app.buttons["response-key-0"].exists)
+  shot("music-boss-missing-beat"); solve("25")
   app.buttons["Signal boss"].tap()
-  solve("48"); next(); solve("+32"); next()
-  XCTAssertTrue(app.staticTexts["Complete the transmission code. Which value is missing?"].exists)
-  shot("signal-boss-missing-code"); solve("20")
+  solve("8"); next(); solve("146"); next()
+  XCTAssertTrue(app.buttons["pattern-next-gap"].exists)
+  shot("signal-boss-missing-code"); solve("50")
  }
  func testPatternsChangeRulesAndInteractionWithinTheLesson() {
   app.buttons["Hard"].tap()
-  XCTAssertTrue(app.staticTexts["What comes next?"].exists)
+  XCTAssertTrue(app.staticTexts["Anna saves coins every week. What comes next?"].exists)
   XCTAssertFalse(app.staticTexts["Every step uses ×3. What comes next?"].exists)
-  solve("162"); next()
-  shot("hard-division-machine"); solve("÷4"); next()
-  XCTAssertTrue(app.staticTexts["Which number belongs in the gap?"].exists)
-  shot("hard-missing-number"); solve("27"); next()
-  shot("hard-final-pattern"); solve("37")
+  solve("80"); next()
+  shot("hard-missing-term"); solve("125"); next()
+  XCTAssertTrue(app.buttons["Yes"].exists)
+  shot("hard-missing-number"); solve("Yes"); next()
+  shot("hard-final-pattern"); solve("166")
   app.buttons["Easy"].tap()
-  solve("5"); next(); solve("+2"); next()
-  XCTAssertTrue(app.staticTexts["Which number belongs in the gap?"].exists)
-  shot("easy-missing-number"); solve("5"); next(); solve("5")
+  solve("Star"); next(); solve("Yes"); next()
+  XCTAssertTrue(app.buttons["Answer Balloon"].exists)
+  shot("easy-missing-number"); solve("Balloon"); next(); solve("Ball")
   app.buttons["More Hard"].tap(); app.buttons["Latviski"].tap()
-  XCTAssertTrue(app.staticTexts["Kas būs tālāk?"].exists)
-  solve("768"); next(); solve("+8"); next()
-  XCTAssertTrue(app.staticTexts["Kurš skaitlis iederas tukšajā vietā?"].exists)
-  shot("latvian-missing-number"); solve("24"); next(); solve("47")
+  XCTAssertTrue(app.staticTexts["Anna katru nedēļu skaita ūdensrozes dīķī. Kurš skaitlis turpina rindu?"].exists)
+  solve("48"); next(); solve("10"); next()
+  XCTAssertTrue(app.buttons["Atbilde 20"].exists)
+  shot("latvian-missing-number"); solve("20"); next(); solve("112")
   app.buttons["English"].tap()
  }
 }

@@ -7,6 +7,7 @@ import type { PairSumPuzzle } from "@/types/puzzle";
 import { moderateScale } from "@/utils/scale";
 import { useTranslation } from "react-i18next";
 import Animated, { ReduceMotion, withTiming } from "react-native-reanimated";
+import { UnknownWell } from "./kit/PuzzleKit";
 import { EquationTile, PairEquation, PAIR_TILE } from "./OperationEquation";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -52,7 +53,7 @@ export function PairSumTask({
         <PairEquation target={target} slots={[0, 1].map(slot => {
           const index = selectedIndices[slot], start = starts.current[index];
           return <View key={slot} collapsable={false} ref={node => { destinations.current[slot] = node; }}>
-            <EquationTile face="empty" />
+            <UnknownWell size="lg" style={styles.pairWell} />
             {index !== undefined && <Animated.View key={index} style={StyleSheet.absoluteFill}
               entering={() => {
                 'worklet';
@@ -65,6 +66,7 @@ export function PairSumTask({
           </View>;
         })} />
       </View>}
+      {!answered && selectedIndices.length === 1 && <Text style={styles.hint}>{t('learning.pairCueOne')}</Text>}
       {!answered ? <AnswerRow><PuzzleDragBoard floatingStyle={numberTileFaces.lifted} onDragStateChange={onDragStateChange}
         onDrop={(source, target) => {
           const a = Number(source), b = Number(target);
@@ -72,7 +74,7 @@ export function PairSumTask({
         }}>
         <View style={styles.grid}>{numbers.map((number, i) => <PuzzleDropArea fillOnly key={i} id={String(i)} label={String(number)}>
           <View collapsable={false} ref={node => { sources.current[i] = node; }}><PuzzleDragTile id={String(i)} label={String(number)} disabled={false} grip face={<Text maxFontSizeMultiplier={1} style={styles.tileText}>{number}</Text>} selected={selectedIndices.includes(i)}
-            style={[styles.numberTile, selectedIndices.includes(i) ? numberTileFaces.lifted : numberTileFaces.resting]}
+            style={[styles.numberTile, selectedIndices.includes(i) ? numberTileFaces.lifted : numberTileFaces.resting, selectedIndices.length === 1 && !selectedIndices.includes(i) && styles.partner]}
             accessibilityLabel={t('learning.numberTile', { number, position: i + 1 })} accessibilityHint={t('placement.pairCue')}
             onPress={() => selectedIndices.includes(i) ? onToggleIndex(i) : measurePick(i, selectedIndices.length === 1 ? 1 : 0, () => onToggleIndex(i))} actions={numbers.flatMap((value, j) => j === i ? [] :
               [{ id: String(j), label: t('placement.partner', { value, position: j + 1 }) }])} /></View>
@@ -98,7 +100,8 @@ export function PairSumTask({
 
       {answered && <View style={styles.sumRow} accessibilityLiveRegion="polite">
         <PairEquation target={target} miss={wrong} slots={[0, 1].map(slot =>
-          <EquationTile key={slot} value={picked[slot]} face={picked[slot] === undefined ? 'empty' : wrong && slot === 1 ? 'target' : 'number'} />)} />
+          picked[slot] === undefined ? <UnknownWell key={slot} size="lg" style={styles.pairWell} />
+            : <EquationTile key={slot} value={picked[slot]} face={wrong && slot === 1 ? 'target' : 'number'} />)} />
       </View>}
 
       {wrong ? <Land><Text style={styles.actual}>{`${picked[0]} + ${picked[1]} = ${picked[0] + picked[1]}`}</Text></Land> : null}
@@ -108,6 +111,8 @@ export function PairSumTask({
 }
 
 const styles = StyleSheet.create({
+  pairWell: { width: PAIR_TILE, height: PAIR_TILE },
+  partner: { borderWidth: 2, borderColor: Quantity.violet.edge },
   wrap: { gap: moderateScale(16), paddingTop: moderateScale(4) },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: moderateScale(12), justifyContent: "center", paddingVertical: moderateScale(6) },
   tile: {

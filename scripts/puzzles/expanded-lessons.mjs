@@ -1,3 +1,4 @@
+import { lvCount } from './count-forms.mjs';
 /** Eight additional lessons for each existing topic/difficulty track. Stable, deterministic IDs. */
 const titles = {
   addition: [['More ways to make a total','Vairāk veidu, kā iegūt summu'],['Across the next ten','Pāri nākamajam desmitam'],['Missing addends','Trūkstošie saskaitāmie'],['Pairs and totals','Pāri un summas'],['Check the packing list','Pārbaudi sarakstu'],['Repair a sum','Izlabo summu'],['Numbers in a story','Skaitļi stāstā'],['Addition explorer','Saskaitīšanas pētnieks']],
@@ -67,12 +68,12 @@ export function expandLessons(api) {
 function arithmeticStory(topic,[a,b],r,text,choice) {
   const add=topic==='addition', answer=add?a+b:a-b;
   const questions=add ? [
-    text(`${a} toy mice are on the shelf and ${b} more arrive. How many mice now?`, `Plauktā ir ${a} rotaļu peles, un atnes vēl ${b}. Cik peļu tagad?`),
+    text(`${a} toy mice are on the shelf and ${b} more arrive. How many mice now?`, `Plauktā ir ${a} ${lvCount(a, 'rotaļu pele', 'rotaļu peles')}, un atnes vēl ${b}. Cik peļu tagad?`),
     text(`Minka collects ${a} shells in the morning and ${b} in the afternoon. How many shells?`, `Minka no rīta savāc ${a} gliemežvākus un pēcpusdienā ${b}. Cik gliemežvāku kopā?`),
     text(`One picnic basket has ${a} cookies and another has ${b}. How many cookies altogether?`, `Vienā piknika grozā ir ${a} cepumi, bet otrā ${b}. Cik cepumu pavisam?`),
     text(`${a} books are already packed. Add another box of ${b} books. How many books are packed?`, `Ir sapakotas ${a} grāmatas. Pievieno vēl kasti ar ${b} grāmatām. Cik grāmatu sapakots?`),
   ] : [
-    text(`${a} toy mice are in a basket. The cat takes ${b}. How many stay?`, `Grozā ir ${a} rotaļu peles. Kaķis paņem ${b}. Cik paliek?`),
+    text(`${a} toy mice are in a basket. The cat takes ${b}. How many stay?`, `Grozā ir ${a} ${lvCount(a, 'rotaļu pele', 'rotaļu peles')}. Kaķis paņem ${b}. Cik paliek?`),
     text(`A tree has ${a} paper leaves. ${b} blow away. How many remain?`, `Kokā ir ${a} papīra lapas. ${b} aizpūš vējš. Cik paliek?`),
     text(`The bakery makes ${a} cookies and sells ${b}. How many cookies are left?`, `Ceptuve izcep ${a} cepumus un pārdod ${b}. Cik cepumu paliek?`),
     text(`The library has ${a} books ready. ${b} are borrowed. How many are still there?`, `Bibliotēkā ir sagatavotas ${a} grāmatas. ${b} aizņemas. Cik vēl paliek?`),
@@ -82,14 +83,14 @@ function arithmeticStory(topic,[a,b],r,text,choice) {
 
 export function logicClaim(r,n,text,task) {
   const claims=[
-    ['Adding two even numbers always gives an even total. Is that true?','Divu pāra skaitļu summa vienmēr ir pāra skaitlis. Vai tā ir?',true,`${n} + 2 = ${n+2}`],
-    ['An odd number plus an even number is always odd. Is that true?','Nepāra skaitlis plus pāra skaitlis vienmēr ir nepāra skaitlis. Vai tā ir?',true,`${n+1} + 2 = ${n+3}`],
-    ['Every multiple of four is even. Is that true?','Katrs četru daudzkārtnis ir pāra skaitlis. Vai tā ir?',true,`4 × ${n} = ${4*n}`],
-    ['Every number divisible by six is also divisible by three. Is that true?','Katrs skaitlis, kas dalās ar seši, dalās arī ar trīs. Vai tā ir?',true,`${6*n} ÷ 3 = ${2*n}`],
-    ['Two odd numbers always add to an odd total. Is that true?','Divu nepāra skaitļu summa vienmēr ir nepāra skaitlis. Vai tā ir?',false,`${n+1} + 3 = ${n+4}`],
-    ['Multiplying by zero always leaves the number unchanged. Is that true?','Reizinot ar nulli, skaitlis vienmēr paliek nemainīgs. Vai tā ir?',false,`${n} × 0 = 0`],
-    ['Every even number is divisible by four. Is that true?','Katrs pāra skaitlis dalās ar četri. Vai tā ir?',false,`${4*n+2} = 4 × ${n} + 2`],
-    ['Dividing a positive whole number by one makes it smaller. Is that true?','Dalot pozitīvu veselu skaitli ar viens, tas kļūst mazāks. Vai tā ir?',false,`${n} ÷ 1 = ${n}`],
+    ['Adding two even numbers always gives an even total. Is that true?','Divu pāra skaitļu summa vienmēr ir pāra skaitlis. Vai tā ir taisnība?',true,`${n} + 2 = ${n+2}`],
+    ['An odd number plus an even number is always odd. Is that true?','Nepāra skaitlis plus pāra skaitlis vienmēr ir nepāra skaitlis. Vai tā ir taisnība?',true,`${n+1} + 2 = ${n+3}`],
+    ['Every multiple of four is even. Is that true?','Katrs četru daudzkārtnis ir pāra skaitlis. Vai tā ir taisnība?',true,`4 × ${n} = ${4*n}`],
+    ['Every number divisible by six is also divisible by three. Is that true?','Katrs skaitlis, kas dalās ar seši, dalās arī ar trīs. Vai tā ir taisnība?',true,`${6*n} ÷ 3 = ${2*n}`],
+    ['Two odd numbers always add to an odd total. Is that true?','Divu nepāra skaitļu summa vienmēr ir nepāra skaitlis. Vai tā ir taisnība?',false,`${n+1} + 3 = ${n+4}`],
+    ['Multiplying by zero always leaves the number unchanged. Is that true?','Reizinot ar nulli, skaitlis vienmēr paliek nemainīgs. Vai tā ir taisnība?',false,`${n} × 0 = 0`],
+    ['Every even number is divisible by four. Is that true?','Katrs pāra skaitlis dalās ar četri. Vai tā ir taisnība?',false,`${4*n+2} = 4 × ${n} + 2`],
+    ['Dividing a positive whole number by one makes it smaller. Is that true?','Dalot pozitīvu veselu skaitli ar viens, tas kļūst mazāks. Vai tā ir taisnība?',false,`${n} ÷ 1 = ${n}`],
   ];
   const [en,lv,isTrue,example]=claims[r];
   const statement=isTrue?example:r===4?`${n+1} + 3 > ${n+4}`:r===5?`${n} × 0 = ${n}`:r===6?`${4*n+2} ÷ 4 = ${n}`:`${n} ÷ 1 = ${n-1}`;

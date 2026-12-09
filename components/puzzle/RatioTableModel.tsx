@@ -19,7 +19,7 @@ export function RatioBottles({ puzzle, filled, answer, settled = false, submitte
     <View style={styles.groups} accessibilityLabel={t('bridge.bottleCount', { count: puzzle.payload.targetA })}>
       {Array.from({ length: Math.max(start, end) }, (_, i) =>
         <View key={i} style={[styles.group, i < filled ? styles.full : styles.waiting, end < start && i < end && styles.kept]}>
-          <BottleRow count={bottles} submittedFraction={i < end && submitted !== undefined ? Math.max(0, submitted) / (end * litres) : undefined} />
+          <BottleRow count={bottles} size={Math.max(start, end) > 5 ? 64 : undefined} submittedFraction={i < end && submitted !== undefined ? Math.max(0, submitted) / (end * litres) : undefined} />
           {/* Every group reserves the tag lane, so all groups are the same height and the bottles share one baseline. */}
           {start === 1 && <View accessibilityElementsHidden={i !== 0} importantForAccessibility={i === 0 ? 'auto' : 'no-hide-descendants'}
             style={[styles.given, styles.firstBottleTag, i !== 0 && styles.hidden]}><PuzzleText style={styles.amount}>{t('jugSolution.litres', { value: puzzle.payload.b })}</PuzzleText></View>}
@@ -38,8 +38,8 @@ export function RatioTableModel({ puzzle, answer, answered = false, checkedModel
   const { t } = useTranslation();
   if (checkedModel != null) return <>{checkedModel}</>;
   const { start } = ratioGroups(puzzle.payload);
-  const well = playbackOwnsControls ? <PuzzleText style={styles.amount}>?</PuzzleText> : answerWell ?? <View testID="bridge-value" accessible accessibilityLabel={t('bridge.litresAnswer', { amount: answer ?? '?' })}>
-    <UnknownWell label={String(answer ?? '?')} filled={answer != null} active={!answered && !playbackOwnsControls} />
+  const well = playbackOwnsControls ? <UnknownWell /> : answerWell ?? <View testID="bridge-value" accessible accessibilityLabel={t('bridge.litresAnswer', { amount: answer ?? '?' })}>
+    <UnknownWell label={String(answer ?? '?')} filled={answer != null} active={answer != null && !answered && !playbackOwnsControls} />
   </View>;
   return <View testID="bridge-ratio-model" nativeID="bridge-ratio-model">
     <EntryBuild><RatioBottles puzzle={puzzle} filled={start} answer={well} /></EntryBuild>

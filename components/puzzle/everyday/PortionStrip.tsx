@@ -100,10 +100,20 @@ export function PortionStrip({ amount, unit, count, progress, available, vessel,
   const x = Math.max(24, Math.min(modelWidth - 24, (gripIndex % columns + .5) * width));
   const y = Math.floor(gripIndex / columns) * rowHeight + rowHeight / 2;
   const atStart = drag === null && selected === 0;
-  const gripY = atStart ? 24 : y;
+  const gripY = atStart ? 28 : y;
+  const targetY = atStart ? rowHeight - 22 : y;
   const targetX = Math.min(modelWidth - 24, atStart ? Math.max(24, width) : x + width);
-  const gripMotion = useAnimatedStyle(() => ({ transform: [{ translateX: demo.value * (targetX - x) }, { translateY: demo.value * (y - gripY) }] }));
+  const gripMotion = useAnimatedStyle(() => ({ transform: [{ translateX: demo.value * (targetX - x) }, { translateY: demo.value * (targetY - gripY) }] }));
   const id = beats ? 'play-proof-model' : 'play-entry-model';
+  if (!input && !beats) return <View nativeID={id} testID={id} accessible accessibilityRole="image"
+    accessibilityLabel={`${label}, ${unitLabel}`} style={styles.givens}>
+    <View style={styles.given}><View style={[styles.tank, { width: Math.min(148, available * .5) }]} />
+      <DenseLabel role="value">{label}</DenseLabel></View>
+    <View style={styles.given}>{bottle ? <View style={styles.bottle}><View style={styles.bottleTop} /></View>
+      : vessel === 'bowl' ? <View style={styles.bowl}><View style={styles.bowlLip} /></View>
+      : <View style={styles.cup}><View style={styles.mouth} /></View>}
+      <DenseLabel role="value">{unitLabel}</DenseLabel></View>
+  </View>;
   return <PaintedModel testID={id} nativeID={id} ready={ready} beats={beats} accessible={!input} accessibilityRole="image" accessibilityLabel={!input ? label : undefined}
     style={{ width: modelWidth, height: rows * rowHeight }}>
     <View pointerEvents="none" style={styles.rows}>{Array.from({ length: total }, (_, i) => <Portion key={i} i={i} vessel={vessel} width={width}
@@ -120,8 +130,8 @@ export function PortionStrip({ amount, unit, count, progress, available, vessel,
       }} onStartShouldSetResponder={() => true} onResponderGrant={previewAt} onResponderMove={previewAt} onResponderRelease={submitDrag} onResponderTerminate={() => { lastDrag.current = null; setDrag(null); }} onResponderTerminationRequest={() => false}
       style={StyleSheet.absoluteFill}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {atStart && <DropTargetOutline active style={{ position: 'absolute', width: 46, height: 50, left: targetX - 23, top: y - 25 }} />}
-        {selected === 0 && drag === null && <View style={[styles.unitLabel, { left: Math.min(modelWidth - 100, targetX + 27), top: y - 18 }]}><DenseLabel role="axis">{unitLabel}</DenseLabel></View>}
+        {atStart && <DropTargetOutline active style={{ position: 'absolute', width: 46, height: 44, left: targetX - 23, top: targetY - 22 }} />}
+        {selected === 0 && drag === null && <View style={[styles.unitLabel, { left: x + 26, right: 2, top: 0, height: 56 }]}><DenseLabel role="axis">{unitLabel}</DenseLabel></View>}
         <Animated.View style={[{ position: 'absolute', left: x - 24, top: gripY - 28 }, gripMotion]}>
           <MovablePiece paintOnly borderless style={styles.piece}>
             {bottle ? <View style={styles.bottle}><View style={styles.bottleTop} /></View>
@@ -130,18 +140,21 @@ export function PortionStrip({ amount, unit, count, progress, available, vessel,
           </MovablePiece>
         </Animated.View>
       </View>
-      <IdleHint movable firstEncounter={first} interacted={touched || input.selectedIndex != null} from={{ x, y: gripY }} to={{ x: targetX, y }} />
+      <IdleHint movable firstEncounter={first} interacted={touched || input.selectedIndex != null} from={{ x, y: gripY }} to={{ x: targetX, y: targetY }} />
     </View>}
   </PaintedModel>;
 }
 const styles = StyleSheet.create({
+  givens: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 20 },
+  given: { alignItems: 'center', justifyContent: 'flex-end', gap: 2 },
+  tank: { height: tankHeight, borderWidth: 2, borderRadius: 6, borderColor: water.edge, backgroundColor: water.fill },
   rows: { flexDirection: 'row', flexWrap: 'wrap', borderRadius: 13, overflow: 'hidden' },
   cell: { top: 6, height: tankHeight, overflow: 'hidden' },
   full: { backgroundColor: water.fill, borderBottomWidth: 4, borderColor: water.edge },
   water: { position: 'absolute', bottom: 0, backgroundColor: water.fill, borderBottomWidth: 4, borderColor: water.edge },
   neck: { position: 'absolute', top: 1, left: '30%', width: '40%', height: 9, backgroundColor: water.edge, borderRadius: 4 },
   tankLip: { position: 'absolute', top: 4, height: 6, borderRadius: 3, backgroundColor: water.edge },
-  unitLabel: { position: 'absolute', paddingHorizontal: 4, borderRadius: 5, backgroundColor: water.soft },
+  unitLabel: { position: 'absolute', paddingHorizontal: 4, justifyContent: 'center', alignItems: 'flex-start' },
   cupLip: { position: 'absolute', height: 6, left: 1, right: 1, top: 6, borderRadius: 3, backgroundColor: water.edge },
   piece: { width: 48, height: 56 },
   bottle: { width: 24, height: 32, marginTop: 6, borderRadius: 8, backgroundColor: Quantity.amber.fill, borderBottomWidth: 4, borderColor: Quantity.amber.edge },

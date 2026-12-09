@@ -18,7 +18,7 @@ for(const puzzle of en){
  const model=puzzle.taskVisual??(puzzle.type==='fair_share'?{kind:'share',items:puzzle.payload.items,groups:puzzle.payload.people,object:puzzle.payload.object}:undefined);
  if(model?.object){
   illustrated++;
-  const total=model.kind==='share'?model.items:model.kind==='array'?model.rows*model.columns:model.kind==='join'?model.left+model.right:model.left;
+  const total=model.kind==='make_up'?model.target:model.kind==='share'?model.items:model.kind==='array'?model.rows*model.columns:model.kind==='join'?model.left+model.right:model.left;
   let identities;
   for(let step=0;step<=(model.kind==='share'?Math.floor(model.items/model.groups):1);step++){
    const tokens=getQuantityTaskTokens(model,step).filter(t=>t.id.startsWith('counter-'));

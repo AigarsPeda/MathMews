@@ -1,11 +1,11 @@
 import { EntryBuild } from './kit/PracticeAffordances';
-import { DiagramIcon, type DiagramIconTone } from './kit/DiagramIcon';
+import { DiagramIcon, type DiagramIconName, type DiagramIconTone } from './kit/DiagramIcon';
 import type { PuzzleObject } from '@/types/puzzle-object';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 export function PuzzleObjectImage({ object, primary, tone, size, entryIndex }: {
-  object: PuzzleObject; primary?: boolean; tone?: DiagramIconTone; size?: number; entryIndex?: number;
+  object: DiagramIconName; primary?: boolean; tone?: DiagramIconTone; size?: number; entryIndex?: number;
 }) {
   const [measured, setMeasured] = useState(0);
   const actual = size ?? measured;

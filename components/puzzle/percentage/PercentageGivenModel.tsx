@@ -14,7 +14,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 const gap = Shape.space.group;
 const preferredGridSize = 246;
 
-export function PercentageGivenModel({ example }: { example: PercentageExample }) {
+export function PercentageGivenModel({ example, compact = false }: { example: PercentageExample; compact?: boolean }) {
   const { t } = useTranslation();
   const { whole, percent } = example;
   const { width, fontScale } = useWindowDimensions();
@@ -35,21 +35,23 @@ export function PercentageGivenModel({ example }: { example: PercentageExample }
   const stackedLabelHeight = labelLayout?.key === labelKey ? labelLayout.height : Math.max(32, 25 * fontScale);
   const stackedGridHeight = availableHeight - stackedLabelHeight - gap;
   const sideGap = Shape.space.seam;
-  const widthWithSideLabels = availableWidth - 2 * (58 * fontScale + sideGap);
-  const labelsBeside = stackedGridHeight < minimumGridSize && widthWithSideLabels >= minimumGridSize;
-  const size = Math.max(minimumGridSize, Math.min(preferredGridSize,
+  // Each side lane has to hold the longest single word of the whole label, such as Latvian "monētas".
+  const widthWithSideLabels = availableWidth - 2 * (68 * fontScale + sideGap);
+  const labelsBeside = !compact && stackedGridHeight < minimumGridSize && widthWithSideLabels >= minimumGridSize;
+  // The write keypad leaves a shorter slot beneath a wrapped question.
+  const size = compact ? Math.min(174, availableWidth * .59, availableHeight) : Math.max(minimumGridSize, Math.min(preferredGridSize,
     labelsBeside ? widthWithSideLabels : availableWidth,
     labelsBeside ? availableHeight : stackedGridHeight));
   const sideLabelWidth = (availableWidth - size) / 2 - sideGap;
   const percentChip = <ValueChip label={`${percent}%`} tone="amber" size="sm" />;
 
-  return <View nativeID="play-entry-model" testID="play-entry-model" style={styles.model}>
+  return <View nativeID="play-entry-model" testID="play-entry-model" style={compact ? styles.compact : styles.model}>
     <View testID="percentage-grid" nativeID="percentage-grid" collapsable={false}>
       <BaseTenGrid size={size} amount={percent} selected={Array.from({ length: percent }, (_, index) => index)} />
     </View>
     <View testID="percentage-chips" nativeID="percentage-chips" collapsable={false}
-      style={labelsBeside ? [styles.sideLabels, { height: size }] : styles.labels}
-      onLayout={labelsBeside ? undefined : event => {
+      style={compact ? styles.compactLabels : labelsBeside ? [styles.sideLabels, { height: size }] : styles.labels}
+      onLayout={compact || labelsBeside ? undefined : event => {
         const { height } = event.nativeEvent.layout;
         setLabelLayout(previous => previous?.key === labelKey && previous.height === height ? previous : { key: labelKey, height });
       }}>
@@ -62,6 +64,8 @@ export function PercentageGivenModel({ example }: { example: PercentageExample }
 }
 
 const styles = StyleSheet.create({
+  compact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap },
+  compactLabels: { flexShrink: 1, alignItems: 'center', gap },
   model: { alignSelf: 'stretch', alignItems: 'center', gap },
   labels: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap },
   sideLabels: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

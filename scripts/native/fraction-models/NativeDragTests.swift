@@ -45,39 +45,36 @@ final class NativeDragTests: XCTestCase {
   let springboard=XCUIApplication(bundleIdentifier: "com.apple.springboard")
   if springboard.buttons["Open"].waitForExistence(timeout: 2) { springboard.buttons["Open"].tap() }
   if app.buttons["Open"].exists { app.buttons["Open"].tap() }
-  expect("Shade 1/2 of the strip."); XCTAssertFalse(app.buttons["pilot-check"].isEnabled); XCTAssertFalse(app.buttons["fraction-strip-remove"].isEnabled)
+  expect("Anna saves half the chocolate bar for later. Shade it."); XCTAssertFalse(app.buttons["pilot-check"].isEnabled); XCTAssertFalse(app.buttons["fraction-strip-remove"].isEnabled)
   tap("fraction-strip-add",2); tap("pilot-check"); expect("Try again")
   tap("fraction-strip-remove"); expect("2 parts 1 shaded"); shot("en-strip-half"); tap("pilot-check"); expect("Correct")
   XCTAssertFalse(app.buttons["fraction-strip-add"].isEnabled)
-  next(); expect("Place 1/2 on the number line."); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
+  next(); expect("The cat walks half way. Put one half on the line."); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
   linePoint(0,2); expect("Point 0"); tap("pilot-check"); expect("Try again")
   linePoint(1,2); expect("Point 1"); shot("en-line-half"); tap("pilot-check"); expect("Correct")
   XCTAssertFalse(app.buttons["fraction-line-right"].isEnabled)
   next(); linePoint(4,4); expect("Point 4"); XCTAssertFalse(app.buttons["fraction-line-right"].isEnabled)
   tap("fraction-line-left"); expect("Point 3"); shot("en-independent-quarters"); tap("pilot-check"); expect("Correct")
   next(); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
-  tap("fraction-strip-parts-8"); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
+  tap("fraction-strip-parts-6"); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
   tap("fraction-strip-add"); tap("pilot-check"); expect("Try again")
-  tap("fraction-strip-parts-4"); expect("4 parts none shaded"); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
-  tap("fraction-strip-add",2); shot("en-equivalent-half"); tap("pilot-check"); expect("Correct")
+  tap("fraction-strip-parts-2"); expect("2 parts none shaded"); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
+  tap("fraction-strip-add"); shot("en-equivalent-half"); tap("pilot-check"); expect("Correct")
   next(); tap("pilot-language"); XCTAssertEqual(app.buttons["pilot-language"].label,"English")
-  XCTAssertEqual(app.buttons["fraction-line-right"].label,"Soli pa labi")
+  XCTAssertEqual(app.buttons["fraction-line-right"].label,"Pārvietoties par vienu skaitli pa labi")
   linePoint(4,6); expect("Point 4"); shot("lv-line-thirds-sixths"); tap("pilot-check"); expect("Correct")
-  next(); XCTAssertEqual(app.buttons["fraction-strip-add"].label,"Iekrāso vienu daļu")
-  tap("fraction-strip-parts-8"); tap("fraction-strip-add",4); expect("8 parts 4 shaded")
+  next(); XCTAssertEqual(app.buttons["fraction-strip-add"].label,"Iekrāso 1 daļu")
+  tap("fraction-strip-parts-8"); tap("fraction-strip-add",2); expect("8 parts 2 shaded")
   tap("fraction-strip-reset"); expect("none parts none shaded"); XCTAssertFalse(app.buttons["pilot-check"].isEnabled)
   tap("fraction-strip-parts-8")
   let board=app.descendants(matching: .any)["fraction-strip-board"].firstMatch
-  // The six-point frame is decoration, not part of the fraction's measured whole.
-  let inset = 6.0, inner = board.frame.width - inset * 2
-  for (fraction, shaded) in [(0.05,0),(0.125,1),(0.5,4),(0.95,8)] {
-   board.coordinate(withNormalizedOffset: CGVector(dx: (inset + inner * fraction) / board.frame.width, dy: 0.5)).tap()
-   expect("8 parts \(shaded) shaded")
+  for cell in 0..<2 {
+   board.coordinate(withNormalizedOffset: CGVector(dx: (Double(cell) + 0.5) / 8, dy: 0.5)).tap()
+   expect("8 parts \(cell + 1) shaded")
   }
-  board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-  expect("8 parts 4 shaded"); shot("lv-equivalent-eighths"); tap("pilot-check"); expect("Correct")
-  tap("pilot-again"); tap("fraction-strip-parts-4"); tap("fraction-strip-add",2)
-  expect("4 parts 2 shaded"); shot("lv-alternative-quarters"); tap("pilot-check"); expect("Correct")
+  shot("lv-equivalent-eighths"); tap("pilot-check"); expect("Correct")
+  tap("pilot-again"); tap("fraction-strip-parts-12"); tap("fraction-strip-add",3)
+  expect("12 parts 3 shaded"); shot("lv-alternative-twelfths"); tap("pilot-check"); expect("Correct")
   next(); linePoint(5,6); expect("Point 5"); shot("lv-independent-sixths"); tap("pilot-check"); expect("Correct")
  }
 }

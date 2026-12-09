@@ -27,6 +27,7 @@ const { getPuzzleDraftAnswer } = load('@/utils/puzzle-attempt');
 const { checkPuzzleAnswer } = load('@/utils/puzzle-type');
 
 const catalog = ['easy', 'medium', 'hard'].flatMap(tier => readPuzzles('en', tier));
+const isWordDeduction = p => p.difficulty === 'hard' && p.topic === 'logic' && (p.type ?? 'multiple_choice') === 'multiple_choice' && !p.helpTemplate;
 const expectedKeys = {
   bridge_positive: 'number_line', estimate: 'estimate', budget_plan: 'multi_step', multiply_subtract: 'multi_step',
   coordinate_map: 'coordinates', ratio_table: 'ratio', rate: 'ratio', order_numbers: 'order_sort', sort_buckets: 'order_sort', route_grid: 'route',
@@ -53,11 +54,15 @@ for (const puzzle of catalog) {
   if (model?.kind === 'clock') assert.equal(key, 'clock', puzzle.id);
   if (model?.kind === 'money') assert.equal(key, ({ unit: 'unit_price', discount: 'discount' })[model.task] ?? 'money', puzzle.id);
   if (model?.kind === 'bars') assert.equal(key, ({ total: 'bars_total', missing: 'bars_missing', mean: 'bars_mean' })[model.task] ?? 'bars', puzzle.id);
+  if (model?.kind === 'pictograph') assert.equal(key, model.task === 'repeat' ? 'pattern' : 'bars', puzzle.id);
   if (model?.kind === 'capacity') assert.equal(key, ['total', 'read', 'space', 'litres'].includes(model.task) ? 'capacity' : 'measure_share', puzzle.id);
-  if (model?.kind === 'grid') assert.equal(key, ({ translate: 'grid_moves', rotate: 'grid_turn', reflect: 'grid_flip' })[model.task], puzzle.id);
+  if (model?.kind === 'grid') assert.equal(key, ({ translate: 'grid_moves', rotate: model.clockwise === false ? 'grid_turn_back' : 'grid_turn',
+    reflect: model.axis === 'horizontal' ? 'grid_flip_across' : 'grid_flip' })[model.task], puzzle.id);
   if (puzzle.type === 'coordinate_map') assert.equal(key, 'coordinates', puzzle.id);
   const expected = expectedKeys[helpTemplateFor(puzzle)];
   if (expected && !model) assert.equal(key, expected, puzzle.id);
+  // Wave 8: a who-has-what deduction is words and clues, so no number example fits and it offers no picture help.
+  if (key === null) { assert.ok(isWordDeduction(puzzle), `${puzzle.id}: maps to a help key`); continue; }
   assert.ok(typeof key === 'string' && key, `${puzzle.id}: maps to a help key`);
   kinds.get(key).push(puzzle);
 }
@@ -74,7 +79,7 @@ for (const key of MIGRATED_HELP_KEYS) {
   assert.ok(example && example.id.startsWith('help-example-'), `${key}: has an example puzzle`);
   assert.ok(correctAnswer(example), `${key}: puzzleQADraft builds a correct draft`);
   assert.equal(helpKeyFor(example), key, `${key}: the example maps to its own key`);
-  assert.ok(!example.response && (!example.everyday || example.everyday.model.kind === ({ measure_share: 'capacity', bars_total: 'bars', bars_mean: 'bars', bars_missing: 'bars', multi_step: 'money', unit_price: 'money', discount: 'money', grid_moves: 'grid', grid_turn: 'grid', grid_flip: 'grid', symmetry: 'shapes', volume: 'solid' }[key] ?? key)), `${key}: the example is a plain proof, no input response`);
+  assert.ok(!example.response && (!example.everyday || example.everyday.model.kind === ({ measure_share: 'capacity', bars_total: 'bars', bars_mean: 'bars', bars_missing: 'bars', multi_step: 'money', unit_price: 'money', discount: 'money', grid_moves: 'grid', grid_turn: 'grid', grid_flip: 'grid', grid_turn_back: 'grid', grid_flip_across: 'grid', symmetry: 'shapes', volume: 'solid' }[key] ?? key)), `${key}: the example is a plain proof, no input response`);
   for (const [code, strings] of Object.entries(help)) {
     for (const field of ['title', 'question', 'rule']) assert.ok(strings.examples?.[key]?.[field]?.trim(), `${key}: ${code} ${field}`);
   }
@@ -97,7 +102,8 @@ for (const key of MIGRATED_HELP_KEYS) {
 }
 {
   const sorts = kinds.get('fraction_sort');
-  assert.equal(sorts.length, 20);
+  // Wave 3: sorting is kept for equal-amount and review lessons (two per level) instead of every challenge.
+  assert.equal(sorts.length, 5);
   const example = HELP_EXAMPLES.fraction_sort.payload;
   for (const puzzle of sorts) {
     const catalogFractions = [...puzzle.payload.targets, ...puzzle.payload.fractions];
@@ -130,7 +136,10 @@ for (const puzzle of catalog.filter(p => p.helpTemplate?.startsWith('percent_') 
   const { edges } = load('@/utils/puzzle-shapes').shapeGeometry(model.sides[0], model.rectangle);
   assert.equal(String(edges.length), shapes.choices[shapes.correctIndex]);
 }
-for (const [key, count] of Object.entries({ bars_missing: 40, bars_mean: 20, multi_step: 11, estimate: 6 })) {
+// Wave 4: the operations path adds six two-step shopping stories and two estimates. Wave 7 dropped the measurement rounding slots.
+// Wave 7: the percentages path keeps four budget boards and drops the old shop story.
+// Wave 12: the cat plans read charts too (three hidden bars, two means).
+for (const [key, count] of Object.entries({ bars_missing: 28, bars_mean: 26, multi_step: 10, estimate: 2 })) {
   assert.equal(kinds.get(key).length, count);
   assert.ok(help.en.examples[key].question.length <= 34);
 }
@@ -148,7 +157,7 @@ for (const key of ['bars_missing', 'bars_mean']) {
 const bars = HELP_EXAMPLES.bars;
 const { barAnswer } = load('@/utils/puzzle-bars');
 assert.equal(barAnswer(bars.everyday.model).answer, bars.choices[bars.correctIndex]);
-assert.ok(kinds.get('bars').every(({ everyday: { model } }) =>
+assert.ok(kinds.get('bars').filter(p => p.everyday?.model.kind === 'bars').every(({ everyday: { model } }) =>
   !bars.everyday.model.values.every(value => model.values.includes(value))), 'bars: chart uses a fresh pair of heights');
 {
   const { measure_share, bars_total, unit_price, discount } = HELP_EXAMPLES;
@@ -176,7 +185,7 @@ const jug = load('@/utils/puzzle-capacity').jugMeasure(capacity.everyday.model);
 assert.equal(jug.end, Number(capacity.choices[capacity.correctIndex]));
 assert.equal(jug.end, jug.capacity, 'capacity: both pours reach the litre mark');
 assert.equal(jug.capacity, 1000);
-for (const key of ['grid_turn', 'grid_flip']) {
+for (const key of ['grid_turn', 'grid_turn_back', 'grid_flip', 'grid_flip_across']) {
   const example = HELP_EXAMPLES[key];
   const stops = load('@/utils/puzzle-grid').gridStops(example.everyday.model);
   assert.equal(String(stops.at(-1).square), example.choices[example.correctIndex]);
@@ -186,7 +195,7 @@ const folded = HELP_EXAMPLES.symmetry.everyday.model;
 const { edges: foldEdges } = load('@/utils/puzzle-shapes').shapeGeometry(folded.sides[0], folded.rectangle);
 assert.ok(foldEdges.every(({ from }) => foldEdges.some(({ to }) =>
   Math.abs(to.x - (140 - from.x)) < 1e-6 && Math.abs(to.y - from.y) < 1e-6)), 'symmetry: each corner has a matching corner across the fold');
-for (const key of ['grid_turn', 'grid_flip', 'symmetry', 'volume']) {
+for (const key of ['grid_turn', 'grid_turn_back', 'grid_flip', 'grid_flip_across', 'symmetry', 'volume']) {
   for (const [locale, strings] of Object.entries(help)) assert.ok(strings.examples[key].equation, `${key}: ${locale} equation`);
 }
 for (const [locale, strings] of Object.entries(help)) {

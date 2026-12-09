@@ -10,20 +10,15 @@ export function LineDot({ palette = Quantity.teal }: { palette?: { fill: string;
 }
 
 // Candidates arrive in priority order. Reserve their actual, edge-clamped boxes.
-export function placeLineLabels(candidates: { n: number; center: number; width: number }[], modelWidth: number, rows = 2) {
+export function placeLineLabels(candidates: { n: number; center: number; width: number }[], modelWidth: number, rows = 2, gap = 8) {
   const lanes = Array.from({ length: rows }, () => [] as { left: number; right: number }[]);
   return candidates.flatMap(({ n, center, width }) => {
     width = Math.min(width, modelWidth);
     const left = Math.max(0, Math.min(modelWidth - width, center - width / 2));
     for (const [row, lane] of lanes.entries()) {
-      // A small shift keeps close labels on one line while their ticks stay fixed.
-      const choices = [left, ...lane.flatMap(box => [box.left - width - 8, box.right + 8])]
-        .filter(x => x >= 0 && x + width <= modelWidth && Math.abs(x - left) <= 8)
-        .sort((a, b) => Math.abs(a - left) - Math.abs(b - left));
-      const position = choices.find(x => lane.every(box => x + width + 8 <= box.left || x >= box.right + 8));
-      if (position === undefined) continue;
-      lane.push({ left: position, right: position + width });
-      return [{ n, left: position, width, row }];
+      if (lane.some(box => left + width + gap > box.left && left < box.right + gap)) continue;
+      lane.push({ left, right: left + width });
+      return [{ n, left, width, row }];
     }
     return [];
   });

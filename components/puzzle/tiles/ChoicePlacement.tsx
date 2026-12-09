@@ -6,16 +6,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 
-/** Picking a piece does not change the checked draft until it reaches its destination. */
+/**
+ * One tap places a piece. Tapping the placed piece again, or its destination, takes it back to the bank.
+ * (A select-then-place flow looked like a tap that did nothing, so `picked` is always null now.)
+ */
 export function useChoicePlacement(placed: number | null, onPlace: (index: number | null) => void) {
-  const [picked, setPicked] = useState<number | null>(null);
-  function place(index: number | null) {
-    onPlace(index);
-    setPicked(null);
-  }
+  const place = (index: number | null) => onPlace(index);
   return {
-    picked, pick: (index: number) => setPicked(current => current === index ? null : index),
-    place, activate: () => place(picked), enabled: picked !== null || placed !== null,
+    picked: null as number | null, pick: (index: number) => place(placed === index ? null : index),
+    place, activate: () => place(null), enabled: placed !== null,
   };
 }
 

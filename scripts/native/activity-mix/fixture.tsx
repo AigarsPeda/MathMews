@@ -10,6 +10,7 @@ import type { Puzzle } from '@/types/puzzle';
 import type { AppLocale } from '@/types/locale';
 import { getPuzzleDraftAnswer } from '@/utils/puzzle-attempt';
 import { checkPuzzleAnswer } from '@/utils/puzzle-type';
+import { placeValueWords } from '@/utils/place-value-words';
 import { shufflePuzzleChoices } from '@/utils/puzzle-practice';
 import type { ResponseValue } from '@/utils/puzzle-response';
 import i18n from '@/i18n';
@@ -26,7 +27,7 @@ const cases: ((p: Puzzle) => boolean)[] = [
   p => p.type === 'multiple_choice' && p.everyday?.model.kind === 'money' && p.response?.kind === 'write' && p.response.answer.includes('.'),
   p => p.type === 'geometry_measure' && p.response?.kind === 'judge',
   p => p.type === 'coordinate_map' && p.response?.kind === 'choose',
-  p => p.type === 'decimal_place_value' && p.response?.kind === 'choose',
+  p => p.type === 'decimal_place_value' && p.response?.kind === 'judge',
   p => p.type === 'place_value' && p.response?.kind === 'choose',
   p => p.type === 'equation_board' && p.response?.kind === 'choose',
   p => p.type === 'ratio_table' && p.response?.kind === 'choose',
@@ -48,7 +49,9 @@ export default function ActivityMixFixture() {
   const draft = getPuzzleDraftAnswer(puzzle, { ...empty, response: value });
   const key = JSON.stringify(draft), ready = readyCase === step;
   const t = language.t.bind(language);
-  const answer = r.kind === 'write' ? r.answer : r.kind === 'choose' ? t('play.answerLabel', { answer: r.options[r.correctIndex] }) : t(`puzzleTypes.${r.isCorrect ? 'trueLabel' : 'falseLabel'}`);
+  const option = r.kind === 'choose' ? r.options[r.correctIndex] : '';
+  const spoken = puzzle.type === 'place_value' ? placeValueWords(option, t, locale) : option;
+  const answer = r.kind === 'write' ? r.answer : r.kind === 'choose' ? t('play.answerLabel', { answer: spoken }) : t(`puzzleTypes.${r.isCorrect ? 'yesLabel' : 'noLabel'}`).replace(/\s*[✓✔✗✘]\s*$/u, '');
   const next = () => { setValue(null); setCorrect(false); setLastWrong(null); setStep(s => (s + 1) % (cases.length * 3)); };
   if (!__DEV__) return <Redirect href="/" />;
   return <I18nextProvider i18n={language}><LocaleContext.Provider value={{ locale, isReady: true, setLocale: async (_: AppLocale) => {} }}>

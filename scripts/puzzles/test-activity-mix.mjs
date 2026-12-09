@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { readPuzzles } from './catalog.mjs';
-import { activityMix } from './activity-mix.mjs';
+import { activityMix, mixAllowed } from './activity-mix.mjs';
 import { solveEveryday } from './check-everyday-topics.mjs';
 
 const cache = new Map();
@@ -29,7 +29,7 @@ test('every ten-task level mixes at least three activities with no long runs', (
     const tasks = [...l.levels.filter(v => v.kind === 'practice').flatMap(v => v.puzzleIds), ...l.levels.filter(v => v.kind === 'challenge').flatMap(v => v.puzzleIds), ...extras[l.id]].map(id => byId.get(id));
     const mix = activityMix(tasks);
     assert.equal(tasks.length, 10);
-    assert.ok(mix.types >= 3 && mix.largest <= 5 && mix.run <= 2, `${l.id}: ${JSON.stringify(mix)}`);
+    assert.ok(mixAllowed(tasks), `${l.id}: ${JSON.stringify(mix)}`);
   }
 });
 

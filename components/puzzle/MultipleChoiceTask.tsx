@@ -1,4 +1,5 @@
 import { Fragment, memo, type ComponentType, type ReactNode } from 'react';
+import { MoneyPiece } from './MoneyCoin';
 import { ClockResponseHint } from './ClockResponseHint';
 import { fractionChoiceMechanic } from '@/utils/puzzle-type';
 import { FractionChoiceHint } from './fraction/FractionChoiceHint';
@@ -8,6 +9,7 @@ import { formatPuzzleMoney } from '@/utils/puzzle-money';
 import { useChoiceLayout } from '@/components/puzzle/useChoiceLayout';
 import { ChoiceButton } from "@/components/puzzle/ChoiceButton";
 import { EverydayDiagram } from "@/components/puzzle/EverydayDiagram";
+import { FullnessPicture, type FullnessModel } from './everyday/FullnessPicture';
 import { GridAnswerChoices } from "./everyday/GridAnswerChoices";
 import { QuantityTaskScene } from "@/components/puzzle/QuantityTaskScene";
 import type { MultipleChoicePuzzle } from "@/types/puzzle";
@@ -23,7 +25,7 @@ type MultipleChoiceTaskProps = {
   onSolutionShown?: () => void;
   initialDistribution?: readonly number[];
   onDistributionChange?: (locations: number[]) => void;
-  puzzle: MultipleChoicePuzzle;
+  puzzle: MultipleChoicePuzzle & { fullnessPicture?: FullnessModel };
   selectedIndex: number | null;
   isCorrect: boolean;
   answered: boolean;
@@ -62,7 +64,7 @@ export function MultipleChoiceTask({
     correctIndex={puzzle.correctIndex} {...{ answered, isCorrect, incorrectAttempt, onSelect, onSolutionShown }} />;
   const quantity = puzzle.taskVisual;
   const elapsedUnit = puzzle.difficulty === 'easy' ? 'hours' : 'minutes';
-  const keepPracticeScene = quantity?.kind === 'array' || quantity?.kind === 'join' || quantity?.kind === 'take_away'
+  const keepPracticeScene = quantity?.kind === 'make_up' || quantity?.kind === 'compare' || quantity?.kind === 'array' || quantity?.kind === 'join' || quantity?.kind === 'take_away'
     || model?.kind === 'shapes' && model.task !== 'symmetry' || model?.kind === 'solid' || model?.kind === 'clock' || model?.kind === 'money';
   const modelScene = (solved: boolean) => {
     const completed = solved ? onSolutionShown : undefined;
@@ -78,19 +80,24 @@ export function MultipleChoiceTask({
       clockAttempt={model.kind === 'clock' && solved && answered && !isCorrect && selectedIndex != null
         ? { choice: puzzle.choices[selectedIndex], elapsedUnit } : undefined}
       selectedGroup={selectedIndex == null ? undefined : puzzle.choices[selectedIndex]}
-      submitted={(model.kind === 'bars' || model.kind === 'solid' || model.kind === 'shapes') &&
+      submitted={(model.kind === 'bars' || model.kind === 'pictograph' || model.kind === 'solid' || model.kind === 'shapes') &&
         answered && !isCorrect && selectedIndex != null ? puzzle.choices[selectedIndex] : undefined}
       onSelectGroup={!answered && model.kind === 'bars' && (model.task === 'most' || model.task === 'least') ? letter => {
         const index = puzzle.choices.indexOf(letter);
         if (index >= 0) onSelect(index);
       } : undefined} />;
-    return quantity && <QuantityScene model={quantity} solved={solved}
-      disabled={quantity.kind === 'join' || quantity.kind === 'take_away' || (answered && (solved || !retainPracticeDrawing))} showExpression={puzzle.difficulty !== 'hard'}
+    return quantity && <QuantityScene story={puzzle} model={quantity} solved={solved}
+      disabled={quantity.kind === 'compare' || quantity.kind === 'join' || quantity.kind === 'take_away' || (answered && (solved || !retainPracticeDrawing))} showExpression={puzzle.difficulty !== 'hard'}
       selectedGroups={puzzle.fractionExample?.numerator} initialDistribution={initialDistribution}
       onDistributionChange={onDistributionChange} onSolutionShown={completed} />;
   };
   return (
     <View style={styles.choices}>
+      {puzzle.moneyPicture?.kind === 'given' && <View style={styles.moneyGiven}>
+        {puzzle.moneyPicture.cents.map((cents, index) => <MoneyPiece key={index} cents={cents}
+          label={locale === 'en' ? `€${cents / 100}` : `${cents / 100} €`} />)}
+      </View>}
+      {puzzle.fullnessPicture && !checkedModel && <FullnessPicture model={puzzle.fullnessPicture} />}
       {checkedModel ?? (keepPracticeScene ? <View>
         {(!onSolutionShown || retainPracticeDrawing) && <View pointerEvents={answered ? 'none' : 'auto'}
           accessibilityElementsHidden={!!onSolutionShown} importantForAccessibility={onSolutionShown ? 'no-hide-descendants' : 'auto'}
@@ -112,6 +119,8 @@ export function MultipleChoiceTask({
           <ChoiceButton
             key={`${puzzle.id}-${choice}`}
             label={displayChoices[index]}
+            picture={puzzle.moneyPicture?.kind === 'choices'
+              ? <MoneyPiece cents={100 * Number(choice.replace('€', '').trim())} label={choice} /> : undefined}
             accessibilityAnswer={spokenChoices?.[index]}
             selected={selectedIndex === index}
             disabled={answered}
@@ -132,6 +141,7 @@ export function MultipleChoiceTask({
 }
 
 const styles = StyleSheet.create({
+  moneyGiven: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 12, paddingVertical: 8 },
   retainedDrawing: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, backgroundColor: PuzzleColors.background },
   textChoice: { minHeight: 56 },
   textLabel: { fontSize: 20 },

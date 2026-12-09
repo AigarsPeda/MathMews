@@ -1,4 +1,5 @@
 import { ClockResponseHint } from './ClockResponseHint';
+import { formatPuzzleMoney } from '@/utils/puzzle-money';
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import { BalanceModel } from '@/components/puzzle/BalanceModel';
 import { BridgeTask } from '@/components/puzzle/BridgeTask';
@@ -35,10 +36,10 @@ export function WrittenAnswer({ puzzle, value }: { puzzle: Puzzle; value: Respon
   const locale = i18n.language;
   const unit = storyAnswerUnit(puzzle, locale);
   const written = typeof value === 'string' && value ? value.replace('.', /^(lv|ru)/.test(locale) ? ',' : '.') : '?';
-  return <View style={styles.inlineWell}>
-    <Text testID="response-value" accessibilityLiveRegion="polite" accessibilityLabel={`${t('activityMix.answer')}: ${written}${unit ? ` ${unit}` : ''}`}
-      style={styles.value}>{written}{unit ? ` ${unit}` : ''}</Text>
-  </View>;
+  const label = unit ? `${written} ${unit}` : written;
+  return <UnknownWell label={label} style={styles.inlineWell} labelProps={{
+    testID: 'response-value', accessibilityLiveRegion: 'polite', accessibilityLabel: `${t('activityMix.answer')}: ${label}`,
+  }} />;
 }
 
 // The outer viewport starts above the equation. Give its picture only the remaining height.
@@ -55,6 +56,7 @@ function WrittenModelViewport({ children }: { children: ReactNode }) {
 function writeExpression(puzzle: Puzzle) {
   if (puzzle.response?.kind !== 'write') return null;
   if (puzzle.type === 'multiple_choice' && puzzle.taskVisual && !puzzle.fractionExample) {
+    if (puzzle.taskVisual.kind === 'make_up') return `${puzzle.taskVisual.have} +`;
     return quantityEquation(puzzle.taskVisual, 0).replace(/ = \?$/, ' =');
   }
   if (puzzle.type === 'number_line') return `${puzzle.payload.start} ${puzzle.payload.jump < 0 ? '−' : '+'} ${Math.abs(puzzle.payload.jump)} =`;
@@ -85,8 +87,8 @@ export function PuzzleResponseModel({ puzzle, value = null, checked = false, sol
     const showSubmission = model?.kind === 'solid' || (model?.kind === 'shapes' && (accepted || model.task === 'symmetry'))
       || (model?.kind === 'bars' && accepted);
     return <>
-      {puzzle.everyday ? <EverydayDiagram model={puzzle.everyday.model} submitted={showSubmission && checked && !solved ? choice : undefined} capacityAttempt={puzzle.everyday.model.kind === 'capacity' ? numericAttempt : undefined} moneyAttempt={puzzle.everyday.model.kind === 'money' ? numericAttempt : undefined} onSolutionShown={onSolutionShown} /> : null}
-      {puzzle.taskVisual ? <QuantityTaskScene key={checked ? 'checked' : 'edit'} initialDistribution={initialDistribution} onSolutionShown={onSolutionShown} model={puzzle.taskVisual} disabled={checked || solved || ((puzzle.taskVisual.kind === 'join' || puzzle.taskVisual.kind === 'take_away') && response?.kind !== 'write')} solved={solved} selectedGroups={puzzle.fractionExample?.numerator} onDistributionChange={onDistributionChange} showExpression={!inlineEntry && puzzle.difficulty !== 'hard'} /> : null}
+      {puzzle.everyday ? <EverydayDiagram model={puzzle.everyday.model} elapsedUnit={puzzle.difficulty === 'easy' ? 'hours' : 'minutes'} submitted={showSubmission && checked && !solved ? choice : undefined} capacityAttempt={puzzle.everyday.model.kind === 'capacity' ? numericAttempt : undefined} moneyAttempt={puzzle.everyday.model.kind === 'money' ? numericAttempt : undefined} onSolutionShown={onSolutionShown} /> : null}
+      {puzzle.taskVisual ? <QuantityTaskScene key={checked ? 'checked' : 'edit'} initialDistribution={initialDistribution} onSolutionShown={onSolutionShown} story={puzzle} model={puzzle.taskVisual} disabled={checked || solved || puzzle.taskVisual.kind === 'compare' || ((puzzle.taskVisual.kind === 'join' || puzzle.taskVisual.kind === 'take_away') && response?.kind !== 'write')} solved={solved} selectedGroups={puzzle.fractionExample?.numerator} onDistributionChange={onDistributionChange} showExpression={!inlineEntry && puzzle.difficulty !== 'hard'} /> : null}
     </>;
   }
   if (isBridgePuzzle(puzzle)) {
@@ -98,7 +100,9 @@ export function PuzzleResponseModel({ puzzle, value = null, checked = false, sol
     const coordinateAttempt = !solved && checked && puzzle.type === 'coordinate_map'
       ? point ? { x: Number(point[1]), y: Number(point[2]) } : choice != null && Number.isFinite(Number(choice)) ? Number(choice) : undefined
       : undefined;
-    return <BridgeTask onSolutionShown={onSolutionShown} submitted={coordinateAttempt} puzzle={model} value={null} onChange={ignore} answered readOnly solved={solved || coordinateAttempt !== undefined} quietGivens={model !== puzzle} />;
+    // A typed number appears inside the balance's box, so the child sees what they are putting on the scale.
+    const typed = puzzle.type === 'equation_board' && response?.kind === 'write' && typeof choice === 'string' && /^\d+$/.test(choice) ? choice : undefined;
+    return <BridgeTask unknownLabel={typed} onSolutionShown={onSolutionShown} submitted={coordinateAttempt} puzzle={model} value={null} onChange={ignore} answered readOnly solved={solved || coordinateAttempt !== undefined} quietGivens={model !== puzzle} />;
   }
   if (puzzle.type === 'geometry_measure') {
     // Rejecting a claim supplies no numeric count. Keep the child's painted squares.
@@ -109,15 +113,15 @@ export function PuzzleResponseModel({ puzzle, value = null, checked = false, sol
       checkedResult={checked && !solved ? 'wrong' : undefined} onChange={ignore} answered readOnly explore={!checked && !solved} />;
   }
   if (puzzle.type === 'number_line') return <>
-    {!inlineEntry && <Text style={styles.expression}>{puzzle.payload.start} {puzzle.payload.jump < 0 ? '−' : '+'} {Math.abs(puzzle.payload.jump)} = ?</Text>}
-    <NumberLineTrack min={puzzle.payload.min} max={puzzle.payload.max} start={puzzle.payload.start} value={puzzle.payload.start} disabled />
+    {!inlineEntry && <View style={styles.modelRow}><Text style={styles.expression}>{puzzle.payload.start} {puzzle.payload.jump < 0 ? '−' : '+'} {Math.abs(puzzle.payload.jump)} =</Text><UnknownWell /></View>}
+    <NumberLineTrack min={puzzle.payload.min} max={puzzle.payload.max} start={puzzle.payload.start} value={puzzle.payload.start} focusEnd={puzzle.payload.correctValue} disabled />
   </>;
   if (puzzle.type === 'balance') {
     const response = puzzle.response;
     let choice: string | null = null;
     if (response?.kind === 'choose' && value !== null) choice = response.options[Number(value)] ?? null;
     if (checked && response?.kind === 'judge') choice = response.proposed;
-    if (checked && response?.kind === 'write' && typeof value === 'string') choice = value;
+    if (response?.kind === 'write' && typeof value === 'string' && value !== '') choice = value;
     return <BalanceModel model={puzzle.payload} choice={choice} checked={checked} onSolutionShown={onSolutionShown} />;
   }
   if (puzzle.type === 'true_false') return inlineEntry ? null : <View style={styles.modelRow}><Text style={styles.expression}>{puzzle.payload.statement.split('=')[0].trim()} =</Text><UnknownWell /></View>;
@@ -132,7 +136,8 @@ export function PuzzleResponseModel({ puzzle, value = null, checked = false, sol
     const p = puzzle.payload.pairs[0];
     return <View style={styles.picture}><FractionPieChart denominator={p.denominator} shaded={p.numerator} size={156} /></View>;
   }
-  if (puzzle.type === 'pattern_next') return <View style={styles.tiles}>{puzzle.payload.sequence.map((n, i) => <ValueChip key={i} label={String(n)} />)}<UnknownWell /></View>;
+  if (puzzle.type === 'pattern_next') return <View style={styles.tiles}>{puzzle.payload.sequence.map((n, i) => <ValueChip key={i} label={String(n)} />)}
+    {puzzle.response?.kind === 'write' ? <WrittenAnswer puzzle={puzzle} value={value} /> : <UnknownWell />}</View>;
   if (puzzle.type === 'function_machine') return <View style={styles.modelRow}><ValueChip size="lg" tone="teal" label={String(puzzle.payload.input)} /><Text style={styles.expression}>→</Text><UnknownWell size="lg" /><Text style={styles.expression}>→</Text><ValueChip size="lg" tone="teal" label={String(puzzle.payload.output)} /></View>;
   if (puzzle.type === 'estimate') return inlineEntry ? null : <Text style={styles.expression}>{puzzle.payload.expression} = ?</Text>;
   if (puzzle.type === 'compare') return <Text style={styles.expression}>A: {puzzle.payload.optionA}{'\n'}B: {puzzle.payload.optionB}</Text>;
@@ -161,6 +166,7 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
   const { fontScale } = useWindowDimensions();
   const viewport = useProofViewport();
   const [claimHeight, setClaimHeight] = useState(0);
+  const [keypadWidth, setKeypadWidth] = useState(0);
   const response = puzzle.response;
   if (!response) return null;
   if (playbackOwnsControls && checkedModel != null) return <>{checkedModel}</>;
@@ -182,6 +188,9 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
   const wordy = puzzle.type === 'place_value' || puzzle.type === 'decimal_place_value';
   const claim = (text: string) => {
     if (wordy) return placeValueWords(text, t, i18n.language?.split('-')[0]);
+    const money = 'everyday' in puzzle && puzzle.everyday?.model.kind === 'money' ? puzzle.everyday.model : undefined;
+    if (money && money.task !== 'afford' && /^\d+(?:[.,]\d+)?$/.test(text))
+      return formatPuzzleMoney(Math.round(Number(text.replace(',', '.')) * (money.unit === 'euros' ? 100 : 1)), money.unit, i18n.language?.split('-')[0] ?? 'en');
     if (puzzle.type !== 'geometry_measure' || puzzle.payload.mode === 'compare' || !/^\d+$/.test(text)) return text;
     if (puzzle.payload.mode === 'area') return text === '1' ? t('geometryModels.squareUnit') : t('geometryModels.squareUnits', { value: text });
     return text === '1' ? t('geometryModels.oneUnit') : t('geometryModels.manyUnits', { value: text });
@@ -193,7 +202,7 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
   const compactModelClaim = fontScale >= 2 && (puzzle.type === 'geometry_measure' || puzzle.type === 'coordinate_map');
   const compactJudge = fontScale >= 2 && response.kind === 'judge' && (wordy || compactModelClaim || ('everyday' in puzzle && puzzle.everyday?.model.kind === 'clock'));
   const modelClaim = !playbackOwnsControls && wordy && response.kind === 'judge';
-  const judgeTask = response.kind === 'judge' && <TrueFalseTask AnswerRow={AnswerRow} playbackOwnsControls={compactJudge} statementLabel={compactPlace || compactModelClaim ? claim(response.proposed) : undefined}
+  const judgeTask = response.kind === 'judge' && <TrueFalseTask ask AnswerRow={AnswerRow} playbackOwnsControls={compactJudge} statementLabel={compactPlace || compactModelClaim ? claim(response.proposed) : undefined}
     puzzle={{ ...puzzle, type: 'true_false', payload: { statement: compactPlace ? compactPlaceValue(response.proposed, locale) : claim(response.proposed), hideStatement: modelClaim }, isTrue: response.isCorrect }}
     selectedIndex={value === null ? null : value === true ? 0 : 1} onSelect={index => change(index === 0)}
     answered={answered} incorrectAttempt={incorrectAttempt} isCorrect={isCorrect} />;
@@ -202,11 +211,12 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
   const extra = separator || (signed ? 'sign' : '');
   const extraLabel = extra === 'sign' ? t('activityMix.sign') : extra;
   return <View style={styles.wrap} testID="puzzle-response">
-    {expression && <View style={styles.modelRow}><Text style={styles.expression}>{expression}</Text><WrittenAnswer puzzle={puzzle} value={value} /></View>}
+    {expression && <View style={styles.modelRow}><Text style={styles.expression}>{expression}</Text><WrittenAnswer puzzle={puzzle} value={value} />
+      {puzzle.taskVisual?.kind === 'make_up' && <Text style={styles.expression}>= {puzzle.taskVisual.target}</Text>}</View>}
     {wordy && !expression && !checkedModel ? <View testID="play-entry-model" nativeID="play-entry-model" style={styles.facts}>
       {modelClaim && viewport ? <ProofViewportContext.Provider value={{ ...viewport,
         availableModelHeight: Math.max(0, viewport.availableModelHeight - claimHeight - 8) }}>{model}</ProofViewportContext.Provider> : model}
-      {modelClaim && <View onLayout={event => setClaimHeight(event.nativeEvent.layout.height)}><TrueFalseTask playbackOwnsControls claimHeading
+      {modelClaim && <View onLayout={event => setClaimHeight(event.nativeEvent.layout.height)}><TrueFalseTask playbackOwnsControls claimHeading ask
         puzzle={{ ...puzzle, type: 'true_false', payload: { statement: claim(response.proposed) }, isTrue: response.isCorrect }}
         selectedIndex={null} onSelect={ignore} answered={false} isCorrect={false} /></View>}
     </View> : expression ? <WrittenModelViewport>{model}</WrittenModelViewport> : model}
@@ -215,17 +225,18 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
         {compactJudge ? <WellRow>
           {judgeTask}
           <View style={styles.judgeSymbols}>{[true, false].map(answer => <Pressable key={String(answer)}
-            accessibilityRole="button" accessibilityLabel={t(answer ? 'puzzleTypes.trueLabel' : 'puzzleTypes.falseLabel').replace(/\s*[✓✔✗✘]\s*$/u, '')}
+            accessibilityRole="button" accessibilityLabel={t(answer ? 'puzzleTypes.yesLabel' : 'puzzleTypes.noLabel').replace(/\s*[✓✔✗✘]\s*$/u, '')}
             accessibilityState={{ selected: value === answer, disabled }} disabled={disabled} onPress={() => change(answer)}
             style={[styles.judgeButton, value === answer && styles.selectedJudgeButton]}>
             <Text allowFontScaling={false} style={styles.judgeSymbol}>{answer ? '✓' : '×'}</Text>
           </Pressable>)}</View>
         </WellRow> : judgeTask}
       </View> : <WellRow><View style={styles.entry}>
-        {!expression && !storyHostsAnswer && <WrittenAnswer puzzle={puzzle} value={value} />}
+        {!expression && !storyHostsAnswer && puzzle.type !== 'pattern_next' && <WrittenAnswer puzzle={puzzle} value={value} />}
         {signed && separator ? <Pressable accessibilityRole="button" accessibilityLabel={t('activityMix.sign')} testID="response-key-sign"
           onPress={() => change(editResponse(value, 'sign', response.format))} style={styles.sign}><Text style={styles.value}>±</Text></Pressable> : null}
-        <View><CompactKeypad onDigit={digit => change(editResponse(value, String(digit), response.format))}
+        <View onLayout={puzzle.type === 'coordinate_map' ? e => setKeypadWidth(e.nativeEvent.layout.width) : undefined}>
+          <CompactKeypad wideRows={puzzle.type === 'coordinate_map' && keypadWidth >= 6 * 44 + 5 * 7} onDigit={digit => change(editResponse(value, String(digit), response.format))}
           onErase={() => change(editResponse(value, 'erase', response.format))} disabled={disabled} canErase={!!value}
           digitID={digit => `response-key-${digit}`} eraseID="response-key-erase"
           extraKey={extra ? { text: extra === 'sign' ? '±' : extra, label: extraLabel, testID: `response-key-${extra === ',' ? '.' : extra}`,
@@ -243,7 +254,7 @@ const styles = StyleSheet.create({
   judgeSymbol: { fontSize: 28, fontWeight: '800', color: Ink.text },
   wrap: { gap: 12 }, facts: { gap: 8 }, picture: { alignItems: 'center' }, expression: { fontSize: 24, lineHeight: 32, fontWeight: '800', textAlign: 'center', color: C.text },
   entry: { width: '100%', maxWidth: 340, alignSelf: 'center', gap: 8 },
-  inlineWell: { alignSelf: 'center', minWidth: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: C.selectedSurface, borderRadius: 8, paddingHorizontal: 8 },
+  inlineWell: { alignSelf: 'center', minWidth: 52 },
   value: { fontSize: 22, fontWeight: '800', textAlign: 'center', color: C.primaryDark, fontVariant: ['tabular-nums'] },
   sign: { alignSelf: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center' },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }, modelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 }, tile: { minWidth: 54, padding: 12, fontSize: 22, fontWeight: '700', color: C.text, backgroundColor: C.progressTrack, borderRadius: 12, textAlign: 'center' },

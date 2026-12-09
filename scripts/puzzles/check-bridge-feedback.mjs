@@ -14,7 +14,9 @@ export function checkBridgeFeedback({load}) {
   const plot=p('coordinate_map',{mode:'plot',start:{x:0,y:0},end:{x:2,y:3},min:-4,max:4});
   const translate=p('coordinate_map',{mode:'translate',start:{x:1,y:2},end:{x:2,y:-1},min:-4,max:4});
   const distance=p('coordinate_map',{mode:'distance',start:{x:-2,y:0},end:{x:3,y:0},min:-4,max:4});
-  const equation=p('equation_board',{a:2,b:3,c:11});
+  // Equation boards keep x from medium; the easy board hides a box, with its own wording (wave 2).
+  const equation={...all.find(q=>q.type==='equation_board'&&q.difficulty!=='easy'),payload:{a:2,b:3,c:11}};
+  const boxEquation={...all.find(q=>q.type==='equation_board'&&q.difficulty==='easy'),payload:{a:1,b:3,c:7}};
   const cases=[
     [ratio,{value:5},'ratioAdded'],[ratio,{value:2},'ratioMustGrow'],[ratio,{value:4},'ratioLow'],[ratio,{value:8},'ratioHigh'],
     [p('ratio_table',{a:1,b:3,targetA:3}),{value:3},'ratioOneGroup'],
@@ -22,7 +24,7 @@ export function checkBridgeFeedback({load}) {
     [signed,{value:-2},'signedNoMove'],[signed,{value:-5},'signedWrongDirection'],[signed,{value:0},'signedIntervals'],
     [signed,{value:-1},'signedTooFarLeft'],[signed,{value:4},'signedTooFarRight'],
     [p('signed_line',{mode:'place',start:-3,delta:0,min:-6,max:6}),{value:3},'signedSign'],
-    [equation,{equation:{a:2,b:8,c:16}},'equationSubtract'],
+    [equation,{equation:{a:2,b:8,c:16}},'equationSubtract'],[boxEquation,{equation:{a:1,b:2,c:6}},'equationSubtractBox'],
     [p('equation_board',{a:2,b:-3,c:5}),{equation:{a:2,b:-3,c:5}},'equationAdd'],
     [equation,{equation:{a:2,b:0,c:8}},'equationDivide'],
     [equation,{equation:{a:1,b:0,c:999}},'equationCheck'],

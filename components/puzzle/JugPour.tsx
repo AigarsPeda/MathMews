@@ -4,6 +4,7 @@ import { ProofEquationSlot } from './everyday/ProofEquationSlot';
 import { useProofAnnouncement } from './counting/useProofAnnouncement';
 import { useContext, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useProofViewport } from '@/components/puzzle/PlayProofCaption';
@@ -23,6 +24,9 @@ import { PortionStrip } from './everyday/PortionStrip';
 import { JugScaleInput } from './everyday/JugScaleInput';
 
 const water = Quantity.teal;
+/** A jug marked in cups counts cups; every other jug measures millilitres. */
+const volumeText = (t: TFunction, model: CapacityModel, value: number) =>
+  model.unit === 'cups' ? t('jugSolution.cups', { count: value }) : t('jugSolution.ml', { value });
 function FillBand({
   base,
   volume,
@@ -75,16 +79,19 @@ function Vessel({
   const solving = !!beats;
   const plan = jugScale(model, capacity);
   // Retain every graduation; space the printed numerals to fit the measured native text.
-  const axisUnit = t('jugSolution.axisMl');
+  const cups = model.unit === 'cups';
+  const axisUnit = cups ? '' : t('jugSolution.axisMl');
   const scaleValues = solving && model.task === 'total' ? [...plan.majors, ...stops] : plan.majors;
   const samples = scaleValues.map(String);
   samples.push(axisUnit);
   const litreReference = t('jugSolution.litres', { value: 1 });
-  if (model.task === 'litres' && !solving) samples.push(litreReference);
+  const showLitreReference = model.task === 'litres' && !solving && amount !== 1000;
+  if (showLitreReference) samples.push(litreReference);
   const axis = useMeasuredLabels(samples, help ? 'readout' : 'axis');
   const axisH = axis.ready ? axis.height : 18 * fontScale;
   const axisW = axis.ready ? axis.width : (solving ? 60 : 36) * fontScale;
-  const stride = Math.max(1, Math.ceil((plan.majors.length - 1) / 5));
+  // Young readers count cups one by one, so every cup mark keeps its number.
+  const stride = cups ? 1 : Math.max(1, Math.ceil((plan.majors.length - 1) / 5));
   const interval = (plan.majors[1] ?? capacity) * stride;
   const regularLabels = plan.majors.filter(
     (v, i) => v === capacity || (i % stride === 0 && capacity - v >= interval * 0.65),
@@ -126,12 +133,12 @@ function Vessel({
   const printed = height >= ideal ? eligible : fitScaleLabels(eligible, priorities, capacity / height, axisH + 2);
   const isRead = model.task === 'read' && (!solving || !!attempt);
   const guideStyle = useAnimatedStyle(() => ({ top: top + height - Math.min(maximumChoice, guide?.value ?? 0) * scale - 2 }));
-  const givenVolume = (value: number) => valueToken(t('jugSolution.ml', { value }));
+  const givenVolume = (value: number) => valueToken(volumeText(t, model, value));
   const volume = model.task === 'total' && !solving ? model.amounts.map(givenVolume).join(' + ') : givenVolume(amount);
   const description = isRead
     ? t('everyday.jugAxis', {
-        capacity: t('jugSolution.ml', { value: capacity }),
-        step: t('jugSolution.ml', { value: plan.minor }),
+        capacity: volumeText(t, model, capacity),
+        step: volumeText(t, model, plan.minor),
       })
     : model.task === 'total' && !solving ? volume : model.label;
   return (
@@ -166,7 +173,7 @@ function Vessel({
         {marks.map((mark) => {
           const y = top + height - mark * scale;
           if (help && !printed.includes(mark)) return null;
-          const litreMark = model.task === 'litres' && !solving && mark === 1000;
+          const litreMark = showLitreReference && mark === 1000;
           const referenceOnRight = litreMark && !printed.includes(mark);
           const major = printed.includes(mark) || litreMark;
           return (
@@ -198,7 +205,7 @@ function Vessel({
             target={amount}
             height={height}
             width={chamber}
-            label={(n) => n + ' ' + axisUnit}
+            label={(n) => cups ? volumeText(t, model, n) : n + ' ' + axisUnit}
             name={t('everyday.traceJug')}
             hint={description}
             jugGrip
@@ -243,7 +250,7 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
       .at(-1) ?? 0;
   // Picture help writes the English unit as mL, the way the question does.
   const unit = (text: string) => help && locale === 'en' ? text.replace(/\bml\b/, 'mL') : text;
-  const ml = (n: number) => valueToken(unit(t('jugSolution.ml', { value: n })));
+  const ml = (n: number) => valueToken(unit(volumeText(t, model, n)));
   const litre = (n: number) =>
     valueToken(t('jugSolution.litres', { value: String(n / 1000).replace('.', locale === 'en' ? '.' : ',') }));
   const divisions = portionTask ? Math.ceil(end / model.portion) : 0;
@@ -306,6 +313,9 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
   else if (space) equation = end + ' − ' + start + ' = ' + ml(end - start);
   else if (model.task === 'containers')
     equation = t('jugSolution.bottleCount', { full: Math.floor(end / model.portion), extra: remainder ? 1 : 0, count: portions });
+  // Equal pours of whole cups read best as repeated addition.
+  else if (portionTask && model.unit === 'cups' && !remainder)
+    equation = Array(portions).fill(model.portion).join(' + ') + ' = ' + ml(end);
   else if (portionTask)
     equation = remainder
       ? ml(end) + ' = ' + Math.floor(end / model.portion) + ' × ' + ml(model.portion) + ' + ' + ml(remainder)
@@ -335,7 +345,7 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
       <DiagramSurface beats={beats} playing={solving} replayable={!stationary}>
         <View style={styles.scene}>
           {!solving ? (
-            <Animated.View style={[styles.editor, portionTask && tankSpace, arrival]}>{portionTask ? <>{portionStrip}<DenseLabel role="value">{ml(end)}</DenseLabel></> : <StaticVessel
+            <Animated.View style={[styles.editor, portionTask && tankSpace, arrival]}>{portionTask ? <>{portionStrip}{capacityInput && <DenseLabel role="value">{ml(end)}</DenseLabel>}</> : <StaticVessel
               input={capacityInput}
               model={model}
               capacity={total ? capacity : model.capacities[0]}

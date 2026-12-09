@@ -2,7 +2,9 @@ import { HelpProofContext } from './kit/HelpProofContext';
 import { ProofLine } from './help/helpKit';
 import { MoveChips, VisitedFaces, moveChips } from './help/HelpGridMoves';
 import { useModelStage } from './kit/ModelStage';
+import { UnknownWell } from './kit/PuzzleKit';
 import { GridPoint } from './GridPoint';
+import { PuzzleObjectImage } from './PuzzleObjectImage';
 import { canSnapshotCanvas, useModelPaint } from './counting/useModelPaint';
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -16,11 +18,12 @@ import { ProofMotion, PuzzleColors as C, Quantity, Shape } from '@/constants/puz
 
 import { gridPose, gridSteps, type GridModel } from '@/utils/puzzle-grid';
 
+const TOKEN_FACE = { fill: '#FFFFFF', edge: Quantity.teal.edge };
 /** The move chips lane (52) and its gap sit under the board in picture help. */
 const HELP_MOVE_LANE = 56;
 
-export function GridDiagram({ model, onSolutionShown, instruction, renderCells, attemptedCell, playback = false }: {
-  model: GridModel; onSolutionShown?: () => void; instruction?: string; attemptedCell?: number; playback?: boolean;
+export function GridDiagram({ model, onSolutionShown, instruction, cellCue, renderCells, attemptedCell, playback = false }: {
+  model: GridModel; onSolutionShown?: () => void; instruction?: string; cellCue?: string; attemptedCell?: number; playback?: boolean;
   renderCells?: (layout: { pitch: number; pad: number }) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -35,7 +38,7 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
   // Fill the width, but never more than the entry stage height (it already reserves the checked dock and
   // is kept through playback), so the board keeps one size in entry, proof and miss and never slides under the dock.
   // The miss dock (verdict, Watch again, Try again, Back to path) is about 32 pt taller than the reserved checked dock (plus a 12 pt clearance gap).
-  const lane = instruction ? 40 : 0;
+  const lane = (instruction ? 40 : 0) + (cellCue ? 32 : 0);
   const MISS_DOCK_EXTRA = 44;
   const fitHeight = stage.height > 0 ? stage.height - lane - 8 - MISS_DOCK_EXTRA : Infinity;
   const extent = Math.max(168, Math.min(width - 32, 560, help ? help.height - 8 - HELP_MOVE_LANE : fitHeight));
@@ -65,14 +68,20 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
     const time = 1 - Math.cbrt(1 - (at - whole));
     return whole + time * time * (3 - 2 * time);
   });
-  // Equal distances on either side of the mirror, drawn along the start row.
+  const mirrorAcross = model.task === 'reflect' && model.axis === 'horizontal';
+  // Equal distances on either side of the mirror, drawn along the start row, or the start column for a horizontal mirror.
   const distances = useMemo(() => {
     const path = Skia.Path.Make();
     if (model.task !== 'reflect') return path;
+    if (mirrorAcross) {
+      const x = pad + pitch * start.x, half = Shape.lip / 2;
+      path.moveTo(x, pad + pitch * start.y - half); path.lineTo(x, centre - half); path.lineTo(x, pad + pitch * (n - start.y) - half);
+      return path;
+    }
     const y = pad + pitch * start.y - Shape.lip / 2, mirrored = n - start.x;
     path.moveTo(pad + pitch * start.x, y); path.lineTo(centre, y); path.lineTo(pad + pitch * mirrored, y);
     return path;
-  }, [model, pad, pitch, start.x, start.y, n, centre]);
+  }, [model, mirrorAcross, pad, pitch, start.x, start.y, n, centre]);
   const measured = useDerivedValue(() => Math.min(1, Math.max(0, position.value)));
   const pose = useDerivedValue(() => gridPose(model, step.value));
   const pivot = { x: centre, y: centre - Shape.lip / 2 };
@@ -82,7 +91,7 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
   const diameter = pitch - Shape.space.seam - Shape.lip;
   const marker = useAnimatedStyle(() => ({ transform: [
     { translateX: pad + pitch * pose.value.x - diameter / 2 }, { translateY: pad + pitch * pose.value.y - (Shape.lip + diameter) / 2 },
-    { rotate: `${pose.value.angle}rad` }, { scaleX: pose.value.scaleX },
+    { rotate: `${pose.value.angle}rad` }, { scaleX: pose.value.scaleX }, { scaleY: pose.value.scaleY },
     { scale: 1 + .06 * Math.sin(Math.PI * Math.max(0, (step.value % 1 - .80) / .20)) },
   ] }));
   const trail = useMemo(() => {
@@ -95,15 +104,20 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
     }
     return path;
   }, [model, pad, pitch, steps]);
-  const traced = useDerivedValue(() => model.task === 'reflect' ? (1 - pose.value.scaleX) / 2 : step.value / steps);
+  const traced = useDerivedValue(() => model.task === 'reflect' ? (1 - (mirrorAcross ? pose.value.scaleY : pose.value.scaleX)) / 2 : step.value / steps);
+  // A rotation that names its direction shows it as an arrow circling the pivot.
+  // A turn the child must work out gets its arrow only once the answer is checked.
+  const turnArrow = useMemo(() => model.task === 'rotate' && model.clockwise !== undefined && (!model.hideMove || checked)
+    ? turnArrowPaths(centre, centre - Shape.lip / 2, Math.min(30, pitch * .32), model.clockwise) : null, [model, checked, centre, pitch]);
 
   const done = solving && beats.settled;
   const location = (cell: number) => t('everyday.gridLocation', { row: Math.floor((cell - 1) / n) + 1, column: (cell - 1) % n + 1 });
   return <DiagramSurface playing={solving} beats={beats}><View style={styles.wrap}>
     {instruction && (model.task === 'translate'
-      ? <View style={styles.moveChip}><Text style={styles.moveText}>{instruction}</Text></View>
+      ? instruction === '?' ? <UnknownWell size="sm" /> : <View style={styles.moveChip}><Text style={styles.moveText}>{instruction}</Text></View>
       : <View accessibilityElementsHidden={checked} importantForAccessibility={checked ? 'no-hide-descendants' : 'auto'}
           style={[styles.instruction, checked && styles.hiddenInstruction]}><Caption>{instruction}</Caption></View>)}
+    {cellCue && <View style={[styles.instruction, checked && styles.hiddenInstruction]} accessibilityElementsHidden={checked} importantForAccessibility={checked ? 'no-hide-descendants' : 'auto'}><Caption>{cellCue}</Caption></View>}
     <View collapsable={false} testID={checked ? "play-proof-model" : "play-entry-model"} nativeID={checked ? "play-proof-model" : "play-entry-model"} style={{ width: extent, height: extent }}
       onLayout={({ nativeEvent: { layout } }) => setLaidOutExtent(layout.width)}>
       <View accessible accessibilityRole="image" accessibilityLabel={model.label + ' ' + location(model.start)} style={StyleSheet.absoluteFill}>
@@ -119,7 +133,9 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
           </Group>;
         })}
         <Group>
-          {model.task === 'reflect' && <RoundedRect x={centre - 7} y={pad} width={14} height={board} r={7} color={Quantity.violet.light} />}
+          {model.task === 'reflect' && (mirrorAcross
+            ? <RoundedRect x={pad} y={centre - 7 - Shape.lip / 2} width={board} height={14} r={7} color={Quantity.violet.light} />
+            : <RoundedRect x={centre - 7} y={pad} width={14} height={board} r={7} color={Quantity.violet.light} />)}
           {/* friendly-ok: a soft radius band connects the rotating mark to its pivot. */}
           {model.task === 'rotate' && <Line p1={pivot} p2={tip} color={Quantity.amber.light} strokeWidth={10} strokeCap="round" />}
           {/* friendly-ok: a moving path shows the translation or the rotation around its pivot. */}
@@ -130,9 +146,17 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
         {help && model.task === 'translate' && <VisitedFaces model={model} step={step} pitch={pitch} />}
         {model.task === 'rotate' && <Circle cx={centre} cy={centre - Shape.lip / 2} r={6}
           color={Quantity.amber.fill} style="fill" />}
+        {turnArrow && <Group>
+          {/* friendly-ok: an open arrow round the pivot shows which way the board turns. */}
+          <Path path={turnArrow.arc} color={Quantity.amber.edge} style="stroke" strokeWidth={5} strokeCap="round" />
+          <Path path={turnArrow.head} color={Quantity.amber.edge} />
+        </Group>}
       </Canvas>
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: diameter, height: diameter }, marker]}>
-        <GridPoint diameter={diameter} hue={help && done ? Quantity.amber : Quantity.teal} label={help ? undefined : "→"} />
+        {/* A story object sits on a white face with the usual teal rim, so a teal ball or a violet mouse stays visible. */}
+        <GridPoint diameter={diameter} hue={help && done ? Quantity.amber : !help && model.token ? TOKEN_FACE : Quantity.teal} label={help || model.token ? undefined : "→"}>
+          {!help && model.token && <PuzzleObjectImage object={model.token} size={Math.round(diameter * .72)} />}
+        </GridPoint>
       </Animated.View>
       {/* The cell numbers sit above the marker, so a number is always readable, on the board or on the token. */}
       {help && Array.from({ length: n * n }, (_, i) => <View key={i} style={{ position: 'absolute',
@@ -150,6 +174,21 @@ export function GridDiagram({ model, onSolutionShown, instruction, renderCells, 
       ].filter(Boolean).join(', ') : undefined} />
     </>}
   </View></DiagramSurface>;
+}
+
+/** Three quarters of a circle with an arrow head at its end; the anticlockwise arrow is its mirror image. */
+function turnArrowPaths(cx: number, cy: number, radius: number, clockwise: boolean) {
+  const side = clockwise ? 1 : -1;
+  const at = (degrees: number, r = radius) => ({ x: cx + side * r * Math.cos(degrees * Math.PI / 180), y: cy + r * Math.sin(degrees * Math.PI / 180) });
+  const arc = Skia.Path.Make();
+  for (let degrees = -90; degrees <= 160; degrees += 10) {
+    const point = at(degrees);
+    if (degrees === -90) arc.moveTo(point.x, point.y); else arc.lineTo(point.x, point.y);
+  }
+  const head = Skia.Path.Make();
+  const tip = at(198), outer = at(160, radius + 8), inner = at(160, radius - 8);
+  head.moveTo(tip.x, tip.y); head.lineTo(outer.x, outer.y); head.lineTo(inner.x, inner.y); head.close();
+  return { arc, head };
 }
 
 const styles = StyleSheet.create({

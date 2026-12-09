@@ -14,24 +14,48 @@ export function solveEveryday(model, question) {
       if (model.task === 'read') return clock(model.minutes);
       if (model.task === 'finish') return clock(model.minutes + model.duration);
       if (model.task === 'start') return clock(model.minutes - model.duration);
-      return ((model.end - model.minutes + 1440) % 1440) / (question.includes('hours pass') ? 60 : 1);
+      return ((model.end - model.minutes + 1440) % 1440) / (/how many hours/i.test(question) ? 60 : 1);
     case 'bars': {
       const v = model.values;
       if (['read', 'missing'].includes(model.task)) return model.task === 'missing' ? model.total - sum(v.filter((_, i) => i !== model.index)) : v[model.index];
-      if (model.task === 'most') return 'ABC'[v.indexOf(Math.max(...v))];
-      if (model.task === 'least') return 'ABC'[v.indexOf(Math.min(...v))];
+      const name = i => model.names ? model.names[i].en ?? model.names[i] : 'ABC'[i];
+      if (model.task === 'most') return name(v.indexOf(Math.max(...v)));
+      if (model.task === 'least') return name(v.indexOf(Math.min(...v)));
       if (model.task === 'total') return sum(v);
-      if (model.task === 'difference') return Math.abs(v[0] - v[1]);
+      const [first, second] = model.pair ?? [0, 1];
+      if (model.task === 'difference') return Math.abs(v[first] - v[second]);
       if (model.task === 'range') return Math.max(...v) - Math.min(...v);
       return sum(v) / v.length;
+    }
+    case 'pictograph': {
+      // Count what is drawn: a mixed line is counted picture by picture.
+      const text = value => value.en ?? value;
+      const drawn = model.rows.map((row, i) => model.mode === 'mixed' ? model.line.filter(at => at === i).length : row.count);
+      const asked = model.ask.map(i => drawn[i]), key = model.key ?? 1;
+      if (model.task === 'repeat') {
+        assert.ok(model.line.every((at, i) => at === model.line[i % model.unit]), 'The row repeats its group');
+        return text(model.rows[model.line[model.line.length % model.unit]].name);
+      }
+      if (model.task === 'count') return asked[0] * key;
+      if (model.task === 'total') return sum(asked) * key;
+      if (model.task === 'difference') return Math.abs(asked[0] - asked[1]) * key;
+      if (model.task === 'match') {
+        const matches = model.rows.filter((_, i) => i !== model.ask[0] && drawn[i] === asked[0]);
+        assert.equal(matches.length, 1, 'One row matches');
+        return text(matches[0].name);
+      }
+      // An equal pair is answered in words, so the expected choice differs by language.
+      if (asked.every(n => n === asked[0])) return { en: 'Yes, the same', lv: 'Jā, vienādi', ru: 'Да, поровну' };
+      return text(model.rows[model.ask[asked.indexOf(Math.max(...asked))]].name);
     }
     case 'shapes': return model.task === 'symmetry' && model.rectangle ? 2 : sum(model.sides);
     case 'grid': {
       let row = Math.floor((model.start - 1) / model.size), col = (model.start - 1) % model.size;
-      if (model.task === 'reflect') col = model.size - 1 - col;
+      if (model.task === 'reflect' && model.axis === 'horizontal') row = model.size - 1 - row;
+      else if (model.task === 'reflect') col = model.size - 1 - col;
       if (model.task === 'translate') { row += model.dy; col += model.dx; }
       if (model.task === 'rotate') {
-        const centre = (model.size - 1) / 2, a = model.turns * Math.PI / 2;
+        const centre = (model.size - 1) / 2, a = model.turns * (model.clockwise === false ? -Math.PI : Math.PI) / 2;
         const x = col - centre, y = row - centre;
         col = Math.round(centre + x * Math.cos(a) - y * Math.sin(a));
         row = Math.round(centre + x * Math.sin(a) + y * Math.cos(a));
@@ -68,9 +92,14 @@ function checkModel(m) {
     assert.ok(Math.max(...m.values) / m.step <= 14, 'Chart has a bounded number of ticks');
     if (m.task === 'missing') assert.equal(m.total, sum(m.values));
   }
+  if (m.kind === 'pictograph') {
+    assert.ok(m.rows.every(row => row.count >= 1 && row.count <= 12 && (m.mode === 'tally' || row.object)), 'Rows are countable and drawn');
+    if (m.mode === 'mixed') assert.ok(m.line.length <= 8 && m.rows.every((row, i) => m.line.filter(at => at === i).length === row.count), 'The line shows every row');
+  }
   if (m.kind === 'capacity') assert.ok(m.amounts.every((v, i) => v >= 0 && v <= m.capacities[i]), 'Liquid fits its vessel');
 }
 function checkChoice(p, expected, locale) {
+  if (typeof expected === 'object') expected = expected[locale];
   const answer = typeof expected === 'number' ? String(expected).replace('.', locale === 'en' ? '.' : ',') : expected;
   assert.equal(p.choices[p.correctIndex], answer, `${p.id ?? p.prompt.en}: independent diagram solution`);
   assert.equal(new Set(p.choices).size, 3);
@@ -95,7 +124,8 @@ export function checkEverydayTopics() {
       assert.equal(l.levels.filter(level => level.kind === 'challenge').length, 1);
       assert.ok(puzzles.every(p => p.topic === topic && p.difficulty === tier));
       assert.deepEqual(timedRows.get(`${l.id}-step-8`), puzzles.slice(7).map(p => p.id), 'Server run matches the final three path puzzles');
-      const givens = new Set(puzzles.map(p => JSON.stringify(p.everyday.model)));
+      // A story told only in words (some time plans) is its own set of givens.
+      const givens = new Set(puzzles.map(p => JSON.stringify(p.type === 'coordinate_map' ? p.payload : p.everyday?.model ?? p.question)));
       assert.ok(givens.size >= 5, `${l.id}: varied givens across the session`);
     }
   }
@@ -106,6 +136,7 @@ export function checkEverydayTopics() {
     checkChoice(p, target, locale);
   }
   for (const variants of Object.values(read('data/everyday-reviews.json'))) for (const q of variants) {
+    if (!q.model) continue; // Wave 11: a number-pattern review is the row itself.
     const target = solveEveryday(q.model, q.prompt.en);
     for (const locale of ['en', 'lv', 'ru']) checkChoice({ ...q, choices: q.choices.map(c => c[locale]) }, target, locale);
   }
@@ -115,6 +146,6 @@ export function checkEverydayTopics() {
   assert.equal(solveEveryday({kind:'capacity',task:'servings',amounts:[501],portion:250}, ''), 2);
   assert.equal(solveEveryday({kind:'capacity',task:'containers',amounts:[501],portion:250}, ''), 3);
   assert.equal(solveEveryday({kind:'money',task:'change',prices:[125,175],quantities:[1,1],paid:500,discount:0,unit:'euros'}, ''), 2);
-  console.log('Verified 150 new levels, 1,500 diagram tasks in three languages, 1,800 daily variants, time wrapping, currency units and container rounding.');
+  console.log('Verified 150 new levels, 1,500 diagram tasks in three languages, daily diagram reviews, time wrapping, currency units and container rounding.');
 }
 if (process.argv[1]?.endsWith('check-everyday-topics.mjs')) checkEverydayTopics();

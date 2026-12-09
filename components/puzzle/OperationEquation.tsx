@@ -1,18 +1,20 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Ink, Quantity, Shape } from '@/constants/puzzle-theme';
+import { UnknownWell } from './kit/PuzzleKit';
+import { Ink, Quantity } from '@/constants/puzzle-theme';
 import { MATH_OPERATORS, type MathOperator } from '@/types/puzzle';
 import { PuzzleText as Text } from './PuzzleText';
 
 const display = (op: MathOperator) => op === '-' ? '−' : op;
-type Face = 'number' | 'target' | 'empty' | 'focus' | 'key';
+type Face = 'empty' | 'number' | 'target' | 'focus' | 'key' | 'keyFocus';
 
 export const PAIR_TILE = 60;
 
 export function EquationTile({ value, face, size = PAIR_TILE, width = size, fontSize = 26 }: {
   value?: number | string; face: Face; size?: number; width?: number; fontSize?: number;
 }) {
+  if (face === 'empty') return <UnknownWell label="" style={{width, height: size, minHeight: 0, minWidth: 0}} />;
   return <View style={[styles.tile, styles[face], { width, height: size }]}>
     <Text numberOfLines={1} maxFontSizeMultiplier={1} style={[styles.text, { fontSize }]}>{value}</Text>
   </View>;
@@ -48,8 +50,11 @@ export function OperationEquation({ numbers, operators, target, focus, onFocus, 
     <View style={[styles.row, { gap, transform: [{ scale }] }]}>
       {numbers.map((value, i) => {
         const op = operators[i - 1];
-        const slot = <EquationTile size={height} width={40 + extra} fontSize={24} face={miss && i - 1 === missedSlot ? 'target' : i - 1 === focus ? 'focus' : op ? 'key' : 'empty'} value={op ? display(op) : i - 1 === focus ? '?' : undefined} />;
-        return <Fragment key={i}>{i > 0 && (onFocus ? <Pressable accessibilityRole="button"
+        const selected = i - 1 === focus;
+        const slot = op || (miss && i - 1 === missedSlot)
+          ? <EquationTile size={height} width={40 + extra} fontSize={24} face={miss && i - 1 === missedSlot ? 'target' : selected ? 'keyFocus' : 'key'} value={op ? display(op) : '?'} />
+          : <UnknownWell active={selected} size="lg" style={{width: 40 + extra, height, minWidth: 0, minHeight: 0, paddingHorizontal: 0}} />;
+        return <Fragment key={i}>{i > 0 && (onFocus && !selected ? <Pressable accessibilityRole="button"
           accessibilityState={{ selected: focus === i - 1 }} accessibilityLabel={t('puzzleTypes.operationPathSlot', { step: i, operator: op ? display(op) : '?' })}
           onPress={() => onFocus(i - 1)}>{slot}</Pressable> : slot)}<EquationTile size={height} width={numberWidth(value, font) + extra} fontSize={font} value={value} face="number" /></Fragment>;
       })}
@@ -60,14 +65,15 @@ export function OperationEquation({ numbers, operators, target, focus, onFocus, 
 
 export function OperatorPicker({ focus, selected, pick }: { focus: number; selected?: MathOperator | null; pick: (op: MathOperator) => void }) {
   const { t } = useTranslation();
-  return <View style={styles.row}>{MATH_OPERATORS.map(op => <Pressable key={op} testID={`operator-choice-${op}`}
+  return <View>{focus >= 0 && <Text style={styles.cue}>{t('puzzleTypes.chooseSign')}</Text>}<View style={styles.row}>{MATH_OPERATORS.map(op => <Pressable key={op} testID={`operator-choice-${op}`}
     accessibilityRole="button" accessibilityLabel={t('puzzleTypes.pickOperatorForStep', { operator: op, step: focus + 1 })}
     accessibilityState={{ selected: op === selected, disabled: focus < 0 }} disabled={focus < 0} onPress={() => pick(op)}>
     <EquationTile size={52} face={op === selected ? 'focus' : 'key'} value={display(op)} />
-  </Pressable>)}</View>;
+  </Pressable>)}</View></View>;
 }
 
 const styles = StyleSheet.create({
+  cue: {color: Ink.soft, textAlign: 'center', fontSize: 15, marginBottom: 6},
   viewport: { alignSelf: 'stretch', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   pairRow: { width: '100%', justifyContent: 'space-between' },
@@ -76,7 +82,8 @@ const styles = StyleSheet.create({
   relation: { width: 24 },
   number: { backgroundColor: Quantity.teal.fill, borderBottomColor: Quantity.teal.edge },
   target: { backgroundColor: Quantity.amber.fill, borderBottomColor: Quantity.amber.edge },
-  empty: { backgroundColor: Shape.empty, borderBottomColor: Shape.emptyLip },
   focus: { backgroundColor: Quantity.teal.fill, borderBottomColor: Quantity.teal.edge },
   key: { backgroundColor: Quantity.violet.fill, borderBottomColor: Quantity.violet.edge },
+  // The sign still to choose is a white box with a dark outline (never the number tiles' teal); a chosen sign keeps the outline while it is in focus.
+  keyFocus: { backgroundColor: Quantity.violet.fill, borderWidth: 3, borderColor: Ink.text },
 });

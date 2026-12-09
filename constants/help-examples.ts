@@ -7,7 +7,7 @@ import type { HelpTemplate, Puzzle } from '@/types/puzzle';
  * puzzle of that kind uses, so help explains the method and never shows the current puzzle's answer.
  * The help sheet plays the fixture's correct-answer proof (puzzleQADraft → CheckedPuzzleReveal 'worked').
  */
-export const MIGRATED_HELP_KEYS = ['coordinates', 'ratio', 'order_sort', 'route', 'area', 'perimeter', 'shapes', 'place_value', 'decimals', 'percent', 'measure_share', 'bars_total', 'bars_missing', 'bars_mean', 'multi_step', 'estimate', 'unit_price', 'discount', 'bars', 'capacity', 'grid_turn', 'grid_flip', 'symmetry', 'volume', 'grid_moves', 'clock', 'money', 'fraction_of_set', 'fraction_line', 'fraction_parts', 'fraction_sort', 'fraction_equivalent', 'fraction_compare', 'pattern', 'compare', 'number_line', 'target', 'add', 'subtract', 'multiply', 'divide', 'machine', 'balance', 'check_work'] as const;
+export const MIGRATED_HELP_KEYS = ['coordinates', 'ratio', 'order_sort', 'route', 'area', 'perimeter', 'shapes', 'place_value', 'decimals', 'percent', 'measure_share', 'bars_total', 'bars_missing', 'bars_mean', 'multi_step', 'estimate', 'unit_price', 'discount', 'bars', 'capacity', 'grid_turn', 'grid_turn_back', 'grid_flip', 'grid_flip_across', 'symmetry', 'volume', 'grid_moves', 'clock', 'money', 'fraction_of_set', 'fraction_line', 'fraction_parts', 'fraction_sort', 'fraction_equivalent', 'fraction_compare', 'pattern', 'compare', 'number_line', 'target', 'add', 'subtract', 'multiply', 'divide', 'machine', 'balance', 'check_work'] as const;
 export type MigratedHelpKey = (typeof MIGRATED_HELP_KEYS)[number];
 const base = { difficulty: 'easy' as const, ageRange: [5, 7] as [number, number], hint: '', explanation: '' };
 
@@ -55,8 +55,8 @@ export const HELP_EXAMPLES: Record<MigratedHelpKey, Puzzle> = {
   perimeter: { ...base, id: 'help-example-perimeter', topic: 'spatial', type: 'geometry_measure', helpTemplate: 'geometry_perimeter',
     question: 'How far around the rectangle?', payload: { mode: 'perimeter', width: 5, height: 3, guided: true } },
   shapes: { ...base, id: 'help-example-shapes', topic: 'spatial', type: 'multiple_choice',
-    question: 'How many sides does it have?', choices: ['4', '5', '6'], correctIndex: 1,
-    everyday: { model: { kind: 'shapes', task: 'sides', sides: [5], rectangle: false, label: 'Pentagon' } } },
+    question: 'How many sides does it have?', choices: ['8', '9', '10'], correctIndex: 1,
+    everyday: { model: { kind: 'shapes', task: 'sides', sides: [9], rectangle: false, label: 'Nine-sided shape' } } },
   bars: { ...base, id: 'help-example-bars', type: 'multiple_choice', topic: 'data',
     question: 'How many more in B than A?', choices: ['9', '12', '15'], correctIndex: 0,
     everyday: { model: { kind: 'bars', task: 'difference', values: [3, 12], step: 3, index: 0, label: 'A: 3, B: 12' } } },
@@ -69,6 +69,12 @@ export const HELP_EXAMPLES: Record<MigratedHelpKey, Puzzle> = {
   grid_flip: { ...base, id: 'help-example-grid-flip', type: 'multiple_choice', topic: 'spatial',
     question: 'Where does 5 land?', choices: ['8', '7', '6'], correctIndex: 0,
     everyday: { model: { kind: 'grid', task: 'reflect', size: 4, start: 5, dx: 0, dy: 0, turns: 0, label: '5 ↔' } } },
+  grid_turn_back: { ...base, id: 'help-example-grid-turn-back', type: 'multiple_choice', topic: 'spatial',
+    question: 'Where does 2 land?', choices: ['4', '6', '8'], correctIndex: 0,
+    everyday: { model: { kind: 'grid', task: 'rotate', size: 3, start: 2, dx: 0, dy: 0, turns: 1, clockwise: false, label: '2 ↺' } } },
+  grid_flip_across: { ...base, id: 'help-example-grid-flip-across', type: 'multiple_choice', topic: 'spatial',
+    question: 'Where does 2 land?', choices: ['14', '10', '3'], correctIndex: 0,
+    everyday: { model: { kind: 'grid', task: 'reflect', size: 4, start: 2, dx: 0, dy: 0, turns: 0, axis: 'horizontal', label: '2 ↕' } } },
   symmetry: { ...base, id: 'help-example-symmetry', type: 'multiple_choice', topic: 'spatial',
     question: 'Do the two halves match?', choices: ['Yes', 'No'], correctIndex: 0,
     everyday: { model: { kind: 'shapes', task: 'symmetry', sides: [12], rectangle: false, label: 'Heart' } } },
@@ -157,7 +163,7 @@ const MIGRATED_TEMPLATES: Partial<Record<HelpTemplate | 'number_line', MigratedH
   decimal_grid_10: 'decimals', decimal_grid_100: 'decimals', decimal_place_build: 'decimals',
   decimal_place_tenths: 'decimals', decimal_place_bundle: 'decimals', decimal_place_split: 'decimals',
   percent_discount: 'discount', percent_half_discount: 'discount', percent_tenth_discount: 'discount', percent_fifth_discount: 'discount',
-  percent_of: 'percent', percent_half: 'percent', percent_tenth: 'percent', percent_fifth: 'percent',
+  percent: 'percent', percent_of: 'percent', percent_half: 'percent', percent_tenth: 'percent', percent_fifth: 'percent',
   geometry_area: 'area', geometry_missing_area: 'area', geometry_compare: 'perimeter',
   geometry_perimeter: 'perimeter', geometry_missing_perimeter: 'perimeter',
   fraction_of_set: 'fraction_of_set', fraction_unit_set: 'fraction_of_set', fraction_number_line: 'fraction_line',
@@ -177,6 +183,8 @@ export function helpKeyFor(puzzle: Puzzle): MigratedHelpKey | null {
   const model = 'everyday' in puzzle && puzzle.everyday?.model;
   if (model && model.kind === 'shapes' && (model.task === 'sides' || model.task === 'corners')) return 'shapes';
   if (puzzle.helpTemplate === 'multiply_subtract') return 'multi_step';
+  // A repeating picture row is a pattern; other picture and tally charts learn from the bar chart picture.
+  if (model && model.kind === 'pictograph') return model.task === 'repeat' ? 'pattern' : 'bars';
   if (model && model.kind === 'bars' && model.task === 'missing') return 'bars_missing';
   if (model && model.kind === 'bars' && model.task === 'mean') return 'bars_mean';
   if (model && model.kind === 'bars' && model.task === 'total') return 'bars_total';
@@ -187,11 +195,23 @@ export function helpKeyFor(puzzle: Puzzle): MigratedHelpKey | null {
   if (model && model.kind === 'capacity' && !['servings', 'containers'].includes(model.task)) return 'capacity';
   if (model && model.kind === 'solid') return 'volume';
   if (model && model.kind === 'shapes' && model.task === 'symmetry') return 'symmetry';
-  if (model && model.kind === 'grid' && model.task === 'rotate') return 'grid_turn';
-  if (model && model.kind === 'grid' && model.task === 'reflect') return 'grid_flip';
+  if (model && model.kind === 'grid' && model.task === 'rotate') return model.clockwise === false ? 'grid_turn_back' : 'grid_turn';
+  if (model && model.kind === 'grid' && model.task === 'reflect') return model.axis === 'horizontal' ? 'grid_flip_across' : 'grid_flip';
   if (model && model.kind === 'grid' && model.task === 'translate') return 'grid_moves';
   if (model && model.kind === 'clock') return 'clock';
   if (model && model.kind === 'money' && model.task !== 'discount' && model.task !== 'unit') return 'money';
+  // Time stories told only in words still learn from the clock picture.
+  if (puzzle.topic === 'time' && !model && !puzzle.helpTemplate && (puzzle.type ?? 'multiple_choice') === 'multiple_choice') return 'clock';
+  // Capacity stories told only in words learn from the box, shared-jug or pouring picture of the lesson they practise.
+  if (puzzle.topic === 'capacity' && !model && !puzzle.helpTemplate && (puzzle.type ?? 'multiple_choice') === 'multiple_choice') {
+    const skill = ('learning' in puzzle && puzzle.learning?.skillId) || '';
+    if (/^hard\.capacity\.[2378]$/.test(skill)) return 'volume';
+    return /^(easy\.capacity\.8|medium\.capacity\.[56]|hard\.capacity\.[569])$/.test(skill) ? 'measure_share' : 'capacity';
+  }
+  // Money stories told only in words learn from the purse picture.
+  if (puzzle.topic === 'money' && !model && !puzzle.helpTemplate && (puzzle.type ?? 'multiple_choice') === 'multiple_choice') return 'money';
+  // Data stories told in words (lists) learn from the bar chart picture.
+  if (puzzle.topic === 'data' && !model && !puzzle.helpTemplate && (puzzle.type ?? 'multiple_choice') === 'multiple_choice') return 'bars';
   const template = helpTemplateFor(puzzle);
   const migrated = MIGRATED_TEMPLATES[template];
   // The old engine fell back to "addition" for time, data, money and similar stories; those are not arithmetic helps.
@@ -225,6 +245,7 @@ export function puzzleGivens(puzzle: Puzzle): number[] {
   if (model && model.kind === 'capacity' && ['servings', 'containers'].includes(model.task)) return [model.amounts[0], model.portion];
   if (model && model.kind === 'money') return model.prices.map((price, i) => price * model.quantities[i]).sort((a, b) => a - b);
   if (model && model.kind === 'bars') return [...model.values].sort((a, b) => a - b);
+  if (model && model.kind === 'pictograph') return model.rows.map(row => row.count).sort((a, b) => a - b);
   if (model && model.kind === 'capacity') return [...model.amounts].sort((a, b) => a - b);
   if (model && model.kind === 'solid') return [model.width, model.depth, model.height];
   if (model && model.kind === 'grid' && model.task !== 'translate') return model.task === 'rotate' ? [model.size, model.start, model.turns] : [model.size, model.start];
@@ -263,6 +284,7 @@ export function puzzleGivens(puzzle: Puzzle): number[] {
   const structured = 'taskVisual' in puzzle && puzzle.taskVisual
     ? puzzle.taskVisual.kind === 'array' ? [puzzle.taskVisual.rows, puzzle.taskVisual.columns]
       : puzzle.taskVisual.kind === 'share' ? [puzzle.taskVisual.items, puzzle.taskVisual.groups]
+      : puzzle.taskVisual.kind === 'make_up' ? [puzzle.taskVisual.have, puzzle.taskVisual.target]
       : [puzzle.taskVisual.left, puzzle.taskVisual.right]
     : puzzle.type === 'fair_share' ? [puzzle.payload.items, puzzle.payload.people] : undefined;
   return (structured ?? (puzzle.question.match(/\d+/g) ?? []).map(Number)).slice().sort((a, b) => a - b);

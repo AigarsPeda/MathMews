@@ -22,9 +22,13 @@ export function checkProgression({ load }) {
     topicId: l.topicId, skillId: l.skillId, prerequisiteSkillIds: l.prerequisiteSkillIds,
     levels: l.levels.map(v => ({ id: v.id, kind: v.kind, timeLimitSeconds: v.timeLimitSeconds, puzzleIds: v.puzzleIds })) })),
   extras: Object.fromEntries(originalLessons.map(l => [l.id, extras[l.id]])), puzzles: originalPuzzles.map(list => list.map(p => ({ id: p.id, difficulty: p.difficulty, ageRange: p.ageRange, skillId: p.learning.skillId }))) };
-  // Updated only for ordinary task classification. IDs, order, skills and timer durations are unchanged.
+  // Updated only for ordinary task classification. IDs, order, skills and timer durations are unchanged,
+  // except wave 1 (2026-11-28): the medium addition track runs tens, explore-4, regroup, explore-3, and the addition skill chains and review tags follow the new path;
+  // and wave 2 (2026-11-28): the medium subtraction track runs explore-3, explore-4, explore-5, parts, explore-6, explore-7, check, explore-10, explore-9, explore-8 (below zero last), and its skill chain follows;
+  // and wave 4 (2026-12-02): the hard operations track runs connected, strategies, explore-8 (negative numbers), explore-3, explore-9, explore-4, explore-5, explore-6,
+  // explore-7, explore-10, and its skill chain follows.
   assert.equal(createHash('sha256').update(JSON.stringify(manifest)).digest('hex'),
-    'a1aae40c32fcf7665e15259824bb85c8e7d0ced003c5a551c7cff7a9f4540808',
+    'c1e6712e540123b93c6a98ada5e7f0cdd1f0a814738206baa4a59b8569f69bb6',
     'Retain all 1,800 puzzle identities, lesson IDs, skill IDs, ordinary task kinds, timer durations and path ordering');
   const { PUZZLE_CONTENT_VERSION } = load('@/constants/puzzles');
   const { shufflePuzzleChoices } = load('@/utils/puzzle-practice');
@@ -34,43 +38,21 @@ export function checkProgression({ load }) {
   for (const locale of ['en', 'lv', 'ru']) {
     const all = tiers.flatMap(d => readPuzzles(locale, d));
     const byId = new Map(all.map(p => [p.id, p]));
+    // Wave 8: logic-path.mjs computes every answer from its clues. Here, shuffling must keep exactly that answer.
     const hardLogic = catalog.lessons.filter(l => l.difficulty === 'hard' && l.topicId === 'logic');
-    const reasoningIds = hardLogic.flatMap(l => [
-      l.levels.filter(level => level.kind === 'practice')[2].puzzleIds[0],
-      l.levels.find(level => level.puzzleIds.length > 1).puzzleIds[2],
-    ]);
-    assert.equal(reasoningIds.length, 20);
+    const logicIds = hardLogic.flatMap(l => l.levels.flatMap(level => level.puzzleIds));
     assert.ok(!all.some(p => p.difficulty === 'hard' && p.type === 'order_numbers'), 'Hard no longer tests basic whole-number sorting');
-    for (const id of reasoningIds) {
-      const p = byId.get(id), source = english.flat().find(p => p.id === id);
-      assert.equal(p.type, 'multiple_choice');
+    for (const p of logicIds.map(id => byId.get(id))) {
       assert.equal(p.topic, 'logic');
-      assert.ok(p.learning.reasoningSteps >= 2);
-      const numbers = source.question.match(/\d+/g).map(Number);
-      let valid;
-      if (source.question.startsWith('The code')) {
-        const [lower, upper, divisor] = numbers;
-        valid = n => n > lower && n < upper && n % divisor === 0 && n % 2 === 0;
-        assert.equal(Array.from({ length: upper - lower - 1 }, (_, i) => lower + i + 1).filter(valid).length, 1, 'All clues together determine one whole number');
-      } else if (source.question.startsWith('A machine')) {
-        const [factor, extra, result] = numbers;
-        valid = n => n * factor + extra === result;
-      } else {
-        assert.ok(source.question.startsWith('Two boxes'));
-        const [total, difference] = numbers;
-        valid = n => n + (n + difference) === total;
-      }
+      if (p.type !== 'multiple_choice') continue;
       assert.equal(new Set(p.choices).size, 3);
+      const answer = p.choices[p.correctIndex];
       for (let seed = 0; seed < 12; seed++) {
         const shuffled = shufflePuzzleChoices(p, `hard-reasoning/${seed}`);
         shuffled.choices.forEach((value, index) => {
-          assert.equal(checkPuzzleAnswer(shuffled, { kind: 'choice', index }), valid(Number(value)), `${id}: accept exactly the mathematically valid choice after shuffling`);
+          assert.equal(checkPuzzleAnswer(shuffled, { kind: 'choice', index }), value === answer, `${p.id}: accept exactly the authored choice after shuffling`);
         });
       }
-    }
-    for (const source of english.flat().filter(p => p.question.startsWith('A box holds fewer than'))) {
-      const p = byId.get(source.id), boundary = Number(source.question.match(/\d+/)[0]);
-      assert.deepEqual(p.choices.map(Number).map(n => n >= boundary), p.choices.map((_, i) => i === p.correctIndex), `${p.id}: only one amount is impossible`);
     }
     for (const difficulty of tiers) {
       const pairs = all.filter(p => p.difficulty === difficulty && p.type === 'pair_sum');
@@ -124,11 +106,12 @@ export function checkProgression({ load }) {
       const start = p.taskVisual?.left ?? p.payload.start;
       assert.ok(start <= 10, 'Every introductory task, including challenge and reviews, stays within ten');
     }
-    for (const p of path(subtractions[2])) {
+    // Reviews of earlier skills (role review) may come back at any size; the lesson's own tasks reach ten exactly.
+    for (const p of path(subtractions[2]).filter(p => p.learning.role !== 'review')) {
       const answer = p.type === 'number_line' ? p.payload.correctValue : Number(p.choices[p.correctIndex]);
       assert.equal(answer, 10, 'Reaching ten precedes crossing ten');
     }
-    for (const p of path(subtractions[3])) {
+    for (const p of path(subtractions[3]).filter(p => p.learning.role !== 'review')) {
       const start = p.taskVisual?.left ?? p.payload.start;
       const answer = p.type === 'number_line' ? p.payload.correctValue : Number(p.choices[p.correctIndex]);
       assert.ok(start > 10 && answer < 10, 'Crossing-ten tasks actually cross ten');
@@ -157,7 +140,8 @@ export function checkProgression({ load }) {
       if (difficulty !== 'easy') assert.ok([...factors].some(f => f < 1), 'Later fraction questions include simplifying');
       const comparisons = tasks.filter(p => p.type === 'compare' && p.payload.optionA.includes('/'));
       const unlike = comparisons.filter(p => fraction(p.payload.optionA)[1] !== fraction(p.payload.optionB)[1]);
-      if (difficulty === 'easy') assert.equal(unlike.length, 0, 'Easy comparisons use the same-sized pieces');
+      // Wave 3: easy also learns that more pieces mean smaller pieces, with single pieces only.
+      if (difficulty === 'easy') assert.ok(unlike.length > 0 && unlike.every(p => fraction(p.payload.optionA)[0] === 1 && fraction(p.payload.optionB)[0] === 1), 'Easy compares different piece sizes only one piece at a time');
       else assert.ok(unlike.length >= 8, 'Later tiers compare unlike denominators');
       for (const p of comparisons) {
         const a = fraction(p.payload.optionA), b = fraction(p.payload.optionB);
@@ -175,8 +159,11 @@ export function checkProgression({ load }) {
       ranks[values.filter(n => n < correct).length]++;
       directions.add(Math.sign(correct - total));
     }
-    assert.ok(ranks.every(n => n >= 2), 'Choosing the smallest estimate is not a reliable shortcut');
-    assert.equal(directions.size, 3, 'Include rounding up, down, and already-exact tens');
+    // Wave 7 replaced the measurement rounding slots; the few remaining estimates are too few to balance as a set.
+    if (estimates.length >= 6) {
+      assert.ok(ranks.every(n => n >= 2), 'Choosing the smallest estimate is not a reliable shortcut');
+      assert.equal(directions.size, 3, 'Include rounding up, down, and already-exact tens');
+    }
   }
 
   const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');

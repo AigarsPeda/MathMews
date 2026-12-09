@@ -87,7 +87,7 @@ final class NativeDragTests: XCTestCase {
   checkMeasurement(["Answer -3"], result: "4 − 7 = −3", totalID: "line-solution-equation")
  }
  func testLineFraction() {
-  openFixture("v2-medium-fractions-equivalent-2")
+  openFixture("v2-medium-fractions-explore-4-2")
   checkMeasurement(Array(repeating: "fraction-line-right", count: 4), result: "4/6 = 2/3", totalID: "line-solution-equation")
  }
  func testLineTens() {
@@ -150,36 +150,54 @@ final class NativeDragTests: XCTestCase {
   expectProof(app, "100 − 60 − 20 = 20")
   seeResult(app)
  }
+ private func shadeGrid(_ count: Int, scale: Int) {
+  let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
+  let grid = app.descendants(matching: .any)["decimal-grid"].firstMatch
+  XCTAssertTrue(grid.waitForExistence(timeout: 20))
+  for cell in 0..<count {
+   let column = scale == 10 ? cell : cell / 10
+   let row = scale == 10 ? 5 : cell % 10
+   grid.coordinate(withNormalizedOffset: CGVector(dx: (Double(column) + 0.5) / 10, dy: (Double(row) + 0.5) / 10)).tap()
+  }
+ }
  func testDecimalTenths() {
-  openFixture("v2-medium-fractions-explore-7-1")
-  checkMeasurement(Array(repeating: "decimal-grid-1", count: 3), result: "3 tenths = 0.3", totalID: "decimal-solution-equation")
+  openFixture("v2-medium-fractions-explore-7-2")
+  shadeGrid(4, scale: 10)
+  checkMeasurement([], result: "4 tenths = 0.4", totalID: "decimal-solution-equation")
  }
  func testDecimalHundredths() {
   openFixture("v2-medium-fractions-lesson-8-boss-1")
-  checkMeasurement(Array(repeating: "decimal-grid-10", count: 2) + Array(repeating: "decimal-grid-1", count: 4),
-                   result: "2 tenths + 4 hundredths = 0.24", totalID: "decimal-solution-equation")
+  shadeGrid(35, scale: 100)
+  checkMeasurement([],
+                   result: "3 tenths + 5 hundredths = 0.35", totalID: "decimal-solution-equation")
  }
  func testDecimalWholes() {
   openFixture("v2-medium-medium-fractions-explore-9-path-review-2")
   checkMeasurement(Array(repeating: "decimal-add-ones", count: 2) + Array(repeating: "decimal-add-hundredths", count: 6),
-                   result: "2 + 6/100 = 2.06", totalID: "decimal-solution-equation")
+                   result: "2 × 1 + 6 × 0.01 = 2.06", totalID: "decimal-solution-equation")
  }
  func testDecimalSplit() {
-  openFixture("v2-medium-fractions-explore-9-3")
-  checkMeasurement(["decimal-exchange"], result: "6/10 + 13/100 = 0.73", totalID: "decimal-solution-equation")
+  openFixture("v2-medium-fractions-explore-9-4")
+  checkMeasurement(["decimal-exchange"], result: "1 + 4/10 + 13/100 = 1.53", totalID: "decimal-solution-equation")
  }
  func testFractionPartition() {
-  openFixture("v2-easy-fractions-explore-6-1")
-  checkMeasurement(["fraction-strip-parts-8"] + Array(repeating: "fraction-strip-add", count: 4),
-                   result: "1/2 = 4/8", totalID: "fraction-solution-equation")
+  openFixture("v2-easy-easy-fractions-explore-8-path-review-1")
+  checkMeasurement(["fraction-strip-parts-6"] + Array(repeating: "fraction-strip-add", count: 3),
+                   result: "2/4 = 3/6", totalID: "fraction-solution-equation")
  }
  func testFractionPieces() {
-  openFixture("v2-easy-fractions-lesson-4-boss-3")
-  checkMeasurement(Array(repeating: "Add one piece", count: 3), result: "3/8", totalID: "fraction-solution-count")
+  openFixture("v2-easy-fractions-lesson-1-challenge-1")
+  let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
+  let pie = app.descendants(matching: .any)["play-entry-model"].firstMatch
+  XCTAssertTrue(pie.waitForExistence(timeout: 20))
+  for direction in [CGVector(dx: 0.65, dy: 0.25), CGVector(dx: 0.8, dy: 0.5), CGVector(dx: 0.65, dy: 0.75)] {
+   pie.coordinate(withNormalizedOffset: direction).tap()
+  }
+  checkMeasurement([], result: "3/6", totalID: "fraction-solution-count")
  }
  func testFractionEquivalence() {
   openFixture("v2-easy-fractions-kite-2")
-  checkMeasurement(["1/3"], result: "2/6 = 1/3", totalID: "fraction-solution-equation")
+  checkMeasurement(["6/8"], result: "3/4 = 6/8", totalID: "fraction-solution-equation")
  }
  func testAreaFill() {
   openFixture("v2-hard-measurement-area-3")
@@ -218,8 +236,8 @@ final class NativeDragTests: XCTestCase {
   checkVolume(answer: 60, final: "4 × 15 = 60 cm³")
  }
  func testVolumeCubes() {
-  openFixture("v2-hard-capacity-lesson-9-4")
-  checkVolume(answer: 192, final: "6 × 32 = 192 cubes")
+  openFixture("v2-hard-capacity-lesson-1-8")
+  checkVolume(answer: 72, final: "4 × 18 = 72 cubes")
  }
  private func checkVolume(answer: Int, final: String) {
   let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
@@ -252,6 +270,7 @@ final class NativeDragTests: XCTestCase {
   let letter = String(choice.label.prefix(1))
   XCTAssertTrue(["A", "B", "C"].contains(letter), choice.label)
   choice.tap()
+  XCTAssertTrue(choice.isSelected)
   let journey = app.staticTexts["grid-journey"]
   XCTAssertFalse(journey.exists)
   app.buttons["Check answer"].tap()
@@ -289,19 +308,28 @@ final class NativeDragTests: XCTestCase {
   seeResult(app)
  }
  func testMoneyReveal() {
-  openFixture("v2-easy-money-lesson-7-9")
+  openFixture("v2-easy-money-lesson-9-8")
   let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
   app.activate()
-  let answer = app.buttons["Answer €9.00"]
+  let answer = app.buttons["Answer €5.00"]
   XCTAssertTrue(answer.waitForExistence(timeout: 20))
   answer.tap()
-  let final = "€20.00 − €11.00 = €9.00"
+  let final = "€10.00 − €5.00 = €5.00"
   XCTAssertFalse(proof(app, final).exists)
   app.buttons["Check answer"].tap()
-  expectProof(app, "Cost €11.00")
-  expectProof(app, "Count money back to reach €20.00")
+  expectProof(app, "Cost €5.00")
+  expectProof(app, "Count money back to reach €10.00")
   expectProof(app, final)
   seeResult(app)
+ }
+ func testReadBarTrace() {
+  openFixture("v2-medium-data-lesson-1-1")
+  let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
+  let trace = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Trace the bar: Apples")).firstMatch
+  XCTAssertTrue(trace.waitForExistence(timeout: 20))
+  trace.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+  XCTAssertEqual(trace.value as? String, "2")
+  XCTAssertFalse(app.buttons["Check answer"].isEnabled)
  }
  func testBarReveal() {
   openFixture("v2-easy-data-lesson-9-1")
@@ -316,8 +344,17 @@ final class NativeDragTests: XCTestCase {
   expectProof(app, final)
   seeResult(app)
  }
+ func testFirstTapAtJugBaseline() {
+  openFixture("v2-easy-capacity-lesson-1-3")
+  let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
+  let trace = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Trace the jug scale")).firstMatch
+  XCTAssertTrue(trace.waitForExistence(timeout: 20))
+  trace.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.99)).tap()
+  XCTAssertEqual(trace.value as? String, "1 cup")
+  XCTAssertFalse(app.buttons["Check answer"].isEnabled)
+ }
  func testJugReveal() {
-  openFixture("v2-easy-capacity-lesson-5-1")
+  openFixture("v2-easy-capacity-lesson-7-8")
   let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
   app.activate()
   let answer = app.buttons["Answer 700"]
@@ -348,7 +385,7 @@ final class NativeDragTests: XCTestCase {
    ("v2-easy-addition-ten-2", "response-key-", "response-key-erase", "7"),
    ("v2-easy-subtraction-take-3", "response-key-", "response-key-erase", "4"),
    ("v2-hard-measurement-area-1", "geometry-digit-", "geometry-erase", "6"),
-   ("v2-medium-operations-explore-9-4", "bridge-digit-", "bridge-erase", "2")
+   ("v2-medium-spatial-lesson-8-9", "bridge-digit-", "bridge-erase", "2")
   ]
   for (id, prefix, eraseID, answer) in cases {
    openFixture(id)
@@ -459,30 +496,30 @@ final class NativeDragTests: XCTestCase {
   row.tap()
   checkCountingReplay(app, answer: "2", equation: "1 × 2 = 2")
  }
- func testRibbonJoinMotion() {
-  openFixture("v2-easy-addition-join-1")
+ func testWrittenJoinMotion() {
+  openFixture("v2-easy-addition-join-2")
   checkTrayMove(from: "counting-bank-tray", to: "counting-main-tray", answer: "3", equation: "2 + 1 = 3")
  }
- func testStarRemovalMotion() {
-  openFixture("v2-easy-subtraction-take-1")
-  checkTrayMove(from: "counting-main-tray", to: "counting-bank-tray", answer: "4", equation: "5 − 1 = 4")
+ func testWrittenRemovalMotion() {
+  openFixture("v2-easy-subtraction-take-2")
+  checkTrayMove(from: "counting-main-tray", to: "counting-bank-tray", answer: "3", equation: "5 − 2 = 3")
  }
  private func checkTrayMove(from: String, to: String, answer: String, equation: String) {
   let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
   let source = app.buttons[from], destination = app.buttons[to]
   XCTAssertTrue(source.waitForExistence(timeout: 10))
   let initial = source.label
-  source.tap(); destination.tap()
+  source.tap()
   let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label != %@", initial), object: source)
   XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
-  destination.tap(); source.tap()
+  destination.tap()
   let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label == %@", initial), object: source)
   XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed)
-  checkCountingReplay(app, answer: answer, equation: equation)
+  checkCountingReplay(app, answer: answer, equation: equation, written: true)
  }
- private func checkCountingReplay(_ app: XCUIApplication, answer: String, equation: String) {
+ private func checkCountingReplay(_ app: XCUIApplication, answer: String, equation: String, written: Bool = false) {
   XCTAssertFalse(proof(app, equation).exists)
-  app.buttons["Answer " + answer].tap()
+  app.buttons[(written ? "response-key-" : "Answer ") + answer].tap()
   app.buttons["Check answer"].tap()
   expectProof(app, equation)
   app.buttons["Watch again"].tap()

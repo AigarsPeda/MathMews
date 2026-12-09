@@ -75,6 +75,8 @@ export type HelpTemplate =
 /** Quantities shown in the task itself, separate from worked picture help. */
 export type QuantityTaskModel = { object?: PuzzleObject } & (
   | { kind: "join" | "take_away"; left: number; right: number }
+  | { kind: "compare"; left: number; right: number; owners?: readonly ["anna" | "max", "anna" | "max"] }
+  | { kind: "make_up"; have: number; target: number; object: PuzzleObject }
   | { kind: "array"; rows: number; columns: number }
   | { kind: "share"; items: number; groups: number });
 
@@ -196,7 +198,9 @@ type PuzzleBase = {
     | { kind: "judge"; proposed: string; isCorrect: boolean; prompt?: string };
   learning?: { skillId: string; prerequisiteSkillIds: string[]; role: "practice" | "review" | "application"; representation: string; reasoningSteps: number };
   /** Equal parts for fraction questions whose interaction is a choice or a claim. */
-  fractionExample?: { numerator: number; denominator: number; whole?: number; compareTo?: [number, number] };
+  fractionExample?: { numerator: number; denominator: number; whole?: number; compareTo?: [number, number];
+    arithmetic?: { multiplier: number } | { terms: { operator: '+' | '−'; numerator: number; denominator: number }[] } };
+  splitRectangle?: { first: number; second: number; height: number };
   taskVisual?: QuantityTaskModel;
   contextObjects?: { object: PuzzleObject; count?: number; role?: "start" | "add" | "remove"; primary?: boolean }[];
   /** Selects an independent worked example, never an answer to this task. */
@@ -216,6 +220,7 @@ export type MultipleChoicePuzzle = PuzzleBase & {
   type?: "multiple_choice";
   choices: string[];
   correctIndex: number;
+  moneyPicture?: { kind: "choices" } | { kind: "given"; cents: number[] };
   everyday?: { model: import("./everyday").EverydayModel };
 };
 
@@ -329,7 +334,7 @@ export type DecimalGridPuzzle = PuzzleBase & {
 };
 export type DecimalPlaceValuePuzzle = PuzzleBase & {
   type: "decimal_place_value";
-  payload: { hundredths: number; digits: 1 | 2; mode: "build" | "bundle" | "split"; units: ("ones" | "tenths" | "hundredths")[]; exchangeUnit: "tenths" | "hundredths"; guided: boolean };
+  payload: { hundredths: number; digits: 1 | 2; blockMat?: boolean; mode: "build" | "bundle" | "split"; units: ("ones" | "tenths" | "hundredths")[]; exchangeUnit: "tenths" | "hundredths"; guided: boolean };
 };
 
 export type GeometryMeasurePuzzle = PuzzleBase & {

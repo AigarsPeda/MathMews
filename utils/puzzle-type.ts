@@ -58,15 +58,17 @@ export function getPuzzleType(puzzle: Puzzle): PuzzleType {
   return puzzle.type ?? "multiple_choice";
 }
 
+/** Clock stories outside the time topic show a short prompt. Time lessons and cat plans write a real story, so it stays on screen. */
 export function hasClockStoryPrompt(puzzle: Puzzle) {
   const model = 'everyday' in puzzle ? puzzle.everyday?.model : undefined;
-  return model?.kind === 'clock' && (model.task === 'start' || model.task === 'finish');
+  return puzzle.topic !== 'time' && puzzle.topic !== 'cat-plans' && model?.kind === 'clock' && (model.task === 'start' || model.task === 'finish');
 }
 
 /** The two fraction stories that use the static model and a separate answer row. */
 export function fractionChoiceMechanic(puzzle: Puzzle) {
   if ((puzzle.type && puzzle.type !== 'multiple_choice') || puzzle.taskVisual || puzzle.everyday || puzzle.response) return;
   const example = puzzle.fractionExample;
+  if (example?.arithmetic) return;
   if (example?.whole) return 'groups-choice' as const;
   if (example?.numerator === 2 && example.denominator === 2) return 'whole-choice' as const;
 }

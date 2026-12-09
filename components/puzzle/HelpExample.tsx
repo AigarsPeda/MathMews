@@ -44,8 +44,7 @@ export function HelpExample({ helpKey, example, sheetHeight }: { helpKey: Migrat
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sheet = sheetHeight ?? screen * 0.88 - insets.top - insets.bottom - moderateScale(48);
-  const [measured, setMeasured] = useState(0);
-  const area = measured || Math.max(240, Math.floor(sheet - SHEET_CHROME));
+  const area = Math.max(240, Math.floor(sheet - SHEET_CHROME));
   const proof = useMemo(() => ({ height: area - UNDER_MODEL }), [area]);
   useEffect(() => {
     const start = setTimeout(() => setRun(1), SHEET_SETTLE_MS);
@@ -56,8 +55,7 @@ export function HelpExample({ helpKey, example, sheetHeight }: { helpKey: Migrat
     <Text style={styles.question}>{t(`visualHelp.examples.${helpKey}.question`)}</Text>
     <HelpProofContext.Provider value={proof}>
       <HelpCaptionContext.Provider value={run ? setCaption : ignoreCaption}>
-      <View style={[styles.model, !run && styles.waiting]}
-        onLayout={e => { const h = Math.floor(e.nativeEvent.layout.height); if (sheetHeight && h >= 200) setMeasured(h); }}>
+      <View style={[styles.model, !run && styles.waiting]}>
         {helpKey === 'fraction_sort' && example.type === 'sort_buckets' && example.payload.rule === 'fractions'
           ? <HelpFractionSort key={run} payload={example.payload} height={proof.height} />
           : snapshot && <CheckedPuzzleReveal key={run} modelOnly snapshot={snapshot} mode="worked" onSolutionShown={noop} />}

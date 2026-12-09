@@ -1,3 +1,4 @@
+import { UnknownWell } from './kit/PuzzleKit';
 import { BalanceScale, type PanAction } from '@/components/puzzle/BalanceScale';
 import { useRevealBeats } from '@/components/puzzle/kit/useRevealBeats';
 import { PuzzleText as Text } from '@/components/puzzle/PuzzleText';
@@ -11,7 +12,7 @@ import Animated, { Easing, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValu
 /** Up to this many unit tiles are drawn; larger amounts are printed. */
 const MAX_TILES = 20;
 /** One row per tray: unit tiles shrink to fit the tray's width (at least MIN_UNIT, at most MAX_UNIT). */
-const MAX_UNIT = moderateScale(34);
+const MAX_UNIT = moderateScale(40); // Same size as the mystery box when the tray has room.
 const MIN_UNIT = 28;
 const X_SIZE = moderateScale(40);
 const SIGN_W = moderateScale(16);
@@ -25,19 +26,21 @@ const change = (from: number, to: number): Change => ({ kept: Math.min(from, to)
  * One tile, in one of three states: present, leaving (fades to a ghost on the
  * first beat) or arriving (fades in on the second beat).
  */
-function Tile({ kind, phase, progress, landed, solved, size, value = 1, width = size }: { kind: 'x' | 'unit'; phase: 'stay' | 'gone' | 'added'; progress: SharedValue<number>; landed: number; solved?: boolean; size: number; value?: number; width?: number }) {
+function Tile({ kind, phase, progress, landed, solved, size, value = 1, width = size, unknown = 'x' }: { unknown?: string; kind: 'x' | 'unit'; phase: 'stay' | 'gone' | 'added'; progress: SharedValue<number>; landed: number; solved?: boolean; size: number; value?: number; width?: number }) {
   const { fontScale } = useWindowDimensions();
   const motion = useAnimatedStyle(() => {
     if (phase === 'gone') return { opacity: landed >= 1 ? .3 : 1 - .7 * progress.value };
     if (phase === 'added') return { opacity: landed >= 2 ? 1 : landed === 1 ? progress.value : 0, transform: [{ scale: landed >= 2 ? 1 : .6 + .4 * (landed === 1 ? progress.value : 0) }] };
     return { opacity: 1 };
   });
-  return <Animated.View style={[kind === 'x' ? styles.xTile : [styles.unit, { width, height: size }], kind === 'x' && solved && styles.xSolved, phase === 'gone' && styles.ghost, motion]}>
-    {(kind === 'x' || value === 5 || fontScale <= 1.35) && <Text style={kind === 'x' ? styles.x : [styles.unitLabel, size < moderateScale(33) && styles.unitLabelSmall]}>{kind === 'x' ? 'x' : value}</Text>}
+  if (kind === 'x') return <Animated.View style={motion}><UnknownWell label={unknown} style={[styles.xTile,
+    solved && styles.xSolved, phase === 'gone' && styles.ghost]} /></Animated.View>;
+  return <Animated.View style={[styles.unit, { width, height: size }, phase === 'gone' && styles.ghost, motion]}>
+    {(value === 5 || fontScale <= 1.35) && <Text style={[styles.unitLabel, size < moderateScale(33) && styles.unitLabelSmall]}>{value}</Text>}
   </Animated.View>;
 }
 
-function Tiles({ kind, c, progress, landed, solved, size, room }: { kind: 'x' | 'unit'; c: Change; progress: SharedValue<number>; landed: number; solved?: boolean; size: number; room?: number }) {
+function Tiles({ kind, c, progress, landed, solved, size, room, unknown }: { unknown?: string; kind: 'x' | 'unit'; c: Change; progress: SharedValue<number>; landed: number; solved?: boolean; size: number; room?: number }) {
   const tiles: { phase: 'stay' | 'gone' | 'added'; value: number }[] = [];
   const count = c.kept + c.gone + c.added;
   const group = room !== undefined && count * size + (count - 1) * GAP > room;
@@ -51,7 +54,7 @@ function Tiles({ kind, c, progress, landed, solved, size, room }: { kind: 'x' | 
   }
   const row = <View style={kind === 'x' ? styles.xRow : styles.units}>
     {tiles.map(({ phase, value }, i) => <Tile key={`${phase}-${i}`} kind={kind} phase={phase} value={value}
-      progress={progress} landed={landed} solved={solved} size={size} width={value * size} />)}
+      progress={progress} landed={landed} solved={solved} size={size} width={value * size} unknown={unknown} />)}
   </View>;
   if (room && room > 0 && count * size + (tiles.length - 1) * GAP > room) {
     // Never hide tiles behind a scroll: scale the whole row down to fit the tray.
@@ -65,7 +68,10 @@ function Tiles({ kind, c, progress, landed, solved, size, room }: { kind: 'x' | 
 function Units({ from, to, progress, landed, sign, numeral, size, room }: { from: number; to: number; progress: SharedValue<number>; landed: number; sign?: string; numeral?: boolean; size: number; room: number }) {
   const { fontScale } = useWindowDimensions();
   // A proof at large type prints the amount: the short viewport has no room for a pack of tiles under it.
-  if (numeral || Math.max(from, to) > MAX_TILES) return <Text style={styles.number}>{sign}{landed >= 2 ? to : from}</Text>;
+  // A tray that would have to shrink a lot to hold its tiles prints the amount instead: tiny tiles beside full-size ones look like different things.
+  const count = Math.max(from, to), fives = Math.floor(count / 5), rowNeed = count * size + (count - fives * 4 - 1) * GAP;
+  const crowded = room > 0 && rowNeed > room;
+  if (numeral || crowded || count > MAX_TILES) return <Text style={styles.number}>{sign}{landed >= 2 ? to : from}</Text>;
   if (from === 0 && to === 0) return null;
   return <View style={[styles.signed, fontScale > 1.35 && styles.stackedUnits]}>
     {fontScale > 1.35 ? <Text style={styles.sign}>{sign}{landed >= 2 ? to : from}</Text> : sign ? <Text style={styles.sign}>{sign}</Text> : null}
@@ -81,7 +87,9 @@ function Units({ from, to, progress, landed, sign, numeral, size, room }: { from
  */
 export type DrivenMove = { from: EquationState; to: EquationState; landed: number; progress: SharedValue<number> };
 
-export function EquationBoardModel({ equation, readyText, pan, imbalance, lean = true, driven }: { equation: EquationState; readyText?: string; pan?: PanAction;
+export function EquationBoardModel({ equation, readyText, pan, imbalance, lean = true, driven, unknown = 'x' }: { equation: EquationState; readyText?: string; pan?: PanAction;
+  /** The mystery tile's mark: x, or ? for the youngest players. */
+  unknown?: string;
   /** A missed attempt on this same scale: once `lean` is set the beam leans toward the extra tiles that keep x from being alone, inside one amber zone. */
   imbalance?: boolean; lean?: boolean;
   /** A proof plays the child's moves with its own clock (from, to, landed, progress) instead of the board's own. */
@@ -140,10 +148,17 @@ export function EquationBoardModel({ equation, readyText, pan, imbalance, lean =
   // Stacked: the tray itself means "added", so no floating "+"; a "−" stays in front of the units row.
   const stackedMinus = stackLeft && leftSign === '−';
   const leftRoom = stackLeft ? leftWidth - (stackedMinus ? signRoom : 0) : leftWidth - xBlock - signRoom;
-  const size = Math.min(unitSize(leftCount, leftRoom), unitSize(rightCount, rightWidth));
+  let size = Math.min(unitSize(leftCount, leftRoom), unitSize(rightCount, rightWidth));
+  // Size both pans together when five-unit bars need a little more room.
+  for (const [count, room] of [[leftCount, leftRoom], [rightCount, rightWidth]]) {
+    if (count < 1 || count > MAX_TILES || room <= 0) continue;
+    const gaps = Math.max(0, count - Math.floor(count / 5) * 4 - 1) * GAP;
+    const fit = Math.floor((room - gaps) / count);
+    if (fit >= 20) size = Math.min(size, fit);
+  }
   const unitsExtra = leaning && toEq.b > 0, xExtra = leaning && toEq.b <= 0 && toEq.a > 1;
-  const left = <View style={[styles.side, stackLeft && styles.stackedUnits]}>
-    <View style={styles.xRow}><View style={zone(xExtra)}><Tiles kind="x" c={xs} progress={beats.progress} landed={landed} solved={isolated} size={X_SIZE} /></View></View>
+  const left = <View style={[styles.side, stackLeft && styles.stackedLoad]}>
+    <View style={styles.xRow}><View style={zone(xExtra)}><Tiles kind="x" c={xs} progress={beats.progress} landed={landed} solved={isolated} size={X_SIZE} unknown={unknown} /></View></View>
     {showLeftUnits ? <View style={zone(unitsExtra)}><Units from={leftUnits[0]} to={leftUnits[1]} progress={beats.progress} landed={landed} room={leftRoom} sign={stackLeft && !stackedMinus ? undefined : leftSign} numeral={tight} size={size} /></View> : null}
   </View>;
   const right = <View style={styles.side}>
@@ -152,8 +167,8 @@ export function EquationBoardModel({ equation, readyText, pan, imbalance, lean =
   </View>;
   return <View style={styles.model} onLayout={event => setModelWidth(event.nativeEvent.layout.width)}>
     {/* Large type: a proof leaves the equation to its own caption and chip so the scale keeps its room. */}
-    {driven && fontScale > 1.35 ? null : <View testID="bridge-equation" accessible accessibilityLabel={equationText(shown)} accessibilityLiveRegion="polite">
-      <Text style={styles.equation}>{equationText(shown)}</Text>
+    {driven && fontScale > 1.35 ? null : <View testID="bridge-equation" accessible accessibilityLabel={equationText(shown, unknown === 'x' ? 'x' : '□')} accessibilityLiveRegion="polite">
+      <Text style={styles.equation}>{equationText(shown, unknown === 'x' ? 'x' : '□')}</Text>
     </View>}
     <BalanceScale wide rightWidth={rightWidth || undefined} gap={GAP} tilt={imbalance ? tilt : undefined} proofFocus={driven ? .5 : undefined} leftAction={pan} rightAction={pan} left={left} right={right} leftBump={moving ? null : shown} rightBump={moving ? null : shown} />
     {readyText && isolated ? <Animated.View entering={FadeIn.duration(Motion.settle).reduceMotion(ReduceMotion.System)}>
@@ -165,19 +180,20 @@ export function EquationBoardModel({ equation, readyText, pan, imbalance, lean =
 const styles = StyleSheet.create({
   model: { gap: moderateScale(6), alignSelf: 'stretch' },
   equation: { fontSize: moderateScale(26), lineHeight: moderateScale(34), fontWeight: '800', textAlign: 'center', color: Ink.text, fontVariant: ['tabular-nums'] },
-  side: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: moderateScale(4) },
+  // Every tile rests on the tray: rows line up on their bottom edge, so a smaller unit never floats above the box.
+  side: { width: '100%', flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: moderateScale(4) },
   // One soft amber zone on the extra tiles. The idle style holds the same padding so nothing shifts when it appears.
   extraZone: { padding: 4, margin: -4, borderRadius: 14, backgroundColor: Quantity.amber.light },
   extraZoneIdle: { padding: 4, margin: -4, borderRadius: 14 },
-  signed: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(4) },
-  sign: { width: SIGN_W, textAlign: 'center', fontSize: moderateScale(18), lineHeight: moderateScale(20), fontWeight: '800', color: Ink.text },
+  signed: { flexDirection: 'row', alignItems: 'flex-end', gap: moderateScale(4) },
+  sign: { alignSelf: 'center', width: SIGN_W, textAlign: 'center', fontSize: moderateScale(18), lineHeight: moderateScale(20), fontWeight: '800', color: Ink.text },
+  stackedLoad: { flexDirection: 'column', alignItems: 'center', gap: 0 },
   stackedUnits: { flexDirection: 'column' },
   xRow: { flexDirection: 'row', justifyContent: 'center', gap: moderateScale(4) },
-  xTile: { minWidth: X_SIZE, minHeight: X_SIZE, paddingHorizontal: 3, borderRadius: Radius.piece, 
-    backgroundColor: Quantity.teal.fill, alignItems: 'center', justifyContent: 'center' },
-  xSolved: { backgroundColor: Quantity.violet.fill },
+  // The mystery tile is a box, like the □ in the equation: white with a dark outline, so it never melts into the teal tray.
+  xTile: { minWidth: X_SIZE, minHeight: X_SIZE, paddingHorizontal: 3, borderRadius: Radius.piece },
+  xSolved: { backgroundColor: Quantity.violet.light, borderColor: Quantity.violet.edge },
   ready: { fontSize: moderateScale(18), lineHeight: moderateScale(25), fontWeight: '700', color: Ink.text, textAlign: 'center', paddingTop: moderateScale(4) },
-  x: { fontSize: moderateScale(22), lineHeight: moderateScale(28), fontWeight: '800', fontStyle: 'italic', color: Ink.text },
   // Units: solid squares in ONE row per tray (sized to the tray).
   units: { flexDirection: 'row', justifyContent: 'center', gap: GAP },
   unit: { borderRadius: Shape.tile(24), backgroundColor: Quantity.amber.fill, alignItems: 'center', justifyContent: 'center' },

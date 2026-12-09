@@ -28,7 +28,8 @@ export const DiagramGlyph = memo(function DiagramGlyph({ name, tone = 'primary',
         {name === 'mouse' && <Path path="M20 40 C16 51 6 53 3 46 C0 40 4 35 9 35 Q10 36 8 37 C4 38 3 42 5 45 C8 50 14 47 17 40 Z" color={paint.body} />}
         <Path path={glyph.body} color={paint.body} />
         {glyph.accent && <Path path={glyph.accent} color={paint.accent} />}
-        {glyph.detail && <Path path={glyph.detail} color={glyph.bottomLip ? Ink.text : paint.edge} />}
+        {glyph.detail && <Path path={glyph.detail} color={glyph.detailMaterial ? (tone === 'ghost' ? paint.accent : objectMaterials[glyph.detailMaterial].fill) : glyph.bottomLip ? Ink.text : paint.edge} />}
+        {name === 'plant' && <Circle cx={32} cy={14} r={4.5} color={tone === 'ghost' ? paint.body : objectMaterials.amber.light} />}
         {name === 'balloon' && glyph.line && <Path path={glyph.line} color={paint.edge} style="stroke" strokeWidth={stroke} strokeCap="round" />}
         {name === 'bag' && <Path path="M21 17 Q30 20 41 16 L41 21 Q31 25 21 22 Z" color={paint.accent} />}
         {name === 'mouse' && <Circle cx={59} cy={39} r={2.8} color={tone === 'ghost' ? Ink.soft : objectMaterials.coral.edge} />}

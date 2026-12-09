@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { useStationaryDrawingStyle } from '../PuzzleContentTransition';
 import { PuzzleText } from '../PuzzleText';
 import { useModelStage } from '../kit/ModelStage';
+import { UnknownWell } from '../kit/PuzzleKit';
 import { UnitRun } from '../kit/UnitRun';
 
 export function PercentageShareBar({ parts, width: requestedWidth, whole, progress, settled, submitted, helpBeat }: {
@@ -50,6 +51,20 @@ export function PercentageShareBar({ parts, width: requestedWidth, whole, progre
         <PuzzleText key={i} style={[styles.label, { fontSize: 36 }]}>{count === 1 ? whole : amount}</PuzzleText>)}</View>
     </View>;
   }
+  // On the question screen the whole sits above the bar and only the asked part carries "?",
+  // so "80" cannot be read as the size of one part.
+  if (!progress) return <View ref={anchor} collapsable={false} onLayout={alignBar} style={{ width, height: 100 }}
+    accessible accessibilityRole="image" accessibilityLabel={`${100 / parts}% × ${whole} = ?`}>
+    <PuzzleText numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3} style={styles.whole}>{`100% = ${whole}`}</PuzzleText>
+    <View style={styles.bar}>
+      <UnitRun width={width} height={56} count={parts} filled={1} hue="teal" />
+      <View style={[styles.labels, { justifyContent: 'flex-start' }]}>
+        <View style={{ width: (width - (parts - 1) * gap) / parts, alignItems: 'center' }}>
+          <UnknownWell size="sm" style={{ minWidth: 0, width: 36, paddingHorizontal: 2, maxWidth: '100%' }} />
+        </View>
+      </View>
+    </View>
+  </View>;
   return <View ref={anchor} collapsable={false} onLayout={alignBar} style={{ width, height: 100 }}>
     <Animated.View style={[{ flex: 1, top: offset }, stationary]} accessible accessibilityRole="image"
     accessibilityLabel={`${100 / parts}% × ${whole} ${miss ? '≠' : '='} ${settled ? shown : '?'}`}>
@@ -78,6 +93,7 @@ const styles = StyleSheet.create({
   labels: { ...StyleSheet.absoluteFill, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   label: { fontSize: 24, fontWeight: '800' },
   target: { backgroundColor: Quantity.amber.soft, paddingHorizontal: 5, borderRadius: 8 },
+  whole: { position: 'absolute', top: 4, left: 0, right: 0, textAlign: 'center', fontSize: 20, fontWeight: '800', color: Ink.text },
   deltaPiece: { backgroundColor: Quantity.amber.fill, alignItems: 'center', justifyContent: 'center' },
   deltaText: { color: Ink.text, fontSize: 24, fontWeight: '800' },
   segment: { paddingBottom: Shape.lip },

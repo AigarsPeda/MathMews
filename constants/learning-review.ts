@@ -1,5 +1,6 @@
 import { getBridgeReview } from "@/constants/bridge-review";
 import { getEverydayReview } from "@/constants/everyday-review";
+import { getMeasurementReview } from "@/constants/measurement-review";
 import { getModelReview } from "@/constants/model-review";
 import { getTopicReview } from "@/constants/topic-review";
 import { numericReview, reviewHash } from "@/utils/review-question";
@@ -7,9 +8,6 @@ import type { LearningLesson } from '@/types/curriculum';
 import type { AppLocale } from '@/types/locale';
 import { getTopicLessons } from '@/constants/curriculum';
 import foundationPlans from '@/data/puzzle-foundations.json';
-import easyFractionPairs from '@/data/easy-fraction-pairs.json';
-import mediumFractionTransition from '@/data/medium-fraction-transition.json';
-import hardFractionTransition from '@/data/hard-fraction-transition.json';
 export type ReviewQuestion = { models?: Record<AppLocale, import('@/types/everyday').EverydayModel>; localizedChoices?: Record<AppLocale, string[]>; diagram?: {parts:number;colored:number}; prompt: Record<AppLocale,string>; choices: string[]; correctIndex: number; explanation: Record<AppLocale,string> };
 function numericChoices(answer: number, key: string, maximum = Infinity) {
   return numericReview({ en: '', lv: '', ru: '' }, answer, '', key, [], 0, maximum).choices;
@@ -17,6 +15,7 @@ function numericChoices(answer: number, key: string, maximum = Infinity) {
 /** Fresh, self-contained checks. No previous teaching step supplies the answer. */
 export function getLearningReview(lesson: LearningLesson, day: number): ReviewQuestion {
   const everyday = getEverydayReview(lesson.id, day); if (everyday) return everyday;
+  const measured = getMeasurementReview(lesson, day); if (measured) return measured;
   const bridge = getBridgeReview(lesson, day); if (bridge) return bridge;
   const seed = reviewHash(`${lesson.id}/${day}/values`), v = seed % 11;
   const stage = getTopicLessons(lesson.difficulty, lesson.topicId).findIndex(item => item.id === lesson.id);
@@ -46,74 +45,6 @@ export function getLearningReview(lesson: LearningLesson, day: number): ReviewQu
   }
   if (lesson.difficulty === 'medium' && lesson.topicId === 'subtraction') { a = 20 + v * 2; b = 15 + stage + v % 17; }
   const key = `${lesson.id}/${day}`;
-  if(lesson.topicId === 'fractions') {
-    if (lesson.difficulty === 'hard') {
-      const [n, d, taughtTotal] = hardFractionTransition.amounts[stage][v % 3];
-      const maximum = stage < 4 ? [20, 25, 32, 40][stage] : 64;
-      const each = Math.min(Math.floor(maximum / d), Math.max(2, taughtTotal / d - 1 + Math.floor(v / 3) % 3));
-      const total = each * d, answer = each * n;
-      const choices = numericChoices(answer, key, total);
-      const detail = `${total} ÷ ${d} = ${each}${n === 1 ? '.' : `; ${each} × ${n} = ${answer}.`}`;
-      return { prompt: {
-        en: `There are ${total} seeds. ${n}/${d} of them are flower seeds. How many flower seeds?`,
-        lv: `Ir ${total} sēklas. Puķu sēklas veido ${n}/${d}. Cik puķu sēklu?`,
-        ru: `Всего ${total} семян. Семена цветов составляют ${n}/${d}. Сколько семян цветов?`,
-      }, choices, correctIndex: choices.indexOf(String(answer)), explanation: { en: detail, lv: detail, ru: detail } };
-    }
-    if (lesson.difficulty === 'medium' && stage === 9) {
-      const [n, d, a, b] = hardFractionTransition.mediumFinaleEquivalents[v % 4];
-      const wrong = Array.from({ length: b + 1 }, (_, i) => i).filter(i => i !== a)
-        .sort((x, y) => Math.abs(x - a) - Math.abs(y - a)).slice(0, 2);
-      const choices = wrong.map(i => `${i}/${b}`), correctIndex = seed % 3;
-      choices.splice(correctIndex, 0, `${a}/${b}`);
-      const detail = `${n}/${d} = ${a}/${b}.`;
-      return { prompt: { en: `Which fraction equals ${n}/${d}?`, lv: `Kura daļa ir vienāda ar ${n}/${d}?`, ru: `Какая дробь равна ${n}/${d}?` },
-        choices, correctIndex, explanation: { en: detail, lv: detail, ru: detail } };
-    }
-    if (lesson.difficulty === 'easy' && stage >= 4 || lesson.difficulty === 'medium' && stage >= 0 && stage < mediumFractionTransition.length) {
-      const equivalent = lesson.difficulty === 'medium' || [5, 7, 9].includes(stage);
-      const pairs = lesson.difficulty === 'medium' ? mediumFractionTransition[stage].equivalents : easyFractionPairs[String(stage) as keyof typeof easyFractionPairs];
-      const d = [3, 4, 6, 8][v % 4], n = 1 + v % (d - 1);
-      const [sourceN, sourceD, answerN, answerD] = equivalent ? pairs[v % pairs.length] : [n, d, n, d];
-      const wrong = Array.from({ length: answerD + 1 }, (_, i) => i).filter(i => i !== answerN)
-        .sort((a, b) => Math.abs(a - answerN) - Math.abs(b - answerN)).slice(0, 2);
-      const choices = wrong.map(i => `${i}/${answerD}`), correctIndex = seed % 3;
-      choices.splice(correctIndex, 0, `${answerN}/${answerD}`);
-      const detail = `${sourceN}/${sourceD} = ${answerN}/${answerD}.`;
-      return { diagram: { parts: sourceD, colored: sourceN }, prompt: equivalent
-        ? { en: 'Which fraction shows the same shaded amount?', lv: 'Kura daļa rāda to pašu iekrāsoto daudzumu?', ru: 'Какая дробь показывает такую же закрашенную часть?' }
-        : { en: 'Which fraction of this whole is colored?', lv: 'Kāda šī veselā daļa ir iekrāsota?', ru: 'Какая часть целого закрашена?' },
-        choices, correctIndex, explanation: { en: detail, lv: detail, ru: detail } };
-    }
-    const equivalent=lesson.difficulty==='medium'||['equivalence','equivalent','review'].some(key=>lesson.skillId?.endsWith('.'+key));
-    const d=lesson.skillId?.endsWith('.equal-parts')?2:lesson.skillId?.endsWith('.quarters')?4:3+v%4, n=1+v%(d-1);
-    if (equivalent) {
-      const factor = stage < 2 || lesson.difficulty === 'easy' && stage === 5 ? 2
-        : lesson.difficulty === 'easy' && stage === 6 ? 3
-          : lesson.difficulty === 'medium' && stage < 4 ? 2 + v % 2 : 2 + v % 3;
-      const simplify = lesson.difficulty === 'medium' && stage >= 3 && v % 2 === 0;
-      const sourceN = simplify ? n * factor : n, sourceD = simplify ? d * factor : d;
-      const answerN = simplify ? n : n * factor, answerD = simplify ? d : d * factor;
-      const answer = `${answerN}/${answerD}`;
-      const options = [answer, `${sourceN}/${answerD}`, `${answerN}/${sourceD}`];
-      const shift = seed % 3, choices = [...options.slice(shift), ...options.slice(0, shift)];
-      const detail = `${sourceN}/${sourceD} = ${answer}.`;
-      return { prompt: { en: `Which fraction equals ${sourceN}/${sourceD}?`, lv: `Kura daļa ir vienāda ar ${sourceN}/${sourceD}?`, ru: `Какая дробь равна ${sourceN}/${sourceD}?` },
-        choices, correctIndex: choices.indexOf(answer), explanation: { en: detail, lv: detail, ru: detail } };
-    }
-    const options=[`${n}/${d}`,`${d}/${n}`,`${n+1}/${d}`];
-    const shift=seed%3,choices=[...options.slice(shift),...options.slice(0,shift)];
-    return {
-      prompt: { en: 'Which fraction of this whole is colored?', lv: 'Kāda šī veselā daļa ir iekrāsota?', ru: 'Какая часть целого закрашена?' },
-      choices, correctIndex: choices.indexOf(options[0]),
-      explanation: {
-        en: `${n} of ${d} equal parts: ${n}/${d}.`,
-        lv: `${n} no ${d} vienādām daļām: ${n}/${d}.`,
-        ru: `${n} из ${d} равных частей: ${n}/${d}.`,
-      },
-      diagram: { parts: d, colored: n },
-    };
-  }
   let en: string, lv: string, answer: number, detail: string;
   const russianPrompts: Record<string, string> = {
     addition: `Было ${a} карандашей. Добавили ещё ${b}. Сколько стало?`,

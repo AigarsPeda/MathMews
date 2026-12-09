@@ -93,7 +93,7 @@ export function fractionRevealPlan(puzzle: Puzzle, strip: FractionStripState | n
     }
     default: {
       const example = puzzle.fractionExample;
-      if (!example) return null;
+      if (!example || example.arithmetic) return null;
       if (example.compareTo) {
         const [numerator, denominator] = example.compareTo;
         return compare(diagram(example), diagram({ numerator, denominator }));

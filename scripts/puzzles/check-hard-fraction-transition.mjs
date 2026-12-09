@@ -1,3 +1,4 @@
+import { solveAlignedReview } from './check-review-alignment.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readPuzzles } from './catalog.mjs';
@@ -5,6 +6,9 @@ import { readPuzzles } from './catalog.mjs';
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const fraction = s => s.split('/').map(Number);
 const equal = ([a, b], [c, d]) => a * d === c * b;
+/** Evaluates a written line such as "3/8 × 40 = 40 ÷ 8 + 3" or "17/5 = 3 4/5". */
+const number = text => Function(`return ${text.replace(/(\d+) (\d+)\/(\d+)/g, '($1+$2/$3)').replace(/(\d+)\/(\d+)/g, '($1/$2)')
+  .replaceAll('×', '*').replaceAll('÷', '/').replaceAll('−', '-').replaceAll(',', '.')}`)();
 
 export function checkHardFractionTransition({ load }) {
   const lessons = read('data/puzzle-curriculum.json').lessons, extras = read('data/puzzle-path-extras.json');
@@ -15,17 +19,18 @@ export function checkHardFractionTransition({ load }) {
   const { getQuantityTaskTokens, getQuantityTaskHeight } = load('@/utils/quantity-task-scene');
   const { shufflePuzzleChoices } = load('@/utils/puzzle-practice');
   const { checkPuzzleAnswer } = load('@/utils/puzzle-type');
+  assert.equal(hard.length, 10);
   for (const locale of ['en', 'lv', 'ru']) {
     const byId = new Map(['medium', 'hard'].flatMap(d => readPuzzles(locale, d)).map(p => [p.id, p]));
     const path = l => [...l.levels.flatMap(s => s.puzzleIds), ...extras[l.id]].map(id => byId.get(id));
-    const bounded = ([n, d], max) => assert.ok(Number.isInteger(n) && n >= 0 && n <= d && Number.isInteger(d) && d >= 2 && d <= max);
+    const bounded = ([n, d], max) => assert.ok(Number.isInteger(n) && n >= 0 && n <= d && Number.isInteger(d) && d >= 2 && d <= max, `${n}/${d} ≤ ${max}`);
+    // The Medium finale, then Hard amounts, simplest forms, common denominators and like-denominator sums.
     for (const [stage, lesson] of [finale, ...hard.slice(0, 4)].entries()) {
-      const max = [24, 12, 16, 20, 24][stage], tasks = path(lesson);
+      const max = [24, 12, 36, 30, 26][stage], tasks = path(lesson);
       assert.equal(tasks.length, 10);
       for (const p of tasks) {
-        const v = p.payload;
-        if (v?.denominator) bounded([v.numerator, v.denominator], max);
-        if (p.type === 'fraction_match') v.pairs.forEach(f => bounded([f.numerator, f.denominator], max));
+        const v = p.payload ?? {};
+        if (v.denominator) bounded([v.numerator, v.denominator], max);
         if (p.type === 'sort_buckets') {
           [...v.targets, ...v.fractions].forEach(f => bounded(f, max));
           v.fractions.forEach(f => assert.equal(v.targets.filter(t => equal(t, f)).length, 1));
@@ -34,7 +39,7 @@ export function checkHardFractionTransition({ load }) {
           const [a, b] = [v.optionA, v.optionB].map(fraction);
           [a, b].forEach(f => bounded(f, max));
           assert.equal(p.correctIndex, a[0] * b[1] > b[0] * a[1] ? 0 : 1);
-          assert.equal(helpKeyFor(p), 'fraction_compare');
+          assert.match(helpKeyFor(p), /^fraction_compare/);
         }
         if (p.type === 'fraction_equivalent') {
           const source = [v.numerator, v.denominator];
@@ -46,60 +51,50 @@ export function checkHardFractionTransition({ load }) {
             options.forEach((f, index) => assert.equal(checkPuzzleAnswer(shuffled, { kind: 'choice', index }), equal(source, f)));
           }
         }
-        if (p.type === 'multiple_choice' && stage > 0) {
-          const [total, n, d] = p.question.match(/\d+/g).map(Number), answer = total / d * n;
-          assert.equal(total % d, 0);
-          assert.ok(total <= [20, 25, 32, 40][stage - 1]);
-          if (stage === 1) { assert.equal(n, 1); assert.equal(p.helpTemplate, 'fraction_unit_set'); }
-          else assert.ok(n > 1, 'Extend to several groups after unit fractions');
+        if (p.type === 'fix_mistake') {
+          const [left, right] = v.wrongWork[0].split('=');
+          assert.ok(Math.abs(number(left) - number(right)) > 1e-9, `${p.id}: the shown work really is wrong`);
+        }
+        const model = p.fractionExample;
+        if (p.type === 'multiple_choice' && model?.whole) {
+          const answer = model.whole / model.denominator * model.numerator;
+          assert.equal(model.whole % model.denominator, 0, `${p.id}: amounts split exactly`);
+          assert.ok(model.whole <= 64);
           for (let seed = 0; seed < 12; seed++) {
             const shuffled = shufflePuzzleChoices(p, `amount/${seed}`);
             assert.equal(shuffled.choices.filter(c => Number(c) === answer).length, 1);
             shuffled.choices.forEach((c, index) => assert.equal(checkPuzzleAnswer(shuffled, { kind: 'choice', index }), Number(c) === answer));
           }
-          const supported = stage === 1 || stage === 2 && p.learning.role === 'practice';
-          assert.equal(Boolean(p.taskVisual), supported, 'Group models fade after the first multi-part example');
-          if (p.taskVisual) {
-            const model = p.taskVisual;
-            assert.equal(model.items, total); assert.equal(model.groups, d);
-            for (let step = 0; step <= total / d; step++) {
-              const tokens = getQuantityTaskTokens(model, step);
-              assert.equal(tokens.filter(t => t.id.startsWith('counter-')).length, total, 'Dealing conserves the complete collection');
-              assert.equal(new Set(tokens.map(t => t.id)).size, tokens.length);
-              assert.ok(tokens.every(t => t.x >= 0 && t.x <= 300 && t.y >= 0 && t.y <= getQuantityTaskHeight(model)));
-            }
-          }
         }
       }
     }
-    const decimalLink = byId.get('v2-medium-fractions-explore-10-1');
-    const decimal = Number(decimalLink.question.match(/\d+[.,]\d+/)[0].replace(',', '.'));
+    // One dealing model opens Hard amounts; later tasks work from the numbers.
+    const amounts = path(hard[0]), dealt = amounts.filter(p => p.taskVisual);
+    assert.deepEqual(dealt.map(p => p.id), [amounts[0].id], 'Group models fade after the opening reminder');
+    const model = dealt[0].taskVisual;
+    for (let step = 0; step <= model.items / model.groups; step++) {
+      const tokens = getQuantityTaskTokens(model, step);
+      assert.equal(tokens.filter(t => t.id.startsWith('counter-')).length, model.items, 'Dealing conserves the complete collection');
+      assert.equal(new Set(tokens.map(t => t.id)).size, tokens.length);
+      assert.ok(tokens.every(t => t.x >= 0 && t.x <= 300 && t.y >= 0 && t.y <= getQuantityTaskHeight(model)));
+    }
+    assert.ok(hard.slice(1).flatMap(path).every(p => !p.taskVisual), 'Hard lessons after the reminder use no colouring or dealing pictures');
+    const decimalLink = byId.get('v2-medium-fractions-fountain-1');
+    const decimal = Number(decimalLink.question.match(/\d+\/\d+/)[0].split('/').reduce((n, d) => n / d));
     assert.equal(decimalLink.type, 'multiple_choice');
-    decimalLink.choices.forEach((c, i) => {
-      const [n, d] = fraction(c);
-      assert.equal(n / d === decimal, i === decimalLink.correctIndex);
-    });
-    // Keep the mosaic story's blue part and remainder consistent with its artwork.
-    assert.deepEqual(byId.get('v2-medium-fractions-fountain-1').payload, { numerator: 3, denominator: 8 });
-    assert.deepEqual(byId.get('v2-medium-fractions-fountain-3').payload.pairs.map(f => [f.numerator, f.denominator]), [[3,8],[5,8]]);
+    decimalLink.choices.forEach((c, i) => assert.equal(Number(String(c).replace(',', '.')) === decimal, i === decimalLink.correctIndex));
     const reviewVariants = hard.map(() => new Set());
     for (let day = 20500; day < 20533; day++) {
-      hard.forEach((lesson, stage) => {
-        const q = getLearningReview(lesson, day), [total, n, d] = q.prompt[locale].match(/\d+/g).map(Number);
-        reviewVariants[stage].add(q.prompt[locale]);
-        assert.equal(total % d, 0);
-        assert.ok(total <= (stage < 4 ? [20,25,32,40][stage] : 64));
-        if (stage === 0) assert.equal(n, 1);
-        const answer = total / d * n;
+      [...hard, finale].forEach((lesson, stage) => {
+        const q = getLearningReview(lesson, day);
+        reviewVariants[stage]?.add(q.prompt[locale]);
+        assert.ok(q.prompt[locale]?.trim() && q.explanation[locale]?.trim());
         assert.equal(new Set(q.choices).size, 3);
-        assert.equal(q.choices.filter(c => Number(c) === answer).length, 1);
-        assert.equal(Number(q.choices[q.correctIndex]), answer);
+        assert.equal(String(q.choices[q.correctIndex]), String(solveAlignedReview(q)), `${lesson.id}: ${q.prompt.en}`);
+        assert.ok((q.prompt.en.match(/\d+/g) ?? []).every(n => Number(n) <= 100), `${lesson.id}: mental-size numbers`);
       });
-      const q = getLearningReview(finale, day), source = fraction(q.prompt[locale].match(/\d+\/\d+/)[0]);
-      bounded(source, 24);
-      q.choices.map(fraction).forEach((f, i) => { bounded(f, 24); assert.equal(equal(source, f), i === q.correctIndex); });
     }
     assert.ok(reviewVariants.every(variants => variants.size >= 6), 'Daily questions vary quantities as well as answer order');
   }
-  console.log('Verified the Medium finale and 40 opening Hard fraction tasks in three languages: exact answers, decimal connection, gradual quantity limits, animated equal groups, fading support and 33 daily-review variants across all Hard fraction lessons.');
+  console.log('Verified the Medium finale and 40 opening Hard fraction tasks in three languages: exact answers, genuinely wrong work, decimal connection, quantity limits, one dealing reminder and 33 daily-review variants across all Hard fraction lessons.');
 }

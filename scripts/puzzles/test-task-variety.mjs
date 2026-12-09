@@ -54,7 +54,17 @@ test('native diagram retry fixtures match the current authored questions and ans
     const p = readPuzzles(locale, ids[i].split('-')[0]).find(p => p.id === `v2-${ids[i]}`);
     const prefix = { en: 'Answer ', lv: 'Atbilde ', ru: 'Ответ ' }[locale];
     assert.equal(question, p.question);
-    assert.equal(correct, prefix + p.choices[p.correctIndex]);
-    assert.ok(p.choices.some((choice, i) => i !== p.correctIndex && prefix + choice === wrong));
+    const model = p.everyday?.model;
+    const label = choice => {
+      if (model?.kind === 'grid') return 'grid-choice-' + choice;
+      if (model?.kind === 'clock') return prefix + choice.replace(/^0(\d:\d{2})$/, '$1');
+      if (model?.kind === 'money' && model.unit === 'euros') {
+        const amount = Number(choice.replace(',', '.')).toFixed(2);
+        return prefix + '€' + (locale === 'en' ? amount : amount.replace('.', ','));
+      }
+      return prefix + choice;
+    };
+    assert.equal(correct, label(p.choices[p.correctIndex]));
+    assert.ok(p.choices.some((choice, i) => i !== p.correctIndex && label(choice) === wrong));
   }
 });

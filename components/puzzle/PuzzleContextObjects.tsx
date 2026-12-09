@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
 import { useModelPaint } from './counting/useModelPaint';
 import type { RevealBeats } from './kit/useRevealBeats';
+import { UnknownWell } from './kit/PuzzleKit';
 import { Caption } from './kit/Focus';
 import { EntryBuild, StoryIdleCue } from './kit/PracticeAffordances';
 
@@ -31,15 +32,15 @@ export function PuzzleContextObjects({ idle = false, objects, solved = false, re
   if (isDifferenceTape(givens)) return <DifferenceTape idle={idle} attemptValue={attemptValue} writtenAnswer={writtenAnswer} start={start} change={change} solved={solved} revealing={revealing} landed={landed} />;
   return <View ref={drawing} collapsable={false} nativeID={beats ? "play-proof-model" : undefined} testID={beats ? "play-proof-model" : undefined} style={styles.model}>
     <ProofWindow focus={0}><View style={styles.row}>{givens.map((item, index) => {
-      const name = t(`taskObjects.${item.object}`);
       const role = item.role ? t(`objectGivens.${item.role}`) : '';
       const count = item.count!;
-      return <View key={index} style={styles.group} accessible accessibilityLabel={[role, count, name].filter(value => value !== '').join(' ')}>
+      const counted = t(`taskObjectCount.${item.object}`, { count });
+      return <View key={index} style={styles.group} accessible accessibilityLabel={[role, counted].filter(value => value !== '').join(' ')}>
         <View style={styles.pictures} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {Array.from({ length: count > 12 ? 1 : count }, (_, i) => <PuzzleObjectImage key={i} object={item.object}
             tone={index ? 'secondary' : 'primary'} size={count > 12 ? 34 : 26} />)}
         </View>
-        {count > 12 && <Text style={styles.label}>{count} {name}</Text>}
+        {count > 12 && <Text style={styles.label}>{counted}</Text>}
       </View>;
     })}</View></ProofWindow>
 
@@ -68,7 +69,8 @@ function DifferenceTape({ idle, start, change, solved, revealing, landed, writte
     <EntryBuild ready={width > 0} lead={Motion.lead}><View accessible accessibilityLabel={revealing ? equation : `${total} − ${removed} = ${attemptValue ?? '?'}`}
       nativeID={modelID} testID={modelID} style={[styles.strip, widths && { backgroundColor: 'white' }]}>
       <View style={[styles.segment, widths ? {width: widths.left} : {flex: remainder}, {backgroundColor: Quantity.teal.fill}]}>
-        <StoryIdleCue active={idle}><Text maxFontSizeMultiplier={1.5} numberOfLines={1} adjustsFontSizeToFit style={styles.pieceLabel}>{solved ? total - removed : attemptValue ?? '?'}</Text></StoryIdleCue>
+        <StoryIdleCue active={idle}>{!solved && attemptValue == null ? <UnknownWell size="sm" /> :
+          <Text maxFontSizeMultiplier={1.5} numberOfLines={1} adjustsFontSizeToFit style={styles.pieceLabel}>{solved ? remainder : attemptValue}</Text>}</StoryIdleCue>
       </View>
       {widths && <View style={[styles.segment, {width: widths.delta, backgroundColor: Quantity.amber.fill}]}>
         <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.pieceLabel}>{Math.abs(difference)}</Text>

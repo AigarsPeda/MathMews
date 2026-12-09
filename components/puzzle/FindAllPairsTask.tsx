@@ -87,7 +87,7 @@ export function FindAllPairsTask({ AnswerRow = Fragment, puzzle, pairs, answered
       return <FeedbackTile key={index} selected={isSelected} result={rejected.includes(index) ? "wrong" : null}>
         <Pressable testID={`pair-choice-${index}`} onPress={event => choose(index, event)} disabled={answered || !canAttempt}
           accessibilityRole="button" accessibilityLabel={t("learning.numberTile", { number, position: index + 1 })} accessibilityState={{ selected: isSelected, disabled: answered || !canAttempt }}
-          style={({ pressed }) => [styles.tile, !answered && collected >= 0 && styles.collected, isSelected && styles.selected, (missedPair?.includes(index) || rejected.includes(index)) && styles.rejected, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.tile, !answered && collected >= 0 && styles.collected, selected.length === 1 && !isSelected && styles.partner, isSelected && styles.selected, (missedPair?.includes(index) || rejected.includes(index)) && styles.rejected, pressed && styles.pressed]}>
           <Text maxFontSizeMultiplier={1} style={[styles.number, isSelected && styles.selectedNumber]}>{number}</Text>
         </Pressable>
       </FeedbackTile>;
@@ -96,7 +96,10 @@ export function FindAllPairsTask({ AnswerRow = Fragment, puzzle, pairs, answered
       style={({ pressed }) => [styles.add, !ready && styles.disabled, pressed && ready && styles.addPressed]}>
       <Text style={styles.addText}>{t("learning.savePair")}</Text>
     </Pressable></AnswerRow>}
-    {notice === "pairWrong" || notice === "pairDuplicate" ? <Text style={styles.feedback} accessibilityLiveRegion="polite">{message}</Text> : null}
+    {/* One line says what to tap next, so a child never has to guess that two taps and a button are needed. */}
+    {notice === "pairWrong" || notice === "pairDuplicate" ? <Text style={styles.feedback} accessibilityLiveRegion="polite">{message}</Text>
+      : !answered && canAttempt ? <Text style={styles.feedback}>
+        {t(selected.length === 0 ? "learning.pairCueTwo" : selected.length === 1 ? "learning.pairCueOne" : "learning.pairCueAdd", { target })}</Text> : null}
   </View>;
 }
 const styles = StyleSheet.create({
@@ -107,6 +110,7 @@ const styles = StyleSheet.create({
   tile: { height: PAIR_TILE, width: PAIR_TILE, paddingHorizontal: 12, borderRadius: Radius.tray, borderBottomWidth: 3, borderBottomColor: Quantity.teal.edge, backgroundColor: Quantity.teal.fill, alignItems: "center", justifyContent: "center" },
   pressed: { borderBottomWidth: 3 },
   collected: { borderBottomColor: Quantity.violet.edge, backgroundColor: Quantity.violet.fill, borderBottomWidth: 3 },
+  partner: { borderWidth: 2, borderColor: Quantity.violet.edge },
   selected: { borderBottomColor: Quantity.violet.edge, backgroundColor: Quantity.violet.fill, transform: [{ translateY: -2 }] },
   rejected: { borderBottomColor: Quantity.amber.edge, backgroundColor: Quantity.amber.fill },
   number: { fontSize: 26, fontWeight: "800", color: Ink.text, textAlign: "center", includeFontPadding: false, fontVariant: ["tabular-nums"] },

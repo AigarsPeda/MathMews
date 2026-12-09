@@ -6,7 +6,14 @@ final class NativeDragTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app.activate()
-        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 20))
+        let scroll = app.scrollViews.firstMatch
+        if scroll.waitForExistence(timeout: 20) {
+            for _ in 0..<4 {
+                if app.buttons["Add"].isHittable { break }
+                scroll.swipeDown()
+            }
+        }
+        XCTAssertTrue(app.buttons["Add"].isHittable)
     }
 
     func element(_ name: String) -> XCUIElement {
@@ -46,32 +53,28 @@ final class NativeDragTests: XCTestCase {
 
     func testJoiningTakingAwayAndArrays() {
         press("Add")
-        expect("4 + 3 = ?")
-        expectTray("counting-main-tray", "4 to start")
-        expectTray("counting-bank-tray", "3 to add")
+        expectTray("counting-main-tray", "2 in the tray")
+        expectTray("counting-bank-tray", "2 to add")
         shot("addition-before")
         press("counting-bank-tray")
-        press("counting-main-tray")
-        expectTray("counting-bank-tray", "2 to add")
+        expectTray("counting-bank-tray", "1 to add")
         shot("addition-one-moved")
         press("counting-main-tray")
-        press("counting-bank-tray")
-        expectTray("counting-bank-tray", "3 to add")
+        expectTray("counting-bank-tray", "2 to add")
 
         press("Subtract")
-        expect("9 − 3 = ?")
+        expectTray("counting-main-tray", "8 in the tray")
         press("counting-main-tray")
-        press("counting-bank-tray")
         expectTray("counting-bank-tray", "1 on the card")
         shot("subtraction-one-moved")
 
         press("Rows")
-        expect("3 × 4 = ?")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Row '")).count, 3)
         tap(element("Row 3"))
         XCTAssertFalse(element("3 × 4 = 12").exists)
         shot("three-rows")
         press("Use 12 rows")
-        expect("12 × 5 = ?")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Row '")).count, 12)
         tap(element("Row 12"))
         shot("large-array")
         press("Lock scene")
@@ -103,14 +106,14 @@ final class NativeDragTests: XCTestCase {
     }
 
     func testMouseTraysAndLocalizedChoices() {
-        press("English")
         press("Mice")
+        press("English")
         expect("2 toy mice")
         press("6 toy mice")
         XCTAssertTrue(app.buttons["6 toy mice"].isSelected)
         shot("mice-six-and-two")
         press("Lock scene")
-        XCTAssertFalse(app.buttons["6 toy mice"].isEnabled)
+        XCTAssertFalse(app.buttons["6 toy mice"].exists)
         press("Larger mouse trays")
         expect("10 toy mice")
         press("Latviski")

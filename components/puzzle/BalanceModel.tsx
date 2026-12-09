@@ -37,9 +37,11 @@ export function BalanceGroups({ rows, value, dealt, right }: {
   const quantity = value === null ? 0 : Number(value);
   const [width, setWidth] = useState(0);
   // Roomy slots in reading order: 7 → 4 + 3, 6 → 3 + 3, 4 → one row of 4.
-  const columns = rows <= 4 ? rows : Math.min(5, Math.ceil(rows / 2));
-  // Tiles stay >= 40 pt with 4 pt gaps; the block is centred on the pan and may reach 8 pt into the pan gap.
-  const slot = Math.max(28, Math.min(44, Math.floor(((width || 150) + 20 - (columns - 1) * SLOT_GAP) / columns)));
+  const preferred = rows <= 4 ? rows : Math.min(5, Math.ceil(rows / 2));
+  const maxColumns = Math.max(1, Math.min(preferred, Math.floor(((width || 150) + SLOT_GAP) / (28 + SLOT_GAP))));
+  const columns = Math.ceil(rows / Math.ceil(rows / maxColumns));
+  // Fit every outlined well inside the measured pan, including the first one on the left.
+  const slot = Math.max(28, Math.min(44, Math.floor(((width || 150) - (columns - 1) * SLOT_GAP) / columns)));
   const viewport = useProofViewport();
   const compact = dealt !== undefined && !!viewport && viewport.availableModelHeight < moderateScale(250);
   const slotHeight = Math.max(40, slot) + (compact ? 0 : 4);
@@ -48,10 +50,12 @@ export function BalanceGroups({ rows, value, dealt, right }: {
       {Array.from({ length: rows }, (_, index) => {
         const filled = dealt !== undefined && index < dealt;
         const extra = filled && (index + 1) * quantity > right;
-        return <View key={index} style={[styles.row, { width: slot, height: slotHeight }, filled ? styles.rowChecked : styles.rowUnknown, extra && styles.surplus]}>
+        const box = { width: slot, height: slotHeight, minWidth: slot, minHeight: slotHeight, paddingHorizontal: 0 };
+        if (value === null || (dealt !== undefined && !filled)) return <UnknownWell key={index} style={box} />;
+        return <View key={index} style={[styles.row, box, filled ? styles.rowChecked : styles.rowChoice, extra && styles.surplus]}>
           {filled && quantity > 0 && quantity <= 2 ? <View style={styles.toysStacked}>{Array.from({ length: quantity }, (_, i) =>
             <Animated.View key={i} entering={pop}><DiagramIcon name="toy" cutout size={quantity === 1 && !compact ? 26 : compact ? 16 : 18} /></Animated.View>)}</View>
-            : <Text maxFontSizeMultiplier={1.4} style={styles.sleeveText}>{dealt !== undefined && !filled ? '?' : value ?? '?'}</Text>}
+            : <Text maxFontSizeMultiplier={1.4} style={styles.sleeveText}>{value}</Text>}
         </View>;
       })}
     </View>
@@ -103,7 +107,7 @@ export function BalanceModel({ model, choice, checked, onSolutionShown, pan }: P
   const filled = choice !== null;
   const unknown = (size: 'sm' | 'md') => filled
     ? <Animated.View key={choice} entering={pop}><UnknownWell size={size} filled active={!checked} label={choice!} /></Animated.View>
-    : <UnknownWell size={size} style={styles.emptyWell} />;
+    : <UnknownWell size={size} />;
   const operand = (token: string) => token === '?' ? unknown('md') : <ValueChip label={token} tone="teal" />;
 
   // "n × ?" asks for the size of each of n equal rows: show the n rows. The single weight needs a narrow right tray, so the
@@ -145,11 +149,10 @@ const styles = StyleSheet.create({
   expression: { color: Ink.text, fontWeight: '800', fontSize: moderateScale(22), textAlign: 'center' },
   operator: { color: Ink.text, fontWeight: '800', fontSize: moderateScale(22) },
   groups: { alignSelf: 'stretch', alignItems: 'center', overflow: 'visible' },
-  slots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: SLOT_GAP, flexShrink: 0 },
+  slots: { flexDirection: 'row', flexWrap: 'wrap-reverse', justifyContent: 'center', columnGap: SLOT_GAP, rowGap: 0, flexShrink: 0 },
   row: { borderRadius: 12, borderBottomWidth: Shape.lip, alignItems: 'center', justifyContent: 'center' },
   toysStacked: { alignItems: 'center', gap: 0 },
-  emptyWell: { backgroundColor: Shape.empty, borderBottomWidth: Shape.lip, borderBottomColor: Shape.emptyLip },
-  rowUnknown: { backgroundColor: Quantity.amber.light, borderBottomWidth: 0 },
+  rowChoice: { backgroundColor: Quantity.amber.light, borderBottomWidth: 0 },
   rowChecked: { borderBottomColor: Quantity.teal.edge, backgroundColor: Quantity.teal.light },
   surplus: { borderBottomColor: Quantity.amber.edge, backgroundColor: Quantity.amber.fill },
   weight: { minWidth: 60, minHeight: 60, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: Quantity.violet.fill },

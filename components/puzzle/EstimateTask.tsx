@@ -50,7 +50,7 @@ export function EstimateTask({
         <>
           <ValueChip label={expression} size="lg" style={styles.expression} />
           {total !== null && <LandmarkLine scale={estimateScale(start, total, result === 'wrong' ? selected : undefined)}
-            start={start} goal={goal} value={selected ?? start} submitted={result === 'wrong' ? selected : undefined} />}
+            start={start} goal={result === 'correct' ? goal : undefined} value={selected ?? start} submitted={result === 'wrong' ? selected : undefined} />}
         </>
       )}
 

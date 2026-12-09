@@ -1,4 +1,5 @@
 import { numberTileFaces, PuzzleDragBoard, PuzzleDragTile, PuzzleDropArea } from './PuzzleDragBoard';
+import { UnknownWell } from './kit/PuzzleKit';
 import { ChoiceButton } from './ChoiceButton';
 import { EntryBuild } from './kit/PracticeAffordances';
 import { useChoiceLayout } from './useChoiceLayout';
@@ -46,13 +47,15 @@ export function patternDigitSize(tile: number, digits: number, fontScale: number
   return Math.max(20, Math.min(28, (tile - 6) / (Math.max(1, digits) * .6) / Math.min(fontScale, 1.4)));
 }
 
-/** "+2", "−3" or "×2" when one rule links every neighbour; otherwise null. */
+/** "+2", "−3", "×2" or "÷2" when one rule links every neighbour; otherwise null. */
 export function patternStep(values: number[]): string | null {
   if (values.length < 2 || values.some(v => !Number.isFinite(v))) return null;
   const diffs = values.slice(1).map((v, i) => v - values[i]);
   if (diffs.every(d => d === diffs[0]) && diffs[0] !== 0) return diffs[0] > 0 ? `+${diffs[0]}` : `−${-diffs[0]}`;
   const ratios = values.slice(1).map((v, i) => values[i] === 0 ? NaN : v / values[i]);
   if (ratios.every(r => r === ratios[0]) && Number.isInteger(ratios[0]) && ratios[0] > 1) return `×${ratios[0]}`;
+  const parts = values.slice(1).map((v, i) => v === 0 ? NaN : values[i] / v);
+  if (parts.every(r => r === parts[0]) && Number.isInteger(parts[0]) && parts[0] > 1) return `÷${parts[0]}`;
   return null;
 }
 
@@ -133,7 +136,7 @@ export function PatternNextTask({
               style={styles.target} disabled={answered || !placement.enabled} onPress={placement.activate}>
             {solved ? <Pulse when={beats.done}><View style={[styles.gap, face, styles.gapFilled]}><Text maxFontSizeMultiplier={1.4} style={[styles.gapMark, faceText]}>{filled ?? answer}</Text></View></Pulse>
                 : filled !== null ? <View style={[styles.gap, face, styles.gapFilled, placement.picked !== null && styles.gapActive]}><Text maxFontSizeMultiplier={1.4} style={[styles.gapMark, faceText]}>{filled}</Text></View>
-                  : <View style={[styles.gap, face, placement.picked !== null && styles.gapActive]}><Text maxFontSizeMultiplier={1.4} style={[styles.gapMark, faceText]}>?</Text></View>}
+                  : <UnknownWell size="lg" style={face} />}
             </Pressable>
           </PuzzleDropArea></View>
         </View>
@@ -147,8 +150,8 @@ export function PatternNextTask({
       </View></AnswerRow> : <View style={styles.choices}>
         {choices.map((choice, index) => <PuzzleDragTile key={index} id={String(index)} label={choice}
           accessibilityLabel={choice} accessibilityHint={t('challenges.patternTapHint')}
-          actions={[{ id: 'gap', label: destination }]} selected={placement.picked === index}
-          style={[placement.picked === index ? numberTileFaces.lifted : numberTileFaces.resting, { borderRadius: Shape.tile(52) }]}
+          actions={[{ id: 'gap', label: destination }]} selected={selectedIndex === index}
+          style={[selectedIndex === index ? numberTileFaces.lifted : numberTileFaces.resting, { borderRadius: Shape.tile(52) }]}
           onPress={() => placement.pick(index)} disabled={answered} grip />)}
       </View>}
     </PuzzleDragBoard>

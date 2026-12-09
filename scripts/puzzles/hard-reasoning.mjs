@@ -1,3 +1,4 @@
+import { lvCount } from './count-forms.mjs';
 /** Replace Hard sorting with reasoning while retaining saved puzzle identities. */
 import assert from 'node:assert/strict';
 import { logicClaim } from './expanded-lessons.mjs';
@@ -48,12 +49,12 @@ function reasoningTask(stage, boss, locale, finale) {
     answer, wrong: [answer + difference, total / 2], helpTemplate: 'balance',
     question: text(
       `Two boxes hold ${total} stars altogether. The larger box has ${difference} more stars than the smaller box. How many are in the smaller box?`,
-      `Divās kastēs kopā ir ${total} zvaigznes. Lielākajā kastē ir par ${difference} zvaigznēm vairāk nekā mazākajā. Cik zvaigžņu ir mazākajā kastē?`)[locale],
+      `Divās kastēs kopā ir ${total} ${lvCount(total, 'zvaigzne', 'zvaigznes')}. Lielākajā kastē ir par ${difference} ${lvCount(difference, 'zvaigzni', 'zvaigznēm')} vairāk nekā mazākajā. Cik zvaigžņu ir mazākajā kastē?`)[locale],
     hint: text('Remove the extra stars from the total, then split what remains equally between the two boxes.',
       'No kopskaita atņem papildu zvaigznes, tad atlikušo sadali vienādi starp abām kastēm.')[locale],
     explanation: text(
       `${total} − ${difference} = ${2 * answer}; ${2 * answer} ÷ 2 = ${answer}. The boxes hold ${answer} and ${answer + difference}, with total ${total} and difference ${difference}.`,
-      `${total} − ${difference} = ${2 * answer}; ${2 * answer} ÷ 2 = ${answer}. Kastēs ir ${answer} un ${answer + difference} zvaigznes, kopā ${total}, un starpība ir ${difference}.`)[locale],
+      `${total} − ${difference} = ${2 * answer}; ${2 * answer} ÷ 2 = ${answer}. Kastēs ir ${answer} un ${answer + difference} ${lvCount(answer + difference, 'zvaigzne', 'zvaigznes')}, kopā ${total}, un starpība ir ${difference}.`)[locale],
   };
 }
 

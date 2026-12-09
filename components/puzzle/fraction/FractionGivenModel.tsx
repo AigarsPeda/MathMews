@@ -6,6 +6,7 @@ import { FractionGroupTape } from './FractionGroupTape';
 import { TappableFractionPie, usePieSize } from './TappableFractionPie';
 import type { Puzzle } from '@/types/puzzle';
 import { useTranslation } from 'react-i18next';
+import { Fragment } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 type FractionExample = NonNullable<Puzzle['fractionExample']>;
@@ -13,6 +14,21 @@ type FractionExample = NonNullable<Puzzle['fractionExample']>;
 export function FractionGivenModel({ example, attempt = false, miss }: { example: FractionExample; contextObjects?: Puzzle['contextObjects']; attempt?: boolean; miss?: string }) {
   const { t } = useTranslation();
   const { numerator, denominator, whole, compareTo } = example;
+  if (example.arithmetic) {
+    const operation = example.arithmetic;
+    const terms = 'terms' in operation ? operation.terms : [];
+    const multiplier = 'multiplier' in operation ? operation.multiplier : undefined;
+    const label = [multiplier && `${multiplier} ×`, `${numerator}/${denominator}`,
+      ...terms.map(term => `${term.operator} ${term.numerator}/${term.denominator}`)].filter(Boolean).join(' ');
+    return <View style={styles.wrap} accessible accessibilityRole="image" accessibilityLabel={label} testID="play-entry-model">
+      {multiplier && <Caption strong>{multiplier} ×</Caption>}
+      <FractionStrip parts={denominator} shaded={numerator} height={36} gap={4} />
+      {terms.map((term, index) => <Fragment key={index}>
+        <Caption strong>{term.operator}</Caption>
+        <FractionStrip parts={term.denominator} shaded={term.numerator} height={36} gap={4} />
+      </Fragment>)}
+    </View>;
+  }
   if (compareTo) return <View style={styles.wrap}>
     <FractionNotation numerator={numerator} denominator={denominator} given />
     <FractionStrip parts={denominator} shaded={numerator} />

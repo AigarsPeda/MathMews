@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Canvas, CornerPathEffect, Group, Path, Skia, useCanvasRef } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
-import { Ink, ProofMotion, Quantity, Shape } from '@/constants/puzzle-theme';
+import { Ink, ProofMotion, Quantity, Stroke } from '@/constants/puzzle-theme';
 import type { BoxModel } from '@/utils/puzzle-volume';
 import { canSnapshotCanvas, modelInk, useModelPaint } from './counting/useModelPaint';
 import { useProofAnnouncement } from './counting/useProofAnnouncement';
@@ -26,12 +26,12 @@ function face(points: Point[]) {
   return path;
 }
 
-function Layer({ w, d, layer, top, project, gap, progress, submitted }: {
-  w: number; d: number; layer: number; top: boolean; project: Projection; gap: number;
+function Layer({ w, d, layer, top, project, progress, submitted }: {
+  w: number; d: number; layer: number; top: boolean; project: Projection;
   progress: SharedValue<number>; submitted?: number;
 }) {
   const paths = useMemo(() => {
-    const base = layer + gap;
+    const base = layer;
     const lid = layer + 1;
     const a = project(0, lid, 0), b = project(w, lid, 0), c = project(w, lid, d);
     const front = face([a, b, project(w, base, 0), project(0, base, 0)]);
@@ -50,8 +50,28 @@ function Layer({ w, d, layer, top, project, gap, progress, submitted }: {
       }
       shortage = face(points);
     }
-    return { front, side, roof, shortage, empty: filled === 0 };
-  }, [project, w, d, layer, gap, submitted, top]);
+    const tealSeams = Skia.Path.Make();
+    const sideSeams = Skia.Path.Make();
+    function seam(seams: typeof tealSeams, from: Point, to: Point) {
+      seams.moveTo(from.x, from.y);
+      seams.lineTo(to.x, to.y);
+    }
+    if (layer > 0) {
+      seam(tealSeams, project(0, base, 0), project(w, base, 0));
+      seam(sideSeams, project(w, base, 0), project(w, base, d));
+    }
+    for (let x = 1; x < w; x++) {
+      seam(tealSeams, project(x, base, 0), project(x, lid, 0));
+      if (top) seam(tealSeams, project(x, lid, 0), project(x, lid, d));
+    }
+    for (let z = 1; z < d; z++) {
+      seam(sideSeams, project(w, base, z), project(w, lid, z));
+      if (top) seam(tealSeams, project(0, lid, z), project(w, lid, z));
+    }
+    return { front, side, roof, tealSeams, sideSeams, shortage, empty: filled === 0 };
+  }, [project, w, d, layer, submitted, top]);
+  // Keep the grid thinner than the spacing between units on the narrow side of a dense tank.
+  const seamWidth = Math.min(Stroke.major, Math.max(Stroke.unit, (project(w, 0, 1).x - project(w, 0, 0).x) / 4));
   const lit = useDerivedValue(() => Math.max(0, Math.min(1, progress.value - layer)));
   return <Group>
     <Path path={paths.front} color={Quantity.teal.light}><CornerPathEffect r={3} /></Path>
@@ -63,6 +83,8 @@ function Layer({ w, d, layer, top, project, gap, progress, submitted }: {
       {top && <><Path path={paths.roof} color={Quantity.teal.light}><CornerPathEffect r={4} /></Path>
         <Path path={paths.shortage} color={Quantity.amber.fill} /></>}
     </Group>
+    <Path path={paths.tealSeams} style="stroke" strokeWidth={seamWidth} color={Quantity.teal.onFill} />
+    <Path path={paths.sideSeams} style="stroke" strokeWidth={seamWidth} color={Quantity.violet.onFill} />
   </Group>;
 }
 
@@ -82,13 +104,15 @@ export function VolumeBox({ model, submitted, onSolutionShown }: { model: BoxMod
   const leftRoom = 16 + labelWidth + 6, rightRoom = 16 + labelWidth * .5;
   const span = .88 * w + .475 * d;
   const rise = .23 * w + .87 * h + .43 * d;
-  const unit = Math.max(1, Math.min((canvasWidth - leftRoom - rightRoom) / span, Math.min(compact ? 156 : 216, screenHeight * .26) / rise));
-  const height = Math.ceil(unit * rise + (compact ? 20 : 26) * fontScale + 8);
+  const labelRoom = (compact ? 20 : 26) * fontScale + 8;
+  const modelRoom = viewport && viewport.availableModelHeight > 0 ? viewport.availableModelHeight - labelRoom - 12 : Infinity;
+  const unit = Math.max(1, Math.min((canvasWidth - leftRoom - rightRoom) / span,
+    Math.min(compact ? 156 : 216, screenHeight * .26, modelRoom) / rise));
+  const height = Math.ceil(unit * rise + labelRoom);
   const project = useMemo<Projection>(() => (x, y, z) => ({
     x: leftRoom + (canvasWidth - leftRoom - rightRoom - span * unit) / 2 + (.88 * x + .475 * z) * unit,
     y: 4 + (.23 * x + .87 * (h - y) + .43 * (d - z)) * unit,
   }), [canvasWidth, span, unit, h, d, leftRoom, rightRoom]);
-  const gap = Math.min(.22, Shape.space.seam / (.87 * unit));
   const labels = [
     { at: project(0, h / 2, 0), left: project(0, h / 2, 0).x - 6 - labelWidth, align: 'right' as const, dy: -13 * fontScale, value: h },
     { at: project(w / 2, 0, 0), left: project(w / 2, 0, 0).x - labelWidth / 2, align: 'center' as const, dy: 4, value: w },
@@ -105,7 +129,7 @@ export function VolumeBox({ model, submitted, onSolutionShown }: { model: BoxMod
   const drawing = useModelPaint(solving && width > 0, beats, canvas, image => {
     const ink = modelInk(image, canvasWidth, height);
     return Array.from({ length: h }, (_, layer) => {
-      const p = project(w / 2, layer + .5, 0);
+      const p = project(Math.floor(w / 2) + .5, layer + .5, 0);
       return ink(p.x, p.y, parseInt(Quantity.teal.light.slice(1), 16));
     }).every(Boolean);
   });
@@ -119,7 +143,7 @@ export function VolumeBox({ model, submitted, onSolutionShown }: { model: BoxMod
   const surplus = attempted === undefined ? 0 : attempted - total;
   const box = <View style={{ width: canvasWidth, height }}>
     <Canvas ref={canvas} style={StyleSheet.absoluteFill}>
-      {Array.from({ length: h }, (_, layer) => <Layer key={layer} {...{ w, d, layer, project, gap, progress }}
+      {Array.from({ length: h }, (_, layer) => <Layer key={layer} {...{ w, d, layer, project, progress }}
         top={layer === h - 1} submitted={attempted} />)}
     </Canvas>
     {labels.map(({ at, left, align, dy, value }, i) => <PuzzleText key={i} style={[styles.dimension, {

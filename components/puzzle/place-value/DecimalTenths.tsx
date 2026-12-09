@@ -9,7 +9,7 @@ import { EntryBuild, IdleHint } from '../kit/PracticeAffordances';
 import { useFirstQuantityEncounter } from '../counting/QuantityPractice';
 
 export function usesTenthsSquare(puzzle: DecimalPlaceValuePuzzle) {
-  return puzzle.payload.mode === 'build' && puzzle.payload.digits === 1 && puzzle.payload.hundredths < 100;
+  return !puzzle.payload.blockMat && puzzle.payload.mode === 'build' && puzzle.payload.digits === 1 && puzzle.payload.hundredths < 100;
 }
 
 export function DecimalTenths({ count, target, selected, onChange, checked = false }: {

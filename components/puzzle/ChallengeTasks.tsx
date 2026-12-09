@@ -5,6 +5,7 @@ import { SortBucketsTask } from './SortBucketsTask';
 import { DropTargetOutline } from '@/components/puzzle/kit/PracticeAffordances';
 import { UnknownWell } from '@/components/puzzle/kit/PuzzleKit';
 import { Announce } from "@/components/puzzle/tiles/Announce";
+import { PlacementCue } from "@/components/puzzle/tiles/ChoicePlacement";
 import { FeedbackTile, landTick, Pulse } from "@/components/puzzle/tiles/TileMotion";
 import { HOP_LANE, HopArcs, PatternChip, PATTERN_GAP, patternDigitSize, patternStep, patternTileSize } from "@/components/puzzle/PatternNextTask";
 import { RevealSurface } from "@/components/puzzle/kit/RevealSurface";
@@ -82,7 +83,7 @@ function RepairPatternTask({ puzzle, initialAnswer, answered, onAnswerChange, on
       <PuzzleDragTile id={String(index)} label={String(tiles[index])} disabled={answered}
         face={<Text maxFontSizeMultiplier={1.4} style={[styles.number, faceText]}>{tiles[index]}</Text>}
         selected={picked === index} onPress={() => tapTile(index)}
-        style={[picked === index ? styles.tileLifted : styles.tileResting, face, slot !== undefined && styles.placedTile]}
+        style={[picked === index ? styles.tileLifted : styles.tileResting, face, { paddingHorizontal: 0 }, slot !== undefined && styles.placedTile]}
         accessibilityLabel={position === undefined ? t("challenges.numberTile", { number: tiles[index] }) : t("challenges.patternSlot", { number: position, value: tiles[index] })}
         accessibilityHint={t("challenges.tapOrDragHint")} actions={actions} />
     </FeedbackTile>;
@@ -115,7 +116,7 @@ function RepairPatternTask({ puzzle, initialAnswer, answered, onAnswerChange, on
             ? <Pressable disabled={answered || picked === null} onPress={() => picked !== null && drop(String(picked), `gap-${slot}`)} accessibilityRole="button"
               accessibilityLabel={t("challenges.placeInGap", { position: i + 1 })} accessibilityState={{ disabled: answered || picked === null }}>
               {gapActive ? <DropTargetOutline active style={face}><Text maxFontSizeMultiplier={1.4} style={[styles.number, faceText]}>?</Text></DropTargetOutline>
-                : <UnknownWell size="lg" style={[face, styles.emptyGap]} />}
+                : <UnknownWell size="lg" style={face} />}
             </Pressable>
             : tile(placed, slot)}
         </PuzzleDropArea></View>;
@@ -136,6 +137,7 @@ function RepairPatternTask({ puzzle, initialAnswer, answered, onAnswerChange, on
         </View>
       </PuzzleDropArea>
     </PuzzleDragBoard>
+    {!answered && <PlacementCue instruction={t("challenges.dragOrTapCue")} picked={picked === null ? undefined : String(tiles[picked])} />}
   </View>;
 }
 
@@ -189,6 +191,8 @@ function RouteGridTask({ puzzle, initialAnswer, answered, onAnswerChange }: Cont
         </Pulse>;
       })}</View>)}
     </View>
+    {/* One line says what to do next: tap a neighbour, how many moves are left, and when to check. */}
+    {!answered && <PlacementCue instruction={t(path.length === 1 ? "challenges.routeCueStart" : answer ? "challenges.routeCueReady" : path.length - 1 < moves ? "challenges.routeCueLeft" : "challenges.routeCueFull", { count: moves - (path.length - 1) })} />}
     {!answered && path.length > 1 && <Action label={t("challenges.undoStep")} disabled={answered} onPress={() => setPath(path.slice(0, -1))} />}
   </View>;
 }
@@ -208,7 +212,6 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: PATTERN_GAP },
   sequence: { flexDirection: "row", alignItems: "center", gap: PATTERN_GAP },
   patternSlot: { alignItems: "center" },
-  emptyGap: { backgroundColor: Quantity.amber.light, borderBottomWidth: Shape.lip, borderBottomColor: Quantity.amber.fill },
   // The child's tiles are violet in the bank, in the row and in the proof; a picked one lifts. Amber only flags a wrong tile after a miss.
   tileResting: { borderWidth: 0, borderBottomWidth: 3, borderBottomColor: Quantity.violet.edge, backgroundColor: Quantity.violet.fill },
   tileLifted: { borderWidth: 0, borderBottomWidth: 3, borderBottomColor: Quantity.violet.edge, backgroundColor: Quantity.violet.fill, transform: [{ translateY: -6 }] },

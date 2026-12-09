@@ -5,6 +5,7 @@ import type { PuzzleObject } from '@/types/puzzle-object';
 export type CountingModel = Extract<QuantityTaskModel, { left: number }> & { object: PuzzleObject };
 
 export function hasCountingAnimation(model: QuantityTaskModel): boolean {
+  if (model.kind === 'make_up') return model.target > model.have;
   return model.kind === 'array' || model.kind === 'share' || model.right > 0;
 }
 

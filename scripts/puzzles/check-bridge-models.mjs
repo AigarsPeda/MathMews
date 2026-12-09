@@ -11,8 +11,11 @@ export function checkBridgeModels({load}){
  const {checkPuzzleAnswer}=load('@/utils/puzzle-type');
  const catalog=JSON.parse(fs.readFileSync('data/puzzle-curriculum.json'));
  const lists=Object.fromEntries(['en','lv','ru'].map(l=>[l,['easy','medium','hard'].flatMap(d=>readPuzzles(l, d))]));
- const tasks=lists.en.filter(p=>BRIDGE_TYPES.includes(p.type));assert.equal(tasks.length,120);
- for(const type of BRIDGE_TYPES)for(const tier of ['easy','medium','hard'])assert.equal(tasks.filter(p=>p.type===type&&p.difficulty===tier).length,10);
+ const tasks=lists.en.filter(p=>BRIDGE_TYPES.includes(p.type));assert.equal(tasks.length,99);
+ // Wave 7: the hard measurement path keeps both models but gives some slots to stories and reviews.
+ // Wave 10: the medium map lesson warms up on the board once, and the next spatial lesson reviews the map twice.
+ const measured=(type,tier)=>tier==='easy'&&['signed_line','coordinate_map'].includes(type)?0:type==='coordinate_map'?({medium:11,hard:8}[tier]??10):10;
+ for(const type of BRIDGE_TYPES)for(const tier of ['easy','medium','hard'])assert.equal(tasks.filter(p=>p.type===type&&p.difficulty===tier).length,measured(type,tier));
  for(const p of tasks){
   const q=p.payload,target=bridgeSolution(p.type,q);assert.deepEqual(json(bridgeTarget(p)),target);
   const state=p.type==='equation_board'?{equation:{a:1,b:0,c:target}}:typeof target==='number'?{value:target}:{point:target};
@@ -62,7 +65,8 @@ export function checkBridgeModels({load}){
  }
  for(const plan of BRIDGE_PLANS){
   const lesson=catalog.lessons.find(l=>l.id===plan.id),tasksInLesson=tasks.filter(p=>p.learning.skillId===lesson.skillId);
-  assert.equal(tasksInLesson.length,10);assert.equal(tasksInLesson.filter(p=>p.payload.guided).length,3);
+  const size={'hard-measurement-explore-8':7,'hard-measurement-explore-9':8,'medium-spatial-lesson-8':9}[plan.id]??10;
+  assert.equal(tasksInLesson.length,size,plan.id);assert.equal(tasksInLesson.filter(p=>p.payload.guided).length,3,plan.id);
   for(let day=20500;day<20522;day++){const review=getLearningReview(lesson,day);assert.equal(new Set(review.choices).size,3);for(const l of ['en','lv','ru'])assert.ok(review.prompt[l]&&review.explanation[l]);if(plan.type==='signed_line'){const value=Number(review.choices[review.correctIndex]);assert.ok(value>=(plan.difficulty==='easy'?0:-6)&&value<=(plan.difficulty==='easy'?10:6),'Daily review keeps the taught signed range');}}
  }
  const {createDefaultGameSave,parseGameSaveFromValue}=load('@/utils/game-storage');
@@ -83,5 +87,5 @@ export function checkBridgeModels({load}){
  assert.deepEqual(json(lifetimePuzzleIds(restored.progress)),json(save.progress.completedPuzzleIds));
  for(const bad of [null,{},'bad',42]){const malformed=json(reset);malformed.progress.lifetimeCompletedPuzzleIds=bad;const parsed=parseGameSaveFromValue(JSON.stringify(malformed));assert.ok(parsed.save);assert.equal(parsed.save.wallet.coins,853);assert.equal(parsed.save.progress.lifetimeCompletedPuzzleIds.length,0);}
  const next=applyPuzzleAnswer(restored,lists.en[0],true,'post-reset').save;assert.equal(next.pet.stats.level,save.pet.stats.level,'Replaying does not lower earned pet growth');
- console.log('Verified 120 bridge tasks across Easy/Medium/Hard in three languages: exact grading, reachable equation operations, signed bounds, coordinate distances, daily reviews and puzzle-only reset isolation.');
+ console.log(`Verified ${tasks.length} bridge tasks across Easy/Medium/Hard in three languages: exact grading, reachable equation operations, signed bounds, coordinate distances, daily reviews and puzzle-only reset isolation.`);
 }

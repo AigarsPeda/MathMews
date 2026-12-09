@@ -1,12 +1,15 @@
 import type { LearningLesson } from '@/types/curriculum';
 import type { ReviewQuestion } from '@/constants/learning-review';
 import { numericReview, reviewChoiceOrder, reviewHash } from '@/utils/review-question';
+import { getOperationsReview } from '@/constants/operations-review';
+import { getDivisionReview, getNumbersReview } from '@/constants/number-division-review';
 import foundationPlans from '@/data/puzzle-foundations.json';
 
 export function getTopicReview(lesson: LearningLesson, day: number, stage: number): ReviewQuestion | null {
   const key = `${lesson.id}/${day}`, v = reviewHash(`${key}/values`), mode = (day + reviewHash(lesson.id)) % 3;
   const ask = (prompt: ReviewQuestion['prompt'], answer: number, detail: string, wrong: number[] = [], min = 0, max = Infinity) =>
     numericReview(prompt, answer, detail, key, wrong, min, max);
+  if (lesson.topicId === 'operations') return getOperationsReview(lesson.id, v, mode, ask);
   if (lesson.topicId === 'patterns') {
     const hard = lesson.difficulty === 'hard', factor = 2 + v % 2;
     const step = stage < 2 ? 1 + v % 2 : stage < 5 ? 1 + v % 3 : [2, 5][v % 2];
@@ -97,36 +100,13 @@ export function getTopicReview(lesson: LearningLesson, day: number, stage: numbe
       ru: `В коробке меньше ${n} мячей. Какое количество невозможно?`,
     }, n, `${n} ≮ ${n}.`, [n - 1, n - 2], 0, n);
   }
-  if (lesson.topicId === 'numbers') {
-    const max = stage === 0 ? 10 : 20, n = 2 + v % (max - 3);
-    if (mode === 0) return ask({ en: `Which number comes just before ${n}?`, lv: `Kurš skaitlis ir tieši pirms ${n}?`, ru: `Какое число стоит непосредственно перед ${n}?` }, n - 1, `${n} − 1 = ${n - 1}.`, [n, n + 1], 0, max);
-    if (mode === 1) return ask({ en: `Which number lies between ${n - 1} and ${n + 1}?`, lv: `Kurš skaitlis atrodas starp ${n - 1} un ${n + 1}?`, ru: `Какое число находится между ${n - 1} и ${n + 1}?` }, n, `${n - 1} < ${n} < ${n + 1}.`, [n - 1, n + 1], 0, max);
-    return ask({ en: `Which number comes just after ${n}?`, lv: `Kurš skaitlis ir uzreiz pēc ${n}?`, ru: `Какое число идёт сразу после ${n}?` }, n + 1, `${n} + 1 = ${n + 1}.`, [n, n - 1], 0, max);
-  }
-  if (lesson.topicId === 'division' && stage > 0 && mode !== 0) {
-    const people = 2 + v % 4, each = 2 + Math.floor(v / 4) % 5, left = 1 + Math.floor(v / 20) % (people - 1), total = people * each + left;
-    const prompt = mode === 1 ? {
-      en: `Share ${total} whole cookies equally among ${people} children. How many cookies remain?`,
-      lv: `Sadali ${total} veselus cepumus vienādi ${people} bērniem. Cik cepumu paliek pāri?`,
-      ru: `Раздели ${total} целых печений поровну между ${people} детьми. Сколько печений останется?`,
-    } : {
-      en: `Share ${total} whole cookies equally among ${people} children. How many whole cookies does each child get?`,
-      lv: `Sadali ${total} veselus cepumus vienādi ${people} bērniem. Cik veselu cepumu saņem katrs?`,
-      ru: `Раздели ${total} целых печений поровну между ${people} детьми. Сколько целых печений получит каждый?`,
-    };
-    return ask(prompt, mode === 1 ? left : each, `${total} = ${people} × ${each} + ${left}; ${left} < ${people}.`, [mode === 1 ? each : left, each + 1]);
-  }
+  if (lesson.topicId === 'numbers') return getNumbersReview(stage, v, mode, key, ask);
+  if (lesson.topicId === 'division' && lesson.difficulty === 'medium') return getDivisionReview(stage, v, mode, ask);
   if (lesson.topicId === 'multiplication' && stage >= 2 && mode === 1) {
     const tables = (lesson.difficulty === 'easy' ? foundationPlans.easyTables : foundationPlans.mediumTables)[stage];
     const a = tables[v % tables.length], b = 2 + Math.floor(v / 7) % (lesson.difficulty === 'easy' ? 5 : 9);
     // Review grouping using a fresh context without introducing division before it is taught.
     return ask({ en: `There are ${a} rows with ${b} seeds in each row. How many seeds altogether?`, lv: `Ir ${a} rindas, katrā ${b} sēklas. Cik sēklu kopā?`, ru: `Есть ${a} рядов по ${b} семян. Сколько всего семян?` }, a * b, `${a} × ${b} = ${a * b}.`, [a + b, a * (b - 1)]);
-  }
-  if (lesson.topicId === 'operations' && lesson.difficulty === 'hard') {
-    const a = 3 + v % 10, b = 2 + Math.floor(v / 10) % 7, c = 2 + Math.floor(v / 70) % 9;
-    const expression = mode === 0 ? `${a} + ${b} × ${c}` : mode === 1 ? `${a * b} ÷ ${b} + ${c}` : `(${a} + ${b}) × ${c}`;
-    const answer = mode === 0 ? a + b * c : mode === 1 ? a + c : (a + b) * c;
-    return ask({ en: `What is the value of ${expression}?`, lv: `Kāda ir izteiksmes ${expression} vērtība?`, ru: `Чему равно выражение ${expression}?` }, answer, `${expression} = ${answer}.`, [mode === 2 ? a + b * c : (a + b) * c]);
   }
   return null;
 }

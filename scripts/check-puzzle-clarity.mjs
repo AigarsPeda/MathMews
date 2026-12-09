@@ -13,7 +13,7 @@ for (const p of all) {
     diagrams++;
     if (model.kind === 'money') {
       if (model.unit === 'cents') assert.ok(model.coins, `${p.id}: visible coins`);
-      else assert.equal(model.items?.length,model.prices.length,`${p.id}: each price has an item`);
+      else if (!model.coins) assert.equal(model.items?.length,model.prices.length,`${p.id}: each price has an item`);
       if (model.task === 'unit') assert.match(model.label,/whole pack/,`${p.id}: distinguish pack price from unit price`);
     }
     if (model.kind === 'capacity' && ['servings','containers'].includes(model.task)) {
@@ -34,10 +34,10 @@ for (const p of all) {
   }
   if (p.type === 'route_grid') assert.doesNotMatch(p.hint,/\d/, 'Route hint must not supply intermediate answers');
 }
-assert.deepEqual(byId.get('v2-medium-addition-explore-4-1').contextObjects,
-  [{object:'shell',count:23,role:'start',primary:true},{object:'shell',count:15,role:'add'}]);
-assert.equal(byId.get('v2-hard-fractions-amounts-1').taskVisual.object,'plant');
-assert.equal(byId.get('v2-hard-measurement-rates-1').taskVisual.object,'planting_tile');
+assert.deepEqual(byId.get('v2-medium-addition-explore-4-4').contextObjects,
+  [{object:'cookie',count:47,role:'start',primary:true},{object:'cookie',count:5,role:'add'}]);
+assert.equal(byId.get('v2-hard-fractions-amounts-1').taskVisual.object,'coin');
+assert.equal(byId.get('v2-hard-measurement-explore-10-2').taskVisual.object,'planting_tile');
 assert.ok(!byId.get('v2-easy-numbers-small-1').contextObjects, 'Number tiles are not planting tiles');
 assert.match(byId.get('v2-medium-division-parcels-2').hint,/equal groups/);
 assert.doesNotMatch(byId.get('v2-medium-division-parcels-2').hint,/cookies|7/);
@@ -58,7 +58,7 @@ function render(file,name,props) {
       if(id.endsWith('/useModelPaint'))return{useModelPaint:()=>({current:null})};
       if(id==='react/jsx-runtime')return{jsx,jsxs:jsx};
       if(id==='react-native')return{View:'View',StyleSheet:{create:x=>x,absoluteFill:{}},useWindowDimensions:()=>({width:393,height:852,fontScale:1})};
-      if(id==='react-i18next')return{useTranslation:()=>({t:key=>key.split('.').reduce((v,k)=>v[k],strings)})};
+      if(id==='react-i18next')return{useTranslation:()=>({t:(key,opts)=>{const parts=key.split('.');if(opts?.count!=null)parts.push(parts.pop()+(opts.count===1?'_one':'_other'));const v=parts.reduce((o,k)=>o[k],strings);return typeof v==='string'?v.replace(/\{\{count\}\}/g,String(opts?.count)):v;}})};
       if(id==='@/contexts/LocaleProvider')return{useLocale:()=>({locale:'en'})};
       if(id==='@/constants/puzzle-theme')return theme.exports;
       if(id==='@/utils/puzzle-money')return money.exports;
@@ -70,12 +70,12 @@ function render(file,name,props) {
   });return mod.exports[name](props);
 }
 function nodes(v){return Array.isArray(v)?v.flatMap(nodes):v?.props?[v,...nodes(v.props.children)]:[];}
-const pack = byId.get('v2-medium-money-lesson-7-1');
+const pack = byId.get('v2-medium-money-lesson-5-1');
 const packNodes=nodes(render('components/puzzle/everyday/MoneyStage.tsx','MoneyShelf',{model:pack.everyday.model}));
 assert.equal(packNodes.filter(n=>n.type==='MoneyDiagramIcon'&&n.props.name==='apple').length,4,'Show every apple in the pack');
-assert.equal(packNodes[0].props.accessibilityLabel, 'Apple: 4 in the pack; whole pack €12.');
+assert.equal(packNodes[0].props.accessibilityLabel, '4 apples in one pack. The whole pack costs €2.');
 assert.match(fs.readFileSync('components/puzzle/everyday/MoneyPurse.tsx','utf8'),/model\.task === 'unit' \? formatPriceTicket\(model\.prices\[0\]/,'Show the whole pack price once, in the lane above the purse');
-assert.ok(!packNodes.some(n=>['€3','€3.00'].includes(n.props.children)),'Do not print the unit-price answer');
+assert.ok(!packNodes.some(n=>['50c','€0.50'].includes(n.props.children)),'Do not print the unit-price answer');
 const contextNodes=nodes(render('components/puzzle/PuzzleContextObjects.tsx','PuzzleContextObjects',{objects:[{object:'ribbon',count:8,role:'start'},{object:'ribbon',count:5,role:'add'}]}));
 assert.equal(contextNodes.filter(n=>n.type==='PuzzleObjectImage').length,13,'Show every object in small given groups');
 assert.ok(contextNodes.some(n=>n.props.accessibilityLabel==='At the start 8 ribbons'));

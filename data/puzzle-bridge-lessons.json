@@ -5,18 +5,8 @@
     "difficulty": "easy"
   },
   {
-    "id": "easy-numbers-explore-8",
-    "type": "signed_line",
-    "difficulty": "easy"
-  },
-  {
     "id": "easy-addition-explore-8",
     "type": "equation_board",
-    "difficulty": "easy"
-  },
-  {
-    "id": "easy-numbers-explore-9",
-    "type": "coordinate_map",
     "difficulty": "easy"
   },
   {
@@ -32,11 +22,6 @@
   {
     "id": "medium-addition-explore-8",
     "type": "equation_board",
-    "difficulty": "medium"
-  },
-  {
-    "id": "medium-operations-explore-9",
-    "type": "coordinate_map",
     "difficulty": "medium"
   },
   {
@@ -58,5 +43,10 @@
     "id": "hard-measurement-explore-9",
     "type": "coordinate_map",
     "difficulty": "hard"
+  },
+  {
+    "id": "medium-spatial-lesson-8",
+    "type": "coordinate_map",
+    "difficulty": "medium"
   }
 ]

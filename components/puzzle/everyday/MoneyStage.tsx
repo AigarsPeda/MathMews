@@ -1,3 +1,4 @@
+import { UnknownWell } from '../kit/PuzzleKit';
 import { HelpProofContext } from '../kit/HelpProofContext';
 import { useContext, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -23,13 +24,15 @@ const CARD_GAP = 8;
 type Card = { key: string; face: 'good' | 'wallet' | 'sale'; icon?: 'apple' | 'cookie' | 'book' | 'plant' | 'balloon' | 'cupcake' | 'bag'; tag: string; coin?: number };
 
 /** Row A: the goods, then a sale card and a wallet when the story has them. All cards are alike. */
-function shelfCards(model: MoneyModel, money: (n: number) => string, unknown: string): Card[] {
+function shelfCards(model: MoneyModel, money: (n: number) => string, unknown: string, width: number): Card[] {
   const icon = model.items?.[0] ?? 'apple';
   if (model.task === 'unit') return Array.from({ length: model.quantities[0] }, (_, i) => ({ key: `u${i}`, face: 'good', icon, tag: unknown }));
-  const goods = model.prices.map<Card>((price, i) => ({
-    key: `g${i}`, face: 'good', icon: model.items?.[i] ?? 'apple', coin: model.coins ? price : undefined,
-    tag: model.quantities[i] > 1 ? `${model.quantities[i]} × ${money(price)}` : money(price),
-  }));
+  const itemCount = model.quantities.reduce((sum, quantity) => sum + quantity, 0);
+  const showEach = model.task === 'total' && !model.coins && cardSize(itemCount + Number(model.discount > 0), width) >= 52;
+  const goods = model.prices.flatMap((price, i) => Array.from({ length: showEach ? model.quantities[i] : 1 }, (_, copy): Card => ({
+    key: `g${i}-${copy}`, face: 'good', icon: model.items?.[i] ?? 'apple', coin: model.coins ? price : undefined,
+    tag: !showEach && model.quantities[i] > 1 ? `${model.quantities[i]} × ${money(price)}` : money(price),
+  })));
   if (model.discount > 0) goods.push({ key: 'sale', face: 'sale', tag: `−${model.discount}%` });
   if (model.task === 'afford' || model.task === 'change') goods.push({ key: 'wallet', face: 'wallet', icon: 'bag', tag: money(model.paid) });
   return goods;
@@ -43,17 +46,17 @@ export function MoneyShelf({ model, unknown = '?' }: { model: MoneyModel; unknow
   const { locale } = useLocale();
   const width = useMoneyWidth();
   const money = (n: number) => formatPriceTicket(n, model.unit, locale);
-  const cards = shelfCards(model, money, unknown);
+  const cards = shelfCards(model, money, unknown, width);
   const size = cardSize(cards.length, width);
   return <View accessible accessibilityRole="image" accessibilityLabel={model.label} testID="money-shelf" style={styles.shelf}>
     {cards.map(card => <View key={card.key} style={[styles.card, { width: size }, card.face === 'wallet' && styles.walletCard]}>
       {card.face === 'sale'
         ? <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.sale}>{card.tag}</Text>
         : card.coin !== undefined ? <MoneyCoin value={card.coin} />
-          : card.icon && <MoneyDiagramIcon name={card.icon} size={40} />}
-      {card.face !== 'sale' && card.coin === undefined && <View style={[styles.tag, card.face === 'wallet' && styles.walletTag]}>
+          : card.icon && <MoneyDiagramIcon name={card.icon} size={Math.min(40, size - 4)} />}
+      {card.face !== 'sale' && card.coin === undefined && (card.tag === '?' ? <UnknownWell size="sm" style={{ minWidth: 0, maxWidth: '96%' }} /> : <View style={[styles.tag, card.face === 'wallet' && styles.walletTag]}>
         <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.tagText}>{card.tag}</Text>
-      </View>}
+      </View>)}
     </View>)}
   </View>;
 }
@@ -79,12 +82,12 @@ export function MoneyZone({ children, padded = false }: { children?: ReactNode; 
 }
 
 /** The child's answer before Check: one card, centred in the money row, "?" until a choice is picked. */
-function MoneyPocket({ icon, label, size }: { icon: ComponentProps<typeof MoneyDiagramIcon>['name']; label: string; size: number }) {
-  return <View style={[styles.card, styles.pocketCard, { width: size }]} testID="money-pocket" accessible accessibilityLabel={label}>
+function MoneyPocket({ icon, label, size, low }: { icon: ComponentProps<typeof MoneyDiagramIcon>['name']; label: string; size: number; low: boolean }) {
+  return <View style={[styles.card, styles.pocketCard, { width: size }, low && styles.lowPocket]} testID="money-pocket" accessible accessibilityLabel={label}>
     <MoneyDiagramIcon name={icon} size={40} />
-    <View style={[styles.tag, styles.pocketTag]}>
+    {label === '?' ? <UnknownWell size="sm" /> : <View style={[styles.tag, styles.pocketTag]}>
       <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.tagText}>{label}</Text>
-    </View>
+    </View>}
   </View>;
 }
 
@@ -94,13 +97,17 @@ export function MoneyStage({ model, id, unknown, lane, zone, pocket }: {
   const { locale } = useLocale();
   const width = useMoneyWidth();
   const help = useContext(HelpProofContext);
-  const count = shelfCards(model, n => formatPriceTicket(n, model.unit, locale), '?').length;
+  const count = shelfCards(model, n => formatPriceTicket(n, model.unit, locale), '?', width).length;
+  // A pack's price sits in the lane, so its pocket stays below that band instead of covering it.
+  const labelled = model.task === 'unit';
   return <View nativeID={id} testID={id} style={[styles.stage, { width }]}>
     {/* Picture help is one model: the coins land on the tape, so there is no shelf of coin cards above it. */}
     {!(help && zone !== undefined) && <MoneyShelf model={model} unknown={unknown} />}
-    {(zone !== undefined || !!pocket) && <View style={[styles.money, !!pocket && styles.pocketRow]}>
+    {(zone !== undefined || !!pocket || !!lane) && <View style={[styles.money, !!pocket && styles.pocketRow]}>
       {lane}{zone}
-      {pocket && <View pointerEvents="none" style={styles.pocketHolder}><MoneyPocket icon={pocket.icon} label={pocket.label} size={cardSize(count, width)} /></View>}
+      {pocket && <View pointerEvents="none" style={[styles.pocketHolder, labelled && styles.lowHolder]}>
+        <MoneyPocket icon={pocket.icon} label={pocket.label} low={labelled} size={labelled ? 128 : cardSize(count, width)} />
+      </View>}
     </View>}
   </View>;
 }
@@ -119,6 +126,8 @@ const styles = StyleSheet.create({
   pocketRow: { height: MONEY_LANE_HEIGHT + 4 + MONEY_ZONE_HEIGHT },
   pocketHolder: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
   pocketCard: { backgroundColor: Quantity.violet.soft },
+  lowHolder: { top: MONEY_LANE_HEIGHT + 4 },
+  lowPocket: { height: MONEY_ZONE_HEIGHT, flexDirection: 'row' },
   pocketTag: { backgroundColor: Quantity.violet.light },
   lane: { height: MONEY_LANE_HEIGHT, alignItems: 'flex-end', justifyContent: 'center' },
   band: { alignSelf: 'stretch', height: MONEY_LANE_HEIGHT, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: Quantity.teal.soft },

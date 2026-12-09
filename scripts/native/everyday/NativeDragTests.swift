@@ -26,13 +26,37 @@ final class NativeLaunchTests: XCTestCase {
 
 final class NativeDragTests: XCTestCase {
  let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
- let cases: [[String]] = [["What time does the clock show?","Answer 02:30","Answer 01:30","en"],["How many toys are in group B?","Answer 30","Answer 35","en"],["How many straight sides do these shapes have altogether?","Answer 14","Answer 13","en"],["Turn the marked square 1 quarter-turn clockwise around the grid centre. Which square does it reach?","Answer 17","Answer 11","en"],["Pay with €20. How many euros remain?","Answer 15","Answer 14","en"],["How many millilitres are in the jug?","Answer 100","Answer 200","en"],["What is the volume of this box in cm³?","Answer 8","Answer 9","en"],["How many minutes pass on the same day?","Answer 90","Answer 91","en"],["Pavisam ir 180 rotaļlietu. Cik ir trūkstošajā grupā A?","Atbilde 60","Atbilde 70","lv"],["Заплати €20. Сколько евро останется после скидки?","Ответ 10,25","Ответ 10","ru"],["Сколько нужно бутылок по 125 мл?","Ответ 9","Ответ 8","ru"]]
+ let cases: [[String]] = [["The long hand points down. What time is it?","Answer 1:30","Answer 2:30","en"],["How many books did Anna and Max read altogether?","Answer 25","Answer 20","en"],["The mouse hops 1 square right. Where is it now?","grid-choice-5","grid-choice-6","en"],["Move the arrow 1 square right and 1 square down. Where does it stop?","grid-choice-13","grid-choice-12","en"],["Anna’s apples come in a pack of four. What does one apple cost?","Answer €0.50","Answer €0.45","en"],["Max pours water into the jug. How many cups is that?","Answer 1","Answer 2","en"],["How many unit cubes are in this single layer?","Answer 6","Answer 9","en"],["The clock shows when Max’s train leaves in the afternoon. How does a 24-hour timetable write that time?","Answer 15:15","Answer 3:15","en"],["Diagrammā dota vidējā vērtība. Cik grāmatu izlasīja Anna?","Atbilde 8","Atbilde 6","lv"],["Книга за полцены. Сколько она стоит теперь?","Ответ €4,00","Ответ €3,00","ru"],["Сколько бутылок по 500 мл нужно, чтобы вошло всё?","Ответ 2","Ответ 3","ru"]]
  func tap(_ id: String) {
   let b=app.buttons[id]; XCTAssertTrue(b.waitForExistence(timeout: 8), id)
-  for _ in 0..<4 { if b.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
-  XCTAssertTrue(b.isHittable, id); b.tap()
+  if !b.isHittable {
+   let containing = app.scrollViews.containing(.button, identifier: id).allElementsBoundByIndex
+   let scroll = containing.last ?? app.scrollViews.firstMatch
+   for _ in 0..<5 {
+    if b.isHittable { break }
+    if b.frame.midY < scroll.frame.midY { scroll.swipeDown() } else { scroll.swipeUp() }
+   }
+  }
+  XCTAssertTrue(b.isHittable, "\(id)\n\(app.debugDescription)"); b.tap()
  }
  func shot(_ name: String) { let a=XCTAttachment(screenshot: app.screenshot()); a.name=name; a.lifetime = .keepAlways; add(a) }
+ func testBanknoteChoiceActsOnFirstTap() {
+  continueAfterFailure = false
+  let route = "mathmews://puzzle-layout-qa?example=v2-easy-money-lesson-6-2&locale=en"
+  XCUIDevice.shared.system.open(URL(string: route)!)
+  defer { XCUIDevice.shared.system.open(URL(string: "mathmews:///everyday-qa")!) }
+  let check = app.buttons["Check answer"]
+  XCTAssertTrue(check.waitForExistence(timeout: 20))
+  XCTAssertFalse(check.isEnabled)
+  for label in ["€1", "€2", "€5"] {
+   let choice = app.buttons["Answer " + label]
+   tap("Answer " + label)
+   XCTAssertTrue(choice.isSelected)
+   XCTAssertTrue(check.isEnabled)
+  }
+  check.tap()
+  XCTAssertTrue(app.buttons["See result"].waitForExistence(timeout: 15))
+ }
  func testPuzzleClarity() {
   continueAfterFailure=false; app.activate()
   let springboard=XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -51,13 +75,13 @@ final class NativeDragTests: XCTestCase {
     tap("pilot-language")
    }
    if i != 4 {
-    let answer = ["3","6","4","8","38","6"][i]
+    let answer = ["€1.50","1","2","8","7","2 c"][i]
     tap("Answer " + answer); tap("pilot-check"); XCTAssertTrue(app.staticTexts["Correct"].exists)
    }
    if i == 4 {
-    XCTAssertTrue(app.descendants(matching:.any)["At the start 23 shells"].exists)
-    XCTAssertTrue(app.descendants(matching:.any)["Added 15 shells"].exists)
-    tap("Answer 38"); tap("pilot-check"); XCTAssertTrue(app.staticTexts["Correct"].exists)
+    XCTAssertTrue(app.descendants(matching:.any)["4 in the tray"].exists)
+    XCTAssertTrue(app.descendants(matching:.any)["3 to add"].exists)
+    tap("Answer 7"); tap("pilot-check"); XCTAssertTrue(app.staticTexts["Correct"].exists)
     tap("pilot-language"); shot("clarity-shells-lv-320")
     tap("pilot-language"); shot("clarity-shells-ru-320")
     tap("pilot-language")
@@ -73,11 +97,11 @@ final class NativeDragTests: XCTestCase {
   if springboard.buttons["Open"].waitForExistence(timeout:2) { springboard.buttons["Open"].tap() }
   if app.buttons["Open"].exists { app.buttons["Open"].tap() }
   tap("pilot-shopping")
-  XCTAssertTrue(app.staticTexts["Prepare a picnic. Buy 1 apple and 1 cookie. What is the total cost in euros?"].waitForExistence(timeout:8))
+  XCTAssertTrue(app.staticTexts["Anna buys an apple and a cookie. What do they cost?"].waitForExistence(timeout:8))
   XCTAssertTrue(app.descendants(matching:.any)["Apple: €2. Cookie: €3."].exists)
   XCTAssertFalse(app.staticTexts["Practice money"].exists)
   shot("picnic-shopping-en")
-  tap("Answer 5"); tap("pilot-check"); XCTAssertTrue(app.staticTexts["Correct"].exists)
+  tap("Answer €5.00"); tap("pilot-check"); XCTAssertTrue(app.staticTexts["Correct"].exists)
   tap("pilot-help")
   XCTAssertTrue(app.staticTexts["Count the coins"].waitForExistence(timeout:8))
   XCTAssertTrue(app.descendants(matching:.any)["How much is 20 c plus 10 c?"].exists)

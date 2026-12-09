@@ -9,11 +9,14 @@ export function checkPlaceValuePilot({ load }) {
   const read = locale => readPuzzles(locale, 'medium');
   const en = read('en'), lv = read('lv');
   const pilot = en.filter(p => p.type === 'place_value');
-  assert.equal(pilot.length, 14);
+  // Wave 1 (2026-11-28): the medium addition path also uses blocks for crossing a ten and for regrouping.
+  // Wave 2 (2026-11-28): medium subtraction uses blocks for tens, tens and ones, exchanging a ten, and two reviews in the next lessons (27 in all).
+  assert.equal(pilot.length, 27);
   for (const topic of ['addition', 'subtraction']) {
     const results = pilot.filter(p => p.topic === topic && ['add', 'subtract'].includes(p.payload.mode)).map(placeValueTarget);
     assert.equal(new Set(results).size, results.length, 'Fresh calculations do not repeat a predictable result');
-    const path = getTopicPaths('medium', topic)[0];
+    // Subtraction teaches tens only and two-digit numbers first; the exchange lesson is where it builds, splits and subtracts.
+    const path = getTopicPaths('medium', topic).find(p => p.id === (topic === 'addition' ? getTopicPaths('medium', topic)[0].id : 'medium-subtraction-parts'));
     const firstFour = path.levels.slice(0, 4).map(l => en.find(p => p.id === l.puzzleIds[0]));
     assert.deepEqual(Array.from(firstFour, p => p.payload.mode), topic === 'addition'
       ? ['build', 'bundle', 'add', 'add'] : ['build', 'split', 'subtract', 'subtract']);
@@ -44,9 +47,11 @@ export function checkPlaceValuePilot({ load }) {
     else if (mode === 'add') {
       perform('addOperand');
       assert.strictEqual(changePlaceValue(puzzle, state, 'addOperand'), state, 'The second operand can be added only once');
-      assert.equal(checkPlaceValue(puzzle, state), false, 'A sum with unbundled ones still needs an exchange');
-      assert.equal(getPuzzleAttemptHint(puzzle, { kind: 'place_value', state }).key, 'placeValueBundle');
-      perform('bundle');
+      if (start % 10 + operand % 10 >= 10) {
+        assert.equal(checkPlaceValue(puzzle, state), false, 'A sum with unbundled ones still needs an exchange');
+        assert.equal(getPuzzleAttemptHint(puzzle, { kind: 'place_value', state }).key, 'placeValueBundle');
+        perform('bundle');
+      } else assert.equal(checkPlaceValue(puzzle, state), true, 'Tens and ones that do not cross a ten need no exchange');
     } else {
       for (let i = 0; i < Math.floor(operand / 10); i++) perform('removeTen');
       if (state.ones < operand % 10) perform('split');

@@ -35,7 +35,6 @@ export function effectivePuzzlePrompt(puzzle: Puzzle, t: TFunction) {
   if (puzzle.type === 'operation_path') return t('play.reachTarget', { value: puzzle.payload.target });
   if (puzzle.type === 'budget_plan') return t('challenges.budgetGoal', { budget: puzzle.payload.budget, count: puzzle.payload.pickCount, remaining: puzzle.payload.remaining });
   if (puzzle.type === 'fair_share' && puzzle.payload.object === 'cookie') return t('cookieShare.goal', { cookies: t('cookieShare.cookies', { count: puzzle.payload.items }), plates: puzzle.payload.people });
-  if (puzzle.type === 'multiple_choice' && puzzle.taskVisual?.kind === 'array' && puzzle.taskVisual.object === 'mouse') return t('objectScenes.countMice', { rows: puzzle.taskVisual.rows, columns: puzzle.taskVisual.columns });
   return puzzle.question;
 }
 

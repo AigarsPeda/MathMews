@@ -15,6 +15,8 @@ type TrueFalseTaskProps = {
   AnswerRow?: ComponentType<{ children: ReactNode }>;
   hasHostedProof?: boolean;
   statementLabel?: string; arithmeticModel?: boolean; claimHeading?: boolean;
+  /** Judge screens ask the player outright whether Minka's answer is right. */
+  ask?: boolean;
   playbackOwnsControls?: boolean;
   puzzle: TrueFalsePuzzle;
   selectedIndex: number | null;
@@ -29,7 +31,7 @@ const plain = (label: string) => label.replace(/\s*[✓✔✗✘]\s*$/u, "");
 export function TrueFalseTask({
   AnswerRow = Fragment,
   hasHostedProof = false,
-  statementLabel, arithmeticModel = false, claimHeading = false,
+  statementLabel, arithmeticModel = false, claimHeading = false, ask = false,
   playbackOwnsControls = false,
   puzzle,
   selectedIndex,
@@ -40,11 +42,15 @@ export function TrueFalseTask({
 }: TrueFalseTaskProps) {
   const { t } = useTranslation();
   const { width, fontScale } = useWindowDimensions();
+  // A card that asks a question ("Is her answer right?") is answered yes or no; only a plain claim is answered true or false.
+  const question = puzzle.question;
+  const yesNo = ask || /[?？]\s*$/.test(question);
   const correctIndex = puzzle.isTrue ? 0 : 1;
   const options = [
     // ✓ and ✗ are reserved for checked results, so the option labels are plain words.
-    { label: plain(t("puzzleTypes.trueLabel")), index: 0 },
-    { label: plain(t("puzzleTypes.falseLabel")), index: 1 },
+    // A judge screen asks a question ("Is Minka right?", "Is A the twin?"), so it is answered yes or no.
+    { label: plain(t(yesNo ? "puzzleTypes.yesLabel" : "puzzleTypes.trueLabel")), index: 0 },
+    { label: plain(t(yesNo ? "puzzleTypes.noLabel" : "puzzleTypes.falseLabel")), index: 1 },
   ];
 
   const showStatement = !hasHostedProof && (!puzzle.payload.hideStatement || (answered && isCorrect));
@@ -54,12 +60,16 @@ export function TrueFalseTask({
   const claimWidth = statement.length * moderateScale(28) * fontScale * 0.65;
   const line = arithmeticModel ? openLinePlan(statement) : null;
   const pinClaim = !arithmeticModel && AnswerRow !== Fragment && !/[\r\n]/.test(statement) && claimWidth <= width - moderateScale(72);
+  const askLine = ask ? t("puzzleTypes.minkaRight") : null;
   const signedClaim = showStatement && (statementLabel || claimHeading) ? (
     <View style={styles.compactClaim} accessible={!claimHeading}
-      accessibilityLabel={statementLabel ? `${t("puzzleTypes.minkaSays")} ${statementLabel}` : undefined}>
+      accessibilityLabel={statementLabel ? `${t("puzzleTypes.minkaSays")} ${statementLabel}${askLine ? `. ${askLine}` : ''}` : undefined}>
       <DiagramIcon name="cat" size={28} />
-      <Text accessibilityRole={claimHeading ? 'header' : undefined} maxFontSizeMultiplier={claimHeading ? 1.45 : undefined}
-        style={styles.compactClaimText}>{claimHeading ? `${t("puzzleTypes.minkaSays")} ${statement}` : statement}</Text>
+      <View style={styles.compactClaimBody}>
+        <Text accessibilityRole={claimHeading ? 'header' : undefined} maxFontSizeMultiplier={claimHeading ? 1.45 : undefined}
+          style={styles.compactClaimText}>{claimHeading ? `${t("puzzleTypes.minkaSays")} ${statement}` : statement}</Text>
+        {askLine ? <Text maxFontSizeMultiplier={1.45} style={styles.askText}>{askLine}</Text> : null}
+      </View>
     </View>
   ) : showStatement ? (
     <ModelTray style={styles.statementCard}>
@@ -68,6 +78,7 @@ export function TrueFalseTask({
         <Text style={styles.signatureLabel}>{t("puzzleTypes.minkaSays")}</Text>
       </View>
       <Text style={styles.statement}>{statement}</Text>
+      {askLine ? <Text style={styles.askRow}>{askLine}</Text> : null}
     </ModelTray>
   ) : null;
 
@@ -130,6 +141,9 @@ const styles = StyleSheet.create({
   // The claim is a given: flat, printed, never shaped like a button. Signature and claim share one line
   // (the claim wraps below when it is long), so the answer row stays well above the dock.
   compactClaim: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, padding: 4, borderRadius: 12, backgroundColor: Ink.tray },
+  compactClaimBody: { flexShrink: 1, alignItems: 'center' },
+  askText: { textAlign: 'center', fontWeight: '700', fontSize: moderateScale(15), color: Ink.soft },
+  askRow: { width: '100%', textAlign: 'center', fontWeight: '700', fontSize: moderateScale(18), color: Ink.text },
   compactClaimText: { flexShrink: 1, textAlign: 'center', fontWeight: '800', fontSize: moderateScale(18), color: Ink.text },
   statementCard: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: moderateScale(12), rowGap: moderateScale(4),
     paddingVertical: moderateScale(10) },

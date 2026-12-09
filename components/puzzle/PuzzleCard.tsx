@@ -4,6 +4,7 @@ import { isDifferenceTape, PuzzleContextObjects } from '@/components/puzzle/Puzz
 import { fractionChoiceMechanic, hasClockStoryPrompt } from '@/utils/puzzle-type';
 import { StoryHost } from './kit/PracticeAffordances';
 import { ProofEquationSlot } from './everyday/ProofEquationSlot';
+import { SplitRectangle } from './SplitRectangle';
 import { FractionGivenModel } from './fraction/FractionGivenModel';
 import { PercentageGivenModel } from './percentage/PercentageGivenModel';
 import { getStoryRate, isLimitStory, SequenceGivens, splitNumberSequence, StoryGivens } from './glyphs/StoryGivens';
@@ -84,9 +85,7 @@ function StoryQuestion({ text, onPromptLayout, readAgain }: {
 export function PuzzleCard({ puzzle, stageLayout, showIdleCue = false, checked = false, checkedIndex, showObjects = true, solved = false, onSolutionShown, onPromptLayout, hideQuestion = false, writtenAnswer, submittedStoryValue }: { stageLayout?: ModelStageLayout; showIdleCue?: boolean; checked?: boolean; writtenAnswer?: ReactNode; submittedStoryValue?: string; puzzle: Puzzle; onPromptLayout?: (bottom: number) => void; hideQuestion?: boolean; checkedIndex?: number | null; showObjects?: boolean; solved?: boolean; onSolutionShown?: () => void }) {
   const { t } = useTranslation();
   // Budget prompts otherwise repeat a generic request and put the actual givens below it.
-  const array = puzzle.type === 'multiple_choice' && puzzle.taskVisual?.kind === 'array' ? puzzle.taskVisual : undefined;
-  const mouseArray = array?.object === 'mouse' && !puzzle.response?.prompt;
-  const question = mouseArray ? t('objectScenes.countMice', { rows: array.rows, columns: array.columns }) : puzzle.type === 'budget_plan'
+  const question = puzzle.type === 'budget_plan'
     ? t('challenges.budgetGoal', { budget: puzzle.payload.budget, count: puzzle.payload.pickCount, remaining: puzzle.payload.remaining })
     : puzzle.type === 'fair_share' && puzzle.payload.object === 'cookie' && !puzzle.response
       ? t('cookieShare.goal', { cookies: t('cookieShare.cookies', { count: puzzle.payload.items }), plates: puzzle.payload.people })
@@ -110,7 +109,7 @@ export function PuzzleCard({ puzzle, stageLayout, showIdleCue = false, checked =
       {compactExample && <View style={styles.example}>
         {puzzle.fractionExample ? <FractionGivenModel attempt={checked && !solved && checkedIndex != null}
           miss={attemptValue !== undefined && puzzle.type === 'multiple_choice' ? `${attemptValue} ≠ ${puzzle.choices[puzzle.correctIndex]}` : undefined} example={puzzle.fractionExample} contextObjects={puzzle.contextObjects} /> :
-          puzzle.percentageExample && <PercentageGivenModel example={puzzle.percentageExample} />}
+          puzzle.percentageExample && <PercentageGivenModel example={puzzle.percentageExample} compact={puzzle.response?.kind === 'write'} />}
       </View>}
       {gap && <View style={styles.example}><PuzzleContextObjects beats={beats} objects={[gap.start]} />
         {solved ? <ProofEquationSlot settled={settled}><Text style={styles.question}>{landed > 0
@@ -131,7 +130,7 @@ export function PuzzleCard({ puzzle, stageLayout, showIdleCue = false, checked =
         onLayout={onPromptLayout ? ({nativeEvent: {layout}}) => onPromptLayout(layout.y + layout.height) : undefined}>{sequence?.question ?? question}</Text>)}
       <ModelStage layout={stageLayout && { ...stageLayout, intrinsicWidth: sequence ? sequence.terms.length * 64 : undefined }}>
       <View collapsable={!stageLayout} testID={stageLayout ? 'play-proof-area' : undefined}>
-      {join ? <>
+      {puzzle.splitRectangle && !checked ? <SplitRectangle model={puzzle.splitRectangle} /> : join ? <>
         {!solved && writtenAnswer && <View style={styles.equation}><Text style={styles.question}>{join.left} + {join.right} =</Text>{writtenAnswer}</View>}
         <QuantityTaskScene key={puzzle.id} model={join} disabled={checked || solved || puzzle.response?.kind !== 'write'}
         showExpression={puzzle.difficulty !== 'hard' && (solved || !writtenAnswer)} solved={solved} onSolutionShown={solved ? onSolutionShown : undefined} /></>

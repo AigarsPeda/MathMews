@@ -1,3 +1,5 @@
+import { spatialCoordinates } from './bridge-pilot.mjs';
+import { lvCount, ruForm } from './count-forms.mjs';
 /** Five additive topic tracks. Integer minutes, cents and millilitres are canonical. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,7 +31,7 @@ const titles = {
   ],
   spatial: [
     [T('Straight sides', 'Taisnas malas', 'Прямые стороны'), T('Corners of shapes', 'Figūru stūri', 'Углы фигур'), T('Sides in a collection', 'Figūru malu kopsumma', 'Стороны нескольких фигур'), T('Mirror positions', 'Spoguļa pozīcijas', 'Зеркальные положения'), T('Move one square', 'Pārvieto par lauciņu', 'Сдвинь на клетку')],
-    [T('Lines of symmetry', 'Simetrijas asis', 'Оси симметрии'), T('Reflect on a grid', 'Atspoguļo režģī', 'Отрази на сетке'), T('Quarter turns', 'Ceturtdaļpagriezieni', 'Повороты на четверть'), T('Move across a grid', 'Pārvieto režģī', 'Перемещай по сетке'), T('Half turns', 'Puspagriezieni', 'Повороты на пол-оборота')],
+    [T('Lines of symmetry', 'Simetrijas asis', 'Оси симметрии'), T('Reflect on a grid', 'Atspoguļo režģī', 'Отрази на сетке'), T('Quarter turns', 'Ceturtdaļpagriezieni', 'Повороты на четверть'), T('Move across a grid', 'Pārvieto režģī', 'Перемещай по сетке'), T('Half turns', 'Pusapgriezieni', 'Повороты на пол-оборота')],
     [T('Reflections on larger grids', 'Atspulgi lielākā režģī', 'Отражения на большой сетке'), T('Three-quarter turns', 'Trīs ceturtdaļu pagriezieni', 'Повороты на три четверти'), T('Two-direction moves', 'Pārvietojumi divos virzienos', 'Перемещения в двух направлениях'), T('Symmetry of regular shapes', 'Regulāru figūru simetrija', 'Симметрия правильных фигур'), T('Plan a transformation', 'Plāno pārveidojumu', 'Планируй преобразование')],
   ],
   money: [
@@ -65,9 +67,9 @@ function timeTask(tier, focus, n, application = false) {
     const backwards = focus === (tier === 1 ? 3 : 2);
     Object.assign(model, { task: backwards ? 'start' : 'finish', minutes: backwards ? (start + duration) % 1440 : start, duration, analog: false });
     answer = clock(backwards ? start : start + duration);
-    question = backwards ? T(`The activity ends at the shown time and lasts ${duration} minutes. When did it start?`, `Nodarbe beidzas norādītajā laikā un ilgst ${duration} minūtes. Kad tā sākās?`, `Занятие заканчивается в указанное время и длится ${duration} минут. Когда оно началось?`)
-      : tier === 2 && focus === 3 ? T(`Wait ${duration - 40} minutes, then travel for 40 minutes. What time will you arrive?`, `Gaidi ${duration - 40} minūtes, tad brauc 40 minūtes. Cikos ieradīsies?`, `Подожди ${duration - 40} минут, затем потрать 40 минут на дорогу. Во сколько прибудешь?`)
-        : T(`Start at the shown time. The activity lasts ${duration} minutes. When does it finish?`, `Sāc norādītajā laikā. Nodarbe ilgst ${duration} minūtes. Kad tā beidzas?`, `Начни в указанное время. Занятие длится ${duration} минут. Когда оно закончится?`);
+    question = backwards ? T(`The activity ends at the shown time and lasts ${duration} minutes. When did it start?`, `Nodarbe beidzas norādītajā laikā un ilgst ${duration} ${lvCount(duration, 'minūti', 'minūtes')}. Kad tā sākās?`, `Занятие заканчивается в указанное время и длится ${duration} ${ruForm(duration, 'минуту', 'минуты', 'минут')}. Когда оно началось?`)
+      : tier === 2 && focus === 3 ? T(`Wait ${duration - 40} minutes, then travel for 40 minutes. What time will you arrive?`, `Gaidi ${duration - 40} ${lvCount(duration - 40, 'minūti', 'minūtes')}, tad brauc 40 minūtes. Cikos ieradīsies?`, `Подожди ${duration - 40} ${ruForm(duration - 40, 'минуту', 'минуты', 'минут')}, затем потрать 40 минут на дорогу. Во сколько прибудешь?`)
+        : T(`Start at the shown time. The activity lasts ${duration} minutes. When does it finish?`, `Sāc norādītajā laikā. Nodarbe ilgst ${duration} ${lvCount(duration, 'minūti', 'minūtes')}. Kad tā beidzas?`, `Начни в указанное время. Занятие длится ${duration} ${ruForm(duration, 'минуту', 'минуты', 'минут')}. Когда оно закончится?`);
     explanation = T(`Finish time: ${clock(start)} + ${duration} min → ${clock(start + duration)}.`, `Beigu laiks: ${clock(start)} + ${duration} min → ${clock(start + duration)}.`, `${clock(start)} + ${duration} мин → ${clock(start + duration)}.`);
   }
   model.label = model.analog
@@ -97,7 +99,7 @@ function dataTask(tier, focus, n) {
     difference: T('How many more toys are in the larger of groups A and B?', 'Par cik vairāk rotaļlietu ir lielākajā no grupām A un B?', 'На сколько больше игрушек в большей из групп A и B?'),
     range: T('What is the difference between the largest and smallest groups?', 'Kāda ir starpība starp lielāko un mazāko grupu?', 'Какова разность между самой большой и самой маленькой группами?'),
     mean: T('What is the mean number of toys per group?', 'Kāds ir vidējais rotaļlietu skaits grupā?', 'Каково среднее число игрушек в группе?'),
-    missing: T(`There are ${total} toys altogether. How many are in the missing group ${names[index]}?`, `Pavisam ir ${total} rotaļlietu. Cik ir trūkstošajā grupā ${names[index]}?`, `Всего ${total} игрушек. Сколько в пропущенной группе ${names[index]}?`),
+    missing: T(`There are ${total} toys altogether. How many are in the missing group ${names[index]}?`, `Pavisam ir ${total} rotaļlietu. Cik ir trūkstošajā grupā ${names[index]}?`, `Всего ${total} ${ruForm(total, 'игрушка', 'игрушки', 'игрушек')}. Сколько в пропущенной группе ${names[index]}?`),
   };
   const answer = task === 'most' ? names[values.indexOf(Math.max(...values))] : task === 'least' ? names[values.indexOf(Math.min(...values))]
     : task === 'total' ? total : task === 'difference' ? Math.abs(values[0] - values[1]) : task === 'range' ? Math.max(...values) - Math.min(...values) : task === 'mean' ? total / 3 : values[index];
@@ -135,7 +137,7 @@ function spatialTask(tier, focus, n) {
       : task === 'corners'
         ? T('Start at one corner and count once around each shape.', 'Sāc no viena stūra un saskaiti visus stūrus, ejot apkārt katrai figūrai.', 'Начни с одной вершины и посчитай все вершины каждой фигуры по порядку.')
         : T('Trace each straight side once around each shape.', 'Apvelc katru figūru, vienreiz saskaitot katru taisno malu.', 'Обведи каждую фигуру, считая каждую прямую сторону один раз.');
-    const explanation = task === 'symmetry' ? sides.length === 1 ? T(`There are ${answer} mirror lines that split the shape into matching halves.`, `Ir ${answer} simetrijas asis, kas sadala figūru vienādās spoguļpusēs.`, `Есть ${answer} осей симметрии, делящих фигуру на зеркально равные половины.`)
+    const explanation = task === 'symmetry' ? sides.length === 1 ? T(`There are ${answer} mirror lines that split the shape into matching halves.`, `Ir ${answer} ${lvCount(answer, 'simetrijas ass', 'simetrijas asis')}, kas sadala figūru vienādās spoguļpusēs.`, `Есть ${answer} ${ruForm(answer, 'ось', 'оси', 'осей')} симметрии, делящих фигуру на зеркально равные половины.`)
       : T(`Count each shape's symmetry lines, then add: ${sides.join(' + ')} = ${answer}.`, `Saskaiti katras figūras simetrijas asis un tad saskaiti kopā: ${sides.join(' + ')} = ${answer}.`, `Посчитай оси симметрии каждой фигуры, затем сложи: ${sides.join(' + ')} = ${answer}.`)
       : T(`Count once around each shape: ${sides.join(' + ')} = ${answer}.`, `Skaiti vienreiz apkārt katrai figūrai: ${sides.join(' + ')} = ${answer}.`, `Обойди каждую фигуру один раз: ${sides.join(' + ')} = ${answer}.`);
     return result(model, question, answer, hint, explanation);
@@ -154,9 +156,9 @@ function spatialTask(tier, focus, n) {
   const answer = y * size + x + 1, start = row * size + col + 1;
   const model = { kind: 'grid', task, size, start, turns, dx, dy, label: T(`${size} by ${size} grid, numbered left to right, top to bottom. Marked square: ${start}.`, `${size} reiz ${size} režģis, numurēts no kreisās uz labo un no augšas uz leju. Atzīmētais lauciņš: ${start}.`, `Сетка ${size} на ${size}, номера слева направо, сверху вниз. Отмечена клетка ${start}.`) };
   const question = task === 'reflect' ? T('Reflect the marked square across the vertical middle line. Which square does it reach?', 'Atspoguļo atzīmēto lauciņu pret vertikālo viduslīniju. Kurā lauciņā tas nonāk?', 'Отрази отмеченную клетку относительно вертикальной средней линии. В какую клетку она попадёт?')
-    : task === 'rotate' ? T(`Turn the marked square ${turns} quarter-turn${turns === 1 ? '' : 's'} clockwise around the grid centre. Which square does it reach?`, `Pagriez atzīmēto lauciņu par ${turns} ceturtdaļpagriezieniem pulksteņa rādītāja virzienā ap režģa centru. Kur tas nonāk?`, `Поверни отмеченную клетку на ${turns} четверти оборота по часовой стрелке вокруг центра сетки. Куда она попадёт?`)
+    : task === 'rotate' ? T(`Turn the marked square ${turns} quarter-turn${turns === 1 ? '' : 's'} clockwise around the grid centre. Which square does it reach?`, `Pagriez atzīmēto lauciņu par ${turns} ${lvCount(turns, 'ceturtdaļpagriezienu', 'ceturtdaļpagriezieniem')} pulksteņa rādītāja virzienā ap režģa centru. Kur tas nonāk?`, `Поверни отмеченную клетку на ${turns} ${ruForm(turns, 'четверть оборота', 'четверти оборота', 'четвертей оборота')} по часовой стрелке вокруг центра сетки. Куда она попадёт?`)
       : vertical ? T(`Move 1 square ${dy > 0 ? 'down' : 'up'}. Which square does the mark reach?`, `Pārvieto par 1 lauciņu ${dy > 0 ? 'uz leju' : 'uz augšu'}. Kurā lauciņā nonāk atzīme?`, `Передвинь на 1 клетку ${dy > 0 ? 'вниз' : 'вверх'}. В какой клетке будет метка?`)
-        : T(`Move ${Math.abs(dx)} square${Math.abs(dx) === 1 ? '' : 's'} ${dx > 0 ? 'right' : 'left'}${dy ? ` and 1 ${dy > 0 ? 'down' : 'up'}` : ''}. Which square does the mark reach?`, `Pārvieto par ${Math.abs(dx)} lauciņiem pa ${dx > 0 ? 'labi' : 'kreisi'}${dy ? ` un par 1 ${dy > 0 ? 'uz leju' : 'uz augšu'}` : ''}. Kurā lauciņā nonāk atzīme?`, `Передвинь на ${Math.abs(dx)} клеток ${dx > 0 ? 'вправо' : 'влево'}${dy ? ` и на 1 ${dy > 0 ? 'вниз' : 'вверх'}` : ''}. В какой клетке будет метка?`);
+        : T(`Move ${Math.abs(dx)} square${Math.abs(dx) === 1 ? '' : 's'} ${dx > 0 ? 'right' : 'left'}${dy ? ` and 1 ${dy > 0 ? 'down' : 'up'}` : ''}. Which square does the mark reach?`, `Pārvieto par ${Math.abs(dx)} ${lvCount(Math.abs(dx), 'lauciņu', 'lauciņiem')} pa ${dx > 0 ? 'labi' : 'kreisi'}${dy ? ` un par 1 ${dy > 0 ? 'uz leju' : 'uz augšu'}` : ''}. Kurā lauciņā nonāk atzīme?`, `Передвинь на ${Math.abs(dx)} ${ruForm(Math.abs(dx), 'клетку', 'клетки', 'клеток')} ${dx > 0 ? 'вправо' : 'влево'}${dy ? ` и на 1 ${dy > 0 ? 'вниз' : 'вверх'}` : ''}. В какой клетке будет метка?`);
   const hint = task === 'reflect'
     ? T('Count the spaces to the mirror line. Move the same distance on the other side.', 'Saskaiti rūtiņas līdz simetrijas asij. Atrodi vietu tikpat tālu otrā pusē.', 'Сосчитай клетки до оси симметрии. Найди клетку на таком же расстоянии с другой стороны.')
     : task === 'rotate'
@@ -186,8 +188,8 @@ function moneyTask(tier, focus, n) {
     ...(cents ? { coins: true } : { items: prices.map((_, i) => items[i]) }) };
   const question = task === 'total' ? cents ? T('How many cents are shown altogether?', 'Cik centu ir parādīts kopā?', 'Сколько всего центов показано?') : T('What is the total price in euros?', 'Kāda ir kopējā cena eiro?', 'Какова общая цена в евро?')
     : task === 'change' ? T(`Pay with €${paid / 100}. How many euros remain${discount ? ' after the discount' : ''}?`, `Samaksā ar €${paid / 100}. Cik eiro paliek${discount ? ' pēc atlaides' : ''}?`, `Заплати €${paid / 100}. Сколько евро останется${discount ? ' после скидки' : ''}?`)
-      : task === 'unit' ? T(`The pack contains ${quantities[0]} equal items. What does one cost in euros?`, `Komplektā ir ${quantities[0]} vienādi priekšmeti. Cik eiro maksā viens?`, `В наборе ${quantities[0]} одинаковых предметов. Сколько евро стоит один?`)
-        : task === 'afford' ? T(`With €${paid / 100}, how many whole items can you buy?`, `Cik veselus priekšmetus vari nopirkt par €${paid / 100}?`, `Сколько целых предметов можно купить за €${paid / 100}?`)
+      : task === 'unit' ? T(`The pack contains ${quantities[0]} equal items. What does one cost in euros?`, `Komplektā ir ${quantities[0]} vienādi priekšmeti. Cik eiro maksā viens?`, `В наборе ${quantities[0]} ${ruForm(quantities[0], 'одинаковый предмет', 'одинаковых предмета', 'одинаковых предметов')}. Сколько евро стоит один?`)
+        : task === 'afford' ? T(`With €${paid / 100}, how many whole items can you buy?`, `Cik veselu priekšmetu vari nopirkt par €${paid / 100}?`, `Сколько целых предметов можно купить за €${paid / 100}?`)
           : T('What is the sale price in euros?', 'Kāda ir cena ar atlaidi eiro?', 'Какова цена со скидкой в евро?');
   model.label = Object.fromEntries(['en','lv','ru'].map(locale => [locale, cents
     ? `${T('Coins in cents', 'Monētas centos', 'Монеты в центах')[locale]}: ${prices.join(', ')}.`
@@ -198,9 +200,9 @@ function moneyTask(tier, focus, n) {
     : task === 'change' ? T('Find the total cost, applying any discount first. Subtract it from the amount paid.', 'Aprēķini kopējo cenu, vispirms piemērojot atlaidi, ja tāda ir. Atņem cenu no samaksātās summas.', 'Найди общую стоимость с учётом скидки, если она есть. Вычти её из уплаченной суммы.')
     : task === 'discount' ? T('Work out the discount amount, then subtract it from the original price.', 'Aprēķini atlaides summu un atņem to no sākotnējās cenas.', 'Найди сумму скидки и вычти её из первоначальной цены.')
     : cents ? T('Add the value of every coin shown.', 'Saskaiti visu parādīto monētu vērtības.', 'Сложи значения всех показанных монет.')
-    : T('Multiply each price by its quantity, then add the costs. 100 cents make €1.', 'Reizini katru cenu ar daudzumu un saskaiti izmaksas. 100 centi ir €1.', 'Умножь каждую цену на количество, затем сложи стоимости. 100 центов составляют €1.');
+    : T('Multiply each price by its quantity, then add the costs. 100 cents make €1.', 'Reizini katru cenu ar daudzumu un saskaiti izmaksas. 100 centu ir €1.', 'Умножь каждую цену на количество, затем сложи стоимости. 100 центов составляют €1.');
   const detail = task === 'unit' ? `${prices[0]} ÷ ${quantities[0]} = ${raw}` : task === 'change' ? `${paid} − ${total} = ${raw}` : task === 'afford' ? `${raw} × ${prices[0]} ≤ ${paid}; ${raw + 1} × ${prices[0]} > ${paid}` : `${total}`;
-  const explanation = T(`${detail} cents${task === 'afford' ? `. You can buy ${answer} items.` : `; answer: ${answer}${cents ? ' cents' : ' euros'}.`}`, `${detail} centi${task === 'afford' ? `. Vari nopirkt ${answer} priekšmetus.` : `; atbilde: ${number(answer, 'lv')}${cents ? ' centi' : ' eiro'}.`}`, `${detail} центов${task === 'afford' ? `. Можно купить ${answer} предметов.` : `; ответ: ${number(answer, 'ru')}${cents ? ' центов' : ' евро'}.`}`);
+  const explanation = T(`${detail} cents${task === 'afford' ? `. You can buy ${answer} items.` : `; answer: ${answer}${cents ? ' cents' : ' euros'}.`}`, `${detail} ${lvCount(task === 'afford' ? paid : raw, 'cents', 'centi')}${task === 'afford' ? `. Vari nopirkt ${answer} ${lvCount(answer, 'priekšmetu', 'priekšmetus')}.` : `; atbilde: ${number(answer, 'lv')}${cents ? ' ' + lvCount(answer, 'cents', 'centi') : ' eiro'}.`}`, `${detail} ${ruForm(task === 'afford' ? paid : raw, 'цент', 'цента', 'центов')}${task === 'afford' ? `. Можно купить ${answer} ${ruForm(answer, 'предмет', 'предмета', 'предметов')}.` : `; ответ: ${number(answer, 'ru')}${cents ? ' ' + ruForm(answer, 'цент', 'цента', 'центов') : ' евро'}.`}`);
   return result(model, question, answer, hint, explanation);
 }
 
@@ -245,6 +247,57 @@ function capacityTask(tier, focus, n) {
     : task === 'servings' || task === 'containers' ? `${amounts[0]} ml ÷ ${portion} ml; ${task === 'servings' ? 'full cups' : 'bottles needed'}: ${answer}.` : task === 'litres' ? `${amounts[0]} ml = ${answer} l.` : `${answer} ml.`;
   return result(model, question, answer, hint, T(detail, detail.replace('full cups', 'pilnas krūzes').replace('bottles needed', 'vajadzīgās pudeles').replace(/(\d)\.(?=\d)/g, '$1,'), detail.replace('full cups', 'полные чашки').replace('bottles needed', 'нужно бутылок').replaceAll('ml', 'мл').replace(/(\d)\.(?=\d)/g, '$1,')));
 }
+function coordinateTask(slot) {
+  // A stationary translation leaves A visible for the first reading task.
+  const [x, y, a, b] = [
+    [1, 2, 0, 0], [0, 0, 1, 2], [4, 3, 0, 0], [2, 1, 1, 1],
+    [1, 1, 2, 3], [2, 1, 1, 2], [1, 3, 3, 1], [3, 2, 2, 1],
+    [2, 4, 4, 4], [2, 2, 1, 3],
+  ][slot];
+  const readPoint = slot === 0 || slot === 2;
+  const mode = slot === 8 ? 'distance' : slot === 1 ? 'plot' : 'translate';
+  const target = mode === 'translate' ? `(${x + a}, ${y + b})` : `(${a}, ${b})`;
+  const hint = T('Read across first, then up.', 'Vispirms nolasi x uz horizontālās ass, tad y uz vertikālās ass.', 'Сначала прочитай x по горизонтали, затем y по вертикали.');
+  let question, explanation;
+  if (readPoint || mode === 'plot') {
+    question = readPoint
+      ? T('What are the coordinates of point A?', 'Kādas ir punkta A koordinātas?', 'Какие координаты у точки A?')
+      : T(`Mark the point ${target}.`, `Atzīmē punktu ${target}.`, `Отметь точку ${target}.`);
+    const first = readPoint ? x : a, second = readPoint ? y : b;
+    explanation = T(`The point is on the vertical line x = ${first} and the horizontal line y = ${second}, so its coordinates are ${target}.`,
+      `Punkts atrodas uz vertikālās līnijas x = ${first} un horizontālās līnijas y = ${second}, tāpēc tā koordinātas ir ${target}.`,
+      `Точка лежит на вертикальной линии x = ${first} и горизонтальной линии y = ${second}, поэтому её координаты — ${target}.`);
+  } else if (mode === 'distance') {
+    question = T('How many units apart are A and B?', 'Cik vienību ir starp A un B?', 'Сколько единиц между A и B?');
+    explanation = T('The points are on the same row, so subtract their x-coordinates. 4 − 2 = 2.',
+      'Punkti ir vienā rindā, tāpēc atņem to x koordinātas. 4 − 2 = 2.',
+      'Точки на одной горизонтали, поэтому вычти их координаты x. 4 − 2 = 2.');
+  } else {
+    question = slot === 7
+      ? T('Minka hides a ball at (3, 2). Follow the arrows. Where does the ball roll?',
+          'Minka paslēpj bumbiņu punktā (3, 2). Seko bultiņām. Kur bumbiņa aizripo?',
+          'Минка прячет мячик в точке (3, 2). Проследи по стрелкам, куда он укатился.')
+      : T(`Start at A. Move ${a} right and ${b} up. Where do you land?`,
+          `Sāc punktā A. Ej ${a} ${a === 1 ? 'rūtiņu' : 'rūtiņas'} pa labi un ${b} uz augšu. Kur tu nonāc?`,
+          `Начни в точке A. Пройди ${a} ${a === 1 ? 'клетку' : 'клетки'} вправо и ${b} вверх. Где ты окажешься?`);
+    explanation = T(`Moving right adds ${a} to x. Moving up adds ${b} to y. From (${x}, ${y}) you reach ${target}.`,
+      `Ejot pa labi, x palielinās par ${a}. Ejot uz augšu, y palielinās par ${b}. No (${x}, ${y}) tu nonāc punktā ${target}.`,
+      `При движении вправо x увеличивается на ${a}, а при движении вверх y увеличивается на ${b}. Из (${x}, ${y}) ты попадаешь в ${target}.`);
+  }
+  // Keep the first plot, the story and the distance review on their native controls.
+  let response;
+  if ([2, 3, 6].includes(slot)) {
+    const correctIndex = slot % 3;
+    const options = [`(${x + a + 1}, ${y + b})`, `(${x + a}, ${y + b - 1})`];
+    options.splice(correctIndex, 0, target);
+    response = { kind: 'choose', options, correctIndex };
+  } else if (slot === 4 || slot === 9) {
+    response = { kind: 'judge', proposed: target, isCorrect: true };
+  }
+  return { ...(response && { response }), type: 'coordinate_map', helpTemplate: 'coordinate_map', question, hint, explanation,
+    payload: { mode, min: 0, max: 6, start: { x, y }, end: { x: a, y: b }, guided: slot < 3 } };
+}
+
 const factories = { time: timeTask, data: dataTask, spatial: spatialTask, money: moneyTask, capacity: capacityTask };
 const localize = (value, locale) => Array.isArray(value) ? value.map(v => localize(v, locale)) : value && typeof value === 'object' ? 'en' in value ? value[locale] : Object.fromEntries(Object.entries(value).map(([k, v]) => [k, localize(v, locale)])) : value;
 function choicesFor(spec, n, locale) {
@@ -271,35 +324,47 @@ export function appendEverydayTopics({ topics, lessons, puzzles, pathExtras }) {
     for (const [tier, difficulty] of tiers.entries()) for (let stage = 0; stage < 10; stage++) {
       const focus = Math.floor(stage / 2), baseTitle = titles[topicId][tier][focus];
       const id = `${difficulty}-${topicId}-lesson-${stage + 1}`, skillId = `${difficulty}.${topicId}.${stage + 1}`;
-      const lessonTitle = stage % 2 ? T(`${baseTitle.en}: put it to use`, `${baseTitle.lv}: pielieto`, `${baseTitle.ru}: применяй`) : baseTitle;
+      const coordinates = id === spatialCoordinates.id;
+      const lessonTitle = coordinates ? spatialCoordinates.title : stage % 2 ? T(`${baseTitle.en}: put it to use`, `${baseTitle.lv}: pielieto`, `${baseTitle.ru}: применяй`) : baseTitle;
       const prerequisites = stage ? [`${difficulty}.${topicId}.${stage}`] : [];
       const entry = { format: 'path', id, difficulty, topicId, title: lessonTitle, description, skillId, prerequisiteSkillIds: prerequisites, levels: [] };
       const generated = [];
       for (let slot = 0; slot < 10; slot++) {
         const n = stage * 17 + slot;
-        const seen = used.get(`${difficulty}/${topicId}`) ?? new Set();
-        let spec;
-        for (let variant = 0; variant < 5000; variant++) {
-          const candidate = factories[topicId](tier, focus, n + variant, stage % 2 === 1);
-          const key = taskFingerprint({ type: 'multiple_choice', question: candidate.question.en, everyday: { model: localize(candidate.model, 'en') } });
-          if (seen.has(key)) continue;
-          spec = candidate; seen.add(key); break;
-        }
-        assert.ok(spec, `${id}: author more distinct examples of this skill`);
-        used.set(`${difficulty}/${topicId}`, seen);
         const puzzleId = `v2-${id}-${slot + 1}`;
-        for (const locale of ['en', 'lv', 'ru']) {
-          const p = { id: puzzleId, difficulty, type: 'multiple_choice', topic: topicId, ageRange: tier === 0 ? [5, 7] : tier === 1 ? [7, 10] : [10, 12],
-            question: spec.question[locale], hint: spec.hint[locale], explanation: spec.explanation[locale], ...choicesFor(spec, n, locale),
-            everyday: { model: localize(spec.model, locale) },
-            learning: { skillId, prerequisiteSkillIds: prerequisites, role: slot >= 8 ? 'review' : slot >= 4 ? 'application' : 'practice', representation: spec.model.kind, reasoningSteps: tier === 2 ? 2 : 1 } };
-          puzzles[locale][difficulty].push(p);
+        if (coordinates) {
+          const spec = coordinateTask(slot);
+          for (const locale of ['en', 'lv', 'ru']) {
+            puzzles[locale][difficulty].push({ id: puzzleId, difficulty, topic: topicId, ageRange: [7, 10],
+              ...localize(spec, locale), learning: { skillId, prerequisiteSkillIds: prerequisites,
+                role: slot >= 8 ? 'review' : slot >= 4 ? 'application' : 'practice', representation: 'objects',
+                reasoningSteps: spec.payload.mode === 'translate' && slot > 0 ? 2 : 1 } });
+          }
+        } else {
+          const seen = used.get(`${difficulty}/${topicId}`) ?? new Set();
+          let spec;
+          for (let variant = 0; variant < 5000; variant++) {
+            const candidate = factories[topicId](tier, focus, n + variant, stage % 2 === 1);
+            const key = taskFingerprint({ type: 'multiple_choice', question: candidate.question.en, everyday: { model: localize(candidate.model, 'en') } });
+            if (seen.has(key)) continue;
+            spec = candidate; seen.add(key); break;
+          }
+          assert.ok(spec, `${id}: author more distinct examples of this skill`);
+          used.set(`${difficulty}/${topicId}`, seen);
+          for (const locale of ['en', 'lv', 'ru']) {
+            const p = { id: puzzleId, difficulty, type: 'multiple_choice', topic: topicId, ageRange: tier === 0 ? [5, 7] : tier === 1 ? [7, 10] : [10, 12],
+              question: spec.question[locale], hint: spec.hint[locale], explanation: spec.explanation[locale], ...choicesFor(spec, n, locale),
+              everyday: { model: localize(spec.model, locale) },
+              learning: { skillId, prerequisiteSkillIds: prerequisites, role: slot >= 8 ? 'review' : slot >= 4 ? 'application' : 'practice', representation: spec.model.kind, reasoningSteps: tier === 2 ? 2 : 1 } };
+            puzzles[locale][difficulty].push(p);
+          }
         }
         generated.push(puzzleId);
         if (slot < 8) entry.levels.push({ id: `${id}-step-${slot + 1}`, kind: slot === 7 ? 'challenge' : 'practice', title: lessonTitle, description, puzzleIds: [puzzleId], ...(slot === 7 ? { timeLimitSeconds: [180, 240, 300][tier] } : {}) });
       }
       pathExtras[id] = generated.slice(8);
       lessons.push(entry);
+      if (coordinates) continue; // This lesson uses the coordinate bridge daily review.
       daily[id] = Array.from({ length: 12 }, (_, i) => {
         const spec = factories[topicId](tier, focus, 301 + stage * 12 + i);
         const versions = Object.fromEntries(['en', 'lv', 'ru'].map(locale => [locale, choicesFor(spec, i, locale)]));

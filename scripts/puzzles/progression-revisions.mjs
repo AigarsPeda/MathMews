@@ -1,3 +1,4 @@
+import { lvCount } from './count-forms.mjs';
 /** Revise authored tasks in place. IDs, skill IDs, path order and reward kinds stay stable. */
 import { arithmetic } from './research-revisions.mjs';
 
@@ -81,12 +82,12 @@ function subtraction(stage, slot, locale, key) {
     payload: { wrongWork: [`${a} − ${b} = ${result + (slot % 2 ? 1 : -1)}`],
       choices: numberChoices(result, key).map(n => `${a} − ${b} = ${n}`) } };
   if (stage === 1 || [2, 3, 9].includes(stage) && slot % 2 === 1) return { ...base, type: 'number_line',
-    question: lv ? `Sāc pie ${a} un pārvietojies ${b} soļus atpakaļ.` : `Start at ${a} and move back ${b}.`,
+    question: lv ? `Sāc no ${a} un pārvietojies ${b} ${lvCount(b, 'soli', 'soļus')} atpakaļ.` : `Start at ${a} and move back ${b}.`,
     payload: { start: a, jump: -b, min: 0, max: stage === 1 ? 10 : Math.max(20, a + 1), correctValue: result } };
   return { ...base, type: 'multiple_choice', correctIndex: 0, choices: numberChoices(result, key),
     question: stage === 5
-      ? (lv ? `Vienā kastē ir ${a} zvaigznes, otrā ${b}. Par cik zvaigznēm pirmajā kastē ir vairāk?` : `One box has ${a} stars and another has ${b}. How many more are in the first box?`)
-      : (lv ? `Ir ${a} papīra zvaigznes. ${b} pielīmē kartītei. Cik paliek?` : `There are ${a} paper stars. Use ${b} on a card. How many remain?`),
+      ? (lv ? `Vienā kastē ir ${a} ${lvCount(a, 'zvaigzne', 'zvaigznes')}, otrā ${b}. Par cik zvaigznēm pirmajā kastē ir vairāk?` : `One box has ${a} stars and another has ${b}. How many more are in the first box?`)
+      : (lv ? `Ir ${a} ${lvCount(a, 'papīra zvaigzne', 'papīra zvaigznes')}. ${b} pielīmē kartītei. Cik paliek?` : `There are ${a} paper stars. Use ${b} on a card. How many remain?`),
     ...(stage === 5 ? { hint: lv ? `Atņem mazāko daudzumu ${b} no lielākā ${a}.` : `Subtract the smaller amount ${b} from the larger amount ${a}.` }
       : a <= 20 ? { taskVisual: { kind: 'take_away', left: a, right: b, object: 'star' } } : {}) };
 }

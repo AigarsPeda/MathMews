@@ -54,7 +54,7 @@ export function CompareTrays({counts, object, selected, onSelect, beats, worked 
       </Group>;
     })}
   </Canvas>;
-  const label = (n: number) => `${n} ${t('taskObjects.' + object)}`;
+  const label = (n: number) => t('taskObjectCount.' + object, { count: n });
   return <View onLayout={e => setWidth(e.nativeEvent.layout.width)}>
     <QuantityStage model="compare" locked={!onSelect}><View nativeID={beats ? 'play-proof-model' : undefined} testID={beats ? 'play-proof-model' : 'play-entry-model'} accessible={!!beats} accessibilityRole={beats ? 'image' : undefined}
       accessibilityLabel={beats ? counts.map(label).join(', ') : undefined} style={{width: trayWidth, height, alignSelf: 'center'}}>

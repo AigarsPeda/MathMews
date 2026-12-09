@@ -8,6 +8,8 @@ function counter(id: number, x: number, y: number, primary = false): PracticeTok
 export function getQuantityTaskHeight(model: QuantityTaskModel): number {
   if (model.kind === "array") return arrayLayout(model.rows, model.columns).height;
   if (model.kind === "share") return 140;
+  if (model.kind === 'make_up') return makeUpLayout(model).height;
+  if (model.kind === 'compare') return comparisonLayout(model).height;
   return countingLayout(model).height;
 }
 
@@ -19,11 +21,11 @@ export function getQuantityTaskTokens(model: QuantityTaskModel, step: number, de
     }));
   }
   if (model.kind !== 'share') {
-    return countingLayout(model).pieces.map((item, i) => {
+    return quantityLayout(model, width).pieces.map((item, i) => {
       const p = step > 0 ? item.to : item.from;
       const token = counter(i, p.x, p.y, model.kind === 'join' ? !item.secondary : item.remove);
       return { ...token, object: model.object, width: item.size, height: item.size,
-        visible: !(step > 0 && item.remove) };
+        visible: model.kind === 'make_up' ? i < model.have + step : !(step > 0 && item.remove) };
     });
   }
   const tokens = sharingTokens(model, step, dealtCount);
@@ -127,9 +129,41 @@ export function sharingLayout(items: number, groups: number, stageWidth: number,
   return { height: poolHeight + 14 + Math.ceil(groups / across) * rowPitch + summaryHeight, beats: each, trays, pieces, across };
 }
 
-export type CountingTask = Extract<QuantityTaskModel, { left: number }>;
+export type MakeUpTask = Extract<QuantityTaskModel, {kind: 'make_up'}>;
+
+/** Each place stays on its shelf as one missing object arrives per beat. */
+export function makeUpLayout(model: MakeUpTask, available = width) {
+  const columns = Math.min(5, model.target);
+  const pitch = Math.min(52, available / columns);
+  const rows = Math.ceil(model.target / columns);
+  const size = pitch - 6;
+  const pieces = Array.from({length: model.target}, (_, i) =>
+    piece(point((i % columns + .5) * pitch, (Math.floor(i / columns) + .5) * pitch), size));
+  const trays = Array.from({length: rows}, (_, row) => ({
+    row, x: 0, y: (row + 1) * pitch - 4, width: Math.min(columns, model.target - row * columns) * pitch, height: 4,
+  }));
+  return {pieces, trays, width: columns * pitch, height: rows * pitch, beats: model.target - model.have};
+}
+
+export type CountingTask = Extract<QuantityTaskModel, { kind: 'join' | 'take_away' }>;
+
+export type ComparisonTask = Extract<QuantityTaskModel, {kind: 'compare'}>;
+
+export function comparisonLayout(model: ComparisonTask, available = width, labelHeight = 28) {
+  const counts = [Math.max(model.left, model.right), Math.min(model.left, model.right)];
+  const pitch = Math.min(56, available / Math.max(1, counts[0]));
+  const label = model.owners ? labelHeight : 0;
+  const rowHeight = label + pitch + 4;
+  const pieces = counts.flatMap((count, row) => Array.from({length: count}, (_, column) => ({
+    ...piece(point((column + .5) * pitch, row * rowHeight + label + pitch / 2), pitch - 4),
+    secondary: row === 0 && column >= counts[1],
+  })));
+  return {pieces, counts, pitch, label, rowHeight, width: counts[0] * pitch, height: 2 * rowHeight - 4, beats: 1, trays: []};
+}
 
 export function quantityLayout(model: QuantityTaskModel, available = 284): QuantityLayout {
+  if (model.kind === 'make_up') return makeUpLayout(model, available);
+  if (model.kind === 'compare') return comparisonLayout(model, available);
   if ('left' in model) return countingLayout(model);
   return model.kind === 'share' ? sharingLayout(model.items, model.groups, width, 32, 4)
     : arrayLayout(model.rows, model.columns, available);
@@ -270,7 +304,9 @@ export function quantityEquation(model: QuantityTaskModel, landed: number, selec
       `${model.items} ÷ ${model.groups} = ${divided ? each : '?'}`;
     return selectedGroups && divided ? `${division}\n${selectedGroups} × ${each} = ${settled ? selectedGroups * each : '?'}` : division;
   }
+  if (model.kind === 'make_up') return `${model.have} + ${settled ? model.target - model.have : '?'} = ${model.target}`;
   if (model.kind === 'array') return `${landed || model.rows} × ${model.columns} = ${landed ? landed * model.columns : '?'}`;
+  if (model.kind === 'compare') return `${Math.max(model.left, model.right)} − ${Math.min(model.left, model.right)} = ${settled ? Math.abs(model.left - model.right) : '?'}`;
   const shown = !settled && landed === model.right ? Math.max(0, landed - 1) : landed;
   const join = model.kind === 'join';
   return `${model.left} ${join ? '+' : '−'} ${shown || model.right} = ${shown ? model.left + (join ? shown : -shown) : '?'}`;

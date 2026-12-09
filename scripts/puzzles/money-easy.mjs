@@ -1,0 +1,278 @@
+import { W, coins, total, change, afford, words, eur, pile, tag } from './money-makers.mjs';
+
+/** Easy money: the coins, counting them, one euro, price tags, buying and change. Questions stay within 12 words. */
+const id = n => `easy-money-lesson-${n}`;
+const TWO = { steps: 2 };
+const EUROS = { unit: 'euros' };
+
+const HINT = {
+  meet: W('Every coin shows its value. Start with the bigger coin, then count on the smaller one.',
+    'Katra monēta rāda savu vērtību. Sāc ar lielāko monētu un tad pieskaiti mazāko.',
+    'На каждой монете написано, сколько она стоит. Начни с большей и прибавь меньшую.'),
+  same: W('When all coins are the same, count in jumps of that coin. Make one jump for each coin.',
+    'Ja visas monētas ir vienādas, skaiti lēcienos pa vienas monētas vērtību. Katrai monētai viens lēciens.',
+    'Если все монеты одинаковые, считай прыжками по их стоимости. На каждую монету один прыжок.'),
+  mixed: W('Start with the coin worth the most. Add the next one, and the coins worth least last.',
+    'Vispirms atrodi vērtīgāko monētu. Pieskaiti nākamo, bet vismazāk vērtās beigās.',
+    'Сначала найди самую крупную монету. Прибавь следующую, а мелкие оставь на конец.'),
+  ways: W('Different coins can make the same money. Add up each group and see which one matches.',
+    'Dažādas monētas var kopā dot vienādu naudu. Saskaiti katru kaudzīti un atrodi īsto.',
+    'Разные монеты могут давать одну и ту же сумму. Сложи каждую кучку и найди подходящую.'),
+  euro: W('A euro is the same money as many small cents. Count the cents in tens to fill it.',
+    'Viens eiro ir tikpat daudz naudas kā daudz mazu centu. Skaiti centus pa desmitiem.',
+    'Один евро — это столько же денег, сколько много маленьких центов. Считай центы десятками.'),
+  euroWord: W('Cent sounds like the start of century. A euro splits into that many cents.',
+    'Cents izklausās kā vārds centimetrs. Eiro dalās tikpat daļās, cik metrā centimetru.',
+    'Цент звучит как сантиметр. В евро столько центов, сколько сантиметров в метре.'),
+  notes: W('The small euro amounts are metal coins, bigger ones are paper notes. Add the biggest money first.',
+    'Mazākās eiro summas ir monētas, lielākās ir banknotes. Skaitot sāc ar lielāko naudu.',
+    'Маленькие суммы евро — это монеты, а большие — это бумажные банкноты. Складывай с самой большой.'),
+  tags: W('Read both price tags. Start with the bigger price and count on with the smaller one.',
+    'Izlasi abas cenu zīmes. Sāc ar lielāko cenu un pieskaiti mazāko.',
+    'Прочитай оба ценника. Начни с большей цены и прибавь меньшую.'),
+  afford: W('Count in jumps of the price. Stop before a jump would pass the money you have.',
+    'Skaiti lēcienos pa cenu. Apstājies, pirms lēciens pārsniedz tavu naudu.',
+    'Считай прыжками по цене. Остановись перед прыжком, после которого денег не хватит.'),
+  change: W('Start at the price and count up to the money paid. The steps you count are the change.',
+    'Sāc no cenas un skaiti uz augšu līdz samaksātajai naudai. Noskaitītie soļi ir atlikums.',
+    'Начни с цены и досчитай до отданных денег. Сколько шагов насчитал, столько и сдачи.'),
+  shop: W('Read what the story asks. For a total, put prices together. For change, count up.',
+    'Izlasi, ko jautā. Kopsummai saskaiti cenas. Atlikumam skaiti uz augšu no cenas.',
+    'Прочитай, что спрашивают. Для суммы сложи цены. Для сдачи досчитай от цены.'),
+};
+
+const REAL = W('Euro cent coins are 1c, 2c, 5c, 10c, 20c and 50c.', 'Eiro centu monētas ir 1 c, 2 c, 5 c, 10 c, 20 c un 50 c.', 'Монеты евроцентов бывают 1 c, 2 c, 5 c, 10 c, 20 c и 50 c.');
+const HOW = W('How much money is this?', 'Cik naudas te ir?', 'Сколько здесь денег?');
+const EUROS_HOW = W('How many euros are these coins?', 'Cik eiro ir šajās monētās?', 'Сколько евро в этих монетах?');
+const BOTH = W('How much do both things cost?', 'Cik maksā abas lietas kopā?', 'Сколько стоят обе вещи вместе?');
+const choose = (a, b, c) => [a, b, c];
+const NO = W('No', 'Nē', 'Нет'), YES = W('Yes', 'Jā', 'Да');
+const yesLeft = n => W(`Yes, with ${eur(n).en} left`, `Jā, un paliek ${eur(n).lv}`, `Да, и останется ${eur(n).ru}`);
+
+const q = (en, lv, ru) => W(en, lv, ru);
+const meet = (list, text, o) => coins(list, text, undefined, o);
+
+const ITEM_PAIRS = [['balloon', 'cookie'], ['cupcake', 'apple'], ['book', 'balloon'], ['plant', 'cupcake'], ['book', 'plant']];
+const PRICE = { apple: 100, cookie: 100, balloon: 200, cupcake: 300, plant: 400, book: 600 };
+const pairLines = i => ITEM_PAIRS[i % ITEM_PAIRS.length].map((item, k) => [item, Math.max(100, PRICE[item] + 100 * ((i + k) % 3))]);
+const COIN_SETS = i => [[2, 1], [5, 2], [5, 1], [10, 2], [10, 5], [20, 5], [20, 2], [50, 5], [50, 10], [10, 1], [5, 5], [2, 2]][i % 12];
+const dailySame = i => { const coin = [2, 5, 10, 20][i % 4], n = 3 + Math.floor(i / 4); return meet(Array(n).fill(coin), HOW); };
+const dailyMixed = i => meet([[5, 2, 2], [10, 5, 1], [10, 10, 2], [20, 5, 1], [20, 10, 5], [10, 5, 5], [20, 20, 2], [50, 2, 1], [50, 5, 5], [20, 10, 1], [50, 20, 5], [5, 5, 2]][i % 12], HOW);
+const dailyTags = i => total(pairLines(i), BOTH);
+const dailyBuy = i => { const cost = [100, 200, 300][i % 3], n = 2 + Math.floor(i / 3) % 3; return afford(['apple', 'balloon', 'cupcake'][i % 3], cost, cost * n + (i % 2) * (cost - 100), q('How many can you buy?', 'Cik gabalus vari nopirkt?', 'Сколько штук можно купить?')); };
+const dailyChange = i => { const paid = i < 6 ? 500 : 1000, cost = 100 * (1 + i % (paid / 100 - 1));
+  return change([[['cupcake', 'book', 'plant'][i % 3], cost]], paid, q('You pay. How much change comes back?', 'Tu samaksā. Cik atlikuma saņem?', 'Ты платишь. Сколько сдачи вернут?')); };
+
+export const EASY_MONEY = {
+  [id(1)]: {
+    title: W('Meet the coins', 'Iepazīsti monētas', 'Знакомство с монетами'),
+    description: W('Learn the euro cent coins and add two of them.', 'Iepazīsti centu monētas un saskaiti divas.', 'Познакомься с монетами и сложи две.'),
+    challenge: { title: W('Five little cents', 'Pieci mazi centi', 'Пять маленьких центов'), description: W('Find one coin worth the same as many small ones.', 'Atrodi vienu monētu, kas vērta tik, cik daudzas sīkas.', 'Найди одну монету вместо нескольких мелких.') },
+    hint: HINT.meet,
+    puzzles: [
+      meet([1, 1], q('The cat finds two coins under the sofa. How much is that?', 'Kaķis atrod zem dīvāna divas monētas. Cik tas ir kopā?', 'Кот нашёл под диваном две монеты. Сколько это вместе?')),
+      words(q('Which of these is a real coin?', 'Kura no šīm ir īsta monēta?', 'Какая из этих монет настоящая?'), choose(tag(5), tag(3), tag(4)), REAL),
+      meet([2, 1], q('Anna has two coins. How much money does she have?', 'Annai ir divas monētas. Cik naudas viņai ir?', 'У Анны две монеты. Сколько у неё денег?')),
+      words(q('Max has 5c, 20c and 2c. Which coin is worth most?', 'Maksam ir 5 c, 20 c un 2 c. Kura ir vērtīgākā?', 'У Макса 5 c, 20 c и 2 c. Какая самая дорогая?'),
+        choose(tag(20), tag(5), tag(2)), W('20c is more than 5c and 2c.', '20 c ir vairāk nekā 5 c un 2 c.', '20 c больше, чем 5 c и 2 c.')),
+      meet([5, 1], q('Max finds two coins in the grass. How much is that?', 'Makss atrod zālē divas monētas. Cik tas ir kopā?', 'Макс нашёл в траве две монеты. Сколько это вместе?')),
+      meet([5, 2], q('The cat knocks over a coin jar. How much money is there?', 'Kaķis apgāž monētu burku. Cik tur naudas?', 'Кот опрокинул банку с монетами. Сколько там денег?')),
+      meet([10, 1], q('The cat pushes some coins to you. How many cents is that?', 'Kaķis pastumj tev dažas monētas. Cik tas ir centos?', 'Кот подвинул тебе несколько монет. Сколько это центов?')),
+      words(q('Which coin is worth five 1c coins?', 'Kura monēta ir vērta tik, cik piecas 1 c monētas?', 'Какая монета стоит как пять монет по 1 c?'),
+        choose(tag(5), tag(2), tag(10)), W('1 + 1 + 1 + 1 + 1 = 5, so a 5c coin is worth the same.', '1 + 1 + 1 + 1 + 1 = 5, tātad der 5 c monēta.', '1 + 1 + 1 + 1 + 1 = 5, значит, подходит монета 5 c.'), TWO),
+      meet([10, 5], q('Anna counts two coins from her piggy bank. How much is that?', 'Anna saskaita divas monētas no krājkases. Cik tas ir kopā?', 'Анна считает две монеты из копилки. Сколько это вместе?')),
+      meet([50, 2], q('Max shows two coins to the cat. How much is that?', 'Makss rāda kaķim divas monētas. Cik tas ir kopā?', 'Макс показывает коту две монеты. Сколько это вместе?')),
+    ],
+    daily: i => meet(COIN_SETS(i), HOW),
+  },
+  [id(2)]: {
+    title: W('Count same coins', 'Skaiti vienādas monētas', 'Считай одинаковые монеты'),
+    description: W('Count a row of equal coins in jumps.', 'Skaiti vienādu monētu rindu pa lēcieniem.', 'Считай ряд одинаковых монет прыжками.'),
+    challenge: { title: W('Twenty cent jumps', 'Lēcieni pa divdesmit', 'Прыжки по двадцать'), description: W('Count a long row of big coins.', 'Saskaiti garu lielu monētu rindu.', 'Сосчитай длинный ряд крупных монет.') },
+    hint: HINT.same,
+    puzzles: [
+      meet([1, 1, 1], q('Max lines up three matching coins. How much is that?', 'Makss saliek rindā trīs vienādas monētas. Cik tas ir kopā?', 'Макс выложил в ряд три одинаковые монеты. Сколько это вместе?')),
+      meet([2, 2, 2], q('Anna shakes out three equal coins. How much is that?', 'Anna izber trīs vienādas monētas. Cik tas ir kopā?', 'Анна высыпала три одинаковые монеты. Сколько это вместе?')),
+      meet([5, 5, 5], q('Max counts his coins in fives. How much money does he have?', 'Makss skaita monētas pa pieci. Cik naudas viņam ir?', 'Макс считает монеты по пять. Сколько у него денег?')),
+      meet([10, 10, 10], q('The cat sits on three coins. How much are they worth?', 'Kaķis sēž uz trim monētām. Cik tās kopā ir vērtas?', 'Кот сидит на трёх монетах. Сколько они стоят вместе?')),
+      words(q('Anna sorts coins. Which coin is worth the least?', 'Anna kārto monētas. Kura ir vismazāk vērta?', 'Анна сортирует монеты. Какая монета самая дешёвая?'), choose(tag(2), tag(10), tag(50)),
+        W('2c is less than 10c and 50c.', '2 c ir mazāk nekā 10 c un 50 c.', '2 c меньше, чем 10 c и 50 c.'), { review: id(1) }),
+      meet([2, 2, 2, 2, 2], q('Max lines up coins on the rug. How much is that?', 'Makss saliek monētas rindā uz paklāja. Cik tas ir kopā?', 'Макс выложил монеты в ряд на ковре. Сколько это вместе?')),
+      meet([5, 5, 5, 5, 5], q('Anna keeps her coins in a tin. How much money is there?', 'Anna glabā monētas skārda kārbā. Cik naudas tur ir?', 'Анна хранит монеты в жестяной коробке. Сколько там денег?')),
+      meet([20, 20, 20, 20], q('Max opens a jar of coins. How much money is inside?', 'Makss atver monētu burciņu. Cik naudas tajā ir?', 'Макс открыл баночку с монетами. Сколько в ней денег?'), TWO),
+      meet([10, 10, 10, 10, 10], q('Anna and Max count a row of coins. How much money?', 'Anna un Makss skaita monētu rindu. Cik tur naudas?', 'Анна и Макс считают ряд монет. Сколько тут денег?')),
+      meet([20, 5], q('The cat hands you two coins. How much money?', 'Kaķis tev pasniedz divas monētas. Cik tas ir kopā?', 'Кот протягивает тебе две монеты. Сколько это вместе?'), { review: id(1) }),
+    ],
+    daily: dailySame,
+  },
+  [id(3)]: {
+    title: W('Count mixed coins', 'Skaiti dažādas monētas', 'Считай разные монеты'),
+    description: W('Start with the coin worth the most, then add the rest.', 'Sāc ar vērtīgāko monētu un pieskaiti pārējās.', 'Начни с самой крупной монеты и прибавь остальные.'),
+    challenge: { title: W('A jumbled purse', 'Sajauktais maciņš', 'Перепутанный кошелёк'), description: W('Sort a mixed pile by size and add it.', 'Sakārto jauktās monētas un saskaiti.', 'Разложи монеты по величине и сложи.') },
+    hint: HINT.mixed,
+    puzzles: [
+      meet([5, 2, 1], q('Start with the coin worth the most. How much money is there?', 'Sāc ar vērtīgāko monētu. Cik tur kopā naudas?', 'Начни с самой крупной монеты. Сколько всего денег?')),
+      meet([10, 5, 1], q('Anna empties her pocket on the table. How much money?', 'Anna izber kabatu uz galda. Cik tur naudas?', 'Анна высыпала карман на стол. Сколько там денег?')),
+      meet([10, 5, 2], q('Max saves coins for a sweet. How much does he have?', 'Makss krāj monētas našķim. Cik naudas viņam ir?', 'Макс копит монеты на сладость. Сколько у него денег?')),
+      meet([20, 10, 2], q('The cat finds a purse. How much is in it?', 'Kaķis atrod maciņu. Cik naudas tajā ir?', 'Кот нашёл кошелёк. Сколько в нём денег?')),
+      meet([5, 5, 5, 5], q('Max counts four matching coins. How much is that?', 'Makss skaita četras vienādas monētas. Cik tas ir kopā?', 'Макс считает четыре одинаковые монеты. Сколько это вместе?'), { review: id(2) }),
+      meet([20, 10, 5, 1], q('Anna counts her savings. How much is that?', 'Anna skaita savu krājumu. Cik tas ir kopā?', 'Анна считает свои сбережения. Сколько это вместе?')),
+      meet([50, 10, 5, 2], q('The cat guards its coin pile. How much money is there?', 'Kaķis sargā savu monētu kaudzi. Cik tur naudas?', 'Кот сторожит свою кучу монет. Сколько там денег?')),
+      meet([5, 50, 2, 20, 10], q('Minka mixed up the coins. How much altogether?', 'Minka sajauca monētas. Cik tas ir kopā?', 'Минка перемешала монеты. Сколько всего?'), TWO),
+      meet([20, 20, 5, 2], q('Max pours out his coins. How much is that?', 'Makss izber savas monētas. Cik tas ir kopā?', 'Макс высыпал свои монеты. Сколько это вместе?')),
+      meet([20, 20, 20], q('How much are these three coins?', 'Cik naudas ir šajās trīs monētās?', 'Сколько денег в трёх монетах?'), { review: id(2) }),
+    ],
+    daily: dailyMixed,
+  },
+  [id(4)]: {
+    title: W('Make it two ways', 'Divi veidi, viena summa', 'Одна сумма, два способа'),
+    description: W('Find different coins that make the same money.', 'Atrodi dažādas monētas ar vienādu vērtību.', 'Найди разные монеты на одну сумму.'),
+    challenge: { title: W('Fifty with three', 'Piecdesmit ar trim', 'Пятьдесят из трёх'), description: W('Make fifty cents with exactly three coins.', 'Saliec piecdesmit centus tieši no trim monētām.', 'Собери пятьдесят центов из трёх монет.') },
+    hint: HINT.ways,
+    puzzles: [
+      meet([5, 2, 2, 1], q('Anna saves her small coins. How much do they make?', 'Anna krāj savas sīkās monētas. Cik tās kopā ir?', 'Анна копит мелкие монеты. Сколько они дают вместе?')),
+      words(q('Max needs 10c. Which two coins make it?', 'Maksam vajag 10 c. Kuras divas monētas to dod?', 'Максу нужно 10 c. Какие две монеты это дают?'), choose(pile(5, 5), pile(5, 2), pile(2, 2)),
+        W('5 + 5 = 10. The other pairs are smaller.', '5 + 5 = 10. Pārējie pāri ir mazāki.', '5 + 5 = 10. Другие пары меньше.')),
+      meet([2, 2, 1], q('The cat drops three small coins. How much is that?', 'Kaķis nomet trīs sīkas monētas. Cik tas ir kopā?', 'Кот уронил три мелкие монеты. Сколько это вместе?')),
+      words(q('Anna wants 20c. Which coins make it?', 'Annai vajag 20 c. Kuras monētas to dod?', 'Анне нужно 20 c. Какие монеты это дают?'), choose(pile(10, 10), pile(10, 5), pile(5, 5)),
+        W('10 + 10 = 20. The other pairs are smaller.', '10 + 10 = 20. Pārējie pāri ir mazāki.', '10 + 10 = 20. Другие пары меньше.')),
+      meet([20, 5, 5, 1], q('Max starts with the coin worth the most. How much money?', 'Makss sāk ar vērtīgāko monētu. Cik naudas?', 'Макс начинает с самой крупной монеты. Сколько денег?'), { review: id(3) }),
+      meet([10, 5, 5], q('Max swaps coins with Anna. How much does he get?', 'Makss mainās monētām ar Annu. Cik viņš dabū?', 'Макс меняется монетами с Анной. Сколько он получает?')),
+      meet([10, 5, 2, 2, 1], q('Anna pays with small coins. How much is that?', 'Anna maksā ar sīknaudu. Cik tas ir kopā?', 'Анна платит мелочью. Сколько это вместе?')),
+      words(q('The shop wants 50c. Which three coins make it?', 'Veikalam vajag 50 c. Kuras trīs monētas to dod?', 'Магазину нужно 50 c. Какие три монеты это дают?'), choose(pile(20, 20, 10), pile(20, 20, 5), pile(20, 10, 10)),
+        W('Add the coins: 20 + 20 + 10 = 50.', 'Saskaiti monētas: 20 + 20 + 10 = 50.', 'Сложи монеты: 20 + 20 + 10 = 50.'), TWO),
+      meet([20, 20, 10], q('Max holds three coins. How much do they make?', 'Maksam rokā ir trīs monētas. Cik tās kopā ir?', 'У Макса в руке три монеты. Сколько они дают вместе?')),
+      meet([50, 5, 2], q('The cat starts with the coin worth the most. How much?', 'Kaķis sāk ar vērtīgāko monētu. Cik tas ir kopā?', 'Кот начинает с самой крупной монеты. Сколько это вместе?'), { review: id(3) }),
+    ],
+    daily: i => meet([[5, 5], [2, 2, 2, 2, 2], [10, 5, 5], [10, 10], [5, 5, 5, 5], [20, 20, 10], [10, 10, 10, 10, 10], [5, 2, 2, 1], [20, 5, 5, 10, 10], [10, 5, 2, 2, 1], [2, 2, 1], [20, 10, 10, 10]][i], HOW),
+  },
+  [id(5)]: {
+    title: W('One euro, many cents', 'Eiro un centi', 'Евро и центы'),
+    description: W('Learn how cents add up to one euro.', 'Uzzini, kā centi sakrājas līdz eiro.', 'Узнай, как из центов получается евро.'),
+    challenge: { title: W('Fill the euro', 'Līdz vienam eiro', 'Добери до евро'), description: W('Find how many cents are still missing.', 'Atrodi, cik centu vēl trūkst.', 'Найди, скольких центов не хватает.') },
+    hint: HINT.euro,
+    puzzles: [
+      meet([50, 50], q('The cat has two coins. How many cents is that?', 'Kaķim ir divas monētas. Cik centu tas ir?', 'У кота две монеты. Сколько это центов?')),
+      words(q('How many cents make one euro?', 'Cik centu ir vienā eiro?', 'Сколько центов в одном евро?'), choose(tag(100), tag(10), tag(1000)),
+        W('One euro is 100 cents: €1 = 100c.', 'Vienā eiro ir 100 centi: 1 € = 100 c.', 'В одном евро 100 центов: 1 € = 100 c.'), { hint: HINT.euroWord }),
+      coins([100, 20], q('Max has a euro coin and one more. How many cents?', 'Maksam ir eiro monēta un vēl viena. Cik tas ir centos?', 'У Макса монета в один евро и ещё одна. Сколько это центов?'), undefined,
+        { exp: W('The €1 coin is 100c. 100 + 20 = 120.', '1 € monēta ir 100 c. 100 + 20 = 120.', 'Монета 1 € — это 100 c. 100 + 20 = 120.') }),
+      words(q('Anna saves for a euro. Which coins make one euro?', 'Anna krāj eiro. Kuras monētas kopā ir viens eiro?', 'Анна копит на евро. Какие монеты дают один евро?'), choose(pile(50, 50), pile(50, 20), pile(20, 20)),
+        W('50 + 50 = 100, and 100c is one euro.', '50 + 50 = 100, un 100 c ir viens eiro.', '50 + 50 = 100, а 100 c — это один евро.')),
+      words(q('Max wants 40c for a bun. Which coins make it?', 'Maksam vajag 40 c maizītei. Kuras monētas to dod?', 'Максу нужно 40 c на булочку. Какие монеты это дают?'), choose(pile(20, 20), pile(20, 10), pile(10, 10)),
+        W('Add the coins: 20 + 20 = 40.', 'Saskaiti monētas: 20 + 20 = 40.', 'Сложи монеты: 20 + 20 = 40.'), { review: id(4) }),
+      coins([100, 50], q('Anna counts her coins. How many cents is it?', 'Anna skaita savas monētas. Cik tas ir centos?', 'Анна считает свои монеты. Сколько это центов?'), undefined,
+        { exp: W('The €1 coin is 100c. 100 + 50 = 150.', '1 € monēta ir 100 c. 100 + 50 = 150.', 'Монета 1 € — это 100 c. 100 + 50 = 150.') }),
+      meet([50, 20, 20, 10], q('Max counts the coins from his jar. How many cents?', 'Makss skaita monētas no savas burkas. Cik tas ir centos?', 'Макс считает монеты из своей банки. Сколько это центов?')),
+      words(q('Max has 70c. How many more cents make €1?', 'Maksam ir 70 c. Cik vēl trūkst līdz 1 €?', 'У Макса 70 c. Сколько не хватает до 1 €?'), choose(tag(30), tag(20), tag(40)),
+        W('€1 is 100c. 70 + 30 = 100.', '1 € ir 100 c. 70 + 30 = 100.', '1 € — это 100 c. 70 + 30 = 100.'), TWO),
+      meet([20, 20, 20, 20, 20], q('The cat stacks coins. How many cents?', 'Kaķis krauj monētas. Cik tas ir centos?', 'Кот сложил монеты. Сколько это центов?')),
+      meet([10, 10, 5], q('Anna counts a few coins. How much do they make?', 'Anna skaita dažas monētas. Cik tās kopā ir?', 'Анна считает несколько монет. Сколько они дают вместе?'), { review: id(4) }),
+    ],
+    daily: i => meet([[50, 50], [100, 10], [100, 5], [50, 20, 20, 10], [100, 50], [20, 20, 20, 20, 20], [100, 20, 20], [50, 50, 10], [100, 2], [100, 50, 10], [50, 20, 10, 10], [100, 100]][i], q('How many cents is this money?', 'Cik centu ir šajā naudā?', 'Сколько центов в этих деньгах?')),
+  },
+  [id(6)]: {
+    title: W('Euro coins and notes', 'Eiro monētas un banknotes', 'Монеты и банкноты евро'),
+    description: W('Tell coins from notes and count whole euros.', 'Atšķir monētas no banknotēm un skaiti eiro.', 'Отличай монеты от банкнот и считай евро.'),
+    challenge: { title: W('A note and a coin', 'Banknote un monēta', 'Банкнота и монета'), description: W('Add paper money and a coin.', 'Saskaiti banknoti un monētu.', 'Сложи банкноту и монету.') },
+    hint: HINT.notes,
+    puzzles: [
+      coins([100, 100], q('Anna empties her piggy bank. How many euros are there?', 'Anna iztukšo krājkasīti. Cik eiro tur ir?', 'Анна открыла копилку. Сколько там евро?'), undefined, EUROS),
+      words(q('Which one is a paper note?', 'Kura no šīm ir banknote?', 'Что из этого бумажная банкнота?'), choose(eur(500), eur(100), eur(200)),
+        W('€1 and €2 are coins. €5 is a paper note.', '1 € un 2 € ir monētas. 5 € ir banknote.', '1 € и 2 € — это монеты. 5 € — это банкнота.'), { moneyPicture: { kind: 'choices' } }),
+      coins([200, 100], q('Max counts these coins. How many euros are there?', 'Makss skaita šīs monētas. Cik tur eiro?', 'Макс считает эти монеты. Сколько тут евро?'), undefined, EUROS),
+      words(q('The cat sees three notes. Which is worth the most?', 'Kaķis ierauga trīs banknotes. Kura ir vērtīgākā?', 'Кот увидел три банкноты. Какая самая крупная?'), choose(eur(2000), eur(500), eur(1000)),
+        W('€20 is more than €10 and €5.', '20 € ir vairāk nekā 10 € un 5 €.', '20 € больше, чем 10 € и 5 €.'), { moneyPicture: { kind: 'choices' } }),
+      words(q('Anna holds one €2 coin. How many cents is it?', 'Annai rokā ir viena 2 € monēta. Cik centu tā ir?', 'У Анны в руке монета 2 €. Сколько это центов?'), choose(tag(200), tag(20), tag(100)),
+        W('€1 is 100c, so €2 is 200c.', '1 € ir 100 c, tātad 2 € ir 200 c.', '1 € — это 100 c, значит, 2 € — это 200 c.'), { review: id(5) }),
+      coins([200, 200], q('Anna finds two coins in her pocket. How many euros?', 'Anna kabatā atrod divas monētas. Cik tas ir eiro?', 'Анна нашла в кармане две монеты. Сколько это евро?'), undefined, EUROS),
+      coins([200, 200, 100], q('Max shows the cat his euro coins. How many euros?', 'Makss rāda kaķim savas eiro monētas. Cik eiro tas ir?', 'Макс показывает коту свои монеты в евро. Сколько это евро?'), undefined, EUROS),
+      words(q('Anna has a €5 note and a €2 coin. How much money?', 'Annai ir 5 € banknote un 2 € monēta. Cik kopā?', 'У Анны банкнота 5 € и монета 2 €. Сколько это вместе?'), choose(eur(700), eur(600), eur(1000)),
+        W('Add the prices: €5 + €2 = €7.', 'Saskaiti cenas: 5 € + 2 € = 7 €.', 'Сложи цены: 5 € + 2 € = 7 €.'), { ...TWO, moneyPicture: { kind: 'given', cents: [500, 200] } }),
+      coins([200, 200, 200, 100], q('How many euros are in the jar?', 'Cik eiro ir burciņā?', 'Сколько евро в баночке?'), undefined, EUROS),
+      meet([100, 20, 20], q('Max has these coins. How many cents is that?', 'Maksam ir šīs monētas. Cik tas ir centos?', 'У Макса вот эти монеты. Сколько это центов?'), { review: id(5) }),
+    ],
+    daily: i => coins([[100, 100], [200, 100], [200, 200], [100, 100, 100], [200, 200, 100], [200, 100, 100], [200, 200, 200], [100, 100, 100, 100], [200, 200, 100, 100], [200, 200, 200, 100], [200, 100, 100, 100], [200, 200, 200, 200]][i], EUROS_HOW, undefined, EUROS),
+  },
+  [id(7)]: {
+    title: W('Two price tags', 'Divas cenu zīmes', 'Два ценника'),
+    description: W('Add the prices of things in whole euros.', 'Saskaiti lietu cenas veselos eiro.', 'Складывай цены в целых евро.'),
+    challenge: { title: W('A full basket', 'Pilns grozs', 'Полная корзина'), description: W('Add three prices at once.', 'Saskaiti uzreiz trīs cenas.', 'Сложи сразу три цены.') },
+    hint: HINT.tags,
+    puzzles: [
+      total([['balloon', 100], ['cookie', 100]], q('Max sees a balloon and a cookie. How much do both cost?', 'Makss ierauga balonu un cepumu. Cik abi maksā kopā?', 'Макс увидел шарик и печенье. Сколько стоят оба вместе?')),
+      total([['cupcake', 200], ['apple', 100]], q('Anna takes a cupcake and an apple. How much will she pay?', 'Anna paņem kēksu un ābolu. Cik viņai būs jāmaksā?', 'Анна берёт кекс и яблоко. Сколько она заплатит?')),
+      total([['book', 500], ['balloon', 200]], q('The cat buys a book and a balloon. How much is that?', 'Kaķis pērk grāmatu un balonu. Cik tas maksā kopā?', 'Кот покупает книгу и шарик. Сколько это стоит вместе?')),
+      total([['plant', 400], ['cupcake', 300]], q('Max picks a plant and a cupcake. How much for both?', 'Makss izvēlas augu un kēksu. Cik par abiem jāmaksā?', 'Макс выбрал растение и кекс. Сколько за оба?')),
+      coins([200, 200, 200], EUROS_HOW, undefined, { ...EUROS, review: id(6) }),
+      total([['book', 600], ['plant', 300]], q('The cat’s shop sells a book and a plant. How much together?', 'Kaķa veikals pārdod grāmatu un augu. Cik tie maksā kopā?', 'В лавке кота продают книгу и растение. Сколько это вместе?')),
+      total([['book', 800], ['cupcake', 300]], q('Anna wants a book and a cupcake. How much money is that?', 'Annai vajag grāmatu un kēksu. Cik naudas tas maksā kopā?', 'Анне нужны книга и кекс. Сколько денег это стоит вместе?')),
+      total([['plant', 500], ['book', 700], ['balloon', 200]], q('Anna fills a basket. How much altogether?', 'Anna piepilda grozu. Cik tas maksā kopā?', 'Анна набрала корзину. Сколько всё стоит?'), undefined, TWO),
+      total([['plant', 600], ['cookie', 100]], q('The cat buys a plant and a cookie. How much is that?', 'Kaķis pērk augu un cepumu. Cik tas maksā kopā?', 'Кот покупает растение и печенье. Сколько это вместе?')),
+      coins([200, 200, 100, 100], q('How many euros does Max hold?', 'Cik eiro Makss tur rokā?', 'Сколько евро держит Макс?'), undefined, { ...EUROS, review: id(6) }),
+    ],
+    daily: dailyTags,
+  },
+  [id(8)]: {
+    title: W('Can I afford it?', 'Vai naudas pietiek?', 'Хватит ли денег?'),
+    description: W('Compare your money with prices before you buy.', 'Pirms pērc, salīdzini savu naudu ar cenu.', 'Перед покупкой сравни деньги с ценой.'),
+    challenge: { title: W('Balloon party', 'Balonu svētki', 'Праздник шариков'), description: W('Buy whole balloons and keep the rest.', 'Pērc veselus balonus un atlikumu paturi.', 'Купи целые шарики, остаток оставь.') },
+    hint: HINT.afford,
+    puzzles: [
+      afford('balloon', 200, 400, q('Anna is at the balloon stall. How many balloons can she buy?', 'Anna ir pie balonu letiņa. Cik balonu viņa var nopirkt?', 'Анна у лотка с шариками. Сколько шариков она может купить?')),
+      words(q('Anna has €5. Which one can she buy?', 'Annai ir 5 €. Ko viņa var nopirkt?', 'У Анны 5 €. Что она может купить?'),
+        choose(W('A book for €4', 'Grāmatu par 4 €', 'Книгу за 4 €'), W('A plant for €6', 'Augu par 6 €', 'Растение за 6 €'), W('A kite for €9', 'Pūķi par 9 €', 'Змея за 9 €')),
+        W('€4 is less than €5. €6 and €9 cost too much.', '4 € ir mazāk par 5 €. 6 € un 9 € ir par dārgu.', '4 € меньше 5 €. 6 € и 9 € слишком дорого.')),
+      afford('apple', 100, 300, q('Max goes to the apple stall. How many apples can he buy?', 'Makss ir pie ābolu letiņa. Cik ābolu viņš var nopirkt?', 'Макс у лотка с яблоками. Сколько яблок он может купить?')),
+      words(q('Max has €7. A kite costs €9. Is that enough?', 'Maksam ir 7 €. Pūķis maksā 9 €. Vai pietiek?', 'У Макса 7 €. Змей стоит 9 €. Хватит ли денег?'),
+        choose(NO, YES, yesLeft(200)), W('€9 is more than €7, so it is not enough.', '9 € ir vairāk nekā 7 €, tātad nepietiek.', '9 € больше, чем 7 €, значит, не хватит.')),
+      total([['cupcake', 300], ['balloon', 100]], q('Anna buys a cupcake and a balloon. How much is that?', 'Anna pērk kēksu un balonu. Cik tas maksā kopā?', 'Анна покупает кекс и шарик. Сколько это стоит?'), undefined, { review: id(7) }),
+      afford('cupcake', 300, 600, q('Max has money for cupcakes. How many can he buy?', 'Maksam ir nauda kēksiem. Cik viņš var nopirkt?', 'У Макса есть деньги на кексы. Сколько он может купить?')),
+      afford('cookie', 200, 800, q('How many cookies can the cat buy?', 'Cik cepumu kaķis var nopirkt?', 'Сколько печений может купить кот?')),
+      afford('balloon', 200, 900, q('How many whole balloons can Anna buy?', 'Cik veselu balonu Anna var nopirkt?', 'Сколько целых шариков купит Анна?'), undefined, TWO),
+      afford('plant', 300, 900, q('How many plants can Max buy?', 'Cik augu Makss var nopirkt?', 'Сколько растений может купить Макс?')),
+      total([['book', 400], ['apple', 100]], q('Anna takes a book and an apple. How much money?', 'Anna paņem grāmatu un ābolu. Cik naudas vajag?', 'Анна берёт книгу и яблоко. Сколько денег нужно?'), undefined, { review: id(7) }),
+    ],
+    daily: dailyBuy,
+  },
+  [id(9)]: {
+    title: W('Count your change', 'Saskaiti atlikumu', 'Посчитай сдачу'),
+    description: W('Count up from the price to find the change.', 'Skaiti no cenas uz augšu un atrodi atlikumu.', 'Досчитай от цены и найди сдачу.'),
+    challenge: { title: W('Two things, one note', 'Divas preces, viena nauda', 'Две вещи, одна купюра'), description: W('Add two prices, then count the change.', 'Saskaiti divas cenas, tad atlikumu.', 'Сложи две цены, потом найди сдачу.') },
+    hint: HINT.change,
+    puzzles: [
+      change([['cupcake', 300]], 500, q('Anna pays for a cupcake. How much change?', 'Anna maksā par kēksu. Cik atlikuma naudas?', 'Анна платит за кекс. Какая сдача?'), [300, 100]),
+      change([['balloon', 100]], 500, q('Max pays for a balloon. How much does he get back?', 'Makss maksā par balonu. Cik viņš saņem atpakaļ?', 'Макс платит за шарик. Сколько сдачи он получит?'), [100, 300]),
+      change([['book', 400]], 500, q('Anna buys a book. How much money comes back to her?', 'Anna pērk grāmatu. Cik naudas viņai atdos?', 'Анна покупает книгу. Сколько денег ей вернут?'), [400, 200]),
+      words(q('A sweet costs 8c. Anna pays 10c. How much change?', 'Konfekte maksā 8 c. Anna dod 10 c. Cik atlikuma naudas?', 'Конфета стоит 8 c. Анна даёт 10 c. Сколько сдачи?'),
+        choose(tag(2), tag(8), tag(3)), W('Count up from 8 to 10: that is 2. 10 − 8 = 2.', 'Skaiti no 8 līdz 10: tas ir 2. 10 − 8 = 2.', 'Считай от 8 до 10: это 2. 10 − 8 = 2.')),
+      afford('apple', 100, 500, q('Max buys apples with this money. How many can he get?', 'Makss pērk ābolus par šo naudu. Cik viņš dabūs?', 'Макс покупает яблоки на эти деньги. Сколько он получит?'), undefined, { review: id(8) }),
+      change([['plant', 300]], 1000, q('The cat buys a plant. How much change does it get?', 'Kaķis pērk augu. Cik naudas tam atdos atpakaļ?', 'Кот покупает растение. Сколько сдачи он получит?'), [300, 600]),
+      change([['book', 700]], 1000, q('Anna buys a big book. How much change does she get?', 'Anna pērk lielu grāmatu. Cik atlikuma naudas viņa saņem?', 'Анна берёт большую книгу. Какую сдачу она получит?'), [700, 400]),
+      change([['cupcake', 300], ['balloon', 200]], 1000, q('Max buys both. What is the change?', 'Makss pērk abus. Kāds ir atlikums?', 'Макс берёт оба. Какая сдача?'), [700, 800], TWO),
+      change([['plant', 600]], 1000, q('Max buys a plant. How much money comes back?', 'Makss pērk augu. Cik naudas viņam atdos?', 'Макс покупает растение. Сколько денег ему вернут?'), [600, 300]),
+      afford('balloon', 200, 600, q('How many balloons can the cat get?', 'Cik balonu kaķis var dabūt?', 'Сколько шариков получит кот?'), undefined, { review: id(8) }),
+    ],
+    daily: dailyChange,
+  },
+  [id(10)]: {
+    title: W('A day at the shop', 'Diena veikalā', 'День в лавке'),
+    description: W('Help the cat sell things and give change.', 'Palīdzi kaķim tirgoties un dot atlikumu.', 'Помоги коту торговать и давать сдачу.'),
+    challenge: { title: W('The big sale', 'Lielais pirkums', 'Большая покупка'), description: W('Add a basket and find the change.', 'Saskaiti grozu un atrodi atlikumu.', 'Сложи покупки и найди сдачу.') },
+    hint: HINT.shop,
+    puzzles: [
+      total([['apple', 100], ['cupcake', 200]], q('The cat’s shop opens. How much are both?', 'Kaķa veikals atveras. Cik maksā abi?', 'Лавка кота открылась. Сколько стоят оба?')),
+      change([['cookie', 100]], 500, q('Anna pays €5 for a cookie. How much change?', 'Anna maksā 5 € par cepumu. Cik atlikuma naudas?', 'Анна платит 5 € за печенье. Какая сдача?'), [100, 300]),
+      total([['balloon', 200, 3]], q('Max buys three balloons. How much altogether?', 'Makss pērk trīs balonus. Cik tas maksā kopā?', 'Макс берёт три шарика. Сколько всё стоит?'), [500, 800]),
+      words(q('Anna has €8. A cake costs €10. Is that enough?', 'Annai ir 8 €. Torte maksā 10 €. Vai pietiek?', 'У Анны 8 €. Торт стоит 10 €. Хватит ли денег?'),
+        choose(NO, YES, yesLeft(200)), W('€10 is more than €8, so it is not enough.', '10 € ir vairāk nekā 8 €, tātad nepietiek.', '10 € больше, чем 8 €, значит, не хватит.')),
+      change([['cupcake', 200]], 1000, q('Anna buys a cupcake. How much change?', 'Anna pērk kēksu. Cik atlikuma naudas?', 'Анна покупает кекс. Какая сдача?'), [200, 700], { review: id(9) }),
+      coins([200, 200, 100, 100, 100], q('The cat’s till has these coins. How much money?', 'Kaķa kasē ir šīs monētas. Cik tur naudas?', 'В кассе кота эти монеты. Сколько там денег?'), undefined, EUROS),
+      afford('cookie', 200, 1000, q('How many cookies can Max buy?', 'Cik cepumu Makss var nopirkt?', 'Сколько печений может купить Макс?')),
+      change([['book', 500], ['apple', 100, 2]], 1000, q('Anna buys all this. What is the change?', 'Anna pērk to visu. Kāds ir atlikums?', 'Анна берёт всё это. Какая сдача?'), [400, 500], TWO),
+      total([['plant', 400], ['book', 600], ['balloon', 100]], q('The last sale of the day. What is the total?', 'Pēdējais pirkums šodien. Cik tas ir kopā?', 'Последняя покупка дня. Сколько всего?')),
+      change([['plant', 800]], 1000, q('Max pays €10 for a plant. How much change does he get?', 'Makss maksā 10 € par augu. Cik naudas viņam atdos?', 'Макс платит 10 € за растение. Сколько сдачи ему дадут?'), [800, 300], { review: id(9) }),
+    ],
+    daily: i => [dailyTags, dailyChange, dailyBuy][i % 3](i),
+  },
+};

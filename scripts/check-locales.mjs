@@ -92,7 +92,7 @@ function checkLearningText(value) {
 const catalog = read('data/puzzle-curriculum.json');
 checkLearningText(catalog);
 const numbers = text => (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map(n => n.replace(',', '.')).sort();
-const displayKeys = new Set(['question','hint','explanation','choices','statement','expression','optionA','optionB','leftDisplay','wrongWork','label','prompt','proposed','options']);
+const displayKeys = new Set(['question','hint','explanation','choices','statement','expression','optionA','optionB','leftDisplay','wrongWork','label','prompt','proposed','options','title','names','name']);
 function comparePuzzle(source, translated, location, display = false) {
   if (typeof source === 'string') {
     if (display) {
@@ -115,7 +115,10 @@ for (const tier of ['easy','medium','hard']) {
     for (const key of ['question','hint']) {
       if (/[A-Za-z]/.test(source[index][key])) assert.match(puzzle[key], /[А-Яа-яЁё]/, `${puzzle.id}.${key}`);
     }
-    assert.ok(helpRu.examples[helpKeyFor(puzzle)], `${puzzle.id}: Russian walkthrough missing`);
+    // Wave 8: a who-has-what deduction is words and clues, so it offers no picture help.
+    const help = helpKeyFor(puzzle);
+    if (!(help === null && tier === 'hard' && puzzle.topic === 'logic' && (puzzle.type ?? 'multiple_choice') === 'multiple_choice' && !puzzle.helpTemplate))
+      assert.ok(helpRu.examples[help], `${puzzle.id}: Russian walkthrough missing`);
   }
   puzzleCount += translated.length;
 }

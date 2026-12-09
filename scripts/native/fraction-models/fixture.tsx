@@ -3,7 +3,6 @@ import { FractionNumberLineTask } from '@/components/puzzle/FractionNumberLineTa
 import { FractionStripTask } from '@/components/puzzle/FractionStripTask';
 import { PuzzleText as Text } from '@/components/puzzle/PuzzleText';
 import { PuzzleColors as Colors } from '@/constants/puzzle-theme';
-import { PUZZLE_PATHS } from '@/constants/puzzle-path';
 import { getPuzzlesByDifficulty } from '@/constants/puzzles';
 import i18n from '@/i18n';
 import type { FractionStripState } from '@/utils/fraction-models';
@@ -16,10 +15,10 @@ import { Pressable, ScrollView, TurboModuleRegistry, View, type TurboModule } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const PREVIOUS_FAST_REFRESH = true;
-const scenarios: [string, number][] = [
-  ['easy-fractions-pictures', 0], ['easy-fractions-pictures', 1], ['easy-fractions-pictures', 3],
-  ['easy-fractions-explore-6', 0], ['medium-fractions-equivalent', 1], ['medium-fractions-equivalent', 0],
-  ['easy-fractions-explore-3', 9],
+const scenarios = [
+  'v2-easy-fractions-pictures-1', 'v2-easy-fractions-pictures-2', 'v2-easy-fractions-explore-3-4',
+  'v2-easy-easy-fractions-explore-8-path-review-1', 'v2-medium-fractions-explore-4-2',
+  'v2-medium-fractions-explore-4-4', 'v2-medium-fractions-equivalent-4',
 ];
 export default function FractionFixture() {
   useEffect(() => {
@@ -34,8 +33,8 @@ export default function FractionFixture() {
   const [point, setPoint] = useState<number | null>(null);
   const [strip, setStrip] = useState<FractionStripState | null>(null);
   const [result, setResult] = useState('');
-  const [lessonId, step] = scenarios[slot], lesson = PUZZLE_PATHS.find(l => l.id === lessonId)!;
-  const puzzle = getPuzzlesByDifficulty(locale, lesson.difficulty).find(p => p.id === lesson.levels[step].puzzleIds[0])!;
+  const id = scenarios[slot];
+  const puzzle = getPuzzlesByDifficulty(locale, id.startsWith('v2-easy-') ? 'easy' : 'medium').find(p => p.id === id)!;
   if (!__DEV__) return <Redirect href="/" />;
   const answer = getPuzzleDraftAnswer(puzzle, { fractionStrip: strip, numberLine: point, choice: null, operators: [], shaded: 0, pairIndices: [], order: [], matchedCount: 0, pairs: [], challenge: null });
   const reset = () => { setPoint(null); setStrip(null); setResult(''); };

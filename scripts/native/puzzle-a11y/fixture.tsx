@@ -34,7 +34,7 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-medium-medium-operations-explore-9-path-review-2",
+    "id": "v2-medium-spatial-lesson-8-9",
     "variant": "coordinate_map_distance",
     "difficulty": "medium",
     "locale": "en"
@@ -46,31 +46,31 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-medium-operations-lesson-9-boss-2",
+    "id": "v2-medium-spatial-lesson-8-8",
     "variant": "coordinate_map_translate",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-fractions-explore-9-4",
+    "id": "v2-medium-fractions-explore-7-2",
     "variant": "decimal_grid",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-fractions-lesson-7-challenge-1",
+    "id": "v2-medium-fractions-explore-7-1",
     "variant": "decimal_place_value_build",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-fractions-explore-9-2",
+    "id": "v2-medium-fractions-explore-9-3",
     "variant": "decimal_place_value_bundle",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-fractions-explore-9-3",
+    "id": "v2-medium-fractions-explore-9-4",
     "variant": "decimal_place_value_split",
     "difficulty": "medium",
     "locale": "en"
@@ -106,25 +106,25 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-easy-fractions-lesson-4-boss-3",
+    "id": "v2-easy-fractions-lesson-1-challenge-1",
     "variant": "fraction_build",
     "difficulty": "easy",
     "locale": "en"
   },
   {
-    "id": "v2-medium-fractions-explore-6-4",
+    "id": "v2-medium-fractions-explore-10-2",
     "variant": "fraction_equivalent",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-fractions-fountain-3",
+    "id": "v2-medium-fractions-lesson-1-boss-2",
     "variant": "fraction_match",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-easy-fractions-explore-6-2",
+    "id": "v2-easy-fractions-pictures-2",
     "variant": "fraction_number_line",
     "difficulty": "easy",
     "locale": "en"
@@ -136,7 +136,7 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-easy-fractions-lesson-6-challenge-1",
+    "id": "v2-easy-easy-fractions-explore-8-path-review-1",
     "variant": "fraction_strip_equivalent",
     "difficulty": "easy",
     "locale": "en"
@@ -238,49 +238,49 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-medium-capacity-lesson-10-4",
+    "id": "v2-medium-capacity-lesson-6-2",
     "variant": "multiple_choice_capacity_containers",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-capacity-lesson-2-4",
+    "id": "v2-hard-capacity-lesson-4-9",
     "variant": "multiple_choice_capacity_litres",
-    "difficulty": "medium",
+    "difficulty": "hard",
     "locale": "en"
   },
   {
-    "id": "v2-easy-capacity-lesson-1-7",
+    "id": "v2-easy-capacity-lesson-5-8",
     "variant": "multiple_choice_capacity_read",
     "difficulty": "easy",
     "locale": "en"
   },
   {
-    "id": "v2-medium-capacity-lesson-7-1",
+    "id": "v2-medium-capacity-lesson-5-4",
     "variant": "multiple_choice_capacity_servings",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-easy-capacity-lesson-6-4",
+    "id": "v2-easy-capacity-lesson-7-8",
     "variant": "multiple_choice_capacity_space",
     "difficulty": "easy",
     "locale": "en"
   },
   {
-    "id": "v2-easy-capacity-lesson-9-4",
+    "id": "v2-medium-capacity-lesson-9-6",
     "variant": "multiple_choice_capacity_total",
-    "difficulty": "easy",
+    "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-medium-time-lesson-4-4",
+    "id": "v2-medium-time-lesson-6-4",
     "variant": "multiple_choice_clock_elapsed",
     "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-easy-time-lesson-10-10",
+    "id": "v2-easy-time-lesson-9-4",
     "variant": "multiple_choice_clock_finish",
     "difficulty": "easy",
     "locale": "en"
@@ -292,7 +292,7 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-medium-time-lesson-7-7",
+    "id": "v2-medium-time-lesson-7-4",
     "variant": "multiple_choice_clock_start",
     "difficulty": "medium",
     "locale": "en"
@@ -310,8 +310,8 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-hard-fractions-explore-10-1",
-    "variant": "multiple_choice_fractionEx_ctx_help-string",
+    "id": "v2-hard-fractions-explore-10-3",
+    "variant": "multiple_choice_fractionEx_whole_help-string",
     "difficulty": "hard",
     "locale": "en"
   },
@@ -406,13 +406,13 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-hard-fractions-apply-1",
+    "id": "v2-hard-fractions-amounts-1",
     "variant": "multiple_choice_share",
     "difficulty": "hard",
     "locale": "en"
   },
   {
-    "id": "v2-hard-capacity-lesson-2-4",
+    "id": "v2-hard-capacity-lesson-2-1",
     "variant": "multiple_choice_solid",
     "difficulty": "hard",
     "locale": "en"
@@ -508,13 +508,13 @@ const cases: ReviewCase[] = [
     "locale": "en"
   },
   {
-    "id": "v2-easy-numbers-explore-8-3",
+    "id": "v2-medium-subtraction-explore-8-2",
     "variant": "signed_line_place",
-    "difficulty": "easy",
+    "difficulty": "medium",
     "locale": "en"
   },
   {
-    "id": "v2-easy-fractions-lesson-7-challenge-1",
+    "id": "v2-easy-fractions-lesson-8-challenge-1",
     "variant": "sort_buckets",
     "difficulty": "easy",
     "locale": "en"

@@ -24,6 +24,7 @@ import { DecimalReveal } from './DecimalReveal';
 import { EverydayDiagram } from './EverydayDiagram';
 import { FairShareReveal } from './FairShareTask';
 import { FractionNumberLineReveal } from './fraction/FractionNumberLineReveal';
+import { FullnessPicture, type FullnessModel } from './everyday/FullnessPicture';
 import { HelpFractionStrips } from './fraction/HelpFractionStrips';
 import { FractionReveal } from './FractionReveal';
 import { GeometryMeasureTask } from './GeometryMeasureTask';
@@ -57,7 +58,8 @@ function AnswerCaption({ snapshot, mode, onSolutionShown }: Props) {
   const beats = useRevealBeats(1, { step: 180, lead: 100, hold: 120, minTotal: 0, reducedSteps: true, onDone: onSolutionShown });
   const label = submittedLabel(snapshot, t, i18n?.language?.split('-')[0]);
   const checked = mode === 'worked' ? snapshot.puzzle.explanation : t('play.answerLabel', { answer: label });
-  return <RevealSurface beats={beats}><ProofCaption text={beats.landed ? checked : label} reserveTexts={[label, checked]} /></RevealSurface>;
+  const puzzle: typeof snapshot.puzzle & { fullnessPicture?: FullnessModel } = snapshot.puzzle;
+  return <RevealSurface beats={beats}>{puzzle.fullnessPicture && <FullnessPicture model={puzzle.fullnessPicture} />}<ProofCaption text={beats.landed ? checked : label} reserveTexts={[label, checked]} /></RevealSurface>;
 }
 
 function CheckedLimit({ snapshot, onSolutionShown }: Props) {
@@ -166,8 +168,8 @@ function Evidence(props: Props & { modelOnly?: boolean }) {
   if (puzzle.type === 'geometry_measure') return <GeometryMeasureTask puzzle={puzzle} value={snapshot.draft.geometry ?? null} onChange={noop} answered readOnly onSolutionShown={onSolutionShown} />;
   if (puzzle.type === 'multiple_choice' || !puzzle.type) {
     const model = puzzle.everyday?.model;
-    if (model) return <EverydayDiagram model={model} onSolutionShown={onSolutionShown} />;
-    if (puzzle.taskVisual) return <QuantityTaskScene model={puzzle.taskVisual} selectedGroups={puzzle.fractionExample?.numerator} disabled solved showExpression={puzzle.difficulty !== 'hard'} onSolutionShown={onSolutionShown} />;
+    if (model) return <EverydayDiagram model={model} elapsedUnit={puzzle.difficulty === 'easy' ? 'hours' : 'minutes'} onSolutionShown={onSolutionShown} />;
+    if (puzzle.taskVisual) return <QuantityTaskScene story={puzzle} model={puzzle.taskVisual} selectedGroups={puzzle.fractionExample?.numerator} disabled solved showExpression={puzzle.difficulty !== 'hard'} onSolutionShown={onSolutionShown} />;
   }
   const fraction = fractionRevealPlan(puzzle);
   if (fraction) return <FractionReveal plan={fraction} onSolutionShown={onSolutionShown} />;

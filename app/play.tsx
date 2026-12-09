@@ -95,7 +95,7 @@ function createEmptyOperators(puzzle: Puzzle): (MathOperator | null)[] {
   return count > 0 ? Array.from({ length: count }, () => null) : [];
 }
 
-function shuffleNumbers(values: number[], seed: string): number[] {
+function shuffleNumbers(values: number[], seed: string, solved?: number[]): number[] {
   const next = [...values];
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
@@ -106,8 +106,15 @@ function shuffleNumbers(values: number[], seed: string): number[] {
     const j = Math.abs(hash) % (i + 1);
     [next[i], next[j]] = [next[j], next[i]];
   }
-  if (next.every((value, index) => value === values[index])) {
-    [next[0], next[1]] = [next[1], next[0]];
+  const same = (order?: number[]) => !!order && order.length === next.length && next.every((value, index) => value === order[index]);
+  if (same(values) || same(solved)) {
+    // Never open already solved: swap the first two tiles that differ.
+    const j = next.findIndex((value) => value !== next[0]);
+    if (j > 0) [next[0], next[j]] = [next[j], next[0]];
+  }
+  if (same(solved)) {
+    const j = next.findIndex((value) => value !== next[next.length - 1]);
+    if (j >= 0) [next[next.length - 1], next[j]] = [next[j], next[next.length - 1]];
   }
   return next;
 }
@@ -115,7 +122,7 @@ function shuffleNumbers(values: number[], seed: string): number[] {
 function createInitialOrder(puzzle: Puzzle): number[] {
   const orderPuzzle = asOrderNumbersPuzzle(puzzle);
   if (!orderPuzzle) return [];
-  return shuffleNumbers(orderPuzzle.payload.numbers, puzzle.id);
+  return shuffleNumbers(orderPuzzle.payload.numbers, puzzle.id, orderPuzzle.payload.correctOrder);
 }
 
 function applyAnswerResult({
@@ -311,7 +318,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const capacity = everydayModel?.kind === 'capacity';
   const money = everydayModel?.kind === 'money';
   const shopping = money || puzzle.type === 'budget_plan';
-  const hasEverydayAttempt = capacity || money || everydayModel?.kind === 'clock' || everydayModel?.kind === 'bars'
+  const hasEverydayAttempt = capacity || money || everydayModel?.kind === 'clock' || everydayModel?.kind === 'bars' || everydayModel?.kind === 'pictograph'
     || everydayModel?.kind === 'solid' || (everydayModel?.kind === 'shapes' && everydayModel.task === 'symmetry');
   const headingRef = useRef<View>(null);
   const headingPosition = useRef({ top: 0, bottom: 0, scroll: 0 });
@@ -467,7 +474,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const sameModelMiss = missed && (kind === 'coordinate_map' || kind === 'route_grid' || kind === 'true_false' || kind === 'operation_path' || kind === 'target_build' || kind === 'pair_sum' || kind === 'find_all_pairs' || storyModel || ['geometry_measure', 'fraction_build', 'fraction_match', 'fraction_equivalent', 'fraction_strip', 'fraction_number_line', 'number_line', 'signed_line', 'estimate', 'pattern_next', 'order_numbers', 'repair_pattern', 'sort_buckets'].includes(kind)
     || everydayModel?.kind === 'shapes' || everydayModel?.kind === 'solid' || (puzzle.type === 'multiple_choice' && !!puzzle.fractionExample)
     || kind === 'balance' || kind === 'function_machine' || kind === 'equation_board' || kind === 'decimal_grid' || kind === 'decimal_place_value' || kind === 'place_value'
-    || (puzzle.type === 'multiple_choice' && puzzle.percentageExample?.kind === 'amount' && [10, 25, 50].includes(puzzle.percentageExample.percent)) || everydayModel?.kind === 'grid' || everydayModel?.kind === 'bars'
+    || (puzzle.type === 'multiple_choice' && puzzle.percentageExample?.kind === 'amount' && [10, 25, 50].includes(puzzle.percentageExample.percent)) || everydayModel?.kind === 'grid' || everydayModel?.kind === 'bars' || everydayModel?.kind === 'pictograph'
     || (everydayModel?.kind === 'money' && ['change', 'total', 'discount', 'afford', 'unit'].includes(everydayModel.task)));
   const scrollQuestion = (!missed || sameModelMiss) && hasQuestionShortcut && !keepInlineQuestion && !placeValueFamily;
   // The XL clock keeps the same prompt height and scroll target through Check.
@@ -479,7 +486,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   // would subtract the picture itself from the height offered to that picture.
   const checkedExample = !!playback && puzzle.type === 'multiple_choice' && !puzzle.taskVisual && !puzzle.everyday &&
     (!!puzzle.percentageExample || fractionChoiceMechanic(puzzle) === 'whole-choice');
-  const pictureInCard = storyModel || (!checkedExample && !playback?.correct && puzzle.type === 'multiple_choice' &&
+  const pictureInCard = (!!puzzle.splitRectangle && !playback && puzzle.type === 'multiple_choice') || storyModel || (!checkedExample && !playback?.correct && puzzle.type === 'multiple_choice' &&
     !puzzle.taskVisual && !puzzle.everyday && !!(puzzle.percentageExample || puzzle.fractionExample));
   const cardPromptBottom = compactQuestion ? largePromptBottom : promptBottom;
   const modelTop = pictureInCard && cardPromptBottom > 0 ? cardPromptBottom : modelSlot.top;
@@ -775,7 +782,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const compactProofHint = playback && !playback.correct && (checkedExample || everydayModel?.kind === 'grid' ||
     ['coordinate_map', 'route_grid', 'fraction_build', 'fraction_equivalent', 'fraction_match', 'number_line', 'signed_line'].includes(kind));
   const staticQuantityMiss = playback && !playback.correct && puzzle.type === 'multiple_choice' && !puzzle.response &&
-    (puzzle.taskVisual?.kind === 'join' || puzzle.taskVisual?.kind === 'take_away' || puzzle.taskVisual?.kind === 'array' || sharingScene);
+    (puzzle.taskVisual?.kind === 'compare' || puzzle.taskVisual?.kind === 'join' || puzzle.taskVisual?.kind === 'take_away' || puzzle.taskVisual?.kind === 'array' || sharingScene);
   const challengeIntroProps = { level, title: lesson.topicId === 'cat-plans' ? lesson.title[locale] : undefined,
     description: lesson.topicId === 'cat-plans' ? lesson.description[locale] : undefined,
     mode: challengeMode, onModeChange: setChallengeMode, expired: !!expired, lifeLost: !!run?.lifeLost, hasLives, otherActive,

@@ -1,5 +1,5 @@
 import { LineDot, placeLineLabels } from './number-line/LineMarks';
-import { focusedScale, LandmarkLine } from './number-line/LandmarkLine';
+import { entryScale, focusedScale, LandmarkLine } from './number-line/LandmarkLine';
 import { countingCadence } from '@/utils/puzzle-motion';
 import { DenseLabel, denseSpacing, useMeasuredLabels } from '@/components/puzzle/kit/DenseLayout';
 import { lineValue } from '@/utils/number-line-reveal';
@@ -48,7 +48,7 @@ const BOUNCE_HEIGHT = moderateScale(22);
 export function NumberLineTrack(props: NumberLineTrackProps) {
   const { start, value, min, max, focusEnd, fractionDivisions, disabled, onSelect, correctValue, wrongValue } = props;
   if (!fractionDivisions && focusEnd !== undefined) return <LandmarkLine
-    scale={focusedScale(start, focusEnd, min, max, value)} start={start} goal={focusEnd} value={value}
+    scale={(correctValue === undefined ? entryScale : focusedScale)(start, focusEnd, min, max, value)} start={start} goal={focusEnd} value={value}
     unknown={correctValue === undefined} onSelect={disabled ? undefined : onSelect} submitted={wrongValue} />;
   return <PracticeLineTrack {...props} />;
 }

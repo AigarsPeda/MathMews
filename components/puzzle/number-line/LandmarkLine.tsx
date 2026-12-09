@@ -23,6 +23,17 @@ export function focusedScale(start: number, end: number, min: number, max: numbe
   return { min: left, max: right, labels: [...new Set([left, right, start, end, current, ...(left < 0 && right > 0 ? [0] : [])])] };
 }
 
+/**
+ * Before checking, the line runs a little past the goal and the goal carries no mark or numeral, so the
+ * child counts the hops instead of walking to a "?" (or reading the end of a line that stops at the answer).
+ */
+export function entryScale(start: number, goal: number, min: number, max: number, current = start): LineScale {
+  const forward = goal >= start;
+  const left = Math.max(min, Math.min(start, goal, current) - (forward ? 1 : 3));
+  const right = Math.min(max, Math.max(start, goal, current) + (forward ? 3 : 1));
+  return { min: left, max: right, labels: [...new Set([left, right, start, current])].filter(n => n !== goal || n === current) };
+}
+
 export function estimateScale(a: number, total: number, chosen?: number): LineScale {
   const nearest = Math.round(total / 10) * 10;
   const roundingMarks = [nearest - 10, nearest, nearest + 10];
@@ -33,7 +44,7 @@ export function estimateScale(a: number, total: number, chosen?: number): LineSc
 
 export function LandmarkLine({ scale, start, goal, value = start, unknown = false, onSelect, route,
   position, landed = 0, submitted, settled, missLastHop = false, annotate = false, trackCanvas }: {
-  scale: LineScale; start: number; goal: number; value?: number; unknown?: boolean; onSelect?: (n: number) => void;
+  scale: LineScale; start: number; goal?: number; value?: number; unknown?: boolean; onSelect?: (n: number) => void;
   route?: readonly number[]; position?: SharedValue<number>; landed?: number; submitted?: number;
   settled?: boolean; missLastHop?: boolean; annotate?: boolean | 'total'; trackCanvas?: TrackProofCanvas;
 }) {
@@ -50,7 +61,7 @@ export function LandmarkLine({ scale, start, goal, value = start, unknown = fals
   const labels = help && route ? route : scale.labels;
   const landmarkFontScale = Math.min(fontScale, maxLandmarkFontScale);
   const labelText = (n: number) => unknown && n === goal && n !== value ? '?' : lineValue(n);
-  const labelWidth = (n: number) => 4 + (help ? 19 : 13) * landmarkFontScale * labelText(n).length;
+  const labelWidth = (n: number) => 2 + (help ? 19 : 12.5) * landmarkFontScale * labelText(n).length;
   const widestLabel = Math.max(...labels.map(labelWidth));
   const inset = Math.max(18, widestLabel / 2);
   const unit = (width - 2 * inset) / Math.max(1, max - min);
@@ -97,12 +108,12 @@ export function LandmarkLine({ scale, start, goal, value = start, unknown = fals
     const priority = (n: number) => n === start || n === goal || n === submitted || n === value ? 0 : 1;
     return priority(a) - priority(b) || a - b;
   });
-  const landmarks = placeLineLabels(sorted.map(n => ({ n, center: x(n), width: labelWidth(n) })), width, scale.labelRows);
+  const landmarks = placeLineLabels(sorted.map(n => ({ n, center: x(n), width: labelWidth(n) })), width, scale.labelRows, 1);
   const rowHeight = (help ? 40 : 31) * landmarkFontScale;
   const content = <View pointerEvents="none" style={{ height: baseline + 18 + rowHeight * (landmarks.some(label => label.row === 1) ? 2 : 1) }}>
     <View style={[styles.rail, { left: inset, right: inset, top: baseline - 6 }]} />
     {ticks.map(n => <View key={n} style={[styles.tick, help && styles.helpTick, { left: x(n) - (help ? 6 : 5), top: baseline - (help ? 13 : 9) }]} />)}
-    {[...new Set(help ? [] : [start, goal])].map(n => <View key={n} style={[styles.stop, { left: x(n) - 14, top: baseline - 14 }]}>
+    {[...new Set(help ? [] : unknown || goal === undefined ? [start] : [start, goal])].map(n => <View key={n} style={[styles.stop, { left: x(n) - 14, top: baseline - 14 }]}>
       <LineDot />
     </View>)}
     {landmarks.map(({ n, left, row, width: numeralWidth }) => <PuzzleText key={n} maxFontSizeMultiplier={maxLandmarkFontScale} numberOfLines={1}

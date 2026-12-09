@@ -34,8 +34,10 @@ export function getBridgeReview(lesson: LearningLesson, day: number): ReviewQues
   if (plan.type === 'equation_board') {
     const x = 1 + v % 8, a = tier === 'easy' || tier === 'medium' && mode === 0 ? 1 : 2 + Math.floor(v / 8) % 3;
     const b = tier === 'medium' && a > 1 ? 0 : (tier === 'hard' && mode === 1 ? -1 : 1) * (1 + Math.floor(v / 24) % 5);
-    const c = a * x + b, equation = `${a === 1 ? '' : a}x${b ? ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}` : ''} = ${c}`;
-    return ask({ en: `Find x: ${equation}.`, lv: `Atrodi x: ${equation}.`, ru: `Найди x: ${equation}.` }, x,
+    const u = tier === 'easy' ? '□' : 'x';
+    const c = a * x + b, equation = `${a === 1 ? '' : a}${u}${b ? ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}` : ''} = ${c}`;
+    return ask(tier === 'easy' ? { en: `${equation}. What is in the box?`, lv: `${equation}. Kas ir rūtiņā?`, ru: `${equation}. Что в квадратике?` }
+      : { en: `Find x: ${equation}.`, lv: `Atrodi x: ${equation}.`, ru: `Найди x: ${equation}.` }, x,
       `${c} ${b < 0 ? '+' : '−'} ${Math.abs(b)} = ${a * x}; ${a * x} ÷ ${a} = ${x}.`, [c - b, c + b]);
   }
   const min = tier === 'hard' ? -4 : 0, max = tier === 'easy' ? 4 : tier === 'medium' ? 6 : 4;
