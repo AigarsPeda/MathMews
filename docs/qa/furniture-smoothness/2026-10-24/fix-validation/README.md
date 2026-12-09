@@ -58,8 +58,8 @@ Ran a separate Metro server with `--no-dev --minify`, verified `__DEV__ === fals
 
 The short moves were substantially more responsive than the initial crowded-kitchen failure, and the old multi-second hold did not recur. The recordings and callback samples still show a brief hitch around valid placement/commit. These results do not support a claim that every drag and release is perfectly smooth.
 
-- [Kitchen recording](kitchen-production-js.mp4): island moved to the foreground boundary, recovered into the room, then sink moved through the island and against the wall. The selected island remains fully above the dock.
-- [Living-room recording](living-production-js.mp4): chair moved into the center, through the sofa/window, recovered, then adjusted across the rug. Cat-exit rejection stays orange and Place stays disabled; the sofa never needs to move.
+- [Kitchen recording](https://github.com/AigarsPeda/MathMews/blob/4e6a383880a48d9c2b0b73472792996f13925c1d/docs/qa/furniture-smoothness/2026-10-24/fix-validation/kitchen-production-js.mp4): island moved to the foreground boundary, recovered into the room, then sink moved through the island and against the wall. The selected island remains fully above the dock.
+- [Living-room recording](https://github.com/AigarsPeda/MathMews/blob/4e6a383880a48d9c2b0b73472792996f13925c1d/docs/qa/furniture-smoothness/2026-10-24/fix-validation/living-production-js.mp4): chair moved into the center, through the sofa/window, recovered, then adjusted across the rug. Cat-exit rejection stays orange and Place stays disabled; the sofa never needs to move.
 - [Derived timings](production-js-timings.json), [living-room samples](living-production-js-frames.json), and [kitchen samples](kitchen-production-js-frames.json).
 - [Layout restoration checks](layout-restoration.json): furniture, beds, transforms and layer order match the original fixture in both rooms after Cancel/Undo.
 

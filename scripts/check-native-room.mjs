@@ -1309,6 +1309,28 @@ for (const [modelId, itemScale, angle, fps] of [
   const room = w.buildNativeRoomWorld({ ...base, petSize: 80, decorations: [{ decorationId: modelId, instanceId: 'rug', offset: { x: 0, y: 0 }, scale: itemScale, rotationDegrees: angle }] });
   const rug = room.objects[0], surface = groundSupport.buildRugSurfaces(room)[0];
   assert.equal(rug.solid, false); assert.equal(rug.collidable, false);
+  if (modelId === 'carpetRound' && fps === 60) {
+    // Face outward at the rim: both forepaws on wood, both hind paws on pile.
+    const edge = [rug.position[0] + surface.halfX / Math.SQRT2, w.FLOOR_Y,
+      rug.position[2] + surface.halfZ / Math.SQRT2];
+    const pile = surface.height - Math.min((surface.height - w.FLOOR_Y) * .40, .055 * room.catScale);
+    for (const reduced of [false, true]) {
+      slots = []; catRoot = matrix(); liveLocals = posedTail('idle', 0, [0,0,0], 0, 1, [], true);
+      render({ playback: { kind: 'segment', segment: registry.getSegment('eating') }, active: true,
+        reduceMotion: reduced, world: { ...room, home: edge },
+        travel: { path: [edge], heading: Math.PI / 4, duration: 4, distance: 0, jump: false, hideEatingProps: true } });
+      for (let frame = 0; frame < authored.eating[0] * fps / authored.eating[1]; frame++) {
+        renderFrame({ timeSinceLastFrame: 1 / fps });
+        if (frame % 6) continue;
+        const pads = transformedPawVertices();
+        for (const [onPile, height] of [[false, w.FLOOR_Y], [true, pile]]) {
+          const lowest = Math.min(...pads.filter(p => onRug(p, surface) === onPile).map(p => p[1]));
+          assert.ok(Math.abs(lowest - height) < .012 * room.catScale,
+            `Eating at the rug edge, frame ${frame}: pad at ${lowest}, expected ${height} (Reduce Motion ${reduced})`);
+        }
+      }
+    }
+  }
   const reach = Math.hypot(surface.halfX, surface.halfZ) + 1.5 * room.catScale;
   const start = [rug.position[0] - reach, w.FLOOR_Y, rug.position[2]], end = [rug.position[0] + reach, w.FLOOR_Y, rug.position[2]];
   const route = w.findRoomPath(start, end, room);

@@ -1,6 +1,6 @@
 # Puzzle objects
 
-`puzzle-objects.blend` keeps editable Blender scenes for the counting objects in `assets/3d/puzzle-objects`.
+`puzzle-objects.blend` contains the editable counting-object scenes. The build script writes local PNG previews and their catalog to `assets/3d/puzzle-objects/`.
 
 Rebuild the complete set with:
 

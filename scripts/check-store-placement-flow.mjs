@@ -89,16 +89,26 @@ assert.equal(events[0][1].item,undefined,'The decoration shortcut opens the edit
 assert.deepEqual(events[1],['route','/']);
 console.log('Verified buy/place/preview handoffs, purchase failures, repeat-tap protection and current-room browsing.');
 
-setup();let shop=render();
-assert.equal(shop.some(n=>n.type==='AppBottomSheet'),false,'Closed categories do not mount a hidden native sheet');
-assert.equal(shop.find(n=>n.type==='FlatList').props.initialNumToRender,2,'First mount draws only two visible rows, four cards');
-shop.find(n=>n.type==='Pressable' && flatten(n).some(child=>child.props?.children==='store.tabKitchen')).props.onPress();
-shop=render();assert.equal(shop.find(n=>n.type==='AppBottomSheet').props.visible,true,'Categories remain accessible on demand');
-shop.find(n=>n.type==='AppBottomSheet').props.onClose();
-assert.equal(render().find(n=>n.type==='AppBottomSheet').props.visible,false,'Native sheet remains mounted for its dismissal animation');
+setup();
+const shop = render();
+assert.equal(shop.find(n => n.type === 'FlatList').props.initialNumToRender, 2, 'The first mount draws four cards');
+const categories = shop.find(n => n.type === 'AppActionMenu').props;
+const { DECORATION_STORE_CATEGORY_GROUPS, DECORATION_IDS_BY_STORE_TAB } = load('@/utils/decoration-store-sections');
+assert.equal(categories.showSectionTitles, true);
+assert.deepEqual(Array.from(categories.actions, a => a.section),
+  Array.from(DECORATION_STORE_CATEGORY_GROUPS).flatMap(group => Array.from(group.tabs, () => group.titleKey)));
+assert.deepEqual(Array.from(categories.actions, a => a.id).sort(), Object.keys(DECORATION_IDS_BY_STORE_TAB).sort());
+assert.deepEqual(Array.from(categories.actions).filter(a => a.selected).map(a => a.id), ['kitchen']);
+for (const action of categories.actions) {
+  action.onPress();
+  const updated = render();
+  assert.equal(updated.find(n => n.type === 'StoreTabBar').props.active, action.id);
+  assert.deepEqual(Array.from(updated.find(n => n.type === 'FlatList').props.data), Array.from(DECORATION_IDS_BY_STORE_TAB[action.id]));
+  assert.equal(updated.find(n => n.type === 'AppActionMenu').props.actions.find(a => a.selected).id, action.id);
+}
 setup();render();game.pet={...game.pet,homeRoomId:'bedroom'};render();focusEffect();
 assert.equal(render().find(n=>n.type==='StoreTabBar').props.active,'bedroom','A prefetched shop opens in the current room category');
-console.log('Verified bounded first card mount, lazy categories with native dismissal, and fresh category selection after prefetch.');
+console.log('Verified bounded first card mount, all grouped category actions and their selected states, and fresh category selection after prefetch.');
 
 const catalog=load('@/utils/store-catalog');
 const saleItem=(kind,item_id)=>({kind,item_id,base_price:40,sale_price:30,sale_starts_at:null,sale_ends_at:null,sale_label:'Autumn sale'});

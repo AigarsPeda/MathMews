@@ -286,7 +286,7 @@ export const MEDIUM_FRACTIONS = {
       'Десять сотых — это одна десятая, а десять десятых — одно целое. При обмене количество не меняется.'),
     steps: '1122222222',
     puzzles: old => old.map((p, slot) => {
-      const { mode, hundredths: n, digits } = p.payload;
+      const { mode } = p.payload;
       const respond = { 2: 'judge', 8: 'judge' }[slot];
       const stories = {
         0: W("Max's game is 0.85 downloaded. Shade that much.", 'Maksa spēles lejupielādes josla ir 0,85 pilna. Iekrāso tikpat daudz.', 'Игра Макса скачана на 0,85. Закрась столько же.'),

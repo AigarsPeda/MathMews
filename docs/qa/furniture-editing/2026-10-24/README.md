@@ -68,7 +68,7 @@ The refined instrumented sample recorded:
 | Initial preview callback | 2,506 ms |
 | Starting-location suggestion ready | 2,509 ms |
 
-The raw values are in [final-timings.json](final-timings.json). [blue-ball-refined.mp4](blue-ball-refined.mp4) preserves real playback speed and starts at raw recording time 3.8 seconds. The two instrumented runs are diagnostic samples, not a controlled benchmark or a p95 estimate. The proposed 500 ms warm movable-preview budget remains unmet. The scene-painted event is not proof of first accepted input; that milestone needs device profiling. The final pending-message and repeated-tap protection were added after this recording and checked by the store-flow test; final source was then reloaded successfully in the simulator.
+The raw values are in [final-timings.json](final-timings.json). [blue-ball-refined.mp4](https://github.com/AigarsPeda/MathMews/blob/4e6a383880a48d9c2b0b73472792996f13925c1d/docs/qa/furniture-editing/2026-10-24/blue-ball-refined.mp4) preserves real playback speed and starts at raw recording time 3.8 seconds. The two instrumented runs are diagnostic samples, not a controlled benchmark or a p95 estimate. The proposed 500 ms warm movable-preview budget remains unmet. The scene-painted event is not proof of first accepted input; that milestone needs device profiling. The final pending-message and repeated-tap protection were added after this recording and checked by the store-flow test; final source was then reloaded successfully in the simulator.
 
 ## Limits of the evidence
 

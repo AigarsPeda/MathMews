@@ -11,7 +11,7 @@ import { IconText as Text } from "@/components/ui/IconText";
 import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
 import type { AppIconName } from "@/constants/app-icons";
 import { StorePreviewSheet, type StorePreviewItem } from "@/components/store/StorePreviewSheet";
-import { AppBottomSheet } from "@/components/ui/AppBottomSheet";
+import { AppActionMenu } from "@/components/ui/AppActionMenu";
 import { getStoreGoalDetails } from "@/utils/store-goal";
 import { GameHeaderStats } from "@/components/economy/GameHeaderStats";
 import { CatSkinStoreCard } from "@/components/store/CatSkinStoreCard";
@@ -78,12 +78,10 @@ import {
   FlatList,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 function triggerHaptic() {
   if (Platform.OS !== "web") {
@@ -109,8 +107,6 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const catalogRevision = useStoreCatalog();
   const router = useRouter();
   const { t } = useTranslation();
-  const { height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const {
     isReady,
     hasCompletedOnboarding,
@@ -164,8 +160,6 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const placedDecorations = useMemo(() => pet.placedDecorations ?? [], [pet.placedDecorations]);
   const [activeTab, setActiveTab] = useState<StoreTab>(() => ({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
   const [ownedOnly, setOwnedOnly] = useState(false);
-  const [showCategories, setShowCategories] = useState(false);
-  const [categoriesMounted, setCategoriesMounted] = useState(false);
   const [preview, setPreview] = useState<StorePreviewItem | null>(null);
   const sales = getActiveStoreSales();
   const goal = getStoreGoalDetails(progress.storeGoal, wallet.coins, t);
@@ -219,6 +213,17 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     [recordInteraction],
   );
 
+  const categoryLabel = useCallback((tab: StoreTab) => t(`store.tab${tab[0].toUpperCase()}${tab.slice(1)}`), [t]);
+  const categoryActions = useMemo(() => DECORATION_STORE_CATEGORY_GROUPS.flatMap(group =>
+    group.tabs.map(tab => ({
+      id: tab,
+      label: categoryLabel(tab),
+      section: t(group.titleKey),
+      selected: tab === activeTab,
+      onPress: () => handleTabChange(tab),
+    })),
+  ), [activeTab, categoryLabel, handleTabChange, t]);
+
   const handleOpenSale = useCallback((sale: StoreSale) => {
     let tab: StoreTab = STORE_SALE_CATEGORIES[sale.kind].tab;
     if (sale.kind === 'decoration') {
@@ -227,7 +232,6 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
         : (Object.entries(DECORATION_IDS_BY_STORE_TAB).find(([, ids]) => includesSale(ids))?.[0] as StoreTab | undefined) ?? 'living';
     }
     setOwnedOnly(false);
-    setShowCategories(false);
     setPreview(null);
     handleTabChange(tab);
   }, [activeTab, handleTabChange]);
@@ -830,7 +834,13 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
         {sales.length > 0 ? <StoreSaleBanner sales={sales} activeTab={activeTab} onOpenSale={handleOpenSale} /> : null}
         <StoreTabBar active={activeTab} onChange={handleTabChange} sales={sales} />
         <View style={styles.filters}>
-          {isDecorationStoreTab(activeTab) ? <Pressable style={styles.filter} accessibilityRole="button" onPress={() => { setCategoriesMounted(true); setShowCategories(true); }}><Text style={styles.filterText}>{t(`store.tab${activeTab[0].toUpperCase()}${activeTab.slice(1)}`)}</Text><AppIcon name="chevron-down" size={moderateScale(14)} /></Pressable> : null}
+          {isDecorationStoreTab(activeTab) && (
+            <AppActionMenu style={styles.filter} label={`${t("store.chooseCategory")}, ${categoryLabel(activeTab)}`}
+              showSectionTitles actions={categoryActions}>
+              <Text style={styles.filterText}>{categoryLabel(activeTab)}</Text>
+              <AppIcon name="chevron-down" size={moderateScale(14)} />
+            </AppActionMenu>
+          )}
           <Pressable style={styles.filter} accessibilityRole="checkbox" accessibilityState={{ checked: ownedOnly }} onPress={() => setOwnedOnly(value => !value)}><View style={styles.checkbox}>{ownedOnly && <AppIcon name="check" size={moderateScale(16)} />}</View><Text style={styles.filterText}>{t("store.ownedOnly")}</Text></Pressable>
         </View>
         {goal ? <Text style={styles.goal}>{t("store.goalProgress", { name: goal.name, remaining: goal.remaining })}</Text> : null}
@@ -869,34 +879,6 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
           />}
         </View>
       </View>
-      {categoriesMounted ? <AppBottomSheet visible={showCategories} onClose={() => setShowCategories(false)} expanded>
-        <ScrollView
-          style={{ maxHeight: Math.max(0, height * 0.88 - insets.top - insets.bottom - moderateScale(48)) }}
-          contentContainerStyle={styles.categories}
-          nestedScrollEnabled={Platform.OS === "android"}
-        >
-          <Text style={styles.title}>{t("store.chooseCategory")}</Text>
-          {DECORATION_STORE_CATEGORY_GROUPS.map(group => (
-            <View key={group.titleKey} style={styles.categoryGroup}>
-              <Text style={styles.categoryHeading} accessibilityRole="header">{t(group.titleKey)}</Text>
-              <View style={styles.categoryRow}>
-                {group.tabs.map(tab => (
-                  <Pressable
-                    key={tab}
-                    style={[styles.category, activeTab === tab && styles.categorySelected]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: activeTab === tab }}
-                    onPress={() => { handleTabChange(tab); setShowCategories(false); }}
-                  >
-                    <Text style={styles.categoryLabel}>{t(`store.tab${tab[0].toUpperCase()}${tab.slice(1)}`)}</Text>
-                    {activeTab === tab ? <AppIcon name="check" size={moderateScale(18)} /> : null}
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-          ))}
-        </ScrollView>
-      </AppBottomSheet> : null}
       <StorePreviewSheet item={preview}
         owned={preview && ['toy', 'decoration', 'bed'].includes(preview.kind) ? inventory.has(`${preview.kind}:${preview.id}`) : preview?.owned}
         availabilityLabel={preview ? availabilityLabel(preview.kind, preview.id) : undefined}
@@ -924,13 +906,6 @@ const styles = StyleSheet.create({
   filter: { flexDirection: "row", alignItems: "center", gap: moderateScale(6), minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderRadius: 12, backgroundColor: GameColors.card },
   filterText: { color: GameColors.text, fontSize: 14, fontWeight: "700" },
   goal: { color: GameColors.text, fontSize: 14 },
-  categories: { padding: moderateScale(20), gap: moderateScale(20) },
-  categoryGroup: { gap: moderateScale(8) },
-  categoryHeading: { color: GameColors.textMuted, fontSize: moderateScale(15), fontWeight: "700" },
-  categoryRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: moderateScale(8) },
-  category: { width: "48%", minHeight: 48, flexDirection: "row", alignItems: "center", gap: moderateScale(6), padding: moderateScale(12), justifyContent: "center", borderRadius: 12, borderWidth: 2, borderColor: "transparent", backgroundColor: GameColors.background },
-  categorySelected: { borderColor: GameColors.secondary, backgroundColor: "#E8FAF8" },
-  categoryLabel: { flex: 1, color: GameColors.text, fontSize: moderateScale(14), fontWeight: "700" },
   loading: {
     flex: 1,
     alignItems: "center",

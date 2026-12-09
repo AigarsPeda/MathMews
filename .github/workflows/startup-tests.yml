@@ -13,6 +13,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
   startup:
     runs-on: ubuntu-latest
     steps:
@@ -28,7 +39,6 @@ jobs:
       - run: npm run catalog:check
       - run: npm run test:catalog
       - run: npm run test:release
-      - run: npx eslint . --max-warnings 0
       - run: npm run test:startup
       - name: Essential game checks
         run: npm run test:game

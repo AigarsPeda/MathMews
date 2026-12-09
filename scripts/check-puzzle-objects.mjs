@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-import sharp from 'sharp';
 const en=['easy','medium','hard'].flatMap(t=>readPuzzles('en', t));
 const lv=['easy','medium','hard'].flatMap(t=>readPuzzles('lv', t));
 const module={exports:{}};
@@ -18,7 +17,16 @@ for(const puzzle of en){
  const model=puzzle.taskVisual??(puzzle.type==='fair_share'?{kind:'share',items:puzzle.payload.items,groups:puzzle.payload.people,object:puzzle.payload.object}:undefined);
  if(model?.object){
   illustrated++;
-  const total=model.kind==='make_up'?model.target:model.kind==='share'?model.items:model.kind==='array'?model.rows*model.columns:model.kind==='join'?model.left+model.right:model.left;
+  let total;
+  switch (model.kind) {
+   case 'make_up': total = model.target; break;
+   case 'share': total = model.items; break;
+   case 'array': total = model.rows * model.columns; break;
+   case 'compare':
+   case 'join': total = model.left + model.right; break;
+   case 'take_away': total = model.left; break;
+   default: assert.fail(`Unknown quantity model: ${model.kind}`);
+  }
   let identities;
   for(let step=0;step<=(model.kind==='share'?Math.floor(model.items/model.groups):1);step++){
    const tokens=getQuantityTaskTokens(model,step).filter(t=>t.id.startsWith('counter-'));
@@ -49,6 +57,7 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/puzzle/PuzzleO
   if(id==='react/jsx-runtime')return{jsx,jsxs:jsx};
   if(id==='react')return{useState:initial=>[initial,()=>{}]};
   if(id==='react-native')return{View:'View',StyleSheet:{create:s=>s,absoluteFill:{}}};
+  if(id==='./kit/PracticeAffordances')return{EntryBuild:'EntryBuild'};
   if(id==='./kit/DiagramIcon')return{DiagramIcon:'DiagramIcon'};
   throw new Error(id);
  }

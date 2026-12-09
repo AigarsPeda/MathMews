@@ -1,10 +1,9 @@
-import { W, N, chart, read, most, least, diff, total, words, SAME, row, rowChart, tallyChart, mixedLine, seen } from './data-makers.mjs';
+import { W, N, chart, read, most, least, diff, total, words, row, rowChart, tallyChart, mixedLine, seen } from './data-makers.mjs';
 
 /** Easy data: sort, count, read bars, compare, add, tallies, picture rows and a small survey. Questions stay within 12 words. */
 const id = n => `easy-data-lesson-${n}`;
 const TWO = { steps: 2 };
 const q = (en, lv, ru) => W(en, lv, ru);
-const same = text => W(text, text, text);
 
 const HINT = {
   sort: q('Look for one kind at a time. Touch each one as you count it.',
@@ -68,7 +67,6 @@ const daily = {
   survey: i => diff(survey([7 + i % 4, 2 + (i * 3) % 5, 1 + i % 4]), 0, 1, q('How many more chose apples than bananas?', 'Par cik vairāk izvēlējās ābolus nekā banānus?', 'На сколько больше выбрали яблоки, чем бананы?')),
 };
 
-const YES = SAME;
 const BOTH = q('Both the same', 'Abi vienādi', 'Поровну');
 const APPLE = ['apple', 'apple'], COOKIE = ['cookie', 'cookie'];
 /** Anna's row and Max's row of the same thing, one picture each. */

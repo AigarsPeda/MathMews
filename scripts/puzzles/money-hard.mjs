@@ -1,4 +1,4 @@
-import { W, total, change, unit, afford, sale, words, eur, ct } from './money-makers.mjs';
+import { W, total, change, unit, afford, sale, words, eur } from './money-makers.mjs';
 import { weeks } from './money-medium.mjs';
 
 /** Hard money: unit prices, budgets, leftovers, change, sales, offers, shared bills, saving goals and a school fair. */

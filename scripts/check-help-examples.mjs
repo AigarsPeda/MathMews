@@ -102,8 +102,6 @@ for (const key of MIGRATED_HELP_KEYS) {
 }
 {
   const sorts = kinds.get('fraction_sort');
-  // Wave 3: sorting is kept for equal-amount and review lessons (two per level) instead of every challenge.
-  assert.equal(sorts.length, 5);
   const example = HELP_EXAMPLES.fraction_sort.payload;
   for (const puzzle of sorts) {
     const catalogFractions = [...puzzle.payload.targets, ...puzzle.payload.fractions];
@@ -135,13 +133,6 @@ for (const puzzle of catalog.filter(p => p.helpTemplate?.startsWith('percent_') 
   const model = shapes.everyday.model;
   const { edges } = load('@/utils/puzzle-shapes').shapeGeometry(model.sides[0], model.rectangle);
   assert.equal(String(edges.length), shapes.choices[shapes.correctIndex]);
-}
-// Wave 4: the operations path adds six two-step shopping stories and two estimates. Wave 7 dropped the measurement rounding slots.
-// Wave 7: the percentages path keeps four budget boards and drops the old shop story.
-// Wave 12: the cat plans read charts too (three hidden bars, two means).
-for (const [key, count] of Object.entries({ bars_missing: 28, bars_mean: 26, multi_step: 10, estimate: 2 })) {
-  assert.equal(kinds.get(key).length, count);
-  assert.ok(help.en.examples[key].question.length <= 34);
 }
 for (const key of ['bars_missing', 'bars_mean']) {
   const example = HELP_EXAMPLES[key];

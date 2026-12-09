@@ -22,9 +22,9 @@ Validation on 2026-10-06: game/startup checks, TypeScript, lint, asset coverage,
 
 The user does not want to pay for a cat model. The cat is now original Blender geometry from `original_cat.py`, with a fused sealed body, rounded head/paws, short neck, triangular ears and an upright hooked tail. Its anatomical rest skeleton and normalized skin weights are generated in the same rest pose. `game_cat.py` adds expressions, coat textures and all 36 game actions. Belly weights are restricted away from the leg regions; elbows use stable backward poles and rear knees use forward poles. The collar is painted on the deforming skin so it cannot float away in seated poses. The editable result is `prototypes/cat-model/cat-orange.blend`. The downloaded J-Toastie source and its study script are superseded.
 
-- The app will not be used on the web. Use native menus wherever practical.
+- The app will not be used on the web. Use the shared app-styled dropdown on iOS and Android.
 - Follow the latest compact cartoon cat proportions, game coat colors, pastel room style, upright cupped ears, and continuous 1×–3× pinch zoom with panning. Real-cat reference photos guide torso anatomy.
-- Use the app's original colorful Blender icons across the interface and native menus.
+- Use the app's original colorful Blender icons across the interface and dropdown menus.
 - All four Play activities are free, including at zero coins and 100% happiness.
 - Facial expressions, whiskers, and plush surfaces must match across all coats and animations.
 - Keep the room visible. Casual speech is brief; loading shows the cat, title, and one honest progress bar.
@@ -45,9 +45,9 @@ The previous handoff is preserved in [the historical archive](docs/handoff/2026-
 
 ### Native controls and icons
 
-Play, Cat actions, and room-item menus share `NativeActionMenu`. iOS uses SwiftUI `Host`/`Menu`; Android uses Compose `DropdownMenu`. Measure the React Native trigger wrapper with `onLayout` and supply explicit dimensions. Preserve disabled/destructive behavior, accessibility labels, and furniture drag responders.
+The Decorate/Shop, cat and room-item menus and the store category filter share `AppActionMenu`. The dropdown anchors to the pressed control and scrolls when the list exceeds the available space. Keep explicit hit areas for invisible room controls, accessible labels and disabled/destructive actions.
 
-The family contains 68 transparent 256×256 PNG icons. iOS loads local bundled raster images into SwiftUI labels; Android uses `tint={null}` to preserve color. Use `AppIcon` for standalone images and `IconText` for translated inline markers. Keep math notation and diagrams as native text/drawings. The cat icon uses the shared production cat head.
+The family contains 68 transparent 256×256 PNG icons. Dropdown rows render untinted artwork with `AppIcon` on both platforms. Use `AppIcon` for standalone images and `IconText` for translated inline markers. Keep math notation and diagrams as native text/drawings. The cat icon uses the shared production cat head.
 
 See [icon documentation and rebuild instructions](docs/art/app-icons/README.md) and [the family review](docs/art/app-icons/review.png).
 
@@ -88,7 +88,7 @@ Cloud sync is local-first whole-save snapshots, with timestamp comparison on ini
 | Area | Primary files |
 | --- | --- |
 | Home/care/free play | `app/index.tsx`, `constants/cat-play.ts`, `components/home/PlayMenuButton.tsx` |
-| Native menu adapters | `components/ui/NativeActionMenu.ios.tsx`, `NativeActionMenu.tsx`, `NativeActionMenu.types.ts` |
+| Dropdown menus | `components/ui/AppActionMenu.tsx` |
 | Shared icon system | `components/ui/AppIcon.tsx`, `IconText.tsx`, `constants/app-icons.ts`, `inline-icons.ts`, `assets/icons/` |
 | Room controls/motion | `components/pet/PetStage.tsx`, `hooks/use-room-activity.ts`, `use-room-editor.ts`, `utils/room-activities.ts`, `constants/cat-room-motion.ts` |
 | Speech | `hooks/use-pet-speech.ts`, `utils/pet-speech.ts`, `components/pet/PetSpeechBubble.tsx` |
@@ -118,7 +118,6 @@ Successful practices: share model/clip sources across coats; inspect the actual 
 ## What did not work
 
 - Asset-catalog-only launch images left a cream-only system snapshot. Use ordinary bundled PNGs with valid Xcode copy-phase references and `isBuildFile: true`. Removed custom early-window/storyboard-scene experiments did not solve the gap; keep normal `EXExpoAppSceneDelegate` behavior.
-- Intrinsic sizing shrank native menu triggers and left accessibility labels empty. Keep explicit measured dimensions. Earlier community-menu implementations have been replaced by the current SwiftUI/Compose adapters.
 - Speech inside the scaled scene became blurry and misplaced at 3×. Keep the screen-size overlay; zero-size wrappers also hid accessibility bounds.
 - A permanent contextual fallback brought the reminder back after action speech. Keep the current timed lifecycle and action priority.
 - Tail curves need keyed point coordinates and both Bezier handles; stale AUTO handles broke saved playback. Animated custom controls such as `box_activity` must start as floats, not integers.

@@ -46,7 +46,7 @@ import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import { useContext, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 
 export { hasOperationsReveal, operationsWorkedAnswer, OPERATIONS_REVEAL_TYPES } from '@/utils/operations-reveal';
 

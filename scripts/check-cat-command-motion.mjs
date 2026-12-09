@@ -52,8 +52,54 @@ const walk = (start, end, extra = {}) => ({ path: [start, end], distance: pathLe
 const failures = [];
 function check(name, fn) { try { fn(); console.log(`Verified ${name} at ${currentFps} FPS`); } catch (error) { failures.push(error); console.error(name + ': ' + error.message); } }
 
+// Start on the viewer's side of the ball, where the nearest swat would show the cat's back.
+const roomTools = load('@/utils/native-room-world');
+const toyRoom = roomTools.buildNativeRoomWorld({ width: 390, height: 420, petSize: 80, sizeScale: 1,
+  decorations: [], toys: [{ toyId: 'blueBall', instanceId: 'ball', offset: { x: 0, y: 0 } }] });
+for (const at of [[0, 0], [-2.14, -2.14]]) {
+  const toy = toyRoom.objects[0];
+  const shift = point => [point[0] + at[0] - toy.position[0], point[1], point[2] + at[1] - toy.position[2]];
+  const room = { ...toyRoom, objects: [{ ...toy, min: shift(toy.min), max: shift(toy.max), position: shift(toy.position) }] };
+  const plan = { kind: 'toyPlay', steps: [], targetInstanceId: 'ball' };
+  const step = { animation: 'walk', position: { x: 0, y: 0 }, durationMs: 1000 };
+  const route = roomTools.prepareNativeStep(plan, step, roomTools.catScreenPoint([1, FLOOR_Y, 1], room), room, FLOOR_Y).native;
+  assert.equal(route.blocked, false, 'A corner ball remains playable when the preferred side is against the wall');
+  const arrival = route.path.at(-1);
+  const swat = roomTools.prepareNativeStep(plan, { ...step, animation: 'batToy' }, roomTools.catScreenPoint(arrival, room), room, FLOOR_Y).native;
+  const look = Math.atan2(at[0] - arrival[0], at[1] - arrival[2]);
+  assert.ok(Math.cos(swat.heading - look) > .999, 'The cat aims its paws at the actual ball');
+  if (at[0] === 0) assert.ok(Math.cos(swat.heading - Math.PI / 4) > .65, 'The face is visible during open-floor play');
+  for (const [i, p] of route.path.entries()) {
+    const prev = route.path[Math.max(0, i - 1)];
+    for (let k = 0; k <= 10; k++) {
+      const x = prev[0] + (p[0] - prev[0]) * k / 10, z = prev[2] + (p[2] - prev[2]) * k / 10;
+      assert.ok(Math.hypot(x - at[0], z - at[1]) >= route.navigation.toyClearance.radius - .002,
+        'The cat walks around the ball before the first swat');
+    }
+  }
+}
+
 for (const fps of [30, 60, 120]) {
 currentFps = fps;
+
+check('free play turns a rear-facing cat in place before its animation starts', () => {
+  for (const reduced of [false, true]) {
+    slots = [];
+    const end = [-.7, FLOOR_Y, -.7];
+    render({ active: true, world, playback, travel: walk(world.home, end) }); tick(2.1);
+    assert.ok(Math.cos(heading - Math.PI / 4) < -.95);
+    const action = { active: true, world, reduceMotion: reduced, playback: { kind: 'segment', segment: { assetKey: 'ballToss' } } };
+    render(action); tick(1 / fps);
+    if (!reduced) {
+      assert.ok(Math.cos(heading - Math.PI / 4) < -.95, 'The first frame keeps the visible orientation');
+      render({ ...action, active: false }); const before = heading; tick(.3); assert.equal(heading, before);
+      render(action); tick(1.3);
+    }
+    assert.equal(animation.name, 'ballToss');
+    assert.ok(Math.cos(heading - Math.PI / 4) > .8);
+    assert.ok(pathLength([position, end]) < .001);
+  }
+});
 
 check('identical playback snapshots preserve walking position and clock', () => {
   slots = [];

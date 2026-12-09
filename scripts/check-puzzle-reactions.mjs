@@ -15,6 +15,10 @@ for (const name of [...success, ...retry]) {
   assert.ok(Math.abs(brief.model.duration / brief.model.rate - .75) < .00001, 'Ordinary feedback fits within 750 ms');
 }
 assert.equal(reaction({ retries: 1 }), 'puzzleProud', 'A corrected mistake gets the modest nod');
+for (const kind of ['practice', 'challenge']) {
+  assert.equal(reaction({ kind, retries: 1, finalStage: true, practiceFinished: true, completedCount: 50 }),
+    'puzzleProud', 'Correcting a mistake takes priority over an endpoint celebration');
+}
 assert.equal(reaction({ completedCount: 5 }), 'puzzleBounce');
 assert.equal(reaction({}), reaction({}), 'Rendering again does not reroll the reaction');
 assert.equal(new Set([0, 1, 2].map(retries => reaction({ correct: false, retries }))).size, 3, 'Mistakes cycle through all three gentle performances');

@@ -88,7 +88,7 @@ Preserve several good decisions. Worked visual help is free, every puzzle receiv
 
 After an incorrect submitted answer, the result sheet shows the puzzle's single `hint`. Correct answers show its `explanation`. Retrying reshuffles applicable choices and clears most task state. Picture help is available before submission and again after dismissing the result and retrying, rather than as a direct action on the incorrect-result sheet. Help use is not attached to the learning evidence.
 
-Picture help is currently a worked demonstration, not a scored practice exercise. For example, `VisualPracticeBoard` renders the scene used by the explanation player. Its filename should not be interpreted as evidence of a separate practice-to-transfer loop.
+Picture help shows a worked demonstration. The learner submits a scored answer on the puzzle screen.
 
 Relevant code: [visual templates](../constants/visual-explanations.ts), [worked scenes](../constants/visual-practice.ts), [help sheet](../components/puzzle/VisualHelpSheet.tsx), [answer checking](../utils/puzzle-type.ts), [rewards and completion](../utils/game-operations.ts), [topic stats](../utils/topic-stats.ts), and [game constants](../constants/game.ts).
 

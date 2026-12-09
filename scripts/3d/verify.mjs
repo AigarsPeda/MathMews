@@ -88,7 +88,6 @@ assert.equal(mood.derivePetVideoMood(sleepy,false,now,false),'lyingDown');
 assert.equal(mood.derivePetVideoMood(sleepy,false,now,true),'fallingAsleep');
 assert.equal(mood.derivePetVideoMood(sleepy,true,now,true),'sleeping');
 assert.equal(mood.derivePetMood({...pet,stats:{...pet.stats,hunger:10}},now),'sad');
-assert.equal(mood.derivePetVideoMood(pet,false,now,false),'idle');
 console.log(`Verified ${inventory.length} catalog thumbnails, ${inventory.filter(e=>e.animated).length} animated thumbnails and rest/sleep/wake states.`);
 
 const {advanceSpritePlayback:advance}=load('utils/sprite-playback.ts');

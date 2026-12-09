@@ -4,7 +4,7 @@ The app uses 87 original Blender renders with the room's materials, soft edges, 
 
 The runtime assets are transparent 256 × 256 PNGs in `assets/icons`. `constants/app-icons.ts` statically registers every file for Metro. Use `AppIcon` for standalone art and `IconText` for translated inline markers. Mathematical text and diagrams remain native text and drawings. Counts, rewards, saved progress, and room behavior remain governed by the existing game logic.
 
-Native iOS menus load the bundled images through `expo-asset` and place local images inside SwiftUI labels. Android uses native Compose dropdowns with `tint={null}` to preserve the PNG colors. The control supplies its localized accessibility label; decorative images do not create extra focus targets.
+Room dropdowns on iOS and Android display the original PNG colors through the shared `AppIcon` component. The control supplies its localized accessibility label; decorative images do not create extra focus targets.
 
 ## Rebuild
 

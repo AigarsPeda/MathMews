@@ -14,9 +14,9 @@ The living-room chair could be moved out of a sofa overlap without moving the so
 
 ## Problems reproduced
 
-1. **Long kitchen pause.** Moving the selected sink counter toward the center caused a visible stall before its preview changed. In [kitchen-freeze.mp4](kitchen-freeze.mp4), the in-game clock holds at 02:22 and then jumps to 02:28. This clip starts at second 38 of the original recording and preserves playback speed.
+1. **Long kitchen pause.** Moving the selected sink counter toward the center caused a visible stall before its preview changed. In [kitchen-freeze.mp4](https://github.com/AigarsPeda/MathMews/blob/4e6a383880a48d9c2b0b73472792996f13925c1d/docs/qa/furniture-smoothness/2026-10-24/kitchen-freeze.mp4), the in-game clock holds at 02:22 and then jumps to 02:28. This clip starts at second 38 of the original recording and preserves playback speed.
 2. **The editing dock hides the target.** After dragging the kitchen island toward the foreground, its controls covered most of it. An attempt to grab its visible upper edge selected the sink counter instead. The selected-outline priority does not solve this dock obstruction.
-3. **Contradictory validity feedback.** Chair drops displayed green “Ready to place” or “Aligned” while the dock reported that the position may block the cat's way out. The move remained uncommitted. The first case appears in [living-room-drag.mp4](living-room-drag.mp4), which starts at second 7 of the original recording and preserves playback speed.
+3. **Contradictory validity feedback.** Chair drops displayed green “Ready to place” or “Aligned” while the dock reported that the position may block the cat's way out. The move remained uncommitted. The first case appears in [living-room-drag.mp4](https://github.com/AigarsPeda/MathMews/blob/4e6a383880a48d9c2b0b73472792996f13925c1d/docs/qa/furniture-smoothness/2026-10-24/living-room-drag.mp4), which starts at second 7 of the original recording and preserves playback speed.
 
 ## Timing and profile
 

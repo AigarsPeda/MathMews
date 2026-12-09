@@ -1,5 +1,4 @@
 import type { StorePackId } from '@/constants/store-packs';
-import type { StorePurchaseResult } from '@/types/store';
 import { roomFurnitureVersion, applyRoomObjectEdits, createRoomPlacementDraft, houseFurnitureInventory, storedRoomItems, type RoomObjectEdit, type RoomPlacementDraft } from '@/utils/room-edit';
 import { applyLearningReview } from "@/utils/learning-review";
 import type { LearningAttemptContext } from "@/types/learning";
@@ -53,6 +52,7 @@ import type {
   ToyPurchaseResult,
   DecorationPurchaseResult,
   SkinPurchaseResult,
+  StorePurchaseResult,
 } from "@/types/store";
 import type { GameSave } from "@/types/save";
 import {

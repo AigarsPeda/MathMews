@@ -1,4 +1,4 @@
-import { W, read, pour, space, litres, servings, words, ml, lt } from './capacity-makers.mjs';
+import { W, read, pour, space, litres, servings, words } from './capacity-makers.mjs';
 
 /** Easy capacity: full and empty, holding more, counting cups, the first millilitres and litres. Questions stay within 12 words. */
 const id = n => `easy-capacity-lesson-${n}`;

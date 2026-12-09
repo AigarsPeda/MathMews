@@ -1,5 +1,5 @@
 import { lvCount, ruForm } from './count-forms.mjs';
-import { W, add, mul, div, grow, squares, triangles, next, gap, machine, mend, slip, ask, run, times, typed, judged, review } from './patterns-makers.mjs';
+import { W, add, mul, div, grow, squares, triangles, next, gap, machine, mend, slip, ask, run, typed, judged, review } from './patterns-makers.mjs';
 
 /**
  * Hard patterns, ages 10–12: larger steps, doubling and halving, multiplying, two-step machines, rules from pairs,

@@ -2,9 +2,7 @@ import { PuzzlePreviewGame } from '@/components/dev/PuzzlePreviewGame';
 /** Production screens with disposable local progress. No player save is written. */
 import { type PuzzleLayoutMeasurement, PlaySession } from '@/app/play';
 import { LocaleContext } from '@/contexts/LocaleProvider';
-import type { Puzzle } from '@/types/puzzle';
 import { getPuzzlesByDifficulty, PUZZLE_DIFFICULTIES } from '@/constants/puzzles';
-import { getPuzzleType } from '@/utils/puzzle-type';
 import { getTimedChallengeLevel } from '@/constants/curriculum';
 import { getPathLesson } from '@/constants/puzzle-path';
 import type { AppLocale } from '@/types/locale';
@@ -566,7 +564,7 @@ export default function PuzzleLayoutFixture() {
       setRows(current => [...current, {...metrics,...item}]);
       
     },180);
-  },[index,item,params.single,params.example]);
+  },[item]);
   if (!__DEV__) return <Redirect href="/" />;
   return <I18nextProvider i18n={language}><LocaleContext.Provider value={{ locale, isReady: true, setLocale: async () => {} }}><PuzzlePreviewGame>
     <View style={{ flex: 1 }}>{item ? ready && <><PlaySession key={params.example ?? index} session={{ lesson, level, phase: 0 }} onLayoutMeasured={measured} /><Text testID="audit-variant" style={{position:"absolute",left:0,top:0,width:1,height:1,opacity:0.01}}>{item.variant}</Text><Pressable testID="audit-next" accessibilityLabel="Audit next" accessibilityRole="button" onPress={() => setStep(index+1)} style={{position:"absolute",left:"45%",top:56,width:44,height:44}} /></> : <View><Text testID="layout-done">Audit complete</Text>

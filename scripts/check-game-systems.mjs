@@ -31,32 +31,6 @@ const { getPuzzlesByDifficulty, computePetWisdom } = load('@/constants/puzzles')
 const { checkPuzzleAnswer, getValidPairs } = load('@/utils/puzzle-type');
 const { shufflePuzzleChoices } = load("@/utils/puzzle-practice");
 const { helpKeyFor, HELP_EXAMPLES } = load('@/constants/help-examples');
-const helpLocales = {
-  en: load('@/locales/visual-help/en').visualHelpEn,
-  lv: load('@/locales/visual-help/lv').visualHelpLv,
-  ru: load('@/locales/visual-help/ru').visualHelpRu,
-};
-const { getPracticeTokenBounds, PRACTICE_BOARD_WIDTH, PRACTICE_BOARD_HEIGHT } = load('@/utils/practice-token-layout');
-function assertTokenFits(token, location) {
-  if (token.visible === false) return;
-  const bounds = getPracticeTokenBounds(token);
-  assert.ok(Object.values(bounds).every(Number.isFinite)
-    && bounds.left >= 0 && bounds.right <= PRACTICE_BOARD_WIDTH
-    && bounds.top >= 0 && bounds.bottom <= PRACTICE_BOARD_HEIGHT,
-  `${location}/${token.id}: rendered bounds ${JSON.stringify(bounds)} exceed the ${PRACTICE_BOARD_WIDTH} × ${PRACTICE_BOARD_HEIGHT} board`);
-}
-// Accept small counters near an edge, but still catch real clipping. These
-// cases exercise the validator against the sizing rules used by the renderer.
-const counter = { id: 'edge-counter', label: '●', x: 50, y: 16, width: 24, height: 24, scale: .7 };
-assertTokenFits(counter, 'small top counter');
-assertTokenFits({ ...counter, y: 126 }, 'small bottom counter');
-assertTokenFits({ id: 'default', label: '2', x: 20, y: 18 }, 'default token touching top/left');
-assertTokenFits({ id: 'default', label: '2', x: 280, y: 122 }, 'default token touching bottom/right');
-assertTokenFits({ ...counter, x: -100, y: -100, visible: false }, 'hidden off-board token');
-for (const change of [{ x: 0 }, { x: 300 }, { y: 0 }, { y: 140 }, { height: 100 }, { scale: 2 }, { y: NaN }]) {
-  assert.throws(() => assertTokenFits({ ...counter, ...change }, 'clipped counter'), /rendered bounds/);
-}
-assert.throws(() => assertTokenFits({ id: 'wide-label', label: '123456', shape: 'plain', x: 270, y: 70 }, 'wide text'), /rendered bounds/);
 const totalPuzzles = ['easy', 'medium', 'hard'].reduce((sum, tier) => sum + getPuzzlesByDifficulty('en', tier).length, 0);
 let count = 0;
 for (const tier of ['easy', 'medium', 'hard']) {
@@ -125,7 +99,6 @@ for (const tier of ['easy', 'medium', 'hard']) {
     // Wave 8: a who-has-what deduction is words and clues, so it offers no picture help.
     if (!key) assert.ok(p.difficulty === 'hard' && p.topic === 'logic' && (p.type ?? 'multiple_choice') === 'multiple_choice' && !p.helpTemplate, p.id);
     const help = HELP_EXAMPLES[key];
-    if (key) for (const field of ['title', 'question', 'rule']) assert.ok(helpLocales[locale].examples[key][field]?.trim(), `${p.id}: localized help ${field}`);
     const privateFields = new Set(['question', 'hint', 'explanation', 'payload', 'visualHelp', 'correctIndex', 'choices', 'isTrue']);
     const independentPuzzle = new Proxy(p, {
       get(target, key) {

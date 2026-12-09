@@ -46,7 +46,7 @@ const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
 export function getFractionReview(lesson: LearningLesson, day: number): ReviewQuestion | null {
   const skills = SKILLS[lesson.id];
   if (!skills) return null;
-  const key = `${lesson.id}/${day}`, v = reviewHash(`${key}/values`);
+  const key = `${lesson.id}/${day}`;
   const skill = skills[(day + reviewHash(lesson.id)) % skills.length];
   const easy = lesson.difficulty === 'easy', hard = lesson.difficulty === 'hard';
   /** Independent small draws from the same daily seed. */
@@ -66,8 +66,6 @@ export function getFractionReview(lesson: LearningLesson, day: number): ReviewQu
     lv: `Kura daļa ir vislielākā: ${names[0]}, ${names[1]} vai ${names[2]}?`,
     ru: `Что больше всего: ${names[0]}, ${names[1]} или ${names[2]}?`,
   });
-  /** Three different items from a list. */
-  const three = <T,>(list: readonly T[]) => [0, 1, 2].map(i => list[(draw('start', list.length) + i * (1 + draw('gap', Math.floor((list.length - 1) / 2)))) % list.length]);
 
   if (skill === 'colored-count') {
     const d = [2, 3, 4, 6][draw('d', 4)], n = 1 + draw('n', d);

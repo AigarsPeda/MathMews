@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { russianOverrides } from './russian-content.mjs';
-import { W, trio } from './addition-path.mjs';
+import { trio } from './addition-path.mjs';
 import { mixAllowed, responseExample } from './activity-mix.mjs';
 import { EASY_FRACTIONS } from './fraction-easy.mjs';
 import { MEDIUM_FRACTIONS } from './fraction-medium.mjs';

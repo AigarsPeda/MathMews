@@ -2,7 +2,6 @@ import { PuzzleText } from '@/components/puzzle/PuzzleText';
 import { Announce } from './Announce';
 import { Ink } from '@/constants/puzzle-theme';
 import { moderateScale } from '@/utils/scale';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 

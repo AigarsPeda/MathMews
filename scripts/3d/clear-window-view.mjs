@@ -1,4 +1,5 @@
 // A continuous landscape across the panes, with separate lights for the sky and the cottages after dusk.
+import { Buffer } from 'node:buffer';
 import sharp from 'sharp';
 
 const width = 640, height = 400;

@@ -1,4 +1,4 @@
-import { W, read, pour, space, litres, servings, containers, words, ml, lt, mix, plain, rot, full, need } from './capacity-makers.mjs';
+import { W, read, pour, space, litres, servings, containers, words, ml, lt, mix, rot, full, need } from './capacity-makers.mjs';
 
 /** Medium capacity: litres and millilitres, finer scales, adding and topping up, portions, unit swaps, recipes and mistakes. */
 const id = n => `medium-capacity-lesson-${n}`;
@@ -72,7 +72,6 @@ const shortOf = (have, litresTarget) => {
 };
 const inMl = (en, lv, ru) => q(`How many millilitres are in ${en}?`, `Cik mililitru ir ${lv}?`, `Сколько миллилитров в ${ru}?`);
 const inMlAlt = (en, lv, ru) => q(`How many millilitres make ${en}?`, `Cik mililitru veido ${lv}?`, `Сколько миллилитров составляют ${ru}?`);
-const sumExp = (text) => q(text, text, text);
 
 const dailyUnits = i => i < 6 ? litres(1000 * (1 + i % 3), 4000 + 1000 * Math.floor(i / 3), HOWL())
   : litres(1000 * (i - 4), 8000, HOWL());

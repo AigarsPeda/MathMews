@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { RenderCallbackContext, useAnimator, useFilamentContext, useModel, type FilamentModel } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import { resolveCatSkinId } from '@/constants/cat-skins';
-import { FLOOR_Y, isFree, nearestFree, findCatRoomRoute, pathLength, movingCatRoute, catScreenPoint, projectWorld, hasNativeArrived, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-world';
+import { FLOOR_Y, ROOM_VIEW_HEADING, isFree, nearestFree, findCatRoomRoute, pathLength, movingCatRoute, catScreenPoint, projectWorld, hasNativeArrived, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-world';
 import type { PetPlaybackState } from '@/pet-display/types';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
 import { resolveTailContact, tailJointAngle, tailParentAxis, type TailContact } from '@/utils/native-cat-contact';
@@ -175,7 +175,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
   const command = useSharedValue({ id: 0, homeAnchor, activityKey, commandAttention, bowlTarget, segments, travel, world, active, reduceMotion, rugSurfaces,
     recoveryPosition: undefined as Vec3 | undefined, steering: undefined as ReturnType<typeof movingCatRoute> });
   const commandRevision = useRef<{ id: number; activityKey?: string; segments?: typeof segments; travel?: NativeTravel; homeAnchor?: Vec3 }>({ id: 0 });
-  const state = useSharedValue({ id: -1, elapsed: 0, index: 0, complete: false, roomComplete: false, heading: world ? Math.PI / 4 : 0, distance: 0,
+  const state = useSharedValue({ id: -1, elapsed: 0, index: 0, complete: false, roomComplete: false, heading: world ? ROOM_VIEW_HEADING : 0, distance: 0,
     position: (initialPosition ?? world?.home ?? [0, 0, 0]) as Vec3, homeAnchor, routeStart: (world?.home ?? [0, 0, 0]) as Vec3, report: 0, ready: false, clip: -1, clipTime: 0, previous: -1, previousTime: 0, blend: 1, blendSeconds: .12,
     recoveringAction: false, recoveryTime: 1, recoveryPose: [] as number[][], recoveryOffsets: [] as ReturnType<typeof catPoseCorrection>[],
     blendApplied: 1, blendEased: false, idleOffset: 0, napReverseEntry: false,
@@ -240,7 +240,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     const departing=changed && frame.ready && !frame.sourceJump && !frame.routeLegs.length
       && frame.turnElapsed>=frame.turnDuration && (previousClip==='idle' || previousClip==='walk'&&frame.elapsed>=frame.routeDuration);
     const landed=changed && frame.ready && frame.sourceJump && frame.landingPending && frame.jumpPhase>=CAT_LANDING_WALK_PHASE;
-    const steering=(moving||departing||landed)&&!reduceMotion && !recoveryPosition ? movingCatRoute(travel,frame.position,frame.heading,(departing?0:frame.gaitSpeed)*(world?.catScale??1),world,departing||landed,landed) : undefined;
+    const steering=(moving||departing||landed)&&!reduceMotion && !recoveryPosition ? movingCatRoute(travel,frame.position,frame.heading,(departing?0:frame.gaitSpeed)*(world?.catScale??1),navigationWorld,departing||landed,landed) : undefined;
     command.value = { id, homeAnchor, activityKey, commandAttention, bowlTarget, segments, travel: nextTravel, world, active, reduceMotion, rugSurfaces, recoveryPosition, steering };
   }, [activityKey, active, command, commandAttention, bowlTarget, homeAnchor, initialPosition, reduceMotion, rugSurfaces, segments, state, travel, world]);
   const clips = useMemo(() => {
@@ -492,6 +492,21 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       else if (request.world && (!frameState.ready || request.homeAnchor?.some((v, i) => v !== frameState.homeAnchor?.[i]))) {
         frameState.position = request.recoveryPosition ?? (!frameState.ready && initialPosition ? initialPosition : request.world.home);
       }
+      if (!request.travel && request.world && Math.abs(frameState.position[1] - FLOOR_Y) < .04
+        && ['ballToss', 'yarnRoll', 'featherChase', 'box1', 'box2', 'dance', 'excited', 'petLean', 'eating'].includes(request.segments[0]?.name)) {
+        const yaw = ROOM_VIEW_HEADING - frameState.heading;
+        const delta = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+        if (Math.abs(delta) > Math.PI / 3) {
+          // Keep the nearer cheek visible and use the normal paw-stepping turn.
+          const turn = delta - Math.sign(delta) * Math.PI / 6;
+          if (request.reduceMotion) frameState.heading += turn;
+          else {
+            frameState.turnFrom = frameState.heading;
+            frameState.turnAngle = turn;
+            frameState.turnDuration = catTurnDuration(turn);
+          }
+        }
+      }
       frameState.homeAnchor = request.homeAnchor;
     }
     const deltaSeconds = request.active ? Math.min(1 / 15, Math.max(0, timeSinceLastFrame)) : 0;
@@ -513,7 +528,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     let segment = request.segments[frameState.index];
     if (!segment)
       return;
-    const touch = segment.name === 'featherChase' && !request.reduceMotion && featherTouch?.value;
+    const touch = segment.name === 'featherChase' && !turning && !request.reduceMotion && featherTouch?.value;
     const previousFeather = newCommand ? undefined : frameState.feather;
     const guided = touch && request.world ? followFeather(touch, frameState.position, frameState.heading,
       request.world.catScale, request.world.width, deltaSeconds, previousFeather) : undefined;
@@ -604,6 +619,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
         frameState.position = [path[0][0], path[0][1], path[0][2]];
       if (turning) turnPhase = frameState.turnElapsed / frameState.turnDuration;
     }
+    else if (turning) turnPhase = frameState.turnElapsed / frameState.turnDuration;
     const moved = Math.hypot(frameState.position[0] - previousPosition[0], frameState.position[2] - previousPosition[2]);
     frameState.distance += moved;
     const aheadDistance = lookAhead ? Math.hypot(lookAhead[0] - frameState.position[0], lookAhead[2] - frameState.position[2]) : 0;
@@ -1277,22 +1293,23 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     const floorPush = journey?.jump && segment.name === 'jumpOn' && hopPhase !== undefined
       && hopPhase <= CAT_JUMP_TAKEOFF && frameState.position[1] <= FLOOR_Y + .001;
     if (request.rugSurfaces?.length && supportingPaws.length) {
+      const eating = selectedClip === 'eating';
       const lifts = supportingPaws.map(paw => {
         const p = transformManager.getWorldTransform(paw).translation;
         // Contact IK corrects compression below the pad. Keep it from lifting
         // the whole cat a second time on a rug.
         const pivot: Vec3 = floorLanding || floorPush ? [p[0], Math.max(p[1], frameState.position[1]+.10*scale), p[2]] : p;
-        return rugPawLift(frameState.position[1], pivot, request.rugSurfaces, scale, walking);
+        return rugPawLift(frameState.position[1], pivot, request.rugSurfaces, scale, walking || eating);
       });
-      // Across an edge the torso follows the average height, while each foot
-      // keeps its original stride relative to the surface directly beneath it.
-      const crossing = walking && turningRig && !request.reduceMotion && !posingFeet && !crawling;
-      const lift = crossing ? lifts.reduce((sum, height) => sum + height, 0) / lifts.length : Math.max(...lifts);
+      // When a meal straddles the rug edge, the front and rear pads can
+      // rest on different surfaces throughout the eating clip.
+      const individualSupport = turningRig && (eating || walking && !request.reduceMotion && !posingFeet && !crawling);
+      const lift = individualSupport ? lifts.reduce((sum, height) => sum + height, 0) / lifts.length : Math.max(...lifts);
       if (lift > 0) {
         frameState.supportLift = lift;
         transformManager.setTransform(entity, transform.translate([0, lift, 0]));
         renderedPosition = [frameState.position[0], frameState.position[1] + lift, frameState.position[2]];
-        if (crossing) {
+        if (individualSupport) {
           for (const [i, leg] of turningRig.legs.entries()) {
             const offset = lifts[i] - lift;
             if (Math.abs(offset) < .001 * scale) continue;

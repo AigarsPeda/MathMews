@@ -28,7 +28,7 @@ export function buildRugSurfaces(world?: NativeRoomWorld): RugSurface[] {
 }
 
 /** Blend floor contact into the compressible pile under the toe pads. */
-export function rugPawLift(baseY: number, paw: Vec3, surfaces: RugSurface[], scale: number, walking = false): number {
+export function rugPawLift(baseY: number, paw: Vec3, surfaces: RugSurface[], scale: number, uprightPads = false): number {
   'worklet';
   let lift = 0;
   // The paw pivot is narrower than its pad. Support spreads across the pad
@@ -45,7 +45,7 @@ export function rugPawLift(baseY: number, paw: Vec3, surfaces: RugSurface[], sca
       ? (1 - Math.hypot(x / surface.halfX, z / surface.halfZ)) * Math.min(surface.halfX, surface.halfZ)
       : Math.min(surface.halfX - Math.abs(x), surface.halfZ - Math.abs(z));
     // A reclining paw can overlap an edge with the toe while its joint is outside.
-    const coverage = walking ? (inside + radius) / (2 * radius) : (inside + 2 * radius) / radius;
+    const coverage = uprightPads ? (inside + radius) / (2 * radius) : (inside + 2 * radius) / radius;
     const overlap = Math.max(0, Math.min(1, coverage));
     const weight = overlap * overlap * (3 - 2 * overlap);
     if (weight === 0) continue;

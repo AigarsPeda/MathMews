@@ -75,8 +75,9 @@ Use **Find furniture and toys** in the room tools to furnish the current space. 
 
 ## Test suites
 
-Automatic CI keeps type checking, lint, startup, account/wallet tests, catalog
-validation, release checks, required runtime assets and 16 essential game checks.
+On pushes to `main` and on pull requests, CI runs `npm run lint` independently
+of type checking, startup, account/wallet tests, catalog validation, release
+checks, runtime asset verification and the essential game tests.
 `npm run test:game` covers saved progress, answers, lives, rewards, purchases,
 room edits, recovery and completion of cat commands. Each script covers multiple
 scenarios. Use `npm run test:game -- --list` to see the current selection.
@@ -89,7 +90,7 @@ Detailed checks are available when the affected feature changes or before releas
 | `npm run test:game:all` | Essential and detailed game checks, plus UI render/drag tests |
 | `npm run test:ui` | Screen-render and drag internals |
 | `npm run test:puzzles` | Puzzle content, grading, progression, interactions and locales |
-| `npm run test:puzzle-art` | Puzzle illustrations, object counts and retained Blender sources |
+| `npm run test:puzzle-art` | Illustrated quantities, object counts, tray layouts and vector glyphs |
 | `npm run test:topic-path-layout` | Lesson routes, callouts and narrow-screen bounds |
 
 The **Detailed feature audits** GitHub workflow runs a selected audit manually.

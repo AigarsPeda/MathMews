@@ -8,8 +8,6 @@ const model = { rep: 'model' };
 const rule = (a, b) => W(`Which rule turns ${a} into ${b}?`, `Ar kuru likumu no ${a} sanāk ${b}?`, `Какое правило превращает ${a} в ${b}?`);
 const rule2 = (a, b) => W(`Which two-step rule turns ${a} into ${b}?`, `Ar kuru divu darbību likumu no ${a} sanāk ${b}?`, `Какое правило из двух действий превращает ${a} в ${b}?`);
 const signOne = (a, b) => W(`Pick the sign that turns ${a} into ${b}.`, `Izvēlies zīmi, ar kuru no ${a} sanāk ${b}.`, `Выбери знак, чтобы из ${a} получилось ${b}.`);
-const signs2 = (a, b) => W(`Start at ${a}. Pick two signs to reach ${b}.`, `Sāc ar ${a}. Izvēlies divas zīmes, lai iegūtu ${b}.`, `Начни с ${a}. Выбери два знака, чтобы получить ${b}.`);
-const signs3 = (a, b) => W(`Start at ${a}. Pick three signs to reach ${b}.`, `Sāc ar ${a}. Izvēlies trīs zīmes, lai iegūtu ${b}.`, `Начни с ${a}. Выбери три знака, чтобы получить ${b}.`);
 const between = (list, target) => {
   const head = list.slice(0, -1).join(', '), tail = list.at(-1);
   return W(`Put signs between ${head} and ${tail} to make ${target}.`, `Ievieto zīmes starp ${head} un ${tail}, lai iegūtu ${target}.`, `Поставь знаки между ${head} и ${tail}, чтобы получить ${target}.`);
@@ -22,13 +20,11 @@ const results = (a, x, b, y) => W(`${a} = ${x} and ${b} = ${y}.`, `${a} = ${x} u
 const first = (a, b) => W(`${a}, then ${b}.`, `${a}, tad ${b}.`, `${a}, потом ${b}.`);
 
 const wentIn = (en, lv, ru) => W(`${en} What went in?`, `${lv} Ko ielika?`, `${ru} Что положили внутрь?`);
-const added = (n, out) => wentIn(`A machine added ${n} and ${out} came out.`, `Mašīna pieskaitīja ${n}, un iznāca ${out}.`, `Машина прибавила ${n}, и вышло ${out}.`);
 const undoAdd = (out, n) => W(`Undo adding ${n} by taking it away. ${out} − ${n} = ${out - n}.`, `Lai atceltu pieskaitīto ${n}, to atņem. ${out} − ${n} = ${out - n}.`, `Чтобы отменить прибавление ${n}, вычти это число. ${out} − ${n} = ${out - n}.`);
-const times = (n, out) => wentIn(`A machine multiplied by ${n} and ${out} came out.`, `Mašīna reizināja ar ${n}, un iznāca ${out}.`, `Машина умножила на ${n}, и вышло ${out}.`);
 const undoTimes = (out, n) => W(`Undo multiplying by dividing. ${out} ÷ ${n} = ${out / n}.`, `Reizināšanu atceļ ar dalīšanu. ${out} ÷ ${n} = ${out / n}.`, `Умножение отменяют делением. ${out} ÷ ${n} = ${out / n}.`);
 const slip = (who, expression) => {
   const [lv, lvD] = { max: ['Makss', 'kļūdījās'], anna: ['Anna', 'kļūdījās'], minka: ['Minka', 'kļūdījās'] }[who];
-  const [en, ru, ruD] = { max: ['Max', 'Макс', 'ошибся'], anna: ['Anna', 'Анна', 'ошиблась'], minka: ['Minka', 'Минка', 'ошиблась'] }[who];
+  const [en, ru] = { max: ['Max', 'Макс'], anna: ['Anna', 'Анна'], minka: ['Minka', 'Минка'] }[who];
   return {
     bracket: W(`${en} worked out the bracket in ${expression} and slipped. Which line is right?`, `${lv} rēķināja iekavas izteiksmē ${expression} un ${lvD}. Kura rinda ir pareiza?`, `${ru} считает скобку в ${expression}, и в ней ошибка. Какая строка верная?`),
     last: W(`${en} worked out ${expression} and slipped on the last line. Which line is right?`, `${lv} rēķināja ${expression} un pēdējā rindā ${lvD}. Kura rinda ir pareiza?`, `${ru} вычисляет ${expression}, и в последней строке ошибка. Какая строка верная?`),
