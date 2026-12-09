@@ -11,6 +11,7 @@ export type CoinTransactionKind =
   | "pet_play_box"
   | "life_purchase"
   | "visual_help"
+  | "store_pack"
   | "store_room"
   | "store_bed"
   | "store_toy"

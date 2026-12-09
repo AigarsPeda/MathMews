@@ -72,7 +72,7 @@ for (const [count, expected] of [[1,'1 день'],[2,'2 дня'],[5,'5 дней'
   assert.equal(language.t('economy.streakDay', { count }), expected);
 }
 for (const count of [1, 2, 5, 11, 21, 22, 25]) {
-  for (const key of ['store.pendingPurchases', 'puzzleTypes.fractionMatchPairsLeft']) {
+  for (const key of ['store.pendingPurchases', 'store.packItems', 'store.packMissing', 'puzzleTypes.fractionMatchPairsLeft']) {
     const form = new Intl.PluralRules('ru').select(count);
     assert.equal(language.t(key, { count }), ru[key.split('.')[0]][`${key.split('.')[1]}_${form}`].replace('{{count}}', String(count)));
   }

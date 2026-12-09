@@ -1,3 +1,5 @@
+import type { StorePackId } from '@/constants/store-packs';
+import type { StorePurchaseResult } from '@/types/store';
 import { roomFurnitureVersion, applyRoomObjectEdits, createRoomPlacementDraft, houseFurnitureInventory, storedRoomItems, type RoomObjectEdit, type RoomPlacementDraft } from '@/utils/room-edit';
 import { applyLearningReview } from "@/utils/learning-review";
 import type { LearningAttemptContext } from "@/types/learning";
@@ -151,6 +153,7 @@ type GameContextValue = {
   progress: Progress;
   coinTransactions: CoinTransaction[];
   pendingPurchaseCount: number;
+  pendingPackIds: string[];
   walletNotices: WalletNotice[];
   dismissWalletNotice: (id:string) => void;
   creditedPurchaseIds: string[];
@@ -172,6 +175,7 @@ type GameContextValue = {
   decorationEntry: RoomDecorationEntry | null;
   requestRoomDecoration: (target?: RoomDecorationTarget) => void;
   clearDecorationEntry: () => void;
+  purchasePack: (id: StorePackId, expectedPrice: number) => Promise<StorePurchaseResult>;
   purchaseBed: (bedId: CatBedId, expectedPrice?: number) => Promise<BedPurchaseResult>;
   equipBed: (bedId: CatBedId) => boolean;
   removeBedFromRoom: () => boolean;
@@ -797,6 +801,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, [setSave]);
 
+  const purchasePack = useCallback((id: StorePackId, expectedPrice: number) =>
+    spendCoins('pack', id, expectedPrice, 'background'), [spendCoins]);
+
   const purchaseDecoration = useCallback(async (decorationId: CatDecorationId, expectedPrice?: number): Promise<DecorationPurchaseResult> => {
     const id = resolveCatDecorationId(decorationId);
     if (!id) return "invalid_item";
@@ -1312,6 +1319,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       scalePlacedToy,
       rotatePlacedToy,
       setRoomItemRotation: changeRoomItemRotation,
+      purchasePack,
       purchaseDecoration,
       placeDecorationInRoom,
       removeDecorationFromRoom,
@@ -1373,6 +1381,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       scalePlacedToy,
       rotatePlacedToy,
       changeRoomItemRotation,
+      purchasePack,
       purchaseDecoration,
       placeDecorationInRoom,
       removeDecorationFromRoom,
@@ -1413,6 +1422,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       isWalletReady,
       progress: save.progress,
       coinTransactions: save.coinTransactions ?? EMPTY_COIN_TRANSACTIONS,
+      pendingPackIds: (save.pendingWalletPurchases ?? []).filter(p => p.kind === 'pack' && p.userId === userId && p.environment === getWalletEnvironment() && p.status === 'pending').map(p => p.itemId),
       pendingPurchaseCount: (save.pendingWalletPurchases??[]).filter(p=>p.userId===userId && p.environment===getWalletEnvironment() && p.status==='pending').length,
       walletNotices: save.walletNotices ?? EMPTY_WALLET_NOTICES,
       creditedPurchaseIds: save.creditedPurchaseIds ?? EMPTY_PURCHASE_IDS,

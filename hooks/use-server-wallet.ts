@@ -236,9 +236,13 @@ export function useServerWallet({ userId,enabled,activeSaveIdRef,getSave,setSave
       const saveId=activeSaveIdRef.current;
       if (!userId || scopeRef.current!==requestScope || !saveId) return {result:'unavailable' as StorePurchaseResult};
       const save=getSave(),expectedPrice=displayedPrice??getStoreCoinPrice(kind,itemId);
-      if (expectedPrice===undefined || !Number.isSafeInteger(expectedPrice) || expectedPrice<0 || !['room','bed','toy','decoration','skin','life'].includes(kind)) return {result:'not_for_sale' as StorePurchaseResult};
+      if (expectedPrice===undefined || !Number.isSafeInteger(expectedPrice) || expectedPrice<0 || !['room','bed','toy','decoration','skin','life','pack'].includes(kind)) return {result:'not_for_sale' as StorePurchaseResult};
       const authority=save.walletAuthority;
       if (!authority || authority.user_id!==userId || authority.environment!==environment || save.accountOwnerId && save.accountOwnerId!==userId) return {result:'unavailable' as StorePurchaseResult};
+      if (kind === 'pack' && (save.progress.packsOwned?.includes(itemId) ||
+          save.pendingWalletPurchases?.some(p => p.kind === 'pack' && p.itemId === itemId && p.saveId === saveId && p.status === 'pending'))) {
+        return {result:'already_owned' as StorePurchaseResult};
+      }
       if(projectedWalletCoins(save,userId,environment)<expectedPrice)return {result:'insufficient_funds' as StorePurchaseResult};
       if(kind==='life' && applyLifeRegen(save.progress.lives).current>=MAX_LIVES)return {result:'already_owned' as StorePurchaseResult};
       const unique=kind==='room'?save.progress.roomsUnlocked:kind==='bed'?save.progress.bedsUnlocked:kind==='skin'?save.progress.skinsUnlocked:[];

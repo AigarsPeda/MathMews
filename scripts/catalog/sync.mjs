@@ -1,4 +1,6 @@
 /** Generate room registrations and insert-only server seeds from authored data. */
+import vm from 'node:vm';
+import ts from 'typescript';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +29,12 @@ export function planCatalog(root) {
   if (!ids.has('room1')) throw new Error('Keep the default room1 catalog entry');
   for (const id of Object.keys(prices.room)) if (!ids.has(id)) throw new Error(`Keep saved room ID ${id}; room removal needs a save migration`);
   prices.room = Object.fromEntries(rooms.map(room => [room.id,room.initialPrice]));
+  const packModule = { exports: {} };
+  const compiled = ts.transpileModule(read('constants/store-packs.ts'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  vm.runInNewContext(compiled.outputText, { module: packModule, exports: packModule.exports });
+  prices.pack = Object.fromEntries(packModule.exports.STORE_PACKS.map(pack => [pack.id, pack.coinPrice]));
   const outputs = new Map([['data/store-prices.json',json(prices)]]);
   const sources = rooms.map(room => `  ${room.id}: require("@/assets/3d/rooms/${room.id}.png"),`).join('\n');
   outputs.set('constants/cat-rooms.ts',read('constants/cat-rooms.ts').replace(/export const CAT_ROOM_SOURCES = \{[\s\S]*?\} as const;/,
@@ -44,7 +52,7 @@ export function planCatalog(root) {
   // migration; never overwrite prices or promotions managed in Supabase.
   const known = new Set();
   for (const file of fs.readdirSync(path.join(root,'supabase/migrations')).filter(file => file.endsWith('.sql'))) {
-    for (const match of read(`supabase/migrations/${file}`).matchAll(/\('(room|bed|toy|decoration|skin|life)'\s*,\s*'([^']+)'\s*,\s*\d+\)/g)) known.add(`${match[1]}:${match[2]}`);
+    for (const match of read(`supabase/migrations/${file}`).matchAll(/\('(room|bed|toy|decoration|skin|life|pack)'\s*,\s*'([^']+)'\s*,\s*\d+\)/g)) known.add(`${match[1]}:${match[2]}`);
   }
   const seed = [];
   for (const [kind, entries] of Object.entries(prices)) for (const [id, price] of Object.entries(entries)) {

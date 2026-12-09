@@ -209,6 +209,8 @@ export type Progress = {
   visualHelpsUnlocked: string[];
   /** Cat room backgrounds the player owns (`room1` is always included). */
   roomsUnlocked: string[];
+  /** Themed packs delivered to this save. */
+  packsOwned: string[];
   /** Cat beds the player owns. */
   bedsUnlocked: string[];
   /** Cat toys the player owns. */

@@ -436,5 +436,17 @@
     "orange": 6,
     "grey": 8,
     "white": 12
+  },
+  "pack": {
+    "bathroom": 680,
+    "kitchen": 760,
+    "office": 1240,
+    "gameCorner": 580,
+    "japanese": 510,
+    "livingRoom": 490,
+    "bedroom": 120,
+    "plantsWindows": 360,
+    "catCorner": 310,
+    "seasonal": 30
   }
 }

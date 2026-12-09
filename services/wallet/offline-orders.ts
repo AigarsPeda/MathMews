@@ -9,7 +9,7 @@ import { normalizeRoomLayerOrder, syncPetLayerOrder } from '@/utils/room-layer-o
 import { getDecorationOwnedCount } from '@/utils/decoration-store';
 import { getToyOwnedCount } from '@/utils/toy-store';
 
-export type PurchaseKind = 'room' | 'bed' | 'toy' | 'decoration' | 'skin' | 'life';
+export type PurchaseKind = 'room' | 'bed' | 'toy' | 'decoration' | 'skin' | 'life' | 'pack';
 export type PurchaseRejection = 'insufficient_funds' | 'price_changed' | 'already_owned' | 'not_for_sale';
 export type PendingWalletPurchase = {
   id: string; userId: string; environment: string; saveId: string;
@@ -29,7 +29,7 @@ export function normalizePendingWalletPurchases(value: unknown): PendingWalletPu
     if (!entry || typeof entry !== 'object') return false;
     const e = entry as PendingWalletPurchase;
     if (!['id','userId','saveId','itemId'].every(key => typeof e[key as keyof PendingWalletPurchase] === 'string' && e[key as keyof PendingWalletPurchase]) ||
-        !['sandbox','production'].includes(e.environment) || !['room','bed','toy','decoration','skin','life'].includes(e.kind) ||
+        !['sandbox','production'].includes(e.environment) || !['room','bed','toy','decoration','skin','life','pack'].includes(e.kind) ||
         !Number.isSafeInteger(e.expectedPrice) || e.expectedPrice < 0 || !Number.isFinite(e.at) ||
         !['pending','confirmed','rejected'].includes(e.status) || !e.undo || typeof e.undo.wasOwned !== 'boolean' ||
         !Array.isArray(e.undo.addedInstances) || e.undo.addedInstances.some(id => typeof id !== 'string') ||
@@ -68,7 +68,11 @@ export function applyProvisionalPurchase(save: GameSave, purchase: PendingWallet
     return { ...next,wallet:{coins:projectedWalletCoins(next)} };
   }
   const before = new Set([...(save.pet.placedToys ?? []),...(save.pet.placedDecorations ?? [])].map(item => item.instanceId));
-  const granted = applyWalletOrder(save,{id:marker,request_payload:{save_id:purchase.saveId,kind:purchase.kind,item_id:purchase.itemId}});
+  // A pack can include dozens of placeable copies. Reserve its price now and
+  // deliver them together on confirmation, so rejection needs no inventory rollback.
+  const granted = purchase.kind === 'pack'
+    ? { ...save, appliedWalletOrderIds: [...(save.appliedWalletOrderIds ?? []), marker] }
+    : applyWalletOrder(save,{id:marker,request_payload:{save_id:purchase.saveId,kind:purchase.kind,item_id:purchase.itemId}});
   const addedInstances = [...(granted.pet.placedToys ?? []),...(granted.pet.placedDecorations ?? [])].filter(item => !before.has(item.instanceId)).map(item => item.instanceId);
   const withUndo = { ...purchase,undo:{...purchase.undo,addedInstances} };
   const next: GameSave = { ...granted,pendingWalletPurchases:pending.map(p => p.id === purchase.id ? withUndo : p),
@@ -94,7 +98,9 @@ function cleanRooms(pet: PetProfile, clean: (layout: RoomLayout & { roomId?: str
 export function rejectProvisionalPurchase(save: GameSave, purchase: PendingWalletPurchase, reason: PurchaseRejection): GameSave {
   const marker = provisionalReceiptId(purchase.id);
   let next: GameSave = { ...save,pendingWalletPurchases:(save.pendingWalletPurchases ?? []).filter(p => p.id !== purchase.id) };
-  if (save.appliedWalletOrderIds?.includes(marker)) {
+  if (purchase.kind === 'pack') {
+    next.appliedWalletOrderIds = save.appliedWalletOrderIds?.filter(id => id !== marker);
+  } else if (save.appliedWalletOrderIds?.includes(marker)) {
     const progress = { ...save.progress }, id = purchase.itemId;
     let pet = save.pet;
     if (purchase.kind === 'room' || purchase.kind === 'bed' || purchase.kind === 'skin') {
@@ -159,8 +165,11 @@ export function rejectProvisionalPurchase(save: GameSave, purchase: PendingWalle
 export function confirmProvisionalPurchase(save: GameSave, purchase: PendingWalletPurchase, receiptId: string): GameSave {
   const marker = provisionalReceiptId(purchase.id);
   let next = save;
-  if (save.appliedWalletOrderIds?.includes(marker)) next = {...save,appliedWalletOrderIds:[...new Set([...save.appliedWalletOrderIds.filter(id => id !== marker),receiptId])]};
-  else next = applyWalletOrder(save,{id:receiptId,request_payload:{save_id:purchase.saveId,kind:purchase.kind,item_id:purchase.itemId}});
+  if (purchase.kind !== 'pack' && save.appliedWalletOrderIds?.includes(marker)) next = {...save,appliedWalletOrderIds:[...new Set([...save.appliedWalletOrderIds.filter(id => id !== marker),receiptId])]};
+  else {
+    next = { ...save, appliedWalletOrderIds: save.appliedWalletOrderIds?.filter(id => id !== marker) };
+    next = applyWalletOrder(next,{id:receiptId,request_payload:{save_id:purchase.saveId,kind:purchase.kind,item_id:purchase.itemId}});
+  }
   next = {...next,pendingWalletPurchases:(next.pendingWalletPurchases ?? []).filter(p => p.id !== purchase.id),
     coinTransactions:(next.coinTransactions ?? []).filter(tx => tx.id !== marker)};
   return {...next,wallet:{coins:projectedWalletCoins(next)}};

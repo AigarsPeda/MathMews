@@ -57,6 +57,7 @@ export const DEFAULT_PROGRESS = {
   lives: { current: MAX_LIVES, nextRegenAt: null },
   visualHelpsUnlocked: [] as string[],
   roomsUnlocked: [DEFAULT_CAT_ROOM_ID] as string[],
+  packsOwned: [] as string[],
   bedsUnlocked: [] as string[],
   toysUnlocked: [] as string[],
   toyQuantities: {} as Record<string, number>,

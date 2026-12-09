@@ -348,7 +348,7 @@ function parseGameSave(
         pet: removeRoomNavigationDoors({ ...pet, stats: { ...pet.stats, level: 1 + Math.floor(lifetimePuzzleIds({ ...parsed.progress as Progress, completedPuzzleIds, lifetimeCompletedPuzzleIds }).length / 10) } }),
         wallet: { coins: Math.max(0, Math.floor(parsed.wallet.coins)) },
         pendingWalletPurchases: normalizePendingWalletPurchases(parsed.pendingWalletPurchases),
-        walletNotices: Array.isArray(parsed.walletNotices) ? parsed.walletNotices.filter(n => isRecord(n) && typeof n.id==='string' && typeof n.itemId==='string' && ['room','bed','toy','decoration','skin','life'].includes(String(n.kind)) && ['insufficient_funds','price_changed','already_owned','not_for_sale'].includes(String(n.reason))) as GameSave['walletNotices'] : [],
+        walletNotices: Array.isArray(parsed.walletNotices) ? parsed.walletNotices.filter(n => isRecord(n) && typeof n.id==='string' && typeof n.itemId==='string' && ['room','bed','toy','decoration','skin','life','pack'].includes(String(n.kind)) && ['insufficient_funds','price_changed','already_owned','not_for_sale'].includes(String(n.reason))) as GameSave['walletNotices'] : [],
         appliedWalletOrderIds: Array.isArray(parsed.appliedWalletOrderIds) ? [...new Set(parsed.appliedWalletOrderIds.filter((id): id is string => typeof id === 'string'))] : [],
         pendingCoinRewards: Array.isArray(parsed.pendingCoinRewards) ? parsed.pendingCoinRewards.filter(r => isRecord(r)
           && typeof r.userId==='string' && typeof r.puzzleId==='string' && typeof r.attemptId==='string'
@@ -380,6 +380,7 @@ function parseGameSave(
           lives,
           visualHelpsUnlocked: currentCurriculum ? visualHelpsUnlocked : [],
           roomsUnlocked,
+          packsOwned: Array.isArray(parsed.progress.packsOwned) ? [...new Set(parsed.progress.packsOwned.filter((id): id is string => typeof id === "string"))] : [],
           bedsUnlocked,
           toysUnlocked,
           toyQuantities,

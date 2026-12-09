@@ -706,3 +706,61 @@ test('a failed wallet cloud upload retries without rewriting the unchanged local
   await h.api.refresh();assert.equal(h.saveWrites,writes);assert.equal(h.cloudSyncs,syncs+1);
   await h.api.refresh();assert.equal(h.saveWrites,writes);assert.equal(h.cloudSyncs,syncs+1);
 });
+
+test('a pack receipt delivers single-item quantities once and preserves owned beds', () => {
+  const h = harness();
+  const { applyWalletOrder } = h.load('@/services/wallet/orders');
+  const pack = h.load('@/constants/store-packs').getStorePack('catCorner');
+  const before = { ...h.save, progress: { ...h.save.progress, bedsUnlocked: ['brown', 'green'],
+    toysUnlocked: ['blueBall'], toyQuantities: { blueBall: 2 } } };
+  delete before.progress.packsOwned; // Older save.
+  const order = { id: 'pack-receipt', request_payload: { save_id: 'save-a', kind: 'pack', item_id: pack.id } };
+  const after = applyWalletOrder(before, order);
+  const singles = pack.items.reduce((save, item, i) => applyWalletOrder(save, {
+    id: 'single-' + i, request_payload: { save_id: 'save-a', kind: item.kind, item_id: item.itemId },
+  }), before);
+  for (const key of ['bedsUnlocked', 'toysUnlocked', 'toyQuantities', 'decorationsUnlocked', 'decorationQuantities']) {
+    assert.deepEqual(after.progress[key], singles.progress[key], key);
+  }
+  assert.equal(after.progress.bedsUnlocked.filter(id => id === 'green').length, 1);
+  assert.equal(after.progress.toyQuantities.blueBall, 3);
+  assert.equal(after.progress.decorationQuantities.bowlBlue, 2);
+  assert.deepEqual([...after.progress.packsOwned], [pack.id]);
+  assert.deepEqual([...after.appliedWalletOrderIds], [order.id]);
+  assert.equal(applyWalletOrder(after, order), after);
+});
+
+test('queued pack reserves earned coins and cannot be purchased twice across restarts', async () => {
+  const h = harness();
+  h.adjust(5);
+  await h.api.refresh();
+  h.setOffline(true);
+  h.setSave({ ...h.save, pendingCoinRewards: [{userId:'account-a',environment:'sandbox',puzzleId:'puzzle',
+    attemptId:'earned',amount:25,at:1}] });
+  assert.equal(await h.api.spend('pack', 'seasonal', 30), 'queued');
+  assert.equal(h.save.wallet.coins, 0);
+  assert.equal(await h.api.spend('pack', 'seasonal', 30), 'already_owned');
+  assert.equal(h.save.progress.decorationQuantities.halloweenPumpkin, undefined);
+  h.restart();
+  h.setOffline(false);
+  await h.api.refresh();
+  assert.equal(h.balance, 0);
+  assert.equal(h.orders.length, 1);
+  assert.equal(h.save.progress.decorationQuantities.halloweenPumpkin, 1);
+  assert.deepEqual([...h.save.appliedWalletOrderIds], [h.orders[0].id]);
+  assert.equal(await h.api.spend('pack', 'seasonal', 30), 'already_owned');
+  h.restoreOldSave();
+  await h.api.refresh();
+  assert.deepEqual([...h.save.progress.packsOwned], ['seasonal']);
+  assert.equal(h.save.progress.decorationQuantities.halloweenPumpkin, 1);
+});
+
+test('rejected pack releases its coin reserve and leaves existing inventory intact', async () => {
+  const h = harness();
+  h.rejectWith({code:'P0001',message:'Item unavailable'});
+  const before = h.save.progress;
+  assert.equal(await h.api.spend('pack', 'catCorner', 310), 'not_for_sale');
+  assert.equal(h.save.wallet.coins, 500);
+  assert.deepEqual(h.save.progress, before);
+  assert.equal(h.save.walletNotices[0].kind, 'pack');
+});

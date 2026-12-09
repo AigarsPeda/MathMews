@@ -8,7 +8,7 @@ export type CatalogItem = {
   sale_starts_at: string | null; sale_ends_at: string | null; sale_label: string | null;
 };
 export type StoreSale = {
-  kind: Exclude<StoreItemKind, 'life'>;
+  kind: Exclude<StoreItemKind, 'life' | 'pack'>;
   itemIds: string[];
   minPercent: number;
   maxPercent: number;
@@ -93,7 +93,7 @@ export function getCatalogStorePrice(kind: string, id: string, now = Date.now())
 export function getActiveStoreSales(now = Date.now()): StoreSale[] {
   const sales = new Map<string, StoreSale>();
   for (const item of items.values()) {
-    if (item.kind === 'life' || !Object.prototype.hasOwnProperty.call(initialPrices[item.kind], item.item_id)) continue;
+    if (item.kind === 'life' || item.kind === 'pack' || !Object.prototype.hasOwnProperty.call(initialPrices[item.kind], item.item_id)) continue;
     const amount = getStoreCoinPrice(item.kind, item.item_id, now)!;
     if (amount >= item.base_price) continue;
     const percent = Math.floor((item.base_price - amount) * 100 / item.base_price);

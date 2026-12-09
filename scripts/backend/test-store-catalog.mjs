@@ -204,3 +204,35 @@ test('sale discovery UI is visible from other categories, routes on tap, and lab
     assert.ok(text(mixed).includes(i18n.t('store.discountUpTo',{percent:50})));
   }
 });
+
+test('the catalog accepts pack prices and keeps them out of timed sale banners', () => {
+  const { api } = harness();
+  api.acceptStoreCatalog(snapshot(item({kind:'pack',item_id:'seasonal',base_price:28,sale_price:24,
+    sale_ends_at:new Date(at + 1000).toISOString()})), at);
+  assert.equal(api.getStoreCoinPrice('pack','seasonal',at), 24);
+  assert.equal(api.getActiveStoreSales(at).length, 0);
+});
+
+test('pack definitions match bundled prices, with distinct priced furnishings and no plan rewards', () => {
+  const h = harness();
+  const { STORE_PACKS, STORE_PACK_IDS } = h.load('@/constants/store-packs');
+  const prices = h.load('@/data/store-prices.json');
+  const rewards = new Set(h.load('@/constants/cat-plan-rewards').CAT_PLAN_REWARDS.map(r => r.decorationId));
+  const seen = new Set();
+  assert.deepEqual([...STORE_PACKS.map(p => p.id)], [...STORE_PACK_IDS]);
+  assert.deepEqual(Object.keys(prices.pack), [...STORE_PACK_IDS]);
+  for (const pack of STORE_PACKS) {
+    assert.equal(pack.coinPrice, prices.pack[pack.id]);
+    assert.ok(pack.coinPrice > 0 && pack.coinPrice < pack.singlesTotal);
+    let total = 0;
+    for (const {kind, itemId} of pack.items) {
+      const key = kind + ':' + itemId;
+      assert.ok(prices[kind][itemId] > 0, key);
+      assert.ok(!seen.has(key), key);
+      assert.ok(kind !== 'decoration' || !rewards.has(itemId), key);
+      seen.add(key);
+      total += prices[kind][itemId];
+    }
+    assert.equal(total, pack.singlesTotal);
+  }
+});

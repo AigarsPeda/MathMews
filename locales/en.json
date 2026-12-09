@@ -1035,7 +1035,32 @@
     "discountUpTo": "Up to {{percent}}% off",
     "saleBannerTitle": "{{category}} · {{discount}}",
     "viewDeals": "View deals",
-    "preparingPurchase": "Getting your item ready…"
+    "preparingPurchase": "Getting your item ready…",
+    "tabPacks": "Packs",
+    "packHint": "Get a whole set with coins you earn by playing.",
+    "packWorth": "Worth {{value}}",
+    "packItems_one": "{{count}} item",
+    "packItems_other": "{{count}} items",
+    "packMissing_one": "You need {{count}} more coin",
+    "packMissing_other": "You need {{count}} more coins",
+    "packBuying": "Buying…",
+    "packPending": "Waiting for confirmation",
+    "packOwned": "Owned",
+    "packBuy": "Buy for {{cost}} 🪙",
+    "packName": {
+      "bathroom": "Bathroom",
+      "kitchen": "Kitchen",
+      "office": "Study",
+      "gameCorner": "Game corner",
+      "japanese": "Japanese home",
+      "livingRoom": "Living room",
+      "bedroom": "Bedroom",
+      "plantsWindows": "Plants and windows",
+      "catCorner": "Cat corner",
+      "seasonal": "Halloween"
+    },
+    "packPurchased": "The {{name}} pack is yours!",
+    "packNeedCoins": "You need more coins for this pack."
   },
   "onboarding": {
     "title": "Meet your cat!",

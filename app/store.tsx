@@ -1,3 +1,4 @@
+import { StorePacks } from "@/components/store/StorePacks";
 import { houseFurnitureInventory } from '@/utils/room-edit';
 import { startDecorationTiming, markDecorationTiming } from '@/utils/decoration-timing';
 import { useStoreCatalog } from "@/hooks/use-store-catalog";
@@ -822,7 +823,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
               <Text style={styles.decorateText}>{t("store.decorateRoom")}</Text>
             </Pressable>
           </View>
-          <Text style={styles.subtitle}>{activeTab === "rooms" || activeTab === "colors" ? storeSubtitle : t("store.buyPlaceHint")}</Text>
+          <Text style={styles.subtitle}>{activeTab === "packs" ? t("store.packHint") : activeTab === "rooms" || activeTab === "colors" ? storeSubtitle : t("store.buyPlaceHint")}</Text>
         </View>
 
         {buyingFurniture && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.subtitle}>{t("store.preparingPurchase")}</Text>}
@@ -848,7 +849,10 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
           </SlideInNotificationSlot>
 
           {pendingPurchaseCount > 0 ? <Text style={styles.subtitle}>{t("store.pendingPurchases", { count: pendingPurchaseCount })}</Text> : null}
-          <FlatList<string>
+          {activeTab === "packs" ? (
+            <StorePacks ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
+              pendingIds={game.pendingPackIds} purchasePack={game.purchasePack} showFeedback={showFeedback} />
+          ) : <FlatList<string>
             key={activeTab}
             data={storeItems}
             keyExtractor={storeItemKey}
@@ -862,7 +866,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
             contentContainerStyle={styles.grid}
             columnWrapperStyle={styles.gridRow}
             showsVerticalScrollIndicator={false}
-          />
+          />}
         </View>
       </View>
       {categoriesMounted ? <AppBottomSheet visible={showCategories} onClose={() => setShowCategories(false)} expanded>

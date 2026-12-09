@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 export type StoreTab =
+  | "packs"
   | "rooms"
   | "beds"
   | "colors"
@@ -86,11 +87,12 @@ export function StoreTabBar({ active, onChange, sales = [] }: StoreTabBarProps) 
   const { t } = useTranslation();
 
   const tabs = [
+    ["packs", "box", "store.tabPacks"],
     ["rooms", "home", "store.tabRooms"], ["beds", "bed", "store.tabBeds"],
     ["toys", "play", "store.tabToys"], ["living", "plant", "store.tabDecorations"],
     ["colors", "cat", "store.tabColors"],
   ] as const;
-  const primary = ["rooms", "beds", "toys", "colors"].includes(active) ? active : "living";
+  const primary = ["packs", "rooms", "beds", "toys", "colors"].includes(active) ? active : "living";
   return <ScrollView
     horizontal
     style={styles.scroll}

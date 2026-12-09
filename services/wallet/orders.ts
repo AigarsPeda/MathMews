@@ -1,3 +1,4 @@
+import { getStorePack, type StorePackItem } from '@/constants/store-packs';
 import type { GameSave } from '@/types/save';
 import { switchRoomLayout } from '@/utils/room-layout';
 import { getToyOwnedCount } from '@/utils/toy-store';
@@ -20,20 +21,38 @@ export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
   const progress = { ...save.progress };
   let pet = save.pet;
   const add = (ids: string[]) => [...new Set([...ids, id])];
+  function grantFurniture(kind: StorePackItem['kind'], id: string) {
+    const add = (ids: string[]) => ids.includes(id) ? ids : [...ids, id];
+    switch (kind) {
+      case 'bed':
+        progress.bedsUnlocked = add(progress.bedsUnlocked);
+        break;
+      case 'toy':
+        progress.toyQuantities = { ...progress.toyQuantities, [id]: getToyOwnedCount(id as CatToyId, progress) + 1 };
+        progress.toysUnlocked = add(progress.toysUnlocked);
+        break;
+      case 'decoration':
+        progress.decorationQuantities = { ...progress.decorationQuantities, [id]: getDecorationOwnedCount(id as CatDecorationId, progress) + 1 };
+        progress.decorationsUnlocked = add(progress.decorationsUnlocked);
+        break;
+    }
+    if (progress.storeGoal?.kind === kind && progress.storeGoal.id === id) progress.storeGoal = undefined;
+  }
   switch (kind) {
     case 'room': progress.roomsUnlocked = add(progress.roomsUnlocked); pet = switchRoomLayout(pet,id as CatRoomId); break;
-    case 'bed':
-      progress.bedsUnlocked = add(progress.bedsUnlocked);
-      break;
     case 'skin': progress.skinsUnlocked = add(progress.skinsUnlocked); pet = { ...pet,catSkinId:id }; break;
+    case 'bed':
     case 'toy':
-      progress.toysUnlocked = add(progress.toysUnlocked);
-      progress.toyQuantities = { ...progress.toyQuantities, [id]:getToyOwnedCount(id as CatToyId,save.progress)+1 };
+    case 'decoration': grantFurniture(kind, id); break;
+    case 'pack': {
+      const pack = getStorePack(id);
+      if (!pack) throw new Error('Unknown store pack');
+      if (!progress.packsOwned?.includes(id)) {
+        for (const item of pack.items) grantFurniture(item.kind, item.itemId);
+        progress.packsOwned = [...(progress.packsOwned ?? []), id];
+      }
       break;
-    case 'decoration':
-      progress.decorationsUnlocked = add(progress.decorationsUnlocked);
-      progress.decorationQuantities = { ...progress.decorationQuantities,[id]:getDecorationOwnedCount(id as CatDecorationId,save.progress)+1 };
-      break;
+    }
     case 'life': progress.lives = buyOneLife(progress.lives); break;
     default: throw new Error('Unknown wallet order');
   }

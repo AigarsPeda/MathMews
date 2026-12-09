@@ -8,7 +8,7 @@ import { planCatalog, syncCatalog } from './sync.mjs';
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'brainpet-catalog-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-  for (const file of ['data/room-catalog.json','data/store-prices.json','constants/cat-rooms.ts','locales/en.json','locales/lv.json','locales/ru.json','scripts/3d/inventory.json']) {
+  for (const file of ['data/room-catalog.json','data/store-prices.json','constants/cat-rooms.ts','constants/store-packs.ts','locales/en.json','locales/lv.json','locales/ru.json','scripts/3d/inventory.json']) {
     fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});
     fs.copyFileSync(file,path.join(root,file));
   }
@@ -51,4 +51,17 @@ test('invalid definitions fail before writing or creating a migration', t => {
     assert.throws(()=>syncCatalog(root));
     assert.deepEqual(fs.readdirSync(path.join(root,'supabase/migrations')),files);
   }
+});
+
+test('new pack definitions generate prices and insert-only seeds once', t => {
+  const root = fixture(t);
+  const source = path.join(root, 'constants/store-packs.ts');
+  const updated = fs.readFileSync(source, 'utf8')
+    .replace("['bathroom',", "['future', 'bathroom',")
+    .replace('readonly StorePack[] = [', "readonly StorePack[] = [\n  { id: 'future', coinPrice: 40, singlesTotal: 66, items: [] },");
+  fs.writeFileSync(source, updated);
+  const { migration } = syncCatalog(root);
+  assert.match(fs.readFileSync(path.join(root, migration), 'utf8'), /\('pack','future',40\)/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'data/store-prices.json'))).pack.future, 40);
+  assert.equal(planCatalog(root).sql, null);
 });
