@@ -28,7 +28,7 @@ import { useRoomCamera, type BallHit, type BallSwipe } from "@/hooks/use-room-ca
 import { NativeRoomScene, type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import { RoomPlacementOverlay } from '@/components/pet/RoomPlacementOverlay';
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
-import { attachRoomObject, transformRoomObject, moveRoomSupportGroup, roomSupport, roomSupportGroup } from '@/utils/room-support';
+import { transformRoomObject, moveRoomSupportGroup, roomSupport, roomSupportGroup } from '@/utils/room-support';
 import { RoomActivityNotice } from '@/components/pet/RoomActivityNotice';
 import { NativeRoomEditor } from "@/components/pet/NativeRoomEditor";
 import { FLOOR_Y, ballSwipeImpulse, isFree, unprojectFloor, catFloorPoint, hasRoomItemSupport, isSurfacePlaceable, buildNativeRoomWorld, nativeObjectPlacementOffset, nativeRoomEdge, projectWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from "@/utils/native-room-world";
@@ -147,6 +147,50 @@ const MEAL_RING_LIFT = moderateScale(2) + MEAL_RING_SIZE;
 /** The renderer reports the head 20 times a second; the ring glides between reports. */
 const HEAD_REPORT_GLIDE_MS = 50;
 const SPEECH_ANCHOR_X = moderateScale(30) + SPEECH_TAIL_X;
+
+const roomItemId = (item: RoomLayerItem) => item.kind === 'bed' ? 'bed' : item.instanceId;
+
+function byInstance<T extends { instanceId: string }>(items: readonly T[]) {
+  const index = new Map<string, T>();
+  for (const item of items) if (!index.has(item.instanceId)) index.set(item.instanceId, item);
+  return index;
+}
+
+function rotateRoomSelection(item: RoomLayerItem, degrees: number, origin: NativeRoomObject | undefined,
+  saved: ReturnType<typeof buildNativeRoomWorld>, options: Parameters<typeof buildNativeRoomWorld>[0], groupIds: string[]) {
+  const id = roomItemId(item);
+  const before = saved.objects.find(object => object.instanceId === id);
+  if (!before) return { world: saved, allowed: false };
+  const base = origin?.instanceId === id ? origin : before.supportId ? before : undefined;
+  let rotated: NativeRoomObject | undefined;
+  if (base) {
+    // A drag or a supported object already has a world-space pivot.
+    const current = getRoomItemRotation({ bedId: options.bedId, bedRotationDegrees: options.bedRotationDegrees,
+      placedDecorations: options.decorations, placedToys: options.toys }, item);
+    rotated = transformRoomObject(base, base.position, before.heading + degrees * Math.PI / 180 - current * Math.PI / 180);
+  } else {
+    // Saved wall anchors and floor offsets depend on the oriented model bounds.
+    const preview = buildNativeRoomWorld({ ...options,
+      bedRotationDegrees: item.kind === "bed" ? degrees : options.bedRotationDegrees,
+      decorations: item.kind === "decoration" ? options.decorations.map(entry => entry.instanceId === id ? { ...entry, rotationDegrees: degrees } : entry) : options.decorations,
+      toys: item.kind === "toy" ? options.toys.map(entry => entry.instanceId === id ? { ...entry, rotationDegrees: degrees } : entry) : options.toys,
+    });
+    rotated = preview.objects.find(object => object.instanceId === id);
+  }
+  const ids = roomSupportGroup(saved.objects, [id, ...groupIds]).map(object => object.instanceId);
+  const resolver = createRoomPlacementResolver(saved, ids);
+  const adjusted = rotated && options.width > 0 ? resolver.rotate(base ?? before, rotated) : rotated;
+  if (!adjusted) return { world: saved, allowed: false };
+  const objects = moveRoomSupportGroup(saved.objects, before, adjusted, groupIds);
+  const moved = byInstance(objects);
+  const world = { ...saved, objects: saved.objects.map(object => moved.get(object.instanceId) ?? object) };
+  const allowed = objects.every(object => resolver.canPlace(object) && hasRoomItemSupport(object, world.objects));
+  return { world, allowed, objects };
+}
+
+function canTurnItem(item: RoomLayerItem) {
+  return item.kind !== 'decoration' || !(isWindowDecorationId(item.decorationId) || isPosterDecorationId(item.decorationId));
+}
 
 function defaultRoomItemScale(item: RoomLayerItem, bedId?: string) {
   if (item.kind === 'bed') return getBedPlacementScale(bedId);
@@ -386,6 +430,8 @@ export function PetStage({
     () => usesNativeCat ? (placedDecorations ?? []) : [],
     [placedDecorations, usesNativeCat],
   );
+  const decorationsById = useMemo(() => byInstance(roomPlacedDecorations), [roomPlacedDecorations]);
+  const toysById = useMemo(() => byInstance(roomPlacedToys), [roomPlacedToys]);
   const layerOrder = useMemo(() => normalizeRoomLayerOrder({
     bedId,
     placedDecorations: roomPlacedDecorations,
@@ -501,38 +547,12 @@ export function PetStage({
       clearRoomPreview();
     }
   }, [savedNativeWorld, clearRoomPreview]);
-  const resolveRotation = useCallback((item: RoomLayerItem, degrees: number, origin = rotationOrigin) => {
-    const saved = savedNativeWorld;
-    const instanceId = item.kind === "bed" ? "bed" : item.instanceId;
-    const preview = buildNativeRoomWorld({ ...nativeWorldOptions,
-      bedRotationDegrees: item.kind === "bed" ? degrees : bedRotationDegrees,
-      decorations: item.kind === "decoration" ? roomPlacedDecorations.map(entry => entry.instanceId === instanceId ? { ...entry, rotationDegrees: degrees } : entry) : roomPlacedDecorations,
-      toys: item.kind === "toy" ? roomPlacedToys.map(entry => entry.instanceId === instanceId ? { ...entry, rotationDegrees: degrees } : entry) : roomPlacedToys,
-    });
-    const id = instanceId;
-    const before = saved.objects.find(object => object.instanceId === id), after = preview.objects.find(object => object.instanceId === id);
-    const ids = before ? roomSupportGroup(saved.objects, [before.instanceId, ...groupIds]).map(object => object.instanceId) : [];
-    const resolver = createRoomPlacementResolver(saved, ids);
-    const rotationBase = origin?.instanceId === id ? origin : before?.supportId ? before : undefined;
-    const rotated = before && rotationBase
-      ? transformRoomObject(rotationBase, rotationBase.position, before.heading + degrees * Math.PI / 180
-        - getRoomItemRotation({ bedId, bedRotationDegrees, placedDecorations, placedToys }, item) * Math.PI / 180) : after;
-    const adjusted = before && rotated ? viewport.width <= 0 ? rotated : resolver.rotate(rotationBase ?? before, rotated) : undefined;
-    if (!adjusted) return { world: saved, allowed: false, offset: undefined };
-    const point = roomItemAnchor(adjusted, viewport.width);
-    const size = adjusted.scale * viewport.width * NATIVE_MODEL_CATALOG[adjusted.modelId].renderScale / ROOM_SPAN;
-    const offset = adjusted.position.some((value, i) => Math.abs(value - after!.position[i]) > 1e-8)
-      ? { x: point.x / Math.max(1, (viewport.width - size) / 2), y: point.y / Math.max(1, (viewport.height - size) / 2) } : undefined;
-    // An angle preview changes one instance. Other models and decals retain
-    // their references and native transforms throughout the slider gesture.
-    const objects = moveRoomSupportGroup(saved.objects, before!, adjusted, groupIds);
-    const arrangement = [...saved.objects.filter(entry => !ids.includes(entry.instanceId)), ...objects];
-    const allowed = objects.every(object => resolver.canPlace(object) && hasRoomItemSupport(object, arrangement));
-    return { world: { ...saved, objects: saved.objects.map(object => objects.find(moved => moved.instanceId === object.instanceId) ?? object) }, allowed, offset };
-  }, [savedNativeWorld, nativeWorldOptions, bedId, bedRotationDegrees, placedDecorations, placedToys, roomPlacedDecorations, roomPlacedToys, viewport.height, viewport.width, groupIds, rotationOrigin]);
+  const resolveRotation = useCallback((item: RoomLayerItem, degrees: number, origin = rotationOrigin) =>
+    rotateRoomSelection(item, degrees, origin, savedNativeWorld, nativeWorldOptions, groupIds),
+  [rotationOrigin, savedNativeWorld, nativeWorldOptions, groupIds]);
   const rotationPlacement = useMemo(() => rotationPreview
     ? resolveRotation(rotationPreview.item, rotationPreview.degrees)
-    : { world: savedNativeWorld, allowed: true, offset: undefined }, [resolveRotation, rotationPreview, savedNativeWorld]);
+    : { world: savedNativeWorld, allowed: true, objects: undefined }, [resolveRotation, rotationPreview, savedNativeWorld]);
   const nativeWorld = rotationPlacement.world;
   const visualNativeWorld = useMemo(() => {
     if (!pendingVisualObjects?.length) return nativeWorld;
@@ -547,7 +567,7 @@ export function PetStage({
   const openRotation = useCallback((item: RoomLayerItem) => {
     suggestionAbort.current?.abort();
     const pose = editingObject.value;
-    const id = item.kind === 'bed' ? 'bed' : item.instanceId;
+    const id = roomItemId(item);
     const saved = savedNativeWorld.objects.find(object => object.instanceId === id);
     const delta = pose?.instanceId === id && saved ? (pose.heading - saved.heading) * 180 / Math.PI : 0;
     setRotationOrigin(pose);
@@ -563,7 +583,7 @@ export function PetStage({
     if (!spotlightPreview) spotlightAim.value = undefined;
   }, [spotlightPreview, spotlightAim]);
   const editingIds = useMemo(() => roomSupportGroup(nativeWorld.objects, [
-    ...(selectedMoveItem ? [selectedMoveItem.kind === 'bed' ? 'bed' : selectedMoveItem.instanceId] : []), ...groupIds,
+    ...(selectedMoveItem ? [roomItemId(selectedMoveItem)] : []), ...groupIds,
   ]).map(object => object.instanceId), [nativeWorld, selectedMoveItem, groupIds]);
   const resolvePlacement = useMemo(() => createRoomPlacementResolverCache(), []);
   const placement = useMemo(() => resolvePlacement(nativeWorld, editingIds), [resolvePlacement, nativeWorld, editingIds]);
@@ -612,12 +632,19 @@ export function PetStage({
     const key = JSON.stringify([start, nativeWorld.objects.map(object => [object.instanceId, object.position, object.heading, object.scale]),
       objects.map(object => [object.instanceId, object.position, object.heading, object.scale]), remove]);
     if (accessCache.current?.key === key && (!includeOptional || accessCache.current.optional)) return accessCache.current.result;
+    const changes = byInstance(objects);
     const after = { ...nativeWorld, objects: nativeWorld.objects.filter(object => !remove.includes(object.instanceId))
-      .map(object => objects.find(candidate => candidate.instanceId === object.instanceId) ?? object) };
+      .map(object => changes.get(object.instanceId) ?? object) };
     const result = roomPlacementAccess(nativeWorld, after, start, includeOptional);
     accessCache.current = { key, result, optional: includeOptional };
     return result;
   }, [nativeWorld, petSceneX, petSceneY]);
+  const itemScale = useCallback((item: RoomLayerItem) => {
+    if (item.kind === 'bed') return getEquippedBedScale(bedScale);
+    if (item.kind === 'toy') return getPlacedToyScale(toysById.get(item.instanceId)!);
+    return getPlacedDecorationScale(decorationsById.get(item.instanceId)!);
+  }, [bedScale, toysById, decorationsById]);
+
   const commitObjects = useCallback((objects: NativeRoomObject[], remove: string[] = [], motion?: RoomDragMotion) => {
     if (!onCommitRoomEdit) return false;
     const access = checkAccess(objects, remove);
@@ -627,7 +654,7 @@ export function PetStage({
     }
     const edits = objects.map(object => {
       const original = savedNativeWorld.objects.find(item => item.instanceId === object.instanceId)!;
-      const item = layerOrder.find(item => (item.kind === 'bed' ? 'bed' : item.instanceId) === object.instanceId);
+      const item = layerOrder.find(item => roomItemId(item) === object.instanceId);
       const point = roomItemAnchor(object, viewport.width);
       const size = object.scale * viewport.width * NATIVE_MODEL_CATALOG[object.modelId].renderScale / ROOM_SPAN;
       const parent = object.supportId && (objects.find(item => item.instanceId === object.supportId)
@@ -637,9 +664,7 @@ export function PetStage({
         rotationDegrees: (item ? getRoomItemRotation({ bedId, bedRotationDegrees, placedDecorations, placedToys }, item) : 0)
           + (object.heading - original.heading) * 180 / Math.PI,
         support: parent ? roomSupport(object, parent) : undefined,
-        scale: (item?.kind === 'bed' ? getEquippedBedScale(bedScale)
-          : item?.kind === 'toy' ? getPlacedToyScale(roomPlacedToys.find(entry => entry.instanceId === item.instanceId)!)
-            : item?.kind === 'decoration' ? getPlacedDecorationScale(roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId)!) : 1) * object.scale / original.scale };
+        scale: (item ? itemScale(item) : 1) * object.scale / original.scale };
     });
     const root = objects[0];
     committedPreview.current = root ? { objects, settled: false } : undefined;
@@ -653,12 +678,11 @@ export function PetStage({
       setPendingVisualObjects(undefined);
       clearRoomPreview();
       setEditNotice(t('home.layoutChanged'));
-    }
-    if (accepted) {
+    } else {
       heldSnap.current = undefined; setPendingMove(false); setPlacementFeedback(undefined); setTapToMove(false);
     }
     return accepted;
-  }, [onCommitRoomEdit, savedNativeWorld, nativeWorld, layerOrder, viewport, bedId, bedRotationDegrees, placedDecorations, placedToys, editingObject, clearRoomPreview, bedScale, roomPlacedToys, roomPlacedDecorations, setPendingMove, setPlacementFeedback, setTapToMove, checkAccess, setEditNotice, t]);
+  }, [onCommitRoomEdit, savedNativeWorld, nativeWorld, layerOrder, viewport, bedId, bedRotationDegrees, placedDecorations, placedToys, editingObject, clearRoomPreview, itemScale, setPendingMove, setPlacementFeedback, setTapToMove, checkAccess, setEditNotice, t]);
   const previewPlacement = useCallback((id: string, point: { x: number; y: number }, snapping = true, session?: number) => {
     const captured = dragPlacement.current;
     const resolved = captured?.id === id && captured.session === session ? captured.resolve(point) : undefined;
@@ -675,14 +699,8 @@ export function PetStage({
       blockers: [...new Map(details.flatMap(detail => detail.blockers).map(blocker => [blocker.instanceId, blocker])).values()] };
     return { ...preview, objects, feedback, accepted: !feedback.boundaries.length && !feedback.blockers.length && !feedback.unsupportedSurfaceId };
   }, [placement, nativeWorld, groupIds, zoom, editingObject]);
-  const itemScale = useCallback((item: RoomLayerItem) => {
-    if (item.kind === 'bed') return getEquippedBedScale(bedScale);
-    if (item.kind === 'toy') return getPlacedToyScale(roomPlacedToys.find(entry => entry.instanceId === item.instanceId)!);
-    return getPlacedDecorationScale(roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId)!);
-  }, [bedScale, roomPlacedToys, roomPlacedDecorations]);
-
   const resizeSelection = useCallback((item: RoomLayerItem, direction: 'up' | 'down' | 'default') => {
-    const id = item.kind === 'bed' ? 'bed' : item.instanceId;
+    const id = roomItemId(item);
     const original = nativeWorld.objects.find(object => object.instanceId === id);
     if (!original) return;
     const before = editingObject.value?.instanceId === id ? editingObject.value : original;
@@ -694,13 +712,6 @@ export function PetStage({
     const adjusted = placement.resize(before, next);
     if (!adjusted) { setEditNotice(t('home.resizeBlocked')); return; }
     const objects = moveRoomSupportGroup(nativeWorld.objects, original, adjusted);
-    // Supported items keep their own size while their attachment follows the resized support.
-    for (let i = 1; i < objects.length; i++) {
-      const child = nativeWorld.objects.find(object => object.instanceId === objects[i].instanceId)!;
-      const parent = nativeWorld.objects.find(object => object.instanceId === child.supportId);
-      const nextParent = objects.find(object => object.instanceId === child.supportId);
-      if (parent && nextParent) objects[i] = attachRoomObject(child, nextParent, roomSupport(child, parent));
-    }
     const arrangement = [...nativeWorld.objects.filter(entry => !editingIds.includes(entry.instanceId)), ...objects];
     if (!objects.every(object => placement.canPlace(object) && hasRoomItemSupport(object, arrangement))) {
       setEditNotice(t('home.resizeBlocked')); return;
@@ -740,7 +751,7 @@ export function PetStage({
     setRoomPreview(editingObject, preview);
     setPlacementFeedback(drop.feedback);
     if (drop.accepted) commitObjects(drop.objects, [], motion);
-    else { setPendingMove(true); setPlacementFeedback(drop.feedback); }
+    else setPendingMove(true);
     return drop.point;
   }, [editingObject, previewPlacement, commitObjects, setPendingMove, setPlacementFeedback, setEditNotice]);
   useEffect(() => {
@@ -888,8 +899,8 @@ export function PetStage({
     if (id === playingId) { objectX.set(point.x); objectY.set(point.y); }
     if (settled && center && sceneStatus.current.roomVisible && !sceneStatus.current.decorating) {
       const object = nativeWorld.objects.find(entry => entry.instanceId === id);
-      const toy = roomPlacedToys.find(entry => entry.instanceId === id);
-      const decoration = roomPlacedDecorations.find(entry => entry.instanceId === id);
+      const toy = toysById.get(id);
+      const decoration = decorationsById.get(id);
       const placed = toy ?? decoration;
       if (object?.movable && placed) {
         const offset = nativeObjectPlacementOffset(nativeWorld, object, center);
@@ -899,7 +910,7 @@ export function PetStage({
         }
       }
     }
-  }, [nativeWorld, objectX, objectY, onPlacedDecorationOffsetChange, onPlacedToyOffsetChange, playingId, roomPlacedDecorations, roomPlacedToys, updateObjectPosition]);
+  }, [nativeWorld, objectX, objectY, onPlacedDecorationOffsetChange, onPlacedToyOffsetChange, playingId, decorationsById, toysById, updateObjectPosition]);
   // The meal ring rides on the rendered head. NaN hides it until the first report.
   const catHeadX = useSharedValue(Number.NaN);
   const catHeadY = useSharedValue(Number.NaN);
@@ -1022,94 +1033,49 @@ export function PetStage({
     [compact, usesNativeCat, setAvatarWidth],
   );
 
-  const canManageRoomItem = useCallback(
-    (item: RoomLayerItem) => {
-      if (!decorating) {
-        if (roomActivityBlocked) return false;
-        if (item.kind === "decoration" && isOpenableDecorationId(item.decorationId) && onTogglePlacedDecorationOpen) return true;
-        if (item.kind === "decoration" && isRoomDoor(item.decorationId)) return Boolean(canSendCatToRoom && roomPlacedDecorations.find(placed=>placed.instanceId===item.instanceId)?.doorDestination);
-        if (item.kind === "decoration" && isFridgeDecorationId(item.decorationId)) return Boolean(onTogglePlacedFridge);
-        if (item.kind === "decoration" && isCurtainDecorationId(item.decorationId)) return Boolean(onTogglePlacedCurtain);
-        if (item.kind === "decoration" && isPoweredDecorationId(item.decorationId)) return Boolean(onTogglePlacedDecorationPower);
-        if ((!catPresent && !onRequestRoomCommand) || viewport.width <= displayWidth || viewport.height <= displayWidth) return false;
-        return getRoomCommands(item, bedId).length > 0;
+  const roomCommands = useMemo(() => {
+    const byItem = new Map<RoomLayerItem, ReturnType<typeof getRoomCommands>>();
+    const targets = new Map<RoomActivityKind, RoomLayerItem>();
+    if (!decorating && (catPresent || onRequestRoomCommand) && viewport.width > displayWidth && viewport.height > displayWidth) {
+      for (const item of layerOrder) {
+        const commands = getRoomCommands(item, bedId);
+        byItem.set(item, commands);
+        for (const { kind } of commands) if (!targets.has(kind)) targets.set(kind, item);
       }
-      if (item.kind === "bed") {
-        return Boolean(
-          onSetRoomItemRotation || onBedRemove || onMoveRoomLayerItem || onFlipBed || onScaleBed,
-        );
-      }
-      if (item.kind === "decoration") {
-        return Boolean(
-          onPlacedDecorationRemove ||
-          onMoveRoomLayerItem ||
-          onRotatePlacedDecoration ||
-          onSetRoomItemRotation ||
-          onFlipPlacedDecorationWall ||
-          onScalePlacedDecoration ||
-          (onTogglePlacedDecorationPower && isPoweredDecorationId(item.decorationId)),
-        );
-      }
-      return Boolean(onSetRoomItemRotation || onPlacedToyRemove || onMoveRoomLayerItem || onScalePlacedToy || onRotatePlacedToy);
-    },
-    [
-      bedId,
-      decorating,
-      catPresent,
-      canSendCatToRoom, roomPlacedDecorations,
-      onRequestRoomCommand,
-      roomActivityBlocked,
-      viewport.width, viewport.height, displayWidth,
-      onBedRemove,
-      onFlipBed,
-      onScaleBed,
-      onMoveRoomLayerItem,
-      onPlacedDecorationRemove,
-      onPlacedToyRemove,
-      onScalePlacedToy,
-      onRotatePlacedDecoration,
-      onRotatePlacedToy,
-      onSetRoomItemRotation,
-      onFlipPlacedDecorationWall,
-      onScalePlacedDecoration,
-      onTogglePlacedDecorationPower,
-      onTogglePlacedCurtain,
-      onTogglePlacedFridge,
-  onTogglePlacedDecorationOpen,
-    ],
-  );
+    }
+    return { byItem, targets };
+  }, [decorating, catPresent, onRequestRoomCommand, viewport.width, viewport.height, displayWidth, layerOrder, bedId]);
 
   const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
   useEffect(() => {
     if (!pendingCloseId || roomActivity) return;
     const timer = setTimeout(() => {
       setPendingCloseId(null);
-      const placed = roomPlacedDecorations.find(item => item.instanceId === pendingCloseId);
+      const placed = decorationsById.get(pendingCloseId);
       if (placed && isDecorationOpen(placed)) onTogglePlacedDecorationOpen?.(pendingCloseId);
     }, 0);
     return () => clearTimeout(timer);
-  }, [pendingCloseId, roomActivity, roomPlacedDecorations, onTogglePlacedDecorationOpen]);
+  }, [pendingCloseId, roomActivity, decorationsById, onTogglePlacedDecorationOpen]);
 
   const toggleItemOpen = useCallback((instanceId: string) => {
-    const placed = roomPlacedDecorations.find(item => item.instanceId === instanceId);
+    const placed = decorationsById.get(instanceId);
     if (placed && isDecorationOpen(placed) && roomActivity?.plan.targetInstanceId === instanceId
       && (roomActivity.plan.kind === 'drawerHide' || roomActivity.plan.kind === 'cupboardHide' || roomActivity.plan.kind === 'returnHome')) {
       setPendingCloseId(instanceId);
       returnFromMenuActivity();
     } else onTogglePlacedDecorationOpen?.(instanceId);
-  }, [roomPlacedDecorations, roomActivity, returnFromMenuActivity, onTogglePlacedDecorationOpen]);
+  }, [decorationsById, roomActivity, returnFromMenuActivity, onTogglePlacedDecorationOpen]);
 
   const startRoomCommand = useCallback((kind: RoomActivityKind, instanceId?: string) => {
     clearBlockedActivity();
-    if (kind === 'drawerHide' || kind === 'cupboardHide') {
-      const drawer = roomPlacedDecorations.find(item => item.instanceId === instanceId);
-      if (!drawer || !onTogglePlacedDecorationOpen) return;
-      setPendingCloseId(null);
-      if (!isDecorationOpen(drawer)) onTogglePlacedDecorationOpen(drawer.instanceId);
-    }
-    if(kind==='doorTravel') {
-      const door=roomPlacedDecorations.find(item=>item.instanceId===instanceId);
-      if(door && !isDecorationOpen(door))onTogglePlacedDecorationOpen?.(door.instanceId);
+    const hide = kind === 'drawerHide' || kind === 'cupboardHide';
+    if (hide || kind === 'doorTravel') {
+      const item = instanceId === undefined ? undefined : decorationsById.get(instanceId);
+      if (hide) {
+        if (!item || !onTogglePlacedDecorationOpen) return;
+        setPendingCloseId(null);
+      }
+      if (item && !isDecorationOpen(item)) onTogglePlacedDecorationOpen?.(item.instanceId);
     }
     if (kind === 'fridgeInvestigate') {
       const fridge = roomPlacedDecorations.find(item => isFridgeDecorationId(item.decorationId)
@@ -1121,12 +1087,12 @@ export function PetStage({
     const interactionAt = onRoomInteraction?.();
     if (onRequestRoomCommand) onRequestRoomCommand(homeRoomId, kind, instanceId, interactionAt ?? undefined);
     else startMenuActivity(kind, instanceId, interactionAt ?? undefined);
-  }, [clearBlockedActivity, homeRoomId, onRequestRoomCommand, roomPlacedDecorations, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onRoomInteraction, startMenuActivity]);
+  }, [clearBlockedActivity, homeRoomId, onRequestRoomCommand, roomPlacedDecorations, decorationsById, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onRoomInteraction, startMenuActivity]);
 
   const describeCommand = useCallback((
     { kind, icon, section }: typeof ROOM_COMMANDS[number], target: RoomLayerItem, fromCat: boolean,
   ) => {
-    const id = target.kind === "bed" ? "bed" : target.instanceId;
+    const id = roomItemId(target);
     const label = roomCommandLabel(kind, target.kind === "decoration" ? target.decorationId : undefined);
     const disabled = roomActivityBlocked
       || (kind === "cupboardHide" && !nativeWorld.objects.find(object => object.instanceId === id)?.cupboardFits)
@@ -1145,231 +1111,96 @@ export function PetStage({
     canFeed, roomActivity?.plan.kind, t]);
 
   const buildRoomItemMenuActions = useCallback(
-    (item: RoomLayerItem) => {
+    (item: RoomLayerItem, commands: ReturnType<typeof getRoomCommands> = []) => {
       const actions: RoomItemMenuAction[] = [];
-      if (!decorating && (catPresent || onRequestRoomCommand) && viewport.width > displayWidth && viewport.height > displayWidth) {
-        for (const command of getRoomCommands(item, bedId)) {
-          const { instanceId, ...action } = describeCommand(command, item, false);
-          actions.push({ ...action, onPress: () => startRoomCommand(command.kind, instanceId) });
-        }
+      for (const command of commands) {
+        const { instanceId, ...action } = describeCommand(command, item, false);
+        actions.push({ ...action, onPress: () => startRoomCommand(command.kind, instanceId) });
       }
-      const placed = item.kind === "decoration"
-        ? roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId) : undefined;
-      if(!decorating && item.kind==='decoration' && isRoomDoor(item.decorationId) && canSendCatToRoom && (catPresent || onRequestRoomCommand)) {
-        if(placed?.doorDestination)actions.push({
-          label:t('home.goToRoom',{room:t(`home.rooms.${placed.doorDestination}`)}),icon:HOME_ROOM_ICONS[placed.doorDestination],
-          disabled:roomActivityBlocked,onPress:()=>startRoomCommand('doorTravel',item.instanceId),
+      if (item.kind !== 'decoration') return actions;
+      const { decorationId, instanceId } = item;
+      const placed = decorationsById.get(instanceId);
+      if (!placed) return actions;
+      if (!decorating && isRoomDoor(decorationId) && canSendCatToRoom && (catPresent || onRequestRoomCommand) && placed.doorDestination) {
+        const room = placed.doorDestination;
+        actions.push({
+          label: t('home.goToRoom', { room: t(`home.rooms.${room}`) }), icon: HOME_ROOM_ICONS[room],
+          disabled: roomActivityBlocked, onPress: () => startRoomCommand('doorTravel', instanceId),
         });
       }
-      if (item.kind === 'decoration' && isOpenableDecorationId(item.decorationId) && onTogglePlacedDecorationOpen) {
-        if (placed) actions.push({
-          label: t(isDecorationOpen(placed) ? 'home.closeItem' : 'home.openItem', { name: t(`store.decorationName.${item.decorationId}`) }),
-          icon: isDecorationOpen(placed) ? 'arrow-right' : 'arrow-left',
-          onPress: () => toggleItemOpen(item.instanceId),
+      if (isOpenableDecorationId(decorationId) && onTogglePlacedDecorationOpen) {
+        const open = isDecorationOpen(placed);
+        actions.push({
+          label: t(open ? 'home.closeItem' : 'home.openItem', { name: t(`store.decorationName.${decorationId}`) }),
+          icon: open ? 'arrow-right' : 'arrow-left',
+          onPress: () => toggleItemOpen(instanceId),
         });
       }
-      if (item.kind === "decoration" && isFridgeDecorationId(item.decorationId) && onTogglePlacedFridge) {
-        if (placed) actions.push({
+      if (isFridgeDecorationId(decorationId) && onTogglePlacedFridge) {
+        actions.push({
           label: t(placed.fridgeOpen ? "home.closeFridge" : "home.openFridge"),
           icon: placed.fridgeOpen ? "arrow-right" : "arrow-left",
-          onPress: () => onTogglePlacedFridge(item.instanceId),
+          onPress: () => onTogglePlacedFridge(instanceId),
         });
-        if (placed) actions.push({
+        actions.push({
           label: t(placed.fridgeOpen === "ajar" ? "home.openFridge" : "home.openFridgeAjar"),
           icon: "arrow-left",
-          onPress: () => onTogglePlacedFridge(item.instanceId, placed.fridgeOpen === "ajar" ? "full" : "ajar"),
+          onPress: () => onTogglePlacedFridge(instanceId, placed.fridgeOpen === "ajar" ? "full" : "ajar"),
         });
-        if (placed && decorating && onFlipPlacedFridgeHinge) {
+        if (decorating && onFlipPlacedFridgeHinge) {
           const side = placed.fridgeHingeSide ?? (placed.decorationId === 'kitchenFridge' ? 'right' : 'left');
           actions.push({ label: t(side === 'left' ? 'home.fridgeHingeRight' : 'home.fridgeHingeLeft'), icon: 'rotate',
-            onPress: () => onFlipPlacedFridgeHinge(item.instanceId) });
+            onPress: () => onFlipPlacedFridgeHinge(instanceId) });
         }
       }
-      if (item.kind === "decoration" && isCurtainDecorationId(item.decorationId) && onTogglePlacedCurtain) {
-        if (placed) actions.push({
+      if (isCurtainDecorationId(decorationId) && onTogglePlacedCurtain) {
+        actions.push({
           label: t(placed.curtainOpen === false ? "home.openCurtains" : "home.closeCurtains"),
           icon: placed.curtainOpen === false ? "arrow-left" : "arrow-right",
-          onPress: () => onTogglePlacedCurtain(item.instanceId),
+          onPress: () => onTogglePlacedCurtain(instanceId),
         });
       }
-      if (decorating && item.kind === "decoration" && isWallSpotlightDecorationId(item.decorationId) && onAimPlacedSpotlight) {
-        if (placed) actions.push({ label: t("home.aimSpotlight", { name: t(`store.decorationName.${item.decorationId}`) }), icon: "rotate",
+      if (decorating && isWallSpotlightDecorationId(decorationId) && onAimPlacedSpotlight) {
+        actions.push({ label: t("home.aimSpotlight", { name: t(`store.decorationName.${decorationId}`) }), icon: "rotate",
           onPress: () => {
             clearRoomPreview();
             setPlacementFeedback(undefined);
             setSelectedMoveItem(item);
             setRotationPreview(null);
-            const aim = { instanceId: item.instanceId, angle: normalizeSpotlightAngle(placed.spotlightAngle), swivel: normalizeSpotlightSwivel(placed.spotlightSwivel) };
+            const aim = { instanceId, angle: normalizeSpotlightAngle(placed.spotlightAngle), swivel: normalizeSpotlightSwivel(placed.spotlightSwivel) };
             spotlightAim.value = aim;
             setSpotlightPreview(aim);
           },
         });
       }
-      if (item.kind === "decoration" && placed && isPoweredDecorationId(item.decorationId) && onTogglePlacedDecorationPower) {
+      if (isPoweredDecorationId(decorationId) && onTogglePlacedDecorationPower) {
         let label = placed.poweredOn ? "home.turnOffDecoration" : "home.turnOnDecoration";
         if (placed.decorationId === "livingFireplaceCream") label = placed.poweredOn ? "home.extinguishFire" : "home.lightFire";
         else if (itemInteraction(placed.decorationId)?.power === "water") label = placed.poweredOn ? "home.stopWater" : "home.runWater";
         const power: RoomItemMenuAction = {
-          label: t(label), icon: "power", onPress: () => onTogglePlacedDecorationPower(item.instanceId),
+          label: t(label), icon: "power", onPress: () => onTogglePlacedDecorationPower(instanceId),
         };
         if (decorating) actions.unshift(power);
         else actions.push(power);
       }
-      if (!decorating) return actions;
-
-      function addSizeActions(canGrow: boolean, canShrink: boolean) {
-        actions.push(
-          { id: "size-up", label: biggerLabel, icon: "zoom-in", disabled: !canGrow, onPress: () => resizeSelection(item, "up") },
-          { id: "size-down", label: smallerLabel, icon: "zoom-out", disabled: !canShrink, onPress: () => resizeSelection(item, "down") },
-        );
-      }
-
-      if (onSetRoomItemRotation && !(item.kind === "decoration" && (isWindowDecorationId(item.decorationId) || isPosterDecorationId(item.decorationId)))) actions.push({ id: "turn", label: rotateLabel, icon: "rotate", onPress: () => openRotation(item) });
-
-      if (onMoveRoomLayerItem && item.kind === "decoration" && isRoomBackgroundDecoration(item.decorationId)) {
-        for (const direction of ["up", "down"] as const) {
-          actions.push({
-            label: direction === "up" ? moveUpLabel : moveDownLabel,
-            icon: direction === "up" ? "arrow-up" : "arrow-down",
-            onPress: () => onMoveRoomLayerItem(item, direction),
-            disabled: !canMoveRoomLayerItem(layerOrder, item, direction),
-          });
-        }
-      }
-
-      if (item.kind === "decoration") {
-        if (!placed) return actions;
-        const decorationId = item.decorationId as CatDecorationId;
-        const isPoster = isPosterDecorationId(decorationId);
-
-        if (
-          onFlipPlacedDecorationWall &&
-          canFlipWallDecoration(decorationId) &&
-          !isPoster
-        ) {
-          actions.push({
-            id: "face-wall", label: flipWallLabel,
-            icon: "rotate",
-            onPress: () => {
-              onFlipPlacedDecorationWall(item.instanceId);
-            },
-          });
-        }
-
-        if (onRotatePlacedDecoration && !isWindowDecorationId(decorationId) && canRotateDecoration(decorationId) && (!onSetRoomItemRotation || isPoster || usesStyleVariantMenu(decorationId))) {
-          const styleVariant = usesStyleVariantMenu(decorationId);
-          actions.push({
-            id: isPoster ? "face-wall" : undefined,
-            label: isPoster
-              ? flipWallLabel
-              : styleVariant
-                ? changeLookLabel
-                : rotateLabel,
-            icon: styleVariant && !isPoster ? "palette" : "rotate",
-            onPress: () => {
-              onRotatePlacedDecoration(item.instanceId);
-            },
-          });
-        }
-
-        if (onScalePlacedDecoration) {
-          const scale = getPlacedDecorationScale(placed);
-          addSizeActions(canScaleDecorationUp(scale, decorationId), canScaleDecorationDown(scale));
-        }
-      }
-
-      if (item.kind === "toy" && onRotatePlacedToy && !onSetRoomItemRotation) {
-        actions.push({ id: "turn", label: rotateLabel, icon: "rotate",
-          onPress: () => onRotatePlacedToy(item.instanceId) });
-      }
-
-      if (item.kind === "toy" && onScalePlacedToy) {
-        const toy = roomPlacedToys.find(entry => entry.instanceId === item.instanceId);
-        if (toy) {
-          const scale = getPlacedToyScale(toy);
-          addSizeActions(canScaleDecorationUp(scale), canScaleDecorationDown(scale));
-        }
-      }
-      if (item.kind === "bed" && onFlipBed && canFlipBed(bedId)) {
-        actions.push({ label: flipBedLabel, icon: "rotate", onPress: () => onFlipBed() });
-      }
-      if (item.kind === "bed" && onScaleBed && bedId) {
-        const scale = getEquippedBedScale(bedScale);
-        addSizeActions(canScaleBedUp(scale), canScaleBedDown(scale));
-      }
-
-      let remove: (() => void) | undefined;
-      if (item.kind === "bed" && onBedRemove) remove = () => onBedRemove();
-      if (item.kind === "decoration" && onPlacedDecorationRemove) remove = () => onPlacedDecorationRemove(item.instanceId);
-      if (item.kind === "toy" && onPlacedToyRemove) remove = () => onPlacedToyRemove(item.instanceId);
-      if (remove) actions.push({ id: "put-away", label: removeMenuLabel, icon: "box", onPress: remove });
-
-      return placementDraft ? actions.filter(action => ['turn', 'size-up', 'size-down', 'put-away', 'face-wall'].includes(action.id ?? '')) : actions;
+      return actions;
     },
-    [
-      placementDraft,
-      describeCommand,
-      bedId,
-      bedScale,
-      decorating,
-      catPresent,
-      canSendCatToRoom,
-      onRequestRoomCommand,
-      roomActivityBlocked,
-      viewport.width, viewport.height, displayWidth,
-      startRoomCommand,
-      changeLookLabel,
-      flipBedLabel,
-      flipWallLabel,
-      biggerLabel,
-      layerOrder,
-      moveDownLabel,
-      moveUpLabel,
-      onBedRemove,
-      onFlipBed,
-      onScaleBed,
-      onMoveRoomLayerItem,
-      onPlacedDecorationRemove,
-      onPlacedToyRemove,
-      onScalePlacedToy,
-      onFlipPlacedDecorationWall,
-      onRotatePlacedDecoration,
-      onRotatePlacedToy,
-      onSetRoomItemRotation,
-      openRotation,
-      resizeSelection,
-      onScalePlacedDecoration,
-      onTogglePlacedDecorationPower,
-      toggleItemOpen,
-      onTogglePlacedCurtain,
-      onTogglePlacedFridge,
-      onTogglePlacedDecorationOpen,
-      onFlipPlacedFridgeHinge,
-      onAimPlacedSpotlight,
-      spotlightAim,
-      setSpotlightPreview,
-      setRotationPreview,
-      setPlacementFeedback,
-      setSelectedMoveItem,
-      clearRoomPreview,
-      removeMenuLabel,
-      roomPlacedDecorations,
-      roomPlacedToys,
-      rotateLabel,
-      smallerLabel,
-      t,
-    ],
+    [decorating, describeCommand, catPresent, canSendCatToRoom, onRequestRoomCommand,
+      roomActivityBlocked, startRoomCommand, onTogglePlacedDecorationPower, toggleItemOpen,
+      onTogglePlacedCurtain, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onFlipPlacedFridgeHinge,
+      onAimPlacedSpotlight, spotlightAim, setSpotlightPreview, setRotationPreview, setPlacementFeedback,
+      setSelectedMoveItem, clearRoomPreview, decorationsById, t],
   );
 
   const itemLabel = useCallback((item: RoomLayerItem) => {
     if (item.kind === "decoration" && isRoomDoor(item.decorationId)) {
-      const door = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
+      const door = decorationsById.get(item.instanceId);
       return door?.doorDestination ? t("home.doorToRoom", { room: t(`home.rooms.${door.doorDestination}`) }) : t("home.chooseDoorDestination");
     }
     return t(item.kind === "bed" ? `store.bedName.${bedId}` : item.kind === "toy" ? `store.toyName.${item.toyId}` : `store.decorationName.${item.decorationId}`).replace(/\n/g, " ");
-  }, [bedId, roomPlacedDecorations, t]);
+  }, [bedId, decorationsById, t]);
   const blockedItem = blockedActivity?.instanceId ? layerOrder.find(item =>
-    (item.kind === 'bed' ? 'bed' : item.instanceId) === blockedActivity.instanceId) : undefined;
+    roomItemId(item) === blockedActivity.instanceId) : undefined;
   const moveBlockedFurniture = useCallback((item?: RoomLayerItem) => {
     clearBlockedActivity();
     setSelectedMoveItem(item ?? blockedItem ?? null);
@@ -1382,7 +1213,7 @@ export function PetStage({
   }, [blockedItem, clearBlockedActivity, roomActivity, setDecorating, setSelectedMoveItem,
     setShowEditor, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, stopActivity]);
   const notifyBlockedActivity = useCallback((failure: BlockedRoomActivity) => {
-    const item = layerOrder.find(item => (item.kind === 'bed' ? 'bed' : item.instanceId) === failure.instanceId);
+    const item = layerOrder.find(item => roomItemId(item) === failure.instanceId);
     onRoomActivityFailure?.({ roomId: homeRoomId, target: item ? itemLabel(item) : undefined,
       onMove: () => moveBlockedFurniture(item), onDismiss: clearBlockedActivity });
   }, [clearBlockedActivity, homeRoomId, itemLabel, layerOrder, moveBlockedFurniture, onRoomActivityFailure]);
@@ -1391,7 +1222,7 @@ export function PetStage({
     const size = moderateScale(pictureSize);
     if (item.kind === "bed") return <Image source={getCatBedSource(bedId)} style={{ width: size, height: size }} resizeMode="contain" />;
     if (item.kind === "toy") return <ToySpriteImage toyId={item.toyId as CatToyId} size={size} still />;
-    const placed = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
+    const placed = decorationsById.get(item.instanceId);
     if (!placed) return null;
     return <DecorationSpriteImage decorationId={getPlacedDecorationSpriteId(placed)} size={size} still
       flipHorizontal={getPlacedDecorationWallFlipped(placed)} />;
@@ -1399,10 +1230,10 @@ export function PetStage({
   const nudgeItem = (item: RoomLayerItem, direction: "left" | "right" | "up" | "down") => {
     setEditNotice(undefined);
     const offset = item.kind === "bed" ? roomBedOffset ?? { x: -0.15, y: 0.3 }
-      : item.kind === "toy" ? roomPlacedToys.find(entry => entry.instanceId === item.instanceId)?.offset
-      : roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId)?.offset;
+      : item.kind === "toy" ? toysById.get(item.instanceId)?.offset
+      : decorationsById.get(item.instanceId)?.offset;
     if (!offset) return;
-    const id = item.kind === 'bed' ? 'bed' : item.instanceId;
+    const id = roomItemId(item);
     const object = nativeWorld.objects.find(object => object.instanceId === id);
     if (!object) return;
     const previous = editingObject.value?.instanceId === id ? editingObject.value : object;
@@ -1419,16 +1250,30 @@ export function PetStage({
 
   };
 
-  // Editing options live in the selected-item dock, not on each hit target.
-  const roomItemMenuActions = decorating ? undefined : buildRoomItemMenuActions;
-  // Physics reports change hit positions when a room resumes. Keep menu actions
-  // cached independently so moving one toy does not rebuild every native menu.
-  // eslint-disable-next-line react-hooks/refs
-  const roomItemMenus = useMemo(() => new Map(layerOrder.map(item =>
-    [item, canManageRoomItem(item) ? roomItemMenuActions?.(item) : undefined])),
-  [layerOrder, canManageRoomItem, roomItemMenuActions]);
-  const selectedId = movingItem && (movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId);
-  const selectedObject = nativeWorld.objects.find(object => object.instanceId === selectedId);
+  // The item, its drag target and its light switch share the same actions.
+  const roomItemMenus = useMemo(() => {
+    const menus = new Map<RoomLayerItem, RoomItemMenuAction[]>();
+    if (decorating || roomActivityBlocked) return menus;
+    for (const item of layerOrder) {
+      const commands = roomCommands.byItem.get(item);
+      let enabled = !!commands?.length;
+      if (item.kind === 'decoration') {
+        const id = item.decorationId;
+        if (isOpenableDecorationId(id) && onTogglePlacedDecorationOpen) enabled = true;
+        else if (isRoomDoor(id)) enabled = canSendCatToRoom && !!decorationsById.get(item.instanceId)?.doorDestination;
+        else if (isFridgeDecorationId(id)) enabled = !!onTogglePlacedFridge;
+        else if (isCurtainDecorationId(id)) enabled = !!onTogglePlacedCurtain;
+        else if (isPoweredDecorationId(id)) enabled = !!onTogglePlacedDecorationPower;
+      }
+      // Menu callbacks read drag refs only when pressed.
+      // eslint-disable-next-line react-hooks/refs
+      if (enabled) menus.set(item, buildRoomItemMenuActions(item, commands));
+    }
+    return menus;
+  }, [decorating, roomActivityBlocked, layerOrder, roomCommands, canSendCatToRoom, decorationsById,
+    onTogglePlacedDecorationOpen, onTogglePlacedFridge, onTogglePlacedCurtain, onTogglePlacedDecorationPower, buildRoomItemMenuActions]);
+  const selectedId = movingItem && roomItemId(movingItem);
+  const selectedObject = movingItem && nativeWorld.objects.find(object => object.instanceId === selectedId);
   const canUseSurface = !!selectedObject && isSurfacePlaceable(selectedObject.modelId);
   const targetsSurface = useCallback((targetId: string, point: { x: number; y: number }) => {
     if (!canUseSurface || !selectedId || targetId === selectedId) return false;
@@ -1438,7 +1283,13 @@ export function PetStage({
   }, [canUseSurface, selectedId, placement, zoom, editingObject]);
   const roomItemDragProps = useCallback(
     (item: RoomLayerItem, layerZIndex: number) => {
-      const manageable = canManageRoomItem(item);
+      const menuActions = roomItemMenus.get(item);
+      const select = () => {
+        setPlacementFeedback(undefined);
+        setRotationPreview(null);
+        setSpotlightPreview(null);
+        setSelectedMoveItem(item);
+      };
       return {
         accessibilityLabel: itemLabel(item),
         selected: Boolean(movingItem && isSameRoomLayerItem(movingItem, item)),
@@ -1446,26 +1297,25 @@ export function PetStage({
         layerZIndex,
         allowDrag: decorating,
         dragScale: zoom,
-        interactive: decorating || manageable,
+        interactive: decorating || !!menuActions,
         onPetTap: decorating ? (point?: { x: number; y: number }) => {
-          const id = item.kind === 'bed' ? 'bed' : item.instanceId;
+          const id = roomItemId(item);
           if (point && selectedId && (placementDraft && id !== selectedId || targetsSurface(id, point))) {
             livePosition(selectedId, point); return;
           }
-          setPlacementFeedback(undefined); setRotationPreview(null); setSpotlightPreview(null); setSelectedMoveItem(item); } : undefined,
-        onDragStart: decorating ? () => { setPlacementFeedback(undefined); setRotationPreview(null); setSpotlightPreview(null); setSelectedMoveItem(item); } : undefined,
-        onDragEnd: (point: { x: number; y: number }) => finishPlacement(item.kind === 'bed' ? 'bed' : item.instanceId, point),
-        menuActions: roomItemMenus.get(item),
+          select();
+        } : undefined,
+        onDragStart: decorating ? select : undefined,
+        onDragEnd: (point: { x: number; y: number }) => finishPlacement(roomItemId(item), point),
+        menuActions,
       };
     },
-    [canManageRoomItem, roomItemMenus, decorating, zoom, snap, itemLabel, movingItem, selectedId, placementDraft, targetsSurface, livePosition, setSelectedMoveItem, finishPlacement, setPlacementFeedback, setRotationPreview, setSpotlightPreview],
+    [roomItemMenus, decorating, zoom, snap, itemLabel, movingItem, selectedId, placementDraft, targetsSurface, livePosition, setSelectedMoveItem, finishPlacement, setPlacementFeedback, setRotationPreview, setSpotlightPreview],
   );
 
   const pickEditingItem = async (point: { x: number; y: number }) => {
     if (tapToMove) return undefined;
-    const selectedId = movingItem && (movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId);
-    const selected = editingObject.value?.instanceId === selectedId ? editingObject.value
-      : nativeWorld.objects.find(object => object.instanceId === selectedId);
+    const selected = editingObject.value?.instanceId === selectedId ? editingObject.value : selectedObject;
     if (selected && selectedRoomItemAtPoint(selected,
       { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 }, viewport.width, zoom)) return selected.instanceId;
     if (placementDraft) return undefined;
@@ -1483,10 +1333,9 @@ export function PetStage({
   const selectNativeItem = (id: string | undefined) => {
     panOrigin.current = { x: sceneX.get(), y: sceneY.get() };
     if (tapToMove || (!id && movingItem)) return;
-    const selectedId = movingItem && (movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId);
     if (id !== selectedId) { cancelMove(); if (!id || !groupIds.includes(id)) setGroupIds([]); }
     setRotationPreview(null); setSpotlightPreview(null);
-    setSelectedMoveItem(layerOrder.find(item => (item.kind === 'bed' ? 'bed' : item.instanceId) === id) ?? null);
+    setSelectedMoveItem(layerOrder.find(item => roomItemId(item) === id) ?? null);
   };
   const prepareNativeDrag = (id: string, anchor: { x: number; y: number }, motion: RoomDragMotion) => {
     if (id === 'cat' || tapToMove) return;
@@ -1496,7 +1345,6 @@ export function PetStage({
     committedPreview.current = undefined;
     setPendingVisualObjects(undefined);
     setReleasedRoomDrag(undefined);
-    const selectedId = movingItem && (movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId);
     const children = roomSupportGroup(nativeWorld.objects, [id, ...(selectedId === id ? groupIds : [])]).filter(item => item.instanceId !== id);
     const captured = snapshotRoomDragObject({ ...object, editingChildren: object.editingChildren ?? children });
     dragPlacement.current = { session: motion.session, id,
@@ -1555,8 +1403,7 @@ export function PetStage({
   };
   const tapDestination = (x: number, y: number) => {
     if (!movingItem) return;
-    const id = movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId;
-    livePosition(id, { x: x - viewport.width / 2, y: y - viewport.height / 2 });
+    livePosition(roomItemId(movingItem), { x: x - viewport.width / 2, y: y - viewport.height / 2 });
   };
   const placePreview = () => {
     const object = editingObject.value;
@@ -1567,7 +1414,7 @@ export function PetStage({
   const putAwaySelection = () => {
     if (placementDraft) { cancelMove(); setSelectedMoveItem(null); return; }
     if (!movingItem) return;
-    const id = movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId;
+    const id = roomItemId(movingItem);
     const ids = roomSupportGroup(nativeWorld.objects, [id, ...groupIds]).map(object => object.instanceId);
     const remove = () => { if (onCommitRoomEdit?.([], ids)) { cancelMove(); setSelectedMoveItem(null); setGroupIds([]); } };
     if (ids.length > 1) Alert.alert(t('home.storeGroupTitle', { count: ids.length }), t('home.storeGroupHint'), [
@@ -1584,7 +1431,7 @@ export function PetStage({
     const resolver = createRoomPlacementResolver(nativeWorld, [...editingIds, ...removeIds]);
     const remaining = [...nativeWorld.objects.filter(entry => !editingIds.includes(entry.instanceId) && !removeIds.includes(entry.instanceId)), ...objects];
     if (!objects.every(object => resolver.canPlace(object) && hasRoomItemSupport(object, remaining))) return;
-    const names = layerOrder.filter(item => removeIds.includes(item.kind === 'bed' ? 'bed' : item.instanceId)).map(itemLabel);
+    const names = layerOrder.filter(item => removeIds.includes(roomItemId(item))).map(itemLabel);
     Alert.alert(t('home.replaceTitle'), t('home.replaceReview', { names: names.join(', ') }), [
       { text: t('common.cancel'), style: 'cancel' }, { text: t('home.replaceAction'), onPress: () => {
         // Check the latest rendered layout again before committing the complete operation.
@@ -1599,28 +1446,24 @@ export function PetStage({
       if (!root) return;
       const access = checkAccess([root, ...(root.editingChildren ?? [])], [], true);
       setPlacementFeedback(current => current === placementFeedback ? { ...current, access: access.blockedExit ? 'blocked' : 'clear' } : current);
-      const target = layerOrder.find(item => (item.kind === 'bed' ? 'bed' : item.instanceId) === access.unreachable[0]);
+      const target = layerOrder.find(item => roomItemId(item) === access.unreachable[0]);
       setEditNotice(access.blockedExit ? t('home.catExitWarning') : target ? t('home.catAccessWarning', { name: itemLabel(target) }) : undefined);
     }, 250);
     return () => clearTimeout(timer);
   }, [draggingRoomItem, pendingMove, placementFeedback, editingObject, checkAccess, layerOrder, itemLabel, t]);
   const activeFeedback = decorating && roomVisible && movingItem && placementFeedback
-    && (movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId) === placementFeedback.candidate.instanceId
+    && selectedId === placementFeedback.candidate.instanceId
     ? placementFeedback : undefined;
-  const preparedFeedback = useMemo(() => {
-    if (!decorating || !roomVisible || !movingItem) return undefined;
-    const id = movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId;
-    const candidate = nativeWorld.objects.find(object => object.instanceId === id);
-    return candidate ? { candidate, blockers: [], boundaries: [] } : undefined;
-  }, [decorating, roomVisible, movingItem, nativeWorld]);
+  const preparedFeedback = useMemo(() => decorating && roomVisible && selectedObject
+    ? { candidate: selectedObject, blockers: [], boundaries: [] } : undefined, [decorating, roomVisible, selectedObject]);
   const overlayFeedback = activeFeedback ?? preparedFeedback;
   const blockingNames = activeFeedback?.blockers.flatMap(hit => {
-    const item = layerOrder.find(entry => (entry.kind === 'bed' ? 'bed' : entry.instanceId) === hit.instanceId);
+    const item = layerOrder.find(entry => roomItemId(entry) === hit.instanceId);
     return item ? [itemLabel(item)] : [];
   });
   const placementMessage = activeFeedback ? [
     activeFeedback.access === 'blocked' ? t('home.catExitWarning') : activeFeedback.unsupportedSurfaceId ? t('home.surfaceDoesNotFit') : roomPlacementStatus(activeFeedback) === 'blocked' ? t('home.placementNotSaved') : roomPlacementStatus(activeFeedback) === 'checking' ? t('home.placementChecking') : t(activeFeedback.snapped ? 'home.placementAligned' : 'home.placementReady'),
-    activeFeedback.candidate.supportId ? t('home.onSupport', { name: layerOrder.filter(item => (item.kind === 'bed' ? 'bed' : item.instanceId) === activeFeedback.candidate.supportId).map(itemLabel).join('') }) : '',
+    activeFeedback.candidate.supportId ? t('home.onSupport', { name: layerOrder.filter(item => roomItemId(item) === activeFeedback.candidate.supportId).map(itemLabel).join('') }) : '',
     blockingNames?.length ? t('home.placementBlocked', { names: blockingNames.join(', ') }) : '',
     activeFeedback.boundaries.length ? t('home.placementOutside', {
       edges: activeFeedback.boundaries.map(edge => t(`home.placementEdge.${edge}`)).join(', '),
@@ -1628,7 +1471,7 @@ export function PetStage({
   ].filter(Boolean).join(' · ') : undefined;
 
   const quickTurn = (item: RoomLayerItem) => {
-    const id = item.kind === 'bed' ? 'bed' : item.instanceId;
+    const id = roomItemId(item);
     const saved = savedNativeWorld.objects.find(object => object.instanceId === id);
     if (!saved) return;
     suggestionAbort.current?.abort();
@@ -1636,21 +1479,94 @@ export function PetStage({
     const angle = getRoomItemRotation({ bedId, bedRotationDegrees, placedDecorations, placedToys }, item)
       + (pose.heading - saved.heading) * 180 / Math.PI;
     const result = resolveRotation(item, (angle + 450) % 360, pose);
-    const root = result.world.objects.find(object => object.instanceId === id);
-    if (!result.allowed || !root) { setEditNotice(t('home.itemNeedsSpace', { name: itemLabel(item) })); return; }
+    const { objects } = result;
+    if (!result.allowed || !objects?.length) { setEditNotice(t('home.itemNeedsSpace', { name: itemLabel(item) })); return; }
     setEditNotice(undefined);
-    const objects = moveRoomSupportGroup(savedNativeWorld.objects, saved, root, groupIds);
+    const [root] = objects;
     if (placementDraft || pendingMove) {
       setRoomPreview(editingObject, { ...root, editingChildren: objects.slice(1) });
       setPlacementFeedback(placement.feedback(root));
     } else commitObjects(objects);
   };
-  const selectedModel = movingItem && nativeWorld.objects.find(object => object.instanceId === (movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId));
-  const selectedScale = movingItem && selectedModel ? itemScale(movingItem) *
-    ((activeFeedback?.candidate.scale ?? selectedModel.scale) / selectedModel.scale) : undefined;
-  // This creates event handlers; it does not invoke their preview/ref reads.
+  const selectedType = movingItem?.kind === 'bed' ? bedId : movingItem?.kind === 'toy' ? movingItem.toyId : movingItem?.decorationId;
+  const spare = movingItem && !placementDraft
+    ? storedItems.find(({ target }) => target.kind === movingItem.kind && target.id === selectedType)?.target : undefined;
+  const selectedScale = movingItem && selectedObject ? itemScale(movingItem) *
+    ((activeFeedback?.candidate.scale ?? selectedObject.scale) / selectedObject.scale) : undefined;
+  function editingActions() {
+    const item = movingItem;
+    if (!item) return [];
+    const actions = [...buildRoomItemMenuActions(item)];
+    const placed = item.kind === "decoration"
+      ? decorationsById.get(item.instanceId) : undefined;
+    const addSizeActions = (canGrow: boolean, canShrink: boolean) => {
+      actions.push(
+        { id: "size-up", label: biggerLabel, icon: "zoom-in", disabled: !canGrow, onPress: () => resizeSelection(item, "up") },
+        { id: "size-down", label: smallerLabel, icon: "zoom-out", disabled: !canShrink, onPress: () => resizeSelection(item, "down") },
+      );
+    };
+    if (onSetRoomItemRotation && canTurnItem(item)) actions.push({ id: "turn", label: rotateLabel, icon: "rotate", onPress: () => openRotation(item) });
+    if (onMoveRoomLayerItem && item.kind === "decoration" && isRoomBackgroundDecoration(item.decorationId)) {
+      for (const direction of ["up", "down"] as const) {
+        actions.push({
+          label: direction === "up" ? moveUpLabel : moveDownLabel,
+          icon: direction === "up" ? "arrow-up" : "arrow-down",
+          onPress: () => onMoveRoomLayerItem(item, direction),
+          disabled: !canMoveRoomLayerItem(layerOrder, item, direction),
+        });
+      }
+    }
+    if (item.kind === "decoration") {
+      if (!placed) return actions;
+      const decorationId = item.decorationId as CatDecorationId;
+      const isPoster = isPosterDecorationId(decorationId);
+      if (onFlipPlacedDecorationWall && canFlipWallDecoration(decorationId) && !isPoster) {
+        actions.push({
+          id: "face-wall", label: flipWallLabel,
+          icon: "rotate",
+          onPress: () => onFlipPlacedDecorationWall(item.instanceId),
+        });
+      }
+      const styleVariant = usesStyleVariantMenu(decorationId);
+      if (onRotatePlacedDecoration && !isWindowDecorationId(decorationId) && canRotateDecoration(decorationId)
+        && (!onSetRoomItemRotation || isPoster || styleVariant)) {
+        actions.push({
+          id: isPoster ? "face-wall" : undefined,
+          label: isPoster ? flipWallLabel : styleVariant ? changeLookLabel : rotateLabel,
+          icon: styleVariant && !isPoster ? "palette" : "rotate",
+          onPress: () => onRotatePlacedDecoration(item.instanceId),
+        });
+      }
+      if (onScalePlacedDecoration) {
+        const scale = getPlacedDecorationScale(placed);
+        addSizeActions(canScaleDecorationUp(scale, decorationId), canScaleDecorationDown(scale));
+      }
+    }
+    if (item.kind === "toy" && onRotatePlacedToy && !onSetRoomItemRotation) {
+      actions.push({ id: "turn", label: rotateLabel, icon: "rotate",
+        onPress: () => onRotatePlacedToy(item.instanceId) });
+    }
+    if (item.kind === "toy" && onScalePlacedToy) {
+      const toy = toysById.get(item.instanceId);
+      if (toy) {
+        const scale = getPlacedToyScale(toy);
+        addSizeActions(canScaleDecorationUp(scale), canScaleDecorationDown(scale));
+      }
+    }
+    if (item.kind === "bed" && onFlipBed && canFlipBed(bedId)) {
+      actions.push({ label: flipBedLabel, icon: "rotate", onPress: () => onFlipBed() });
+    }
+    if (item.kind === "bed" && onScaleBed && bedId) {
+      const scale = getEquippedBedScale(bedScale);
+      addSizeActions(canScaleBedUp(scale), canScaleBedDown(scale));
+    }
+    const removable = item.kind === 'bed' ? onBedRemove : item.kind === 'toy' ? onPlacedToyRemove : onPlacedDecorationRemove;
+    if (removable) actions.push({ id: "put-away", label: removeMenuLabel, icon: "box", onPress: putAwaySelection });
+    return placementDraft ? actions.filter(action => ['turn', 'size-up', 'size-down', 'put-away', 'face-wall'].includes(action.id ?? '')) : actions;
+  }
+  // Creating an event handler does not read the shared drag state.
   // eslint-disable-next-line react-hooks/refs
-  const selectedItemActions = movingItem ? buildRoomItemMenuActions(movingItem).map(action => action.id === 'put-away' ? { ...action, onPress: putAwaySelection } : action) : [];
+  const selectedItemActions = editingActions();
   const petCluster = useMemo(() => (
     <View
       style={[
@@ -1689,16 +1605,8 @@ export function PetStage({
     const essentials = "essentials", travel = "travel", play = "play";
     if (onPetPress) actions.push({ label: t("home.pet"), icon: "paw", section: essentials, onPress: handleCatTap,
       disabled: roomActivityBlocked || Boolean(roomActivity) });
-    const targets = new Map<RoomActivityKind, RoomLayerItem>();
-    if (viewport.width > displayWidth && viewport.height > displayWidth) {
-      for (const item of layerOrder) {
-        for (const { kind } of getRoomCommands(item, bedId)) {
-          if (!targets.has(kind)) targets.set(kind, item);
-        }
-      }
-    }
     const commands = ROOM_COMMANDS.flatMap(command => {
-      const target = targets.get(command.kind);
+      const target = roomCommands.targets.get(command.kind);
       if (!target || (command.kind === "bowlEat" && !onFeed)) return [];
       const { instanceId, ...action } = describeCommand(command, target, true);
       return [{ ...action, onPress: () => startRoomCommand(command.kind, instanceId) }];
@@ -1721,9 +1629,9 @@ export function PetStage({
       onPress: () => onPlay(activity),
     })));
     return actions;
-  }, [bedId, viewport.width, viewport.height, displayWidth, compact, catPresent, catHomeRoomId, canSendCatToRoom,
+  }, [roomCommands, compact, catPresent, catHomeRoomId, canSendCatToRoom,
     decorating, handleCatTap, handleRoomTouch, onFeed, onPetPress, onPlay, roomActivity, roomActivityBlocked,
-    layerOrder, describeCommand, startRoomCommand, t, usesNativeCat]);
+    describeCommand, startRoomCommand, t, usesNativeCat]);
 
   const roomPetLayer = useMemo(() =>
     compact && usesNativeCat && !catPresent ? null : compact && usesNativeCat ? (
@@ -1805,9 +1713,7 @@ export function PetStage({
     const object = nativeWorld.objects.find(entry => entry.instanceId === item.instanceId);
     const anchor = editingAnchors?.[item.instanceId] ?? (object?.supportId ? roomItemAnchor(object, viewport.width) : nativeHitPositions[item.instanceId]);
     if (item.kind === "decoration") {
-      const placed = roomPlacedDecorations.find(
-        (entry) => entry.instanceId === item.instanceId,
-      );
+      const placed = decorationsById.get(item.instanceId);
       if (!placed) return null;
 
       const spriteId = getPlacedDecorationSpriteId(placed);
@@ -1835,9 +1741,7 @@ export function PetStage({
       );
     }
 
-    const placed = roomPlacedToys.find(
-      (entry) => entry.instanceId === item.instanceId,
-    );
+    const placed = toysById.get(item.instanceId);
     if (!placed) return null;
 
     const toyId = item.toyId as CatToyId;
@@ -1863,38 +1767,40 @@ export function PetStage({
     );
   }), [layerOrder, compact, usesNativeCat, bedSource, editingAnchors, bedId, bedSize, roomBedOffset,
     onCommitRoomEdit, onRoomBedOffsetChange, clearLivePosition, livePosition, roomItemDragProps,
-    simpleGraphics, roomPlacedDecorations, nativeHitPositions, nativeWorld, onPlacedDecorationOffsetChange,
-    roomPlacedToys, onPlacedToyOffsetChange, supportDepth, viewport.width, spriteRollId, rollingSprite]);
+    simpleGraphics, decorationsById, nativeHitPositions, nativeWorld, onPlacedDecorationOffsetChange,
+    toysById, onPlacedToyOffsetChange, supportDepth, viewport.width, spriteRollId, rollingSprite]);
 
   // Only the selected target needs a fresh preview anchor. Reuse the other JSX
   // nodes so drag feedback does not rebuild every item's gestures and children.
   const visibleRoomItemLayers = decorating && movingItem ? roomItemLayers.map((layer, index) => {
-    const id = movingItem.kind === 'bed' ? 'bed' : movingItem.instanceId;
-    const savedObject = nativeWorld.objects.find(object => object.instanceId === id);
-    const savedPoint = savedObject ? roomItemAnchor(savedObject, viewport.width) : undefined;
+    if (!layer || !isSameRoomLayerItem(layerOrder[index], movingItem)) return layer;
+    const id = roomItemId(movingItem);
+    const savedPoint = selectedObject ? roomItemAnchor(selectedObject, viewport.width) : undefined;
     const releasedAnchor = releasedRoomDrag?.id === id
       && editingObject.value?.instanceId !== id && savedPoint
       && Math.hypot(savedPoint.x - releasedRoomDrag.anchor.x, savedPoint.y - releasedRoomDrag.anchor.y) > .5
       ? releasedRoomDrag.anchor : undefined;
-    return layer && isSameRoomLayerItem(layerOrder[index], movingItem)
-      ? cloneElement(layer, { supportDepth: supportDepth(editingObject.value?.instanceId === id ? editingObject.value : savedObject), externalPosition: releasedAnchor ?? nativeDragAnchor(id), animatedPosition: draggingRoomItem ? dragPosition : undefined }) : layer;
+    return cloneElement(layer, {
+      supportDepth: supportDepth(editingObject.value?.instanceId === id ? editingObject.value : selectedObject),
+      externalPosition: releasedAnchor ?? nativeDragAnchor(id),
+      animatedPosition: draggingRoomItem ? dragPosition : undefined,
+    });
   }) : roomItemLayers;
 
-  // The lamp targets depend on furniture and available actions, not numeric stats.
-  // eslint-disable-next-line react-hooks/refs
   const lampSwitches = useMemo(() => !compact || !nativeRendering || decorating || !onTogglePlacedDecorationPower ? null : nativeWorld.objects.map(object => {
     const fireplace = object.modelId === 'livingFireplaceCream';
     const position = fireplace ? fireplaceLightPosition(object) : lampSwitchPosition(object);
     const item = layerOrder.find(entry => entry.kind === "decoration" && entry.instanceId === object.instanceId);
-    if (!position || !item || !canManageRoomItem(item)) return null;
+    const actions = item && roomItemMenus.get(item);
+    if (!position || !item || !actions) return null;
     const point = projectWorld(position, viewport.width);
     const size = Math.max(32, Math.min(56, viewport.width * .07 * object.scale));
     return <RoomActionMenu key={`lamp-switch:${object.instanceId}`} label={fireplace ? itemLabel(item) : t('home.lampSwitch', { name: itemLabel(item) })}
-      actions={buildRoomItemMenuActions(item)} size={{ width: size, height: size }}
+      actions={actions} size={{ width: size, height: size }}
       style={{ position: 'absolute', left: viewport.width / 2 + point.x - size / 2, top: viewport.height / 2 + point.y - size / 2 }}>
       <View pointerEvents="none" style={{ width: size, height: size }}/>
     </RoomActionMenu>;
-  }), [compact, nativeRendering, decorating, onTogglePlacedDecorationPower, nativeWorld, layerOrder, canManageRoomItem, viewport.width, viewport.height, itemLabel, t, buildRoomItemMenuActions]);
+  }), [compact, nativeRendering, decorating, onTogglePlacedDecorationPower, nativeWorld, layerOrder, roomItemMenus, viewport.width, viewport.height, itemLabel, t]);
 
   return (
     <View style={[styles.stage, compact && styles.stageCompact, sceneSlide && styles.transparentScene]}>
@@ -2056,16 +1962,16 @@ export function PetStage({
           <ScrollView style={compact && usesNativeCat ? { height: editingDockHeight } : undefined}
             bounces={false} nestedScrollEnabled keyboardShouldPersistTaps="handled">
           <RoomToolTransition panelKey={rotationPreview ? "turn" : spotlightPreview ? "spotlight" : movingItem ? roomLayerItemKey(movingItem) : "welcome"}>
-          {rotationPreview ? <RoomRotationControls key={rotationPreview.item.kind === "bed" ? "bed" : rotationPreview.item.instanceId}
+          {rotationPreview ? <RoomRotationControls key={roomItemId(rotationPreview.item)}
             placementAllowed={rotationPlacement.allowed} name={itemLabel(rotationPreview.item)}
             degrees={rotationPreview.degrees} simpleGraphics={simpleGraphics}
             onPreview={degrees => setRotationPreview(current => current ? { ...current, degrees } : null)}
             onClose={() => {
               if (pendingMove || placementDraft) {
-                const id = rotationPreview.item.kind === 'bed' ? 'bed' : rotationPreview.item.instanceId;
-                const root = rotationPlacement.allowed ? rotationPlacement.world.objects.find(object => object.instanceId === id) : rotationOrigin;
+                const group = rotationPlacement.allowed ? rotationPlacement.objects : undefined;
+                const root = group?.[0] ?? rotationOrigin;
                 if (root) {
-                  setRoomPreview(editingObject, { ...root, editingChildren: rotationPlacement.allowed ? roomSupportGroup(rotationPlacement.world.objects, [id, ...groupIds]).filter(object => object.instanceId !== id) : root.editingChildren });
+                  setRoomPreview(editingObject, { ...root, editingChildren: group ? group.slice(1) : root.editingChildren });
                   setPlacementFeedback(placement.feedback(root));
                 }
               }
@@ -2074,11 +1980,11 @@ export function PetStage({
               // Validate the released angle itself, including a tap before preview rerenders.
               const result = resolveRotation(rotationPreview.item, degrees);
               if (result.allowed && !pendingMove && !placementDraft) {
-                const id = rotationPreview.item.kind === 'bed' ? 'bed' : rotationPreview.item.instanceId;
+                const id = roomItemId(rotationPreview.item);
                 commitObjects(roomSupportGroup(result.world.objects, [id, ...groupIds]));
               }
             }} /> : spotlightPreview ? <RoomSpotlightControls key={spotlightPreview.instanceId} simpleGraphics={simpleGraphics}
-            name={t(`store.decorationName.${roomPlacedDecorations.find(item => item.instanceId === spotlightPreview.instanceId)?.decorationId}`)}
+            name={t(`store.decorationName.${decorationsById.get(spotlightPreview.instanceId)?.decorationId}`)}
             angle={spotlightPreview.angle} swivel={spotlightPreview.swivel}
             onPreview={(angle, swivel) => {
               // Updating a native preview never rebuilds the room or its physics.
@@ -2090,7 +1996,7 @@ export function PetStage({
               setSpotlightPreview(null);
             }} /> : movingItem ? <RoomItemMoveControls key={roomLayerItemKey(movingItem)} name={groupIds.length > 1 ? t('home.selectedGroup', { count: editingIds.length }) : itemLabel(movingItem)} picture={itemPicture(movingItem, 44)} feedback={editNotice ?? placementMessage} feedbackError={!!editNotice || !!activeFeedback?.blockers.length || !!activeFeedback?.boundaries.length || !!activeFeedback?.unsupportedSurfaceId}
             rotationDegrees={getRoomItemRotation({ bedId, bedRotationDegrees, placedDecorations, placedToys }, movingItem)}
-            onRotate={onSetRoomItemRotation && !(movingItem.kind === "decoration" && (isWindowDecorationId(movingItem.decorationId) || isPosterDecorationId(movingItem.decorationId))) ? () => openRotation(movingItem) : undefined}
+            onRotate={onSetRoomItemRotation && canTurnItem(movingItem) ? () => openRotation(movingItem) : undefined}
             onFaceWall={movingItem.kind === "decoration" && isWindowDecorationId(movingItem.decorationId) && onFlipPlacedDecorationWall
               ? () => { setPlacementFeedback(undefined); onFlipPlacedDecorationWall(movingItem.instanceId); } : undefined}
             draft={!!placementDraft} canUseSurface={canUseSurface}
@@ -2102,8 +2008,7 @@ export function PetStage({
             pending={pendingMove || !!placementDraft} placementAllowed={!!activeFeedback && roomPlacementStatus(activeFeedback) === 'ready'}
             onPlace={placePreview} onCancel={cancelMove} onTapMove={nativeRendering ? () => setTapToMove(current => !current) : undefined} tapToMove={tapToMove}
             onReplace={activeFeedback?.blockers.length && !activeFeedback.boundaries.length && !activeFeedback.unsupportedSurfaceId ? replaceBlockers : undefined}
-            onPlaceAnother={storedItems.some(entry => entry.target.kind === movingItem.kind && entry.target.id === (movingItem.kind === 'bed' ? bedId : movingItem.kind === 'toy' ? movingItem.toyId : movingItem.decorationId)) && !placementDraft
-              ? () => onPlaceStoredItem?.({ kind: movingItem.kind, id: movingItem.kind === 'bed' ? bedId! : movingItem.kind === 'toy' ? movingItem.toyId : movingItem.decorationId }) : undefined}
+            onPlaceAnother={spare ? () => onPlaceStoredItem?.(spare) : undefined}
             actions={selectedItemActions}
             onMove={direction => nudgeItem(movingItem, direction)} onDone={() => { cancelMove(); setSelectedMoveItem(null); setGroupIds([]); }} />
             : <View style={styles.editorWelcome}>
@@ -2116,7 +2021,7 @@ export function PetStage({
           </RoomControlsTransition>
           </View>
           {decorating && overlapChoices.length > 1 && <RoomOverlapChooser
-            items={layerOrder.filter(item => overlapChoices.includes(item.kind === 'bed' ? 'bed' : item.instanceId)).map(item => ({ item, label: itemLabel(item), picture: itemPicture(item, 44) }))}
+            items={layerOrder.filter(item => overlapChoices.includes(roomItemId(item))).map(item => ({ item, label: itemLabel(item), picture: itemPicture(item, 44) }))}
             onSelect={item => { cancelMove(); setGroupIds([]); setSelectedMoveItem(item); setOverlapChoices([]); }} onClose={() => setOverlapChoices([])}/>}
           <RoomEditorSheet storedItems={showEditor ? storedItems.map(entry => ({ ...entry,
             label: t(`store.${entry.target.kind === 'bed' ? 'bed' : entry.target.kind === 'toy' ? 'toy' : 'decoration'}Name.${entry.target.id}`).replace(/\n/g, ' '),
@@ -2125,7 +2030,7 @@ export function PetStage({
                 : <DecorationSpriteImage decorationId={entry.target.id as CatDecorationId} size={72} still/>,
           })) : []}
             onPlaceStoredItem={target => { cancelMove(); setShowEditor(false); onPlaceStoredItem?.(target); }}
-            onSelectGroup={items => { cancelMove(); setGroupIds(items.map(item => item.kind === 'bed' ? 'bed' : item.instanceId)); setSelectedMoveItem(items[0]); setShowEditor(false); }}
+            onSelectGroup={items => { cancelMove(); setGroupIds(items.map(roomItemId)); setSelectedMoveItem(items[0]); setShowEditor(false); }}
             visible={showEditor} onClose={() => setShowEditor(false)} controls={roomEditor}
             onOpenStore={onOpenStore ? () => { setShowEditor(false); onOpenStore(); } : undefined}
             items={showEditor ? layerOrder.map(item => ({ item, label: itemLabel(item), picture: itemPicture(item) })) : []}

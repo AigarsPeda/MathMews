@@ -10,6 +10,8 @@ import Reconciler from 'react-reconciler';
 import { DefaultEventPriority } from 'react-reconciler/constants.js';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+// Share compiled code only. Each screen still gets its own VM, modules and mocks.
+const compiledSources = new Map();
 const hostContext = {};
 const renderer = Reconciler({
   isPrimaryRenderer: true, supportsMutation: true,
@@ -222,9 +224,12 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     if (file.endsWith('.json')) { module.exports = JSON.parse(fs.readFileSync(file, 'utf8')); return module.exports; }
     let source = fs.readFileSync(file, 'utf8');
     if (compiled && (file.endsWith('.tsx') || file.endsWith('/use-pet-base-mood.ts') || file.endsWith('/use-world-period.ts') || file.endsWith('/use-world-clock-now.ts') || file.endsWith('/use-room-editor.ts'))) {
-      source = transformSync(source, { filename: file, configFile: false, babelrc: false,
-        parserOpts: { plugins: ['typescript', 'jsx'] }, plugins: [['babel-plugin-react-compiler', { target: '19' }]],
-      }).code;
+      if (!compiledSources.has(file)) {
+        compiledSources.set(file, transformSync(source, { filename: file, configFile: false, babelrc: false,
+          parserOpts: { plugins: ['typescript', 'jsx'] }, plugins: [['babel-plugin-react-compiler', { target: '19' }]],
+        }).code);
+      }
+      source = compiledSources.get(file);
     }
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,

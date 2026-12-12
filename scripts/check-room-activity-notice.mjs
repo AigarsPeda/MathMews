@@ -102,7 +102,7 @@ console.log('Verified blocked offscreen departures remain visible, cancel stale 
 
 {
   const delivered = [];
-  const context = { homeRoomId: 'kitchen', layerOrder: [{ instanceId: 'chair' }, { instanceId: 'another-chair' }], itemLabel: () => 'Padded kitchen chair',
+  const context = { homeRoomId: 'kitchen', roomItemId: callback('roomItemId', {}), layerOrder: [{ instanceId: 'chair' }, { instanceId: 'another-chair' }], itemLabel: () => 'Padded kitchen chair',
     onRoomActivityFailure: notice => delivered.push(notice), moveBlockedFurniture(item) { context.selected = item; }, clearBlockedActivity() {},
   };
   callback('notifyBlockedActivity', context)({ instanceId: 'chair' });

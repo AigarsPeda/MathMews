@@ -83,6 +83,13 @@ assert.equal(group.length,2);assert.equal(group[1].scale,attached.scale,'Moving 
 const restored=restoreRoomSupports([candidate,child],new Map([['lamp',support]]));
 for(let axis=0;axis<3;axis++)assert.ok(Math.abs(restored[1].position[axis]-group[1].position[axis])<1e-8);
 assert.ok(Math.abs(restored[1].heading-group[1].heading)<1e-8);
+const resizedIsland = transformRoomObject(parent, candidate.position, candidate.heading, parent.scale * 1.3);
+const resized = moveRoomSupportGroup([attached, parent], parent, resizedIsland);
+assert.equal(resized[0], resizedIsland, 'The rotated and resized root stays first even if the lamp was drawn first');
+assert.equal(resized[1].scale, attached.scale, 'Resizing the island preserves lamp size');
+const attachment = roomSupport(resized[1], resizedIsland);
+assert.ok(attachment.position.every((v, i) => Math.abs(v - support.position[i]) < 1e-8), 'The lamp keeps its local anchor');
+assert.ok(Math.abs(attachment.heading - support.heading) < 1e-8);
 assert.equal(roomSupportGroup(before.objects,['island']).length,2);
 assert.equal(roomSupportGroup(before.objects,['lamp']).length,1,'Picking up a child does not move its parent');
 const normalized=normalizePlacedDecorations([{...input.decorations[1],support}]);
@@ -203,11 +210,14 @@ const shelfWorld=buildNativeRoomWorld({width:390,height:420,petSize:80,sizeScale
  {decorationId:'sofaA',instanceId:'sofa',offset:{x:.2,y:0}}]});
 const shelf=shelfWorld.objects.find(o=>o.instanceId==='shelf');
 const pickContext={placementDraft:undefined,tapToMove:false,movingItem:{kind:'decoration',instanceId:'shelf'},editingObject:{value:shelf},
- nativeWorld:shelfWorld,selectedRoomItemAtPoint,viewport:{width:390,height:420},zoom:1,targetsSurface:()=>false,pickNativeItem:async()=> 'sofa'};
+ selectedId:shelf.instanceId,selectedObject:shelf,selectedRoomItemAtPoint,viewport:{width:390,height:420},zoom:1,targetsSurface:()=>false,pickNativeItem:async()=> 'sofa'};
 const pickEditing=vm.runInNewContext(ts.transpileModule(`(${pickerSource})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,pickContext);
 const shelfCenter=projectWorld(shelf.min.map((v,i)=>(v+shelf.max[i])/2),390);
 assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}),'shelf','The selected shelf remains draggable through the foreground sofa');
 assert.equal(await pickEditing({x:-500,y:-500}),'sofa','Touches outside selection still use native geometry');
+pickContext.editingObject.value = undefined;
+assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}),'shelf','The saved selection wins before a drag preview exists');
+pickContext.editingObject.value = shelf;
 pickContext.placementDraft = { item: pickContext.movingItem };
 assert.equal(await pickEditing({x:-500,y:-500}), undefined, 'Tapping a destination preserves the new item, even over a different object');
 assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}), 'shelf', 'The staged item can still be dragged');

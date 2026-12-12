@@ -57,23 +57,29 @@ export function roomSupportGroup(objects: NativeRoomObject[], ids: string[]): Na
 export function moveRoomSupportGroup(objects: NativeRoomObject[], original: NativeRoomObject, candidate: NativeRoomObject, extraIds: string[] = []) {
   const group = roomSupportGroup(objects, [original.instanceId, ...extraIds]);
   const angle = candidate.heading - original.heading;
-  const moved = new Map<string, NativeRoomObject>([[candidate.instanceId, candidate]]);
-  for (const object of group) {
-    if (object.instanceId === original.instanceId) continue;
-    const offset = rotate(object.position.map((v, i) => v - original.position[i]) as Vec3, angle);
-    moved.set(object.instanceId, transformRoomObject(object, offset.map((v, i) => v + candidate.position[i]) as Vec3, object.heading + angle));
+  const parents = new Map(group.map(object => [object.instanceId, object]));
+  const moved = new Map([[candidate.instanceId, candidate]]);
+  const visiting = new Set<string>();
+  function resolve(object: NativeRoomObject): NativeRoomObject {
+    const id = object.instanceId;
+    const ready = moved.get(id);
+    if (ready) return ready;
+    const parent = object.supportId && parents.get(object.supportId);
+    let next: NativeRoomObject;
+    if (parent && !visiting.has(id)) {
+      // Carry the local attachment through the entire stack without scaling its contents.
+      visiting.add(id);
+      next = attachRoomObject(object, resolve(parent), roomSupport(object, parent));
+      visiting.delete(id);
+    } else {
+      // Independent selections move rigidly. This also terminates malformed cycles.
+      const offset = rotate(object.position.map((v, i) => v - original.position[i]) as Vec3, angle);
+      next = transformRoomObject(object, offset.map((v, i) => v + candidate.position[i]) as Vec3, object.heading + angle);
+    }
+    moved.set(id, next);
+    return next;
   }
-  const resolved = new Set([candidate.instanceId]), visiting = new Set<string>();
-  const resolve = (object: NativeRoomObject): NativeRoomObject => {
-    if (resolved.has(object.instanceId) || visiting.has(object.instanceId)) return moved.get(object.instanceId)!;
-    visiting.add(object.instanceId);
-    const parent = objects.find(parent => parent.instanceId === object.supportId);
-    if (parent && moved.has(parent.instanceId)) moved.set(object.instanceId, attachRoomObject(object, resolve(parent), roomSupport(object, parent)));
-    visiting.delete(object.instanceId); resolved.add(object.instanceId);
-    return moved.get(object.instanceId)!;
-  };
-  group.forEach(resolve);
-  return [...moved.values()];
+  return [candidate, ...group.filter(object => object.instanceId !== original.instanceId).map(resolve)];
 }
 
 export function restoreRoomSupports(objects: NativeRoomObject[], supports: Map<string, RoomItemSupport>) {

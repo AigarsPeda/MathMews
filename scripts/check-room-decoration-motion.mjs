@@ -223,9 +223,12 @@ assert.equal(closeCurtain[0].label,'home.closeCurtains');
 closeCurtain[0].onPress();
 assert.equal(toggledCurtain,'curtain');
 assert.equal(decorationNode(render([{...curtain,curtainOpen:false}],curtainProps),'curtain').node.props.menuActions[0].label,'home.openCurtains');
-const shadeSwitches = render(litLamps).filter(({ node }) => node.type === 'RoomActionMenu' && node.props.label === 'home.lampSwitch');
+const lampTargets = render(litLamps);
+const shadeSwitches = lampTargets.filter(({ node }) => node.type === 'RoomActionMenu' && node.props.label === 'home.lampSwitch');
 assert.equal(shadeSwitches.length, 2, 'Overlapping lamps have focused shade targets');
 assert.ok(shadeSwitches.every(({ node }) => node.props.size.width >= 32));
+assert.equal(shadeSwitches[1].node.props.actions, decorationNode(lampTargets, 'lamp-two').node.props.menuActions,
+  'The switch reuses the actions for the correct lamp instance');
 shadeSwitches[1].node.props.actions[0].onPress();
 assert.equal(toggled, 'lamp-two');
 
@@ -1179,3 +1182,12 @@ assert.ok(openAgain,'The next tap offers Open after deferred closing');
 console.log('Verified actual cupboard menus, automatic opening, exact instance selection, hiding dispatch and closing only after the cat exits.');
 
 }
+
+states.length = drawingValues.length = refs.length = 0;
+measureWindowRoom({ nativeEvent: { layout: { width: 390, height: 420 } } });
+const quickRoom = render([sofa], rotationProps);
+quickRoom.find(({ node }) => node.props.accessibilityLabel === 'home.decorateRoom').node.props.onPress();
+appliedRotation = undefined;
+editControls([sofa], rotationProps, 'sofa').onQuickTurn();
+assert.equal(appliedRotation?.instanceId, 'sofa');
+assert.equal(appliedRotation.rotationDegrees, 90, 'Quick turn saves the angle of the validated preview');
