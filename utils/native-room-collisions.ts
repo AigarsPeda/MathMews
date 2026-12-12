@@ -1,4 +1,5 @@
 import { isPlayablePlant } from "@/constants/plant-play";
+import { lampFoot, lampFootRadius } from '@/utils/native-soft-contact';
 import { isCatFeederDecorationId } from "@/constants/cat-supplies-decorations";
 import { isKitchenChairDecorationId } from '@/constants/kitchen-activities';
 import { fridgeDoorSweepDistance } from '@/utils/native-fridge';
@@ -24,7 +25,9 @@ function detailedDiningShape(object: NativeRoomObject, world: NativeRoomWorld) {
 
 function floorObstacles(object: NativeRoomObject, dining = false): CollisionBox[] {
   'worklet';
-  if (object.collisionBoxes?.length && (dining || isPlayablePlant(object.modelId) || object.modelId === 'lampFloorArc')) {
+  // The arc lamp's first box encloses its base, tested separately as a disc.
+  if (object.modelId === 'lampFloorArc') return object.collisionBoxes?.slice(1) ?? [];
+  if (object.collisionBoxes?.length && (dining || isPlayablePlant(object.modelId))) {
     return object.collisionBoxes;
   }
   return [object];
@@ -52,8 +55,13 @@ export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): 
       if (point[0] < o.min[0] - r - .015 || point[0] > o.max[0] + r + .015
         || point[2] < o.min[2] - r - .015 || point[2] > o.max[2] + r + .015) continue;
       const dining = detailedDiningShape(o, world);
-      const boxes = floorObstacles(o, dining);
       const margin = catObstacleMargin(o.modelId, world);
+      // The base is a disc. Keep checking the other parts at cat height.
+      if (o.modelId === 'lampFloorArc') {
+        const foot = lampFoot(o);
+        if (Math.hypot(point[0] - foot[0], point[2] - foot[2]) < lampFootRadius(o) + margin) return false;
+      }
+      const boxes = floorObstacles(o, dining);
       for (const box of boxes) {
         if (box.min[1] > FLOOR_Y + .8 * world.catScale) continue;
         const x = Math.max(box.min[0], Math.min(box.max[0], point[0]));
@@ -101,8 +109,13 @@ export function clearLine(a: Vec3, b: Vec3, world: NativeRoomWorld): boolean {
     // Dining silhouettes already use their detailed polygons in the floor samples.
     if (!object.solid || detailedDiningShape(object, world)) continue;
     const radius = catObstacleMargin(object.modelId, world);
+    if (object.modelId === 'lampFloorArc') {
+      const foot = lampFoot(object);
+      const t = squared ? Math.max(0, Math.min(1, ((foot[0]-a[0])*dx + (foot[2]-a[2])*dz) / squared)) : 0;
+      if (Math.hypot(a[0]+t*dx-foot[0], a[2]+t*dz-foot[2]) < lampFootRadius(object) + radius) return false;
+    }
     const boxes = floorObstacles(object);
-    if (boxes.some(box=>hits(box,radius))) return false;
+    if (boxes.some(box => hits(box, radius))) return false;
   }
   return true;
 }

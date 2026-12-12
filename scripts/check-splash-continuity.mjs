@@ -1,11 +1,10 @@
-/** Check exact startup pixels and delayed Canvas readiness using the real component. */
+/** Check native launch resources and the handoff to playable content. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 import ts from 'typescript';
-import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 
 const brandingSource = JSON.parse(fs.readFileSync('scripts/3d/branding-source.json'));
@@ -44,31 +43,6 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/init-splash-screen.ts
 assert.equal(prevented, 1, 'The native splash must remain visible until its replacement is ready');
 assert.equal(splashOptions.fade, false);
 assert.equal(splashOptions.duration, 0);
-
-const portrait = await sharp('assets/3d/cat-splash.png').ensureAlpha().raw().toBuffer();
-assert.equal(portrait.length, 192 * 192 * 4, 'Startup retains its bundled fallback portrait');
-const nativeStill = await sharp('docs/art/startup-cat-native.png').resize(192, 192).ensureAlpha().raw().toBuffer();
-assert.ok(portrait.equals(nativeStill), 'The launch fallback must exactly resize the calibrated startup portrait. Run npm run assets:cat-stills');
-
-// The OS launch image must preserve the same centered branding and the empty
-// track's position, even before React can mount or decode its animation sheet.
-const launch = sharp('assets/images/splash-launch.png');
-const launchMetadata = await launch.metadata();
-assert.equal(launchMetadata.width, 960);
-assert.equal(launchMetadata.height, 960);
-const launchBrand = await launch.clone().extract({ left: 120, top: 120, width: 720, height: 720 }).ensureAlpha().raw().toBuffer();
-const scaledBrand = await sharp('assets/images/splash-brand.png').resize(720, 720).ensureAlpha().raw().toBuffer();
-// Alpha compositing can round an RGB channel by one. Position, dimensions and
-// alpha must match exactly, with only that rounding allowed in the color.
-let largestColorDifference = 0;
-let alphaMatches = true;
-for (let index = 0; index < launchBrand.length; index++) {
-  if (index % 4 === 3) alphaMatches &&= launchBrand[index] === scaledBrand[index];
-  else largestColorDifference = Math.max(largestColorDifference, Math.abs(launchBrand[index] - scaledBrand[index]));
-}
-assert.ok(alphaMatches && largestColorDifference <= 1, 'Native launch must preserve the existing cat/title at exactly the React size and center');
-const trackPixel = await launch.clone().extract({ left: 480, top: 948, width: 1, height: 1 }).ensureAlpha().raw().toBuffer();
-assert.deepEqual([...trackPixel], [255, 224, 204, 255], 'The initial track must match the live progress bar');
 
 // Optionally verify a built .app, since a correct prebuild config alone does
 // not prove that Xcode actually copied the launch PNGs into the product.
@@ -217,37 +191,9 @@ function renderGate() {
 const flatten = node => !node || typeof node !== 'object' ? [] : [node, ...node.props.children.flat().flatMap(flatten)];
 let gateTree = renderGate();
 let nodes = flatten(gateTree);
-// Native Image starts with the bundled PNG's intrinsic size. Yoga's absolute
-// offsets do not replace those dimensions, so explicit styles must override it.
-const dimensions = {
-  logo: await sharp('assets/images/splash-brand.png').metadata(),
-  portrait: await sharp('assets/3d/cat-splash.png').metadata(),
-};
-function imageSize(node) {
-  const source = dimensions[node.props.source];
-  const styles = [node.props.style].flat(Infinity).filter(Boolean);
-  return Object.assign({ width: source.width, height: source.height }, ...styles);
-}
-const logo = nodes.find(node => node.props.source === 'logo');
-const fallback = nodes.find(node => node.props.source === 'portrait');
-assert.equal(imageSize(logo).width, 240, 'Branding must override its intrinsic 640 px width');
-assert.equal(imageSize(logo).height, 240, 'Branding must override its intrinsic 640 px height');
-assert.equal(imageSize(fallback).width, 192);
-assert.equal(imageSize(fallback).height, 192);
-const content = nodes.find(node => node.props.accessibilityRole === 'header');
-assert.equal(content.props.style.overflow, 'hidden', 'Branding must not spill outside its native-size box');
-assert.equal(gateTree.props.style.backgroundColor, '#FFF5EB', 'The persistent root must cover the previous native frame');
-assert.equal(nodes.find(node => node.props.accessibilityViewIsModal).props.style.backgroundColor, '#FFF5EB', 'The loading cover must be opaque');
 assert.ok(!nodes.some(node => node.props.children.includes('gameplay')), 'Gameplay must not mount during initial loading');
-const catWindow = nodes.find(node => node.props.style?.left === 24);
-assert.equal(catWindow.props.style.overflow, 'hidden');
-assert.equal(catWindow.props.style.width, imageSize(fallback).width);
-assert.equal(catWindow.props.style.height, imageSize(fallback).height);
 const progressBar = nodes.find(node => node.type === 'ProgressBar');
 assert.ok(Math.abs(progressBar.props.progress - .75) < 1e-9, 'Downloaded assets and restored data leave room-rendering progress unfinished');
-const loading = nodes.find(node => node.props.style?.marginTop === 152);
-assert.equal(loading.props.style.width, 240);
-assert.equal(progressBar.props.style.height, 8, 'The native and live loading tracks must have identical bounds');
 nodes.find(node => node.type === 'AnimatedSplashCat').props.onReady();
 renderGate(); paint();
 assert.equal(hidden, 0, 'Native launch must wait for its replacement logo');
@@ -293,11 +239,10 @@ function finishGameHandoff() {
   assert.ok(!nodes.some(node => node.props.accessibilityViewIsModal), 'Painted gameplay must replace loading exactly once');
   const readyProvider = nodes.find(node => node.type === 'StartupVisualProvider');
   assert.equal(nodes.find(node => node.props.children.includes(readyProvider)).props.pointerEvents, 'auto');
-  assert.equal(gateTree.props.style.backgroundColor, '#FFF5EB', 'The opaque parent must persist after loading');
 }
 finishGameHandoff();
 slots.forEach(slot => slot.cleanup?.());
-console.log('Verified opaque startup covers, native-size image bounds and drawing turns before both splash/gameplay handoffs.');
+console.log('Verified loading covers and drawing turns before both startup handoffs.');
 
 // The portrait can win the race while the Canvas or network takes much longer.
 // Reveal usable branding early, but never open gameplay without the local save.

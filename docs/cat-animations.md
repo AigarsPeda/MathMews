@@ -129,7 +129,7 @@ Flight duration follows the validated arc height relative to cat size, with a ho
 
 Review the anticipation, takeoff, gathered flight, reach, forepaw contact, hind-paw contact and recovery separately. In the first revision, downward pitch raised the pelvis enough to pull a hind paw off its support early; the final preparation keeps it planted. The head targets are absolute bone transforms, so counter-rotating them inverted the intended gaze. The revised head follows a smaller amount of body pitch instead.
 
-`node scripts/check-cat-jump-anatomy.mjs` samples the shipped rigs at 30/60/120 FPS. It checks planted hind paws before takeoff, front-paw release, gathered hind legs, reaching, successive contacts, shoulder compression, supported recovery, distinct up/down preparation, arc-dependent duration and descending seat arrival. The existing jump, landing-to-walk, furniture, tail-contact and task-chain tests cover interruptions and scene constraints. Visual comparisons use saved native bone matrices with the actual sofa, at the same camera and elapsed time; a shorter jump therefore completes earlier rather than being stretched to match the baseline.
+Use `node scripts/check-cat-jumps.mjs` for sofa jumps and `node scripts/check-cat-landing-walk.mjs` for departures. Review shoulder compression and paw timing in the rendered preview.
 
 Validation for the 18 October revision passed: `npm run test:game`, `npm run typecheck`, `npm run lint` and `git diff --check`. That run included all three coats at 30/60/120 FPS, 112 furniture/rotation arrangements, task transitions and tail contacts. Native sofa arrival and sofa-to-rocking-chair transitions were also checked in the iPhone simulator after reloading the assets. At that revision, all 39 non-jump skeletal animations retained identical channel data. The denser bake described below resamples those channels without changing their authored poses.
 
@@ -218,7 +218,7 @@ Room departures now retain walking speed at the threshold instead of braking to 
 
 A command delivered with room entry builds its approach directly from the incoming edge. A later command can redirect an ordinary native floor entry from its reported position without first visiting the saved home spot. Airborne transitions still finish their supported landing before replacing the task. Timer playback and Reduce Motion retain their existing queued entry behavior. Configured placed doors expose the existing localized room-travel action, open before departure and transfer the cat as well as the room view.
 
-`check-cat-room-flow.mjs` drives the shipped skeletons across four fresh room actors at alternating viewport scales, for all three coats, walk/trot/run and 30/60/120 FPS. It checks nonzero threshold speed, transferred stride and tail state, no inserted idle clip, exact arrival, pause/resume and one completion despite delayed dispatch. `check-cat-task-chains.mjs` checks the real Home/scheduler handoff, direct entry-to-task routing, commands replaced mid-entry, physical doors and their actual menu callback, alongside its existing cold-room, interrupted jump and cross-room task matrix.
+`node scripts/check-cat-task-chains.mjs` checks room entry, task replacement, physical doors, cold rooms and interrupted jumps.
 
 Validation on 19 October passed all 21 focused cat/room checks, type checking, lint and whitespace checks. The full game suite encountered unrelated puzzle-test failures during concurrent curriculum work: the operation-path harness did not support a new JSON import, and the game-systems check still required number-line puzzles to appear only in Hard. Live simulator verification was interrupted by concurrent puzzle testing; the transition results above come from the isolated native renderer and scheduler checks.
 
@@ -255,7 +255,7 @@ Validation: all 23 focused cat/room checks passed. The new exploration check exe
 
 A separate iPhone 18 Pro simulator and isolated Metro server were used to record sofa jumps, walking/running, desk crawling and sofa-edge rubbing with the production native renderer. Frame review included side-by-side jump poses before and after the refinement. The simulator fixture manually selected these sequences; autonomous selection and task priority were covered by scheduler tests. Temporary capture screens were removed afterward and the normal Home view was verified. The native startup portrait was refreshed against the new orange GLB, with its existing capture and branding pipeline.
 
-To reproduce geometry and pose checks, run `node scripts/check-cat-exploration.mjs --preview` and `node scripts/check-cat-jump-anatomy.mjs`. The exploration recorder writes `/tmp/brainpet-exploration-{brush,crawl}.json`; `scripts/3d/render-cat-jumps.py` accepts `--exploration=brush` or `--exploration=crawl` after Blender's `--` separator to render those native poses.
+To reproduce geometry and pose checks, run `node scripts/check-cat-exploration.mjs --preview`. The exploration recorder writes `/tmp/brainpet-exploration-{brush,crawl}.json`; `scripts/3d/render-cat-jumps.py` accepts `--exploration=brush` or `--exploration=crawl` after Blender's `--` separator to render those native poses.
 
 ## Back flexion, 19 October
 
@@ -265,7 +265,7 @@ The first implementation re-solved the legs after rotating their parents. Pose c
 
 Walking is deliberately quieter than running. The distinction is consistent with [English's study of the feline lumbar spine](https://onlinelibrary.wiley.com/doi/10.1002/jmor.1051650106), which describes the spine's different roles in symmetric stepping and faster asymmetric gaits. The chosen amplitudes are stylized animation settings, not measured anatomical angles.
 
-`node scripts/check-cat-spine.mjs` compares the actual native actor with and without the added motion, for all three coats at 30/60/120 FPS. It checks back deformation, the curve into a moving turn, unchanged navigation/paw paths and gaze, full-pose pause and zero-time resume, settling after stopping, crawl clearance and Reduce Motion. The room-flow check also asserts that every transferred back offset survives the first frame at a different room scale. Focused gait, turn, jump, landing-to-walk, exploration, fluid-motion and task-chain checks cover the surrounding blends.
+`node scripts/check-cat-spine.mjs` compares the actual native actor with and without the added motion, for all three coats at 30/60/120 FPS. It checks back deformation, the curve into a moving turn, unchanged navigation/paw paths and gaze, full-pose pause and zero-time resume, settling after stopping, crawl clearance and Reduce Motion. Focused gait, turn, jump, landing-to-walk, exploration, fluid-motion and task-chain checks cover the surrounding blends.
 
 The spine check writes `/tmp/brainpet-spine-poses.json` and `/tmp/brainpet-spine-metrics.json`. Run `scripts/3d/render-cat-gaits.py -- --spine` with Blender to render close-up before/after comparisons of those native matrices. Side views expose the back silhouette; three-quarter views show lateral bending.
 
@@ -287,7 +287,7 @@ For the visual review, run `scripts/3d/review-puzzle-reactions.py` in Blender wi
 
 `game_cat.py` now gives the upward push a deeper haunch load and a stronger nose-up extension. In flight, the forepaws retract while the hind paws gather higher beneath the belly; wrists and hocks fold, then flatten before contact. The tail trails the launch and its tip follows with a delay, returning during recovery. Jump-down retains its shallower preparation and downward reach. These changes are baked into all three native coats and the editable orange Blender source.
 
-The root arc, flight duration, takeoff/contact phases and landing-to-walk handoff stay synchronized with the existing collision-checked routes. Review both sofa ascent and departure in the existing iOS simulator, and use `check-cat-jump-anatomy.mjs` plus the jump/landing/command regression suites to check support contacts and transitions.
+The root arc, flight duration, takeoff/contact phases and landing-to-walk handoff stay synchronized with the existing collision-checked routes. Review both sofa ascent and departure in the existing iOS simulator, and use the jump, landing and command checks to check support contacts and transitions.
 
 ## Connected movement refinement — 23 October 2026
 
@@ -299,7 +299,7 @@ The three native coats include `jumpOnLight` and `jumpOffLight`. Low-effort jump
 
 Supported turns now scale duration continuously with angle. A 45-degree adjustment takes 0.40 seconds, while 90/180-degree turns remain 0.64/1.12 seconds. Short placements lift less and use less body lowering. Minimum head/loading times preserve continuity when commands interrupt a small turn.
 
-`check-cat-motion-flow.mjs` covers complete approaches, delayed prepared handoffs, light-clip support contacts and selection, curved landing departures, head continuity and exact completion on all three coats at 30/60/120 FPS. It is included in `test:game:extended`. Native recordings and measurements are in `docs/qa/cat-motion/2026-10-23/`.
+Use `node scripts/check-cat-command-motion.mjs` to verify that delayed commands still reach the requested destination. Native recordings and measurements are in `docs/qa/cat-motion/2026-10-23/`.
 
 ## Command acknowledgment — 24 October 2026
 
@@ -307,7 +307,7 @@ Explicit furniture commands now publish a brief directional acknowledgment indep
 
 The cue fades after about 1.25 seconds. Pausing freezes it, stale cues do not replay on room mount, and Reduce Motion suppresses it. Ambient routines do not trigger the gesture. The existing jump completion and latest-command queue behavior remain in use. This is a runtime overlay on the existing rigs and does not rebuild the GLBs.
 
-`node scripts/check-cat-command-attention.mjs` compares acknowledged and baseline native actor poses for all three coats at 30/60/120 FPS. Its 36 cases cover idle, walking, jumping and Reduce Motion, with rapid retargeting, unchanged root/paw matrices and activity clocks, completion, pause/resume and stale cues. Task-chain checks also exercise acknowledgment while a command waits for landing. Native review used the existing BrainPet Puzzle QA simulator, ordinary Home controls and Metro on port 8081. Captures and measurements are in `docs/qa/cat-attention/2026-10-24/`.
+`node scripts/check-cat-task-chains.mjs` checks acknowledgment while a command waits for landing. Captures and measurements are in `docs/qa/cat-attention/2026-10-24/`.
 
 ## Paw contact refinement, 24 October 2026
 
@@ -351,7 +351,7 @@ Ordinary floor departures capture the standing paws and release them into the fi
 
 A quick idle/walk reversal now retains the currently displayed clip mixture and stride phase. Stopping preserves the rendered contact and first-step offsets, then releases those local pose corrections over 180 ms. Another interruption captures that partially recovered pose. A stationary restart uses zero route-entry speed even while the back/head/tail response is still settling, and captures the current paws for its first step. Published paw positions include the final correction.
 
-`check-cat-restarting.mjs` runs the production actor and shipped skeletons across all three coats at 30/60/120 FPS. It interrupts full strides and first steps after pauses from one frame to 240 ms, checks zero-time pose/root continuity, frame movement, floor clearance, pause/resume and exact final arrival. The check is included in `test:game:extended`. See the [measurements and native simulator preview](qa/cat-restarting/2026-10-24/README.md).
+See the [restart measurements and native simulator preview](qa/cat-restarting/2026-10-24/README.md).
 
 
 ## Varied bed naps
@@ -362,7 +362,7 @@ The native rig now has three authored pairs in `scripts/3d/sleep_poses.py`: `res
 
 An independent nap counter advances without being consumed by other activities or repeated held-sleep commands. Room plans choose `sleepPose` once per nap and carry it through native preparation, repeated commands and interrupted returns. Chairs and covered beds use the compact loaf; open beds and sofas rotate through all three. Settling and uncurling take 2.2 seconds, followed by the existing waking stretch and safe exit. The logical `curlUp/curlSleep` activity names remain stable for navigation and quilt behavior.
 
-`node scripts/check-cat-sleeping.mjs` checks the exported clips and production worklet for distinct silhouettes, matched endpoints, breathing, pause and waking at 30/60/120 fps across all three coats. Room-activity regressions cover variant selection and retention. Native visual review uses the existing BrainPet simulator. The 2026-10-24 run checked all three poses on the green bed beside the fireplace, including repeat sleep and complete wake/stretch/exit cycles.
+Room activity tests cover nap selection and retention. Use the simulator to review the three poses, breathing and wake transitions.
 
 Demonstration media is disposable. Review captures in temporary storage and delete them after testing; do not retain new preview images or recordings in the repository. Previous cat demonstration media was removed at the user’s request.
 

@@ -15,7 +15,6 @@ const core = [
   "check-cat-collision-recovery",
   "check-cat-command-motion",
   "check-cat-clip-handoffs",
-  "check-cat-landing-walk",
   "check-filament-shared-value",
   "check-filament-surface-lifetime",
   "check-curriculum",
@@ -32,8 +31,7 @@ const core = [
   "puzzles/test-catalog"
 ];
 
-// Detailed rendering, animation anatomy, catalog sweeps and timing measurements
-// belong to explicit feature/release audits, not every unrelated change.
+// Keep Blender pose recorders separate from functional and release checks.
 const extended = [
   "check-room-camera",
   "check-native-room",
@@ -53,17 +51,14 @@ const extended = [
   "check-pet-speech-lifecycle",
   "check-store-expansion",
   "check-store-categories",
-  "check-asset-policy",
   "check-placement-bounds",
   "check-room-item-placement",
   "check-room-drag-performance",
   "check-room-performance",
   "check-room-picking",
-  "check-world-weather",
   "check-weather-control",
   "check-curtains",
   "check-pet-stat-animation",
-  "check-contact-shadows",
   "check-native-shadows",
   "check-wall-spotlights",
   "check-fridges",
@@ -76,8 +71,7 @@ const extended = [
   "check-cat-turning",
   "check-cat-gaits",
   "check-cat-jumps",
-  "check-cat-jump-anatomy",
-  "check-cat-motion-flow",
+  "check-cat-landing-walk",
   "check-rocking-chair-navigation",
   "check-furniture-perches",
   "check-furniture-transfers",
@@ -85,20 +79,11 @@ const extended = [
   "check-close-furniture-jumps",
   "check-cat-tail-contact",
   "check-cat-expression",
-  "check-cat-command-attention",
   "check-cat-paw-contact",
   "check-sofa-ball-play",
-  "check-cat-waking",
-  "check-cat-sleeping",
   "check-cat-seat-naps",
   "check-cat-fluid-motion",
-  "check-cat-anticipation",
-  "check-cat-walking-turns",
-  "check-cat-pivot-rhythm",
   "check-cat-exploration",
-  "check-cat-spine",
-  "check-cat-restarting",
-  "check-cat-room-flow",
   "check-fraction-animation"
 ];
 

@@ -8,7 +8,7 @@
     "preandroid": "expo prebuild --platform android --no-install --no-clean",
     "preios": "expo prebuild --platform ios --no-install --no-clean",
     "ios": "expo run:ios",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "node --max-old-space-size=6144 ./node_modules/eslint/bin/eslint.js . --max-warnings 0",
     "test:startup": "node scripts/check-native-launch.mjs && node scripts/check-splash-continuity.mjs && node scripts/check-startup-loading.mjs && node scripts/check-status-bar.mjs && node scripts/check-launch-links.mjs",
     "build:dev:ios": "npx eas-cli@24.10.0 build --profile development --platform ios",
     "build:dev:ios-device": "npx eas-cli@24.10.0 build --profile development-device --platform ios",

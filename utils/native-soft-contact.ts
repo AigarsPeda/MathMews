@@ -47,11 +47,16 @@ export function seatPressure(previous: SeatPressure | undefined, objects: Native
   return { motion, offsets, lift: offsets.reduce((a, b) => a + b, 0) / Math.max(1, offsets.length) };
 }
 
+export function lampFootRadius(lamp: NativeRoomObject) {
+  'worklet';
+  return .30 * lamp.scale;
+}
+
 /** Top centre of the round foot, under the vertical section of the stem. */
 export function lampFoot(lamp: NativeRoomObject): Vec3 {
   'worklet';
-  return [lamp.position[0] - .30 * lamp.scale * Math.cos(lamp.heading), lamp.position[1] + .12 * lamp.scale,
-    lamp.position[2] + .30 * lamp.scale * Math.sin(lamp.heading)];
+  return [lamp.position[0] - lampFootRadius(lamp) * Math.cos(lamp.heading), lamp.position[1] + .12 * lamp.scale,
+    lamp.position[2] + lampFootRadius(lamp) * Math.sin(lamp.heading)];
 }
 
 export type ShadeSwing = { age: number; strength: number; touching: boolean };
@@ -63,7 +68,7 @@ export function shadeSwing(previous: ShadeSwing, lamp: NativeRoomObject, paws: V
   const center = lampFoot(lamp);
   const hit = paws.find(paw => {
     const radial = Math.hypot(paw[0] - center[0], paw[2] - center[2]);
-    const gap = Math.max(0, radial - .30 * lamp.scale);
+    const gap = Math.max(0, radial - lampFootRadius(lamp));
     return Math.hypot(gap, Math.max(0, paw[1] - center[1])) < radius ||
       radial < radius + .026 * lamp.scale && paw[1] < center[1] + .9 * lamp.scale;
   });

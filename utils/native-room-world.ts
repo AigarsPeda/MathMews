@@ -1,4 +1,4 @@
-import { lampFoot } from '@/utils/native-soft-contact';
+import { lampFoot, lampFootRadius } from '@/utils/native-soft-contact';
 import { sofaBallPosition } from '@/utils/sofa-ball-roll';
 import { surfaceContains } from '@/utils/room-support-surface';
 import { restoreRoomSupports } from '@/utils/room-support';
@@ -866,7 +866,7 @@ export function findInvestigateApproach(start: Vec3, object: NativeRoomObject, w
     // Approach the round base from a clear side. Keep the full body margin.
     const center = lampFoot(object);
     const candidates = [0, Math.PI, -Math.PI / 2, Math.PI / 2].map(angle => {
-      const distance = .30 * object.scale + world.radius + .021;
+      const distance = lampFootRadius(object) + world.radius + .021;
       return [center[0] + distance * Math.sin(angle + object.heading), FLOOR_Y,
         center[2] + distance * Math.cos(angle + object.heading)] as Vec3;
     });
@@ -1266,7 +1266,7 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
     && (step.animation === 'sniff' || step.animation === 'batToy')) {
     const center = lampFoot(object);
     const distance = Math.hypot(start[0] - center[0], start[2] - center[2]);
-    const edge = .30 * object.scale;
+    const edge = lampFootRadius(object);
     if (distance > edge && distance - edge < world.radius + .05) {
       const point: Vec3 = [center[0] + (start[0]-center[0])*edge/distance, center[1], center[2] + (start[2]-center[2])*edge/distance];
       if (clearLine(start, point, { ...world, radius: .12 * world.catScale, objects: world.objects.filter(o => o !== object) })) {

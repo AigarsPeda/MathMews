@@ -12,6 +12,7 @@ import { NativeRoomScene } from "@/components/pet/native/NativeRoomScene";
 import { RoomPlacementOverlay } from '@/components/pet/RoomPlacementOverlay';
 import { roomSupportGroup } from '@/utils/room-support';
 import { RoomActivityNotice } from '@/components/pet/RoomActivityNotice';
+import { NativePlantTargets } from '@/components/pet/NativePlantTargets';
 import { NativeRoomEditor } from "@/components/pet/NativeRoomEditor";
 import { projectWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject } from "@/utils/native-room-world";
 import { roomPlacementStatus, roomItemAnchor } from '@/utils/room-item-placement';
@@ -583,6 +584,15 @@ export function PetStage(props: PetStageProps) {
             {compact && nativeRendering && !decorating && onTogglePlacedDecorationPower && <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: ROOM_MENU_OPEN_Z_INDEX }]}>
               {lampSwitches}
             </View>}
+            {compact && usesNativeCat && nativeRendering && nativeSceneMounted && roomVisible && !sceneSlide &&
+              !decorating && !guidingFeather && !petting && !roomActivityBlocked &&
+              <NativePlantTargets key={homeRoomId} world={nativeWorld} careView={careView} pick={stage.pickNativeItem}
+                menuFor={id => {
+                  if (id === 'cat' && catPresent) return { label: t('home.a11yCatOptions'), actions: catCommandActions };
+                  const item = layerOrder.find(entry => roomItemId(entry) === id);
+                  const actions = item && roomItemMenus.get(item);
+                  return item && actions ? { label: itemLabel(item), actions } : undefined;
+                }}/>}
             </Animated.View>
             </Animated.View>
             </View>

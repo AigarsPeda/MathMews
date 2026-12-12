@@ -1191,3 +1191,68 @@ appliedRotation = undefined;
 editControls([sofa], rotationProps, 'sofa').onQuickTurn();
 assert.equal(appliedRotation?.instanceId, 'sofa');
 assert.equal(appliedRotation.rotationDegrees, 90, 'Quick turn saves the angle of the validated preview');
+
+{
+  states.length = drawingValues.length = refs.length = 0;
+  measureWindowRoom({ nativeEvent: { layout: { width: 390, height: 425 } } });
+  const { decorations } = JSON.parse(fs.readFileSync('scripts/fixtures/crowded-living-room.json'));
+  const overlay = nodes => nodes.find(({ node }) => node.type === 'NativePlantTargets')?.node;
+  assert.equal(overlay(render(decorations, { roomActivityBlocked: true })), undefined);
+  const nodes = render(decorations), props = overlay(nodes).props;
+  const { world } = props;
+  const { projectWorld } = load('@/utils/native-room-geometry');
+  const plant = world.objects.find(o => o.modelId === 'plantB');
+  const lamp = world.objects.find(o => o.modelId === 'lampFloorArc');
+  const sofa = world.objects.find(o => o.modelId === 'sofaB');
+  const picker = nodes.find(({ node }) => node.type === 'NativeRoomScene').node.props.pickerRef;
+  const { NativePlantTargets } = load(path.join(root, 'components/pet/NativePlantTargets.tsx'));
+  const startState = stateIndex, startRef = refIndex;
+  function targets() {
+    stateIndex = startState; refIndex = startRef;
+    const view = NativePlantTargets(props);
+    view.props.ref.current = {};
+    return flatten(view).map(({ node }) => node);
+  }
+  const menu = () => targets().find(node => node.type === 'ActionPopover')?.props;
+  function tap(position) {
+    const p = projectWorld(position, world.width), x = world.width/2 + p.x, y = world.height/2 + p.y;
+    const target = targets().find(node => {
+      if (node.type !== 'Pressable') return false;
+      const r = node.props.style;
+      return x >= r.left && x <= r.left+r.width && y >= r.top && y <= r.top+r.height;
+    });
+    assert.ok(target, 'All leaf contacts and the pot have touch coverage');
+    return target.props.onPress({ nativeEvent: { pageX: 98, pageY: 165,
+      locationX: x-target.props.style.left, locationY: y-target.props.style.top } });
+  }
+  const leaf = plant.leaves[0];
+  const pot = plant.position;
+  for (const point of [...plant.leaves, pot]) {
+    await tap(point);
+    assert.equal(menu().actions, decorationNode(nodes, plant.instanceId).node.props.menuActions);
+    menu().onClose();
+  }
+  const picks = [];
+  picker.current = { pick: (x,y) => new Promise(resolve => picks.push({ x, y, resolve })) };
+  props.careView.set({ x: 8, y: -3, scale: 1.4 });
+  const first = tap(leaf), last = tap(pot);
+  const p = projectWorld(leaf, world.width);
+  assert.ok(Math.abs(picks[0].x - (world.width/2 + 8 + p.x*1.4)) < .001);
+  assert.ok(Math.abs(picks[0].y - (world.height/2 - 3 + p.y*1.4)) < .001);
+  picks[1].resolve(plant.instanceId); await last;
+  picks[0].resolve(lamp.instanceId); await first;
+  assert.equal(menu().anchor.x, 98);
+  menu().actions.find(a => a.label === 'home.catCommands.plantPlay').onPress();
+  assert.equal(requestedActivity, 'plantPlay');
+  assert.equal(requestedInstanceId, plant.instanceId);
+  for (const id of [lamp.instanceId, sofa.instanceId, 'cat']) {
+    menu().onClose();
+    const pending = tap(leaf);
+    picks.at(-1).resolve(id); await pending;
+    const item = id === 'cat' ? catNode(nodes) : decorationNode(nodes, id).node;
+    assert.equal(menu().actions, item.props.menuActions, 'A visible foreground model keeps its own menu');
+  }
+  nodes.find(({ node }) => node.props.accessibilityLabel === 'home.decorateRoom').node.props.onPress();
+  assert.equal(overlay(render(decorations)), undefined, 'Editing retains its own picker');
+  console.log('Verified corner plant taps, focused camera coordinates, overlapping models and delayed picks.');
+}

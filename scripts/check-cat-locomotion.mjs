@@ -19,6 +19,12 @@ function load(id) {
 }
 const w=load('@/utils/native-room-world'), motion=load('@/utils/native-cat-locomotion'), traversal=load('@/utils/native-cat-traversal');
 const floor=w.FLOOR_Y;
+
+const reversal = [[0, floor, 0], [0, floor, -1.6]];
+const detour = motion.steerCatPath(reversal, reversal[0], 0, .4, (a, b) => a[0] <= .001 && b[0] <= .001, true);
+assert.ok(detour?.some(p => p[0] < -.1), 'Use the open side when the other side is blocked');
+assert.equal(motion.steerCatPath(reversal, reversal[0], 0, .4, () => false, true), undefined, 'Do not turn through furniture');
+
 const world={width:390,height:420,catScale:.45,radius:.30,home:[-1.4,floor,0],objects:[]};
 const barrier={instanceId:'books',modelId:'booksPile',scale:1,heading:0,position:[0,floor,0],solid:true,movable:false,
   min:[-.12,floor,-2.5],max:[.12,floor+.20,2.5]};

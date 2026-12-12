@@ -94,10 +94,9 @@ Detailed checks are available when the affected feature changes or before releas
 | `npm run test:topic-path-layout` | Lesson routes, callouts and narrow-screen bounds |
 
 The **Detailed feature audits** GitHub workflow runs a selected audit manually.
-Animation, native-renderer and model changes still need their relevant detailed
-checks; they no longer block every unrelated change. Detailed audits keep their
-assertions and fail normally. Moving a check out of automatic CI does not fix an
-existing failure.
+For Blender previews, run the pose recorders directly as described in the
+[cat animation guide](docs/cat-animations.md) and [motion study](docs/art/cat-motion-study.md).
+Waking, spine and turn previews run separately from the game suites.
 
 Keep raw QA screenshots, recordings and profiling logs in a temporary output
 directory. Retain only captures linked from a design guide or review report in
@@ -106,10 +105,10 @@ files are disposable; the next build recreates its generated outputs. Preserve
 dependency sources, lockfiles and the original editable artwork.
 
 Add a default check only when it protects a user action or saved data and is not
-already covered. Keep full coat/frame-rate sweeps, visual measurements and machine
-timing budgets in the detailed suite. The function-machine answer check now lives
-only in curriculum validation; required native models are checked by asset
-verification, and store-catalog backend tests run once in `test:backend`.
+already covered. Use a representative case for shared behavior. Keep performance
+measurements in the detailed suite and review small visual details in previews.
+Curriculum validation covers function-machine answers. Asset verification checks
+required native models. Store catalog tests run once in `test:backend`.
 
 When adding or repairing a test:
 
@@ -130,7 +129,7 @@ When adding or repairing a test:
 npm run test:startup
 ```
 
-This checks the real Expo launch-plugin order, generation of all three native PNG sizes, Xcode's resource-copy references and repeatable prebuilds. It also checks exact still/animation pixels, the loading-bar placement, both image-decoding orders, and recovery from slow or failed asset loads. The suite runs on pull requests and pushes to `main` through GitHub Actions. It uses temporary files and requires no simulator or generated `ios/` folder.
+This checks the real Expo launch-plugin order, generation of all three native PNG sizes, Xcode's resource-copy references and repeatable prebuilds. It also checks both image-decoding orders, the handoff to gameplay after the save loads, and recovery from slow or failed asset loads. The suite runs on pull requests and pushes to `main` through GitHub Actions. It uses temporary files and requires no simulator or generated `ios/` folder.
 
 After building an iOS release, check the packaged app as well:
 

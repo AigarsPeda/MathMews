@@ -55,7 +55,7 @@ export function AppActionMenu({ actions, label, showSectionTitles, blocked = fal
 
 const menuFont = { MewsNunito700: PuzzleFontAssets.MewsNunito700 };
 
-function ActionPopover({ trigger, anchor, actions, label, showSectionTitles, onClose }: Pick<Props, "actions" | "label" | "showSectionTitles"> & {
+export function ActionPopover({ trigger, anchor, actions, label, showSectionTitles, onClose }: Pick<Props, "actions" | "label" | "showSectionTitles"> & {
   trigger: RefObject<View | null>;
   anchor: MenuAnchor;
   onClose: () => void;

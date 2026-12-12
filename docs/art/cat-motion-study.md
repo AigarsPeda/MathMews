@@ -47,7 +47,7 @@ Standing idle/completed-walk departures now use the collision-checked steering p
 
 These departures use the ordinary distance-driven gait and planted-paw correction. Standing starts accelerate from zero; moving replacements retain speed and foot phase. Seated poses, short repositioning, perches, jumps, contact passes, complex traversal routes and blocked curves retain supported alignment. Reduce Motion keeps its existing behavior. Zero-time redraws of unchanged commands now retain the displayed pose instead of re-solving contact IK on resume.
 
-`scripts/check-cat-walking-turns.mjs` exercises left/right quarter-turns and half-turns from standing and moving states on three skins at 30/60/120 FPS. It checks continuous translation, bounded frame-to-frame yaw, fixed contacts, obstacle-side fallback, exact endpoint/completion, pause/resume and excluded actions. Reproduce the rendered walking turns (preview removed) with this check followed by `render-cat-gaits.py -- --walking-turns`.
+Run `node scripts/3d/record-cat-turns.mjs` to capture quarter and half turns for `render-cat-gaits.py -- --walking-turns`. The locomotion checks cover obstacle avoidance.
 
 ### Supported pivot footwork
 
@@ -63,14 +63,12 @@ The production-actor checks cover all three coats at 30/60/120 FPS, exact arriva
 
 A controlled 12-body-length straight running route has a narrow patch at its midpoint. At cat scale 0.4, the original local pace field demanded a peak acceleration magnitude of 68.57 body lengths per second squared. The new field peaks at 6.00. The full scheduled duration changes from 4.161 to 4.678 seconds. These are analytical measurements of the planned local pace field, not physical-device performance or a claim that every runtime transition is bounded by the same number. Incoming route momentum and the outer start/stop ramp also affect actual acceleration.
 
-`scripts/check-cat-anticipation.mjs` checks boundary velocity and acceleration, monotonic progress, braking before the narrow patch, acceleration bounds between samples, angular wraparound, and exact arrival. Its production-actor checks run direct and linked routes on all three coats at 30/60/120 FPS, measuring planted-paw drift, head anticipation, pause/resume and Reduce Motion. It is included in `npm run test:game`.
-
-The rendered sequence (preview removed) uses the shipped orange skin and matrices from the actual actor test. The [metrics](../qa/cat-motion/2026-10-23/metrics.json) retain the numeric results. Rendered frames show the gaze leading the bend and the paws remaining supported as the body turns. They do not substitute for a native renderer or physical-device performance test.
+The rendered sequence (preview removed) uses the shipped orange skin and matrices from the native actor. The [metrics](../qa/cat-motion/2026-10-23/metrics.json) retain the numeric results. Rendered frames show the gaze leading the bend and the paws remaining supported as the body turns. They do not substitute for a native renderer or physical-device performance test.
 
 Reproduce the isolated sequence with:
 
 ```sh
-node scripts/check-cat-anticipation.mjs
+node scripts/3d/record-cat-turns.mjs
 /Applications/Blender.app/Contents/MacOS/Blender --background --threads 2 \
   --python-exit-code 1 --python scripts/3d/render-cat-gaits.py -- --anticipation
 ```

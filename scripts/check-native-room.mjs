@@ -1557,6 +1557,31 @@ for(const start of [[0,w.FLOOR_Y,0],[-1.5,w.FLOOR_Y,-1.5],[1.5,w.FLOOR_Y,1.5]]) 
     'Different starting positions select a close hanging-toy approach');
 }
 
+// The arc lamp overlaps the plant on screen. Its round foot leaves a narrow
+// diagonal route beside the sofa that disappears with a square footprint.
+const cornerRoom = JSON.parse(fs.readFileSync('scripts/fixtures/crowded-living-room.json'));
+for (const [width, height] of [[390,425],[360,438],[390,512]]) {
+  const options = { ...cornerRoom, width, height, petSize:48, sizeScale:1.15,
+    homeOffset:{x:0,y:.12}, ownedToyIds:[], hungry:false, asleep:false };
+  const world = w.buildNativeRoomWorld(options);
+  const plant = world.objects.find(o=>o.modelId==='plantB');
+  const lamp = world.objects.find(o=>o.modelId==='lampFloorArc');
+  const { lampFoot, lampFootRadius } = load('@/utils/native-soft-contact');
+  const foot = lampFoot(lamp);
+  assert.equal(w.isFree(foot, world), false);
+  const plan = buildRoomActivity({...options,nativeWorld:world},0,'plantPlay',plant.instanceId);
+  let point = world.home;
+  for (const step of plan.steps) {
+    const { native } = w.prepareNativeStep(plan,step,w.catScreenPoint(point,world),world,w.FLOOR_Y);
+    assert.equal(native.blocked,false,`Corner plant at ${width}×${height}: ${step.animation}`);
+    for (const p of native.path) {
+      assert.ok(Math.hypot(p[0]-foot[0],p[2]-foot[2]) >= lampFootRadius(lamp)+world.radius, 'Stay outside the lamp base');
+    }
+    point = native.path.at(-1);
+  }
+  assert.ok(w.hasNativeArrived(point,world.home));
+}
+
 const plantRooms=[plantWorld];
 for(const x of [-1,1]) for(const z of [-1,1]) {
   const shift=[x*(2.25-.64*plantObject.scale)-plantObject.position[0],0,z*(2.25-.64*plantObject.scale)-plantObject.position[2]];
