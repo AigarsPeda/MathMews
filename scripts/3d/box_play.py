@@ -8,6 +8,8 @@ RIM = 1.21
 
 
 def arrival(clip, t):
+    if clip == 'peekBox':
+        return ease(t, 0, .29)*(1-ease(t, .75, 1))
     return t if clip == 'box1' else 1-t if clip == 'box3' else 1
 
 
@@ -30,6 +32,13 @@ def build_box(scope):
 def pose_box(parts, clip, t):
     root, flap = parts
     a = arrival(clip, t)
+    # In a furnished room the prop must unfold inside its own footprint.
+    if clip == 'peekBox':
+        root.location.x = 0
+        root.scale = (1, 1, .95*ease(a, 0, .63))
+        flap.rotation_euler.y = 0
+        return
+    root.scale = (1, 1, 1)
     root.location.x = -4.5*(1-ease(a, .02, .32))
     flap.rotation_euler.y = math.pi/2*(1-ease(a, .35, .55))
 
@@ -37,7 +46,9 @@ def pose_box(parts, clip, t):
 def pose_box_cat(arm, clip, t, standing, joint_matrix, limb_pose):
     a = arrival(clip, t)
     peek = ease(t, .17, .40)*(1-ease(t, .64, .84)) if clip == 'box2' else 0
-    duck = ease(a, .35, .86)-.56*peek
+    if clip == 'peekBox':
+        peek = ease(t, .34, .46)*(1-ease(t, .60, .71))
+    duck = ease(a, .35, .86)-(.88 if clip == 'peekBox' else .56)*peek
     tail_tuck = ease(a, .17, .43)
     if duck:
         pose = sleep_pose(arm, 'restLoafEnter', duck, standing, joint_matrix, limb_pose, tail_tuck=tail_tuck)
@@ -54,5 +65,6 @@ def pose_box_cat(arm, clip, t, standing, joint_matrix, limb_pose):
         if name == 'head' or (arm.data.bones[name].parent and arm.data.bones[name].parent.name == 'head'):
             pose[name] = lean @ pose[name]
     hop = .20*ease(a, .075, .17)*(1-ease(a, .23, .36))
-    lift = Matrix.Translation((0, 0, FLOOR*ease(a, .08, .30)+hop))
+    height = FLOOR*.95*ease(a,0,.63) if clip == 'peekBox' else FLOOR*ease(a, .08, .30)+hop
+    lift = Matrix.Translation((0, 0, height))
     return {name: lift @ matrix for name, matrix in pose.items()}

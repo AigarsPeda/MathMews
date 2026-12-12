@@ -140,6 +140,12 @@ def performance(state, t):
                     ears=((.25*listen, 0), (.20*listen, 0)),
                     squint=1-.85*accent(t, .72, .81, .92),
                     tail=tail_pose(reach, (-.21, -.11, .26, .36), .08))
+    if state == 'playReady':
+        watch = hold(t,.02,.23,.62,.97)
+        return dict(plant=True, lift=-.105*watch, chest=.19*watch, hips=-.07*watch,
+                    head=(.065*watch,-.06*watch,.025*watch), look=(-.32*watch,.24*watch,0),
+                    ears=((.28*watch,-.09*watch),(.16*watch,.12*watch)),
+                    tail=tail_pose(watch,(-.63,-.31,.11,.44),.08*watch,.31*accent(t,.32,.61,.92)))
     if state == 'playInvite':
         # One ear turns, then a questioning tilt and two beckoning paw curls.
         listen = hold(t, .01, .16, .64, .90)
@@ -150,8 +156,8 @@ def performance(state, t):
                     paws=((0,0,0), (.055*lift, -.24*lift+.10*curl, .42*lift+.10*curl), (0,0,0), (0,0,0)),
                     wrists=(0, .28*lift+.63*curl, 0, 0),
                     head=(.10*listen, -.045*listen, .04*lift),
-                    look=(-.32*listen, .31*listen, .09*curl),
-                    ears=((.26*listen,-.08*curl),(-.14*listen,.25*listen)),
+                    look=(-.32*listen, .38*listen-.12*curl, .13*curl),
+                    ears=((.31*listen,-.14*curl),(-.19*listen+.18*curl,.28*listen)),
                     brows=((.034*listen,-.16*listen),(.012*listen,0)),
                     squint=1-.94*accent(t,.70,.76,.84), whiskers=-.15*listen,
                     tail=tail_pose(lift,(-.45, .05, .28, .32), .25*listen, -.25*curl))
@@ -170,12 +176,12 @@ def performance(state, t):
         rear = .10*accent(t,.39,.53,.66)
         return dict(plant=True, hop=.31*flight, lift=-.16*coil-.14*catch-.04*settle,
                     chest=.20*coil-.10*flight+.21*catch, hips=-.12*coil+.13*flight-.14*settle,
-                    side=.075*rock, back=.055*coil-.085*reach,
+                    side=.093*rock, back=.055*coil-.085*reach,
                     paws=((.075*reach,-.245*reach,fore),(-.075*reach,-.245*reach,fore),
                           (0,.055*flight,rear),(0,.055*flight,rear)),
                     wrists=(.36*flight,.36*flight,.18*flight,.18*flight),
                     head=(-.065*rock,-.10*reach,-.08*coil-.12*catch),
-                    look=(.23*coil+.31*reach-.20*release,.16*release,0),
+                    look=(.23*coil+.36*reach-.36*release,.21*release,0),
                     ears=((.25*coil-.32*flight,-.17*catch),(.25*coil-.32*flight,.17*catch)),
                     squint=1+.13*coil-.92*accent(t,.58,.64,.72),
                     whiskers=-.22*reach, brows=((.025*coil,0),(.025*coil,0)),
@@ -186,7 +192,7 @@ def performance(state, t):
         rub = math.sin(math.tau*t)
         chin = .5+.5*math.cos(math.tau*t)
         flick = accent(t, .51, .62, .77)
-        return dict(plant=True, side=.055, chest=-.10, roll=-.075*rub,
+        return dict(plant=True, side=.065+.018*rub, chest=-.12, roll=-.098*rub,
                     head=(.065+.055*rub, -.065, .075+.05*chin),
                     look=(-.30-.17*chin, -.23*rub, .71+.12*rub),
                     ears=((.14, -.20), (.13-.25*flick, .20)), squint=.065,
@@ -195,7 +201,7 @@ def performance(state, t):
         wave = math.sin(math.tau*t)
         stretch = .5+.5*wave
         sweep = math.sin(math.tau*t-.85)
-        return dict(plant=True, arch=.105+.060*wave, lift=-.025*stretch,
+        return dict(plant=True, arch=.116+.071*wave, lift=-.025*stretch,
                     chest=.16+.10*stretch, hips=-.13-.08*stretch, side=.04*sweep,
                     head=(.06, -.125, -.05-.12*stretch), look=(.05+.19*wave, .06*sweep, .42),
                     squint=1-.94*hold(t,.05,.22,.46,.70), whiskers=-.14,
@@ -309,9 +315,12 @@ def performance(state, t):
     if state == 'excited':
         happy = hold(t,.02,.16,.77,.97)
         lean = beat(t,[(0,0),(.07,0),(.22,1),(.30,1),(.47,-.8),(.55,-.8),(.73,.7),(.97,0),(1,0)])
-        wag = math.sin(t*math.tau*5)*happy
-        return dict(chest=-.06*happy, hips=.08*lean, roll=.11*lean,
-                    side=.04*lean, lift=-.035*happy,
+        wag = math.sin(t*math.tau*3)*happy
+        u = max(0,min(1,(t-.19)/.19))
+        spring = 4*u*(1-u)
+        dips = accent(t,.04,.16,.24)+accent(t,.33,.41,.53)
+        return dict(plant=True, hop=.23*spring, chest=.17*dips-.06*happy, hips=.08*lean, roll=.11*lean,
+                    side=.04*lean, lift=-.035*happy-.115*dips,
                     head=(.075*lean,-.025*happy,.035*happy),
                     look=(-.10*happy,.19*lean,-.10*lean),
                     ears=((-.28*happy,-.16*happy),(-.22*happy,.20*happy)),

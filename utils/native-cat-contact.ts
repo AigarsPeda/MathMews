@@ -39,33 +39,43 @@ export function bendTailPoints(points: Vec3[], contact: TailContact): Vec3[] {
 
 function bodyDistance(point: Vec3, body: TailBody): number {
   'worklet';
-  const line = body.chest.map((v, k) => v - body.pelvis[k]);
-  const lengthSquared = line.reduce((sum, v) => sum + v * v, 0);
-  const t = Math.max(0, Math.min(1, line.reduce((sum, v, k) => sum + v * (point[k] - body.pelvis[k]), 0) / Math.max(1e-8, lengthSquared)));
-  return Math.hypot(...point.map((v, k) => v - body.pelvis[k] - line[k] * t));
+  const x = point[0] - body.pelvis[0], y = point[1] - body.pelvis[1], z = point[2] - body.pelvis[2];
+  const dx = body.chest[0] - body.pelvis[0], dy = body.chest[1] - body.pelvis[1], dz = body.chest[2] - body.pelvis[2];
+  const t = Math.max(0, Math.min(1, (dx*x + dy*y + dz*z) / Math.max(1e-8, dx*dx + dy*dy + dz*dz)));
+  return Math.hypot(x - dx*t, y - dy*t, z - dz*t);
 }
 
 function boxDistance(point: Vec3, box: CollisionBox): number {
   'worklet';
-  const outside = Math.hypot(...point.map((v, k) => v - Math.max(box.min[k], Math.min(box.max[k], v))));
-  // Signed distance also distinguishes two poses fully inside a box.
-  return outside || -Math.min(...point.map((v, k) => Math.min(v - box.min[k], box.max[k] - v)));
+  const x = Math.max(box.min[0] - point[0], point[0] - box.max[0]);
+  const y = Math.max(box.min[1] - point[1], point[1] - box.max[1]);
+  const z = Math.max(box.min[2] - point[2], point[2] - box.max[2]);
+  // Negative inside, positive outside. Avoid temporary arrays per sample.
+  if (x <= 0 && y <= 0 && z <= 0) return Math.max(x, y, z);
+  return Math.hypot(Math.max(0,x), Math.max(0,y), Math.max(0,z));
 }
 
 function evaluate(points: Vec3[], boxes: CollisionBox[], radius: number, contact: TailContact, body?: TailBody): { depth: number; safe: boolean; lift: number } {
   'worklet';
-  const bent = bendTailPoints(points, contact);
+  const bent = contact.angle === 0 ? points : bendTailPoints(points, contact);
   let depth = 0, count = 0, safe = true;
   for (let i = 1; i < bent.length; i++) {
     const a = bent[i - 1], b = bent[i];
-    const samples = Math.max(1, Math.ceil(Math.hypot(...b.map((v, k) => v - a[k])) / (radius * .5)));
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) / (radius * .5)));
     for (let j = 1; j <= samples; j++) {
       const t = j / samples;
-      const p = a.map((v, k) => v + (b[k] - v) * t) as Vec3;
+      const p: Vec3 = [a[0] + dx*t, a[1] + dy*t, a[2] + dz*t];
       depth += Math.max(0, FLOOR_Y + radius - p[1]);
       depth += Math.max(0, Math.abs(p[0]) + radius - 2.35) + Math.max(0, Math.abs(p[2]) + radius - 2.35);
-      for (const box of boxes) depth += Math.max(0, radius - boxDistance(p, box));
-      if (body) {
+      for (const box of boxes) {
+        // Nearly every sample misses most of a sofa's separate meshes.
+        if (p[0] < box.min[0]-radius || p[0] > box.max[0]+radius ||
+            p[1] < box.min[1]-radius || p[1] > box.max[1]+radius ||
+            p[2] < box.min[2]-radius || p[2] > box.max[2]+radius) continue;
+        depth += Math.max(0, radius - boxDistance(p, box));
+      }
+      if (body && contact.angle !== 0) {
         const authored = points[i - 1].map((v, k) => v + (points[i][k] - v) * t) as Vec3;
         // The first segment starts inside the rump and is bounded by the root
         // limit. Exposed samples must stay outside; any authored overlap farther
@@ -129,10 +139,11 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
     return relaxed.angle < .001 ? { ...REST, blocked: true } : relaxed;
   }
   const rest = evaluate(points, boxes, radius, REST, body);
+  if (prior.angle === 0 && rest.depth < 1e-8) return REST;
   const relaxed = { ...prior, angle: prior.angle * Math.exp(-dt * 4), blocked: false };
   const releasing = evaluate(points, boxes, radius + .008, relaxed, body);
   if (releasing.depth < 1e-8 && releasing.safe) return relaxed.angle < .001 ? REST : relaxed;
-  const current = evaluate(points, boxes, radius, prior, body);
+  const current = prior.angle === 0 ? rest : evaluate(points, boxes, radius, prior, body);
   if (current.depth < 1e-8 && current.safe) return { ...prior, blocked: false };
 
   let target = REST, bestScore = rest.depth, bestDepth = rest.depth;

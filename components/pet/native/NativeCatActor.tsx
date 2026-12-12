@@ -1,3 +1,4 @@
+import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 /* eslint-disable react-hooks/immutability */
 /* Native asset requires are statically resolved by Metro. */
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -61,6 +62,7 @@ type Props = {
   onAnimationComplete?: () => void;
   onStepComplete?: (index: number) => void;
   positionValue?: ISharedValue<Vec3>;
+  pressure?: ISharedValue<SeatPressure | undefined>;
   rockingMotion?: ISharedValue<RockingMotion>;
   petting?: CatPetting;
   featherTouch?: ISharedValue<FeatherTouch | undefined>;
@@ -71,7 +73,7 @@ type Props = {
   floorToy?: ISharedValue<PawObjectTarget | undefined>;
   plantLeaf?: ISharedValue<Vec3 | undefined>;
   pawPositions?: ISharedValue<Vec3[]>;
-  onContactPosition?: (position: Vec3, elapsed?: number, activityKey?: string) => void;
+  onContactPosition?: (position: Vec3, elapsed?: number, activityKey?: string, catchPhase?: number) => void;
   onRoomStepComplete?: (key: string, position: Vec3, motion?: CatTravelMotion, toy?: PawObjectTarget) => void;
   initialPosition?: Vec3;
 };
@@ -79,7 +81,7 @@ type Props = {
 export function useCatModel(skinId?: string, present = true) {
   return useModel(SOURCES[resolveCatSkinId(skinId)], { shouldReleaseSourceData: false, addToScene: present });
 }
-export function NativeCatActor({ model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
+export function NativeCatActor({ model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
   const { transformManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
@@ -145,7 +147,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       // Its old elapsed time must not fast-forward the new rise on refresh.
       if (data[6] !== commandRevision.current.id) return;
       callbacks.current.onPosition?.({ x: data[0], y: data[1], headX: data[7], headY: data[8] });
-      callbacks.current.onContactPosition?.([data[2], data[3], data[4]], data[5], callbacks.current.activityKey);
+      callbacks.current.onContactPosition?.([data[2], data[3], data[4]], data[5], callbacks.current.activityKey, data[9]);
     }
     else if (kind === 'roomComplete' && typeof data === 'object' && 'key' in data) {
       callbacks.current.onRoomStepComplete?.(data.key, data.position, data.motion, data.toy);
@@ -1529,7 +1531,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     }
     const looseToy=floorToy?.value;
     const floorTarget=looseToy?.instanceId===request.travel?.playTargetId?looseToy:undefined;
-    const pawTarget = request.travel?.plantPlay ? plantLeaf?.value : request.travel?.treePlay ? hangingBall?.value : floorTarget?.position;
+    const pawTarget = request.travel?.plantPlay ? plantLeaf?.value : request.travel?.treePlay ? hangingBall?.value : request.travel?.lampTouch ?? floorTarget?.position;
     const targetRadius=floorTarget?.radius ?? request.travel?.pawTargetRadius ?? 0;
     if(frameState.playId!==request.id || time<frameState.playTime || segment.name!=='batToy')frameState.playTargets=[null,null];
     frameState.playId=request.id;frameState.playTime=time;
@@ -1603,7 +1605,8 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           : Math.max(0, Math.min(1, (frameState.elapsed - frameState.routeDuration + .48) / .32)) : 0;
       const watchingToy = journey?.watchToy && !posingFeet && floorTarget;
       const trackingWeight = watchingToy ? walking ? .52 : segment.name === 'batToy' ? .44 : 1 : 0;
-      const watchedLeaf = journey?.watchingWindow ? windowLeaf?.value : undefined;
+      const watchedLeaf = journey?.watchingWindow ? windowLeaf?.value
+        : journey?.plantPlay && !walking ? plantLeaf?.value : journey?.lampTouch;
       const target = guided?.target ?? watchedLeaf ?? (watchingToy ? floorTarget.position : perchWeight ? perch : food ?? frameState.lookTarget);
       const gazeWeight = guided || watchedLeaf ? 1 : trackingWeight || perchWeight || (resting || food ? rest.look : 0);
       const head=transformManager.getWorldTransform(turningRig.head);
@@ -1774,6 +1777,24 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         }
       }
     }
+    if (pressure && request.world && turningRig && !request.reduceMotion && (pressure.value || frameState.position[1] > FLOOR_Y + .05)) {
+      const pads = turningRig.legs.map(leg => transformManager.getWorldTransform(leg.paw).translation);
+      const rearLoad = hopPhase !== undefined && hopPhase >= CAT_JUMP_TOUCHDOWN
+        ? Math.min(1, (hopPhase - CAT_JUMP_TOUCHDOWN) / (CAT_JUMP_HIND_TOUCHDOWN - CAT_JUMP_TOUCHDOWN)) : 1;
+      const seat = seatPressure(pressure.value, request.world.objects, frameState.position, pads, deltaSeconds, rearLoad);
+      pressure.value = seat?.motion;
+      if (seat?.lift) {
+        transformManager.setTransform(entity, transform.translate([0, seat.lift, 0]));
+        renderedPosition = [frameState.position[0], frameState.position[1] + seat.lift, frameState.position[2]];
+        for (const [i, leg] of turningRig.legs.entries()) {
+          const dy = seat.offsets[i] - seat.lift;
+          if (Math.abs(dy) < .001 * scale || pads[i][1] > frameState.position[1] + .18 * scale) continue;
+          const sole = transformManager.getWorldTransform(leg.paw);
+          const [x, y, z] = sole.translation;
+          placeCatPaw(transformManager, leg, [x, y + dy, z], sole.data, frameState.heading, scale);
+        }
+      }
+    }
     if (tail && request.world) {
       const points = tail.joints.map(joint => transformManager.getWorldTransform(joint).translation);
       const bathroom = journey?.bathroom;
@@ -1823,7 +1844,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           unit: width * scale / ROOM_SPAN,
         };
       }
-      notify('position', [point.x, point.y, ...frameState.position, frameState.elapsed, request.id, ...(crown ? [crown.x, crown.y] : [])]);
+      notify('position', [point.x, point.y, ...frameState.position, frameState.elapsed, request.id, ...(crown ? [crown.x, crown.y] : []), ...(crown && clipName === 'playPounce' ? [time / clip.duration] : [])]);
     }
     if (positionValue)
       positionValue.value = renderedPosition;
@@ -1848,7 +1869,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         } : undefined });
     }
     state.value = frameState;
-  }, [windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+  }, [windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
   RenderCallbackContext.useRenderCallback(render, [render]);
   return null;
 }

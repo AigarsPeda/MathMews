@@ -38,7 +38,7 @@ def pose_gait(driver, state, t):
     stride, stance = spec['stride'], spec['stance']
     phase = t*math.tau
     # Diagonal contacts compress the trot; passing between them releases it.
-    bounce = -.014*math.cos(phase*2) if state == 'trot' else .026*math.cos(phase*2+.4)
+    bounce = -.014*math.cos(phase*2) if state == 'trot' else .041*math.cos(phase*2+.4)
     driver['body'].location.z = .59+bounce
     paws = [*driver['feet'], *driver['back_feet']]
     for i, paw in enumerate(paws):
@@ -52,4 +52,4 @@ def pose_gait(driver, state, t):
         height = .12 if i<2 else .105
         paw.location.z = height+lift
         paw.rotation_euler = (pitch, 0, 0)
-    driver['tail'].rotation_euler = ((.14 if state=='trot' else .32)+.04*math.sin(phase), .04*math.sin(phase), .04*math.sin(phase))
+    driver['tail'].rotation_euler = ((.07 if state=='trot' else -.43)+.04*math.sin(phase), .04*math.sin(phase), .04*math.sin(phase))

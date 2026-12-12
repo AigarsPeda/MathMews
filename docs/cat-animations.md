@@ -12,6 +12,18 @@ In the 3D room, `petLean` opens an interactive session. The actor turns its flan
 
 Run `node scripts/check-cat-stepping.mjs --all-skins` after changing the hind legs. It checks for one lift per step, floor clearance, and planted contacts across frame rates.
 
+## Spontaneous daytime play
+
+Use the playful rhythm of Animal Jam 3D as a reference while keeping the original BrainPet cat. Let the ears or gaze anticipate the main action. Make the pose readable from the room camera and allow the tail to settle last.
+
+The 3D daytime planner rotates through six outings independently of naps and furniture choices. The cat turns to chase its tail, tracks a butterfly, beckons, peeks from a folding box, tumbles between sideways hops, or rolls onto its back and pedals. The butterfly and box are transient rig props. Edit `scripts/3d/cat_playful.py`, `box_play.py` and `cat_acting.py` for their movements. Keep the 1.7 cat-unit floor clearance check at planning and arrival. With insufficient space the cat can still beckon. Hunger, sleep, nighttime and Reduce Motion suppress these outings.
+
+A new floor tap during a landing or roll shows the queued spark until this step ends. The latest target wins. A successful pounce hides the spark at forepaw closure and alternates the longer beckon with a short ready crouch. The mouse keeps its own sequence.
+
+Seat pressure uses the loaded paws and the centre of the body. The room applies the resulting local displacement to the cushion and supported objects. Navigation keeps its original support height. Check `utils/native-soft-contact.ts` against GLB node names and local axes when adding a sofa. The arc lamp responds to paw contact at its base. An unreachable lamp falls back to looking up. Plant leaves bend on contact and only a deliberate moving swat can detach a leaf.
+
+Run `node scripts/check-cat-playful.mjs` for scheduling, rendered play, cushions and the lamp. Run `node scripts/check-room-activities.mjs` for tap replacement and delayed reports.
+
 ## Coat and meal timing
 
 The 1024-pixel atlas in `scripts/3d/game_cat.py` holds the tabby pattern and broad colour gradients. `scripts/3d/cat_fur.py` grows tapered geometry in one extra skinned mesh. The three corners of each hair share the colour and interpolated weights at its root. Keep the seed stable across coats and regenerate all three together. The room removes the fur mesh when the estimated cat height on screen drops below 78 points. It reattaches the same mesh at 96 points. `showCatFur` uses both the manual and automatic camera scales. Portraits use the complete model. Temporal filtering is limited to care close-ups.

@@ -1,3 +1,4 @@
+import { lampFoot } from '@/utils/native-soft-contact';
 import { sofaBallPosition } from '@/utils/sofa-ball-roll';
 import { surfaceContains } from '@/utils/room-support-surface';
 import { restoreRoomSupports } from '@/utils/room-support';
@@ -861,6 +862,18 @@ function findKitchenFloorApproach(start: Vec3, object: NativeRoomObject, world: 
 }
 
 export function findInvestigateApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
+  if (object.modelId === 'lampFloorArc') {
+    // Approach the round base from a clear side. Keep the full body margin.
+    const center = lampFoot(object);
+    const candidates = [0, Math.PI, -Math.PI / 2, Math.PI / 2].map(angle => {
+      const distance = .30 * object.scale + world.radius + .021;
+      return [center[0] + distance * Math.sin(angle + object.heading), FLOOR_Y,
+        center[2] + distance * Math.cos(angle + object.heading)] as Vec3;
+    });
+    const near = candidates.sort((a,b) => pathLength([start,a]) - pathLength([start,b]))
+      .find(point => isFree(point, world) && hasNativeArrived(findRoomPath(start, point, world).at(-1)!, point));
+    if (near) return near;
+  }
   const cx = (object.min[0] + object.max[0]) / 2, cz = (object.min[2] + object.max[2]) / 2;
   const hx = (object.max[0] - object.min[0]) / 2 + world.radius + .08;
   const hz = (object.max[2] - object.min[2]) / 2 + world.radius + .08;
@@ -1198,7 +1211,7 @@ function timeStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destinati
 function stepHeading(plan: RoomActivityPlan, step: RoomActivityStep, destination: StepDestination) {
   const { world, start, object, onSeat, walking, post, tree, plant, pounceTarget } = destination;
   const face = (point: Vec3) => Math.atan2(point[0] - start[0], point[2] - start[2]);
-  if (step.animation === 'playInvite' || (plan.kind === 'wander' && step.animation === 'idle')) return ROOM_VIEW_HEADING;
+  if (step.spontaneous || step.animation === 'playReady' || step.animation === 'playInvite' || (plan.kind === 'wander' && step.animation === 'idle')) return ROOM_VIEW_HEADING;
   if (step.animation === 'playPounce' && pounceTarget) return face(pounceTarget);
   if (walking || onSeat || step.ballPush || step.returnHome) return;
   if (plan.kind === 'windowWatch') {
@@ -1221,6 +1234,16 @@ function stepHeading(plan: RoomActivityPlan, step: RoomActivityStep, destination
   }
 }
 
+/** Include the swept tail, butterfly and box corners even above floor colliders. */
+export function hasPlaySpace(point: Vec3, world: NativeRoomWorld) {
+  const radius = 1.7 * world.catScale;
+  return Math.max(Math.abs(point[0]), Math.abs(point[2])) + radius < 2.32
+    && isFree(point, { ...world, radius })
+    && !world.objects.some(o => (o.solid || o.movable) && o.min[1] < FLOOR_Y + 2 * world.catScale
+      && Math.hypot(point[0] - Math.max(o.min[0], Math.min(o.max[0], point[0])),
+        point[2] - Math.max(o.min[2], Math.min(o.max[2], point[2]))) < radius);
+}
+
 export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep, fromScreen: RoomPoint, world: NativeRoomWorld, fromY: number, objectScreen?: RoomPoint): RoomActivityStep & {
   native: NativeTravel;
 } {
@@ -1230,9 +1253,28 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   world = destination.world;
   const route = resolveStepRoute(plan, step, destination);
   const { blocked, fromSupport, arcHeight, brush } = route;
+  if (step.spontaneous && !hasPlaySpace(start, world)) {
+    // The room may have changed during the approach.
+    step = { ...step, spontaneous: false, animation: 'idle', durationMs: 480 };
+  }
   if (step.animation === 'playPounce' && pounceTarget && pathLength([start, pounceTarget]) > 1.05 * world.catScale) {
     const [frames, fps] = CAT_ANIMATION_CLIPS.playInvite;
     step = { ...step, animation: 'playInvite', durationMs: frames * 1000 / fps };
+  }
+  let lampTouch: Vec3 | undefined;
+  if (plan.kind === 'investigate' && object?.modelId === 'lampFloorArc' && !blocked
+    && (step.animation === 'sniff' || step.animation === 'batToy')) {
+    const center = lampFoot(object);
+    const distance = Math.hypot(start[0] - center[0], start[2] - center[2]);
+    const edge = .30 * object.scale;
+    if (distance > edge && distance - edge < world.radius + .05) {
+      const point: Vec3 = [center[0] + (start[0]-center[0])*edge/distance, center[1], center[2] + (start[2]-center[2])*edge/distance];
+      if (clearLine(start, point, { ...world, radius: .12 * world.catScale, objects: world.objects.filter(o => o !== object) })) {
+        lampTouch = point;
+        step = { ...step, animation: 'batToy', durationMs: 2000 };
+      }
+    }
+    if (!lampTouch) step = { ...step, animation: 'lookUp', durationMs: 2500 };
   }
   if (plan.kind === 'investigate' && (step.animation === 'sniff' || step.animation === 'lookUp') && object) {
     // Only lean toward a low edge close to the nose. A wall item or a
@@ -1246,7 +1288,7 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   }
   const { path, distance, duration, walkTiming, walkingThrough, legs } = timeStepRoute(plan, step, destination, route);
   const position = catScreenPoint(path.at(-1)!, world);
-  const targetHeading = stepHeading(plan, step, destination);
+  const targetHeading = lampTouch ? Math.atan2(lampTouch[0]-start[0], lampTouch[2]-start[2]) : stepHeading(plan, step, destination);
   const rockingSupport=fromSupport?.modelId==='chairRockingOak' ? fromSupport : object;
   const departureSupport=fromSupport ?? (jump && !onSeat ? object : undefined);
   const { stance, width: stanceWidth } = transferStance(onSeat ? object : undefined, world);
@@ -1261,7 +1303,7 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   const prepareJump=preparationArc!==undefined && object?.seat
     ? {target:object.seat,light:catJumpEffort(target,object.seat,world.catScale,preparationArc)<.8} : undefined;
   return { ...step, kitchenNavigation: world.kitchenNavigation, seatPosition, seatApproach, treeApproach, plantApproach, bathroomApproach, position, durationMs: walking || jump ? duration * 1000 : step.durationMs, moveMs: walking || jump ? duration * 1000 : step.moveMs,
-    native: { watchingWindow: plan.kind === 'windowWatch' && step.animation === 'blinkSit' && !blocked ? plan.targetInstanceId : undefined,
+    native: { lampTouch, watchingWindow: plan.kind === 'windowWatch' && step.animation === 'blinkSit' && !blocked ? plan.targetInstanceId : undefined,
       scratchingPost: step.animation === 'scratchPost' && !blocked ? post : undefined,
       bowlApproach: step.bowlApproach && !blocked,
       ballPush: step.ballPush, catchBall: step.catchBall,

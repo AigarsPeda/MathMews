@@ -69,7 +69,7 @@ export function useStageCat(props: PetStageProps,
     const offset = nativeObjectPlacementOffset(nativeWorld,ball,roll.end);
     return onCommitRoomEdit?.([{ instanceId: ball.instanceId, offset, support: undefined }]) ?? false;
   }, [nativeWorld,roomVisible,decorating,catPresent,onCommitRoomEdit]);
-  const { activity: roomActivity, mealProgress, commandAttention, blockedActivity, clearBlockedActivity, scale: activityScale, facing: activityFacing,
+  const { activity: roomActivity, mealProgress, sparkCaught, commandAttention, blockedActivity, clearBlockedActivity, scale: activityScale, facing: activityFacing,
     objectX, objectY, chaseSpark, swipeBall, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall } = useRoomActivity(activityOptions, stats.hunger,
     compact && usesNativeCat && graphicsMode !== "loading" && catPresent && !decorating && !roomActivityBlocked,
     lastInteractionAt, petSceneX, petSceneY, (instanceId, motion) => {
@@ -196,7 +196,7 @@ export function useStageCat(props: PetStageProps,
 
   return {
     activityOptions, entryPosition, bindBlockedActivity, roomActivity, clearBlockedActivity, blockedActivity,
-    mealProgress, activityScale, activityFacing, commandAttention, stopActivity, objectX, objectY,
+    mealProgress, activityScale, activityFacing, sparkCaught, commandAttention, stopActivity, objectX, objectY,
     completeNativeStep, releaseSofaBall, updateNativeHeight, startMenuActivity, returnFromMenuActivity, catDepthY,
     handleRoomTouch, handleFloorTap, handleCatTap, playingId, activeBall, handleNativeObjectPosition,
   };

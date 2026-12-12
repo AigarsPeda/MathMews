@@ -1,7 +1,7 @@
 import type { Vec3 } from '@/utils/native-room-world';
 
 /** A user tap is independent of the movement command, including queued taps. */
-export type CatCommandAttention = { id: number; target: Vec3; issuedAt: number };
+export type CatCommandAttention = { id: number; target: Vec3; issuedAt: number; queuedSparkFor?: string };
 
 function smooth(start: number, end: number, time: number) {
   'worklet';
@@ -41,7 +41,7 @@ export function catRestExpression(time: number, elapsed: number) {
   const phase=((time%7.3)+7.3)%7.3;
   const look=smooth(.7,1.5,phase)*(1-smooth(3.2,4.2,phase))*smooth(0,.6,elapsed);
   const flick=smooth(4.8,5.1,phase)*(1-smooth(5.9,6.3,phase));
-  return {look,tilt:.025*look,tailTip:.08*flick*Math.sin((phase-4.8)*Math.PI*2)};
+  return {look,tilt:.065*look,tailTip:.14*flick*Math.sin((phase-4.8)*Math.PI*2)};
 }
 
 /** Ears lead a look slightly; separate brief flicks avoid a metronomic wiggle. */
@@ -55,7 +55,7 @@ export function catEarReaction(time: number, yaw: number, turn: number, speed: n
   };
   const aim=Math.max(-.22,Math.min(.22,turn+(resting?yaw*listen:0)));
   const tuck=-.10*Math.max(0,Math.min(1,(speed-1.5)/2));
-  return {yaw:aim,left:tuck-(resting?.12*flick(5.0):0),right:tuck-(resting?.09*flick(5.17):0)};
+  return {yaw:aim,left:tuck-(resting?.18*flick(5.0):0),right:tuck-(resting?.125*flick(5.17):0)};
 }
 
 

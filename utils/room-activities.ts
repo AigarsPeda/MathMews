@@ -19,7 +19,7 @@ import mealTiming from "@/constants/cat-meal.json";
 import { CAT_ANIMATION_CLIPS } from "@/constants/cat-animation-clips";
 import { FEED_BITES_PER_MEAL, FEED_HUNGER_RESTORE } from "@/constants/game";
 import type { NativeRoomWorld, NativeTravel, Vec3 } from "@/utils/native-room-world";
-import { FLOOR_Y, catFloorPoint, catScreenPoint, findFoodBowlApproach, findSofaBallPlay, findFurnitureTransfer, findWindowWatchPerch, findCatBrushPass, findCatCrawlPass } from "@/utils/native-room-world";
+import { FLOOR_Y, hasPlaySpace, catFloorPoint, catScreenPoint, findFoodBowlApproach, findSofaBallPlay, findFurnitureTransfer, findWindowWatchPerch, findCatBrushPass, findCatCrawlPass } from "@/utils/native-room-world";
 import { isHomeRoomId, isRoomDoor, roomTravelDirection, type HomeRoomId, type RoomEntry, type RoomTravelDirection } from "@/constants/home-rooms";
 import { getPlacedDecorationDragSize, getPlacedDecorationSpriteId } from "@/constants/decoration-variants";
 import { getPlacedToyDisplaySize } from "@/constants/cat-toys";
@@ -88,6 +88,7 @@ export type RoomActivityStep = {
   mood: PetAnimationState;
   animation?: CatRoomAnimation;
   animationFps?: number;
+  spontaneous?: boolean;
   gait?: CatGait;
   brush?: { choice: number; instanceId: string };
   crawl?: { choice: number; instanceId: string };
@@ -139,6 +140,7 @@ export type RoomActivityPlan = {
 export type RoomActivityOptions = {
   /** Independent of other activities so ordinary play cannot repeat every nap. */
   napTurn?: number;
+  playTurn?: number;
   nativeWorld?: NativeRoomWorld;
   /** Filament advances steps from rendered arrivals and completed clips. */
   nativeStepCompletion?: boolean;
@@ -180,13 +182,31 @@ function walkTo(from: RoomPoint, position: RoomPoint, petSize: number): RoomActi
   return { position, mood: "idle", animation: "walk", durationMs, moveMs: durationMs };
 }
 
-function playGesture(position: RoomPoint, animation: 'playInvite' | 'playPounce'): RoomActivityStep {
+const DAY_PLAY = [
+  ['chaseTail'], ['chaseBug'], ['playInvite'], ['peekBox'], ['sideHop', 'playTumble', 'sideHop'], ['bellyPlay'],
+] as const;
+
+function daytimePlay(room: RoomActivityOptions, first: RoomPoint, turn: number) {
+  const world = room.nativeWorld;
+  if (!world || room.period === 'night' || room.nativeStepCompletion === false) return;
+  const index = room.playTurn ?? turn;
+  const sign = index % 2 ? -1 : 1;
+  const points: Vec3[] = [catFloorPoint(first, world), [0, FLOOR_Y, .5 * sign], world.home, [0, FLOOR_Y, 0]];
+  for (const x of [sign, 0, -sign]) for (const z of [-sign, 0, sign]) points.push([x, FLOOR_Y, z]);
+  const spot = points.find(point => hasPlaySpace(point, world));
+  if (!spot) return;
+  const position = catScreenPoint(spot, world);
+  const gestures = DAY_PLAY[index % DAY_PLAY.length].map(clip => ({ ...playGesture(position, clip), spontaneous: true }));
+  return { position, gestures };
+}
+
+function playGesture(position: RoomPoint, animation: CatRoomAnimation): RoomActivityStep {
   const [frames, fps] = CAT_ANIMATION_CLIPS[animation];
   return { position, mood: 'idle', animation, durationMs: frames * 1000 / fps };
 }
 
 /** A floor tap is a short, repeatable game. Never change the saved home. */
-export function buildSparkChase(room: RoomActivityOptions, spark: Vec3): RoomActivityPlan | null {
+export function buildSparkChase(room: RoomActivityOptions, spark: Vec3, repeat = false): RoomActivityPlan | null {
   const world = room.nativeWorld;
   if (!world || room.asleep || room.nativeStepCompletion === false) return null;
   const from = catScreenPoint(world.home, world);
@@ -194,7 +214,7 @@ export function buildSparkChase(room: RoomActivityOptions, spark: Vec3): RoomAct
   const home = roomOffsetToPoint(room.homeOffset, room.width, room.height, room.petSize);
   return { kind: 'wander', spark, steps: [
     { ...walkTo(from, position, room.petSize), gait: 'run' },
-    playGesture(position, 'playPounce'), playGesture(position, 'playInvite'),
+    playGesture(position, 'playPounce'), playGesture(position, repeat ? 'playReady' : 'playInvite'),
     { ...walkTo(position, home, room.petSize), returnHome: true },
   ] };
 }
@@ -649,7 +669,11 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
         const approach = clampCatPoint({ x: center.x, y: center.y + room.petSize * .3 }, room);
         candidates.push({ kind: 'plantPlay', targetInstanceId: decoration.instanceId, objectKind: 'decoration', steps: [
           walkTo(home, approach, room.petSize),
-          ...Array.from({ length: 3 }, () => ({ position: approach, mood: 'playBall' as const, animation: 'batToy' as const, durationMs: 2000 })),
+          ...[24, 28, 22].flatMap((animationFps, i): RoomActivityStep[] => [
+            ...(i ? [{ position: approach, mood: 'idle' as const, animation: 'idle' as const, durationMs: i === 1 ? 360 : 670 }] : []),
+            { position: approach, mood: 'playBall', animation: 'batToy', animationFps,
+              durationMs: CAT_ANIMATION_CLIPS.batToy[0] * 1000 / animationFps },
+          ]),
           { ...walkTo(approach, home, room.petSize), returnHome: true },
         ] });
         continue;
@@ -690,11 +714,15 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
   if (!command && room.period !== undefined) {
     if (!room.asleep) {
       const direction = turn % 2 ? -1 : 1;
-      const first = clampCatPoint({ x: direction * room.width * .2, y: room.height * .12 }, room);
+      const destination = clampCatPoint({ x: direction * room.width * .2, y: room.height * .12 }, room);
+      const play = daytimePlay(room, destination, turn);
+      const first = play?.position ?? destination;
+      const gestures: RoomActivityStep[] = play?.gestures ?? [room.period === 'night'
+        ? { position: first, mood: 'idle', animation: 'idle', durationMs: 2000 }
+        : playGesture(first, 'playInvite')];
       const second = clampCatPoint({ x: -direction * room.width * .16, y: room.height * .22 }, room);
       candidates.push({ kind: 'wander', steps: [{ ...walkTo(home, first, room.petSize), gait: room.period === 'night' ? 'walk' : undefined },
-        room.period === 'night' ? { position: first, mood: 'idle', animation: 'idle', durationMs: 2000 }
-          : playGesture(first, 'playInvite'),
+        ...gestures,
         { ...walkTo(first, second, room.petSize), gait: room.period === 'night' ? 'walk' : turn % 3 === 0 ? 'trot' : 'run' }, { ...walkTo(second, home, room.petSize), returnHome: true }] });
     }
     if (!room.asleep && room.period !== 'night' && room.nativeWorld && room.nativeStepCompletion !== false) {

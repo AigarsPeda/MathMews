@@ -56,7 +56,7 @@ import { isSameRoomLayerItem, roomLayerItemKey, ROOM_MENU_OPEN_Z_INDEX, ROOM_PET
 import { moderateScale } from "@/utils/scale";
 import { getRoomObjectDepthAnchor, isRoomBackgroundDecoration } from "@/utils/room-depth";
 import { cloneElement, useCallback, useEffect, useMemo, useRef } from "react";
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Animated, { type SharedValue, cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { roomItemId, useStageRoom, type PetStageProps } from '@/hooks/use-stage-room';
 import { useStagePlacement, useStageEditing, canTurnItem, defaultRoomItemScale } from '@/hooks/use-stage-editor';
@@ -64,14 +64,15 @@ import { useStageCat, useStageCommands } from '@/hooks/use-stage-cat';
 
 export type { RoomActivityFailureNotice } from '@/hooks/use-stage-room';
 
-function RoomSpark({ x, y }: { x: number; y: number }) {
+function RoomSpark({ x, y, caught }: { x: number; y: number; caught?: SharedValue<number> }) {
   const pulse = useSharedValue(0);
   useEffect(() => {
     pulse.set(withRepeat(withTiming(1, { duration: 450 }), -1, true));
     return () => cancelAnimation(pulse);
   }, [pulse]);
   const style = useAnimatedStyle(() => ({
-    transform: [{ scale: .80 + pulse.get() * .28 }, { rotate: `${pulse.get() * 18 - 9}deg` }],
+    opacity: 1 - (caught?.get() ?? 0),
+    transform: [{ scale: (.80 + pulse.get() * .28) * (1 - (caught?.get() ?? 0)) }, { rotate: `${pulse.get() * 18 - 9}deg` }],
   }));
   return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x - 11, top: y - 11 }, style]}>
     <AppIcon name="sparkle" size={22}/>
@@ -136,7 +137,7 @@ export function PetStage(props: PetStageProps) {
   } = layout;
   const {
     mealProgress, roomActivity, activityScale, activityFacing, playingId, handleCatTap, handleRoomTouch, catDepthY,
-    objectX, objectY, handleFloorTap, entryPosition, activityOptions, commandAttention, completeNativeStep,
+    objectX, objectY, handleFloorTap, entryPosition, activityOptions, sparkCaught, commandAttention, completeNativeStep,
     releaseSofaBall, handleNativeObjectPosition, updateNativeHeight, activeBall, stopActivity, blockedActivity,
     clearBlockedActivity,
   } = cat;
@@ -387,8 +388,10 @@ export function PetStage(props: PetStageProps) {
   }, [simpleGraphics, nativeWorld, viewport.width]);
   const currentBeat = roomActivity?.plan.steps[roomActivity.stepIndex];
   const spark = roomActivity?.plan.spark && currentBeat && !currentBeat.native?.blocked && !reduceMotion
-    && !currentBeat.returnHome && currentBeat.animation !== 'playInvite'
+    && !currentBeat.returnHome && (roomActivity.stepIndex === 0 || currentBeat.animation === 'playPounce')
     ? projectWorld(roomActivity.plan.spark, viewport.width) : undefined;
+  const queuedSpark = !reduceMotion && roomActivity && commandAttention?.queuedSparkFor === roomActivityStepKey(roomActivity)
+    ? projectWorld(commandAttention.target, viewport.width) : undefined;
   const followsSwat = currentBeat?.chaseReleasedBall || (roomActivity && roomActivity.plan.steps[roomActivity.stepIndex - 1]?.sofaBallRoll);
   const spriteRollId = simpleGraphics && (currentBeat?.sofaBallRoll?.ballId || (followsSwat && roomActivity?.plan.targetInstanceId));
   const rollingSprite = useMemo(() => ({ x: objectX, y: objectY }), [objectX,objectY]);
@@ -554,7 +557,8 @@ export function PetStage(props: PetStageProps) {
               onContactPosition={updateNativeHeight}
               onAnimationComplete={roomActivity ? undefined : onAnimationComplete} onStepComplete={roomActivity ? undefined : onStepComplete} /></Pressable> : null}
             <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, careOverlayStyle]}>
-            {spark && <RoomSpark x={viewport.width / 2 + spark.x} y={viewport.height / 2 + spark.y}/>}
+            {queuedSpark && <RoomSpark x={viewport.width / 2 + queuedSpark.x} y={viewport.height / 2 + queuedSpark.y}/>}
+            {spark && <RoomSpark caught={sparkCaught} x={viewport.width / 2 + spark.x} y={viewport.height / 2 + spark.y}/>}
             {visibleRoomItemLayers}
             {compact ? roomPetLayer : petCluster}
             {guidingFeather && <FeatherDragSurface touch={featherTouch} width={viewport.width} height={viewport.height}/>}

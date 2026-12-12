@@ -16,7 +16,9 @@ JUMP = __import__('json').loads((ROOT/'constants/cat-jump.json').read_text())
 from original_cat import create_cat as create_original_cat, EAR, join
 from cat_gaits import GAITS, pose_gait
 from box_play import arrival as box_arrival, build_box, pose_box, pose_box_cat
-from cat_acting import performance, meal_motion
+from cat_acting import performance, meal_motion, hold, accent
+from cat_playful import (build_butterfly, pose_butterfly, chase_insect, chase_tail,
+                         spin_phase, spin_paw, sideways, roll_pose)
 from cat_collar import add_collar, SkinSurface
 from cat_fur import groom_fur
 
@@ -437,6 +439,12 @@ def tail_wave(state, t):
 
 
 def pose(arm, driver, state, t, idle_controls):
+    if state in ('bellyPlay', 'playTumble'):
+        return roll_pose(arm, t, pose(arm, driver, 'idle', 0, idle_controls),
+                         joint_matrix, limb_pose, state == 'playTumble')
+    if state == 'peekBox':
+        stance = pose(arm, driver, 'idle', 0, idle_controls)
+        return pose_box_cat(arm, state, t, stance, joint_matrix, limb_pose)
     if state in ('box1', 'box2', 'box3'):
         a = box_arrival(state, t)
         if .03 < a < .35:
@@ -452,13 +460,14 @@ def pose(arm, driver, state, t, idle_controls):
     effort = .58 if state.endswith('Light') else 1
     state = state.removesuffix('Light')
     jumping = state in ('jumpOn', 'jumpOff', 'hop')
-    still = jumping or state in ('playPounce', 'playInvite', 'wakeStretch', 'petLean', 'petHead', 'petBack', 'petBelly', 'sniff', 'lookUp')
+    playful = {'chaseTail': chase_tail, 'chaseBug': chase_insect, 'sideHop': sideways}
+    still = jumping or state in playful or state in ('playReady', 'playPounce', 'playInvite', 'wakeStretch', 'petLean', 'petHead', 'petBack', 'petBelly', 'sniff', 'lookUp')
     driver_state = ('idle' if still or state in PUZZLE_REACTIONS or state == 'sit' else
                     'walk' if state in ('crawl', 'trot', 'run', 'rubLeft', 'rubRight') else state)
     pose_controls(driver, driver_state, 0 if still else t)
     reaction = pose_reaction(driver, state, t, idle_controls) if state in PUZZLE_REACTIONS else None
     # Whole-body acting for the emotional clips; see cat_acting.performance.
-    acting = None if reaction else performance(state, t)
+    acting = playful[state](t) if state in playful else None if reaction else performance(state, t)
     if state in ('trot', 'run'):
         pose_gait(driver, state, t)
     driver['root'].rotation_euler = (0, 0, 0)
@@ -510,6 +519,12 @@ def pose(arm, driver, state, t, idle_controls):
     # stride. This owns the running silhouette; runtime spine offsets add
     # landing loads, without applying a second running pitch cycle.
     fore_body, hind_body = body, body
+    if state == 'walk':
+        # The shoulder girdle yields over each loaded forepaw. Keep the
+        # counter-motion above the planted feet so stride length is unchanged.
+        weight = math.sin((t-.18)*math.tau)
+        fore_body = Matrix.Translation((.014*weight, 0, -.014*weight**2)) @ body
+        hind_body = Matrix.Translation((-.009*weight, 0, 0)) @ body
     if state == 'scratchPost':
         rise = smooth_window(t, .03, .97, .19)
         hip = bones['pelvis'].head_local
@@ -522,10 +537,10 @@ def pose(arm, driver, state, t, idle_controls):
             return body @ Matrix.Translation(pivot) @ Matrix.Rotation(angle, 4, 'X') @ Matrix.Translation(-pivot)
         # Gather during the suspended recovery; lengthen into the fore landing.
         # Translation brings the haunch under the back without moving the paws.
-        fore_body = Matrix.Translation((0, .072*flex, -.015*flex)) @ bend_at('chest', .25*flex)
-        hind_body = Matrix.Translation((0, -.090*flex, .015*flex)) @ bend_at('pelvis', -.30*flex)
+        fore_body = Matrix.Translation((0, .087*flex, -.020*flex)) @ bend_at('chest', .25*flex)
+        hind_body = Matrix.Translation((0, -.105*flex, .020*flex)) @ bend_at('pelvis', -.30*flex)
         # Lift the middle of the back most when the hind legs tuck under it.
-        body = Matrix.Translation((0, 0, .065*flex+.035*flex*flex)) @ body
+        body = Matrix.Translation((0, 0, .082*flex+.039*flex*flex)) @ body
     if jumping:
         # The short torso bends through the gathering/impact, rather than
         # travelling as one rigid block. No axial twist or airborne yaw.
@@ -541,16 +556,17 @@ def pose(arm, driver, state, t, idle_controls):
         hip_push = (0 if state == 'jumpOff' else .155)*extension*effort
         # The back rounds into a ball at the top of the flight, then the
         # forequarters take the landing well before the hips settle.
-        fore_body = Matrix.Translation((0, -.045*landing, -.21*landing)) @ bend_jump('chest', .14*gather+.045*landing)
-        hind_body = Matrix.Translation((0, 0, hip_push-.12*crouch-.02*landing-.11*hind_impact*effort)) @ bend_jump('pelvis', -.17*gather-.04*crouch)
+        fore_body = Matrix.Translation((0, -.045*landing, -.225*landing)) @ bend_jump('chest', .14*gather+.045*landing)
+        hind_body = Matrix.Translation((0, 0, hip_push-.12*crouch-.02*landing-.12*hind_impact*effort)) @ bend_jump('pelvis', -.17*gather-.04*crouch)
         # Blend the spine through the shoulder/hip absorption, keeping the
         # contact legs independent and the head quieter than the torso.
         body = Matrix.Translation((0, 0, hip_push*.4-.075*landing-.045*hind_impact*effort)) @ body
     stretch = keyed(t, [(0, 0), (.16, .12), (.40, 1), (.61, 1), (.84, .18), (1, 0)]) if state == 'wakeStretch' else 0
+    yawn = hold(t, .01, .13, .20, .34) if state == 'wakeStretch' else 0
     if state == 'wakeStretch':
         # A compact waking bow: chest lowers below the hips, pads stay planted.
         # Absolute bone targets preserve the footprint on narrow seats.
-        fore_body = Matrix.Translation((0, -.035*stretch, -.20*stretch)) @ body
+        fore_body = Matrix.Translation((0, -.065*stretch, -.225*stretch)) @ body
         hind_body = Matrix.Translation((0, 0, -.015*stretch)) @ body
         body = Matrix.Translation((0, 0, -.045*stretch)) @ body
     if state in ('rubLeft', 'rubRight'):
@@ -617,8 +633,8 @@ def pose(arm, driver, state, t, idle_controls):
     if state == 'wakeStretch':
         # Let the chin follow the shoulder bow and recover slightly later.
         head_stretch = keyed(t, [(0, 0), (.22, .06), (.46, 1), (.64, 1), (.90, .12), (1, 0)])
-        head_shift = Vector((0, -.035*head_stretch, -.10*head_stretch))
-        head_rotation = Matrix.Rotation(.20*head_stretch, 3, 'X')
+        head_shift = Vector((0, -.055*head_stretch, -.10*head_stretch+.065*yawn))
+        head_rotation = Matrix.Rotation(.20*head_stretch-.32*yawn, 3, 'X')
     drowsy = settle if state == 'sleepy' else t*t*(3-2*t) if state == 'restSleep' else float(state == 'sleep')
     if sleeping:
         # Rest the chin ahead of the chest instead of sinking the skull into it.
@@ -677,6 +693,8 @@ def pose(arm, driver, state, t, idle_controls):
                 toe.z += acting.get('hop', 0)
                 if acting.get('paws'):
                     toe += Vector(acting['paws'][(2 if rear else 0)+i])
+            if state == 'chaseTail':
+                toe = spin_paw(toe, t, rear != (side == 'L'))
             if jumping:
                 toe += Vector((0,rear_reach if rear else fore_reach,rear_lift if rear else fore_lift))
                 toe.x *= 1-(.36 if rear else .28)*gather
@@ -727,6 +745,9 @@ def pose(arm, driver, state, t, idle_controls):
     wave, chain, chains = tail_wave(state, t), Matrix.Identity(4), {}
     if acting and acting.get('tail'):
         wave = acting['tail']
+        if state in ('playInvite','playPounce','playReady','chaseBug','sideHop','batToy','petHead','petBack','petBelly','petLean','excited'):
+            # Offset the silhouette away from the crown even at peak attention.
+            wave = [(pitch, sway+aside) for (pitch, sway), aside in zip(wave,TAIL_SIDE)]
     if wave and abs(wave[0][0]) > TAIL_ROOT_LIMIT:
         # The root can only turn so far before the rump creases above it.
         # Whatever a pose asks beyond that is passed up the tail instead.
@@ -775,6 +796,7 @@ def pose(arm, driver, state, t, idle_controls):
         opening = 1 if travelling else driver['eyes'][i].scale.z/.105
         if acting:
             opening *= acting.get('squint', 1)
+        opening *= 1-.97*yawn
         blink = max(0 if reaction else .045, min(1.25 if reaction or acting else 1, opening))
         # One clean curve stands in for a closed eye: the smiling crescent,
         # or the same crescent turned over for a blink. The eye itself is
@@ -795,6 +817,9 @@ def pose(arm, driver, state, t, idle_controls):
     visibility = {'mouth.open': driver['mouth'].scale.x, 'mouth.smile': driver['smile'].scale.x,
                   'mouth.frown': driver['frown'].scale.x,
                   **{'lid.'+side: driver['happy_lids'][i].scale.x for side, i in (('L', 0), ('R', 1))}}
+    if yawn:
+        visibility['mouth.open'] = 1.24*yawn
+        visibility['mouth.smile'] *= 1-yawn
     if state == 'wash':
         lick = pulse(t, .26, .085)
         visibility['mouth.open'] = lick
@@ -821,6 +846,9 @@ def pose(arm, driver, state, t, idle_controls):
                 spread = fan * (-1 if '.L.' in name else 1)
                 local = Matrix.Translation(center) @ Matrix.Rotation(spread,4,'Y') @ Matrix.Translation(-center)
             desired[name] = head_motion @ local @ bones[name].matrix_local
+    if state == 'chaseTail':
+        spin = Matrix.Rotation(math.tau*spin_phase(t), 4, 'Z')
+        return {name: spin @ matrix for name, matrix in desired.items()}
     return desired
 
 
@@ -840,10 +868,12 @@ def export_cats(scope, args, export):
         idle_controls['standing_height'] = driver['body'].location.z
         driver_objects = set(scene.objects)
         groups, categories = {}, {}
-        for state in ('eating', 'box1', 'ballToss', 'yarnRoll', 'featherChase'):
+        for state in ('eating', 'box1', 'ballToss', 'yarnRoll', 'featherChase', 'chaseBug'):
             before = set(scene.objects)
             if state == 'box1':
                 groups[state] = build_box(scope)
+            elif state == 'chaseBug':
+                groups[state] = build_butterfly(scope)
             elif state == 'eating':
                 groups[state] = scope['care_props'](state)
             else:
@@ -886,7 +916,9 @@ def export_cats(scope, args, export):
                 t = frame/frames
                 driver['boxed'] = clip.startswith('box')
                 desired = pose(arm, driver, 'walk' if clip.startswith('walk') else clip, t, idle_controls)
-                if clip.startswith('box'):
+                if clip == 'chaseBug':
+                    pose_butterfly(groups[clip], t)
+                elif clip.startswith('box') or clip == 'peekBox':
                     pose_box(groups['box1'], clip, t)
                 elif clip == 'eating':
                     scope['pose_care_props'](*groups['eating'], clip, t)
@@ -894,7 +926,7 @@ def export_cats(scope, args, export):
                     scope['pose_play_props'](groups[clip], clip, t)
                 bpy.context.view_layer.update()
                 for name, (obj, bind, category) in bindings.items():
-                    visible = category == clip or category == 'box1' and clip.startswith('box')
+                    visible = category == clip or category == 'box1' and (clip.startswith('box') or clip == 'peekBox')
                     motion = obj.matrix_world @ bind.inverted_safe() if visible else Matrix.Diagonal((0, 0, 0, 1))
                     desired[name] = motion @ arm.data.bones[name].matrix_local
                 for bone in arm.pose.bones:

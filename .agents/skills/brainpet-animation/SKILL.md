@@ -7,6 +7,15 @@ description: Create, refine, or diagnose BrainPet’s 3D cat animations in Blend
 
 Work from the repository root. Read the relevant section of `docs/cat-animations.md` and use `docs/art/cat-motion-study.md` for movement references. Check the current source and working tree before changing generated assets.
 
+## Animation direction
+
+Use Animal Jam 3D as a reference for the rhythm and readability of playful animal gestures. Keep the BrainPet silhouette, original rig, props, poses and timing. Aim for roughly 70% feline mechanics and 30% cartoon emphasis. Treat that ratio as artistic guidance.
+
+- Show intent before action. Point one ear or the eyes first, shift the weight, give the main pose a brief readable hold, then let the tail finish the movement. Leave quiet intervals between accents. Check the head, ears, paws and tail against one another at phone size from the room camera.
+- Use soft shoulder travel at a walk and a longer spine arc with a trailing tail at speed. Compress into a jump, open into flight, then absorb weight on the forelegs and hind legs in sequence. Keep the paws supported during exaggeration.
+- For autonomous play, use `scripts/3d/cat_playful.py` and the daytime planner. Leave clearance for the full sweep of each prop and limb. Keep gestures interruptible at safe poses, let the last tap win, and preserve sleep, hunger, pause and Reduce Motion rules. Review both spontaneous and player-triggered playback.
+- Drive soft surfaces, leaves and hanging parts from contact in the rendered scene. Keep the support and cat synchronized through settling and release. Verify that a near miss leaves the object still.
+
 ## Locate the cause
 
 Identify the clip, pose or transition, the supporting surface, and when the problem appears. For a visible defect, capture a baseline at the affected angle and speed before editing when possible.
@@ -33,6 +42,7 @@ Choose checks for the changed behavior. Run commands from the repository root.
 | Acting or follow-through | `node scripts/check-cat-expression.mjs` or `node scripts/check-cat-spine.mjs` |
 | Transitions or meals | `node scripts/check-cat-clip-handoffs.mjs` or `node scripts/check-cat-meals.mjs` |
 | Rig or exported skin | `node scripts/check-native-cat-skin.mjs` |
+| Autonomous play or contact reactions | `node scripts/check-cat-playful.mjs` |
 | Room activity integration | `npm run animations:check` |
 
 For authored changes, follow the cat rebuild in `docs/cat-animations.md` and `assets/3d/README.md`. The generator rewrites `prototypes/cat-model/cat-orange.blend`, cat GLBs and related stills. Preserve manual work before regenerating. Keep the same clip IDs and timings across orange, grey and white. Runtime-only fixes can use the existing GLBs.

@@ -8,7 +8,7 @@ export type RockingChair = {
   scale: number;
   leaving?: boolean;
 };
-export type RockingMotion = { chair?: RockingChair; time: number; weight: number; angle: number; lift: number };
+export type RockingMotion = { chair?: RockingChair; time: number; weight: number; angle: number; lift: number; occupied?: boolean; releaseAngle?: number };
 export const STILL_ROCKING_MOTION: RockingMotion = { time: 0, weight: 0, angle: 0, lift: 0 };
 // Lower edge of the shipped GLB runners, in local [Z, Y]. Keeping the lowest
 // rotated point at its original height lets the curved runners roll on the floor.
@@ -32,10 +32,16 @@ export function advanceRockingChair(previous: RockingMotion, chair: RockingChair
   const delta = Math.max(0, Math.min(1 / 15, dt));
   const weight = current.weight + ((occupied ? 1 : 0) - current.weight) * (1 - Math.exp(-delta * 3));
   if (!occupied && weight < .0001) return STILL_ROCKING_MOTION;
-  const time = current.time + delta;
-  const angle = .08 * weight * Math.sin(time * 1.6);
+  const changed = !!current.occupied !== occupied;
+  const time = (changed ? 0 : current.time) + delta;
+  const releaseAngle = changed ? current.angle : current.releaseAngle ?? 0;
+  // A push at landing fades to quiet breathing. Preserve the current angle
+  // on takeoff and let the unloaded runners swing back once.
+  const angle = occupied
+    ? releaseAngle * Math.exp(-5 * time) + (.006 + .113 * Math.exp(-.22 * time)) * weight * Math.sin(2.4 * time)
+    : (releaseAngle * Math.cos(3 * time) - .035 * Math.sin(3 * time)) * Math.exp(-1.9 * time);
   const bottom = Math.min(...RUNNER_PROFILE.map(([z, y]) => y * Math.cos(angle) - z * Math.sin(angle)));
-  return { chair: support, time, weight, angle, lift: (-.003382 - bottom) * support.scale };
+  return { chair: support, occupied, releaseAngle, time, weight, angle, lift: (-.003382 - bottom) * support.scale };
 }
 
 /** Ease the cat into contact at landing and out of contact at takeoff. */

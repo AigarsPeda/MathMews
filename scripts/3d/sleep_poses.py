@@ -18,7 +18,7 @@ def ease(t, start=0, end=1):
     return u*u*(3-2*u)
 
 
-def sleep_pose(arm, state, t, standing, joint_matrix, limb_pose, *, tail_tuck=0):
+def sleep_pose(arm, state, t, standing, joint_matrix, limb_pose, *, tail_tuck=0, blink=None):
     bones = arm.data.bones
     variant = next(name for name in SLEEP_POSES if name in state)
     loop = state.endswith('Sleep')
@@ -146,12 +146,14 @@ def sleep_pose(arm, state, t, standing, joint_matrix, limb_pose, *, tail_tuck=0)
 
     # Facial meshes use absolute bones too; move them with the skull and close
     # both eyes gradually as the chin/cheek approaches its support.
+    closed = 1-ease(t, .06, .42) if waking else ease(p, .40, .95)
+    if blink is not None:
+        closed = blink
     old_head = standing['head'] @ bones['head'].matrix_local.inverted()
     face_delta = head_motion @ old_head.inverted()
     for name in bones.keys():
         if name.startswith(('ear.', 'eye.', 'whisker.', 'brow.', 'lid.', 'mouth.')) or name == 'nose':
             target[name] = face_delta @ standing[name]
-        closed = 1-ease(t, .06, .42) if waking else ease(p, .40, .95)
         if name.startswith('eye.'):
             center = bones[name].head_local
             # Flatten into the lid line, then vanish: a flat disc would still
