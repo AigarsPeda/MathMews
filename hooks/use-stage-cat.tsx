@@ -1,0 +1,445 @@
+import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
+import { isOpenableDecorationId, isDecorationOpen, itemInteraction } from '@/constants/item-interactions';
+import { setSpotlightAim } from '@/utils/native-spotlight-aim';
+import { ROOM_COMMANDS, getRoomCommands, roomCommandLabel } from "@/constants/room-commands";
+import { FLOOR_Y, ballSwipeImpulse, isFree, unprojectFloor, nativeObjectPlacementOffset, nativeRoomEdge, type Vec3 } from "@/utils/native-room-world";
+import { roomItemAnchor } from '@/utils/room-item-placement';
+import { DEFAULT_HOME_ROOM_ID, HOME_ROOM_ICONS, isRoomDoor } from "@/constants/home-rooms";
+import { roomOffsetToPoint, type RoomActivityKind } from "@/utils/room-activities";
+import { useRoomActivity, type BlockedRoomActivity } from "@/hooks/use-room-activity";
+import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
+import { DecorationSpriteImage } from "@/components/pet/DecorationSpriteImage";
+import type { RoomItemMenuAction } from "@/components/pet/RoomActionMenu";
+import { ToySpriteImage } from "@/components/pet/ToySpriteImage";
+import { getCatBedSource } from "@/constants/cat-beds";
+import type { CatToyId } from "@/constants/cat-toys";
+import { getPlacedDecorationDragSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped } from "@/constants/decoration-variants";
+import { ROOM_OBJECT_SCALE } from "@/constants/room-scale";
+import type { RoomLayerItem } from "@/types/game";
+import { moderateScale } from "@/utils/scale";
+import { getRoomObjectDepthAnchor } from "@/utils/room-depth";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDerivedValue } from "react-native-reanimated";
+import { Image, type GestureResponderEvent } from "react-native";
+import { roomItemId, type PetStageProps, type useStageRoom } from '@/hooks/use-stage-room';
+import type { useStagePlacement } from '@/hooks/use-stage-editor';
+
+export function useStageCat(props: PetStageProps,
+  stage: ReturnType<typeof useStageRoom>,
+  layout: ReturnType<typeof useStagePlacement>) {
+  const {
+    onCommitRoomEdit, decorationEntry, onDecorationEntryConsumed, homeRoomId = DEFAULT_HOME_ROOM_ID,
+    onVisitHomeRoom, roomVisible = true, roomEntry, sceneSlide, onSendCatToRoom, roomCommand, onRoomCommandAccepted,
+    stats, roomPetOffset, bedId, roomBedOffset, placedToys, ownedToyIds, lastInteractionAt,
+    roomActivityBlocked = false, onRoomInteraction, onRoomActivityChange, onFeed, onRoomActivityCompleted,
+    compact = false, onPetPress, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange,
+  } = props;
+  const {
+    usesNativeCat, graphicsMode, nativeRendering, nativeHitPositions, setNativeHitPositions, catPresent,
+    reduceMotion, viewport, roomPlacedDecorations, decorationsById, toysById, decorating, sceneStatus,
+    setDecorating, setWaitingToDecorate, setShowEditor, setSelectedMoveItem, setPlacementFeedback,
+    setSpotlightPreview, setRotationPreview, displayWidth, ballHit, bindBallSwipe, careView, petSceneX, petSceneY,
+    hungry, asleep, period,
+  } = stage;
+  const { nativeWorld } = layout;
+
+  const activityOptions = useMemo(() => ({
+    nativeWorld, nativeStepCompletion: nativeRendering,
+    homeRoomId, entry: roomEntry,
+    width: viewport.width, height: viewport.height, petSize: displayWidth,
+    sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
+    homeOffset: roomPetOffset ?? { x: 0, y: 0.12 },
+    decorations: roomPlacedDecorations,
+    toys: placedToys ?? [], ownedToyIds: ownedToyIds ?? [],
+    bedId, bedOffset: roomBedOffset, hungry, asleep, period,
+  }), [bedId, roomBedOffset, nativeRendering, homeRoomId, roomEntry, nativeWorld, displayWidth, ownedToyIds, placedToys, asleep, hungry, period, roomPetOffset, roomPlacedDecorations, viewport.height, viewport.width]);
+  const entryPosition = useMemo(() => roomEntry ? nativeRoomEdge(nativeWorld, roomEntry.direction === 1 ? -1 : 1) : undefined, [nativeWorld, roomEntry]);
+  const handleReadyToDecorate = useCallback(() => {
+    setWaitingToDecorate(false);
+    setDecorating(true);
+  }, [setWaitingToDecorate, setDecorating]);
+  const blockedActivityHandler = useRef<((failure: BlockedRoomActivity) => void) | null>(null);
+  const bindBlockedActivity = useCallback((handler: (failure: BlockedRoomActivity) => void) => {
+    blockedActivityHandler.current = handler;
+  }, []);
+  const saveReleasedBall = useCallback((roll: SofaBallRoll) => {
+    const ball = nativeWorld.objects.find(item => item.instanceId === roll.ballId);
+    if (!roomVisible || decorating || !catPresent || !ball || ball.supportId !== roll.sofaId
+      || ball.min.some((v,i) => Math.abs((v+ball.max[i])/2-roll.start[i]) > .001)) return false;
+    const offset = nativeObjectPlacementOffset(nativeWorld,ball,roll.end);
+    return onCommitRoomEdit?.([{ instanceId: ball.instanceId, offset, support: undefined }]) ?? false;
+  }, [nativeWorld,roomVisible,decorating,catPresent,onCommitRoomEdit]);
+  const { activity: roomActivity, mealProgress, commandAttention, blockedActivity, clearBlockedActivity, scale: activityScale, facing: activityFacing,
+    objectX, objectY, chaseSpark, swipeBall, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall } = useRoomActivity(activityOptions, stats.hunger,
+    compact && usesNativeCat && graphicsMode !== "loading" && catPresent && !decorating && !roomActivityBlocked,
+    lastInteractionAt, petSceneX, petSceneY, (instanceId, motion) => {
+      const door = roomPlacedDecorations.find(item => item.instanceId === instanceId);
+      if (door?.doorDestination) {
+        if(onSendCatToRoom)onSendCatToRoom(door.doorDestination,undefined,motion);
+        else onVisitHomeRoom?.(door.doorDestination);
+      }
+    }, onFeed, onSendCatToRoom, roomVisible, decorating, handleReadyToDecorate, onRoomActivityCompleted,
+    failure => blockedActivityHandler.current?.(failure), saveReleasedBall);
+  // Activity actions capture the current visibility/travel guards. Menus only
+  // need their latest implementation when pressed, not a rebuild on navigation.
+  const menuActivity = useRef({ startActivity, returnHome });
+  useLayoutEffect(() => { menuActivity.current = { startActivity, returnHome }; }, [startActivity, returnHome]);
+  const startMenuActivity = useCallback<typeof startActivity>((...args) => menuActivity.current.startActivity(...args), []);
+  const returnFromMenuActivity = useCallback(() => menuActivity.current.returnHome(), []);
+  const sofaApproach = roomActivity?.plan.steps[roomActivity.stepIndex]?.sofaApproach;
+  const handledRoomCommand = useRef(0);
+  useEffect(() => {
+    if (!roomCommand || handledRoomCommand.current === roomCommand.id || !compact || !usesNativeCat || !catPresent
+      || decorating || roomActivityBlocked || graphicsMode === 'loading'
+      || viewport.width <= displayWidth || viewport.height <= displayWidth) return;
+    handledRoomCommand.current = roomCommand.id;
+    startActivity(roomCommand.kind, roomCommand.instanceId, roomCommand.interactionAt, roomCommand.ambientPeriod);
+    onRoomCommandAccepted?.(roomCommand.id);
+  }, [catPresent, compact, decorating, displayWidth, graphicsMode, onRoomCommandAccepted,
+    roomActivityBlocked, roomCommand, startActivity, usesNativeCat, viewport.height, viewport.width]);
+  useEffect(() => {
+    if (!decorationEntry || decorationEntry.roomId !== homeRoomId || !roomVisible) return;
+    // Consume a one-shot navigation command and synchronize the native activity exit.
+    setSelectedMoveItem(decorationEntry.item ?? null);
+    setShowEditor(false);
+    setPlacementFeedback(undefined);
+    setRotationPreview(null);
+    setSpotlightPreview(null);
+    if (roomActivity) {
+      setWaitingToDecorate(true);
+      stopActivity();
+    } else {
+      setDecorating(true);
+    }
+    onDecorationEntryConsumed?.();
+  }, [decorationEntry, homeRoomId, roomVisible, roomActivity, stopActivity, onDecorationEntryConsumed, setDecorating, setSelectedMoveItem, setShowEditor, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate]);
+  const sofaGroundY = sofaApproach ? roomPlacedDecorations
+    .filter(item => /^sofa[AB]$/.test(getPlacedDecorationSpriteId(item)))
+    .map(item => {
+      const size = moderateScale(getPlacedDecorationDragSize(item) * ROOM_OBJECT_SCALE);
+      const center = roomOffsetToPoint(item.offset, viewport.width, viewport.height, size);
+      return { ground: center.y + size * getRoomObjectDepthAnchor(getPlacedDecorationSpriteId(item)),
+        distance: Math.hypot(center.x - sofaApproach.x, center.y + size * .4 - displayWidth * .31 - sofaApproach.y) };
+    }).sort((a,b) => a.distance-b.distance)[0]?.ground : undefined;
+  const catDepthY = useDerivedValue(() => Math.max(petSceneY.get() + displayWidth * .30 * activityScale.get(),
+    sofaGroundY === undefined ? -Infinity : sofaGroundY + .5));
+  useEffect(() => {
+    onRoomActivityChange?.(Boolean(roomActivity), returnHome);
+  }, [onRoomActivityChange, roomActivity, returnHome]);
+  const handleRoomTouch = useCallback(() => {
+    if (!catPresent || roomActivity?.plan.kind === "roomTravel") return;
+    returnHome();
+    if (roomActivity?.plan.kind === "returnHome") return;
+    onRoomInteraction?.();
+  }, [catPresent, onRoomInteraction, returnHome, roomActivity]);
+  const handleFloorTap = useCallback(({ nativeEvent }: GestureResponderEvent) => {
+    // The pressable is inside the pan/pinch transform. Location is already
+    // in the unscaled room, with the origin at its top left.
+    if (!roomActivityBlocked && !decorating && !sceneSlide && !reduceMotion && roomVisible && catPresent
+      && !asleep && (!roomActivity || roomActivity.plan.kind === 'wander')) {
+      const focus = careView.get();
+      const spark = unprojectFloor({
+        x: (nativeEvent.locationX - viewport.width / 2 - focus.x) / focus.scale,
+        y: (nativeEvent.locationY - viewport.height / 2 - focus.y) / focus.scale,
+      }, FLOOR_Y, viewport.width);
+      if (isFree(spark, { ...nativeWorld, radius: .15 * nativeWorld.catScale })) {
+        const at = onRoomInteraction?.();
+        chaseSpark(spark, typeof at === 'number' ? at : undefined);
+        return;
+      }
+    }
+    handleRoomTouch();
+  }, [asleep, careView, catPresent, chaseSpark, decorating, handleRoomTouch, nativeWorld, onRoomInteraction,
+    reduceMotion, roomActivity, roomActivityBlocked, roomVisible, sceneSlide, viewport]);
+  const handleCatTap = useCallback(() => {
+    if (roomActivity) returnHome();
+    else onPetPress?.();
+  }, [onPetPress, returnHome, roomActivity]);
+  const playingId = roomActivity?.plan.targetInstanceId;
+  const activeBall = roomActivity?.plan.kind === 'toyPlay' && !decorating && !sceneSlide && roomVisible && catPresent
+    && nativeRendering && !reduceMotion && !roomActivityBlocked && !asleep && !roomActivity.plan.steps[roomActivity.stepIndex].native?.blocked
+    ? nativeWorld.objects.find(o => o.instanceId === playingId && o.movable && !o.supportId && /^toy-(orange|blue|pink)Ball$/.test(o.modelId))
+    : undefined;
+  useEffect(() => {
+    const point = activeBall && (nativeHitPositions[activeBall.instanceId] ?? roomItemAnchor(activeBall, viewport.width));
+    ballHit.set(activeBall && point ? { id: activeBall.instanceId, x: point.x, y: point.y } : undefined);
+  }, [activeBall, ballHit, nativeHitPositions, viewport.width]);
+  useEffect(() => {
+    bindBallSwipe((id, dx, dy, speed) => {
+      if (id !== activeBall?.instanceId) return;
+      const impulse = ballSwipeImpulse(dx, dy, speed);
+      if (!impulse) return;
+      const at = onRoomInteraction?.();
+      swipeBall(id, impulse, typeof at === 'number' ? at : undefined);
+    });
+    return () => bindBallSwipe();
+  }, [activeBall, onRoomInteraction, swipeBall, bindBallSwipe]);
+  const handleNativeObjectPosition = useCallback((id: string, point: { x: number; y: number }, center?: Vec3, settled?: boolean) => {
+    if (center) updateObjectPosition?.(id, center);
+    setNativeHitPositions(current => current[id]?.x === point.x && current[id]?.y === point.y
+      ? current : { ...current, [id]: point });
+    if (id === playingId) { objectX.set(point.x); objectY.set(point.y); }
+    if (settled && center && sceneStatus.current.roomVisible && !sceneStatus.current.decorating) {
+      const object = nativeWorld.objects.find(entry => entry.instanceId === id);
+      const toy = toysById.get(id);
+      const decoration = decorationsById.get(id);
+      const placed = toy ?? decoration;
+      if (object?.movable && placed) {
+        const offset = nativeObjectPlacementOffset(nativeWorld, object, center);
+        if (Math.hypot(offset.x - placed.offset.x, offset.y - placed.offset.y) > .001) {
+          if (toy) onPlacedToyOffsetChange?.(id, offset);
+          else onPlacedDecorationOffsetChange?.(id, offset);
+        }
+      }
+    }
+  }, [updateObjectPosition, setNativeHitPositions, playingId, sceneStatus, objectX, objectY, nativeWorld, toysById, decorationsById, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange]);
+
+  return {
+    activityOptions, entryPosition, bindBlockedActivity, roomActivity, clearBlockedActivity, blockedActivity,
+    mealProgress, activityScale, activityFacing, commandAttention, stopActivity, objectX, objectY,
+    completeNativeStep, releaseSofaBall, updateNativeHeight, startMenuActivity, returnFromMenuActivity, catDepthY,
+    handleRoomTouch, handleFloorTap, handleCatTap, playingId, activeBall, handleNativeObjectPosition,
+  };
+}
+
+export function useStageCommands(props: PetStageProps,
+  stage: ReturnType<typeof useStageRoom>,
+  layout: ReturnType<typeof useStagePlacement>,
+  cat: ReturnType<typeof useStageCat>) {
+  const {
+    homeRoomId = DEFAULT_HOME_ROOM_ID, onRequestRoomCommand, bedId, roomActivityBlocked = false, onRoomInteraction,
+    onFeed, onRoomActivityFailure, onTogglePlacedDecorationPower, onTogglePlacedCurtain, onTogglePlacedFridge,
+    onTogglePlacedDecorationOpen, onFlipPlacedFridgeHinge, onAimPlacedSpotlight,
+  } = props;
+  const {
+    t, catPresent, clearRoomPreview, spotlightAim, viewport, roomPlacedDecorations, decorationsById, layerOrder,
+    decorating, setDecorating, setWaitingToDecorate, setShowEditor, setSelectedMoveItem, setPlacementFeedback,
+    setSpotlightPreview, setRotationPreview, displayWidth, canFeed, canSendCatToRoom,
+  } = stage;
+  const { nativeWorld } = layout;
+  const {
+    bindBlockedActivity, roomActivity, clearBlockedActivity, blockedActivity, stopActivity, startMenuActivity,
+    returnFromMenuActivity,
+  } = cat;
+
+  const roomCommands = useMemo(() => {
+    const byItem = new Map<RoomLayerItem, ReturnType<typeof getRoomCommands>>();
+    const targets = new Map<RoomActivityKind, RoomLayerItem>();
+    if (!decorating && (catPresent || onRequestRoomCommand) && viewport.width > displayWidth && viewport.height > displayWidth) {
+      for (const item of layerOrder) {
+        const commands = getRoomCommands(item, bedId);
+        byItem.set(item, commands);
+        for (const { kind } of commands) if (!targets.has(kind)) targets.set(kind, item);
+      }
+    }
+    return { byItem, targets };
+  }, [decorating, catPresent, onRequestRoomCommand, viewport.width, viewport.height, displayWidth, layerOrder, bedId]);
+
+  const [pendingCloseId, setPendingCloseId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pendingCloseId || roomActivity) return;
+    const timer = setTimeout(() => {
+      setPendingCloseId(null);
+      const placed = decorationsById.get(pendingCloseId);
+      if (placed && isDecorationOpen(placed)) onTogglePlacedDecorationOpen?.(pendingCloseId);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [pendingCloseId, roomActivity, decorationsById, onTogglePlacedDecorationOpen]);
+
+  const toggleItemOpen = useCallback((instanceId: string) => {
+    const placed = decorationsById.get(instanceId);
+    if (placed && isDecorationOpen(placed) && roomActivity?.plan.targetInstanceId === instanceId
+      && (roomActivity.plan.kind === 'drawerHide' || roomActivity.plan.kind === 'cupboardHide' || roomActivity.plan.kind === 'returnHome')) {
+      setPendingCloseId(instanceId);
+      returnFromMenuActivity();
+    } else onTogglePlacedDecorationOpen?.(instanceId);
+  }, [decorationsById, roomActivity, returnFromMenuActivity, onTogglePlacedDecorationOpen]);
+
+  const startRoomCommand = useCallback((kind: RoomActivityKind, instanceId?: string) => {
+    clearBlockedActivity();
+    const hide = kind === 'drawerHide' || kind === 'cupboardHide';
+    if (hide || kind === 'doorTravel') {
+      const item = instanceId === undefined ? undefined : decorationsById.get(instanceId);
+      if (hide) {
+        if (!item || !onTogglePlacedDecorationOpen) return;
+        setPendingCloseId(null);
+      }
+      if (item && !isDecorationOpen(item)) onTogglePlacedDecorationOpen?.(item.instanceId);
+    }
+    if (kind === 'fridgeInvestigate') {
+      const fridge = roomPlacedDecorations.find(item => isFridgeDecorationId(item.decorationId)
+        && (!instanceId || item.instanceId === instanceId));
+      if (!fridge || !onTogglePlacedFridge) return;
+      instanceId = fridge.instanceId;
+      if (fridge.fridgeOpen !== true) onTogglePlacedFridge(instanceId, 'full');
+    }
+    const interactionAt = onRoomInteraction?.();
+    if (onRequestRoomCommand) onRequestRoomCommand(homeRoomId, kind, instanceId, interactionAt ?? undefined);
+    else startMenuActivity(kind, instanceId, interactionAt ?? undefined);
+  }, [clearBlockedActivity, homeRoomId, onRequestRoomCommand, roomPlacedDecorations, decorationsById, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onRoomInteraction, startMenuActivity]);
+
+  const describeCommand = useCallback((
+    { kind, icon, section }: typeof ROOM_COMMANDS[number], target: RoomLayerItem, fromCat: boolean,
+  ) => {
+    const id = roomItemId(target);
+    const label = roomCommandLabel(kind, target.kind === "decoration" ? target.decorationId : undefined);
+    const disabled = roomActivityBlocked
+      || (kind === "cupboardHide" && !nativeWorld.objects.find(object => object.instanceId === id)?.cupboardFits)
+      || ((kind === "drawerHide" || kind === "cupboardHide") && !onTogglePlacedDecorationOpen)
+      || (kind === "fridgeInvestigate" && !onTogglePlacedFridge)
+      || (kind === "bowlEat" && (!onFeed || !canFeed || roomActivity?.plan.kind === "bowlEat"));
+    // The cat menu can choose another reachable bowl or seat. Tapping furniture always pins its ID.
+    const needsTarget = target.kind === "decoration" &&
+      (kind === "fridgeInvestigate" || kind === "drawerHide" || kind === "cupboardHide" || kind === "investigate");
+    return {
+      label: t(`home.catCommands.${label}`), icon, disabled,
+      ...(fromCat && { section }),
+      instanceId: !fromCat || needsTarget ? id : undefined,
+    };
+  }, [roomActivityBlocked, nativeWorld, onTogglePlacedDecorationOpen, onTogglePlacedFridge, onFeed,
+    canFeed, roomActivity?.plan.kind, t]);
+
+  const buildRoomItemMenuActions = useCallback(
+    (item: RoomLayerItem, commands: ReturnType<typeof getRoomCommands> = []) => {
+      const actions: RoomItemMenuAction[] = [];
+      for (const command of commands) {
+        const { instanceId, ...action } = describeCommand(command, item, false);
+        actions.push({ ...action, onPress: () => startRoomCommand(command.kind, instanceId) });
+      }
+      if (item.kind !== 'decoration') return actions;
+      const { decorationId, instanceId } = item;
+      const placed = decorationsById.get(instanceId);
+      if (!placed) return actions;
+      if (!decorating && isRoomDoor(decorationId) && canSendCatToRoom && (catPresent || onRequestRoomCommand) && placed.doorDestination) {
+        const room = placed.doorDestination;
+        actions.push({
+          label: t('home.goToRoom', { room: t(`home.rooms.${room}`) }), icon: HOME_ROOM_ICONS[room],
+          disabled: roomActivityBlocked, onPress: () => startRoomCommand('doorTravel', instanceId),
+        });
+      }
+      if (isOpenableDecorationId(decorationId) && onTogglePlacedDecorationOpen) {
+        const open = isDecorationOpen(placed);
+        actions.push({
+          label: t(open ? 'home.closeItem' : 'home.openItem', { name: t(`store.decorationName.${decorationId}`) }),
+          icon: open ? 'arrow-right' : 'arrow-left',
+          onPress: () => toggleItemOpen(instanceId),
+        });
+      }
+      if (isFridgeDecorationId(decorationId) && onTogglePlacedFridge) {
+        actions.push({
+          label: t(placed.fridgeOpen ? "home.closeFridge" : "home.openFridge"),
+          icon: placed.fridgeOpen ? "arrow-right" : "arrow-left",
+          onPress: () => onTogglePlacedFridge(instanceId),
+        });
+        actions.push({
+          label: t(placed.fridgeOpen === "ajar" ? "home.openFridge" : "home.openFridgeAjar"),
+          icon: "arrow-left",
+          onPress: () => onTogglePlacedFridge(instanceId, placed.fridgeOpen === "ajar" ? "full" : "ajar"),
+        });
+        if (decorating && onFlipPlacedFridgeHinge) {
+          const side = placed.fridgeHingeSide ?? (placed.decorationId === 'kitchenFridge' ? 'right' : 'left');
+          actions.push({ label: t(side === 'left' ? 'home.fridgeHingeRight' : 'home.fridgeHingeLeft'), icon: 'rotate',
+            onPress: () => onFlipPlacedFridgeHinge(instanceId) });
+        }
+      }
+      if (isCurtainDecorationId(decorationId) && onTogglePlacedCurtain) {
+        actions.push({
+          label: t(placed.curtainOpen === false ? "home.openCurtains" : "home.closeCurtains"),
+          icon: placed.curtainOpen === false ? "arrow-left" : "arrow-right",
+          onPress: () => onTogglePlacedCurtain(instanceId),
+        });
+      }
+      if (decorating && isWallSpotlightDecorationId(decorationId) && onAimPlacedSpotlight) {
+        actions.push({ label: t("home.aimSpotlight", { name: t(`store.decorationName.${decorationId}`) }), icon: "rotate",
+          onPress: () => {
+            clearRoomPreview();
+            setPlacementFeedback(undefined);
+            setSelectedMoveItem(item);
+            setRotationPreview(null);
+            const aim = { instanceId, angle: normalizeSpotlightAngle(placed.spotlightAngle), swivel: normalizeSpotlightSwivel(placed.spotlightSwivel) };
+            setSpotlightAim(spotlightAim, aim);
+            setSpotlightPreview(aim);
+          },
+        });
+      }
+      if (isPoweredDecorationId(decorationId) && onTogglePlacedDecorationPower) {
+        let label = placed.poweredOn ? "home.turnOffDecoration" : "home.turnOnDecoration";
+        if (placed.decorationId === "livingFireplaceCream") label = placed.poweredOn ? "home.extinguishFire" : "home.lightFire";
+        else if (itemInteraction(placed.decorationId)?.power === "water") label = placed.poweredOn ? "home.stopWater" : "home.runWater";
+        const power: RoomItemMenuAction = {
+          label: t(label), icon: "power", onPress: () => onTogglePlacedDecorationPower(instanceId),
+        };
+        if (decorating) actions.unshift(power);
+        else actions.push(power);
+      }
+      return actions;
+    },
+    [decorating, describeCommand, catPresent, canSendCatToRoom, onRequestRoomCommand,
+      roomActivityBlocked, startRoomCommand, onTogglePlacedDecorationPower, toggleItemOpen,
+      onTogglePlacedCurtain, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onFlipPlacedFridgeHinge,
+      onAimPlacedSpotlight, spotlightAim, setSpotlightPreview, setRotationPreview, setPlacementFeedback,
+      setSelectedMoveItem, clearRoomPreview, decorationsById, t],
+  );
+
+  const itemLabel = useCallback((item: RoomLayerItem) => {
+    if (item.kind === "decoration" && isRoomDoor(item.decorationId)) {
+      const door = decorationsById.get(item.instanceId);
+      return door?.doorDestination ? t("home.doorToRoom", { room: t(`home.rooms.${door.doorDestination}`) }) : t("home.chooseDoorDestination");
+    }
+    return t(item.kind === "bed" ? `store.bedName.${bedId}` : item.kind === "toy" ? `store.toyName.${item.toyId}` : `store.decorationName.${item.decorationId}`).replace(/\n/g, " ");
+  }, [bedId, decorationsById, t]);
+  const blockedItem = blockedActivity?.instanceId ? layerOrder.find(item =>
+    roomItemId(item) === blockedActivity.instanceId) : undefined;
+  const moveBlockedFurniture = useCallback((item?: RoomLayerItem) => {
+    clearBlockedActivity();
+    setSelectedMoveItem(item ?? blockedItem ?? null);
+    setShowEditor(false);
+    setPlacementFeedback(undefined);
+    setRotationPreview(null);
+    setSpotlightPreview(null);
+    if (roomActivity) { setWaitingToDecorate(true); stopActivity(); }
+    else setDecorating(true);
+  }, [blockedItem, clearBlockedActivity, roomActivity, setDecorating, setSelectedMoveItem,
+    setShowEditor, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, stopActivity]);
+  const notifyBlockedActivity = useCallback((failure: BlockedRoomActivity) => {
+    const item = layerOrder.find(item => roomItemId(item) === failure.instanceId);
+    onRoomActivityFailure?.({ roomId: homeRoomId, target: item ? itemLabel(item) : undefined,
+      onMove: () => moveBlockedFurniture(item), onDismiss: clearBlockedActivity });
+  }, [clearBlockedActivity, homeRoomId, itemLabel, layerOrder, moveBlockedFurniture, onRoomActivityFailure]);
+  useEffect(() => bindBlockedActivity(notifyBlockedActivity), [bindBlockedActivity, notifyBlockedActivity]);
+  const itemPicture = (item: RoomLayerItem, pictureSize = 64) => {
+    const size = moderateScale(pictureSize);
+    if (item.kind === "bed") return <Image source={getCatBedSource(bedId)} style={{ width: size, height: size }} resizeMode="contain" />;
+    if (item.kind === "toy") return <ToySpriteImage toyId={item.toyId as CatToyId} size={size} still />;
+    const placed = decorationsById.get(item.instanceId);
+    if (!placed) return null;
+    return <DecorationSpriteImage decorationId={getPlacedDecorationSpriteId(placed)} size={size} still
+      flipHorizontal={getPlacedDecorationWallFlipped(placed)} />;
+  };
+  // The item, its drag target and its light switch share the same actions.
+  const roomItemMenus = useMemo(() => {
+    const menus = new Map<RoomLayerItem, RoomItemMenuAction[]>();
+    if (decorating || roomActivityBlocked) return menus;
+    for (const item of layerOrder) {
+      const commands = roomCommands.byItem.get(item);
+      let enabled = !!commands?.length;
+      if (item.kind === 'decoration') {
+        const id = item.decorationId;
+        if (isOpenableDecorationId(id) && onTogglePlacedDecorationOpen) enabled = true;
+        else if (isRoomDoor(id)) enabled = canSendCatToRoom && !!decorationsById.get(item.instanceId)?.doorDestination;
+        else if (isFridgeDecorationId(id)) enabled = !!onTogglePlacedFridge;
+        else if (isCurtainDecorationId(id)) enabled = !!onTogglePlacedCurtain;
+        else if (isPoweredDecorationId(id)) enabled = !!onTogglePlacedDecorationPower;
+      }
+      // Menu callbacks read drag refs only when pressed.
+      if (enabled) menus.set(item, buildRoomItemMenuActions(item, commands));
+    }
+    return menus;
+  }, [decorating, roomActivityBlocked, layerOrder, roomCommands, canSendCatToRoom, decorationsById,
+    onTogglePlacedDecorationOpen, onTogglePlacedFridge, onTogglePlacedCurtain, onTogglePlacedDecorationPower, buildRoomItemMenuActions]);
+
+  return {
+    roomCommands, startRoomCommand, describeCommand, buildRoomItemMenuActions, itemLabel, blockedItem,
+    moveBlockedFurniture, itemPicture, roomItemMenus,
+  };
+}

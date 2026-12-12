@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { LANGS, sameNumbers, arrange } from './path-helpers.mjs';
 import { trio } from './addition-path.mjs';
 import { mixAllowed } from './activity-mix.mjs';
 import { EASY_NUMBERS } from './numbers-easy.mjs';
@@ -9,31 +10,17 @@ import { EASY_NUMBERS } from './numbers-easy.mjs';
  * The pass rewrites the lessons' puzzles in place, so ids, order and skills stay and saves remain valid.
  * Slot order: four practice puzzles, the challenge, three in the last group, two path extras.
  */
-const LANGS = ['en', 'lv', 'ru'];
 const KEEP = new Set(['id', 'difficulty', 'ageRange']);
 const CHOICES_IN_PAYLOAD = new Set(['balance', 'function_machine', 'fix_mistake', 'fair_share']);
 
 /** Puzzles worded here. Later presentation passes leave their text alone. */
 export const numbersPathIds = new Set();
 
-/** The same quantities in every language, so a translation can never drift from the sum. */
-const digits = value => String(value).match(/\d+/g)?.sort().join(' ') ?? '';
-function sameNumbers(texts, where) {
-  assert.equal(digits(texts.lv), digits(texts.en), `${where}: Latvian numbers differ: ${texts.en} / ${texts.lv}`);
-  assert.equal(digits(texts.ru), digits(texts.en), `${where}: Russian numbers differ: ${texts.en} / ${texts.ru}`);
-}
 /** A hint teaches with other numbers: it never prints this puzzle's answer. */
 function checkHint(spec, where, problems) {
   const answer = spec.answer ?? (spec.type === 'number_line' ? String(spec.payload.correctValue) : spec.list?.[0].en);
   if (!/^\d+$/.test(answer ?? '')) return;
   for (const lang of LANGS) if (spec.hint[lang].match(/\d+/g)?.includes(answer)) problems.push(`${where}/${lang}: hint shows the answer ${answer}`);
-}
-
-/** Put the first listed answer at the wanted position. */
-function arrange(list, target) {
-  const [answer, ...choices] = list;
-  choices.splice(target, 0, answer);
-  return choices;
 }
 
 /** One puzzle in one language. `at` counts positions, so the answer never settles on one side. */

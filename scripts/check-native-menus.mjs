@@ -49,13 +49,14 @@ const props = {
   ],
 };
 
-function openAt(x, y, menuProps = {}) {
+function openAt(x, y, menuProps = {}, nativeEvent) {
   const slots = [];
   const room = (extra = {}) => render(exports.AppActionMenu, { ...props, ...menuProps, ...extra }, slots);
   const trigger = room().find(node => node.type === 'Pressable');
-  assert.equal(trigger.props.style[1], props.size);
-  trigger.props.ref.current = { measureInWindow: callback => callback(x, y, 44, 44) };
-  trigger.props.onPress();
+  const size = menuProps.size ?? props.size;
+  assert.equal(trigger.props.style[1], size);
+  trigger.props.ref.current = { measureInWindow: callback => callback(x, y, size.width, size.height) };
+  trigger.props.onPress({ nativeEvent });
   const popover = room().find(node => typeof node.type === 'function');
   const menuSlots = [];
   const menu = () => render(popover.type, popover.props, menuSlots);
@@ -65,9 +66,29 @@ function openAt(x, y, menuProps = {}) {
   return { tree, room, position: card.props.style[1], items: tree.filter(node => node.props.accessibilityRole === 'menuitem') };
 }
 
+// Two taps on the same large, transparent target follow the finger, even when
+// the room's local coordinates differ from the full-screen modal's coordinates.
+const sofa = { size: { width: 200, height: 200 } };
+const first = openAt(80, 220, sofa, { pageX: 135, pageY: 285, locationX: 55, locationY: 65 });
+assert.equal(first.position.left + first.position.width / 2, 135);
+assert.equal(first.position.top, 291);
+const second = openAt(80, 220, sofa, { pageX: 225, pageY: 390, locationX: 145, locationY: 170 });
+assert.equal(second.position.left + second.position.width / 2, 225);
+assert.equal(second.position.bottom, 316);
+assert.equal(second.position.maxHeight, 336);
+
+const upperLeft = openAt(0, 40, {}, { pageX: 4, pageY: 42 });
+assert.equal(upperLeft.position.left, 8);
+assert.equal(upperLeft.position.top, 48);
+const lowerRight = openAt(316, 626, {}, { pageX: 355, pageY: 665 });
+assert.equal(lowerRight.position.left + lowerRight.position.width, 352);
+assert.equal(lowerRight.position.bottom, 41);
+
+// Accessibility activation without usable coordinates stays beside the control.
 const top = openAt(12, 68);
 assert.equal(top.position.top, 118);
 assert.equal(top.position.left, 12);
+assert.deepEqual(openAt(12, 68, {}, { pageX: 0, pageY: 0 }).position, top.position);
 assert.equal(top.tree.filter(node => node.type === 'AppIcon').map(node => node.props.name).join(), 'sleep,zoom-in,trash');
 assert.equal(top.items.map(node => node.props.accessibilityLabel).join(), 'Sleep,Grow,Remove');
 assert.equal(top.items[1].props.disabled, true);

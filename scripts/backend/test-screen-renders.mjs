@@ -223,7 +223,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     const module = { exports: {} }; cache.set(file, module);
     if (file.endsWith('.json')) { module.exports = JSON.parse(fs.readFileSync(file, 'utf8')); return module.exports; }
     let source = fs.readFileSync(file, 'utf8');
-    if (compiled && (file.endsWith('.tsx') || file.endsWith('/use-pet-base-mood.ts') || file.endsWith('/use-world-period.ts') || file.endsWith('/use-world-clock-now.ts') || file.endsWith('/use-room-editor.ts'))) {
+    if (compiled && (file.endsWith('.tsx') || file.endsWith('/use-pet-base-mood.ts') || file.endsWith('/use-world-period.ts') || file.endsWith('/use-world-clock-now.ts') || file.endsWith('/use-room-editor.ts') || /\/hooks\/use-stage-.*\.ts$/.test(file))) {
       if (!compiledSources.has(file)) {
         compiledSources.set(file, transformSync(source, { filename: file, configFile: false, babelrc: false,
           parserOpts: { plugins: ['typescript', 'jsx'] }, plugins: [['babel-plugin-react-compiler', { target: '19' }]],

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { LANGS, sameNumbers, arrange, checkEasyLength } from './path-helpers.mjs';
 import { trio } from './addition-path.mjs';
 import { mixAllowed } from './activity-mix.mjs';
 import { EASY_SPATIAL } from './spatial-easy.mjs';
@@ -13,7 +14,6 @@ import { HARD_SPATIAL } from './spatial-hard.mjs';
  * Slot order: seven practice puzzles, the challenge, then two path extras.
  */
 const LESSONS = { ...EASY_SPATIAL, ...MEDIUM_SPATIAL, ...HARD_SPATIAL };
-const LANGS = ['en', 'lv', 'ru'];
 const KEEP = new Set(['id', 'difficulty', 'ageRange']);
 /** Which slots are typed (w: a number, or any square of the board) or judged (j). Other slots offer three answers. */
 const FORMATS = ['', '', 'w', '', '', 'j', 'w', '', 'w', 'j'];
@@ -21,20 +21,7 @@ const FORMATS = ['', '', 'w', '', '', 'j', 'w', '', 'w', 'j'];
 /** Puzzles worded here. Later presentation passes leave their text alone. */
 export const spatialPathIds = new Set();
 
-/** The same quantities in every language, so a translation can never drift from the sum. */
-const digits = value => String(value).match(/\d+/g)?.sort().join(' ') ?? '';
-function sameNumbers(texts, where) {
-  assert.equal(digits(texts.lv), digits(texts.en), `${where}: Latvian numbers differ: ${texts.en} / ${texts.lv}`);
-  assert.equal(digits(texts.ru), digits(texts.en), `${where}: Russian numbers differ: ${texts.en} / ${texts.ru}`);
-}
-
 const problems = [];
-function checkEasyLength(question, id) {
-  for (const lang of LANGS) {
-    const count = question[lang].trim().split(/\s+/).length;
-    if (count > 12) problems.push(`${id}/${lang}: ${count} words in "${question[lang]}"`);
-  }
-}
 /** A hint teaches with another example: it never prints this puzzle's count. */
 function checkHint(hint, answer, id) {
   for (const lang of LANGS) {
@@ -48,12 +35,6 @@ const HELP_BOARDS = new Set(['translate/3/7/2,-1', 'rotate/3/2/1/true', 'rotate/
 const boardKey = m => m.task === 'translate' ? `translate/${m.size}/${m.start}/${m.dx},${m.dy}`
   : m.task === 'rotate' ? `rotate/${m.size}/${m.start}/${m.turns}/${m.clockwise !== false}` : `reflect/${m.size}/${m.start}/${m.axis ?? 'vertical'}`;
 
-/** Put the first listed answer at the wanted position. */
-function arrange(list, target) {
-  const [answer, ...choices] = list;
-  choices.splice(target, 0, answer);
-  return choices;
-}
 const worded = (model, locale) => ({ ...model, label: model.label[locale] });
 
 function content(spec, target, hint, locale, slot, format) {
@@ -119,7 +100,7 @@ export function applySpatialPath({ puzzles, lessons, pathExtras, everydayReviews
         sameNumbers(spec.exp, `${id} explanation`);
         sameNumbers(hint, `${id} hint`);
         checkHint(hint, spec.list[0], id);
-        if (difficulty === 'easy') checkEasyLength(asked, id);
+        if (difficulty === 'easy') checkEasyLength(asked, id, problems);
         if (spec.model?.kind === 'grid') assert.ok(!HELP_BOARDS.has(boardKey(spec.model)), `${id}: the help picture already shows this board`);
         for (const locale of LANGS) {
           const puzzle = maps[locale].get(id);
@@ -140,7 +121,7 @@ export function applySpatialPath({ puzzles, lessons, pathExtras, everydayReviews
         const spec = plan.daily(i);
         sameNumbers(spec.q, `${lesson.id} daily ${i} question`);
         sameNumbers(spec.exp, `${lesson.id} daily ${i} explanation`);
-        if (difficulty === 'easy') checkEasyLength(spec.q, `${lesson.id} daily ${i}`);
+        if (difficulty === 'easy') checkEasyLength(spec.q, `${lesson.id} daily ${i}`, problems);
         const correctIndex = i % 3;
         return { prompt: spec.q, explanation: spec.exp, correctIndex, model: spec.model, choices: arrange(spec.list, correctIndex) };
       });

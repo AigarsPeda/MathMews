@@ -114,6 +114,8 @@ if (!preview) {
     decorations:fixture.placedDecorations, toys:fixture.placedToys, ownedToyIds:[], nativeStepCompletion:true };
   const world = w.buildNativeRoomWorld(options), scale = world.catScale;
   const room = { ...options, nativeWorld:world };
+  const { buildRugSurfaces, rugPawLift } = load('@/utils/native-ground-support');
+  const rugs = buildRugSurfaces(world);
   for (const model of ['chairRockingOak','sofaB']) {
     const object = world.objects.find(object => object.modelId === model), id = object.instanceId;
     const visit = buildRoomActivity(room,0,'sofaSit',id);
@@ -240,6 +242,13 @@ if (!preview) {
       }
       assert.deepEqual(departure.lifts,paws.map(()=>model==='chairRockingOak' ? 0 : 1),'The aligned exit needs no extra step');
       assert.ok(landed && contacts.length === 4);
+      // The chair exit straddles the rug. A single lift can hold all four paws
+      // still but leaves the hind paws floating until the first stride.
+      for (const [j, [x, y, z]] of contacts.entries()) {
+        const floor = landing[1] + .10 * scale;
+        const support = rugPawLift(landing[1], [x, floor, z], rugs, scale, true);
+        assert.ok(Math.abs(y - floor - support) < .002 * scale, `${model}/${skin}/${fps}: paw ${j} missed its local support`);
+      }
       render({ active:true,world,playback:walking,activityKey:'depart',
         travel:{...walk.native,awaitCompletion:true},onRoomStepComplete:()=>completed++ });
       let previous = contacts, heldFrames = 0;

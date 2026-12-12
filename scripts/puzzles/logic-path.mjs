@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { LANGS, sameNumbers, arrange } from './path-helpers.mjs';
 import { russianOverrides } from './russian-content.mjs';
 import { trio } from './addition-path.mjs';
 import { mixAllowed } from './activity-mix.mjs';
@@ -13,22 +14,9 @@ import { HARD_LOGIC } from './logic-lessons.mjs';
 /** Puzzles worded here. Later presentation passes leave their text alone. */
 export const logicPathIds = new Set();
 
-const LANGS = ['en', 'lv', 'ru'];
 const CLEAN = new Set(['id', 'difficulty', 'ageRange']);
 
-/** The same quantities in every language, so a translation can never drift from the sum. */
-const digits = value => String(value).match(/\d+/g)?.sort().join(' ') ?? '';
-function sameNumbers(texts, where) {
-  assert.equal(digits(texts.lv), digits(texts.en), `${where}: Latvian numbers differ: ${texts.en} / ${texts.lv}`);
-  assert.equal(digits(texts.ru), digits(texts.en), `${where}: Russian numbers differ: ${texts.en} / ${texts.ru}`);
-}
 const inLocale = (value, locale) => typeof value === 'object' ? value[locale] : value;
-/** Put the first listed answer at the wanted position. */
-function arrange(list, target) {
-  const [answer, ...others] = list;
-  others.splice(target, 0, answer);
-  return others;
-}
 
 function content(spec, hint, target, locale) {
   const object = { type: spec.type, topic: 'logic', question: spec.q[locale], hint: hint[locale], explanation: spec.exp[locale] };

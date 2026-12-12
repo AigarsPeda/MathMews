@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { LANGS, sameNumbers } from './path-helpers.mjs';
 import { trio } from './addition-path.mjs';
 import { mixAllowed, responseExample } from './activity-mix.mjs';
 import { HARD_MEASUREMENT } from './measurement-hard.mjs';
@@ -7,7 +8,6 @@ import { HARD_MEASUREMENT } from './measurement-hard.mjs';
  * The hard measurement learning path, wave 7. Ten lessons, one idea each, from counting squares to planning a garden.
  * This pass rewrites the generated measurement puzzles in place, so ids, order and skills stay and saves remain valid.
  */
-const LANGS = ['en', 'lv', 'ru'];
 const KEEP = new Set(['id', 'difficulty', 'ageRange']);
 const MODELS = new Set(['geometry_measure', 'ratio_table', 'coordinate_map']);
 /** Word problems learn from the picture example that matches their lesson. */
@@ -25,12 +25,6 @@ const HELP_BY_ID = {
 /** Puzzles worded here. Later presentation passes leave their text alone. */
 export const measurementPathIds = new Set();
 
-/** The same quantities in every language, so a translation can never drift from the sum. */
-const digits = value => String(value).match(/\d+/g)?.sort().join(' ') ?? '';
-function sameNumbers(texts, where) {
-  assert.equal(digits(texts.lv), digits(texts.en), `${where}: Latvian numbers differ: ${texts.en} / ${texts.lv}`);
-  assert.equal(digits(texts.ru), digits(texts.en), `${where}: Russian numbers differ: ${texts.en} / ${texts.ru}`);
-}
 const choiceIn = (choice, locale) => typeof choice === 'string' ? choice : choice[locale];
 
 function content(spec, { hint, target, guided, help, slot, locale }) {

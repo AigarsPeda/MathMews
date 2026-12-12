@@ -139,8 +139,8 @@ assert.equal(JSON.stringify(world),JSON.stringify(buildNativeRoomWorld(input)),'
 console.log('Verified stored inventory across rooms, draft cancellation, atomic replacement, bed staging, supported translation/rotation, persistence, detaching and malformed support recovery.');
 
 // Execute the actual asynchronous draft effect without native assets or a device.
-const stageSource=fs.readFileSync('components/pet/PetStage.tsx','utf8');
-const ast=ts.createSourceFile('PetStage.tsx',stageSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const stageSource=fs.readFileSync('hooks/use-stage-editor.ts','utf8');
+const ast=ts.createSourceFile('use-stage-editor.ts',stageSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 let effect;
 function findEffect(node){if(ts.isCallExpression(node)&&node.expression.getText(ast)==='useEffect'&&node.arguments[0]?.getText(ast).includes('suggestionStarted.current'))effect=node.arguments[0].getText(ast);ts.forEachChild(node,findEffect);}
 findEffect(ast);assert.ok(effect);

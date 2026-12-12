@@ -7,7 +7,8 @@ import ts from 'typescript';
 const compile = source => ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
 } }).outputText;
-const stage = ts.createSourceFile('PetStage.tsx', fs.readFileSync('components/pet/PetStage.tsx', 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const stage = ts.createSourceFile('use-stage-cat.tsx', fs.readFileSync('hooks/use-stage-cat.tsx', 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const room = ts.createSourceFile('use-stage-room.ts', fs.readFileSync('hooks/use-stage-room.ts', 'utf8'), ts.ScriptTarget.Latest, true);
 const home = ts.createSourceFile('index.tsx', fs.readFileSync('app/index.tsx', 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 function callback(name, context, source = stage) {
   let declaration;
@@ -102,7 +103,7 @@ console.log('Verified blocked offscreen departures remain visible, cancel stale 
 
 {
   const delivered = [];
-  const context = { homeRoomId: 'kitchen', roomItemId: callback('roomItemId', {}), layerOrder: [{ instanceId: 'chair' }, { instanceId: 'another-chair' }], itemLabel: () => 'Padded kitchen chair',
+  const context = { homeRoomId: 'kitchen', roomItemId: callback('roomItemId', {}, room), layerOrder: [{ instanceId: 'chair' }, { instanceId: 'another-chair' }], itemLabel: () => 'Padded kitchen chair',
     onRoomActivityFailure: notice => delivered.push(notice), moveBlockedFurniture(item) { context.selected = item; }, clearBlockedActivity() {},
   };
   callback('notifyBlockedActivity', context)({ instanceId: 'chair' });

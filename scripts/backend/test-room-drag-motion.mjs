@@ -10,7 +10,7 @@ function evaluate(input, mocks = {}) {
   return module.exports;
 }
 const load = (file, mocks) => evaluate(fs.readFileSync(file, 'utf8'), mocks);
-const worldSource = fs.readFileSync('utils/native-room-world.ts', 'utf8');
+const worldSource = fs.readFileSync('utils/native-room-geometry.ts', 'utf8');
 const span = Number(worldSource.match(/export const ROOM_SPAN = ([\d.]+)/)[1]);
 const { roomDragDelta, roomDragPreview, roomDragAnchor, snapshotRoomDragObject } = load('utils/room-drag-motion.ts', { '@/utils/native-room-world': { ROOM_SPAN: span } });
 const { sameRoomDragFeedback } = load('utils/room-drag-feedback.ts');

@@ -71,14 +71,21 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('constants/room-scale.ts',
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText, { module: roomScale, exports: roomScale.exports });
 mocks['@/constants/room-scale'] = roomScale.exports;
-const module = { exports: {} };
-const source = ts.transpileModule(fs.readFileSync('components/pet/PetStage.tsx', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
-}).outputText;
-vm.runInNewContext(source, {
-  module, exports: module.exports, React,
-  require: id => mocks[id] ?? new Proxy({}, { get: (_, name) => name }),
-});
+function loadStage(file) {
+  const module = { exports: {} };
+  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
+  }).outputText;
+  vm.runInNewContext(source, {
+    module, exports: module.exports, React,
+    require: id => mocks[id] ?? new Proxy({}, { get: (_, name) => name }),
+  });
+  return module.exports;
+}
+for (const part of ['room.ts', 'editor.ts', 'cat.tsx']) {
+  mocks['@/hooks/use-stage-' + part.split('.')[0]] = loadStage('hooks/use-stage-' + part);
+}
+const { PetStage } = loadStage('components/pet/PetStage.tsx');
 const flatten = (node, ancestors = []) => !node?.props ? [] : [
   { node, ancestors },
   ...node.props.children.flat().flatMap(child => flatten(child, [...ancestors, node])),
@@ -87,7 +94,7 @@ const style = input => Object.assign({}, ...[input].flat(Infinity).filter(Boolea
 const offset = { x: -.4, y: .6 };
 function render(zoom, speechMessage = 'Hello!') {
   stateIndex = 0; sharedIndex = 0; stageZoom = zoom;
-  return flatten(module.exports.PetStage({
+  return flatten(PetStage({
     name: 'Cat', petType: 'cat', compact: true, roomPetOffset: offset,
     stats: { level: 1, hunger: 90, happiness: 90 }, wisdom: 90, playback: {}, speechMessage,
   }));

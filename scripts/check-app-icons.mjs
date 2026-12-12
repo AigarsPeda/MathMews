@@ -1,4 +1,4 @@
-/** Verify bundled icon integrity, native inline text, and puzzle object coverage. */
+/** Verify bundled icon integrity and native inline text. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,13 +43,7 @@ for(const [name,file] of Object.entries(sources)){
 }
 assert.ok(bytes<3*1024**2,'Icon family exceeds the 3 MiB bundle budget');
 for(const icon of Object.values(inline))assert.ok(icon in sources,icon);
-function walk(value){
-  if(Array.isArray(value))return value.forEach(walk);
-  if(!value || typeof value!=='object')return;
-  if(value.emoji)assert.ok(value.emoji in inline,`Puzzle illustration ${value.emoji} lacks app artwork`);
-  Object.values(value).forEach(walk);
-}
-for(const difficulty of ['easy','medium','hard'])walk(JSON.parse(fs.readFileSync(`assets/puzzles/${difficulty}.json`,'utf8')));
+// Puzzle illustrations use vector glyphs, covered by check-puzzle-objects.mjs.
 const {IconText}=load('components/ui/IconText.tsx');
 const tree=IconText({style:[{fontSize:20},{fontWeight:'700'}],accessibilityLabel:'4 coins',children:['Cost 4 🪙; ', '🍎🍎🍎', '2 × 3 = 6 → ?']});
 const children=tree.props.children.flat(Infinity);
@@ -59,4 +53,4 @@ assert.equal(icons[0].props.name,'coin');assert.equal(icons[0].props.size,24);
 assert.equal(icons.filter(icon=>icon.props.name==='apple').length,3);
 assert.ok(children.includes('2 × 3 = 6 → ?'),'Mathematical notation stays text');
 assert.equal(tree.props.accessibilityLabel,'4 coins');
-console.log(`Verified ${Object.keys(sources).length} transparent, unclipped icons (${(bytes/1024**2).toFixed(2)} MiB), translated inline images, math notation and every puzzle object marker.`);
+console.log(`Verified ${Object.keys(sources).length} transparent, unclipped icons (${(bytes/1024**2).toFixed(2)} MiB), translated inline images and math notation.`);

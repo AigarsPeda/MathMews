@@ -1343,10 +1343,13 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       && hopPhase <= CAT_JUMP_TAKEOFF && frameState.position[1] <= FLOOR_Y + .001;
     frameState.pawLifts = [];
     const onRugFloor = request.rugSurfaces?.length && frameState.position[1] <= FLOOR_Y + .001;
-    const separatePads = onRugFloor && turningRig && !crawling && !journey?.jump && !journey?.bed && !journey?.bathroom
+    // A landing can straddle the rug edge. Use the same support for each
+    // pad from touchdown through the first stride, before capturing launchFeet.
+    const upright = !journey?.jump && !journey?.bed && !journey?.bathroom
       && (walking || floorStop || steppingTurn || selectedClip === 'eating' || ['idle','idle2','blinkIdle'].includes(selectedClip));
+    const separatePads = onRugFloor && turningRig && !crawling && (upright || floorLanding);
     if (!separatePads && request.rugSurfaces?.length && supportingPaws.length) {
-      // Jump contacts and reclining poses use the entire support plane.
+      // Takeoff and reclining poses use the entire support plane.
       const lifts = supportingPaws.map(paw => {
         const p = transformManager.getWorldTransform(paw).translation;
         const pivot: Vec3 = floorLanding || floorPush ? [p[0], Math.max(p[1], frameState.position[1]+.10*scale), p[2]] : p;

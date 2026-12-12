@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
-import { Children } from 'react';
 
 const root = process.cwd(), cache = new Map();
 const strings = JSON.parse(fs.readFileSync('locales/en.json', 'utf8'));
@@ -13,30 +12,22 @@ const translate = (key, params = {}) => key.split('.').reduce((value, part) => v
 const jsx = (type, props) => ({ type, props });
 // Component state persists across renders by call order, like React's hook slots.
 let hookSlots = [], hookCursor = 0;
-const useState = initial => {
-  const index = hookCursor++;
-  if (!(index in hookSlots)) hookSlots[index] = { value: initial };
-  const slot = hookSlots[index];
-  return [slot.value, next => { slot.value = typeof next === 'function' ? next(slot.value) : next; }];
-};
+function useState(initial) {
+  const slot = hookSlots[hookCursor++] ??= { value: initial };
+  return [slot.value, next => { slot.value = next; }];
+}
 function load(id, base = root) {
-  if (id === 'react') return { Children, Fragment: 'Fragment', useMemo: fn => fn(), useState };
-  // Motion wrappers render their children; the reveal clock reports a finished walk.
-  if (id === '@/components/puzzle/tiles/TileMotion') return new Proxy({}, { get: (_, name) => String(name) });
-  if (id === '@/components/puzzle/kit/PracticeAffordances') return { DropTargetOutline: 'DropTargetOutline' };
-  if (id === '@/components/puzzle/kit/useRevealBeats') return { useRevealBeats: count => ({ landed: count, done: true, settled: true, reduced: false, progress: { value: 1 } }) };
+  if (id === 'react') return { Fragment: 'Fragment', useMemo: fn => fn(), useState };
+  if (id === '@/components/puzzle/tiles/TileMotion') return { HapticTick: 'HapticTick' };
+  if (id === '@/components/puzzle/kit/useRevealBeats') return { useRevealBeats: count => ({ landed: count, done: true }) };
+  if (id === '@/components/puzzle/PuzzleText' || id === './PuzzleText') return { PuzzleText: 'Text' };
   if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'Fragment' };
   if (id === 'react-i18next') return { useTranslation: () => ({ t: translate }) };
-  if (id === 'expo-font') return { isLoaded: () => true };
-  if (id === 'react-native') return {
-    Pressable: 'Pressable', Text: 'Text', View: 'View', Image: 'Image',
-    StyleSheet: { create: styles => styles, flatten: styles => Object.assign({}, ...[styles].flat(Infinity).filter(Boolean)) },
-  };
+  if (id === 'react-native') return { Pressable: 'Pressable', View: 'View', StyleSheet: { create: styles => styles } };
+  if (id === '@/constants/game') return { GameColors: {} };
   if (id === '@/utils/scale') return { moderateScale: value => value };
-  // The pressable face's lip animation is presentational: a named stub keeps the tree readable.
-  if (id === './PressFace' || id === '@/components/puzzle/kit/PressFace') return { PressFace: 'PressFace' };
+  if (id === './PressFace') return { PressFace: 'PressFace' };
   const file = id.startsWith('@/') ? path.join(root, id.slice(2)) : path.resolve(base, id);
-  if (/\.(png|webp|mp4)$/.test(file)) return file;
   const resolved = ['.ts', '.tsx'].map(ext => file + ext).find(fs.existsSync);
   assert.ok(resolved, id);
   if (cache.has(resolved)) return cache.get(resolved).exports;
@@ -64,43 +55,46 @@ const render = () => (hookCursor = 0, flatten(OperationPathTask({
   onSelectOperator: (index, operator) => { selectedOperators[index] = operator; },
 })));
 const button = label => render().find(node => node?.type === 'Pressable' && node.props.accessibilityLabel === label);
-// One shared operator bank fills the focused step: tap the step's slot, then an operator.
-const pick = (operator, step) => {
-  button(`Step ${step} operation: ${selectedOperators[step - 1] === null ? '?' : selectedOperators[step - 1].replace('-', '−')}`).props.onPress();
-  return button(`Pick ${operator} for step ${step}`);
-};
-const model = () => {
-  const root = render().find(node => node?.props?.testID === 'play-entry-model');
-  return flatten(root).filter(node => typeof node === 'string' || typeof node === 'number');
-};
-const displayed = () => model().map(String).join(' ');
-const activeTargets = () => render().filter(node => node?.type === 'Pressable' && node.props.accessibilityState?.selected && node.props.accessibilityLabel?.startsWith('Step '));
-assert.equal(activeTargets().length, 1, 'Only the focused empty step accepts the next operator');
-assert.equal(displayed(), '10 2 6 = 14');
+// Only inactive slots need a tap. The four choices announce their destination.
+function pick(operator, step) {
+  const sign = selectedOperators[step - 1]?.replace('-', '−') ?? '?';
+  button(`Step ${step} operation: ${sign}`)?.props.onPress();
+  const choices = render().filter(node => node?.type === 'Pressable' && node.props.accessibilityLabel?.startsWith('Pick '));
+  assert.deepEqual(choices.map(node => node.props.accessibilityLabel).sort(),
+    ['+', '-', '×', '÷'].map(sign => `Pick ${sign} for step ${step}`).sort());
+  button(`Pick ${operator} for step ${step}`).props.onPress();
+}
+function displayed() {
+  const model = render().find(node => node?.props?.testID === 'play-entry-model');
+  return flatten(model).filter(node => typeof node === 'string' || typeof node === 'number').join(' ');
+}
+assert.ok(button('Pick + for step 1'), 'The first empty step starts focused');
+assert.equal(displayed(), '10 ? 2 ? 6 = 14');
 assert.equal(button('Check answer'), undefined, 'The parent owns Check');
-pick('+', 2).props.onPress();
+pick('+', 2);
 assert.deepEqual(selectedOperators, [null, '+']);
-assert.equal(displayed(), '10 2 + 6 = 14');
-pick('-', 1).props.onPress();
+assert.equal(displayed(), '10 ? 2 + 6 = 14');
+assert.ok(button('Pick - for step 1'), 'Focus returns to the remaining empty step');
+pick('-', 1);
 assert.equal(displayed(), '10 − 2 + 6 = 14', 'Intermediate values stay hidden');
-assert.equal(pick('-', 1).props.accessibilityState.selected, true);
-pick('×', 1).props.onPress();
+assert.equal(button('Pick - for step 1').props.accessibilityState.selected, true);
+pick('×', 1);
 assert.equal(displayed(), '10 × 2 + 6 = 14', 'Earlier choices stay editable');
-pick('÷', 2).props.onPress();
-assert.equal(displayed(), '10 × 2 ÷ 6 = 14', 'An invalid division cannot leave a stale result');
-assert.equal(answered, false);
+pick('÷', 2);
+assert.equal(displayed(), '10 × 2 ÷ 6 = 14');
 answered = true;
-assert.equal(activeTargets().length, 0, 'The checked path has no active operator destination');
-assert.equal(render().filter(node => node?.type === 'Pressable').length, 0);
-assert.ok(render().includes('Step 2 of 2'));
+const checked = render();
+assert.ok(!checked.some(node => node?.type === 'Pressable'), 'Submission locks the path');
+assert.ok(checked.includes('Step 2 of 2'));
+assert.ok(!checked.some(node => node?.props?.accessibilityLiveRegion), 'Invalid division clears the previous result');
+
 answered = false;
 puzzle.payload.steps.push({ operand: 2, operator: '×' });
 selectedOperators = [null, null, null]; hookSlots = [];
-pick('×', 3).props.onPress();
-pick('+', 2).props.onPress();
-pick('-', 1).props.onPress();
+pick('×', 3);
+pick('+', 2);
+pick('-', 1);
 assert.equal(displayed(), '10 − 2 + 6 × 2 = 14');
-assert.equal(render().filter(node => node?.type === 'Pressable' && String(node.props.accessibilityLabel).startsWith('Pick ')).length, 4);
 answered = true;
 assert.ok(render().includes('28 ≠ 14'), 'The checked path compares the final computed result to its goal');
 console.log('Operation path checks passed for two and three steps, alternate choices, invalid division, hidden intermediate values and the checked result.');

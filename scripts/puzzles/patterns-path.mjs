@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { LANGS, digits, arrange, checkEasyLength } from './path-helpers.mjs';
 import { trio } from './addition-path.mjs';
 import { mixAllowed, responseExample } from './activity-mix.mjs';
 import { EASY_PATTERNS } from './patterns-easy.mjs';
@@ -11,7 +12,6 @@ import { HARD_PATTERNS } from './patterns-hard.mjs';
  * valid. Slot order follows the lesson's levels: four practice puzzles, the challenge, three more, two path extras.
  */
 const LESSONS = { ...EASY_PATTERNS, ...HARD_PATTERNS };
-const LANGS = ['en', 'lv', 'ru'];
 const KEEP = new Set(['id', 'difficulty', 'ageRange']);
 /** The order a lesson is played for variety: the activity mix reads practice, the group, the challenge and the extras. */
 const PLAY_ORDER = [0, 1, 2, 3, 5, 6, 7, 4, 8, 9];
@@ -21,15 +21,8 @@ export const patternsPathIds = new Set();
 
 /** The same quantities in every language, so a translation can never drift from the rule. */
 const problems = [];
-const digits = value => String(value).match(/\d+/g)?.sort().join(' ') ?? '';
 function sameNumbers(texts, where) {
   for (const lang of ['lv', 'ru']) if (digits(texts[lang]) !== digits(texts.en)) problems.push(`${where}: ${lang} numbers differ: ${texts.en} / ${texts[lang]}`);
-}
-function checkEasyLength(question, id) {
-  for (const lang of LANGS) {
-    const count = question[lang].trim().split(/\s+/).length;
-    if (count > 12) problems.push(`${id}/${lang}: ${count} words in "${question[lang]}"`);
-  }
 }
 /** A hint teaches with other numbers: it never prints this puzzle's answer, a missing tile or the winning rule. */
 function checkHint(hint, spec, id) {
@@ -40,13 +33,6 @@ function checkHint(hint, spec, id) {
     const found = /^\d+$/.test(wanted) ? numbers.includes(wanted) : /^[+−×÷]\d/.test(wanted) && text.includes(wanted);
     if (found) problems.push(`${id}/${lang}: hint shows the answer ${wanted}: ${text}`);
   }
-}
-
-/** Put the first listed answer at the wanted position. */
-function arrange(list, target) {
-  const [answer, ...choices] = list;
-  choices.splice(target, 0, answer);
-  return choices;
 }
 
 function content(spec, target, hint, locale, slot) {
@@ -112,7 +98,7 @@ export function applyPatternsPath({ puzzles, lessons, pathExtras, everydayReview
         sameNumbers(spec.exp, `${id} explanation`);
         sameNumbers(hint, `${id} hint`);
         checkHint(hint, spec, id);
-        if (difficulty === 'easy') checkEasyLength(spec.q, id);
+        if (difficulty === 'easy') checkEasyLength(spec.q, id, problems);
         // A judged card already opens with "Minka says".
         if (spec.format === 'j' && spec.q.en.includes('Minka')) problems.push(`${id}: a judged question does not quote Minka: ${spec.q.en}`);
         for (const locale of LANGS) {
@@ -133,7 +119,7 @@ export function applyPatternsPath({ puzzles, lessons, pathExtras, everydayReview
         const spec = plan.daily(i);
         sameNumbers(spec.q, `${lesson.id} daily ${i} question`);
         sameNumbers(spec.exp, `${lesson.id} daily ${i} explanation`);
-        if (difficulty === 'easy') checkEasyLength(spec.q, `${lesson.id} daily ${i}`);
+        if (difficulty === 'easy') checkEasyLength(spec.q, `${lesson.id} daily ${i}`, problems);
         const correctIndex = i % 3;
         return { prompt: spec.q, explanation: spec.exp, correctIndex, choices: arrange(spec.list, correctIndex) };
       });

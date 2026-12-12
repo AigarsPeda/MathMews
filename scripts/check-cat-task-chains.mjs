@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 
 const homeSource=ts.createSourceFile('app/index.tsx',fs.readFileSync('app/index.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-const stageSource=ts.createSourceFile('PetStage.tsx',fs.readFileSync('components/pet/PetStage.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const stageSource=ts.createSourceFile('use-stage-cat.tsx',fs.readFileSync('hooks/use-stage-cat.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 function find(source,predicate){let result;function visit(node){if(predicate(node))result=node;ts.forEachChild(node,visit);}visit(source);assert.ok(result,'Find source callback');return result;}
 const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
 function homeCallback(name,context){const node=find(homeSource,n=>ts.isVariableDeclaration(n)&&n.name.getText(homeSource)===name);return vm.runInNewContext(compile(`(${node.initializer.arguments[0].getText(homeSource)})`),context);}

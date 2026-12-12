@@ -29,27 +29,35 @@ type Props = {
   children: ReactNode;
 };
 
+type MenuAnchor = { x: number; y: number } | "trigger";
+
 export function AppActionMenu({ actions, label, showSectionTitles, blocked = false, style, size, children }: Props) {
   const trigger = useRef<View>(null);
-  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const disabled = blocked || actions.length === 0;
-  if (open && disabled) setOpen(false);
+  if (anchor && disabled) setAnchor(null);
 
   return <>
     <Pressable ref={trigger} style={[style, size]} accessibilityRole="button" accessibilityLabel={label}
-      accessibilityState={{ disabled, expanded: open && !disabled }} disabled={disabled}
+      accessibilityState={{ disabled, expanded: !!anchor && !disabled }} disabled={disabled}
       pointerEvents={blocked ? "none" : "auto"} onTouchStart={event => event.stopPropagation()}
-      onPress={() => setOpen(true)}>
+      onPress={event => {
+        const { pageX, pageY } = event?.nativeEvent ?? {};
+        // Keyboard and accessibility activation can omit the point or report (0, 0).
+        setAnchor(Number.isFinite(pageX) && Number.isFinite(pageY) && (pageX !== 0 || pageY !== 0)
+          ? { x: pageX, y: pageY } : "trigger");
+      }}>
       {children}
     </Pressable>
-    {open && !disabled && <ActionPopover trigger={trigger} actions={actions} label={label} showSectionTitles={showSectionTitles} onClose={() => setOpen(false)} />}
+    {anchor && !disabled && <ActionPopover trigger={trigger} anchor={anchor} actions={actions} label={label} showSectionTitles={showSectionTitles} onClose={() => setAnchor(null)} />}
   </>;
 }
 
 const menuFont = { MewsNunito700: PuzzleFontAssets.MewsNunito700 };
 
-function ActionPopover({ trigger, actions, label, showSectionTitles, onClose }: Pick<Props, "actions" | "label" | "showSectionTitles"> & {
+function ActionPopover({ trigger, anchor, actions, label, showSectionTitles, onClose }: Pick<Props, "actions" | "label" | "showSectionTitles"> & {
   trigger: RefObject<View | null>;
+  anchor: MenuAnchor;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -73,13 +81,16 @@ function ActionPopover({ trigger, actions, label, showSectionTitles, onClose }: 
       const top = insets.top + 8;
       const bottom = layout.height - insets.bottom - 8;
       const menuWidth = Math.min(right - left, Math.max(212, Math.min(290, width)));
-      const below = bottom - (y + height + 6);
-      const above = y - 6 - top;
+      const menuLeft = anchor === "trigger" ? x : anchor.x - menuWidth / 2;
+      const belowY = (anchor === "trigger" ? y + height : anchor.y) + 6;
+      const aboveY = (anchor === "trigger" ? y : anchor.y) - 6;
+      const below = bottom - belowY;
+      const above = aboveY - top;
       setPosition({
-        left: Math.max(left, Math.min(x, right - menuWidth)), width: menuWidth,
+        left: Math.max(left, Math.min(menuLeft, right - menuWidth)), width: menuWidth,
         ...(below >= above
-          ? { top: Math.max(top, y + height + 6), maxHeight: Math.min(bottom - top, below) }
-          : { bottom: layout.height - Math.min(bottom, y - 6), maxHeight: Math.min(bottom - top, above) }),
+          ? { top: Math.max(top, belowY), maxHeight: Math.min(bottom - top, below) }
+          : { bottom: layout.height - Math.min(bottom, aboveY), maxHeight: Math.min(bottom - top, above) }),
       });
     });
   }

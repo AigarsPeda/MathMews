@@ -1,7 +1,7 @@
 import { UnknownWell } from "./kit/PuzzleKit";
 import { useProofViewport } from "@/components/puzzle/PlayProofCaption";
 import { Ink, Quantity, Shape } from "@/constants/puzzle-theme";
-import { barAnswer, barName, type BarModel } from "@/utils/puzzle-bars";
+import { barChartPlan, type BarModel, type Transfer } from "@/utils/puzzle-bars";
 import {
   useContext,
   useEffect,
@@ -21,7 +21,6 @@ import {
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
-  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withDelay,
@@ -37,7 +36,7 @@ import { fitScaleLabels } from "./everyday/scaleLabels";
 import { ProofLine } from "./help/helpKit";
 import { ProofCaption } from "./kit/Focus";
 import { HelpProofContext } from "./kit/HelpProofContext";
-import { useRevealBeats } from "./kit/useRevealBeats";
+import { useBarReveal, useBarGuides } from "./useBarReveal";
 import { PuzzleText } from "./PuzzleText";
 
 // Bar labels are 20 pt bold navy on every axis and group, kept near 20 pt at accessibility sizes too.
@@ -180,36 +179,6 @@ export function BarColumn({
   );
 }
 
-type Transfer = {
-  from: number;
-  to: number;
-  amount: number;
-  sourceBottom: number;
-  targetBottom: number;
-};
-
-function levelTransfers(values: number[], mean: number) {
-  const levels = [...values],
-    pieces: Transfer[] = [];
-  values.forEach((value, from) => {
-    if (value <= mean) return;
-    values.forEach((_, to) => {
-      const amount = Math.min(levels[from] - mean, mean - levels[to]);
-      if (amount <= 0) return;
-      levels[from] -= amount;
-      pieces.push({
-        from,
-        to,
-        amount,
-        sourceBottom: levels[from],
-        targetBottom: levels[to],
-      });
-      levels[to] += amount;
-    });
-  });
-  return pieces;
-}
-
 function LevelPiece({
   piece,
   order,
@@ -270,83 +239,13 @@ export function BarChart({
   const { t } = useTranslation();
   const [inspected, setInspected] = useState<number | null>(null);
   const solving = !!onSolutionShown;
-  const comparing =
-    solving && (model.task === "difference" || model.task === "range");
-  const solution = useMemo(() => barAnswer(model), [model]);
-  const [low = 0, high = low] = solution.marks;
-  const transfers = useMemo(
-    () =>
-      model.task === "mean"
-        ? levelTransfers(model.values, solution.marks[0])
-        : [],
-    [model, solution],
-  );
-  const gap = comparing ? high - low : 0;
-  const mean = model.task === "mean" && solving;
-  const missing = model.task === "missing";
-  const read = model.task === "read",
-    extremum = model.task === "most" || model.task === "least";
-  const known = model.values.map((_, i) => i).filter((i) => i !== model.index);
-  const total = model.values.reduce((sum, value) => sum + value, 0);
-  const numericChoice =
-    submitted !== undefined && /^-?\d+(?:[.,]\d+)?$/.test(submitted)
-      ? Number(submitted.replace(",", "."))
-      : null;
-  const selectedBar = model.values.findIndex(
-    (_, index) => barName(model, index) === submitted,
-  );
-  const expectedHeight = extremum
-    ? low
-    : comparing
-      ? high
-      : Number(solution.answer);
-  const attemptHeight =
-    selectedBar >= 0
-      ? model.values[selectedBar]
-      : numericChoice === null
-        ? null
-        : comparing
-          ? low + numericChoice
-          : numericChoice;
-  const stackTotal =
-    solving && model.task === "total" && attemptHeight !== null;
-  // A miss: the child's bar turns amber and a 10 pt+ tinted cap spans the gap to the true level on that same bar.
-  const miss =
-    solving && attemptHeight !== null && attemptHeight !== expectedHeight;
-  const count = missing
-    ? known.length + 2
-    : mean
-      ? Math.max(1, transfers.length)
-      : comparing
-        ? help
-          ? 3
-          : 2
-        : read || extremum
-          ? 2
-          : model.values.length;
-  const givenTotal = model.total ?? total;
-  // The scale never changes on a miss: a total task keeps the entry axis; its child's total is a separate side bar.
-  // Under a given mean the chart scales to twice the mean: the total would stretch the axis and do the first step.
-  const missingTop =
-    model.mean === undefined
-      ? givenTotal
-      : Math.max(2 * model.mean, ...known.map((i) => model.values[i]));
-  const upper = Math.max(
-    missing ? missingTop : Math.max(...model.values),
-    stackTotal ? 0 : (attemptHeight ?? 0),
-  );
-  const targetStep = Math.max(1, upper / (5 * model.step));
-  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
-  const stride =
-    model.tick ??
-    model.step *
-      ([1, 2, 5, 10].map((n) => n * magnitude).find((n) => n >= targetStep) ??
-        targetStep);
-  const ceiling = Math.max(stride, Math.ceil(upper / stride) * stride);
-  const max =
-    model.task === "most" && ceiling === upper ? ceiling + stride : ceiling;
-  const ticks = Array.from({ length: max / stride + 1 }, (_, i) => i * stride);
-  const divisions = Array.from({length: Math.floor(max / model.step) + 1}, (_, i) => i * model.step);
+  const pictureHelp = !!help;
+  const plan = useMemo(() => barChartPlan(model, submitted, solving, pictureHelp),
+    [model, submitted, solving, pictureHelp]);
+  const {
+    solution, names, sequential, comparing, low, high, transfers, gap, mean, missing, read, extremum, known,
+    numericChoice, selectedBar, expectedHeight, attemptHeight, miss, count, givenTotal, max, ticks, divisions,
+  } = plan;
   const axis = useBarLabels(ticks.map(String));
   const amounts = useBarLabels(
     (missing && !solving
@@ -354,26 +253,11 @@ export function BarChart({
       : model.values
     ).map(String),
   );
-  const names = model.values.map((_, i) => barName(model, i));
   const letters = useBarLabels(names);
   const measured =
     measuredWidth > 0 && axis.ready && amounts.ready && letters.ready;
-  const beats = useRevealBeats(solving ? count : 0, {
-    awaitInitialPaint: solving,
-    onDone: onSolutionShown,
-    reducedSteps: true,
-    minTotal: 0,
-    lead: 70,
-    step: () => Math.min(850, 2600 / Math.max(1, count)),
-    hold: (n) => (n === count ? 160 : 65),
-  });
-  const { landed, reduced } = beats;
-  const clock = beats.position;
-  const position = useDerivedValue(() => (reduced ? landed : clock.value));
-  const settled = solving && beats.settled;
-  const progress = useDerivedValue(() =>
-    Math.max(0, Math.min(1, position.value - count + 1)),
-  );
+  const reveal = useBarReveal(count, onSolutionShown);
+  const { beats, position, landed, progress, settled } = reveal;
   const labelHeight = Math.max(letters.height, 24) + 8;
   // The chart fills the model area. The room Play gives is read at entry and kept through Check and both verdicts
   // (Play keeps the stage on a miss), so the plot never changes size and the chart never reflows.
@@ -456,7 +340,6 @@ export function BarChart({
   const lowIndex =
       solution.columns.find((i) => model.values[i] === low) ?? 0,
     highIndex = solution.columns.find((i) => model.values[i] === high) ?? 0;
-  const sequential = model.task === "total" || missing;
   const sequence = missing ? known : model.values.map((_, i) => i);
   const sequenceIndex = sequence[Math.min(landed, sequence.length - 1)];
   const readIndex = !solving
@@ -503,34 +386,8 @@ export function BarChart({
     plotWidth,
     model.values.length,
   ]);
-  const traceRead = useAnimatedStyle(() => {
-    const distance =
-      plotLeft -
-      axisWidth +
-      (((readIndex ?? 0) + 0.5) / model.values.length) * plotWidth;
-    const width =
-      distance *
-      (solving
-        ? Math.min(
-            1,
-            Math.max(0, position.value - (sequential ? landed : read ? 1 : 0)),
-          )
-        : 1);
-    return { width, left: axisWidth + distance - width };
-  });
-  const extremeGuide = useAnimatedStyle(() => {
-    const fraction = Math.max(
-      0,
-      Math.min(1, position.value / Math.max(1, count)),
-    );
-    const initial = model.task === "most" ? plotHeight : 0;
-    return {
-      bottom:
-        labelHeight -
-        7 +
-        initial +
-        ((plotHeight * low) / max - initial) * fraction,
-    };
+  const { traceRead, extremeGuide, gapInset, remainder } = useBarGuides(reveal, plan, {
+    plotLeft, axisWidth, plotWidth, plotHeight, labelHeight, readIndex,
   });
   const captions = Array.from({ length: count + 1 }, (_, n) =>
     n === count ? solution.caption : "",
@@ -540,13 +397,6 @@ export function BarChart({
     landed === count ? solution.caption : "",
     solving,
   );
-  // The highlighted gap grows up from the low bar (no fade, so it is never a see-through blend).
-  const gapInset = help ? 0 : 4;
-  const gapHeight = Math.max(0, y(gap) - gapInset);
-  const remainder = useAnimatedStyle(() => ({
-    height:
-      gapHeight * Math.max(0, Math.min(1, position.value - (help ? 2 : 1))),
-  }));
   return (
     <DiagramSurface beats={beats} playing={solving}>
       <View style={styles.wrap}>
@@ -648,7 +498,7 @@ export function BarChart({
                                   : i === landed - 1 &&
                                     !(miss && model.task === "total")
                           : extremum
-                            ? selectedGroup === barName(model, i)
+                            ? selectedGroup === names[i]
                             : inspected === i;
                         const labeled = solving
                           ? !settled &&

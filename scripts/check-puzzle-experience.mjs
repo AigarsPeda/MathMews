@@ -206,12 +206,24 @@ for (const puzzle of allPuzzles.filter(p => p.everyday?.model.kind === 'money'))
   const answer = model.task === 'afford' ? itemCount : amount / (model.unit === 'euros' ? 100 : 1);
   assert.equal(answer, Number(puzzle.choices[puzzle.correctIndex]), puzzle.id);
 }
-const { barAnswer } = loadPure('@/utils/puzzle-bars');
+const { barAnswer, barChartPlan } = loadPure('@/utils/puzzle-bars');
 for (const puzzle of allPuzzles.filter(p => p.everyday?.model.kind === 'bars')) {
   const model = puzzle.everyday.model, reveal = barAnswer(model);
   assert.equal(reveal.answer, puzzle.choices[puzzle.correctIndex], puzzle.id);
   assert.ok(reveal.columns.length && reveal.columns.every(i => i >= 0 && i < model.values.length), puzzle.id);
   assert.ok(reveal.marks.every(v => v >= 0 && v <= Math.max(...model.values)), puzzle.id);
+  const plan = barChartPlan(model, reveal.answer, true, false);
+  assert.equal(plan.miss, false, puzzle.id);
+  assert.equal(plan.ticks[0], 0, puzzle.id);
+  assert.ok(plan.ticks.at(-1) >= Math.max(...model.values), puzzle.id);
+  if (model.task === 'mean') {
+    const heights = [...model.values];
+    for (const { from, to, amount } of plan.transfers) {
+      heights[from] -= amount;
+      heights[to] += amount;
+    }
+    assert.ok(heights.every(height => height === Number(reveal.answer)), puzzle.id);
+  }
 }
 const { jugMeasure } = loadPure('@/utils/puzzle-capacity');
 for (const puzzle of allPuzzles.filter(p => p.everyday?.model.kind === 'capacity')) {

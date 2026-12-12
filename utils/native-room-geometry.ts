@@ -1,0 +1,190 @@
+import { type SofaBallRoll } from '@/utils/sofa-ball-roll';
+import { type SurfaceUse, type ItemSurface } from '@/utils/room-support-surface';
+import type { CatSleepPose } from '@/constants/cat-sleep';
+import { type CatGait } from '@/utils/native-cat-gaits';
+import { type CatMotionLeg, type CatTravelMotion } from '@/utils/native-cat-locomotion';
+import type { BedPhase } from '@/constants/bedroom-activities';
+import type { BathroomFixtureKind, BathroomPhase } from '@/constants/bathroom-activities';
+import type { RockingChair } from '@/utils/native-rocking-chair';
+import catalog from '@/assets/3d/native/catalog.json';
+import placementBounds from '@/constants/room-placement-bounds.json';
+import { type RoomPoint } from '@/utils/room-coordinates';
+import type { RoomItemOffset } from '@/types/game';
+
+export type Vec3 = [
+  number,
+  number,
+  number
+];
+export type ModelMetadata = {
+  kind: string;
+  renderScale: number;
+  center: number[];
+  min: number[];
+  max: number[];
+  animated: boolean;
+  wind?: boolean;
+  interactionBounds?: { node: string; min: number[]; max: number[] }[];
+  powerMaterials?: { node: string; color: number[] }[];
+  interactionParts?: { node: string; pivot: number[]; axis: number[]; angle: number; offset: number[]; mode: string }[];
+  drawer?: { surface: number[] };
+  cupboard?: { surface: number[]; clearance: number[] };
+  collisionBoxes?: { min: number[]; max: number[]; footprint?: number[][] }[];
+  placementBoxes?: { min: number[]; max: number[]; footprint?: number[][] }[];
+  supportSurfaces?: ItemSurface[];
+  surfaceUse?: SurfaceUse;
+  baseHull?: number[][];
+  wallMountBounds?: { min: number[]; max: number[] };
+  placementHull?: number[][];
+  leaves?: { node: string; contact: string; point: number[] }[];
+  bed?: { surface: number[]; covered: number[] };
+  bathroom?: { kind: BathroomFixtureKind; contact: number[]; sprayHeight?: number };
+};
+export type CollisionBox = { min: Vec3; max: Vec3 };
+type PlacementMetadata = Pick<ModelMetadata, "placementHull" | "collisionBoxes" | "placementBoxes" | "supportSurfaces" | "surfaceUse" | "baseHull" | "wallMountBounds" | "interactionBounds"> & { placementBoxesFrom?: string };
+const derivedPlacement = placementBounds as Record<string, PlacementMetadata>;
+export const NATIVE_MODEL_CATALOG: Record<string, ModelMetadata> = Object.fromEntries(
+  Object.entries(catalog as Record<string, ModelMetadata>).map(([id, metadata]) => {
+    const derived = derivedPlacement[id];
+    return [id, { ...metadata, ...derived, placementBoxes: derived?.placementBoxesFrom
+      ? derivedPlacement[derived.placementBoxesFrom].placementBoxes : derived?.placementBoxes }];
+  }),
+);
+export const FLOOR_Y = .068;
+export const ROOM_SPAN = 7.45;
+// Horizontal direction from the cat toward the room camera (+X, +Z).
+export const ROOM_VIEW_HEADING = Math.PI / 4;
+// Match the original room's orthographic camera exactly, including tall viewports.
+export const elevation = 6.1 / Math.hypot(8, 8, 6.1);
+export const vertical = Math.sqrt(1 - elevation * elevation);
+export const diagonal = Math.SQRT1_2;
+export type NativeRoomObject = {
+  /** Other objects carried by the editor preview, never persisted on the model. */
+  editingChildren?: NativeRoomObject[];
+  instanceId: string;
+  modelId: string;
+  scale: number;
+  heading: number;
+  position: Vec3;
+  min: Vec3;
+  max: Vec3;
+  solid: boolean;
+  collidable?: boolean;
+  movable: boolean;
+  poweredOn?: boolean;
+  opened?: boolean;
+  drawer?: Vec3;
+  cupboard?: Vec3;
+  cupboardFits?: boolean;
+  interactionBoxes?: CollisionBox[];
+  curtainOpen?: boolean;
+  fridgeOpen?: boolean | "ajar";
+  fridgeHingeSide?: "left" | "right";
+  spotlightAngle?: number;
+  spotlightSwivel?: number;
+  /** Fixed coordinate of a wall-mounted item's mounting plane. */
+  wallAxis?: 0 | 2;
+  /** Surface holding this lamp, reconstructed from its saved screen anchor. */
+  supportId?: string;
+  /** Carpet clearance along the camera ray, preserving the saved screen anchor. */
+  rugLift?: number;
+  /** Corrected wall anchor when a saved window placement lies outside the walls. */
+  placementOffset?: RoomItemOffset;
+  seat?: Vec3;
+  seatHeading?: number;
+  approach?: Vec3;
+  collisionBoxes?: CollisionBox[];
+  leaves?: Vec3[];
+  bed?: { surface: Vec3; covered: Vec3 };
+  bathroom?: { kind: BathroomFixtureKind; contact: Vec3 };
+};
+export type NativeRoomWorld = {
+  width: number;
+  height: number;
+  catScale: number;
+  kitchenNavigation?: boolean;
+  /** Keep this activity outside the selected fridge's entire door swing. */
+  fridgeDoorClearance?: string;
+  radius: number;
+  home: Vec3;
+  /** Original cat placement when furniture forces the navigation home onto nearby free floor. */
+  homeAnchor?: Vec3;
+  /** Keep the cat's torso clear of the loose toy until its first swat. */
+  toyClearance?: { center: Vec3; radius: number };
+  objects: NativeRoomObject[];
+};
+export type CatBrushPass = { from: Vec3; to: Vec3; side: number; instanceId: string };
+export type NativeTravel = {
+  /** Retain the planner's footprint for narrow aisles and open door approaches. */
+  navigation?: Pick<NativeRoomWorld, 'radius' | 'kitchenNavigation' | 'fridgeDoorClearance' | 'toyClearance'>;
+  sleepPose?: CatSleepPose;
+  wakeToSit?: boolean;
+  brushSide?: number;
+  through?: boolean;
+  entryMotion?: CatTravelMotion;
+  arcHeight?: number;
+  /** Fore/aft paw spacing on a small support; one is the ordinary stance. */
+  stance?: number;
+  launchStance?: number;
+  stanceWidth?: number;
+  launchStanceWidth?: number;
+  landingHeading?: number;
+  walkAfterLanding?: boolean;
+  landingLook?: Vec3;
+  /** The final walking step can load the haunches for this supported jump. */
+  prepareJump?: { target: Vec3; light: boolean };
+  voluntaryPerch?: Vec3;
+  watchToy?: boolean;
+  ballPush?: { id: number; impulse: Vec3 };
+  catchBall?: boolean;
+  sofaBallRoll?: SofaBallRoll;
+  contactKey?: string;
+  gait?: CatGait;
+  ramp?: number;
+  legs?: CatMotionLeg[];
+  paces?: number[];
+  awaitCompletion?: boolean;
+  path: Vec3[];
+  distance: number;
+  duration: number;
+  jump: boolean;
+  blocked?: boolean;
+  objectPath?: Vec3[];
+  objectDuration?: number;
+  heading?: number;
+  hideEatingProps?: boolean;
+  bowlApproach?: boolean;
+  elapsed?: number;
+  replanned?: boolean;
+  targetPosition?: Vec3;
+  treePlay?: boolean;
+  scratchingPost?: { center: Vec3; radius: number; top: number };
+  watchingWindow?: string;
+  plantPlay?: boolean;
+  playTargetId?: string;
+  pawTargetRadius?: number;
+  rockingChair?: RockingChair;
+  bed?: { instanceId: string; phase: BedPhase };
+  bathroom?: { instanceId: string; kind: BathroomFixtureKind; phase: BathroomPhase };
+};
+
+export function projectWorld(point: Vec3, width: number): RoomPoint {
+  'worklet';
+  const pixels = width / ROOM_SPAN;
+  return { x: (point[0] - point[2]) * diagonal * pixels,
+    y: (elevation * (point[0] + point[2]) * diagonal - vertical * (point[1] - .9)) * pixels };
+}
+export function unprojectFloor(point: RoomPoint, y: number, width: number): Vec3 {
+  'worklet';
+  const pixels = Math.max(1, width) / ROOM_SPAN;
+  const difference = point.x / pixels / diagonal;
+  const sum = (point.y / pixels + vertical * (y - .9)) / elevation / diagonal;
+  return [(sum + difference) / 2, y, (sum - difference) / 2];
+}
+export function catScreenPoint(position: Vec3, world: Pick<NativeRoomWorld, 'width' | 'catScale'>): RoomPoint {
+  'worklet';
+  return projectWorld([position[0], position[1] + .94 * world.catScale, position[2]], world.width);
+}
+export function catFloorPoint(point: RoomPoint, world: Pick<NativeRoomWorld, 'width' | 'catScale'>, y = FLOOR_Y): Vec3 {
+  return unprojectFloor(point, y + .94 * world.catScale, world.width).map((v, i) => i === 1 ? y : v) as Vec3;
+}

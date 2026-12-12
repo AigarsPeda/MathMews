@@ -44,3 +44,97 @@ export function barAnswer(model: BarModel): BarAnswer {
   const calculation = task === 'missing' ? [whole, ...known].join(' − ') + ' = ' : '';
   return { answer: String(value), caption: `${letter} = ${calculation}${value}`, columns: [i], marks: [value] };
 }
+
+export type Transfer = {
+  from: number;
+  to: number;
+  amount: number;
+  sourceBottom: number;
+  targetBottom: number;
+};
+
+function levelTransfers(values: number[], mean: number) {
+  const levels = [...values],
+    pieces: Transfer[] = [];
+  values.forEach((value, from) => {
+    if (value <= mean) return;
+    values.forEach((_, to) => {
+      const amount = Math.min(levels[from] - mean, mean - levels[to]);
+      if (amount <= 0) return;
+      levels[from] -= amount;
+      pieces.push({
+        from,
+        to,
+        amount,
+        sourceBottom: levels[from],
+        targetBottom: levels[to],
+      });
+      levels[to] += amount;
+    });
+  });
+  return pieces;
+}
+
+/** Keep the scale and the submitted answer stable while the reveal advances. */
+export function barChartPlan(model: BarModel, submitted: string | undefined, solving: boolean, help: boolean) {
+  const comparing =
+    solving && (model.task === "difference" || model.task === "range");
+  const solution = barAnswer(model);
+  const [low = 0, high = low] = solution.marks;
+  const transfers = model.task === "mean" ? levelTransfers(model.values, low) : [];
+  const gap = comparing ? high - low : 0;
+  const mean = model.task === "mean" && solving;
+  const missing = model.task === "missing";
+  const read = model.task === "read",
+    extremum = model.task === "most" || model.task === "least";
+  const known = model.values.map((_, i) => i).filter((i) => i !== model.index);
+  const total = model.values.reduce((sum, value) => sum + value, 0);
+  const numericChoice =
+    submitted !== undefined && /^-?\d+(?:[.,]\d+)?$/.test(submitted)
+      ? Number(submitted.replace(",", "."))
+      : null;
+  const names = model.values.map((_, i) => barName(model, i));
+  const selectedBar = names.findIndex(name => name === submitted);
+  const expectedHeight = extremum ? low : comparing ? high : Number(solution.answer);
+  let attemptHeight = numericChoice;
+  if (selectedBar >= 0) attemptHeight = model.values[selectedBar];
+  else if (comparing && numericChoice !== null) attemptHeight = low + numericChoice;
+  const stackTotal =
+    solving && model.task === "total" && attemptHeight !== null;
+  // A miss: the child's bar turns amber and a 10 pt+ tinted cap spans the gap to the true level on that same bar.
+  const miss =
+    solving && attemptHeight !== null && attemptHeight !== expectedHeight;
+  let count = model.values.length;
+  if (missing) count = known.length + 2;
+  else if (mean) count = Math.max(1, transfers.length);
+  else if (comparing && help) count = 3;
+  else if (comparing || read || extremum) count = 2;
+  const givenTotal = model.total ?? total;
+  // The scale never changes on a miss: a total task keeps the entry axis; its child's total is a separate side bar.
+  // Under a given mean the chart scales to twice the mean: the total would stretch the axis and do the first step.
+  const missingTop =
+    model.mean === undefined
+      ? givenTotal
+      : Math.max(2 * model.mean, ...known.map((i) => model.values[i]));
+  const upper = Math.max(
+    missing ? missingTop : Math.max(...model.values),
+    stackTotal ? 0 : (attemptHeight ?? 0),
+  );
+  const targetStep = Math.max(1, upper / (5 * model.step));
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  const stride =
+    model.tick ??
+    model.step *
+      ([1, 2, 5, 10].map((n) => n * magnitude).find((n) => n >= targetStep) ??
+        targetStep);
+  const ceiling = Math.max(stride, Math.ceil(upper / stride) * stride);
+  const max =
+    model.task === "most" && ceiling === upper ? ceiling + stride : ceiling;
+  const ticks = Array.from({ length: max / stride + 1 }, (_, i) => i * stride);
+  const divisions = Array.from({length: Math.floor(max / model.step) + 1}, (_, i) => i * model.step);
+  return {
+    solution, names, comparing, low, high, transfers, gap, mean, missing, read, extremum, known,
+    solving, help, sequential: model.task === "total" || missing, most: model.task === "most",
+    numericChoice, selectedBar, expectedHeight, attemptHeight, miss, count, givenTotal, max, ticks, divisions,
+  };
+}

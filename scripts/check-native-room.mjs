@@ -2021,8 +2021,8 @@ console.log('Verified real rocking-chair cushion alignment, approach/jumps, shar
 
 // Execute PetStage's wall-anchor save effect: a cached living room must never
 // call the bathroom's editing callback, even through many parent refreshes.
-const stageSource=fs.readFileSync('components/pet/PetStage.tsx','utf8');
-const stageAst=ts.createSourceFile('PetStage.tsx',stageSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+const stageSource=fs.readFileSync('hooks/use-stage-editor.ts','utf8');
+const stageAst=ts.createSourceFile('use-stage-editor.ts',stageSource,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const repairEffects=[];
 function findRepairEffect(node) {
   if(ts.isCallExpression(node) && node.expression.getText(stageAst)==='useEffect'

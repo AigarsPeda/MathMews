@@ -20,7 +20,7 @@ import { useProofCanvasPaint } from './ProofCanvas';
  * first mismatch; `mode="worked"` plays a valid solution.
  */
 import { PlayProofCaption, useProofViewport } from './PlayProofCaption';
-import { canSnapshotModel, useModelPaint } from './counting/useModelPaint';
+import { ProofFrame, proofFrameStyle, useProof } from './OperationProofFrame';
 import { BalanceGroups, BalanceWeight } from './BalanceModel';
 import { balanceTilt, BalanceScale } from '@/components/puzzle/BalanceScale';
 import { EquationBoardModel } from '@/components/puzzle/EquationBoardModel';
@@ -37,8 +37,8 @@ import { Land } from '@/components/puzzle/tiles/TileMotion';
 import { Ink, ProofMotion, PuzzleColors, Quantity, Shape } from '@/constants/puzzle-theme';
 import {
   balancePlan, buildPlan, claimPlan, equationLabel, equationPlan, estimatePlan, findPairsPlan, fixPlan, machinePlan, minus,
-  orderPlan, pairPlan, pathPlan, patternPlan, PROOF_HOLD, proofAnswer, proofChoice, repairPlan, routePlan, sign, stepLabel,
-  type OperationsPuzzle, type ProofMode, type ProofStep,
+  orderPlan, pairPlan, pathPlan, patternPlan, proofAnswer, proofChoice, repairPlan, routePlan, sign, stepLabel,
+  type OperationsPuzzle, type ProofMode,
 } from '@/utils/operations-reveal';
 import type { PuzzleAnswer } from '@/utils/puzzle-type';
 import { moderateScale } from '@/utils/scale';
@@ -68,42 +68,13 @@ type Props = {
   onSolutionShown?: () => void;
 };
 
-/* ------------------------------------------------------------------ */
-/* Shared clock, caption lane and atoms                                 */
-/* ------------------------------------------------------------------ */
+type ProofProps<K extends OperationsPuzzle['type']> = Omit<Props, 'puzzle'> & {
+  mode: ProofMode;
+  puzzle: Extract<OperationsPuzzle, { type: K }>;
+};
 
-/** Picture help plays an operations proof slower so each beat can be read: about 4 s in all, never more than 3.5 times slower. */
-const HELP_PACE_MS = 4000;
-
-function useProof(steps: readonly ProofStep[], onSolutionShown?: () => void, lead: number = ProofMotion.lead, hasCanvas = false, unhurried = false) {
-  const help = useContext(HelpProofContext);
-  const active = (unhurried && !!help) ? steps.reduce((sum, st) => sum + st.ms + (st.hold ?? PROOF_HOLD), lead) : 0;
-  const slow = active ? Math.max(1, Math.min(3.5, HELP_PACE_MS / active)) : 1;
-  return useRevealBeats(steps.length, {
-    step: b => (steps[b]?.ms ?? ProofMotion.beat[120]) * slow,
-    hold: n => (steps[n - 1]?.hold ?? PROOF_HOLD) * slow,
-    awaitInitialPaint: hasCanvas && canSnapshotModel, lead, minTotal: 0, reducedSteps: true, onDone: onSolutionShown,
-  });
-}
-
-/** The caption of the current committed state; the final equation replaces it on settle. */
-function captionOf(beats: RevealBeats, steps: readonly ProofStep[], final: string) {
-  if (beats.settled) return final;
-  return steps[Math.max(0, beats.landed - 1)]?.caption ?? final;
-}
-
-/** One reveal: model, a reserved caption lane, and the shared Pause / Skip / Watch again row. */
-function ProofFrame({ beats, steps, final, children, label, finalOnly = false }: {
-  beats: RevealBeats; steps: readonly ProofStep[]; final: string; children: ReactNode; label: string; finalOnly?: boolean;
-}) {
-  const text = finalOnly && !beats.settled ? '' : captionOf(beats, steps, final);
-  const [laidOut, setLaidOut] = useState(false);
-  const modelRef = useModelPaint(laidOut && !beats.nativePaintPending, beats);
-  return <RevealSurface beats={beats} style={styles.frame}>
-    <View ref={modelRef} collapsable={false} nativeID="play-proof-model" testID="play-proof-model" accessible accessibilityLabel={label} style={styles.model}
-      onLayout={({ nativeEvent: { layout } }) => setLaidOut(layout.width > 0 && layout.height > 0)}>{children}</View>
-    {text ? <PlayProofCaption><View testID={beats.settled ? "play-proof-equation" : undefined} nativeID={beats.settled ? "play-proof-equation" : undefined}><ProofCaption text={text} /></View></PlayProofCaption> : null}
-  </RevealSurface>;
+function useProofAnswer(puzzle: OperationsPuzzle, answer: Props['answer'], mode: ProofMode, isCorrect?: boolean) {
+  return useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
 }
 
 type Tone = 'given' | 'plain' | 'empty' | 'active' | 'right' | 'wrong' | 'soft';
@@ -240,11 +211,11 @@ const playing = (beats: RevealBeats, k: number) => !beats.settled && beats.lande
 
 
 
-function BalanceProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'balance' }> }) {
+function BalanceProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'balance'>) {
   const index = proofChoice(answer, puzzle.correctIndex, mode);
   const { t } = useTranslation();
   const plan = useMemo(() => balancePlan(puzzle, index, t), [puzzle, index, t]);
-  const beats = useProof(plan.steps, onSolutionShown, 0, true);
+  const beats = useProof(plan.steps, onSolutionShown, { lead: 0, hasCanvas: true });
   const { landed, settled } = beats;
   const rowsMode = plan.rows > 0;
   // Rows dealt so far (beats 1..dealt are the deals).
@@ -267,7 +238,7 @@ function BalanceProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<P
       </View> : <FaceText style={styles.sym}>{puzzle.payload.leftDisplay}</FaceText>}
     </View>;
   const right = <BalanceWeight value={plan.right} />;
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={`${puzzle.payload.leftDisplay} = ${plan.right}`}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={`${puzzle.payload.leftDisplay} = ${plan.right}`}>
     {/* Rows mode: a narrow right tray for the single weight, so the 44 pt rows fit the left tray (same as BalanceModel). */}
     <BalanceScale wide={rowsMode} rightWidth={rowsMode ? 96 : undefined} proofFocus={focus} tilt={tilt} left={left} right={right} />
   </ProofFrame>;
@@ -277,11 +248,11 @@ function BalanceProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<P
 /* Equation board                                                       */
 /* ------------------------------------------------------------------ */
 
-function EquationProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'equation_board' }> }) {
+function EquationProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'equation_board'>) {
   const { t } = useTranslation();
   const a0 = useMemo(() => answer ?? proofAnswer(puzzle, null, mode, true), [puzzle, answer, mode]);
   const plan = useMemo(() => equationPlan(puzzle, a0, mode, t), [puzzle, a0, mode, t]);
-  const beats = useProof(plan.steps, onSolutionShown, ProofMotion.lead, plan.tiles, true);
+  const beats = useProof(plan.steps, onSolutionShown, { hasCanvas: plan.tiles, unhurried: true });
   const { landed, settled } = beats;
   // The youngest players see a box and a ? tile instead of x.
   const box = puzzle.difficulty === 'easy' ? '□' : 'x', tile = puzzle.difficulty === 'easy' ? '?' : 'x';
@@ -296,13 +267,13 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<
   const progress = useDerivedValue(() => Math.min(1, Math.max(0, beats.position.value - inFlight)));
   const move = moveIndex >= 0 ? plan.moves[moveIndex] : null;
   if (!plan.tiles) {
-    return <RevealSurface beats={beats} style={styles.frame}>
+    return <RevealSurface beats={beats} style={proofFrameStyle}>
       <Text nativeID="play-proof-equation" testID="play-proof-equation" style={styles.eqLine}>{equationLabel(shown, box)}</Text>
     </RevealSurface>;
   }
   // A miss redraws the entry scale itself (same size, same place) and plays the child's moves on its own tiles.
   if (mode === 'attempt' && !plan.ok) {
-    return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={equationLabel(plan.states[0], box)}>
+    return <ProofFrame finalOnly beats={beats} plan={plan} label={equationLabel(plan.states[0], box)}>
       <EquationBoardModel equation={shown} imbalance lean={settled} unknown={tile}
         driven={move ? { from: plan.states[moveIndex], to: plan.states[moveIndex + 1], landed: move.operation === 'add' && move.amount > 0 ? 1 : 0, progress }
           : { from: shown, to: shown, landed: 2, progress }} />
@@ -313,7 +284,7 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<
   const sharing = move?.operation === 'divide' ? move.amount : 0;
   const xLabel = settled && plan.ok && shown.a === 1 && shown.b === 0 ? String(shown.c) : tile;
   const side = (units: number) => <UnitRow count={units} leaving={leaving ? { n: leaving, progress } : null} arriving={arriving ? { n: arriving, progress } : null} />;
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={equationLabel(plan.states[0], box)}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={equationLabel(plan.states[0], box)}>
     <BalanceScale wide proofFocus={move ? 1 : .5} loadHeight={loadHeight}
       left={<View style={styles.eqPan}>
         <ProofLanding landed={landed > 0 && plan.stepMove[at] >= 0}><View style={styles.wrapRow}>{Array.from({ length: shown.a }, (_, i) => <XTile key={i} label={xLabel} fading={sharing && i > 0 ? progress : null} />)}</View></ProofLanding>
@@ -370,7 +341,7 @@ function UnitTile({ motion }: { motion: { kind: 'leave' | 'arrive'; progress: Re
 /* Estimate                                                             */
 /* ------------------------------------------------------------------ */
 
-function EstimateProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'estimate' }> }) {
+function EstimateProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'estimate'>) {
   const index = proofChoice(answer, puzzle.correctIndex, mode);
   const { t } = useTranslation();
   const plan = useMemo(() => estimatePlan(puzzle, index, mode, t), [puzzle, index, mode, t]);
@@ -407,13 +378,13 @@ function TravellingTile({ from, to, start, duration = 1, position, children }: {
   return <Animated.View style={[styles.traveller, motion]}>{children}</Animated.View>;
 }
 
-function PairsProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'find_all_pairs' }> }) {
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
+function PairsProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'find_all_pairs'>) {
+  const a0 = useProofAnswer(puzzle, answer, mode, isCorrect);
   const plan = useMemo(() => findPairsPlan(puzzle, a0, mode), [puzzle, a0, mode]);
   const beats = useProof(plan.steps, onSolutionShown);
   const failed = plan.sums.findIndex(sum => sum !== puzzle.payload.target);
   const shown = beats.settled ? plan.pairs : plan.pairs.slice(0, Math.max(0, beats.landed - 1));
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={puzzle.question}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={puzzle.question}>
     <FindAllPairsTask puzzle={puzzle} pairs={shown} answered onChange={() => {}} missedPair={failed >= 0 ? plan.pairs[failed] : undefined} />
   </ProofFrame>;
 }
@@ -422,13 +393,13 @@ function PairsProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requir
 /* Fix the mistake (column work)                                        */
 /* ------------------------------------------------------------------ */
 
-function FixProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'fix_mistake' }> }) {
+function FixProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'fix_mistake'>) {
   const { t } = useTranslation();
   const index = proofChoice(answer, puzzle.correctIndex, mode);
   const plan = useMemo(() => fixPlan(puzzle, index, mode), [puzzle, index, mode]);
   const equationDetail = (useProofViewport()?.fontScale ?? 1) >= 2;
   const showSignature = !equationDetail && (mode !== 'attempt' || !!plan?.ok);
-  const beats = useProof(plan?.steps ?? [], onSolutionShown, ProofMotion.lead, showSignature);
+  const beats = useProof(plan?.steps ?? [], onSolutionShown, { hasCanvas: showSignature });
   if (!plan) return null;
   const { landed, settled } = beats;
   const offset = plan.op !== plan.written ? 2 : 1;
@@ -456,7 +427,7 @@ function FixProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props
       </View>;
     })}
   </View>;
-  return <ProofFrame beats={beats} steps={plan.steps} final={plan.ok && !equationDetail ? '' : plan.final} label={plan.ok && settled ? plan.final : `${plan.a} ${opShown} ${plan.b} = ${shownDigits.join('').trim()}`}>
+  return <ProofFrame beats={beats} plan={plan} final={plan.ok && !equationDetail ? '' : plan.final} label={plan.ok && settled ? plan.final : `${plan.a} ${opShown} ${plan.b} = ${shownDigits.join('').trim()}`}>
     <View style={[styles.claimCard, equationDetail && styles.compactClaim]}>
       {showSignature && <View style={styles.signature}><DiagramIcon name="cat" size={moderateScale(26)} /><Text maxFontSizeMultiplier={1.7} style={styles.signatureText}>{t('puzzleTypes.minkaTried')}</Text></View>}
       {plan.columns ? <View style={styles.columns}>
@@ -481,13 +452,13 @@ function FixProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props
 /* Function machine                                                     */
 /* ------------------------------------------------------------------ */
 
-function MachineProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'function_machine' }> }) {
+function MachineProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'function_machine'>) {
   const index = proofChoice(answer, puzzle.correctIndex, mode);
   const plan = useMemo(() => machinePlan(puzzle, index), [puzzle, index]);
   const help = useContext(HelpProofContext);
-  const beats = useProof(plan?.steps ?? [], onSolutionShown, undefined, false, true);
+  const beats = useProof(plan?.steps ?? [], onSolutionShown, { unhurried: true });
   if (!plan) return null;
-  return <ProofFrame beats={beats} steps={plan.steps} final={plan.final} label={puzzle.question}>
+  return <ProofFrame beats={beats} plan={plan} label={puzzle.question}>
     <MachineLane input={puzzle.payload.input} output={puzzle.payload.output} proof={{ plan, beats }}
       socket={<UnknownWell label={plan.rule} filled size={help ? 'lg' : undefined} />} />
   </ProofFrame>;
@@ -497,12 +468,12 @@ function MachineProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<P
 /* Operation path                                                       */
 /* ------------------------------------------------------------------ */
 
-function PathProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'operation_path' }> }) {
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
+function PathProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'operation_path'>) {
+  const a0 = useProofAnswer(puzzle, answer, mode, isCorrect);
   const plan = useMemo(() => pathPlan(puzzle, a0.kind === 'operators' ? a0.operators : []), [puzzle, a0]);
   const beats = useProof(plan.steps, onSolutionShown);
   const reached = beats.settled ? plan.rows : Math.max(0, beats.landed - 1);
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={puzzle.question}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={puzzle.question}>
     <OperationEquation numbers={[puzzle.payload.start, ...puzzle.payload.steps.map(step => step.operand)]}
       operators={plan.operators.slice(0, reached)} target={puzzle.payload.target} miss={!plan.ok && reached >= plan.rows}
       missedSlot={plan.operators.findIndex((op, i) => op !== puzzle.payload.steps[i]?.operator)} />
@@ -513,8 +484,8 @@ function PathProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Require
 /* Order numbers                                                        */
 /* ------------------------------------------------------------------ */
 
-function OrderProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'order_numbers' }> }) {
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
+function OrderProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'order_numbers'>) {
+  const a0 = useProofAnswer(puzzle, answer, mode, isCorrect);
   const order = a0.kind === 'order' ? a0.numbers : puzzle.payload.correctOrder;
   const plan = useMemo(() => orderPlan(puzzle, order, mode), [puzzle, order, mode]);
   const beats = useProof(plan.steps, onSolutionShown);
@@ -527,7 +498,7 @@ function OrderProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requir
   const left = Math.max(0, (width - rowW) / 2);
   const stopX = (i: number) => left + i * (size + gap);
   const flagged = mode === 'attempt' && !plan.ok ? plan.inversion : -1;
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={order.join(', ')}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={order.join(', ')}>
     <View style={{ alignSelf: 'stretch' }}>
     <View style={{ height: HINT_LANE }} />
     <View onLayout={onLayout} style={{ alignSelf: 'stretch', height: size }}>
@@ -547,12 +518,12 @@ function OrderProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requir
 /* Pair sum                                                             */
 /* ------------------------------------------------------------------ */
 
-function PairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'pair_sum' }> }) {
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
+function PairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'pair_sum'>) {
+  const a0 = useProofAnswer(puzzle, answer, mode, isCorrect);
   const indices = a0.kind === 'pair' ? a0.indices : puzzle.payload.correctIndices;
   const plan = useMemo(() => pairPlan(puzzle, indices), [puzzle, indices]);
   const beats = useProof(plan.steps, onSolutionShown);
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={puzzle.question}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={puzzle.question}>
     <PairEquation target={plan.target} miss={beats.settled && !plan.ok} slots={indices.map((index, part) => {
       const landed = beats.settled || beats.landed > part;
       return <ProofLanding key={part} landed={landed}><EquationTile value={landed ? puzzle.payload.numbers[index] : undefined}
@@ -577,10 +548,10 @@ function slotXs(n: number, tile: number) {
   return Array.from({ length: n }, (_, i) => i * (tile + PATTERN_GAP) + tile / 2);
 }
 
-function PatternProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'pattern_next' }> }) {
+function PatternProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'pattern_next'>) {
   const index = proofChoice(answer, puzzle.correctIndex, mode);
   const plan = useMemo(() => patternPlan(puzzle, index), [puzzle, index]);
-  const beats = useProof(plan.steps, onSolutionShown, ProofMotion.lead);
+  const beats = useProof(plan.steps, onSolutionShown);
   const seq = plan.sequence;
   const PATTERN_TILE = usePatternTile(seq.length + 1);
   const xs = slotXs(seq.length + 1, PATTERN_TILE);
@@ -594,7 +565,7 @@ function PatternProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<P
     : { from: hop, to: hop + 1, label: labels[hop] };
   const tileStyle = { width: PATTERN_TILE, minWidth: PATTERN_TILE, height: PATTERN_TILE, minHeight: PATTERN_TILE };
   // A hop band lives in a lane above the row; an equal lane below keeps the row centred. A miss shows no band: one amber tile, and the equation says the rest.
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={seq.join(', ')}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={seq.join(', ')}>
     <View style={[styles.patternBox, { width: xs.at(-1)! + PATTERN_TILE / 2 }]}>
       <View style={{ height: HOP_LANE }}>
         {!beats.settled && <HopBand key={`${band.from}-${beats.runId}`} runKey={`${band.from}-${beats.runId}`} x0={xs[band.from]} x1={Math.max(xs[band.to], xs[band.from] + PATTERN_TILE / 2)} label={band.label} />}
@@ -607,11 +578,11 @@ function PatternProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<P
   </ProofFrame>;
 }
 
-function RepairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'repair_pattern' }> }) {
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
+function RepairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'repair_pattern'>) {
+  const a0 = useProofAnswer(puzzle, answer, mode, isCorrect);
   const values = a0.kind === 'sequence' ? a0.values : puzzle.payload.solution;
   const plan = useMemo(() => repairPlan(puzzle, values, mode), [puzzle, values, mode]);
-  const beats = useProof(plan.steps, onSolutionShown, ProofMotion.lead);
+  const beats = useProof(plan.steps, onSolutionShown);
   const { landed, settled } = beats;
   const seq = plan.sequence;
   const PATTERN_TILE = usePatternTile(seq.length);
@@ -629,7 +600,7 @@ function RepairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requi
   const tileStyle = { width: PATTERN_TILE, minWidth: PATTERN_TILE, height: PATTERN_TILE, minHeight: PATTERN_TILE };
   // The band and its rule label always appear together.
   const hop = !ruleLabel || settled ? null : showingRule ? { from: anchors[0], to: anchors[1], label: ruleLabel } : interval >= 0 ? { from: interval, to: interval + 1, label: ruleLabel } : null;
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={plan.filled.map(v => v ?? '?').join(', ')}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={plan.filled.map(v => v ?? '?').join(', ')}>
     <View style={[styles.patternBox, { width: xs.at(-1)! + PATTERN_TILE / 2 }]}>
       <View style={{ height: HOP_LANE }}>
         {hop ? <HopBand key={`${landed}-${beats.runId}`} runKey={`${landed}-${beats.runId}`} x0={xs[hop.from]} x1={xs[hop.to]} label={hop.label} /> : null}
@@ -656,12 +627,10 @@ function RepairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requi
 /* Route grid                                                           */
 /* ------------------------------------------------------------------ */
 
-function RouteProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'route_grid' }> }) {
+function RouteProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'route_grid'>) {
   useModelStage();
-  const plan = useMemo(() => {
-    const route = proofAnswer(puzzle, answer, mode, !!isCorrect);
-    return routePlan(puzzle, route.kind === 'route' ? route.cells : [0]);
-  }, [puzzle, answer, mode, isCorrect]);
+  const route = useProofAnswer(puzzle, answer, mode, isCorrect);
+  const plan = useMemo(() => routePlan(puzzle, route.kind === 'route' ? route.cells : [0]), [puzzle, route]);
   const beats = useProof(plan.steps, onSolutionShown);
   const { landed, settled } = beats;
   const p = puzzle.payload;
@@ -674,7 +643,7 @@ function RouteProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requir
   const centre = (i: number) => ({ x: (i % p.columns) * (cellW + ROUTE_GAP) + cellW / 2, y: Math.floor(i / p.columns) * (cellH + ROUTE_GAP) + cellH / 2 });
   const H = rows * cellH + (rows - 1) * ROUTE_GAP;
   const path = plan.cells.slice(0, walked + 1);
-  return <ProofFrame beats={beats} steps={plan.steps} final={plan.final} label={puzzle.question}>
+  return <ProofFrame beats={beats} plan={plan} label={puzzle.question}>
     <View onLayout={onLayout} style={{ alignSelf: 'stretch', height: H }}>
       <RouteGridSurface width={width} columns={p.columns} count={p.cells.length} path={path} miss={mode === 'attempt' && !isCorrect} />
       {width > 0 && p.cells.map((c, i) => {
@@ -693,13 +662,13 @@ function RouteProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requir
 /* Target build                                                         */
 /* ------------------------------------------------------------------ */
 
-function BuildProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'target_build' }> }) {
+function BuildProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofProps<'target_build'>) {
   useKeepModelOrigin(useWindowDimensions().fontScale >= 2);
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
+  const a0 = useProofAnswer(puzzle, answer, mode, isCorrect);
   const operators = a0.kind === 'operators' ? a0.operators : puzzle.payload.solution;
   const plan = useMemo(() => buildPlan(puzzle, operators), [puzzle, operators]);
-  const beats = useProof(plan.steps, onSolutionShown, 0);
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={plan.final} label={puzzle.question}>
+  const beats = useProof(plan.steps, onSolutionShown, { lead: 0 });
+  return <ProofFrame finalOnly beats={beats} plan={plan} label={puzzle.question}>
     <OperationEquation numbers={puzzle.payload.numbers} operators={operators.slice(0, beats.settled ? operators.length : beats.landed)}
       target={puzzle.payload.target} miss={beats.settled && !plan.ok} missedSlot={operators.findIndex((op, i) => op !== puzzle.payload.solution[i])} />
   </ProofFrame>;
@@ -709,13 +678,13 @@ function BuildProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requir
 /* True / false                                                         */
 /* ------------------------------------------------------------------ */
 
-function ClaimProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'true_false' }> }) {
+function ClaimProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'true_false'>) {
   const { t } = useTranslation();
   const index = proofChoice(answer, puzzle.isTrue ? 0 : 1, mode);
   const plan = useMemo(() => claimPlan(puzzle, index, t), [puzzle, index, t]);
   const steps = plan?.steps;
   // The cat in the signed claim is a Skia drawing on both correct and retry paths.
-  const beats = useProof(steps ?? [], onSolutionShown, ProofMotion.lead, true);
+  const beats = useProof(steps ?? [], onSolutionShown, { hasCanvas: true });
   const { width, onLayout } = useWidth();
   const { fontScale } = useWindowDimensions();
   const compactClaim = fontScale >= 2;
@@ -743,7 +712,7 @@ function ClaimProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Pro
   const hopBoxes = placeLineLabels(hopLabels.map((label, i) => ({ n: i,
     center: (xs[i] + xs[i + 1]) / 2, width: (label.length * 14 + 4) * Math.min(fontScale, 1.4) })), width);
   const arcHeight = 42 + laneHeight * (hopBoxes.some(label => label.row) ? 2 : 1);
-  return <ProofFrame finalOnly beats={beats} steps={plan.steps} final={mode === 'attempt' ? plan.final : ''} label={plan.statement}>
+  return <ProofFrame finalOnly beats={beats} plan={plan} final={mode === 'attempt' ? plan.final : ''} label={plan.statement}>
     {claim}
     <View onLayout={onLayout} style={styles.claimModel}>
       {width > 0 && hops ? <View style={{ height: arcHeight + 18 + laneHeight * (labels.some(label => label.row) ? 2 : 1) }}>
@@ -798,8 +767,6 @@ const DIGIT = 56;
 
 const styles = StyleSheet.create({
   relation: { position: 'absolute', top: 0, width: 20, textAlign: 'center', fontSize: 17, fontWeight: '800', color: teal.edge },
-  frame: { alignSelf: 'stretch', gap: moderateScale(8) },
-  model: { alignSelf: 'stretch', gap: moderateScale(12), alignItems: 'center' },
   inline: { flexDirection: 'row', alignItems: 'center' },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: Shape.space.loose },
   num: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: moderateScale(6) },
