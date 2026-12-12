@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
-import { cancelAnimation, useSharedValue, withTiming } from 'react-native-reanimated';
-import { clampRoomCamera, pinchRoomCamera } from '@/utils/room-camera';
+import { cancelAnimation, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { clampRoomCamera, pinchRoomCamera, WIDE_VIEW, type CareView } from '@/utils/room-camera';
 
 const PAN_START_DISTANCE = 4;
+export type BallHit = { id: string; x: number; y: number };
+export type BallSwipe = (id: string, dx: number, dy: number, speed: number) => void;
 
 /** Gestures live on the unscaled viewport so the artwork and its hit targets move together. */
-export function useRoomCamera(width: number, height: number, enabled: boolean, reduceMotion: boolean, panEnabled = true, frameScale = 1, frameY = 0) {
+export function useRoomCamera(width: number, height: number, enabled: boolean, reduceMotion: boolean, panEnabled = true, frameScale = 1, frameY = 0, careView?: SharedValue<CareView>, ball?: SharedValue<BallHit | undefined>, onSwipe?: BallSwipe) {
   const [zoom, setZoom] = useState(1);
   const x = useSharedValue(0), y = useSharedValue(0), scale = useSharedValue(1);
   const start = useSharedValue({ x: 0, y: 0, scale: 1, focalX: 0, focalY: 0 });
   const panStart = useSharedValue({ x: 0, y: 0 });
   const touchStart = useSharedValue({ x: 0, y: 0 });
   const panning = useSharedValue(false);
+  const swiping = useSharedValue<string | undefined>(undefined);
   const reset = useCallback(() => {
     const duration = reduceMotion ? 0 : 180;
     x.set(withTiming(0, { duration })); y.set(withTiming(0, { duration }));
@@ -21,7 +24,14 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
   }, [reduceMotion, scale, x, y]);
   useEffect(() => { scheduleOnRN(reset); }, [width, height, reset]);
   const gesture = useMemo(() => {
+    // A deliberate gesture takes control for the rest of this care action.
+    const releaseFocus = () => {
+      'worklet';
+      if (careView && careView.get().scale !== 1) careView.set(withTiming(WIDE_VIEW, { duration: 280 }));
+    };
     const pinch = Gesture.Pinch().enabled(enabled).onStart(event => {
+      swiping.set(undefined);
+      releaseFocus();
       cancelAnimation(x); cancelAnimation(y); cancelAnimation(scale);
       start.set({ x: x.get() / frameScale, y: y.get() / frameScale, scale: scale.get(), focalX: (event.focalX - width / 2) / frameScale, focalY: (event.focalY - height / 2 - frameY) / frameScale });
     }).onUpdate(event => {
@@ -31,16 +41,23 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
     const pan = Gesture.Pan().enabled(enabled && panEnabled).minDistance(PAN_START_DISTANCE).maxPointers(1)
       .manualActivation(true).onTouchesDown((event, manager) => {
         panning.set(false);
+        swiping.set(undefined);
+        const touch = event.allTouches[0];
+        const hit = ball?.get();
+        if (hit && touch && event.allTouches.length === 1 && !reduceMotion && onSwipe) {
+          const dx = touch.x - width / 2 - x.get() - hit.x * scale.get();
+          const dy = touch.y - height / 2 - y.get() - hit.y * scale.get();
+          if (Math.hypot(dx, dy) <= 28) swiping.set(hit.id);
+        }
         // Release native item buttons immediately at normal zoom, rather than
         // leaving a manual recognizer pending until the finger moves.
-        if (scale.get() <= 1.001) { manager.fail(); return; }
-        const touch = event.allTouches[0];
+        if (!swiping.get() && scale.get() <= 1.001) { manager.fail(); return; }
         if (touch) touchStart.set({ x: touch.x, y: touch.y });
       }).onTouchesMove((event, manager) => {
         // Re-activating an active iOS pan resets its native recognizer to Began.
         if (panning.get()) return;
         // At 1× the surrounding page owns scrolling. A tap never activates pan.
-        if (scale.get() <= 1.001) manager.fail();
+        if (!swiping.get() && scale.get() <= 1.001) manager.fail();
         else if (event.numberOfTouches === 1) {
           const touch = event.allTouches[0];
           if (touch && Math.hypot(touch.x - touchStart.get().x, touch.y - touchStart.get().y) >= PAN_START_DISTANCE) {
@@ -54,13 +71,25 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         if (!panning.get()) manager.fail();
       }).onStart(() => {
         panning.set(true);
+        if (swiping.get()) return;
+        releaseFocus();
         cancelAnimation(x); cancelAnimation(y);
         panStart.set({ x: x.get(), y: y.get() });
       }).onUpdate(event => {
+        if (swiping.get()) return;
         const camera = clampRoomCamera(panStart.get().x + event.translationX, panStart.get().y + event.translationY, scale.get(), width, height);
         x.set(camera.x); y.set(camera.y);
-      }).onFinalize(() => { panning.set(false); });
+      }).onFinalize((event, success) => {
+        const id = swiping.get();
+        if (success && id && onSwipe && ball?.get()?.id === id) {
+          const dx = event.x - touchStart.get().x, dy = event.y - touchStart.get().y;
+          if (Math.hypot(dx, dy) >= 9)
+            scheduleOnRN(onSwipe, id, dx, dy, Math.hypot(event.velocityX, event.velocityY));
+        }
+        swiping.set(undefined);
+        panning.set(false);
+      });
     return Gesture.Simultaneous(pinch, pan);
-  }, [enabled, frameScale, frameY, height, panEnabled, panning, panStart, scale, start, touchStart, width, x, y]);
+  }, [ball, careView, enabled, frameScale, frameY, height, onSwipe, panEnabled, panning, panStart, reduceMotion, scale, start, swiping, touchStart, width, x, y]);
   return { x, y, scale, zoom, reset, gesture };
 }

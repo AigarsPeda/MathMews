@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { CoinPackSheet } from "@/components/economy/CoinPackSheet";
 import { CoinCounter, type HomeMetricLayout } from "@/components/economy/CoinCounter";
 import { BuyLifeSheet } from "@/components/economy/BuyLifeSheet";
@@ -8,10 +9,9 @@ import { useWorldClockNow } from "@/hooks/use-world-clock-now";
 import type { LivesState } from "@/types/game";
 import { applyLifeRegen, formatRegenClock, msUntilNextLife } from "@/utils/lives";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
 import { memo, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type GameHeaderStatsProps = {
   layout?: 'inline' | 'home';
@@ -19,14 +19,6 @@ type GameHeaderStatsProps = {
   streak?: number;
   lives: LivesState;
 };
-
-function triggerHaptic(
-  style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light,
-) {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(style);
-  }
-}
 
 function HomeLivesStat({ lives, coins, layout }: { lives: LivesState; coins: number; layout: HomeMetricLayout }) {
   const { t } = useTranslation();

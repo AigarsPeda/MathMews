@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { ParentGateSheet } from "@/components/economy/ParentGateSheet";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { AppBottomSheet } from "@/components/ui/AppBottomSheet";
@@ -13,7 +14,6 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   AppState,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -24,14 +24,6 @@ type CoinPackSheetProps = {
   visible: boolean;
   onClose: () => void;
 };
-
-function triggerHaptic(
-  style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light,
-) {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(style);
-  }
-}
 
 export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
   const { t } = useTranslation();

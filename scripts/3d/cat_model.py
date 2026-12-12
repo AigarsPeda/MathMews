@@ -503,7 +503,7 @@ def pose_cat(rig, state, t):
                 swing = (gait - .60) / .40
                 # Match stance velocity AND zero acceleration at both ends.
                 # The paw leaves/returns to support without a sudden kick.
-                travel, lift, pitch = paw_swing(swing, .80, .60, .105, y < 0)
+                travel, lift, pitch = paw_swing(swing, .80, .60, .105 if y < 0 else .094, y < 0)
             paw.location.y = y + travel
             paw.location.z = height + lift
             paw.scale.z = height

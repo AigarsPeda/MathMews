@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
 import { PuzzleColors } from "@/constants/puzzle-theme";
 import { storedRoomItems, withRoomPlacementDraft } from '@/utils/room-edit';
@@ -55,23 +56,15 @@ import {
 } from "@/utils/room-placement";
 import { moderateScale } from "@/utils/scale";
 import { WorldClockControl } from '@/components/pet/WorldClockControl';
-import * as Haptics from "expo-haptics";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
 
 type HomeContentProps = {
   game: ReturnType<typeof useGame>;

@@ -327,6 +327,7 @@ function renderHarness(file, exportName, mocks = {}, fontScale = 1) {
       }) }, Easing: { cubic: 'cubic', out: curve => `out-${curve}` }, ReduceMotion: { System: 'system' } },
     'react-i18next': { useTranslation: () => ({ t }) },
     '@/utils/scale': { moderateScale: value => value },
+    '@/utils/haptics': { triggerHaptic() {} },
     'expo-font': { useFonts: () => [true, null] },
     '@/constants/puzzle-fonts': { PuzzleFontAssets: {} },
     '@/constants/game': { GameColors: {}, MAX_LIVES: 3, getPuzzleCoinReward, getVisualHelpCost: () => 0 },

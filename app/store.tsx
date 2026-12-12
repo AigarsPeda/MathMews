@@ -1,8 +1,9 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { StorePacks } from "@/components/store/StorePacks";
 import { houseFurnitureInventory } from '@/utils/room-edit';
 import { startDecorationTiming, markDecorationTiming } from '@/utils/decoration-timing';
 import { useStoreCatalog } from "@/hooks/use-store-catalog";
-import { getActiveStoreSales, type StoreSale } from "@/utils/store-catalog";
+import { getActiveStoreSales, getCatalogStorePrice, type StoreSale } from "@/utils/store-catalog";
 import { STORE_SALE_CATEGORIES } from "@/utils/store-promotion";
 import { StoreSaleBanner } from "@/components/store/StoreSaleBanner";
 import { refreshStoreCatalog } from "@/services/store-catalog";
@@ -31,17 +32,7 @@ import { CAT_SKIN_IDS, type CatSkinId } from "@/constants/cat-skins";
 import { GameColors } from "@/constants/game";
 import { useAnimationActivity } from "@/hooks/use-animation-activity";
 import { useGame } from "@/contexts/GameProvider";
-import type {
-  BedPurchaseResult,
-  RoomPurchaseResult,
-  ToyPurchaseResult,
-  DecorationPurchaseResult,
-  SkinPurchaseResult,
-} from "@/types/store";
-import {
-  getDecorationStorePrice,
-  isDecorationUnlocked,
-} from "@/utils/decoration-store";
+import type { BedPurchaseResult, RoomPurchaseResult } from "@/types/store";
 import {
   DECORATION_STORE_CATEGORY_GROUPS,
   DECORATION_IDS_BY_STORE_TAB,
@@ -52,45 +43,28 @@ import {
   countPlacedDecorations,
   countPlacedToys,
 } from "@/utils/room-placement";
-import {
-  getToyStorePrice,
-  isToyUnlocked,
-} from "@/utils/toy-store";
-import {
-  getBedStorePrice,
-  isBedUnlocked,
-} from "@/utils/bed-store";
-import {
-  getRoomStorePrice,
-  isRoomUnlocked,
-} from "@/utils/room-store";
-import {
-  getSkinStorePrice,
-  isSkinUnlocked,
-} from "@/utils/skin-store";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   FlatList,
-  Platform,
   Pressable,
   StyleSheet,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
-
 const FEEDBACK_VISIBLE_MS = 2800;
 const storeItemKey = (id: string) => id;
+
+type Furniture =
+  | { kind: "bed"; id: CatBedId }
+  | { kind: "toy"; id: CatToyId }
+  | { kind: "decoration"; id: CatDecorationId };
+type Product = Furniture | { kind: "room"; id: CatRoomId } | { kind: "skin"; id: CatSkinId };
+const messageSuffix = { room: "", skin: "Skin", toy: "Toy", decoration: "Decoration", bed: "Bed" } as const;
 
 type StoreFeedback = {
   icon: AppIconName;
@@ -255,56 +229,82 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     router.replace("/");
   }, [recordInteraction, router]);
 
-  const showPurchaseMessage = useCallback(
-    (result: RoomPurchaseResult, roomId: CatRoomId): StoreFeedback => {
-      const name = t(`store.roomStyles.${roomId}.name`);
-      switch (result) {
-        case "queued": return { icon:"coin",message:t("store.purchaseQueued") };
-        case "unavailable": return { icon:"warning",message:t("store.walletOffline") };
-        case "price_changed": return { icon:"coin",message:t("store.priceChanged") };
-        case "purchased":
-          return {
-            icon: "home",
-            message: t("store.purchased", { name }),
-          };
-        case "already_owned":
-          return {
-            icon: "check",
-            message: t("store.alreadyOwned"),
-          };
-        case "insufficient_funds": {
-          const price = getRoomStorePrice(roomId);
-          const cost = price.kind === "coins" ? price.amount : 0;
-          return {
-            icon: "coin",
-            message: t("store.needCoins", { cost }),
-          };
-        }
-        default:
-          return {
-            icon: "warning",
-            message: t("store.unavailable"),
-          };
-      }
-    },
-    [t],
-  );
+  const buy = useCallback(async (item: Product, expectedPrice?: number) => {
+    const furniture = item.kind !== "room" && item.kind !== "skin";
+    if (furniture) {
+      if (leavingForDecoration.current || purchasingFurniture.current) return;
+      purchasingFurniture.current = true;
+      setBuyingFurniture(true);
+    }
 
-  const handleBuy = useCallback(
-    async (roomId: CatRoomId, expectedPrice?: number) => {
+    let result: RoomPurchaseResult | BedPurchaseResult;
+    try {
       recordInteraction();
       triggerHaptic();
-      const result = await purchaseRoom(roomId, expectedPrice);
-      if (result === "purchased" || result === "queued") {
-        triggerHaptic();
+      if (furniture) startDecorationTiming(item.id);
+      switch (item.kind) {
+        case "room": result = await purchaseRoom(item.id, expectedPrice); break;
+        case "skin": result = await purchaseSkin(item.id, expectedPrice); break;
+        case "bed": result = await purchaseBed(item.id, expectedPrice); break;
+        case "toy": result = await purchaseToy(item.id, expectedPrice); break;
+        case "decoration": result = await purchaseDecoration(item.id, expectedPrice); break;
       }
-      if (result !== "already_owned") {
-        const { icon, message } = showPurchaseMessage(result, roomId);
-        showFeedback(icon, message);
+    } finally {
+      if (furniture) {
+        purchasingFurniture.current = false;
+        setBuyingFurniture(false);
       }
-    },
-    [purchaseRoom, recordInteraction, showFeedback, showPurchaseMessage],
-  );
+    }
+
+    if (result === "purchased" || result === "queued") {
+      if (furniture) return openDecoration(item);
+      triggerHaptic();
+      if (result === "queued") return showFeedback("coin", t("store.purchaseQueued"));
+      if (item.kind === "room") {
+        return showFeedback("home", t("store.purchased", { name: t(`store.roomStyles.${item.id}.name`) }));
+      }
+      return showFeedback("cat", t("store.purchasedSkin", { name: t(`store.skinName.${item.id}`) }));
+    }
+
+    const suffix = messageSuffix[item.kind];
+    switch (result) {
+      case "already_owned":
+        if (item.kind === "toy" || item.kind === "decoration") {
+          showFeedback("check", t(`store.alreadyOwned${suffix}`));
+        }
+        return;
+      case "unavailable": return showFeedback("warning", t("store.walletOffline"));
+      case "price_changed": return showFeedback("coin", t("store.priceChanged"));
+      case "insufficient_funds": {
+        const price = getCatalogStorePrice(item.kind, item.id);
+        const cost = price.kind === "coins" ? price.amount : 0;
+        return showFeedback("coin", t(`store.needCoins${suffix}`, { cost }));
+      }
+      default: return showFeedback("warning", t(`store.unavailable${suffix}`));
+    }
+  }, [openDecoration, purchaseBed, purchaseDecoration, purchaseRoom, purchaseSkin, purchaseToy,
+    recordInteraction, showFeedback, t]);
+
+  const place = useCallback((item: Furniture) => {
+    if (leavingForDecoration.current) return;
+    recordInteraction();
+    triggerHaptic();
+    const placed = item.kind === "bed" ? equipBed(item.id)
+      : item.kind === "toy" ? placeToyInRoom(item.id) : placeDecorationInRoom(item.id);
+    if (placed) openDecoration(item);
+  }, [equipBed, openDecoration, placeDecorationInRoom, placeToyInRoom, recordInteraction]);
+
+  const remove = useCallback((item: Furniture) => {
+    recordInteraction();
+    triggerHaptic();
+    const removed = item.kind === "bed" ? removeBedFromRoom()
+      : item.kind === "toy" ? removeToyFromRoom(item.id) : removeDecorationFromRoom(item.id);
+    if (removed) {
+      const title = t(`store.${item.kind}Name.${item.id}`);
+      const name = item.kind === "bed" ? title : title.replace(/\n/g, " ");
+      showFeedback("box", t("store.removedFromRoom", { name }));
+    }
+  }, [recordInteraction, removeBedFromRoom, removeDecorationFromRoom, removeToyFromRoom, showFeedback, t]);
 
   const handleEquip = useCallback(
     (roomId: CatRoomId) => {
@@ -317,323 +317,6 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
       }
     },
     [equipRoom, recordInteraction, showFeedback, t],
-  );
-
-  const showBedPurchaseMessage = useCallback(
-    (result: BedPurchaseResult, bedId: CatBedId): StoreFeedback => {
-      const bedName = t(`store.bedName.${bedId}`);
-      switch (result) {
-        case "queued": return { icon:"coin",message:t("store.purchaseQueued") };
-        case "unavailable": return { icon:"warning",message:t("store.walletOffline") };
-        case "price_changed": return { icon:"coin",message:t("store.priceChanged") };
-        case "purchased":
-          return {
-            icon: "bed",
-            message: t("store.purchasedBed", { name: bedName }),
-          };
-        case "already_owned":
-          return {
-            icon: "check",
-            message: t("store.alreadyOwnedBed"),
-          };
-        case "insufficient_funds": {
-          const price = getBedStorePrice(bedId);
-          const cost = price.kind === "coins" ? price.amount : 0;
-          return {
-            icon: "coin",
-            message: t("store.needCoinsBed", { cost }),
-          };
-        }
-        default:
-          return {
-            icon: "warning",
-            message: t("store.unavailableBed"),
-          };
-      }
-    },
-    [t],
-  );
-
-  const handleBuyBed = useCallback(
-    async (bedId: CatBedId, expectedPrice?: number) => {
-      if (leavingForDecoration.current || purchasingFurniture.current) return;
-      purchasingFurniture.current = true;
-      setBuyingFurniture(true);
-      recordInteraction();
-      triggerHaptic();
-      startDecorationTiming(bedId);
-      const result = await purchaseBed(bedId, expectedPrice).finally(() => { purchasingFurniture.current = false; setBuyingFurniture(false); });
-      if (result === "purchased" || result === "queued") {
-        openDecoration({ kind: "bed", id: bedId });
-        return;
-      }
-      if (result !== "already_owned") {
-        const { icon, message } = showBedPurchaseMessage(result, bedId);
-        showFeedback(icon, message);
-      }
-    },
-    [openDecoration, purchaseBed, recordInteraction, showBedPurchaseMessage, showFeedback],
-  );
-
-  const handleEquipBed = useCallback(
-    (bedId: CatBedId) => {
-      if (leavingForDecoration.current) return;
-      recordInteraction();
-      triggerHaptic();
-      const equipped = equipBed(bedId);
-      if (equipped) {
-        openDecoration({ kind: "bed", id: bedId });
-      }
-    },
-    [equipBed, openDecoration, recordInteraction],
-  );
-
-  const handleRemoveBed = useCallback(
-    (bedId: CatBedId) => {
-      recordInteraction();
-      triggerHaptic();
-      const removed = removeBedFromRoom();
-      if (removed) {
-        showFeedback(
-          "box",
-          t("store.removedFromRoom", {
-            name: t(`store.bedName.${bedId}`),
-          }),
-        );
-      }
-    },
-    [recordInteraction, removeBedFromRoom, showFeedback, t],
-  );
-
-  const showToyPurchaseMessage = useCallback(
-    (result: ToyPurchaseResult, toyId: CatToyId): StoreFeedback => {
-      const toyName = t(`store.toyName.${toyId}`).replace(/\n/g, " ");
-      switch (result) {
-        case "queued": return { icon:"coin",message:t("store.purchaseQueued") };
-        case "unavailable": return { icon:"warning",message:t("store.walletOffline") };
-        case "price_changed": return { icon:"coin",message:t("store.priceChanged") };
-        case "purchased":
-          return {
-            icon: "play",
-            message: t("store.purchasedToy", { name: toyName }),
-          };
-        case "already_owned":
-          return {
-            icon: "check",
-            message: t("store.alreadyOwnedToy"),
-          };
-        case "insufficient_funds": {
-          const price = getToyStorePrice(toyId);
-          const cost = price.kind === "coins" ? price.amount : 0;
-          return {
-            icon: "coin",
-            message: t("store.needCoinsToy", { cost }),
-          };
-        }
-        default:
-          return {
-            icon: "warning",
-            message: t("store.unavailableToy"),
-          };
-      }
-    },
-    [t],
-  );
-
-  const handleBuyToy = useCallback(
-    async (toyId: CatToyId, expectedPrice?: number) => {
-      if (leavingForDecoration.current || purchasingFurniture.current) return;
-      purchasingFurniture.current = true;
-      setBuyingFurniture(true);
-      recordInteraction();
-      triggerHaptic();
-      startDecorationTiming(toyId);
-      const result = await purchaseToy(toyId, expectedPrice).finally(() => { purchasingFurniture.current = false; setBuyingFurniture(false); });
-      if (result === "purchased" || result === "queued") {
-        openDecoration({ kind: "toy", id: toyId });
-        return;
-      }
-      const { icon, message } = showToyPurchaseMessage(result, toyId);
-      showFeedback(icon, message);
-    },
-    [openDecoration, purchaseToy, recordInteraction, showFeedback, showToyPurchaseMessage],
-  );
-
-  const handlePlaceToy = useCallback(
-    (toyId: CatToyId) => {
-      if (leavingForDecoration.current) return;
-      recordInteraction();
-      triggerHaptic();
-      const placed = placeToyInRoom(toyId);
-      if (placed) {
-        openDecoration({ kind: "toy", id: toyId });
-      }
-    },
-    [placeToyInRoom, openDecoration, recordInteraction],
-  );
-
-  const handleRemoveToy = useCallback(
-    (toyId: CatToyId) => {
-      recordInteraction();
-      triggerHaptic();
-      const removed = removeToyFromRoom(toyId);
-      if (removed) {
-        showFeedback(
-          "box",
-          t("store.removedFromRoom", {
-            name: t(`store.toyName.${toyId}`).replace(/\n/g, " "),
-          }),
-        );
-      }
-    },
-    [recordInteraction, removeToyFromRoom, showFeedback, t],
-  );
-
-  const showDecorationPurchaseMessage = useCallback(
-    (result: DecorationPurchaseResult, decorationId: CatDecorationId): StoreFeedback => {
-      const decorationName = t(`store.decorationName.${decorationId}`).replace(
-        /\n/g,
-        " ",
-      );
-      switch (result) {
-        case "queued": return { icon:"coin",message:t("store.purchaseQueued") };
-        case "unavailable": return { icon:"warning",message:t("store.walletOffline") };
-        case "price_changed": return { icon:"coin",message:t("store.priceChanged") };
-        case "purchased":
-          return {
-            icon: "plant",
-            message: t("store.purchasedDecoration", { name: decorationName }),
-          };
-        case "already_owned":
-          return {
-            icon: "check",
-            message: t("store.alreadyOwnedDecoration"),
-          };
-        case "insufficient_funds": {
-          const price = getDecorationStorePrice(decorationId);
-          const cost = price.kind === "coins" ? price.amount : 0;
-          return {
-            icon: "coin",
-            message: t("store.needCoinsDecoration", { cost }),
-          };
-        }
-        default:
-          return {
-            icon: "warning",
-            message: t("store.unavailableDecoration"),
-          };
-      }
-    },
-    [t],
-  );
-
-  const handleBuyDecoration = useCallback(
-    async (decorationId: CatDecorationId, expectedPrice?: number) => {
-      if (leavingForDecoration.current || purchasingFurniture.current) return;
-      purchasingFurniture.current = true;
-      setBuyingFurniture(true);
-      recordInteraction();
-      triggerHaptic();
-      startDecorationTiming(decorationId);
-      const result = await purchaseDecoration(decorationId, expectedPrice).finally(() => { purchasingFurniture.current = false; setBuyingFurniture(false); });
-      if (result === "purchased" || result === "queued") {
-        openDecoration({ kind: "decoration", id: decorationId });
-        return;
-      }
-      const { icon, message } = showDecorationPurchaseMessage(
-        result,
-        decorationId,
-      );
-      showFeedback(icon, message);
-    },
-    [
-      openDecoration,
-      purchaseDecoration,
-      recordInteraction,
-      showDecorationPurchaseMessage,
-      showFeedback,
-    ],
-  );
-
-  const handlePlaceDecoration = useCallback(
-    (decorationId: CatDecorationId) => {
-      if (leavingForDecoration.current) return;
-      recordInteraction();
-      triggerHaptic();
-      const placed = placeDecorationInRoom(decorationId);
-      if (placed) {
-        openDecoration({ kind: "decoration", id: decorationId });
-      }
-    },
-    [placeDecorationInRoom, openDecoration, recordInteraction],
-  );
-
-  const handleRemoveDecoration = useCallback(
-    (decorationId: CatDecorationId) => {
-      recordInteraction();
-      triggerHaptic();
-      const removed = removeDecorationFromRoom(decorationId);
-      if (removed) {
-        showFeedback(
-          "box",
-          t("store.removedFromRoom", {
-            name: t(`store.decorationName.${decorationId}`).replace(/\n/g, " "),
-          }),
-        );
-      }
-    },
-    [recordInteraction, removeDecorationFromRoom, showFeedback, t],
-  );
-
-  const showSkinPurchaseMessage = useCallback(
-    (result: SkinPurchaseResult, skinId: CatSkinId): StoreFeedback => {
-      const skinName = t(`store.skinName.${skinId}`);
-      switch (result) {
-        case "queued": return { icon:"coin",message:t("store.purchaseQueued") };
-        case "unavailable": return { icon:"warning",message:t("store.walletOffline") };
-        case "price_changed": return { icon:"coin",message:t("store.priceChanged") };
-        case "purchased":
-          return {
-            icon: "cat",
-            message: t("store.purchasedSkin", { name: skinName }),
-          };
-        case "already_owned":
-          return {
-            icon: "check",
-            message: t("store.alreadyOwnedSkin"),
-          };
-        case "insufficient_funds": {
-          const price = getSkinStorePrice(skinId);
-          const cost = price.kind === "coins" ? price.amount : 0;
-          return {
-            icon: "coin",
-            message: t("store.needCoinsSkin", { cost }),
-          };
-        }
-        default:
-          return {
-            icon: "warning",
-            message: t("store.unavailableSkin"),
-          };
-      }
-    },
-    [t],
-  );
-
-  const handleBuySkin = useCallback(
-    async (skinId: CatSkinId, expectedPrice?: number) => {
-      recordInteraction();
-      triggerHaptic();
-      const result = await purchaseSkin(skinId, expectedPrice);
-      if (result === "purchased" || result === "queued") {
-        triggerHaptic();
-      }
-      if (result !== "already_owned") {
-        const { icon, message } = showSkinPurchaseMessage(result, skinId);
-        showFeedback(icon, message);
-      }
-    },
-    [purchaseSkin, recordInteraction, showSkinPurchaseMessage, showFeedback],
   );
 
   const handleEquipSkin = useCallback(
@@ -673,119 +356,80 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   }, [activeTab, ownedOnly, unlockedRooms, unlockedSkins, unlockedBeds, unlockedToys, unlockedDecorations]);
 
   const renderStoreCard = useCallback(({ item: id }: { item: string }) => {
+    function purchaseProps(item: Product, owned: boolean) {
+      const price = getCatalogStorePrice(item.kind, item.id);
+      const cost = price.kind === "coins" ? price.amount : 0;
+      const onBuy = (expectedPrice?: number) => buy(item, expectedPrice);
+      return {
+        price,
+        isOwned: owned,
+        canAfford: price.kind !== "coins" || wallet.coins >= cost,
+        onBuy: () => onBuy(cost),
+        onPreview: () => {
+          const name = item.kind === "room" ? t(`store.roomStyles.${item.id}.name`) : t(`store.${item.kind}Name.${item.id}`);
+          setPreview({ ...item, name, owned, onBuy });
+        },
+      };
+    }
+
     if (activeTab === "rooms") {
       const roomId = id as CatRoomId;
-      const price = getRoomStorePrice(roomId);
-      const owned = isRoomUnlocked(roomId, unlockedRooms);
-      const canAfford =
-        price.kind !== "coins" || wallet.coins >= price.amount;
-
       return (
-        <RoomStoreCard
-          key={roomId}
-          roomId={roomId}
-          isOwned={owned}
+        <RoomStoreCard key={id} roomId={roomId}
+          {...purchaseProps({ kind: "room", id: roomId }, unlockedRooms.includes(roomId))}
           isEquipped={equippedRoomId === roomId}
-          canAfford={canAfford}
-          onPreview={() => setPreview({ kind: "room", id: roomId, name: t(`store.roomStyles.${roomId}.name`), owned, onBuy: expectedPrice => handleBuy(roomId, expectedPrice) })}
-          onBuy={() => handleBuy(roomId, price.kind === "coins" ? price.amount : 0)}
           onEquip={() => handleEquip(roomId)}
         />
       );
     }
     if (activeTab === "colors") {
       const skinId = id as CatSkinId;
-      const price = getSkinStorePrice(skinId);
-      const owned = isSkinUnlocked(skinId, unlockedSkins);
-      const canAfford =
-        price.kind !== "coins" || wallet.coins >= price.amount;
-
       return (
-        <CatSkinStoreCard
-          key={skinId}
-          skinId={skinId}
-          isOwned={owned}
+        <CatSkinStoreCard key={id} skinId={skinId}
+          {...purchaseProps({ kind: "skin", id: skinId }, unlockedSkins.includes(skinId))}
           isEquipped={equippedSkinId === skinId}
-          canAfford={canAfford}
-          onPreview={() => setPreview({ kind: "skin", id: skinId, name: t(`store.skinName.${skinId}`), owned, onBuy: expectedPrice => handleBuySkin(skinId, expectedPrice) })}
-          onBuy={() => handleBuySkin(skinId, price.kind === "coins" ? price.amount : 0)}
           onEquip={() => handleEquipSkin(skinId)}
         />
       );
     }
     if (activeTab === "beds") {
-      const bedId = id as CatBedId;
-      const price = getBedStorePrice(bedId);
-      const owned = isBedUnlocked(bedId, unlockedBeds);
-      const canAfford =
-        price.kind !== "coins" || wallet.coins >= price.amount;
-
+      const bed: Furniture = { kind: "bed", id: id as CatBedId };
       return (
-        <BedStoreCard
-          key={bedId}
-          bedId={bedId}
-          isOwned={owned}
-          isEquipped={equippedBedId === bedId}
-          canAfford={canAfford}
-          onPreview={() => setPreview({ kind: "bed", id: bedId, name: t(`store.bedName.${bedId}`), owned, onBuy: expectedPrice => handleBuyBed(bedId, expectedPrice) })}
-          onBuy={() => handleBuyBed(bedId, price.kind === "coins" ? price.amount : 0)}
-          onEquip={() => handleEquipBed(bedId)}
-          onRemove={() => handleRemoveBed(bedId)}
+        <BedStoreCard key={id} bedId={bed.id}
+          {...purchaseProps(bed, unlockedBeds.includes(bed.id))}
+          isEquipped={equippedBedId === id}
+          onEquip={() => place(bed)}
+          onRemove={() => remove(bed)}
         />
       );
     }
     if (activeTab === "toys") {
-      const toyId = id as CatToyId;
-      const price = getToyStorePrice(toyId);
-      const owned = isToyUnlocked(toyId, unlockedToys);
-      const canAfford =
-        price.kind !== "coins" || wallet.coins >= price.amount;
-
+      const toy: Furniture = { kind: "toy", id: id as CatToyId };
       return (
-        <ToyStoreCard
-          key={toyId}
-          toyId={toyId}
-          isOwned={owned}
-          placedCount={countPlacedToys(toyId, placedToys)}
-          storedCount={inventory.get(`toy:${toyId}`)?.count ?? 0}
-          availabilityLabel={availabilityLabel("toy", toyId)}
-          canAfford={canAfford}
-          onPreview={() => setPreview({ kind: "toy", id: toyId, name: t(`store.toyName.${toyId}`), owned, onBuy: expectedPrice => handleBuyToy(toyId, expectedPrice) })}
-          onBuy={() => handleBuyToy(toyId, price.kind === "coins" ? price.amount : 0)}
-          onPlace={() => handlePlaceToy(toyId)}
-          onRemove={() => handleRemoveToy(toyId)}
+        <ToyStoreCard key={id} toyId={toy.id}
+          {...purchaseProps(toy, unlockedToys.includes(toy.id))}
+          placedCount={countPlacedToys(toy.id, placedToys)}
+          storedCount={inventory.get(`toy:${id}`)?.count ?? 0}
+          availabilityLabel={availabilityLabel("toy", toy.id)}
+          onPlace={() => place(toy)}
+          onRemove={() => remove(toy)}
         />
       );
     }
-    const decorationId = id as CatDecorationId;
-    const price = getDecorationStorePrice(decorationId);
-    const owned = isDecorationUnlocked(decorationId, unlockedDecorations);
-    const canAfford =
-      price.kind !== "coins" || wallet.coins >= price.amount;
-
+    const decoration: Furniture = { kind: "decoration", id: id as CatDecorationId };
     return (
-      <DecorationStoreCard
-        key={decorationId}
-        decorationId={decorationId}
-        isOwned={owned}
-        placedCount={countPlacedDecorations(
-          decorationId,
-          placedDecorations,
-        )}
-        storedCount={inventory.get(`decoration:${decorationId}`)?.count ?? 0}
-        availabilityLabel={availabilityLabel("decoration", decorationId)}
-        canAfford={canAfford}
-        onPreview={() => setPreview({ kind: "decoration", id: decorationId, name: t(`store.decorationName.${decorationId}`), owned, onBuy: expectedPrice => handleBuyDecoration(decorationId, expectedPrice) })}
-        onBuy={() => handleBuyDecoration(decorationId, price.kind === "coins" ? price.amount : 0)}
-        onPlace={() => handlePlaceDecoration(decorationId)}
-        onRemove={() => handleRemoveDecoration(decorationId)}
+      <DecorationStoreCard key={id} decorationId={decoration.id}
+        {...purchaseProps(decoration, unlockedDecorations.includes(decoration.id))}
+        placedCount={countPlacedDecorations(decoration.id, placedDecorations)}
+        storedCount={inventory.get(`decoration:${id}`)?.count ?? 0}
+        availabilityLabel={availabilityLabel("decoration", decoration.id)}
+        onPlace={() => place(decoration)}
+        onRemove={() => remove(decoration)}
       />
     );
   }, [activeTab, wallet.coins, unlockedRooms, unlockedSkins, unlockedBeds, unlockedToys,
     unlockedDecorations, equippedRoomId, equippedSkinId, equippedBedId, placedToys, placedDecorations,
-    inventory, availabilityLabel, t, handleBuy, handleEquip, handleBuySkin, handleEquipSkin,
-    handleBuyBed, handleEquipBed, handleRemoveBed, handleBuyToy, handlePlaceToy, handleRemoveToy,
-    handleBuyDecoration, handlePlaceDecoration, handleRemoveDecoration]);
+    inventory, availabilityLabel, t, buy, place, remove, handleEquip, handleEquipSkin]);
 
   if (!isReady) {
     return (
@@ -883,9 +527,9 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
         owned={preview && ['toy', 'decoration', 'bed'].includes(preview.kind) ? inventory.has(`${preview.kind}:${preview.id}`) : preview?.owned}
         availabilityLabel={preview ? availabilityLabel(preview.kind, preview.id) : undefined}
         onPlace={preview && (inventory.get(`${preview.kind}:${preview.id}`)?.count ?? 0) > 0 ? () => {
-          if (preview.kind === 'toy') handlePlaceToy(preview.id as CatToyId);
-          if (preview.kind === 'decoration') handlePlaceDecoration(preview.id as CatDecorationId);
-          if (preview.kind === 'bed') handleEquipBed(preview.id as CatBedId);
+          if (preview.kind === "toy") place({ kind: "toy", id: preview.id as CatToyId });
+          if (preview.kind === "decoration") place({ kind: "decoration", id: preview.id as CatDecorationId });
+          if (preview.kind === "bed") place({ kind: "bed", id: preview.id as CatBedId });
         } : undefined} pet={pet} coins={wallet.coins} onClose={() => setPreview(null)} onSaveGoal={() => {
         if (!preview) return;
         setProgress(current => ({ ...current, storeGoal: { kind: preview.kind, id: preview.id } }));

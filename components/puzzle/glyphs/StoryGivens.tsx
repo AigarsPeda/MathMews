@@ -217,8 +217,6 @@ const styles = StyleSheet.create({
   bagLabel: {fontSize: 20, fontWeight: '800', textAlign: 'center'},
   hop: { position: 'absolute', top: 0, textAlign: 'center', color: Ink.text, fontWeight: '800', fontSize: 20 },
   rates: { alignSelf: 'stretch', alignItems: 'center', marginVertical: 6, paddingTop: 4, gap: 8, justifyContent: 'center' },
-  rate: { gap: 4 },
-  each: { fontSize: 16, textAlign: 'left' },
   rateLabels: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, alignItems: 'center', justifyContent: 'center' },
   limitLabel: { position: 'absolute', color: Ink.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
   limitBand: {position: 'absolute', height: 20, borderRadius: 10, backgroundColor: Quantity.teal.fill},

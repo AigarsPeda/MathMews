@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
 import { CloudSaveList } from "@/components/cloud-save/CloudSaveList";
@@ -12,7 +13,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -23,14 +23,6 @@ type RestoreMenuContentProps = {
   onBack?: () => void;
   onClose: () => void;
 };
-
-function triggerHaptic(
-  style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light,
-) {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(style);
-  }
-}
 
 export function RestoreMenuContent({
   onBack,

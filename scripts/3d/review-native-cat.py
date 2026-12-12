@@ -16,6 +16,20 @@ arm=next(o for o in scene.objects if o.type=='ARMATURE')
 # Sample every exported action, including extreme care/play poses. This catches
 # spikes and disconnected joint weighting after glTF conversion.
 body = next(o for o in scene.objects if o.name.startswith('Game cat skin'))
+fur = next(o for o in scene.objects if o.name.startswith('Short plush fur'))
+# Compare each fibre with its own rest length. The longer saddle hairs
+# should not mask stretching in the much shorter muzzle coat.
+def hair_lengths(mesh):
+    tips = np.empty((len(mesh.vertices), 3), dtype=np.float32)
+    mesh.vertices.foreach_get('co', tips.ravel())
+    assert np.isfinite(tips).all() and np.abs(tips).max() < 3.5, 'Invalid fur coordinates'
+    edges = np.empty((len(mesh.edges), 2), dtype=np.int32)
+    mesh.edges.foreach_get('vertices', edges.ravel())
+    return np.linalg.norm(tips[edges[:,0]]-tips[edges[:,1]], axis=1)
+
+
+rest_lengths = hair_lengths(fur.data)
+assert rest_lengths.min() > 0 and rest_lengths.max() < .145
 tail_vertices = [v.index for v in body.data.vertices
                  if (body.matrix_world @ v.co).z > 1.25 and (body.matrix_world @ v.co).y > .30]
 arm.animation_data.action = None
@@ -29,7 +43,8 @@ for track in arm.animation_data.nla_tracks:
         points = np.empty(len(mesh.vertices)*3); mesh.vertices.foreach_get('co', points); points = points.reshape((-1, 3))
         assert np.isfinite(points).all(), clip+' contains a non-finite skin vertex'
         assert np.max(np.abs(points)) < 3.5, clip+' contains an exploded skin vertex'
-        edges = np.array([edge.vertices[:] for edge in mesh.edges], dtype=np.int32)
+        edges = np.empty((len(mesh.edges), 2), dtype=np.int32)
+        mesh.edges.foreach_get('vertices', edges.ravel())
         longest = np.linalg.norm(points[edges[:, 0]]-points[edges[:, 1]], axis=1).max()
         assert longest < .35, clip+' contains a stretched skin edge: '+str(longest)
         if clip.startswith(('restLoaf', 'restCrescent', 'restSide')):
@@ -40,6 +55,9 @@ for track in arm.animation_data.nla_tracks:
             tail_height = max((body.matrix_world @ mesh.vertices[i].co).z for i in tail_vertices)
             assert tail_height < 1.0, 'Sleeping tail skin stays upright or stretches above its resting bones'
         evaluated.to_mesh_clear()
+        hairs = fur.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+        stretch = hair_lengths(hairs) / rest_lengths
+        assert stretch.max() < 1.15, clip+' stretches a hair by '+str(stretch.max())
 print('POSE_CHECK', len(arm.animation_data.nla_tracks), 'clips, five samples each', flush=True)
 scene.camera.data.ortho_scale=2.7
 scene.camera.location=(5,-8,2.7)

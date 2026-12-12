@@ -1,3 +1,4 @@
+import { normalizeQuantities } from "@/utils/store-inventory";
 import { MODERN_KITCHEN_COUNTER_IDS, MODERN_KITCHEN_FLOOR_SHELF_IDS, MODERN_KITCHEN_SINK_IDS, MODERN_KITCHEN_ISLAND_IDS, MODERN_KITCHEN_FRIDGE_IDS, MODERN_KITCHEN_INDUCTION_IDS, MODERN_KITCHEN_STORAGE_IDS } from "@/constants/modern-kitchen";
 import { DOOR_DECORATION_IDS, LAMP_DECORATION_IDS, CURTAIN_DECORATION_IDS } from "@/constants/home-details-decorations";
 import { KITCHEN_DECORATION_IDS, BEDROOM_DECORATION_IDS, HALLOWEEN_DECORATION_IDS } from "@/constants/room-furnishings";
@@ -157,13 +158,6 @@ export function getDecorationStorePrice(
   return getCatalogStorePrice("decoration", decorationId);
 }
 
-export function isDecorationUnlocked(
-  decorationId: CatDecorationId,
-  decorationsUnlocked: CatDecorationId[],
-): boolean {
-  return decorationsUnlocked.includes(decorationId);
-}
-
 export function normalizeDecorationsUnlocked(
   value: unknown,
   placedDecorationIds: CatDecorationId[] = [],
@@ -195,7 +189,7 @@ export function getDecorationOwnedCount(
   decorationId: CatDecorationId,
   progress: Pick<Progress, "decorationsUnlocked" | "decorationQuantities">,
 ): number {
-  if (!isDecorationUnlocked(decorationId, progress.decorationsUnlocked as CatDecorationId[])) {
+  if (!progress.decorationsUnlocked.includes(decorationId)) {
     return 0;
   }
 
@@ -208,31 +202,8 @@ export function normalizeDecorationQuantities(
   decorationsUnlocked: CatDecorationId[],
   placedDecorations: PlacedDecoration[] = [],
 ): Record<string, number> {
-  const quantities: Record<string, number> = {};
-
-  if (value && typeof value === "object") {
-    for (const [id, count] of Object.entries(value as Record<string, unknown>)) {
-      const resolved = resolveCatDecorationId(id);
-      if (resolved && typeof count === "number" && count > 0) {
-        quantities[resolved] = count;
-      }
-    }
-  }
-
-  for (const id of decorationsUnlocked) {
-    if ((quantities[id] ?? 0) < 1) {
-      quantities[id] = 1;
-    }
-  }
-
-  for (const id of decorationsUnlocked) {
-    const placedCount = countPlacedDecorations(id, placedDecorations);
-    if (placedCount > (quantities[id] ?? 0)) {
-      quantities[id] = placedCount;
-    }
-  }
-
-  return quantities;
+  return normalizeQuantities(value, decorationsUnlocked, resolveCatDecorationId,
+    id => countPlacedDecorations(id, placedDecorations));
 }
 
 export function tryPurchaseDecoration(params: {
@@ -263,10 +234,7 @@ export function tryPurchaseDecoration(params: {
     };
   }
 
-  const alreadyUnlocked = isDecorationUnlocked(
-    decorationId,
-    params.decorationsUnlocked,
-  );
+  const alreadyUnlocked = params.decorationsUnlocked.includes(decorationId);
 
   if (price.kind === "free") {
     return {

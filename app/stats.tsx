@@ -1,5 +1,6 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { IconText as Text } from "@/components/ui/IconText";
-import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
+import { ScreenBackButton } from "@/components/ui/ScreenBackButton";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { getPuzzlesByDifficulty, PUZZLE_DIFFICULTIES } from "@/constants/puzzles";
 import { useLocale } from "@/contexts/LocaleProvider";
@@ -14,24 +15,16 @@ import {
   summarizeTopicStats,
   type TopicStatsRow,
 } from "@/utils/topic-stats";
-import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
 
 function formatPercent(value: number | null): string {
   if (value === null) return "—";
@@ -109,15 +102,6 @@ export default function StatsScreen() {
     return null;
   })();
 
-  const handleBack = useCallback(() => {
-    triggerHaptic();
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/puzzles");
-  }, [router]);
-
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <ScrollView
@@ -125,14 +109,7 @@ export default function StatsScreen() {
         contentContainerStyle={styles.screen}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable
-          onPress={handleBack}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-        >
-          <BackButtonLabel style={styles.backText} />
-        </Pressable>
+        <ScreenBackButton fallback="/puzzles" />
 
         <Text style={styles.title}>{t("stats.title")}</Text>
         <Text style={styles.subtitle}>{t("stats.subtitle")}</Text>
@@ -219,16 +196,6 @@ const styles = StyleSheet.create({
     paddingTop: moderateScale(4),
     paddingBottom: moderateScale(24),
     gap: moderateScale(12),
-  },
-  backBtn: {
-    minHeight: moderateScale(48),
-    justifyContent: "center",
-    alignSelf: "flex-start",
-  },
-  backText: {
-    fontSize: moderateScale(16),
-    fontWeight: "700",
-    color: GameColors.text,
   },
   title: {
     fontSize: moderateScale(28),

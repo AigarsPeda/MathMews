@@ -28,7 +28,8 @@ import { getPlacedToyDisplaySize, getPlacedToyRotationIndex } from '@/constants/
 import { isRoomDoor } from '@/constants/home-rooms';
 import { WALL_MOUNT_PLANE, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX, WALL_PLACEMENT_BOTTOM, WALL_PLACEMENT_TOP } from '@/constants/room-geometry';
 import { isRoomBackgroundDecoration } from '@/utils/room-depth';
-import { hangingToyPosition } from '@/utils/native-hanging-toy';
+import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
+import { HANGING_TOY_PAD_RADIUS, hangingToyPosition } from '@/utils/native-hanging-toy';
 import { roomOffsetToPoint, type RoomPoint } from '@/utils/room-coordinates';
 import type { RoomActivityPlan, RoomActivityStep } from '@/utils/room-activities';
 import type { PlacedDecoration, PlacedToy, RoomItemOffset, RoomLayerItem } from '@/types/game';
@@ -201,6 +202,8 @@ export type NativeTravel = {
   prepareJump?: { target: Vec3; light: boolean };
   voluntaryPerch?: Vec3;
   watchToy?: boolean;
+  ballPush?: { id: number; impulse: Vec3 };
+  catchBall?: boolean;
   sofaBallRoll?: SofaBallRoll;
   contactKey?: string;
   gait?: CatGait;
@@ -217,6 +220,7 @@ export type NativeTravel = {
   objectDuration?: number;
   heading?: number;
   hideEatingProps?: boolean;
+  bowlApproach?: boolean;
   elapsed?: number;
   replanned?: boolean;
   targetPosition?: Vec3;
@@ -282,6 +286,17 @@ export function unprojectFloor(point: RoomPoint, y: number, width: number): Vec3
   const sum = (point.y / pixels + vertical * (y - .9)) / elevation / diagonal;
   return [(sum + difference) / 2, y, (sum - difference) / 2];
 }
+/** Project a finger stroke onto the floor, then scale its momentum independently
+ * of camera zoom. Keep the impulse small enough for a child to play across a room. */
+export function ballSwipeImpulse(dx: number, dy: number, speed: number): Vec3 | undefined {
+  const distance = Math.hypot(dx, dy);
+  if (!Number.isFinite(distance) || distance < 9 || !Number.isFinite(speed)) return;
+  const [x, , z] = unprojectFloor({x: dx, y: dy}, .9, ROOM_SPAN);
+  const magnitude = .27 + .32 * Math.min(1, distance / 105) + .21 * Math.min(1, speed / 850);
+  const gain = magnitude / Math.hypot(x, z);
+  return [x * gain, .018, z * gain];
+}
+
 export function catScreenPoint(position: Vec3, world: Pick<NativeRoomWorld, 'width' | 'catScale'>): RoomPoint {
   'worklet';
   return projectWorld([position[0], position[1] + .94 * world.catScale, position[2]], world.width);
@@ -653,6 +668,30 @@ export function buildNativeRoomWorld(options: {
   if (world.home !== home) world.homeAnchor = home;
   return world;
 }
+
+// Floor samples and swept paths must allow the same reach over low bases.
+function catObstacleMargin(modelId: string, world: NativeRoomWorld) {
+  'worklet';
+  const { radius, catScale } = world;
+  if (isCatFeederDecorationId(modelId)) return Math.min(radius, .3 * catScale) + .015;
+  if (/^catTree|^toy-scratchPost/.test(modelId)) return Math.min(radius, .4 * catScale) + .015;
+  if (isPlayablePlant(modelId)) return Math.min(radius, .65 * catScale) + .015;
+  return radius + .015;
+}
+
+function detailedDiningShape(object: NativeRoomObject, world: NativeRoomWorld) {
+  'worklet';
+  return world.kitchenNavigation && (isKitchenChairDecorationId(object.modelId) || object.modelId === 'kitchenDiningTable');
+}
+
+function floorObstacles(object: NativeRoomObject, dining = false): CollisionBox[] {
+  'worklet';
+  if (object.collisionBoxes?.length && (dining || isPlayablePlant(object.modelId) || object.modelId === 'lampFloorArc')) {
+    return object.collisionBoxes;
+  }
+  return [object];
+}
+
 export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): boolean {
   'worklet';
   const r = world.radius;
@@ -674,17 +713,14 @@ export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): 
       if (o.instanceId === world.fridgeDoorClearance && fridgeDoorSweepDistance(point, o) < r + .015) return false;
       if (point[0] < o.min[0] - r - .015 || point[0] > o.max[0] + r + .015
         || point[2] < o.min[2] - r - .015 || point[2] > o.max[2] + r + .015) continue;
-      const dining = world.kitchenNavigation && (isKitchenChairDecorationId(o.modelId) || o.modelId === 'kitchenDiningTable');
-      const boxes = (dining || isPlayablePlant(o.modelId) || o.modelId === 'lampFloorArc') && o.collisionBoxes?.length ? o.collisionBoxes : [o];
+      const dining = detailedDiningShape(o, world);
+      const boxes = floorObstacles(o, dining);
+      const margin = catObstacleMargin(o.modelId, world);
       for (const box of boxes) {
         if (box.min[1] > FLOOR_Y + .8 * world.catScale) continue;
         const x = Math.max(box.min[0], Math.min(box.max[0], point[0]));
         const z = Math.max(box.min[2], Math.min(box.max[2], point[2]));
-        // The low base can sit beneath the reaching paws; keep the torso outside it.
-        const clearance = isCatFeederDecorationId(o.modelId) ? Math.min(r, .3 * world.catScale)
-          : /^catTree|^toy-scratchPost/.test(o.modelId) ? Math.min(r, .4 * world.catScale)
-          : isPlayablePlant(o.modelId) ? Math.min(r, .65 * world.catScale) : r;
-        const margin = clearance + .015, dx = point[0] - x, dz = point[2] - z;
+        const dx = point[0] - x, dz = point[2] - z;
         // A silhouette is inside its bounding box. Most floor samples are far
         // away, so only nearby ones need the detailed chair/table polygon test.
         if (dx * dx + dz * dz >= margin * margin) continue;
@@ -785,11 +821,10 @@ function clearLine(a: Vec3, b: Vec3, world: NativeRoomWorld): boolean {
   };
   for (const object of world.objects) {
     if ((object.interactionBoxes??[]).some(box=>hits(box,world.radius+.015))) return false;
-    if (!object.solid || world.kitchenNavigation && (isKitchenChairDecorationId(object.modelId)||object.modelId==='kitchenDiningTable')) continue;
-    const radius=(isCatFeederDecorationId(object.modelId)?Math.min(world.radius,.3*world.catScale)
-      :/^catTree|^toy-scratchPost/.test(object.modelId)?Math.min(world.radius,.4*world.catScale)
-      :isPlayablePlant(object.modelId)?Math.min(world.radius,.65*world.catScale):world.radius)+.015;
-    const boxes=(isPlayablePlant(object.modelId)||object.modelId==='lampFloorArc')&&object.collisionBoxes?.length?object.collisionBoxes:[object];
+    // Dining silhouettes already use their detailed polygons in the floor samples.
+    if (!object.solid || detailedDiningShape(object, world)) continue;
+    const radius = catObstacleMargin(object.modelId, world);
+    const boxes = floorObstacles(object);
     if (boxes.some(box=>hits(box,radius))) return false;
   }
   return true;
@@ -1042,10 +1077,12 @@ export function findPlantApproach(start: Vec3, object: NativeRoomObject, world: 
 }
 
 export function findHangingToyApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
-  return findPawApproach(start, [hangingToyPosition(object)], .1 * object.scale, world, object.collisionBoxes);
+  // Match the contact radius of the suspended ball. The larger leaf
+  // tolerance can leave the paw short when approaching behind the post.
+  return findPawApproach(start, [hangingToyPosition(object)], .1 * object.scale, world, object.collisionBoxes, HANGING_TOY_PAD_RADIUS * world.catScale);
 }
 
-function findPawApproach(start: Vec3, points: Vec3[], targetRadius: number, world: NativeRoomWorld, obstacles?: NativeRoomObject['collisionBoxes']): Vec3 | undefined {
+function findPawApproach(start: Vec3, points: Vec3[], targetRadius: number, world: NativeRoomWorld, obstacles?: NativeRoomObject['collisionBoxes'], padRadius = .18 * world.radius): Vec3 | undefined {
   const candidates: { position: Vec3; cost: number }[] = [];
   for (const point of points) for (const radius of [.6, .75, .9, 1.05, 1.2])
     for (let i = 0; i < 64; i++) {
@@ -1067,8 +1104,12 @@ function findPawApproach(start: Vec3, points: Vec3[], targetRadius: number, worl
         }
         return Math.hypot(...shoulder.map((v, k) => v - point[k]));
       }));
-      if (reach < .69 * world.catScale + targetRadius + .18 * world.radius)
-        candidates.push({ position, cost: reach + .08 * approachCost(start, position, heading, world.catScale) });
+      if (reach < .69 * world.catScale + targetRadius + padRadius) {
+        // Leave room to bend the elbow on a swat. Longer reaches are a
+        // fallback for a toy hemmed in by furniture or a wall.
+        const extension = obstacles ? Math.max(0, radius - .9) * world.catScale : 0;
+        candidates.push({ position, cost: reach + 2 * extension + .08 * approachCost(start, position, heading, world.catScale) });
+      }
     }
   // Favor a comfortable paw reach over stopping at the first distant contact edge.
   candidates.sort((a, b) => a.cost - b.cost);
@@ -1611,14 +1652,30 @@ export function findBathroomApproach(start: Vec3, object: NativeRoomObject, worl
   return undefined;
 }
 
+// The two mittens meet roughly .7 rig units in front of the root. Prefer
+// running straight in, then try either side of an edge or obstacle.
+function pounceApproach(start: Vec3, goal: Vec3, world: NativeRoomWorld): Vec3 | undefined {
+  const incoming = Math.atan2(goal[0] - start[0], goal[2] - start[2]);
+  for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const heading = incoming + turn * Math.PI / 4;
+    const reach = .72 * world.catScale;
+    const point: Vec3 = [goal[0] - Math.sin(heading) * reach, FLOOR_Y, goal[2] - Math.cos(heading) * reach];
+    if (isFree(point, world)) return point;
+  }
+}
+
 export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep, fromScreen: RoomPoint, world: NativeRoomWorld, fromY: number, objectScreen?: RoomPoint): RoomActivityStep & {
   native: NativeTravel;
 } {
-  const sourceObject = world.objects.find(o => o.instanceId === (step.targetInstanceId ?? plan.targetInstanceId));
+  const targetId = step.targetInstanceId ?? plan.targetInstanceId;
+  const sourceObject = world.objects.find(o => o.instanceId === targetId);
+  function recorded<K extends 'seatPosition' | 'seatApproach' | 'treeApproach' | 'bathroomApproach'>(key: K) {
+    return plan.steps.find(s => s[key] && (s.targetInstanceId ?? plan.targetInstanceId) === sourceObject?.instanceId)?.[key];
+  }
   // A chained command begins with the previous support's wake/exit steps.
   // Those still belong to the chair, even when the next destination is a fridge.
   const fridgeInvestigation = plan.kind === 'fridgeInvestigate'
-    && (step.targetInstanceId ?? plan.targetInstanceId) === plan.targetInstanceId;
+    && targetId === plan.targetInstanceId;
   if (step.kitchenNavigation || plan.kind === 'cupboardHide' || plan.kind === 'drawerHide' && sourceObject && isKitchenPerchDecorationId(sourceObject.modelId) || ['chairNap', 'islandSit', 'windowWatch', 'fridgeInvestigate'].includes(plan.kind)
     || plan.kind === 'returnHome' && sourceObject && (isKitchenChairDecorationId(sourceObject.modelId) || isKitchenPerchDecorationId(sourceObject.modelId) || sourceObject.cupboard))
     world = kitchenNavigationWorld(world);
@@ -1628,7 +1685,8 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   const onSeat = !!step.sofaApproach && (step.animation !== 'jumpOff' || !!step.jumpFromInstanceId);
   const start = step.enteringRoom && !step.entryFromCurrent ? nativeRoomEdge(world, step.travelDirection === -1 ? 1 : -1) : catFloorPoint(fromScreen, world, fromY);
   const walking = step.animation?.startsWith('walk');
-  const previousSeatPosition = plan.steps.find(s => s.seatPosition && (s.targetInstanceId ?? plan.targetInstanceId) === sourceObject?.instanceId)?.seatPosition;
+  const approaching = walking && !step.returnHome;
+  const previousSeatPosition = recorded('seatPosition');
   const kitchenPerch = sourceObject && isKitchenIslandDecorationId(sourceObject.modelId) && plan.kind === 'islandSit';
   const kitchenChair = sourceObject && isKitchenChairDecorationId(sourceObject.modelId);
   const furniturePerch = sourceObject && isFurniturePerch(sourceObject.modelId);
@@ -1647,12 +1705,12 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
     approach: sourceObject.approach ?? [seatPosition[0], FLOOR_Y, sourceObject.max[2] + world.radius + .05] as Vec3 } : sourceObject;
   const tree = object && /^catTree|^toy-scratchPost/.test(object.modelId);
   const plant = object && plan.kind === 'plantPlay' && isPlayablePlant(object.modelId);
-  const previousSeatApproach = plan.steps.find(s => s.seatApproach && (s.targetInstanceId ?? plan.targetInstanceId) === object?.instanceId)?.seatApproach;
+  const previousSeatApproach = recorded('seatApproach');
   const seating = object?.seat && !tree && (step.approachingSeat || step.sofaApproach);
   const seatApproach = seating ? walking && !step.bedPhase ? kitchenArrival?.approach ?? findSeatApproach(start, object, world)
     : step.seatApproach ?? previousSeatApproach ?? findSeatApproach(start, object, world) : undefined;
   let bowlPath: Vec3[] | undefined;
-  const previousBathroomApproach = plan.steps.find(s => s.bathroomApproach && (s.targetInstanceId ?? plan.targetInstanceId) === object?.instanceId)?.bathroomApproach;
+  const previousBathroomApproach = recorded('bathroomApproach');
   const bathroomApproach = object?.bathroom && step.bathroomPhase ? step.bathroomPhase === 'approach'
     ? findBathroomApproach(start, object, world) : step.bathroomApproach ?? previousBathroomApproach : undefined;
   const scratching = plan.kind === 'scratchPost' && !!object && object.modelId.startsWith('toy-scratchPost');
@@ -1660,9 +1718,8 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   const column = scratching ? object.collisionBoxes?.find(box => box.max[1]-box.min[1] > object.scale) : undefined;
   const post = column && object ? { center: column.min.map((v,i)=>(v+column.max[i])/2) as Vec3,
     radius: .12*object.scale, top: column.max[1] } : undefined;
-  const previousApproach = plan.steps.find(s => s.treeApproach && (s.targetInstanceId ?? plan.targetInstanceId) === object?.instanceId)?.treeApproach;
-  let treeApproach = tree ? step.treeApproach ?? previousApproach ?? object.approach : undefined;
-  if (tree && walking && !step.returnHome) {
+  let treeApproach = tree ? step.treeApproach ?? recorded('treeApproach') ?? object.approach : undefined;
+  if (tree && approaching) {
     if (scratching) {
       const contactY = post && Math.min(post.top, FLOOR_Y + .84 * world.catScale);
       treeApproach = post && contactY !== undefined
@@ -1672,14 +1729,29 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
       treeApproach = findHangingToyApproach(start, object, world);
     }
   }
-  const plantApproach = plant && walking && !step.returnHome ? findPlantApproach(start, object, world) : undefined;
+  const plantApproach = plant && approaching ? findPlantApproach(start, object, world) : undefined;
+  let objectPath: Vec3[] | undefined;
+  if (object && plan.kind === 'mouseChase' && step.objectPosition) {
+    const meta = NATIVE_MODEL_CATALOG[object.modelId];
+    const centerY = FLOOR_Y + (meta.max[1] + meta.min[1]) / 2 * object.scale;
+    const at = (screen: RoomPoint): Vec3 => { const p = unprojectFloor(screen, centerY, world.width); return [p[0], FLOOR_Y, p[2]]; };
+    // On the first dart a JS read of the UI shared values can still refer
+    // to the previous toy. Start at the current physics centre in the room.
+    const startObject: Vec3 = objectScreen && step !== plan.steps[0] ? at(objectScreen)
+      : [(object.min[0] + object.max[0]) / 2, FLOOR_Y, (object.min[2] + object.max[2]) / 2];
+    objectPath = findRoomPath(startObject, at(step.objectPosition), { ...world, radius: (object.max[0] - object.min[0]) / 2 });
+  }
+  const pounceTarget = step.returnHome ? undefined : plan.spark ?? objectPath?.at(-1);
+  const catching = step.animation === 'playPounce';
+  const pounce = pounceTarget && walking && pounceApproach(start, pounceTarget, world);
   let looseToyApproach: Vec3 | undefined;
   let target = plantApproach ?? catFloorPoint(step.position, world);
-  const kitchenFloor = !step.returnHome && walking && (plan.kind === 'fridgeInvestigate' || plan.kind === 'windowWatch' && !step.approachingSeat)
-    ? object && findKitchenFloorApproach(start, object, world, plan.kind === 'fridgeInvestigate') : undefined;
-  const investigateApproach = !step.returnHome && walking && plan.kind === 'investigate' && object
+  const needsKitchenFloor = approaching && (plan.kind === 'fridgeInvestigate' || plan.kind === 'windowWatch' && !step.approachingSeat);
+  const kitchenFloor = needsKitchenFloor && object
+    ? findKitchenFloorApproach(start, object, world, plan.kind === 'fridgeInvestigate') : undefined;
+  const investigateApproach = approaching && plan.kind === 'investigate' && object
     ? findInvestigateApproach(start, object, world) : undefined;
-  if (plan.kind === 'investigate' && walking && !step.returnHome) target = investigateApproach ?? start;
+  if (plan.kind === 'investigate' && approaching) target = investigateApproach ?? start;
   if (kitchenFloor) target = kitchenFloor;
   if (step.returnHome) target = nearestFree(world.home, world);
   if (step.leavingRoom) target = nativeRoomEdge(world, step.travelDirection ?? 1);
@@ -1689,7 +1761,7 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   else if (object?.seat && object.approach) {
     if (onSeat)
       target = object.seat;
-    else if (jump || walking && !step.returnHome && (step.approachingSeat || tree && (plan.kind === 'toyPlay' || scratching)))
+    else if (jump || approaching && (step.approachingSeat || tree && (plan.kind === 'toyPlay' || scratching)))
       target = treeApproach ?? seatApproach ?? object.approach;
   }
   else if (plan.kind === 'doorTravel' && object) {
@@ -1700,21 +1772,18 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
     bowlPath = findFoodBowlApproach(start, object, world);
     target = bowlPath?.at(-1) ?? start;
   }
-  else if ((plan.kind === 'toyPlay' && !step.returnHome || plan.kind === 'mouseChase') && object && walking) {
-    const meta = NATIVE_MODEL_CATALOG[object.modelId];
-    const centerY = FLOOR_Y + (meta.max[1] + meta.min[1]) / 2 * object.scale;
-    const screen = plan.kind === 'mouseChase' ? step.objectPosition : undefined;
-    const p = screen ? unprojectFloor(screen, centerY, world.width) : object.position;
-    const center=object.min.map((v,i)=>(v+object.max[i])/2) as Vec3;
-    const radius = roomToyRadius(object);
-    if (plan.kind === 'toyPlay' && object.movable) {
+  else if (pounce) target = pounce;
+  else if (plan.kind === 'toyPlay' && approaching && object) {
+    if (object.movable) {
+      const center = object.min.map((v, i) => (v + object.max[i]) / 2) as Vec3;
+      const radius = roomToyRadius(object);
       const initialDistance = Math.hypot(start[0] - center[0], start[2] - center[2]);
       world = { ...world, toyClearance: { center, radius: Math.min(initialDistance, .40 * world.catScale + radius + .02) } };
       looseToyApproach = findPawApproach(start, [center], radius, world);
+      target = looseToyApproach ?? start;
+    } else {
+      target = [object.position[0] - world.catScale * .20, FLOOR_Y, object.position[2] + world.radius + .15];
     }
-    target = plan.kind==='toyPlay' && object.movable
-      ? looseToyApproach ?? start
-      : [p[0] - world.catScale * .20, FLOOR_Y, p[2] + world.radius + .15];
   }
   // A resting/play clip stays where navigation actually arrived. Reusing the
   // old sprite target here would undo the detour and snap into the furniture.
@@ -1725,40 +1794,62 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   const brushValid = !!brush && brush.instanceId === step.brush?.instanceId
     && pathLength([start,brush.from]) < .06*world.catScale;
   const bedCrawl = !!object?.bed && (step.bedPhase === 'crawl' || step.bedPhase === 'uncover');
-  let route = walking && !bedCrawl && !step.brush && !step.crawl ? findCatRoomRoute(start, target, world) : undefined;
-  if(crawlValid&&crawl)route={path:[start,crawl.to],legs:[{...crawl.leg,path:[start,crawl.to]}]};
-  let path = step.crawl ? crawlValid && crawl ? [start,crawl.to] : [start] : step.brush ? brushValid && brush ? [start,brush.to] : [start] : jump || bedCrawl ? [start, target] : walking ? route!.path : [start];
+  let route: CatRoute | undefined;
+  let path: Vec3[];
+  if (step.crawl) {
+    path = crawlValid && crawl ? [start, crawl.to] : [start];
+    if (crawlValid && crawl) route = { path, legs: [{ ...crawl.leg, path }] };
+  } else if (step.brush) {
+    path = brushValid && brush ? [start, brush.to] : [start];
+  } else if (jump || bedCrawl) {
+    path = [start, target];
+  } else if (walking) {
+    route = findCatRoomRoute(start, target, world);
+    path = route.path;
+  } else {
+    path = [start];
+  }
   if (walking && !step.brush && !route?.legs) path = roundCatPath(path, .6 * world.catScale, (a,b) => clearLine(a,b,world));
-  // Finish the approach facing the jump. Reversing a validated departure
+  // Finish the approach facing the seat or bowl. Reversing a validated departure
   // curve gives an arrival tangent, with the same whole-route clearance.
-  if(walking && step.approachingSeat && object?.seat && !object.bed && !route?.legs && !step.brush) {
+  const faceAtArrival = step.bowlApproach ? object?.position : step.approachingSeat && !object?.bed ? object?.seat : undefined;
+  if(walking && faceAtArrival && !route?.legs && !step.brush) {
     const reverse: Vec3[] = [];
     for(let i=path.length-1;i>=0;i--)reverse.push(path[i]);
-    const heading=Math.atan2(target[0]-object.seat[0],target[2]-object.seat[2]);
+    const heading=Math.atan2(target[0]-faceAtArrival[0],target[2]-faceAtArrival[2]);
     const arrival=steerCatPath(reverse,target,heading,world.catScale,(a,b)=>clearLine(a,b,world));
     if(arrival)path=arrival.reverse();
   }
   let blocked = !!step.crawl && !crawlValid || !!step.brush && !brushValid || !!walking && path.length === 1 && Math.hypot(start[0] - target[0], start[2] - target[2]) > .05;
-  if (plan.kind === 'bowlEat' && step.bowlApproach && !bowlPath) { blocked = true; path = [start]; }
+  if (walking && plan.spark && !step.returnHome && (!pounce || !hasNativeArrived(path.at(-1)!, pounce)))
+    blocked = true;
+  if (catching && pounceTarget && pathLength([start, pounceTarget]) > 1.05 * world.catScale) {
+    const [frames, fps] = CAT_ANIMATION_CLIPS.playInvite;
+    step = { ...step, animation: 'playInvite', durationMs: frames * 1000 / fps };
+  }
   if (plan.kind === 'bowlEat' && step.animation === 'eating' && object
     && Math.abs(Math.hypot(start[0] - object.position[0], start[2] - object.position[2])
       - foodBowlReach(object, world, Math.atan2(object.position[0] - start[0], object.position[2] - start[2]))) > .08) blocked = true;
-  if (step.bathroomPhase && (!object?.bathroom || !bathroomApproach)) { blocked = true; path = [start]; }
-  if (plan.kind === 'investigate' && !step.returnHome && !object
-    || plan.kind === 'cupboardHide' && (!object?.cupboard || !object.cupboardFits || !object.opened)
-    || plan.kind === 'drawerHide' && (!object?.drawer || !object.opened)) { blocked = true; path = [start]; }
-  if (seating && !seatApproach) { blocked = true; path = [start]; }
-  if ((kitchenPerch || (furniturePerch || kitchenChair) && seating) && !seatPosition || !step.returnHome && walking && (plan.kind === 'fridgeInvestigate' || plan.kind === 'windowWatch' && !step.approachingSeat) && !kitchenFloor
-    || fridgeInvestigation && !step.returnHome && !object?.fridgeOpen) { blocked = true; path = [start]; }
-  if (onSeat && !jump && !bedCrawl && object?.seat && !hasNativeArrived(start, object.seat)) blocked = true;
-  if (object?.bathroom && ['wash', 'use'].includes(step.bathroomPhase ?? '')
-    && !hasNativeArrived(start, object.bathroom.contact)) blocked = true;
-  if ((tree && !treeApproach || plant && !plantApproach) && walking && !step.returnHome) { blocked = true; path = [start]; }
-  if(plan.kind==='toyPlay' && object?.movable && walking && !step.returnHome && !looseToyApproach){blocked=true;path=[start];}
-  if (!object && !step.returnHome && (step.approachingSeat || step.sofaApproach || step.bowlApproach || plan.kind === 'doorTravel' || plan.kind === 'toyPlay' || plan.kind === 'mouseChase' || plan.kind === 'bowlEat' || plan.kind === 'plantPlay' || plan.kind === 'scratchPost')) {
+  const requiresObject = !step.returnHome && (step.approachingSeat || step.sofaApproach || step.bowlApproach
+    || ['investigate', 'doorTravel', 'toyPlay', 'mouseChase', 'bowlEat', 'plantPlay', 'scratchPost'].includes(plan.kind));
+  const missingApproach = (seating && !seatApproach)
+    || (step.bathroomPhase && (!object?.bathroom || !bathroomApproach))
+    || (plan.kind === 'bowlEat' && step.bowlApproach && !bowlPath)
+    || (needsKitchenFloor && !kitchenFloor)
+    || (approaching && ((tree && !treeApproach) || (plant && !plantApproach)
+      || (plan.kind === 'toyPlay' && object?.movable && !looseToyApproach)));
+  const unavailable = (requiresObject && !object)
+    || ((kitchenPerch || (furniturePerch || kitchenChair) && seating) && !seatPosition)
+    || (plan.kind === 'cupboardHide' && (!object?.cupboard || !object.cupboardFits || !object.opened))
+    || (plan.kind === 'drawerHide' && (!object?.drawer || !object.opened))
+    || (fridgeInvestigation && !step.returnHome && !object?.fridgeOpen);
+  if (missingApproach || unavailable) {
     blocked = true;
     path = [start];
   }
+  if (onSeat && !jump && !bedCrawl && object?.seat && !hasNativeArrived(start, object.seat)) blocked = true;
+  if (object?.bathroom && ['wash', 'use'].includes(step.bathroomPhase ?? '')
+    && !hasNativeArrived(start, object.bathroom.contact)) blocked = true;
   if (walking && (object?.seat || step.bathroomPhase || plan.kind === 'bowlEat' || step.leavingRoom) && Math.hypot(path.at(-1)![0] - target[0], path.at(-1)![2] - target[2]) > .12)
     blocked = true;
   const fromSupport=world.objects.find(o=>o.instanceId===step.jumpFromInstanceId);
@@ -1777,17 +1868,20 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
     walkTiming.paces=walkTiming.paces.map(pace=>pace*1.8);
     walkTiming.duration=(walkTiming.duration-walkTiming.ramp)*1.8+walkTiming.ramp;
   }
-  if (route?.legs && walking && !blocked) route = { ...route, legs: route.legs.map((leg,index,legs) => {
-    if (leg.kind !== 'walk' || leg.animation) return leg;
-    const path = catPacedPath(leg.path,world.catScale);
-    return { ...leg, path, ...catWalkTiming(path,world.catScale,step.gait??catJourneyGait(paceIntent,pathLength(path),world.catScale),roomy,walkingThrough&&index===legs.length-1) };
-  }) };
-  if (route?.legs && !blocked) route = { ...route, legs: route.legs.map((leg,index,legs) => {
-    const next = legs[index+1];
-    if (leg.kind !== 'hop' || next?.kind !== 'walk' || next.animation) return leg;
-    const turn = leg.turnDuration ?? 0;
-    return { ...leg, landingWalk: true, duration: turn+(leg.duration-turn)*CAT_LANDING_WALK_PHASE };
-  }) };
+  if (route?.legs && !blocked) {
+    const legs = route.legs.map((leg, index, legs) => {
+      if (walking && leg.kind === 'walk' && !leg.animation) {
+        const path = catPacedPath(leg.path, world.catScale);
+        const gait = step.gait ?? catJourneyGait(paceIntent, pathLength(path), world.catScale);
+        return { ...leg, path, ...catWalkTiming(path, world.catScale, gait, roomy, walkingThrough && index === legs.length - 1) };
+      }
+      const next = legs[index + 1];
+      if (leg.kind !== 'hop' || next?.kind !== 'walk' || next.animation) return leg;
+      const turn = leg.turnDuration ?? 0;
+      return { ...leg, landingWalk: true, duration: turn + (leg.duration - turn) * CAT_LANDING_WALK_PHASE };
+    });
+    route = { ...route, legs };
+  }
   // Curling and waking take their full clip time even when the paws stay on the same seat.
   if (plan.kind === 'investigate' && (step.animation === 'sniff' || step.animation === 'lookUp') && object) {
     // Only lean toward a low edge close to the nose. A wall item or a
@@ -1804,18 +1898,12 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
     : jump && arcHeight!==undefined && !blocked ? catJumpDuration(start,target,arcHeight,world.catScale)
     : bedCrawl ? (step.moveMs ?? 1600) / 1000 : walking ? walkTiming!.duration : actionMs / 1000;
   const position = catScreenPoint(path.at(-1)!, world);
-  let objectPath: Vec3[] | undefined;
-  if (object && plan.kind === 'mouseChase' && step.objectPosition) {
-    const meta = NATIVE_MODEL_CATALOG[object.modelId];
-    const centerY = FLOOR_Y + (meta.max[1] + meta.min[1]) / 2 * object.scale;
-    const at = (screen: RoomPoint): Vec3 => { const p = unprojectFloor(screen, centerY, world.width); return [p[0], FLOOR_Y, p[2]]; };
-    const startObject = objectScreen ? at(objectScreen) : [object.position[0], FLOOR_Y, object.position[2]] as Vec3;
-    objectPath = findRoomPath(startObject, at(step.objectPosition), { ...world, radius: (object.max[0] - object.min[0]) / 2 });
-  }
   const aim = plan.kind === 'windowWatch' ? world.objects.find(o => o.instanceId === plan.targetInstanceId)?.position
     : plant ? [...(object.leaves ?? [])].sort((a,b) => Math.hypot(...a.map((v,i)=>v-start[i])) - Math.hypot(...b.map((v,i)=>v-start[i])))[0]
     : post ? post.center : tree && plan.kind === 'toyPlay' ? hangingToyPosition(object) : object?.position;
-  const targetHeading = aim && !onSeat && !walking && !step.returnHome && (plan.kind === 'scratchPost' || plan.kind === 'toyPlay' || plan.kind === 'plantPlay' || plan.kind === 'bowlEat' || plan.kind === 'windowWatch' || plan.kind === 'fridgeInvestigate' || plan.kind === 'investigate') ? Math.atan2(aim[0] - start[0], aim[2] - start[2])
+  const targetHeading = step.animation === 'playInvite' ? ROOM_VIEW_HEADING
+    : catching && pounceTarget ? Math.atan2(pounceTarget[0] - start[0], pounceTarget[2] - start[2])
+    : aim && !step.ballPush && !onSeat && !walking && !step.returnHome && (plan.kind === 'scratchPost' || plan.kind === 'toyPlay' || plan.kind === 'plantPlay' || plan.kind === 'bowlEat' || plan.kind === 'windowWatch' || plan.kind === 'fridgeInvestigate' || plan.kind === 'investigate') ? Math.atan2(aim[0] - start[0], aim[2] - start[2])
     : plan.kind === 'wander' && step.animation === 'idle' ? ROOM_VIEW_HEADING : undefined;
   const rockingSupport=fromSupport?.modelId==='chairRockingOak' ? fromSupport : object;
   const departureSupport=fromSupport ?? (jump && !onSeat ? object : undefined);
@@ -1835,13 +1923,17 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   return { ...step, kitchenNavigation: world.kitchenNavigation, seatPosition, seatApproach, treeApproach, plantApproach, bathroomApproach, position, durationMs: walking || jump ? duration * 1000 : step.durationMs, moveMs: walking || jump ? duration * 1000 : step.moveMs,
     native: { watchingWindow: plan.kind === 'windowWatch' && step.animation === 'blinkSit' && !blocked ? plan.targetInstanceId : undefined,
       scratchingPost: step.animation === 'scratchPost' && !blocked ? post : undefined,
-      watchToy: step.toyBeat === 'watch' || step.toyBeat === 'wait',
+      bowlApproach: step.bowlApproach && !blocked,
+      ballPush: step.ballPush, catchBall: step.catchBall,
+      watchToy: !!step.ballPush || step.toyBeat === 'watch' || step.toyBeat === 'wait'
+        || !!objectPath && walking && !step.returnHome
+        || plan.kind === 'toyPlay' && !!object?.movable && !step.returnHome,
       voluntaryPerch: !blocked && plan.userRequested === false && (plan.kind === 'sofaSit' || plan.kind === 'islandSit')
         ? prepareJump?.target ?? (step.animation === 'jumpOn' ? target : undefined) : undefined,
       navigation: { radius: world.radius, kitchenNavigation: world.kitchenNavigation, fridgeDoorClearance: world.fridgeDoorClearance, toyClearance: world.toyClearance }, sleepPose: step.sleepPose, wakeToSit: step.wakeToSit, prepareJump, brushSide: !blocked ? brush?.side : undefined, through: walkingThrough, entryMotion: step.entryMotion, path, distance, duration, arcHeight, stance, launchStance, stanceWidth, launchStanceWidth, landingHeading:step.jumpFromInstanceId ? step.seatHeading : undefined, paces: walkTiming?.paces, gait: walkTiming?.gait, ramp: walkTiming?.ramp, legs: !blocked ? route?.legs : undefined, rockingChair, bed: object?.bed && step.bedPhase && !blocked
       ? { instanceId: object.instanceId, phase: step.bedPhase } : undefined, bathroom: object?.bathroom && step.bathroomPhase && !blocked
       ? { instanceId: object.instanceId, kind: object.bathroom.kind, phase: step.bathroomPhase } : undefined,
-      jump: jump && !blocked, blocked, hideEatingProps: plan.kind === "bowlEat", treePlay: plan.kind === 'toyPlay' && !!tree, plantPlay: !!plant, sofaBallRoll: step.sofaBallRoll, playTargetId: step.sofaBallRoll?.ballId ?? (plan.kind==='toyPlay'?object?.instanceId:undefined), pawTargetRadius: tree && object ? .1*object.scale : 0, targetPosition: object?.position, objectPath, objectDuration: duration * .6,
+      jump: jump && !blocked, blocked, hideEatingProps: plan.kind === "bowlEat", treePlay: plan.kind === 'toyPlay' && !!tree, plantPlay: !!plant, sofaBallRoll: step.sofaBallRoll, playTargetId: step.sofaBallRoll?.ballId ?? (plan.kind==='toyPlay' || objectPath ? object?.instanceId : undefined), pawTargetRadius: tree && object ? .1*object.scale : 0, targetPosition: object?.position, objectPath, objectDuration: duration * .6,
       heading: object?.bed && (step.bedPhase === 'crawl' || step.bedPhase === 'covered') ? object.heading + Math.PI
         : object?.bathroom && step.bathroomPhase ? object.heading : object?.seat && onSeat ? object.seatHeading : targetHeading } };
 }

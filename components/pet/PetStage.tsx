@@ -1,3 +1,5 @@
+import { CatPettingSurface } from '@/components/pet/CatPettingSurface';
+import type { PetAreas, PetStroke } from '@/utils/cat-petting';
 import { FeatherDragSurface } from '@/components/pet/FeatherDragSurface';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
@@ -9,7 +11,7 @@ import { ambiguousRoomItems, selectedRoomItemAtPoint } from '@/utils/room-select
 import { roomPlacementAccess } from '@/utils/room-placement-access';
 import { markDecorationTiming } from '@/utils/decoration-timing';
 import { resetRoomPreview, setRoomPreview } from '@/utils/native-room-preview';
-import { clampRoomCamera, clampRoomEditingCamera, roomEditingFrame } from '@/utils/room-camera';
+import { clampRoomCamera, clampRoomEditingCamera, roomEditingFrame, frameCatCare, type CareView } from '@/utils/room-camera';
 import type { CatTravelMotion } from '@/utils/native-cat-locomotion';
 import { isOpenableDecorationId, isDecorationOpen, itemInteraction } from '@/constants/item-interactions';
 import type { RoomDecorationEntry, RoomDecorationTarget } from "@/utils/room-decoration-entry";
@@ -22,14 +24,14 @@ import { getCatRoomSource } from "@/constants/cat-rooms";
 import { canFeedForEffect } from "@/utils/pet-care";
 import { CAT_PLAY_ACTIVITIES, type CatPlayActivity } from "@/constants/cat-play";
 import { GestureDetector } from "react-native-gesture-handler";
-import { useRoomCamera } from "@/hooks/use-room-camera";
+import { useRoomCamera, type BallHit, type BallSwipe } from "@/hooks/use-room-camera";
 import { NativeRoomScene, type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import { RoomPlacementOverlay } from '@/components/pet/RoomPlacementOverlay';
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
 import { attachRoomObject, transformRoomObject, moveRoomSupportGroup, roomSupport, roomSupportGroup } from '@/utils/room-support';
 import { RoomActivityNotice } from '@/components/pet/RoomActivityNotice';
 import { NativeRoomEditor } from "@/components/pet/NativeRoomEditor";
-import { catFloorPoint, hasRoomItemSupport, isSurfacePlaceable, buildNativeRoomWorld, nativeObjectPlacementOffset, nativeRoomEdge, projectWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from "@/utils/native-room-world";
+import { FLOOR_Y, ballSwipeImpulse, isFree, unprojectFloor, catFloorPoint, hasRoomItemSupport, isSurfacePlaceable, buildNativeRoomWorld, nativeObjectPlacementOffset, nativeRoomEdge, projectWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from "@/utils/native-room-world";
 import { createRoomPlacementResolver, createRoomPlacementResolverCache, roomPlacementStatus, roomItemAnchor, type RoomPlacementFeedback } from '@/utils/room-item-placement';
 import { useSharedValue as useDrawingSharedValue } from 'react-native-worklets-core';
 import { lampSwitchPosition } from '@/utils/native-lamp-light';
@@ -107,7 +109,7 @@ import { moderateScale } from "@/utils/scale";
 import { getRoomObjectDepthAnchor, isRoomBackgroundDecoration } from "@/utils/room-depth";
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import {
   Alert,
   Image,
@@ -117,12 +119,28 @@ import {
   Text,
   View,
   type LayoutChangeEvent,
+  type GestureResponderEvent,
 } from "react-native";
+
+function RoomSpark({ x, y }: { x: number; y: number }) {
+  const pulse = useSharedValue(0);
+  useEffect(() => {
+    pulse.set(withRepeat(withTiming(1, { duration: 450 }), -1, true));
+    return () => cancelAnimation(pulse);
+  }, [pulse]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: .80 + pulse.get() * .28 }, { rotate: `${pulse.get() * 18 - 9}deg` }],
+  }));
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: x - 11, top: y - 11 }, style]}>
+    <AppIcon name="sparkle" size={22}/>
+  </Animated.View>;
+}
 
 const COMPACT_STAGE_RADIUS = moderateScale(16);
 const COMPACT_STAGE_INSET = moderateScale(12);
 const COMPACT_PET_MIN = 200;
 const COMPACT_PET_MAX = 300;
+const SPEECH_WIDTH = moderateScale(170);
 const SPEECH_TAIL_X = moderateScale(23);
 /** Worklets cannot call moderateScale, so the ring's lift above the ears is fixed here. */
 const MEAL_RING_LIFT = moderateScale(2) + MEAL_RING_SIZE;
@@ -390,6 +408,11 @@ export function PetStage({
   const decorating = roomToolbar?.decorating ?? localDecorating;
   const guidingFeather = compact && usesNativeCat && !decorating && nativeRendering && nativeSceneMounted && catPresent && roomVisible && !reduceMotion
     && playback.kind === 'segment' && playback.mood === 'playFeather';
+  const petMode = compact && usesNativeCat && !decorating && nativeRendering && nativeSceneMounted && catPresent && roomVisible && !sceneSlide
+    && playback.kind === 'segment' && playback.mood === 'petLean';
+  const petTouch = useDrawingSharedValue<PetStroke | 'done' | undefined>(undefined);
+  const petAreas = useDrawingSharedValue<PetAreas | undefined>(undefined);
+  const petControls = useMemo(() => ({ touch: petTouch, areas: petAreas }), [petTouch, petAreas]);
   const sceneStatus = useRef({ roomVisible, decorating });
   useLayoutEffect(() => { sceneStatus.current = { roomVisible, decorating }; }, [roomVisible, decorating]);
   const handleSceneReady = useCallback(() => { if (placementDraft && sceneStatus.current.roomVisible) markDecorationTiming('scenePainted'); onSceneReady?.(homeRoomId); }, [homeRoomId, onSceneReady, placementDraft]);
@@ -433,7 +456,11 @@ export function PetStage({
   const editingFrame = decorating && compact && usesNativeCat
     ? roomEditingFrame(editingDockHeight, moderateScale(74), hasRoomNavigation ? ROOM_NAVIGATION_HEIGHT : 0, editingToolbarHeight)
     : { overlap: 0, scale: 1, y: 0 };
-  const { x: sceneX, y: sceneY, scale: sceneScale, zoom: cameraZoom, gesture: roomGesture } = useRoomCamera(viewport.width, viewport.height, compact && usesNativeCat && !guidingFeather, reduceMotion, !decorating, editingFrame.scale, editingFrame.y);
+  const ballHit = useSharedValue<BallHit | undefined>(undefined);
+  const ballHandler = useRef<BallSwipe | undefined>(undefined);
+  const handleBallSwipe = useCallback<BallSwipe>((...args) => ballHandler.current?.(...args), []);
+  const careView = useSharedValue<CareView>({ x: 0, y: 0, scale: 1 });
+  const { x: sceneX, y: sceneY, scale: sceneScale, zoom: cameraZoom, gesture: roomGesture } = useRoomCamera(viewport.width, viewport.height, compact && usesNativeCat && !guidingFeather && !petMode, reduceMotion, !decorating, editingFrame.scale, editingFrame.y, careView, ballHit, handleBallSwipe);
   const zoom = cameraZoom * editingFrame.scale;
   useEffect(() => {
     if (!decorating) {
@@ -749,7 +776,7 @@ export function PetStage({
     return onCommitRoomEdit?.([{ instanceId: ball.instanceId, offset, support: undefined }]) ?? false;
   }, [nativeWorld,roomVisible,decorating,catPresent,onCommitRoomEdit]);
   const { activity: roomActivity, mealProgress, commandAttention, blockedActivity, clearBlockedActivity, scale: activityScale, facing: activityFacing,
-    objectX, objectY, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall } = useRoomActivity(activityOptions, stats.hunger,
+    objectX, objectY, chaseSpark, swipeBall, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall } = useRoomActivity(activityOptions, stats.hunger,
     compact && usesNativeCat && graphicsMode !== "loading" && catPresent && !decorating && !roomActivityBlocked,
     lastInteractionAt, petSceneX, petSceneY, (instanceId, motion) => {
       const door = roomPlacedDecorations.find(item => item.instanceId === instanceId);
@@ -812,11 +839,48 @@ export function PetStage({
     if (roomActivity?.plan.kind === "returnHome") return;
     onRoomInteraction?.();
   }, [catPresent, onRoomInteraction, returnHome, roomActivity]);
+  const handleFloorTap = useCallback(({ nativeEvent }: GestureResponderEvent) => {
+    // The pressable is inside the pan/pinch transform. Location is already
+    // in the unscaled room, with the origin at its top left.
+    if (!roomActivityBlocked && !decorating && !sceneSlide && !reduceMotion && roomVisible && catPresent
+      && !asleep && (!roomActivity || roomActivity.plan.kind === 'wander')) {
+      const focus = careView.get();
+      const spark = unprojectFloor({
+        x: (nativeEvent.locationX - viewport.width / 2 - focus.x) / focus.scale,
+        y: (nativeEvent.locationY - viewport.height / 2 - focus.y) / focus.scale,
+      }, FLOOR_Y, viewport.width);
+      if (isFree(spark, { ...nativeWorld, radius: .15 * nativeWorld.catScale })) {
+        const at = onRoomInteraction?.();
+        chaseSpark(spark, typeof at === 'number' ? at : undefined);
+        return;
+      }
+    }
+    handleRoomTouch();
+  }, [asleep, careView, catPresent, chaseSpark, decorating, handleRoomTouch, nativeWorld, onRoomInteraction,
+    reduceMotion, roomActivity, roomActivityBlocked, roomVisible, sceneSlide, viewport]);
   const handleCatTap = useCallback(() => {
     if (roomActivity) returnHome();
     else onPetPress?.();
   }, [onPetPress, returnHome, roomActivity]);
   const playingId = roomActivity?.plan.targetInstanceId;
+  const activeBall = roomActivity?.plan.kind === 'toyPlay' && !decorating && !sceneSlide && roomVisible && catPresent
+    && nativeRendering && !reduceMotion && !roomActivityBlocked && !asleep && !roomActivity.plan.steps[roomActivity.stepIndex].native?.blocked
+    ? nativeWorld.objects.find(o => o.instanceId === playingId && o.movable && !o.supportId && /^toy-(orange|blue|pink)Ball$/.test(o.modelId))
+    : undefined;
+  useEffect(() => {
+    const point = activeBall && (nativeHitPositions[activeBall.instanceId] ?? roomItemAnchor(activeBall, viewport.width));
+    ballHit.set(activeBall && point ? { id: activeBall.instanceId, x: point.x, y: point.y } : undefined);
+  }, [activeBall, ballHit, nativeHitPositions, viewport.width]);
+  useEffect(() => {
+    ballHandler.current = (id, dx, dy, speed) => {
+      if (id !== activeBall?.instanceId) return;
+      const impulse = ballSwipeImpulse(dx, dy, speed);
+      if (!impulse) return;
+      const at = onRoomInteraction?.();
+      swipeBall(id, impulse, typeof at === 'number' ? at : undefined);
+    };
+    return () => { ballHandler.current = undefined; };
+  }, [activeBall, onRoomInteraction, swipeBall]);
   const handleNativeObjectPosition = useCallback((id: string, point: { x: number; y: number }, center?: Vec3, settled?: boolean) => {
     if (center) updateObjectPosition?.(id, center);
     setNativeHitPositions(current => current[id]?.x === point.x && current[id]?.y === point.y
@@ -872,6 +936,27 @@ export function PetStage({
   }));
   const mealReturning = roomActivity?.plan.kind === 'bowlEat' && roomActivity.plan.steps[roomActivity.stepIndex].returnHome;
   const visibleSpeech = !catPresent || roomActivity && !mealReturning || decorating ? null : speechMessage;
+  const canFocus = compact && usesNativeCat && nativeRendering && nativeSceneMounted && roomVisible
+    && catPresent && !decorating && !sceneSlide && !reduceMotion;
+  const petting = petMode && !roomActivity;
+  const care = petting || (canFocus && eating);
+  const feeder = eating ? nativeWorld.objects.find(object => object.instanceId === playingId) : undefined;
+  const bowlPoint = feeder && projectWorld(feeder.position, viewport.width);
+  const bowlX = bowlPoint?.x, bowlY = bowlPoint?.y;
+  useEffect(() => {
+    const wide = { x: 0, y: 0, scale: 1 };
+    if (!canFocus && !petting) { careView.set(wide); return; }
+    const focus = care ? frameCatCare(viewport.width, viewport.height, displayWidth,
+      { x: sceneX.get(), y: sceneY.get(), scale: sceneScale.get() },
+      { x: petSceneX.get(), y: petSceneY.get() },
+      bowlX !== undefined && bowlY !== undefined ? { x: bowlX, y: bowlY } : undefined) : wide;
+    careView.set(reduceMotion ? focus : withTiming(focus, { duration: care ? 540 : 420 }));
+  }, [bowlX, bowlY, canFocus, care, careView, displayWidth, petting, reduceMotion, petSceneX, petSceneY,
+    sceneScale, sceneX, sceneY, viewport.height, viewport.width]);
+  const careOverlayStyle = useAnimatedStyle(() => {
+    const focus = careView.get();
+    return { transform: [{ translateX: focus.x }, { translateY: focus.y }, { scale: focus.scale }] };
+  });
   const sceneZoomStyle = useAnimatedStyle(() => {
     return { transform: [
       { translateX: sceneX.get() },
@@ -887,23 +972,33 @@ export function PetStage({
   const handleSpeechLayout = useCallback((event: LayoutChangeEvent) => {
     speechHeight.set(event.nativeEvent.layout.height);
   }, [speechHeight]);
-  const speechPositionStyle = useAnimatedStyle(() => ({
-    // Project the tail into the viewport; keep the text at native screen size.
-    opacity: speechHeight.get() > 0 ? 1 : 0,
-    transform: [
-      { translateX: viewport.width / 2 + sceneX.get() +
-        (petSceneX.get() - displayWidth / 2 + SPEECH_ANCHOR_X) * sceneScale.get() - SPEECH_TAIL_X },
-      { translateY: viewport.height / 2 + sceneY.get() +
-        (petSceneY.get() - displayWidth * .2) * sceneScale.get() - speechHeight.get() },
-    ],
-  }));
+  // The lens and manual pan are composed in this order on screen. Project
+  // labels once and draw them at native resolution outside both transforms.
+  const projectedCamera = useDerivedValue(() => {
+    const focus = careView.get(), zoom = sceneScale.get();
+    return { x: viewport.width / 2 + sceneX.get() + focus.x * zoom,
+      y: viewport.height / 2 + sceneY.get() + focus.y * zoom, scale: focus.scale * zoom };
+  });
+  const speechPositionStyle = useAnimatedStyle(() => {
+    const camera = projectedCamera.get();
+    const x = camera.x + petSceneX.get() * camera.scale
+      + (SPEECH_ANCHOR_X - displayWidth / 2) * sceneScale.get() - SPEECH_TAIL_X;
+    const y = camera.y + (petSceneY.get() - displayWidth * .2) * camera.scale
+      - displayWidth * .22 * (camera.scale - sceneScale.get()) - speechHeight.get();
+    const close = careView.get().scale > 1;
+    return { opacity: speechHeight.get() > 0 ? 1 : 0, transform: [
+      { translateX: close ? Math.max(4, Math.min(viewport.width - SPEECH_WIDTH - 4, x)) : x },
+      { translateY: close ? Math.max(4, y) : y },
+    ] };
+  });
   const mealRingStyle = useAnimatedStyle(() => {
     const headX = catHeadX.get(), headY = catHeadY.get(), tracked = !Number.isNaN(headX) && !Number.isNaN(headY);
     const fallback = !nativeRendering || reduceMotion;
     const x = tracked ? headX : petSceneX.get(), y = tracked ? headY : petSceneY.get() - displayWidth * .2;
+    const camera = projectedCamera.get();
     return { opacity: tracked || fallback ? 1 : 0, transform: [
-      { translateX: viewport.width / 2 + x - MEAL_RING_SIZE / 2 },
-      { translateY: viewport.height / 2 + y - MEAL_RING_LIFT },
+      { translateX: camera.x + x * camera.scale - MEAL_RING_SIZE / 2 },
+      { translateY: camera.y + y * camera.scale - MEAL_RING_LIFT },
     ] };
   });
   const petDisplayWidth = avatarDisplayWidth(
@@ -1028,27 +1123,45 @@ export function PetStage({
     else startMenuActivity(kind, instanceId, interactionAt ?? undefined);
   }, [clearBlockedActivity, homeRoomId, onRequestRoomCommand, roomPlacedDecorations, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onRoomInteraction, startMenuActivity]);
 
+  const describeCommand = useCallback((
+    { kind, icon, section }: typeof ROOM_COMMANDS[number], target: RoomLayerItem, fromCat: boolean,
+  ) => {
+    const id = target.kind === "bed" ? "bed" : target.instanceId;
+    const label = roomCommandLabel(kind, target.kind === "decoration" ? target.decorationId : undefined);
+    const disabled = roomActivityBlocked
+      || (kind === "cupboardHide" && !nativeWorld.objects.find(object => object.instanceId === id)?.cupboardFits)
+      || ((kind === "drawerHide" || kind === "cupboardHide") && !onTogglePlacedDecorationOpen)
+      || (kind === "fridgeInvestigate" && !onTogglePlacedFridge)
+      || (kind === "bowlEat" && (!onFeed || !canFeed || roomActivity?.plan.kind === "bowlEat"));
+    // The cat menu can choose another reachable bowl or seat. Tapping furniture always pins its ID.
+    const needsTarget = target.kind === "decoration" &&
+      (kind === "fridgeInvestigate" || kind === "drawerHide" || kind === "cupboardHide" || kind === "investigate");
+    return {
+      label: t(`home.catCommands.${label}`), icon, disabled,
+      ...(fromCat && { section }),
+      instanceId: !fromCat || needsTarget ? id : undefined,
+    };
+  }, [roomActivityBlocked, nativeWorld, onTogglePlacedDecorationOpen, onTogglePlacedFridge, onFeed,
+    canFeed, roomActivity?.plan.kind, t]);
+
   const buildRoomItemMenuActions = useCallback(
     (item: RoomLayerItem) => {
       const actions: RoomItemMenuAction[] = [];
       if (!decorating && (catPresent || onRequestRoomCommand) && viewport.width > displayWidth && viewport.height > displayWidth) {
-        for (const { kind, icon } of getRoomCommands(item, bedId)) {
-          const labelKind = roomCommandLabel(kind,item.kind === 'decoration' ? item.decorationId : undefined);
-          actions.push({ label: t(`home.catCommands.${labelKind}`), icon,
-            disabled: roomActivityBlocked || (kind === 'cupboardHide' && !nativeWorld.objects.find(object => object.instanceId === (item.kind === 'bed' ? 'bed' : item.instanceId))?.cupboardFits) || ((kind === 'drawerHide' || kind === 'cupboardHide') && !onTogglePlacedDecorationOpen) || (kind === 'fridgeInvestigate' && !onTogglePlacedFridge) || (kind === "bowlEat" && (!onFeed || !canFeed || roomActivity?.plan.kind === "bowlEat")),
-            onPress: () => startRoomCommand(kind, item.kind === "bed" ? "bed" : item.instanceId),
-          });
+        for (const command of getRoomCommands(item, bedId)) {
+          const { instanceId, ...action } = describeCommand(command, item, false);
+          actions.push({ ...action, onPress: () => startRoomCommand(command.kind, instanceId) });
         }
       }
+      const placed = item.kind === "decoration"
+        ? roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId) : undefined;
       if(!decorating && item.kind==='decoration' && isRoomDoor(item.decorationId) && canSendCatToRoom && (catPresent || onRequestRoomCommand)) {
-        const door=roomPlacedDecorations.find(placed=>placed.instanceId===item.instanceId);
-        if(door?.doorDestination)actions.push({
-          label:t('home.goToRoom',{room:t(`home.rooms.${door.doorDestination}`)}),icon:HOME_ROOM_ICONS[door.doorDestination],
+        if(placed?.doorDestination)actions.push({
+          label:t('home.goToRoom',{room:t(`home.rooms.${placed.doorDestination}`)}),icon:HOME_ROOM_ICONS[placed.doorDestination],
           disabled:roomActivityBlocked,onPress:()=>startRoomCommand('doorTravel',item.instanceId),
         });
       }
       if (item.kind === 'decoration' && isOpenableDecorationId(item.decorationId) && onTogglePlacedDecorationOpen) {
-        const placed = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
         if (placed) actions.push({
           label: t(isDecorationOpen(placed) ? 'home.closeItem' : 'home.openItem', { name: t(`store.decorationName.${item.decorationId}`) }),
           icon: isDecorationOpen(placed) ? 'arrow-right' : 'arrow-left',
@@ -1056,7 +1169,6 @@ export function PetStage({
         });
       }
       if (item.kind === "decoration" && isFridgeDecorationId(item.decorationId) && onTogglePlacedFridge) {
-        const placed = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
         if (placed) actions.push({
           label: t(placed.fridgeOpen ? "home.closeFridge" : "home.openFridge"),
           icon: placed.fridgeOpen ? "arrow-right" : "arrow-left",
@@ -1074,7 +1186,6 @@ export function PetStage({
         }
       }
       if (item.kind === "decoration" && isCurtainDecorationId(item.decorationId) && onTogglePlacedCurtain) {
-        const placed = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
         if (placed) actions.push({
           label: t(placed.curtainOpen === false ? "home.openCurtains" : "home.closeCurtains"),
           icon: placed.curtainOpen === false ? "arrow-left" : "arrow-right",
@@ -1082,7 +1193,6 @@ export function PetStage({
         });
       }
       if (decorating && item.kind === "decoration" && isWallSpotlightDecorationId(item.decorationId) && onAimPlacedSpotlight) {
-        const placed = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
         if (placed) actions.push({ label: t("home.aimSpotlight", { name: t(`store.decorationName.${item.decorationId}`) }), icon: "rotate",
           onPress: () => {
             clearRoomPreview();
@@ -1095,61 +1205,41 @@ export function PetStage({
           },
         });
       }
-      if (!decorating) {
-        if (item.kind !== "decoration" || !isPoweredDecorationId(item.decorationId) || !onTogglePlacedDecorationPower) return actions;
-        const placed = roomPlacedDecorations.find(entry => entry.instanceId === item.instanceId);
-        if (placed) actions.push({
-          label: t(placed.decorationId === 'livingFireplaceCream'
-            ? placed.poweredOn ? "home.extinguishFire" : "home.lightFire"
-            : itemInteraction(placed.decorationId)?.power === "water"
-            ? placed.poweredOn ? "home.stopWater" : "home.runWater"
-            : placed.poweredOn ? "home.turnOffDecoration" : "home.turnOnDecoration"),
-          icon: "power",
-          onPress: () => onTogglePlacedDecorationPower(item.instanceId),
-        });
-        return actions;
+      if (item.kind === "decoration" && placed && isPoweredDecorationId(item.decorationId) && onTogglePlacedDecorationPower) {
+        let label = placed.poweredOn ? "home.turnOffDecoration" : "home.turnOnDecoration";
+        if (placed.decorationId === "livingFireplaceCream") label = placed.poweredOn ? "home.extinguishFire" : "home.lightFire";
+        else if (itemInteraction(placed.decorationId)?.power === "water") label = placed.poweredOn ? "home.stopWater" : "home.runWater";
+        const power: RoomItemMenuAction = {
+          label: t(label), icon: "power", onPress: () => onTogglePlacedDecorationPower(item.instanceId),
+        };
+        if (decorating) actions.unshift(power);
+        else actions.push(power);
+      }
+      if (!decorating) return actions;
+
+      function addSizeActions(canGrow: boolean, canShrink: boolean) {
+        actions.push(
+          { id: "size-up", label: biggerLabel, icon: "zoom-in", disabled: !canGrow, onPress: () => resizeSelection(item, "up") },
+          { id: "size-down", label: smallerLabel, icon: "zoom-out", disabled: !canShrink, onPress: () => resizeSelection(item, "down") },
+        );
       }
 
       if (onSetRoomItemRotation && !(item.kind === "decoration" && (isWindowDecorationId(item.decorationId) || isPosterDecorationId(item.decorationId)))) actions.push({ id: "turn", label: rotateLabel, icon: "rotate", onPress: () => openRotation(item) });
 
       if (onMoveRoomLayerItem && item.kind === "decoration" && isRoomBackgroundDecoration(item.decorationId)) {
-        actions.push({
-          label: moveUpLabel,
-          icon: "arrow-up",
-          onPress: () => {
-            onMoveRoomLayerItem(item, "up");
-          },
-          disabled: !canMoveRoomLayerItem(layerOrder, item, "up"),
-        });
-        actions.push({
-          label: moveDownLabel,
-          icon: "arrow-down",
-          onPress: () => {
-            onMoveRoomLayerItem(item, "down");
-          },
-          disabled: !canMoveRoomLayerItem(layerOrder, item, "down"),
-        });
+        for (const direction of ["up", "down"] as const) {
+          actions.push({
+            label: direction === "up" ? moveUpLabel : moveDownLabel,
+            icon: direction === "up" ? "arrow-up" : "arrow-down",
+            onPress: () => onMoveRoomLayerItem(item, direction),
+            disabled: !canMoveRoomLayerItem(layerOrder, item, direction),
+          });
+        }
       }
 
       if (item.kind === "decoration") {
-        const decorationId = item.decorationId as CatDecorationId;
-        const placed = roomPlacedDecorations.find(
-          (entry) => entry.instanceId === item.instanceId,
-        );
         if (!placed) return actions;
-
-        if (onTogglePlacedDecorationPower && isPoweredDecorationId(decorationId)) {
-          actions.unshift({
-            label: t(placed.decorationId === 'livingFireplaceCream'
-            ? placed.poweredOn ? "home.extinguishFire" : "home.lightFire"
-            : itemInteraction(placed.decorationId)?.power === "water"
-            ? placed.poweredOn ? "home.stopWater" : "home.runWater"
-            : placed.poweredOn ? "home.turnOffDecoration" : "home.turnOnDecoration"),
-            icon: "power",
-            onPress: () => onTogglePlacedDecorationPower(item.instanceId),
-          });
-        }
-
+        const decorationId = item.decorationId as CatDecorationId;
         const isPoster = isPosterDecorationId(decorationId);
 
         if (
@@ -1184,22 +1274,7 @@ export function PetStage({
 
         if (onScalePlacedDecoration) {
           const scale = getPlacedDecorationScale(placed);
-          actions.push({
-            id: "size-up", label: biggerLabel,
-            icon: "zoom-in",
-            onPress: () => {
-              resizeSelection(item, 'up');
-            },
-            disabled: !canScaleDecorationUp(scale, decorationId),
-          });
-          actions.push({
-            id: "size-down", label: smallerLabel,
-            icon: "zoom-out",
-            onPress: () => {
-              resizeSelection(item, 'down');
-            },
-            disabled: !canScaleDecorationDown(scale),
-          });
+          addSizeActions(canScaleDecorationUp(scale, decorationId), canScaleDecorationDown(scale));
         }
       }
 
@@ -1209,83 +1284,31 @@ export function PetStage({
       }
 
       if (item.kind === "toy" && onScalePlacedToy) {
-        const placed = roomPlacedToys.find(entry => entry.instanceId === item.instanceId);
-        if (placed) {
-          const scale = getPlacedToyScale(placed);
-          actions.push({ id: "size-up", label: biggerLabel, icon: "zoom-in",
-            onPress: () => { resizeSelection(item, 'up'); },
-            disabled: !canScaleDecorationUp(scale) });
-          actions.push({ id: "size-down", label: smallerLabel, icon: "zoom-out",
-            onPress: () => { resizeSelection(item, 'down'); },
-            disabled: !canScaleDecorationDown(scale) });
+        const toy = roomPlacedToys.find(entry => entry.instanceId === item.instanceId);
+        if (toy) {
+          const scale = getPlacedToyScale(toy);
+          addSizeActions(canScaleDecorationUp(scale), canScaleDecorationDown(scale));
         }
       }
-
       if (item.kind === "bed" && onFlipBed && canFlipBed(bedId)) {
-        actions.push({
-          label: flipBedLabel,
-          icon: "rotate",
-          onPress: () => {
-            onFlipBed();
-          },
-        });
+        actions.push({ label: flipBedLabel, icon: "rotate", onPress: () => onFlipBed() });
       }
-
       if (item.kind === "bed" && onScaleBed && bedId) {
         const scale = getEquippedBedScale(bedScale);
-        actions.push({
-          id: "size-up", label: biggerLabel,
-          icon: "zoom-in",
-          onPress: () => {
-            resizeSelection(item, 'up');
-          },
-          disabled: !canScaleBedUp(scale),
-        });
-        actions.push({
-          id: "size-down", label: smallerLabel,
-          icon: "zoom-out",
-          onPress: () => {
-            resizeSelection(item, 'down');
-          },
-          disabled: !canScaleBedDown(scale),
-        });
+        addSizeActions(canScaleBedUp(scale), canScaleBedDown(scale));
       }
 
-      if (item.kind === "bed" && onBedRemove) {
-        actions.push({
-          id: "put-away", label: removeMenuLabel,
-          icon: "box",
-          onPress: () => {
-            onBedRemove();
-          },
-        });
-      }
-
-      if (item.kind === "decoration" && onPlacedDecorationRemove) {
-        actions.push({
-          id: "put-away", label: removeMenuLabel,
-          icon: "box",
-          onPress: () => {
-            onPlacedDecorationRemove(item.instanceId);
-          },
-        });
-      }
-
-      if (item.kind === "toy" && onPlacedToyRemove) {
-        actions.push({
-          id: "put-away", label: removeMenuLabel,
-          icon: "box",
-          onPress: () => {
-            onPlacedToyRemove(item.instanceId);
-          },
-        });
-      }
+      let remove: (() => void) | undefined;
+      if (item.kind === "bed" && onBedRemove) remove = () => onBedRemove();
+      if (item.kind === "decoration" && onPlacedDecorationRemove) remove = () => onPlacedDecorationRemove(item.instanceId);
+      if (item.kind === "toy" && onPlacedToyRemove) remove = () => onPlacedToyRemove(item.instanceId);
+      if (remove) actions.push({ id: "put-away", label: removeMenuLabel, icon: "box", onPress: remove });
 
       return placementDraft ? actions.filter(action => ['turn', 'size-up', 'size-down', 'put-away', 'face-wall'].includes(action.id ?? '')) : actions;
     },
     [
       placementDraft,
-      nativeWorld,
+      describeCommand,
       bedId,
       bedScale,
       decorating,
@@ -1294,9 +1317,6 @@ export function PetStage({
       onRequestRoomCommand,
       roomActivityBlocked,
       viewport.width, viewport.height, displayWidth,
-      onFeed,
-      canFeed,
-      roomActivity,
       startRoomCommand,
       changeLookLabel,
       flipBedLabel,
@@ -1323,7 +1343,7 @@ export function PetStage({
       toggleItemOpen,
       onTogglePlacedCurtain,
       onTogglePlacedFridge,
-  onTogglePlacedDecorationOpen,
+      onTogglePlacedDecorationOpen,
       onFlipPlacedFridgeHinge,
       onAimPlacedSpotlight,
       spotlightAim,
@@ -1669,19 +1689,21 @@ export function PetStage({
     const essentials = "essentials", travel = "travel", play = "play";
     if (onPetPress) actions.push({ label: t("home.pet"), icon: "paw", section: essentials, onPress: handleCatTap,
       disabled: roomActivityBlocked || Boolean(roomActivity) });
-    for (const command of ROOM_COMMANDS.filter(command => command.section === essentials)) addRoomAction(command.kind, command.section);
-    function addRoomAction(kind: RoomActivityKind, section: string) {
-      if (viewport.width <= displayWidth || viewport.height <= displayWidth) return;
-      const target = layerOrder.find(item => getRoomCommands(item, bedId).some(command => command.kind === kind));
-      if (!target || (kind === "bowlEat" && !onFeed)) return;
-      const command = ROOM_COMMANDS.find(command => command.kind === kind)!;
-      const labelKind = roomCommandLabel(kind,target.kind === 'decoration' ? target.decorationId : undefined);
-      actions.push({
-        label: t(`home.catCommands.${labelKind}`), section, icon: command.icon,
-        disabled: roomActivityBlocked || (kind === 'cupboardHide' && !nativeWorld.objects.find(object => object.instanceId === (target.kind === 'bed' ? 'bed' : target.instanceId))?.cupboardFits) || ((kind === 'drawerHide' || kind === 'cupboardHide') && !onTogglePlacedDecorationOpen) || (kind === 'fridgeInvestigate' && !onTogglePlacedFridge) || (kind === "bowlEat" && (!canFeed || roomActivity?.plan.kind === "bowlEat")),
-        onPress: () => startRoomCommand(kind, (kind === 'fridgeInvestigate' || kind === 'drawerHide' || kind === 'cupboardHide' || kind === 'investigate') && target.kind === 'decoration' ? target.instanceId : undefined),
-      });
+    const targets = new Map<RoomActivityKind, RoomLayerItem>();
+    if (viewport.width > displayWidth && viewport.height > displayWidth) {
+      for (const item of layerOrder) {
+        for (const { kind } of getRoomCommands(item, bedId)) {
+          if (!targets.has(kind)) targets.set(kind, item);
+        }
+      }
     }
+    const commands = ROOM_COMMANDS.flatMap(command => {
+      const target = targets.get(command.kind);
+      if (!target || (command.kind === "bowlEat" && !onFeed)) return [];
+      const { instanceId, ...action } = describeCommand(command, target, true);
+      return [{ ...action, onPress: () => startRoomCommand(command.kind, instanceId) }];
+    });
+    actions.push(...commands.filter(action => action.section === essentials));
     if (canSendCatToRoom) actions.push(...HOME_ROOM_IDS.filter(id => id !== catHomeRoomId).map(id => ({
       label: t("home.goToRoom", { room: t(`home.rooms.${id}`) }), icon: HOME_ROOM_ICONS[id],
       section: travel,
@@ -1691,9 +1713,7 @@ export function PetStage({
     if (roomActivity) actions.push({
       label: t("home.catCommands.returnHome"), icon: "home", section: travel, onPress: handleRoomTouch,
     });
-    // Menu construction stores event handlers without invoking their refs.
-    // eslint-disable-next-line react-hooks/refs
-    for (const command of ROOM_COMMANDS.filter(command => command.section === play)) addRoomAction(command.kind, command.section);
+    actions.push(...commands.filter(action => action.section === play));
     if (onPlay) actions.push(...CAT_PLAY_ACTIVITIES.map(activity => ({
       label: t(`home.playStyle.${activity.id}`), icon: activity.icon,
       section: play,
@@ -1701,9 +1721,9 @@ export function PetStage({
       onPress: () => onPlay(activity),
     })));
     return actions;
-  }, [nativeWorld, bedId, viewport.width, viewport.height, displayWidth, compact, catPresent, catHomeRoomId, canSendCatToRoom, decorating, handleCatTap, handleRoomTouch, onFeed, onPetPress, onPlay,
-    onTogglePlacedFridge,
-  onTogglePlacedDecorationOpen, roomActivity, roomActivityBlocked, layerOrder, startRoomCommand, canFeed, t, usesNativeCat]);
+  }, [bedId, viewport.width, viewport.height, displayWidth, compact, catPresent, catHomeRoomId, canSendCatToRoom,
+    decorating, handleCatTap, handleRoomTouch, onFeed, onPetPress, onPlay, roomActivity, roomActivityBlocked,
+    layerOrder, describeCommand, startRoomCommand, t, usesNativeCat]);
 
   const roomPetLayer = useMemo(() =>
     compact && usesNativeCat && !catPresent ? null : compact && usesNativeCat ? (
@@ -1753,6 +1773,9 @@ export function PetStage({
     return depth;
   }, [simpleGraphics, nativeWorld, viewport.width]);
   const currentBeat = roomActivity?.plan.steps[roomActivity.stepIndex];
+  const spark = roomActivity?.plan.spark && currentBeat && !currentBeat.native?.blocked && !reduceMotion
+    && !currentBeat.returnHome && currentBeat.animation !== 'playInvite'
+    ? projectWorld(roomActivity.plan.spark, viewport.width) : undefined;
   const followsSwat = currentBeat?.chaseReleasedBall || (roomActivity && roomActivity.plan.steps[roomActivity.stepIndex - 1]?.sofaBallRoll);
   const spriteRollId = simpleGraphics && (currentBeat?.sofaBallRoll?.ballId || (followsSwat && roomActivity?.plan.targetInstanceId));
   const rollingSprite = useMemo(() => ({ x: objectX, y: objectY }), [objectX,objectY]);
@@ -1909,7 +1932,7 @@ export function PetStage({
                 onPress={({ nativeEvent }) => tapDestination(nativeEvent.locationX, nativeEvent.locationY)} />}
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
-            {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleRoomTouch} accessible={false}><NativeRoomScene featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
+            {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}><NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}
               activityKey={roomActivity ? roomActivityStepKey(roomActivity) : undefined}
@@ -1919,15 +1942,10 @@ export function PetStage({
               onPosition={handleNativePetPosition}
               onContactPosition={updateNativeHeight}
               onAnimationComplete={roomActivity ? undefined : onAnimationComplete} onStepComplete={roomActivity ? undefined : onStepComplete} /></Pressable> : null}
+            <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, careOverlayStyle]}>
+            {spark && <RoomSpark x={viewport.width / 2 + spark.x} y={viewport.height / 2 + spark.y}/>}
             {visibleRoomItemLayers}
             {compact ? roomPetLayer : petCluster}
-            {roomVisible && !decorating && mealProgress != null ? <Animated.View testID="meal-progress" pointerEvents="none"
-              accessible accessibilityRole="progressbar" accessibilityLabel={t('home.mealProgress')}
-              accessibilityValue={{ min: 0, max: mealProgress.total, now: mealProgress.bites,
-                text: t('home.mealBites', { count: mealProgress.bites, total: mealProgress.total }) }}
-              style={[styles.mealProgress, mealRingStyle]}>
-              <MealProgressRing bites={mealProgress.bites} total={mealProgress.total} />
-            </Animated.View> : null}
             {guidingFeather && <FeatherDragSurface touch={featherTouch} width={viewport.width} height={viewport.height}/>}
             {overlayFeedback && <RoomPlacementOverlay visible={!!activeFeedback} world={nativeWorld} feedback={overlayFeedback} dragMotion={dragMotion} dragBase={dragBase}/>}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted && decorating && roomVisible &&
@@ -1951,19 +1969,31 @@ export function PetStage({
               {lampSwitches}
             </View>}
             </Animated.View>
+            </Animated.View>
             </View>
+            {roomVisible && !decorating && mealProgress != null ? <Animated.View testID="meal-progress" pointerEvents="none"
+              accessible accessibilityRole="progressbar" accessibilityLabel={t('home.mealProgress')}
+              accessibilityValue={{ min: 0, max: mealProgress.total, now: mealProgress.bites,
+                text: t('home.mealBites', { count: mealProgress.bites, total: mealProgress.total }) }}
+              style={[styles.mealProgress, mealRingStyle]}>
+              <MealProgressRing bites={mealProgress.bites} total={mealProgress.total} />
+            </Animated.View> : null}
             {compact && usesNativeCat && visibleSpeech ? (
               <Animated.View collapsable={false} pointerEvents="none" onLayout={handleSpeechLayout} style={[styles.speechOverlay, speechPositionStyle]}>
                 <PetSpeechBubble message={visibleSpeech} />
               </Animated.View>
             ) : null}
             </Animated.View>
-            {hasRoomNavigation && !sceneSlide?.outgoing && <RoomControlsTransition visible={!decorating}
+            {activeBall && <View pointerEvents="none" style={styles.ballHint} testID="ball-swipe-hint">
+              <AppIcon name="paw" size={18}/><Text style={styles.ballHintText}>{t('home.ballSwipeHint')}</Text>
+            </View>}
+            {petting && <CatPettingSurface petting={petControls} camera={projectedCamera} reduceMotion={reduceMotion} />}
+            {hasRoomNavigation && !petting && !sceneSlide?.outgoing && <RoomControlsTransition visible={!decorating}
               instant={reduceMotion || !roomVisible || (compact && usesNativeCat)} offsetY={8} style={StyleSheet.absoluteFill}>
               <RoomNavigation roomId={homeRoomId} disabled={decorating || !!sceneSlide || !!roomActivityBlocked || roomActivity?.plan.kind === "roomTravel"}
                 onVisit={onVisitHomeRoom!} />
             </RoomControlsTransition>}
-            {compact && usesNativeCat && !sceneSlide?.outgoing && !roomToolbar ? (
+            {compact && usesNativeCat && !petting && !sceneSlide?.outgoing && !roomToolbar ? (
               onOpenStore && !decorating ? <Pressable style={styles.decorateButton}
                 disabled={!!sceneSlide || waitingToDecorate}
                 accessibilityRole="button" accessibilityLabel={t("home.a11yStore")}
@@ -2132,6 +2162,9 @@ const styles = StyleSheet.create({
   // inset room corners with an opaque square. Keep the scene viewport stable.
   moveControlsSlotCompact: { left: -COMPACT_STAGE_INSET, right: -COMPACT_STAGE_INSET, paddingHorizontal: COMPACT_STAGE_INSET },
   hiddenStats: { opacity: 0 },
+  ballHint: { position: 'absolute', top: 10, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
+    gap: 6, maxWidth: '70%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, backgroundColor: GameColors.background },
+  ballHintText: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: GameColors.text },
   roomSceneInset: { bottom: ROOM_NAVIGATION_HEIGHT },
   decorateButton: {
     position: "absolute", top: moderateScale(10), left: moderateScale(10),
@@ -2234,7 +2267,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     zIndex: ROOM_PET_LAYER_Z_INDEX + 1,
-    width: moderateScale(170),
+    width: SPEECH_WIDTH,
     alignItems: "flex-start",
   },
   avatarCluster: {

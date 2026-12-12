@@ -25,3 +25,22 @@ export function roomEditingFrame(dockHeight: number, slotHeight: number, navigat
   const overlap = Math.max(0, dockHeight - slotHeight - navigationHeight - 8);
   return { overlap, scale: 1, y: (toolbarHeight - overlap) / 2 };
 }
+
+export type CareView = { x: number; y: number; scale: number };
+export const WIDE_VIEW: CareView = { x: 0, y: 0, scale: 1 };
+
+/** A temporary camera inside the user's pan/zoom. Keep a fixed composition
+ * through each bite instead of chasing the moving head. */
+export function frameCatCare(width: number, height: number, size: number, manual: CareView,
+  cat: { x: number; y: number }, bowl?: { x: number; y: number }): CareView {
+  if (width <= 0 || height <= 0 || size <= 0) return WIDE_VIEW;
+  const dx = bowl ? bowl.x - cat.x : 0;
+  const dy = bowl ? bowl.y - cat.y : 0;
+  const scale = Math.max(manual.scale, Math.min(bowl ? 5.5 : 6,
+    width * .84 / (size + .75 * Math.abs(dx)), height * .80 / (size + .65 * Math.abs(dy))));
+  const centerX = cat.x + .40 * dx;
+  const centerY = cat.y + .35 * dy - (bowl ? .05 : .10) * size;
+  const view = clampRoomCamera(-centerX * scale, -centerY * scale, scale, width, height);
+  return { x: (view.x - manual.x) / manual.scale, y: (view.y - manual.y) / manual.scale,
+    scale: scale / manual.scale };
+}

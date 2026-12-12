@@ -17,7 +17,8 @@ from original_cat import create_cat as create_original_cat, EAR, join
 from cat_gaits import GAITS, pose_gait
 from box_play import arrival as box_arrival, build_box, pose_box, pose_box_cat
 from cat_acting import performance, meal_motion
-from cat_collar import add_collar
+from cat_collar import add_collar, SkinSurface
+from cat_fur import groom_fur
 
 # The white coat's own trim is a touch brighter, so muzzle, bib and mittens
 # still separate from the body.
@@ -27,7 +28,7 @@ COAT_FILL = .16
 # A seated hind leg keeps this share of its reach before drawing in.
 SEATED_HAUNCH = .86
 # Large, low, wide-set eyes carry the expression on the simple face.
-EYE = {'x': .222, 'z': 1.300, 'width': .058, 'depth': .019, 'height': .074}
+EYE = {'x': .222, 'z': 1.314, 'width': .079, 'depth': .032, 'height': .090}
 from puzzle_reactions import PUZZLE_REACTIONS, pose_reaction
 from sleep_poses import SLEEP_POSES, sleep_pose, rest_tail
 
@@ -123,12 +124,18 @@ def coat_pixels(points, skin):
     band = np.zeros_like(x)
     for centre, weight, reach, sweep in ((-.10, 1, .845, .10), (.15, 1.2, .79, .14), (.40, .9, .865, .08)):
         half = weight*(.013+.030*ramp(reach+.02, 1.06, z))
-        band = np.maximum(band, (1-ramp(half, half+.012, np.abs(y-centre-sweep*(1.11-z))))*ramp(reach, reach+.06, z))
+        band = np.maximum(band, (1-ramp(half-.009, half+.022, np.abs(y-centre-sweep*(1.11-z))))*ramp(reach, reach+.06, z))
     band *= (1-ramp(1.13, 1.17, z))*(1-tail)
     ring = np.zeros_like(x)
     for level, half in ((1.15, .019), (1.36, .016), (1.57, .013)):
         ring = np.maximum(ring, 1-ramp(half, half+.010, np.abs(z-level)))
     ring *= tail*ramp(.60, .66, y)
+    # Two short tapered strokes wrap from each temple toward the ear.
+    for height, slope, length in ((1.317, .46, .225), (1.249, .33, .168)):
+        u = np.clip((y+.89)/length, 0, 1)
+        edge = np.abs(z-height-slope*(y+.89))
+        flick = (1-ramp(.003, .010+.033*u, edge))*ramp(0, .28, u)*(1-ramp(.78, 1, u))
+        forehead = np.maximum(forehead, .77*flick*ramp(.28, .36, ax))
     dark = np.maximum.reduce((forehead, band, ring, tip))*(1-ivory)
     coat, cream, stripe = [np.array(rgba(c)[:3]) for c in (COATS[skin], IVORY.get(skin, 'FFF5E5'), STRIPES[skin])]
     color = coat[None, :]*((1-dark)*(1-ivory))[:, None]+stripe[None, :]*dark[:, None]+cream[None, :]*ivory[:, None]
@@ -138,16 +145,24 @@ def coat_pixels(points, skin):
     toes *= ramp(front_edge-.004, front_edge+.012, y)*(1-ramp(front_edge+.085, front_edge+.125, y))*(1-ramp(.15, .19, z))*ramp(.012, .03, z)
     color = color*(1-.75*toes[:, None])+np.array(rgba('C9B8A6')[:3])*.75*toes[:, None]
     # Soft cheek blush under the outer corner of each eye.
-    blush = .42*np.exp(-(((ax-.345)/.080)**2+((z-1.165)/.046)**2))*(1-ramp(-.74, -.62, y))
+    blush = .61*np.exp(-(((ax-.339)/.092)**2+((z-1.192)/.053)**2))*(1-ramp(-.74, -.62, y))
     color = color*(1-blush[:, None])+np.array(rgba('F2A0AE')[:3])*blush[:, None]
+    # A few freckles at the whisker roots and warm highlights on the bib.
+    for px, pz, radius in ((.236, 1.176, .013), (.280, 1.156, .011), (.297, 1.191, .009)):
+        dot = (1-ramp(radius*.58, radius*1.35, np.hypot(ax-px, z-pz)))*front
+        color *= 1-.39*dot[:, None]
+    # Flat local colour between groups of hairs. A broad warm crown and
+    # pale cheek transition preserve the face at room scale.
+    highlight = .08*ramp(1.32, 1.72, z)-.085*(1-ramp(.26,.86,z))
+    color *= (1+highlight*(1-.42*ivory))[:, None]
     # Inner ear, painted on the front face of the same shape original_cat builds.
     t = np.clip((z-EAR['base'])/EAR['height'], 0, 1)
     across = np.abs(ax-(EAR['x']+EAR['lean']*t))/(EAR['width']*(1-t)**.62+.022)
-    inner = (1-ramp(.50, .62, across))*ramp(.26, .34, t)*(1-ramp(.76, .90, t))*ramp(.19, .25, ax)
-    inner *= 1-ramp(EAR['y']+EAR['tilt']*t-.040, EAR['y']+EAR['tilt']*t-.018, y)
+    inner = (1-ramp(.51, .66, across))*ramp(.26, .34, t)*(1-ramp(.76, .90, t))*ramp(.19, .25, ax)
+    inner *= 1-ramp(EAR['y']+EAR['tilt']*t-.027, EAR['y']+EAR['tilt']*t-.006, y)
     pink = np.array(rgba('F2A9B4')[:3])[None, :]*t[:, None]+np.array(rgba('DE8494')[:3])[None, :]*(1-t)[:, None]
     color = color*(1-inner[:, None])+pink*inner[:, None]
-    return color
+    return np.clip(color, 0, 1)
 
 
 def recolor(mesh, skin):
@@ -164,6 +179,7 @@ def recolor(mesh, skin):
     image_pixels = np.zeros((size, size, 4), dtype=np.float32)
     image_pixels[:, :, :3] = rgba('FFF5E5')[:3]
     image_pixels[:, :, 3] = 1
+    surface = np.empty((size, size, 3), dtype=np.float32)
     painted = np.zeros((size, size), dtype=bool)
     uv = mesh.data.uv_layers.active.data
     for triangle in mesh.data.loop_triangles:
@@ -182,10 +198,13 @@ def recolor(mesh, skin):
         if not inside.any(): continue
         weights = np.stack((a[inside], b[inside], c[inside]), axis=1)
         points = weights @ np.array([mesh.data.vertices[i].co[:] for i in triangle.vertices])
-        colors = coat_pixels(points, skin)
-        image_pixels[yy[inside], xx[inside], :3] = colors
-        image_pixels[yy[inside], xx[inside], 3] = 1
+        surface[yy[inside], xx[inside]] = points
         painted[yy[inside], xx[inside]] = True
+    # Paint batches of texels instead of evaluating each triangle separately.
+    rows, cols = np.nonzero(painted)
+    for start in range(0, len(rows), 65536):
+        batch = rows[start:start+65536], cols[start:start+65536]
+        image_pixels[batch[0], batch[1], :3] = coat_pixels(surface[batch], skin)
     # Pad UV islands so filtered texels at seams keep the adjacent coat color.
     for _ in range(4):
         for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
@@ -232,7 +251,7 @@ def add_face(arm, mesh):
     Every feature is projected onto the fused head, so the face follows the
     sculpted cheeks and muzzle instead of floating on a remembered plane.
     """
-    eye = solid_material('Glossy charcoal eyes', '26262C', .22)
+    eye = solid_material('Glossy charcoal eyes', '34343F', .23)
     sparkle = solid_material('Eye catchlights', 'FFFCF6', .30)
     ink = solid_material('Warm face lines', '5A463F', .60)
     whisker = solid_material('Soft whiskers', 'B3A396', .70)
@@ -245,7 +264,12 @@ def add_face(arm, mesh):
         return hit+normal*lift, normal
     def stroke(name, points, radius, material, lift=.004):
         # An optional third value places a point that lies beyond the silhouette.
-        return line(name, [surface(point[0], point[1], lift, *point[2:])[0] for point in points], radius, material, None)
+        obj = line(name, [surface(point[0], point[1], lift, *point[2:])[0] for point in points], radius, material, None)
+        obj.data.use_fill_caps = True
+        if len(points) > 2:
+            for i in (0,-1):
+                obj.data.splines[0].bezier_points[i].radius = .46
+        return obj
     objects, axes = {}, {}
     for side in (-1, 1):
         label = 'L' if side < 0 else 'R'
@@ -256,9 +280,9 @@ def add_face(arm, mesh):
         objects[name] = ball(name, center, (EYE['width'], EYE['depth'], EYE['height']), eye, None)
         objects[name].rotation_euler = turn.to_euler()
         glints = []
-        for dx, dz, size in ((-.017, .027, 1), (.020, -.030, .42)):
+        for dx, dz, size in ((-.023, .031, 1), (.028, -.034, .48)):
             out = EYE['depth']*math.sqrt(max(.05, 1-(dx/EYE['width'])**2-(dz/EYE['height'])**2))
-            glint = ball(name+'.glint', center+turn @ Vector((dx, -out-.002, dz)), (.0175*size, .007*size, .0215*size), sparkle, None)
+            glint = ball(name+'.glint', center+turn @ Vector((dx, -out-.002, dz)), (.022*size, .011*size, .024*size), sparkle, None)
             glint.rotation_euler = turn.to_euler()
             glints.append(glint)
         bpy.context.view_layer.update()
@@ -270,31 +294,35 @@ def add_face(arm, mesh):
         objects[name+'.glint'].data.transform(Matrix.Translation(-center))
         axes['lid.'+label] = normal
         objects['lid.'+label] = stroke('Happy crescent eyelid '+label,
-            [(x-.060, EYE['z']-.016), (x-.034, EYE['z']+.014), (x, EYE['z']+.026), (x+.034, EYE['z']+.014), (x+.060, EYE['z']-.016)], .0095, eye, .030)
+            [(x-.071, EYE['z']-.016), (x-.034, EYE['z']+.014), (x, EYE['z']+.026), (x+.034, EYE['z']+.014), (x+.071, EYE['z']-.016)], .011, eye, .030)
         objects['brow.'+label] = stroke('Soft eyebrow '+label,
             [(x-.034, EYE['z']+.128), (x+side*.004, EYE['z']+.141), (x+.034, EYE['z']+.128)], .0095, ink)
         # Two short, tapered whiskers a side. Three hair-thin strands were
         # narrower than a pixel at game size and broke up into scratchy marks;
         # these stay wider than a pixel at their roots and read as clean ticks.
         for index, rise in enumerate((.046, -.034)):
-            strand = stroke('Whisker '+label+str(index),
-                [(side*.345, 1.190+rise*.25), (side*.470, 1.190+rise*.70, -.83), (side*.585, 1.190+rise, -.785)], .0095, whisker, .003)
+            # Leave the cheek on a tangent. Projecting the middle control
+            # point back onto the cheek buried half the strand in the skin.
+            root = surface(side*.343, 1.190+rise*.20, .006)[0]
+            strand = line('Whisker '+label+str(index),
+                [root, root+Vector((side*.14, .013, rise*.60+.012)),
+                 root+Vector((side*.286, .047, rise))], .008, whisker, None)
             strand.data.use_fill_caps = True
-            for point, taper in zip(strand.data.splines[0].bezier_points, (1, .78, .30)):
+            for point, taper in zip(strand.data.splines[0].bezier_points, (1, .73, .18)):
                 point.radius = taper
             objects[f'whisker.{label}.{index}'] = strand
     center, _ = surface(0, 1.214, -.004)
-    objects['nose'] = ball('Small cat nose', center, (.037, .019, .024), blossom, None)
+    objects['nose'] = ball('Small cat nose', center, (.042, .023, .027), blossom, None)
     for vertex in objects['nose'].data.vertices:
         # A rounded triangle: broad and flat above, narrowing to the lip line.
         vertex.co.x *= 1+.42*vertex.co.z
         if vertex.co.z > 0:
             vertex.co.z *= .72
-    objects['mouth.stem'] = stroke('Muzzle center', [(0, 1.196), (0, 1.160)], .0072, ink)
-    objects['mouth.smile'] = stroke('Content cat smile', [(-.078, 1.166), (-.040, 1.142), (0, 1.160), (.040, 1.142), (.078, 1.166)], .0072, ink)
-    objects['mouth.frown'] = stroke('Gentle frown', [(-.056, 1.140), (0, 1.164), (.056, 1.140)], .0072, ink)
+    objects['mouth.stem'] = stroke('Muzzle center', [(0, 1.196), (0, 1.160)], .0085, ink)
+    objects['mouth.smile'] = stroke('Content cat smile', [(-.078, 1.166), (-.040, 1.142), (0, 1.160), (.040, 1.142), (.078, 1.166)], .0085, ink)
+    objects['mouth.frown'] = stroke('Gentle frown', [(-.056, 1.140), (0, 1.164), (.056, 1.140)], .0085, ink)
     center, _ = surface(0, 1.140, .002)
-    objects['mouth.open'] = ball('Soft open smile', center, (.046, .014, .040), solid_material('Mouth interior', '7A3A3C', .70), None)
+    objects['mouth.open'] = ball('Soft open smile', center, (.055, .018, .046), solid_material('Mouth interior', '7A3A3C', .70), None)
     for vertex in objects['mouth.open'].data.vertices:
         # A happy D: flat along the lip line, round below.
         if vertex.co.z > 0:
@@ -327,7 +355,8 @@ def add_face(arm, mesh):
         obj.vertex_groups.new(name=name).add(list(range(len(obj.data.vertices))), 1, 'REPLACE')
         obj.modifiers.new('Head attachment', 'ARMATURE').object = arm
         obj.parent = arm
-    return list(objects.values())+add_collar(arm, mesh)
+    fitted = SkinSurface(mesh, arm)
+    return [*objects.values(), *add_collar(fitted), groom_fur(fitted)]
 
 
 def joint_matrix(bone, position, rotation=None):
@@ -423,7 +452,10 @@ def pose(arm, driver, state, t, idle_controls):
     effort = .58 if state.endswith('Light') else 1
     state = state.removesuffix('Light')
     jumping = state in ('jumpOn', 'jumpOff', 'hop')
-    pose_controls(driver, 'idle' if jumping or state in PUZZLE_REACTIONS else 'walk' if state in ('crawl', 'trot', 'run', 'rubLeft', 'rubRight') else 'idle' if state in ('sit', 'wakeStretch', 'petLean', 'sniff', 'lookUp') else state, 0 if jumping or state in ('wakeStretch', 'petLean', 'sniff', 'lookUp') else t)
+    still = jumping or state in ('playPounce', 'playInvite', 'wakeStretch', 'petLean', 'petHead', 'petBack', 'petBelly', 'sniff', 'lookUp')
+    driver_state = ('idle' if still or state in PUZZLE_REACTIONS or state == 'sit' else
+                    'walk' if state in ('crawl', 'trot', 'run', 'rubLeft', 'rubRight') else state)
+    pose_controls(driver, driver_state, 0 if still else t)
     reaction = pose_reaction(driver, state, t, idle_controls) if state in PUZZLE_REACTIONS else None
     # Whole-body acting for the emotional clips; see cat_acting.performance.
     acting = None if reaction else performance(state, t)
@@ -442,7 +474,7 @@ def pose(arm, driver, state, t, idle_controls):
     gathered = .86 if jumping else .80 if state == 'crawl' else 0
     # Sitting lowers the pelvis around the shoulders; normal idle is standing.
     eating_time = care_action_time(state, t)
-    eating_lean = smooth_window(eating_time, .03, .90, .15) if state == 'eating' else 0
+    eating_lean = smooth_window(t, .025, .978, .14) if state == 'eating' else 0
     origin = bones['pelvis'].head_local if state == 'eating' else (bones['L.forelegjoint0'].head_local+bones['R.forelegjoint0'].head_local)/2
     lean = .045 if state == 'trot' else .075+.025*math.sin(t*math.tau) if state == 'run' else 0
     if jumping:
@@ -536,6 +568,9 @@ def pose(arm, driver, state, t, idle_controls):
             return body @ Matrix.Translation(pivot) @ Matrix.Rotation(pitch, 4, 'X') @ Matrix.Rotation(roll, 4, 'Y') @ Matrix.Translation(-pivot)
         fore_body = reaction_bend('chest', bend.get('chest', 0), bend.get('roll', 0))
         hind_body = reaction_bend('pelvis', bend.get('hips', 0))
+        if acting and 'arch' in acting:
+            # Lift the middle between the weight-bearing shoulders and hips.
+            body = Matrix.Translation((0, 0, acting['arch'])) @ body
     if resting:
         fore_body = Matrix.Translation((0, 0, .007*breath)) @ fore_body
     desired = {name: body @ bones[name].matrix_local for name in ('spine', 'belly')}
@@ -557,8 +592,20 @@ def pose(arm, driver, state, t, idle_controls):
         tilt = .075*smooth_window(t, .06, .44, .15)-.055*smooth_window(t, .56, .95, .15)
         head_rotation = (Matrix.Rotation(.45*tilt, 3, 'Z') @ Matrix.Rotation(tilt, 3, 'Y')
                          @ Matrix.Rotation((.10 if state == 'waiting' else 0)*-math.sin(math.pi*t)+.012*breath, 3, 'X'))
-    if state in ('trot','run'):
-        head_rotation = Matrix.Rotation(-lean*.65, 3, 'X')
+    if state.startswith('walk') or state in ('trot','run'):
+        # Nod just after forepaw contact. The two walking beats merge
+        # into one reaching arc per bound when the forepaws land together.
+        walk, running = state.startswith('walk'), state == 'run'
+        phase = (t-(.18 if walk else 0))*math.tau
+        load = phase-.85 if running else 2*phase-.73
+        dip = math.cos(load)
+        reach = math.cos(load+1.18)
+        head_shift.y -= (.071 if walk else .094 if not running else .125)+(.017 if running else .011)*reach
+        head_shift.z -= (.073 if walk else .090)+(.021 if running else .010 if walk else .008)*dip
+        pitch = (.112 if walk else .09)+(.044 if running else .029 if walk else .022)*math.cos(load-.38)
+        roll = (.021 if walk else .010)*math.sin(phase-.4)
+        glance = (.024 if walk else .012)*math.sin(phase+.7)
+        head_rotation = Matrix.Rotation(glance, 3, 'Z') @ Matrix.Rotation(roll, 3, 'Y') @ Matrix.Rotation(pitch, 3, 'X')
     if jumping:
         # The head dips into the wind-up and nods through the landing, a beat
         # behind the shoulders, instead of riding level like a figurine.
@@ -583,9 +630,9 @@ def pose(arm, driver, state, t, idle_controls):
     if state == 'eating':
         # Bend the chest and neck toward the food while IK keeps all paws planted.
         bite, chew, _ = meal_motion(eating_time)
-        search = math.sin((eating_time-.17)*math.tau*1.6)*eating_lean
+        search = math.sin((eating_time-.17)*math.tau*1.6)*eating_lean*(1-.45*bite)
         head_shift = Vector((.055*search, -.06*eating_lean-.035*bite,
-                             -.32*eating_lean-.080*bite+.035*chew))
+                             -.32*eating_lean-.080*bite+.048*chew))
         head_rotation = Matrix.Rotation(.57*eating_lean+.15*bite-.08*chew, 3, 'X')
     if state == 'wash':
         # A seated cat lifts one forepaw to its muzzle, then wipes across its
@@ -722,7 +769,10 @@ def pose(arm, driver, state, t, idle_controls):
         desired[name] = head_motion @ joint_matrix(bones[name], bones[name].head_local, rotation)
     eyelids = {}
     for side, i in (('L', 0), ('R', 1)):
-        opening = driver['eyes'][i].scale.z/.105
+        # A stride is distance-driven. Blinking on it would flash the
+        # eyelids twice per step, several times a second at running speed.
+        travelling = state.startswith('walk') or state in ('trot', 'run', 'crawl', 'rubLeft', 'rubRight')
+        opening = 1 if travelling else driver['eyes'][i].scale.z/.105
         if acting:
             opening *= acting.get('squint', 1)
         blink = max(0 if reaction else .045, min(1.25 if reaction or acting else 1, opening))
@@ -766,8 +816,9 @@ def pose(arm, driver, state, t, idle_controls):
             if state in PUZZLE_REACTIONS and name.startswith('brow.'):
                 brow = driver['brows'][0 if name.endswith('L') else 1]
                 local = Matrix.Translation((0,0,brow.location.z-.235)) @ Matrix.Translation(center) @ brow.rotation_euler.to_matrix().to_4x4() @ Matrix.Translation(-center)
-            if reaction and name.startswith('whisker.'):
-                spread = reaction['whiskers'] * (-1 if '.L.' in name else 1)
+            if (reaction or acting) and name.startswith('whisker.'):
+                fan = reaction['whiskers'] if reaction else acting.get('whiskers', 0)
+                spread = fan * (-1 if '.L.' in name else 1)
                 local = Matrix.Translation(center) @ Matrix.Rotation(spread,4,'Y') @ Matrix.Translation(-center)
             desired[name] = head_motion @ local @ bones[name].matrix_local
     return desired

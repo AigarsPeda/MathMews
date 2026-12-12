@@ -10,20 +10,6 @@ export type FractionMatchCard = {
   visual: FractionMatchVisual;
 };
 
-export function getFractionGridSize(denominator: number): {
-  cols: number;
-  rows: number;
-} {
-  if (denominator === 9) return { cols: 3, rows: 3 };
-  if (denominator === 6) return { cols: 3, rows: 2 };
-  if (denominator === 8) return { cols: 4, rows: 2 };
-  if (denominator === 5) return { cols: 5, rows: 1 };
-  if (denominator === 4) return { cols: 2, rows: 2 };
-  const cols = Math.ceil(Math.sqrt(denominator));
-  const rows = Math.ceil(denominator / cols);
-  return { cols, rows };
-}
-
 function hashSeed(value: string): number {
   let hash = 0;
   for (let i = 0; i < value.length; i++) {

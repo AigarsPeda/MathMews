@@ -130,17 +130,6 @@ export function SortBucketsTask({ puzzle, initialAnswer, answered, onAnswerChang
   </View>;
 }
 
-/**
- * The pattern sits on one baseline; each gap is an unknown well. Spare tiles
- * wait in a tray below. Drag a tile into a gap, or tap a tile and then a gap.
- * Placed tiles land; after Check the row pops (or misplaced tiles shake).
- */
-
-export function sortBucketsFixtureAnswer(puzzle: SortBucketsPuzzle): SortAnswer {
-  const count = puzzle.payload.rule === 'range' ? puzzle.payload.numbers.length : puzzle.payload.fractions.length;
-  return { kind: 'sort', buckets: Array.from({ length: count }, (_, index) => getSortBucket(puzzle, index)) };
-}
-
 const ignore = () => {};
 const sortSlot = { minWidth: SORT_W, minHeight: SORT_H, borderRadius: 14 };
 
@@ -159,7 +148,6 @@ export function SortBucketsReveal({ puzzle, answer, onSolutionShown }: {
 
 const styles = StyleSheet.create({
   wrap: { gap: moderateScale(10) },
-  caption: { fontSize: moderateScale(15), lineHeight: moderateScale(21), color: Ink.soft, textAlign: "center" },
   tiles: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: moderateScale(10) },
   sortBankEmpty: { minHeight: moderateScale(60), paddingVertical: moderateScale(6) },
   returnRow: { flexDirection: "row", alignItems: "center", gap: moderateScale(10) },

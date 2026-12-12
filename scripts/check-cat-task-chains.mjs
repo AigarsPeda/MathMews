@@ -172,8 +172,13 @@ for(const reduced of [false,true]){
   assert.deepEqual(h.arrivals.map(a=>a.destination),['kitchen'],'The newest destination replaces earlier requests during a floor walk');
   assert.equal(h.feeds.length,0,'Walking to a bowl cannot award feeding');
   assert.equal(h.bites.length,0,'Approaching the bowl cannot award bites');
-  if(reduced)h.advance(241);else {h.partial(.45);h.flush();}
+  // Sample either side of the third contact. Reduced motion uses a uniform timer.
+  const thirdContact = JSON.parse(fs.readFileSync('constants/cat-meal.json', 'utf8')).biteFrames[2];
+  const [frames] = JSON.parse(fs.readFileSync('scripts/3d/clips.json', 'utf8')).eating;
+  if(reduced)h.advance(241);else {h.partial((thirdContact - 1) / frames);h.flush();}
   assert.equal(h.bites.length,2,'Eating progress awards two bites before returning home');
+  if(reduced)h.advance(120);else {h.partial(thirdContact / frames);h.flush();}
+  assert.equal(h.bites.length,3,'The third bite is counted at the next contact');
   h.until(()=>h.current().api.activity===null);
   assert.deepEqual(h.feeds,['kitchen'],'Completing the rendered meal awards feeding once');
   assert.equal(h.bites.length,14,'A 30-percent-full cat finishes fourteen bites across three helpings');

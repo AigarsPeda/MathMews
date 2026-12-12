@@ -72,9 +72,6 @@ function Grid({ model, size, beats }: { model: GridModel; size: number; beats: B
 const HEART = 'M 0.5 0.30 C 0.5 0.12 0.62 0.05 0.74 0.05 C 0.90 0.05 0.98 0.20 0.98 0.34 C 0.98 0.60 0.70 0.78 0.5 0.96 Z';
 /** Where the shine dot sits on that half, in the same unit box. */
 export const HEART_DOT: Point = [0.76, 0.32];
-/** The heart's half outline, for the guard: points that must be mirrored by the other half. */
-export const HEART_HALF_POINTS: Point[] = [[0.5, 0.30], [0.74, 0.05], [0.98, 0.34], [0.5, 0.96]];
-
 /** The heart is drawn in a box of this fraction of the figure; its half path is the unit path scaled into it. */
 function heartFrame(box: number) {
   const s = box * .94;

@@ -202,7 +202,8 @@ test('the parent gate and coin catalog share one native sheet',()=>{
       if(id==='react-i18next') return {useTranslation:()=>({t:key=>key})};
       if(id==='react-native') return {Platform:{OS:'ios'},StyleSheet:{create:x=>x},View:'View'};
       if(id==='expo-router') return {useRouter:()=>({push(){}})};
-      if(id==='expo-haptics') return {ImpactFeedbackStyle:{Light:0},impactAsync(){}};
+      if(id==='expo-haptics') return {ImpactFeedbackStyle:{Light:0}};
+      if(id==='@/utils/haptics') return {triggerHaptic(){}};
       if(id==='@/contexts/IAPProvider') return {useIAP:()=>({isSupported:true,isReady:true,coinPackCatalog:[],refreshOfferings:async()=>{}})};
       if(id==='@/constants/game') return {GameColors:{}};
       if(id==='@/utils/scale') return {moderateScale:n=>n};

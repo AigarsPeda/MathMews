@@ -116,9 +116,6 @@ export const Motion = {
 
 /** Landing character for pieces that arrive (coins, tiles, markers, pans). */
 export const LandSpring = { damping: 14, stiffness: 220, mass: 0.8 } as const;
-/** Minimum drawn stroke for object glyphs at any display size, in points. */
-export const MIN_GLYPH_STROKE = 1;
-
 /** Shared materials for learning diagrams; geometry and scales remain exact. */
 export const DiagramColors = {
   highlight: '#FFFFFF00',

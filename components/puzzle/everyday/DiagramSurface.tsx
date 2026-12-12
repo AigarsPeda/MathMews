@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import { Motion, PuzzleColors } from '@/constants/puzzle-theme';
+import { PuzzleColors } from '@/constants/puzzle-theme';
 import { JugGrip } from './JugGrip';
 import { RevealSurface } from '../kit/RevealSurface';
 import type { RevealBeats } from '../kit/useRevealBeats';
@@ -54,11 +53,6 @@ export function AdjustableTrace({ marks, majors, target, name, contact, height, 
     {jugGrip ? <JugGrip x={width / 2} y={y + 8} /> : trace.index > 0 && <View pointerEvents="none"
       style={[styles.pointer, { top: y + 4, left: (width - pointerWidth) / 2, width: pointerWidth }]} />}
   </View>;
-}
-
-/** Land the last unit, hold it, then fade in the written calculation. */
-export function DiagramCaption({ settled, children }: { settled: boolean; children: ReactNode }) {
-  return settled ? <Animated.View entering={FadeIn.duration(Motion.settle)}>{children}</Animated.View> : <View>{children}</View>;
 }
 
 const styles = StyleSheet.create({

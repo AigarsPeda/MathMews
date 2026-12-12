@@ -25,7 +25,7 @@ const React = {
 };
 const shared = (initial = 0) => { let value = initial; return { get: () => value, set: next => { value = next; } }; };
 let editingReady, stoppedForEditing = 0;
-let roomActivityForTest = null, requestedActivity, requestedInstanceId, returnedHome = 0, roomActivityEnabled, activityOptionsForTest;
+let sparkTap, roomActivityForTest = null, requestedActivity, requestedInstanceId, returnedHome = 0, roomActivityEnabled, activityOptionsForTest;
 const objectX = shared(), objectY = shared(), objectRotation = shared();
 const mocks = {
   '@/hooks/use-world-period': { useWorldPeriod: clock => clock ? load(path.join(root, 'utils/world-clock.ts')).worldClockReading(clock).period : undefined },
@@ -39,7 +39,7 @@ const mocks = {
     activityOptionsForTest = options;
     editingReady = onStopped;
     roomActivityEnabled = enabled;
-    return { activity: roomActivityForTest, blockedActivity: null, clearBlockedActivity() {}, scale: shared(1), facing: shared(1), objectX, objectY, objectRotation, returnHome() { returnedHome++; }, stopActivity() { stoppedForEditing++; }, startActivity(kind, instanceId) { requestedActivity = kind; requestedInstanceId = instanceId; } };
+    return { chaseSpark(point, time) { sparkTap = { point, time }; }, activity: roomActivityForTest, blockedActivity: null, clearBlockedActivity() {}, scale: shared(1), facing: shared(1), objectX, objectY, objectRotation, returnHome() { returnedHome++; }, stopActivity() { stoppedForEditing++; }, startActivity(kind, instanceId) { requestedActivity = kind; requestedInstanceId = instanceId; } };
   } },
   react: React,
   'react-i18next': { useTranslation: () => ({ t: (key, options) => options?.room ? key + ':' + options.room : key }) },
@@ -493,7 +493,7 @@ for (const zoom of [1.5, 2.73, 3]) {
   assert.equal(zoomed.find(({ node }) => node.type === 'NativeRoomScene').node.props.playback.mood,
     roomActivityForTest.plan.steps[1].mood, 'Zoom must preserve the playing animation');
 }
-render([sofa], zoomProps).find(({ node }) => node.type === 'NativeRoomScene').ancestors.at(-1).props.onPress();
+render([sofa], zoomProps).find(({ node }) => node.type === 'NativeRoomScene').ancestors.at(-1).props.onPress({ nativeEvent: { locationX: 160, locationY: 198 } });
 assert.equal(returnedHome, returnsBeforeZoom + 1, 'Touching the room scene still requests a return');
 assert.equal(roomTouches, 1, 'Scene touches still record room interaction');
 console.log('Verified fractional camera zoom preserves playing animations while scene taps still request a return.');
@@ -513,6 +513,15 @@ const playingYarn = decorationNode(render([yarn], extra), 'yarnRed').node;
 assert.equal(playingYarn.props.externalPosition.y, 60);
 assert.equal(yarnRoom.find(({ node }) => node.type === 'NativeRoomScene').node.props.playingId, 'yarn');
 roomActivityForTest = null;
+{
+  const { projectWorld, FLOOR_Y } = load('@/utils/native-room-world');
+  const scene = render([], { onRoomInteraction: () => 123 }).find(({ node }) => node.type === 'NativeRoomScene');
+  const { width, height } = activityOptionsForTest.nativeWorld;
+  const point = [1, FLOOR_Y, 1], screen = projectWorld(point, width);
+  scene.ancestors.at(-1).props.onPress({ nativeEvent: { locationX: width / 2 + screen.x, locationY: height / 2 + screen.y } });
+  assert.equal(sparkTap.time, 123);
+  assert.ok(Math.hypot(...point.map((v, i) => v - sparkTap.point[i])) < .001);
+}
 console.log('Verified command menu eligibility, sleep command dispatch, returning instead of petting, and movement/rotation of actual placed balls and yarn.');
 
 roomActivityForTest = { plan: planner.buildRoomActivity(room, 0, 'sofaSit'), stepIndex: 2 };

@@ -1,42 +1,24 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { GraphicsSettings } from "@/components/settings/GraphicsSettings";
 import { DeveloperSettingsLink } from "@/components/settings/DeveloperSettingsLink";
 import { IconText as Text } from "@/components/ui/IconText";
-import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
+import { ScreenBackButton } from "@/components/ui/ScreenBackButton";
 import { AppIcon } from "@/components/ui/AppIcon";
-import { PrivacyLink } from "@/components/settings/PrivacyLink";
+import { SettingsLink } from "@/components/settings/SettingsLink";
 import { DataManagementSection } from "@/components/settings/DataManagementSection";
 import { AccountRecoverySection } from '@/components/settings/AccountRecoverySection';
-import { LicensesLink } from "@/components/settings/LicensesLink";
 import { GameColors } from "@/constants/game";
 import { useLocale } from "@/contexts/LocaleProvider";
 import { APP_LOCALES, type AppLocale } from "@/types/locale";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
-
 export default function SettingsScreen() {
-  const router = useRouter();
   const { t } = useTranslation();
   const { locale, setLocale } = useLocale();
-
-  const handleBack = useCallback(() => {
-    triggerHaptic();
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-    router.replace("/");
-  }, [router]);
 
   const handleSelectLocale = useCallback(
     async (next: AppLocale) => {
@@ -54,14 +36,7 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.screen}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable
-          onPress={handleBack}
-          style={styles.backBtn}
-          accessibilityRole="button"
-          accessibilityLabel={t("common.back")}
-        >
-          <BackButtonLabel style={styles.backText} />
-        </Pressable>
+        <ScreenBackButton fallback="/" />
 
         <Text style={styles.title}>{t("settings.title")}</Text>
 
@@ -102,9 +77,9 @@ export default function SettingsScreen() {
 
         <AccountRecoverySection />
 
-        <PrivacyLink />
+        <SettingsLink destination="privacy" />
 
-        <LicensesLink />
+        <SettingsLink destination="licenses" />
 
         <DataManagementSection />
       </ScrollView>
@@ -125,16 +100,6 @@ const styles = StyleSheet.create({
     paddingTop: moderateScale(4),
     paddingBottom: moderateScale(24),
     gap: moderateScale(16),
-  },
-  backBtn: {
-    minHeight: moderateScale(48),
-    justifyContent: "center",
-    alignSelf: "flex-start",
-  },
-  backText: {
-    fontSize: moderateScale(16),
-    fontWeight: "700",
-    color: GameColors.text,
   },
   title: {
     fontSize: moderateScale(28),

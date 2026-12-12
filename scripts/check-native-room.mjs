@@ -533,13 +533,15 @@ function eatingNose(fraction) {
 }
 for (const fraction of [0, 1])
   assert.ok(Math.hypot(...eatingNose(fraction).map((v, i) => v - standingJoints[0][i])) < .003, 'Eating starts and ends standing');
-for (const bite of [.17, .405, .655]) {
-  const nose = eatingNose(.125 + .75 * bite);
-  assert.ok(nose[1] > .2 && nose[1] < .4 && standingJoints[0][1] - nose[1] > .75, 'Each bite lowers the muzzle to bowl height');
+const { biteFrames } = load('@/constants/cat-meal.json');
+for (const frame of biteFrames) {
+  const nose = eatingNose(frame / authored.eating[0]);
+  assert.ok(nose[1] > .2 && nose[1] < .4 && standingJoints[0][1] - nose[1] > .75, `Bite ${frame} lowers the muzzle to bowl height`);
   assert.ok(Math.abs(nose[2] - w.CAT_EATING_REACH) < .04, 'The meal approach matches the lowered muzzle');
-  const chew = eatingNose(.125 + .75 * (bite + .085));
+  const chew = eatingNose((frame + 4) / authored.eating[0]);
   assert.ok(chew[1] > nose[1] + .12, 'The cat lifts its muzzle to chew between bites');
 }
+assert.ok(eatingNose(.52)[1] > .65, 'The curious glance clears the rim between bites');
 // Sample the exported paw pivots during stance. Their backward motion must
 // cancel the distance-driven runtime stride instead of sliding on the floor.
 const walkDuration=authored.walk[0]/authored.walk[1];
@@ -1027,14 +1029,15 @@ mocks['./NativeWorldLighting'] = { NativeWorldLighting: 'WorldLighting' };
 mocks['./NativeWindowPane'] = { NativeWindowPane: 'WindowPane' };
 mocks['./NativeWindowWeather'] = { NativeWindowWeather: 'WindowWeather' };
 mocks['@/components/pet/native/NativeGuidedFeather'] = { NativeGuidedFeather: 'GuidedFeather' };
-const preparedCat = {state:'loaded',asset:{},rootEntity:{}};
+const furEntity = { id: 511 };
+const preparedCat = {state:'loaded',asset:{getFirstEntityByName: name => name === 'Short plush fur' ? furEntity : undefined},rootEntity:{}};
 const preparedCatRequests = [];
 mocks['./NativeCatActor'] = { NativeCatActor: 'Cat', useCatModel:(skin,present)=>{preparedCatRequests.push({skin,present});return preparedCat;} };
 const startupVisualReadiness = [];
 mocks['@/contexts/StartupVisualContext'] = { useStartupVisualReady(ready) { startupVisualReadiness.push(ready); } };
 let sceneReduced = false;
 mocks['@/hooks/use-animation-activity'] = { useAnimationActivity: () => ({ active: true, reduceMotion: sceneReduced }) };
-Object.assign(mocks['react-native-filament'], { FilamentScene: 'FilamentScene', FilamentView: 'FilamentView', DefaultLight: 'Light', useWorld: () => ({}), useStaticPlaneShape() {}, useBoxShape() {}, useSphereShape() {}, useRigidBody() {} });
+Object.assign(mocks['react-native-filament'], { useWorkletEffect: fn => fn(), FilamentScene: 'FilamentScene', FilamentView: 'FilamentView', DefaultLight: 'Light', useWorld: () => ({}), useStaticPlaneShape() {}, useBoxShape() {}, useSphereShape() {}, useRigidBody() {} });
 mocks['@/hooks/use-filament-shared-value'] = { useFilamentSharedValue: value => value };
 mocks['@/components/recovery/RecoveryBoundary'] = { RecoveryBoundary: 'RecoveryBoundary' };
 mocks['@/components/recovery/SceneLoadGuard'] = { SceneLoadGuard: 'SceneLoadGuard' };
@@ -1110,6 +1113,11 @@ mocks['react-native-worklets-core'].useSharedValue = initial => memo(() => {
   return { get value() { return sharedSnapshot(value); }, set value(next) { value = sharedSnapshot(next); } };
 }, []);
 const sceneClock = [];
+const furDraws = [];
+context.scene = {
+  addEntity(entity) { assert.equal(entity.id, furEntity.id); furDraws.push(true); },
+  removeEntity(entity) { assert.equal(entity.id, furEntity.id); furDraws.push(false); },
+};
 context.choreographer = { start: () => sceneClock.push('start'), stop: () => sceneClock.push('stop') };
 mocks['react-native-filament'].useFilamentContext = () => context;
 let sceneReady = 0, sceneRender;
@@ -1189,6 +1197,18 @@ assert.ok(cached.find(child=>child.type==='Cat'),'Finishing the entry keeps the 
 renderCachedScene(cachedProps);
 cached=renderCachedScene({...pendingArrival,entryId:3});
 assert.equal(cached.find(child=>child.type==='Cat'),undefined,'A later visit cannot reuse an older arrival readiness flag');
+const testFocus = { value: { x: 0, y: 0, scale: 1 } }, pinchScale = {value: 1};
+const sizedCat = { ...arrivalProps, world: {...arrivalProps.world, catScale: .45, width: 390},
+  careView: testFocus, manualScale: pinchScale };
+renderCachedScene(sizedCat);
+furDraws.length = 0;
+for (const scale of [1, 1, 2.2, 1.9, 2.1, 1.5, 1]) {
+  pinchScale.value = scale;
+  paintFrame();
+}
+testFocus.value.scale = 5; paintFrame(); paintFrame();
+testFocus.value.scale = 1; paintFrame();
+assert.deepEqual(furDraws, [false,true,false,true,false], 'Wide, pinch and care zoom toggle fur only at threshold crossings');
 console.log('Verified native first-frame handoff, retained hidden surfaces, paused GPU clocks and new-cat readiness in cached rooms.');
 
 sceneReduced = false;
@@ -1793,6 +1813,29 @@ for(const fps of [30,60,120]) {
   for(let i=0;i<fps;i++)objectFrame({timeSinceLastFrame:1/fps});
   assert.equal(impulses.length,count,'A frozen paw cannot keep kicking the ball');
   assert.ok(impulses.every(p=>Math.hypot(p[0],p[2])<=.120001),'Paw speed produces bounded toy impulses');
+  const damping=[];
+  body.setDamping=(...values)=>damping.push(values);
+  const playStep=(activityKey,travel)=>{
+    cursor=0;effects=[];
+    child.type({...child.props,floorToy,pawPositions:paws,catPosition,playContact:true,activityKey,travel});
+    effects.forEach(fn=>fn());
+    return () => renderFrame({timeSinceLastFrame:1/fps});
+  };
+  const push={id:5,impulse:w.ballSwipeImpulse(68,-20,450)};
+  paws.value=[];
+  for (const key of ['launch','resume']) {
+    const tick=playStep(key,{ballPush:push});
+    for(let i=0;i<fps;i++)tick();
+  }
+  assert.equal(impulses.length,count+1,'A swipe delivers one impulse, including across a refresh');
+  assert.deepEqual(impulses.at(-1),Array.from(push.impulse));
+  const catchFrame=playStep('catch',{catchBall:true});
+  catchFrame();
+  assert.equal(damping.length,0,'The ball cannot stop before the paw arrives');
+  paws.value=[center];catchFrame();
+  assert.deepEqual(damping,[[1,1]]);
+  for(let i=0;i<fps;i++)catchFrame();
+  assert.deepEqual(damping,[[1,1],[.35,.45]],'A pin ends even when the paw stays still');
 }
 console.log('Verified real floor-toy approaches and paw-triggered impulses, no proximity kicks and no repeated stationary contacts at 30/60/120 FPS.');
 

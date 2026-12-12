@@ -4,12 +4,12 @@ import type { CatCommandAttention } from '@/utils/native-cat-expression';
 import type { CatTravelMotion } from '@/utils/native-cat-locomotion';
 import type { WorldPeriod } from '@/utils/world-clock';
 import type { HomeRoomId } from "@/constants/home-rooms";
-import { FEED_BITES_PER_MEAL } from "@/constants/game";
 import { FLOOR_Y, projectWorld, nativeRoomEdge, catFloorPoint, catScreenPoint, hasNativeArrived, mergeNativeRoomWorld, pathLength, planLandingWalk, prepareNativeStep, updateNativeObjectPosition, type Vec3 } from "@/utils/native-room-world";
 import { useAnimationActivity } from "@/hooks/use-animation-activity";
 import { getCatJumpMotion, getCatWalkMotion, isCatJump, isCatWalk } from "@/constants/cat-room-motion";
 import {
   buildRoomActivity,
+  buildSparkChase,
   buildRoomReturn,
   buildRoomExit,
   buildRoomEntry,
@@ -18,6 +18,8 @@ import {
   routeToSofa,
   roomOffsetToPoint,
   roomActivityStepKey,
+  ROOM_MEAL_CONTACT_MS,
+  mealProgressAt,
   roomMealBiteCount,
   roomMealBiteSize,
   roomIdleDelay,
@@ -31,7 +33,7 @@ import { cancelAnimation, Easing, useSharedValue, withDelay, withSequence, withT
 
 type ActivityState = { plan: RoomActivityPlan; stepIndex: number; startedAt: number };
 export type BlockedRoomActivity = { kind: RoomActivityPlan['kind']; instanceId?: string };
-type ActivityRequest = { id: number; kind: RoomActivityKind | "returnHome" | "stop"; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
+type ActivityRequest = { id: number; impulse?: Vec3; spark?: Vec3; kind: RoomActivityKind | "returnHome" | "stop"; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
 
 /** One scheduler owns idle choices, commands, and the visible journey home. */
 export function useRoomActivity(
@@ -96,11 +98,9 @@ export function useRoomActivity(
     if (elapsed !== undefined) nativeElapsed.current = elapsed;
     const current = running.current;
     const step = current?.plan.steps[current.stepIndex];
-    if (activityKey && elapsed !== undefined && current?.plan.kind === 'bowlEat'
-      && step?.mood === 'eating' && step.native?.awaitCompletion) {
-      const biteOffset = step.mealBiteOffset ?? 0;
-      const stepBites = Math.min(FEED_BITES_PER_MEAL, (current.plan.mealTotal ?? FEED_BITES_PER_MEAL) - biteOffset);
-      awardMealBites(biteOffset + Math.min(stepBites, elapsed * 1000 / step.durationMs * stepBites));
+    if (activityKey && elapsed !== undefined && current && step?.native?.awaitCompletion) {
+      const helping = mealProgressAt(current.plan, step, elapsed * 1000);
+      if (helping) awardMealBites(helping.offset + helping.eaten);
     }
   }, [awardMealBites]);
   const exitMotion = useRef<CatTravelMotion | undefined>(undefined);
@@ -139,9 +139,19 @@ export function useRoomActivity(
     if (updated === world) return;
     liveWorld.current = updated;
     const current = running.current;
-    if (current && isCatWalk(current.plan.steps[current.stepIndex].animation)
-      && (current.plan.targetInstanceId === id || updated.objects.find(o => o.instanceId === id)?.solid))
-      setNavigationVersion(value => value + 1);
+    const step = current?.plan.steps[current.stepIndex];
+    if (!current || !isCatWalk(step?.animation)) return;
+    const moved = updated.objects.find(o => o.instanceId === id);
+    if (!moved) return;
+    if (moved.solid) setNavigationVersion(value => value + 1);
+    else if (current.plan.kind === 'toyPlay' && current.plan.targetInstanceId === id && !step?.returnHome) {
+      // Tiny roll reports must not continuously restart a planted turning
+      // step. Keep tracking the live object while the first turn finishes.
+      const previous = step?.native?.targetPosition;
+      const shift = previous ? pathLength([previous, moved.position]) : Infinity;
+      if (nativeElapsed.current > .08 && shift > .14 * updated.catScale)
+        setNavigationVersion(value => value + 1);
+    }
   }, []);
   const [commandAttention, setCommandAttention] = useState<CatCommandAttention | undefined>(undefined);
   const attentionSequence = useRef(0);
@@ -169,24 +179,38 @@ export function useRoomActivity(
   const clearBlockedActivity = useCallback(() => setBlockedActivity(null), []);
   // Game activities continue while browsing. Only rendering is paused.
   const activity = enabled ? state : null;
-  const requestActivity = useCallback((kind: ActivityRequest["kind"], instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod) => {
+  const requestActivity = useCallback((kind: ActivityRequest["kind"], instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod, spark?: Vec3, impulse?: Vec3) => {
     cancelMeal();
     setBlockedActivity(null);
     const target=instanceId && liveWorld.current?.objects.find(object=>object.instanceId===instanceId);
-    if(target && !ambientPeriod && roomVisible && enabled && screenActive && !reduceMotion && kind!=='stop' && kind!=='returnHome') {
-      setCommandAttention({id:++attentionSequence.current,target:[...(target.seat??target.position)],issuedAt:Date.now()});
+    const attention = spark ?? (target ? target.seat ?? target.position : undefined);
+    if(attention && !ambientPeriod && roomVisible && enabled && screenActive && !reduceMotion && kind!=='stop' && kind!=='returnHome') {
+      setCommandAttention({id:++attentionSequence.current,target:[...attention],issuedAt:Date.now()});
     } else setCommandAttention(undefined);
     const current = running.current;
     if (current && (isCatJump(current.plan.steps[current.stepIndex].animation)
+      || current.plan.steps[current.stepIndex].animation === 'playPounce'
       || current.plan.steps[current.stepIndex].native?.legs?.some(leg => leg.kind === 'hop' || leg.animation === 'crawl')
       || current.plan.steps[current.stepIndex].native?.brushSide !== undefined
       || current.plan.steps[current.stepIndex].enteringRoom && (reduceMotion || latestOptions.current.nativeStepCompletion===false))) {
-      pendingCommand.current = { kind, instanceId, interactionAt, ambientPeriod };
+      pendingCommand.current = { kind, instanceId, interactionAt, ambientPeriod, spark, impulse };
       return;
     }
-    setRequest(current => ({ id: (current?.id ?? 0) + 1, kind, instanceId, interactionAt, ambientPeriod }));
+    setRequest(current => ({ id: (current?.id ?? 0) + 1, kind, instanceId, interactionAt, ambientPeriod, spark, impulse }));
   }, [cancelMeal, enabled, reduceMotion, roomVisible, screenActive]);
+  const chaseSpark = useCallback((spark: Vec3, interactionAt?: number) => {
+    if (enabled && roomVisible && screenActive && !reduceMotion)
+      requestActivity('wander', undefined, interactionAt, undefined, spark);
+  }, [enabled, requestActivity, roomVisible, screenActive, reduceMotion]);
   const startActivity = useCallback((kind: RoomActivityKind, instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod) => requestActivity(kind, instanceId, interactionAt, ambientPeriod), [requestActivity]);
+  const swipeBall = useCallback((instanceId: string, impulse: Vec3, interactionAt?: number) => {
+    const current = running.current;
+    const ball = liveWorld.current?.objects.find(item => item.instanceId === instanceId);
+    if (!enabled || !screenActive || !roomVisible || reduceMotion || current?.plan.kind !== 'toyPlay'
+      || current.plan.targetInstanceId !== instanceId || !ball?.movable || ball.supportId
+      || !/^toy-(orange|blue|pink)Ball$/.test(ball.modelId)) return;
+    requestActivity('toyPlay', instanceId, interactionAt, undefined, undefined, impulse);
+  }, [enabled, requestActivity, roomVisible, screenActive, reduceMotion]);
   const stopActivity = useCallback(() => requestActivity("stop"), [requestActivity]);
   useEffect(() => {
     if (options.period === undefined || options.period === 'night' || running.current?.plan.ambientPeriod !== 'night') return;
@@ -222,8 +246,22 @@ export function useRoomActivity(
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const biteTimers: ReturnType<typeof setTimeout>[] = [];
+    const stepTimers: ReturnType<typeof setTimeout>[] = [];
     let stopped = false;
+    function clearStepTimers() {
+      for (const handle of stepTimers) clearTimeout(handle);
+      stepTimers.length = 0;
+    }
+    function stopScheduler() {
+      stopped = true;
+      nativeAdvance.current = null;
+      clearTimeout(timer);
+      clearStepTimers();
+    }
+    function scheduleIdle(room: RoomActivityOptions) {
+      timer = setTimeout(startIdle, roomIdleDelay(room) + (turn.current % 5) * 700);
+    }
+
     // Scheduler refs are read after commit. They must not determine render
     // output or dependency arrays, which React Compiler cannot track.
     const pendingEntry = !reduceMotion && options.nativeStepCompletion !== false
@@ -270,7 +308,7 @@ export function useRoomActivity(
         }
         // Ambient play keeps the room lively; care boosts require a player command.
         if (completed && plan.userRequested && plan.kind !== "returnHome" && !completed.plan.steps.some(step => step.native?.blocked)) activityComplete.current?.(plan.kind, plan.targetInstanceId);
-        if (roomVisible) timer = setTimeout(startIdle, roomIdleDelay(latestOptions.current) + (turn.current % 5) * 700);
+        if (roomVisible) scheduleIdle(latestOptions.current);
         return;
       }
       const room = latestOptions.current;
@@ -288,7 +326,9 @@ export function useRoomActivity(
         step = step.native?.blocked || step.native && (reduceMotion || elapsed && (isCatJump(step.animation) || step.native.legs?.length || step.native.brushSide !== undefined)) ? { ...step } :
           prepareNativeStep(plan, step, room.nativeStepCompletion && nativePosition.current
             ? catScreenPoint(nativePosition.current, liveWorld.current) : { x: petX.get(), y: petY.get() }, liveWorld.current, nativeHeight.current, { x: objectX.get(), y: objectY.get() });
-        step.native = { ...step.native!, contactKey, elapsed, replanned, walkAfterLanding: !!step.native?.jump && isCatWalk(plan.steps[stepIndex+1]?.animation), awaitCompletion: !(reduceMotion && (plan.kind === 'bowlEat' || step.sofaBallRoll)) && roomVisible && room.nativeStepCompletion && !step.hold };
+        const waitForPlayback = !(reduceMotion && (plan.kind === 'bowlEat' || step.sofaBallRoll))
+          && roomVisible && room.nativeStepCompletion;
+        step.native = { ...step.native!, contactKey, elapsed, replanned, walkAfterLanding: !!step.native?.jump && isCatWalk(plan.steps[stepIndex+1]?.animation), awaitCompletion: waitForPlayback && !step.hold };
         const nextStep=plan.steps[stepIndex+1];
         if(step.native.walkAfterLanding && nextStep && !reduceMotion && !elapsed) {
           const landing=step.native.path[step.native.path.length-1];
@@ -313,7 +353,7 @@ export function useRoomActivity(
           const position = room.nativeStepCompletion && nativePosition.current ? nativePosition.current : step.native.path[0];
           step = { ...step, position: catScreenPoint(position, liveWorld.current), animation: "idle", mood: "idle", hold: false,
             sofaApproach: undefined, bedPhase: undefined, bathroomPhase: undefined, durationMs: 200, moveMs: 0,
-            native: { ...step.native, path: [position], distance: 0, duration: .2, jump: false, awaitCompletion: !(reduceMotion && (plan.kind === 'bowlEat' || step.sofaBallRoll)) && roomVisible && room.nativeStepCompletion } };
+            native: { ...step.native, path: [position], distance: 0, duration: .2, jump: false, awaitCompletion: waitForPlayback } };
         }
         if (reduceMotion) step.native = { ...step.native!, path: [step.native!.path.at(-1)!], legs: undefined, distance: 0, jump: false };
       }
@@ -383,7 +423,7 @@ export function useRoomActivity(
           const start = projectWorld(roll.start, room.width);
           objectX.set(start.x); objectY.set(start.y);
           const delay = Math.max(0, (reduceMotion ? 200 : 600) - elapsed * 1000);
-          biteTimers.push(setTimeout(() => {
+          stepTimers.push(setTimeout(() => {
             if (!stopped && running.current === next && releaseSofaBall(roomActivityStepKey(next), roll)) {
               spriteRoll.current = { roll, startedAt: Date.now() };
               animateRoll(0);
@@ -393,25 +433,25 @@ export function useRoomActivity(
           animateRoll((Date.now() - spriteRoll.current.startedAt) / 1000);
         }
       }
-      const eating = plan.kind === 'bowlEat' && step.mood === 'eating' && !step.native?.blocked;
-      const biteOffset = step.mealBiteOffset ?? 0;
-      const stepBites = Math.min(FEED_BITES_PER_MEAL, (plan.mealTotal ?? FEED_BITES_PER_MEAL) - biteOffset);
       const stepDuration = reduceMotion ? 600 : step.durationMs;
-      if (eating) {
-        awardMealBites(biteOffset + Math.min(stepBites, elapsed * 1000 / stepDuration * stepBites));
+      const elapsedMs = elapsed * 1000;
+      const helping = mealProgressAt(plan, step, elapsedMs, reduceMotion ? stepDuration : undefined);
+      if (helping) {
+        const { offset, count, eaten } = helping;
+        awardMealBites(offset + eaten);
         if (!step.native?.awaitCompletion) {
-          for (let bite = 1; bite <= stepBites; bite++) {
-            const remaining = stepDuration * bite / stepBites - elapsed * 1000;
-            if (remaining > 0) biteTimers.push(setTimeout(() => {
-              if (!stopped && running.current === next) awardMealBites(biteOffset + bite);
-            }, remaining));
+          for (let bite = eaten + 1; bite <= count; bite++) {
+            const deadline = reduceMotion ? stepDuration * bite / count : ROOM_MEAL_CONTACT_MS[bite - 1];
+            if (deadline > elapsedMs) stepTimers.push(setTimeout(() => {
+              if (!stopped && running.current === next) awardMealBites(offset + bite);
+            }, deadline - elapsedMs));
           }
         }
       }
       const advanceStep = (toy?: PawObjectTarget) => {
         if (stopped || running.current !== next) return;
-        for (const biteTimer of biteTimers) clearTimeout(biteTimer);
-        if (eating) awardMealBites(biteOffset + FEED_BITES_PER_MEAL);
+        clearStepTimers();
+        if (helping) awardMealBites(helping.offset + helping.count);
         if ((reduceMotion || !roomVisible || room.nativeStepCompletion === false) && step.native) {
           nativePosition.current = step.native.path.at(-1)!;
           nativeHeight.current = nativePosition.current[1];
@@ -429,6 +469,22 @@ export function useRoomActivity(
           setRequest(current => ({ id: (current?.id ?? 0) + 1, ...kind }));
         } else {
           const world = liveWorld.current;
+          // A ball can finish rolling while the cat is turning, before
+          // the first walk update. Recheck that the paw can still reach it.
+          if (plan.kind === 'toyPlay' && isCatWalk(step.animation) && !step.returnHome && !step.native?.blocked
+            && toy && toy.instanceId === plan.targetInstanceId && world && nativePosition.current
+            && !reduceMotion && roomVisible && next.plan.steps[stepIndex+1]?.animation === 'batToy'
+            && Math.hypot(toy.position[0]-nativePosition.current[0], toy.position[2]-nativePosition.current[2]) > toy.radius + .98 * world.catScale
+            && step.native?.targetPosition && step.native.distance > .025) {
+            liveWorld.current = updateNativeObjectPosition(world, toy.instanceId, toy.position);
+            const target = liveWorld.current.objects.find(o => o.instanceId === toy.instanceId);
+            // A stationary ball beside an obstacle cannot be reached by
+            // repeating the same route. Retry only after it actually moved.
+            if (target?.movable && pathLength([step.native.targetPosition, target.position]) > .02) {
+              runStep(next.plan, stepIndex, 0, true);
+              return;
+            }
+          }
           if (step.toyBeat && !reduceMotion && roomVisible && world && nativePosition.current
             && toy && toy.instanceId === plan.targetInstanceId && world.objects.some(o => o.instanceId === toy.instanceId && o.movable)) {
             liveWorld.current = updateNativeObjectPosition(world, toy.instanceId, toy.position);
@@ -458,7 +514,7 @@ export function useRoomActivity(
         advanceStep(toy);
       } : null;
       if (!step.hold && !step.native?.awaitCompletion)
-        timer = setTimeout(advanceStep, reduceMotion && plan.kind !== 'bowlEat' ? 600 : Math.max(0, stepDuration - elapsed * 1000));
+        timer = setTimeout(advanceStep, reduceMotion && plan.kind !== 'bowlEat' ? 600 : Math.max(0, stepDuration - elapsedMs));
     };
     const startPlan = (plan: RoomActivityPlan) => {
       if (plan.kind === 'bowlEat' && !meal.current) {
@@ -481,7 +537,8 @@ export function useRoomActivity(
       }
       runStep(plan, 0);
     };
-    const planActivity = (room: RoomActivityOptions, kind?: RoomActivityKind, instanceId?: string) => {
+    const planActivity = (room: RoomActivityOptions, kind?: RoomActivityKind, instanceId?: string, spark?: Vec3) => {
+      if (spark) return reduceMotion ? null : buildSparkChase(room, spark);
       const mealBudget = kind === 'bowlEat' ? meal.current ?? { bites: 0, total: roomMealBiteCount(latestFullness.current) } : undefined;
       const plan = buildRoomActivity({ ...room, napTurn: napTurn.current }, turn.current++, kind, instanceId, mealBudget);
       if (plan?.steps.some(step => step.animation === 'curlSleep')) {
@@ -496,7 +553,7 @@ export function useRoomActivity(
       if (reduceMotion || !roomVisible) return;
       const plan = planActivity(latestOptions.current);
       if (plan) startPlan({ ...plan, userRequested: false });
-      else timer = setTimeout(startIdle, roomIdleDelay(latestOptions.current) + (turn.current % 5) * 700);
+      else scheduleIdle(latestOptions.current);
     };
     const current = running.current;
     if (!active || !roomVisible && !pendingEntry && !current && !queuedPlan.current
@@ -522,25 +579,28 @@ export function useRoomActivity(
           && request.kind!=='returnHome' && request.kind!=='stop') {
           const edgeOptions=liveWorld.current ? {...options,nativeWorld:{...liveWorld.current,
             home:nativeRoomEdge(liveWorld.current,options.entry!.direction===1?-1:1)}} : options;
-          const task=planActivity(edgeOptions,request.kind,request.instanceId);
+          const task=planActivity(edgeOptions,request.kind,request.instanceId,request.spark);
           if(task && isCatWalk(task.steps[0]?.animation)) {
             handledRequest.current=request.id;pendingCommand.current=null;
             startPlan({...task,userRequested:!request.ambientPeriod,ambientPeriod:request.ambientPeriod,
               steps:task.steps.map((step,index)=>index?step:{...step,enteringRoom:true,
                 travelDirection:options.entry!.direction,entryMotion:options.entry!.motion})});
-            return () => {stopped=true;nativeAdvance.current=null;clearTimeout(timer);for(const biteTimer of biteTimers)clearTimeout(biteTimer);};
+            return stopScheduler;
           }
         }
         if (request && request.id !== handledRequest.current) {
           handledRequest.current = request.id;
-          pendingCommand.current = { kind: request.kind, instanceId: request.instanceId, interactionAt: request.interactionAt, ambientPeriod: request.ambientPeriod };
+          pendingCommand.current = { kind: request.kind, instanceId: request.instanceId, interactionAt: request.interactionAt, ambientPeriod: request.ambientPeriod, spark: request.spark, impulse: request.impulse };
         }
         startPlan(entry);
-        return () => { stopped = true; nativeAdvance.current = null; clearTimeout(timer); for (const biteTimer of biteTimers) clearTimeout(biteTimer); };
+        return stopScheduler;
       }
       const newRequest = request && request.id !== handledRequest.current ? request : null;
-      if (newRequest) handledRequest.current = newRequest.id;
-      if (newRequest) { queuedPlan.current = null; failureReported.current = false; }
+      if (newRequest) {
+        handledRequest.current = newRequest.id;
+        queuedPlan.current = null;
+        failureReported.current = false;
+      }
       const position = options.nativeStepCompletion && nativePosition.current && liveWorld.current
         ? catScreenPoint(nativePosition.current, liveWorld.current) : { x: petX.get(), y: petY.get() };
       const returning = current ? buildRoomReturn(options, current.plan, current.stepIndex, position) : null;
@@ -549,7 +609,16 @@ export function useRoomActivity(
         home: catFloorPoint(position, liveWorld.current, FLOOR_Y) } } : options;
       let next = newRequest && (!newRequest.ambientPeriod || newRequest.ambientPeriod === options.period)
         && newRequest.kind !== "returnHome" && newRequest.kind !== "stop"
-        ? planActivity(commandOptions, newRequest.kind, newRequest.instanceId ?? (sofaCommand ? current?.plan.targetInstanceId : undefined)) : null;
+        ? planActivity(commandOptions, newRequest.kind, newRequest.instanceId ?? (sofaCommand ? current?.plan.targetInstanceId : undefined), newRequest.spark) : null;
+      // Let the ball get clear of the paws. The subsequent approach is
+      // solved from its actual position and follows later physics reports.
+      if (next?.kind === 'toyPlay' && newRequest?.impulse && !reduceMotion) {
+        next = { ...next, objectStart: undefined, steps: [
+          { position, mood: 'playBall', animation: 'idle', durationMs: 260,
+            ballPush: { id: newRequest.id, impulse: newRequest.impulse } },
+          ...next.steps.map(step => step.toyBeat === 'firstSwat' ? { ...step, catchBall: true } : step),
+        ] };
+      }
       if (next) next = { ...next, userRequested: !newRequest?.ambientPeriod };
       // A cupboard/chair exit can land inside its coarse floor bounds. Keep
       // the detailed collision geometry for the next journey in this room.
@@ -574,8 +643,10 @@ export function useRoomActivity(
           if (relocatedMeal) timer = setTimeout(() => startPlan(relocatedMeal), 0);
         } else {
           const replanWalk = isCatWalk(step.animation) && !step.native?.legs?.length && step.native?.brushSide === undefined;
-          const elapsed = wasHiddenActivity || reduceMotion && current.plan.kind === 'bowlEat' ? Math.max(0, (Date.now() - current.startedAt) / 1000)
-            : replanWalk ? 0 : options.nativeStepCompletion ? nativeElapsed.current : Math.max(0, (Date.now() - current.startedAt) / 1000);
+          const useClock = wasHiddenActivity || (reduceMotion && current.plan.kind === 'bowlEat');
+          let elapsed = Math.max(0, (Date.now() - current.startedAt) / 1000);
+          if (!useClock && replanWalk) elapsed = 0;
+          else if (!useClock && options.nativeStepCompletion) elapsed = nativeElapsed.current;
           runStep(current.plan, current.stepIndex, elapsed, Boolean(replanWalk));
         }
       } else if (newRequest?.kind === "stop") {
@@ -596,18 +667,15 @@ export function useRoomActivity(
         timer = setTimeout(() => runStep(returning, 0), 0);
       } else {
         petX.set(home.x); petY.set(home.y); scale.set(1); facing.set(1);
-        timer = setTimeout(startIdle, roomIdleDelay(options) + (turn.current % 5) * 700);
+        scheduleIdle(options);
       }
     }
     return () => {
-      stopped = true;
-      nativeAdvance.current = null;
-      clearTimeout(timer);
-      for (const biteTimer of biteTimers) clearTimeout(biteTimer);
+      stopScheduler();
       for (const value of [petX, petY, scale, objectX, objectY, objectRotation]) cancelAnimation(value);
     };
   }, [releaseSofaBall, awardMealBites, cancelMeal, screenActive, enabled, facing, navigationVersion, objectRotation, objectX, objectY, options, petX, petY, preservePositionWhenDisabled, reduceMotion, request, roomVisible, scale]);
   return { activity, mealProgress: screenActive && activity?.plan.kind === 'bowlEat'
     && activity.plan.steps[activity.stepIndex].mood === 'eating' ? mealProgress : null,
-    commandAttention, blockedActivity, clearBlockedActivity, scale, facing, objectX, objectY, objectRotation, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall };
+    commandAttention, blockedActivity, clearBlockedActivity, scale, facing, objectX, objectY, objectRotation, chaseSpark, swipeBall, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall };
 }

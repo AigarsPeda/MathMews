@@ -175,6 +175,8 @@
     "extinguishFire": "Extinguish fire",
     "makeBigger": "Bigger",
     "makeSmaller": "Smaller",
+    "ballSwipeHint": "Swipe the ball!",
+    "petStrokeHint": "Stroke the head, back or tummy",
     "featherDragHint": "Drag to guide the feather",
     "catCommands": {
       "scratchPost": "Scratch the post",

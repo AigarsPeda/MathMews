@@ -243,7 +243,7 @@ const playing = (beats: RevealBeats, k: number) => !beats.settled && beats.lande
 function BalanceProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'balance' }> }) {
   const index = proofChoice(answer, puzzle.correctIndex, mode);
   const { t } = useTranslation();
-  const plan = useMemo(() => balancePlan(puzzle, index, mode, t), [puzzle, index, mode, t]);
+  const plan = useMemo(() => balancePlan(puzzle, index, t), [puzzle, index, t]);
   const beats = useProof(plan.steps, onSolutionShown, 0, true);
   const { landed, settled } = beats;
   const rowsMode = plan.rows > 0;
@@ -658,9 +658,10 @@ function RepairProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Requi
 
 function RouteProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: Required<Pick<Props, 'mode'>> & Props & { puzzle: Extract<OperationsPuzzle, { type: 'route_grid' }> }) {
   useModelStage();
-  const { t } = useTranslation();
-  const a0 = useMemo(() => proofAnswer(puzzle, answer, mode, !!isCorrect), [puzzle, answer, mode, isCorrect]);
-  const plan = useMemo(() => routePlan(puzzle, a0.kind === 'route' ? a0.cells : [0], t), [puzzle, a0, t]);
+  const plan = useMemo(() => {
+    const route = proofAnswer(puzzle, answer, mode, !!isCorrect);
+    return routePlan(puzzle, route.kind === 'route' ? route.cells : [0]);
+  }, [puzzle, answer, mode, isCorrect]);
   const beats = useProof(plan.steps, onSolutionShown);
   const { landed, settled } = beats;
   const p = puzzle.payload;
@@ -748,7 +749,7 @@ function ClaimProof({ puzzle, answer, mode, onSolutionShown }: Required<Pick<Pro
       {width > 0 && hops ? <View style={{ height: arcHeight + 18 + laneHeight * (labels.some(label => label.row) ? 2 : 1) }}>
         <HopArcs width={width} height={arcHeight} laneHeight={laneHeight} xs={xs} beats={beats} labels={hopLabels} labelBoxes={hopBoxes} />
         <View pointerEvents="none" style={[styles.claimRail, { top: arcHeight - 8, left: pad / 2, width: width - pad }]} />
-        {stops.map((v, i) => i === 0 || landed > i || settled ? <View key={`t${i}`} style={[styles.claimTick, { left: xs[i] - 5, top: arcHeight - 11 }]} /> : null)}
+        {stops.map((_, i) => i === 0 || landed > i || settled ? <View key={`t${i}`} style={[styles.claimTick, { left: xs[i] - 5, top: arcHeight - 11 }]} /> : null)}
         <RailDot xs={xs} position={beats.position} firstBeat={1} top={arcHeight - 16} />
         {mode === 'attempt' && Number.isFinite(claimed) && <View style={[styles.claimDot, { left: claimX - 14, top: arcHeight - 16 - (raisedClaim ? 36 : 0) }]}><LipDot fill={amber.fill} lip={amber.edge} /></View>}
         {labels.map(({ n, left, width: boxWidth, row }) => stops.indexOf(n) === 0 || landed > stops.indexOf(n) || settled
@@ -796,8 +797,6 @@ export function OperationsReveal({ puzzle, answer = null, isCorrect, mode = 'wor
 const DIGIT = 56;
 
 const styles = StyleSheet.create({
-  exactTen: { alignSelf: 'center', fontSize: 15, color: Ink.text },
-  distanceLabel: { position: 'absolute', top: 28, width: 24, textAlign: 'center', color: teal.edge, fontSize: 12 },
   relation: { position: 'absolute', top: 0, width: 20, textAlign: 'center', fontSize: 17, fontWeight: '800', color: teal.edge },
   frame: { alignSelf: 'stretch', gap: moderateScale(8) },
   model: { alignSelf: 'stretch', gap: moderateScale(12), alignItems: 'center' },
@@ -827,15 +826,9 @@ const styles = StyleSheet.create({
   shareGroup: { padding: 2, borderRadius: 8, backgroundColor: teal.soft },
   eqLine: { fontSize: moderateScale(22), lineHeight: moderateScale(30), fontWeight: '800', color: Ink.text, textAlign: 'center', fontVariant: ['tabular-nums'] },
   // Estimate
-  estimate: { alignSelf: 'stretch', gap: moderateScale(18) },
-  upperTickLabel: { top: -moderateScale(25) },
-  axisLabel: { position: 'absolute', top: 10, width: 42, textAlign: 'center', color: Ink.text, fontWeight: '700' },
-  railLine: { position: 'absolute', top: moderateScale(20), height: 10, backgroundColor: teal.light, borderRadius: 5 },
   claimRail: { position: 'absolute', height: 12, borderRadius: 6, backgroundColor: teal.fill },
   claimTick: { position: 'absolute', width: 10, height: 18, borderRadius: 5, backgroundColor: teal.fill },
-  claimZone: { position: 'absolute', height: 36, borderRadius: 18, backgroundColor: amber.light },
   claimDot: { position: 'absolute', width: 28, height: 31 },
-  railTick: { position: 'absolute', top: moderateScale(16), width: Shape.stroke.active, backgroundColor: Ink.line, alignItems: 'center', overflow: 'visible' },
   // Pairs
   traveller: { position: 'absolute', top: 0, left: 0 },
   // Fix mistake
@@ -862,10 +855,6 @@ const styles = StyleSheet.create({
   // Route
   routeCell: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   routeText: { alignSelf: 'stretch', fontSize: moderateScale(28), lineHeight: moderateScale(34), fontWeight: '800', color: Ink.text, textAlign: 'center', includeFontPadding: false, fontVariant: ['tabular-nums'] },
-  // Build
-  productArray: { padding: 6, gap: 3, borderRadius: 7, backgroundColor: teal.soft },
-  arrayRow: { flexDirection: 'row', gap: 3 },
-  arrayUnit: { borderRadius: 5, borderBottomWidth: Shape.lip, borderBottomColor: teal.edge, backgroundColor: teal.fill },
   // Claim
   claim: { fontSize: moderateScale(28), lineHeight: moderateScale(36), fontWeight: '800', color: Ink.text, fontVariant: ['tabular-nums'], textAlign: 'center' },
   claimModel: { alignSelf: 'stretch', minHeight: moderateScale(80), justifyContent: 'center' },

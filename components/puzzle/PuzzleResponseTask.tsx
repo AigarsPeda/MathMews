@@ -257,6 +257,6 @@ const styles = StyleSheet.create({
   inlineWell: { alignSelf: 'center', minWidth: 52 },
   value: { fontSize: 22, fontWeight: '800', textAlign: 'center', color: C.primaryDark, fontVariant: ['tabular-nums'] },
   sign: { alignSelf: 'center', minHeight: 44, minWidth: 44, justifyContent: 'center' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }, modelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 }, tile: { minWidth: 54, padding: 12, fontSize: 22, fontWeight: '700', color: C.text, backgroundColor: C.progressTrack, borderRadius: 12, textAlign: 'center' },
-  wrong: { borderColor: C.incorrect }, correct: { borderColor: C.success }, disabled: { opacity: 0.5 }, pressed: { backgroundColor: C.selectedSurface, borderColor: C.primary },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }, modelRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 8 },
+
 });

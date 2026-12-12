@@ -35,7 +35,7 @@ function load(id) {
   vm.runInNewContext(source, { module, exports: module.exports, require: load, Date: { now: () => now }, setTimeout: setTimeoutMock, clearTimeout: id => timers.delete(id) });
   return module.exports;
 }
-const { nextToyBeats, buildRoomActivity, buildRoomReturn, routeToSofa, roomOffsetToPoint, roomActivityStepKey, roomMealBiteCount, roomMealBiteSize, roomIdleDelay, ROOM_IDLE_DELAY_MS } = load('@/utils/room-activities');
+const { nextToyBeats, buildRoomActivity, buildRoomReturn, routeToSofa, roomOffsetToPoint, roomActivityStepKey, roomMealBiteCount, roomMealBiteSize, roomIdleDelay, ROOM_IDLE_DELAY_MS, ROOM_MEAL_CONTACT_MS, roomMealBitesAt } = load('@/utils/room-activities');
 const { getCatWalkMotion, getCatJumpMotion, isCatWalk } = load('@/constants/cat-room-motion');
 for (const [x, y, animation, facing] of [[60, 0, 'walk', 1], [-60, 0, 'walk', -1], [0, -60, 'walkAway', 1],
   [0, 60, 'walkToward', 1], [60, -16.8, 'walkAwayDiagonal', 1], [-60, 16.8, 'walkTowardDiagonal', -1]]) {
@@ -634,11 +634,11 @@ for (const interruption of ['complete', 'home', 'stop', 'disabled', 'background'
   assert.equal(bites, before.bites, 'Wall time cannot eat ahead of native rendering');
   render().updateNativeHeight(end, 8, key + ':stale'); render();
   assert.equal(bites, before.bites, 'Stale renderer reports cannot award bites');
-  render().updateNativeHeight(end, 1.599, key); render();
+  render().updateNativeHeight(end, (ROOM_MEAL_CONTACT_MS[0] - 1) / 1000, key); render();
   assert.equal(bites, before.bites);
-  render().updateNativeHeight(end, 1.601, key); render();
+  render().updateNativeHeight(end, (ROOM_MEAL_CONTACT_MS[0] + 1) / 1000, key); render();
   assert.equal(bites, before.bites + 1);
-  render().updateNativeHeight(end, 1.601, key); render();
+  render().updateNativeHeight(end, (ROOM_MEAL_CONTACT_MS[0] + 1) / 1000, key); render();
   render().updateNativeHeight(end, .2, key); render();
   assert.equal(bites, before.bites + 1, 'Repeated or older clocks cannot repeat a bite');
   render().updateNativeHeight(end, 3.201, key); render();
@@ -670,6 +670,13 @@ for (const interruption of ['complete', 'home', 'stop', 'disabled', 'background'
 console.log('Verified rendered bite clocks, catch-up completion, duplicate/stale callbacks, and home/decorating/background interruption.');
 
 beginDynamicMeal(); completeDynamicStep();
+assert.equal(ROOM_MEAL_CONTACT_MS.length, 5);
+for (const [index, time] of ROOM_MEAL_CONTACT_MS.entries()) {
+  assert.equal(roomMealBitesAt(time - 1, 5), index);
+  assert.equal(roomMealBitesAt(time, 5), index + 1);
+}
+assert.equal(roomMealBitesAt(4200, 5), 3, 'Looking up cannot earn the next mouthful');
+assert.equal(roomMealBitesAt(7700, 5), 5, 'The last swallow does not grant another bite');
 const activeMeal = render().activity, eating = activeMeal.plan.steps[activeMeal.stepIndex];
 advance(1200);
 hookRoom = { ...hookRoom, hungry: false }; render();
@@ -762,6 +769,82 @@ const savedBall = hookRoom.nativeWorld.objects[0];
 assert.ok(Math.abs((savedBall.min[0] + savedBall.max[0]) / 2 - landedCenter[0]) < 1e-6);
 assert.ok(Math.abs((savedBall.min[2] + savedBall.max[2]) / 2 - landedCenter[2]) < 1e-6, 'Going home preserves the ball at its last landing');
 console.log('Verified contact-driven watch, follow and return, live landing saves, reachable next taps and no ball reset when the cat returns home.');
+
+const kick = nativeRoom.ballSwipeImpulse(68, -22, 380);
+assert.equal(nativeRoom.ballSwipeImpulse(4, 2, 800), undefined);
+for (const [x,y] of [[30,0],[-60,15],[0,-40],[0,80]]) {
+  const [vx,,vz] = nativeRoom.ballSwipeImpulse(x,y,400);
+  const aim = nativeRoom.projectWorld([vx,.9,vz],390);
+  assert.ok(Math.abs(aim.x*y-aim.y*x)<1e-6 && aim.x*x+aim.y*y>0);
+}
+render().swipeBall(ball.instanceId,kick);render();advance(0);
+assert.equal(render().activity,null,'A late release after play cannot start a new game');
+render().startActivity('toyPlay',ball.instanceId);render();advance(0);
+render().swipeBall('wrong',kick);render();advance(0);
+assert.equal(ballStep().native.ballPush,undefined);
+render().swipeBall(ball.instanceId,kick);render();advance(0);
+const push = ballStep().native.ballPush;
+assert.deepEqual(push.impulse,kick);
+assert.equal(ballStep().native.watchToy,true);
+render().swipeBall(ball.instanceId,kick);render();advance(0);
+assert.notEqual(ballStep().native.ballPush.id,push.id);
+finishBallStep();
+assert.ok(isCatWalk(ballStep().animation));
+finishBallStep();
+assert.equal(ballStep().native.catchBall,true);
+finishBallStep();
+finishBallStep();
+assert.equal(render().activity,null);
+
+{
+  const options = { ...rollingOptions, petSize: 48, toys: [mouse] };
+  hookRoom = { ...options, nativeWorld: nativeRoom.buildNativeRoomWorld(options) };
+  const world = hookRoom.nativeWorld;
+  reportCat(world.home); render();
+  const tap = point => { render().chaseSpark(point); render(); advance(0); };
+  const first = [1, nativeRoom.FLOOR_Y, 1], second = [-1, nativeRoom.FLOOR_Y, 1];
+  tap(first);
+  assert.equal(ballStep().gait, 'run');
+  finishBallStep();
+  const pounce = ballStep();
+  assert.equal(pounce.animation, 'playPounce');
+  const [x,,z] = pounce.native.path[0], reach = .72 * world.catScale;
+  assert.ok(Math.hypot(x + Math.sin(pounce.native.heading) * reach - first[0],
+    z + Math.cos(pounce.native.heading) * reach - first[2]) < .01, 'The paws aim at the tap');
+  tap(second);
+  assert.equal(ballStep().animation, 'playPounce', 'Finish landing before changing destination');
+  finishBallStep(); advance(0);
+  assert.equal(render().activity.plan.spark, second);
+  finishBallStep();
+  assert.equal(ballStep().animation, 'playPounce');
+  finishBallStep();
+  assert.equal(ballStep().animation, 'playInvite');
+  finishBallStep();
+  assert.ok(ballStep().returnHome);
+  finishBallStep();
+  assert.equal(render().activity, null);
+  visibility = { active: true, reduceMotion: true }; render(); tap(first);
+  assert.equal(render().activity, null);
+  visibility = { active: true, reduceMotion: false }; render();
+  render().startActivity('mouseChase', mouse.instanceId); render(); advance(0);
+  const liveMouse = world.objects.find(item => item.instanceId === mouse.instanceId);
+  const chase = render().activity.plan;
+  const firstDart = nativeRoom.prepareNativeStep(chase, chase.steps[0],
+    nativeRoom.catScreenPoint(world.home, world), world, nativeRoom.FLOOR_Y, { x: 0, y: 0 });
+  const origin = firstDart.native.objectPath[0];
+  for (const axis of [0, 2]) {
+    assert.ok(Math.abs(origin[axis] - (liveMouse.min[axis] + liveMouse.max[axis]) / 2) < .001,
+      'The first mouse dash starts where the toy sits even before the UI position has updated');
+  }
+  for (let i = 0; i < 4; i++) finishBallStep();
+  assert.equal(ballStep().animation, 'playPounce');
+  assert.ok(Number.isFinite(ballStep().native.heading));
+  finishBallStep();
+  assert.ok(ballStep().returnHome);
+  assert.ok(nativeRoom.pathLength([ballStep().native.path.at(-1), world.home]) < .01);
+  finishBallStep();
+  console.log('Verified spark retargeting, landing, mouse catch and return to the saved home.');
+}
 
 // Explicit room travel works without placing a door and preserves a resting pose.
 enabled = false; render(); advance(0);

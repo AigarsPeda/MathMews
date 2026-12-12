@@ -41,9 +41,13 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
   const shared = initial => ({ value: initial, get() { return this.value; }, set(value) { this.value = value; } });
   const clips = Object.entries(JSON.parse(fs.readFileSync('scripts/3d/clips.json', 'utf8')));
   const asset = { getFirstEntityByName: () => undefined };
+  let eatingFrame;
   const animator = { getAnimationCount: () => clips.length, getAnimationName: index => clips[index][0],
     getAnimationDuration: index => clips[index][1][0] / clips[index][1][1],
-    applyAnimation() {}, applyCrossFade() {}, updateBoneMatrices() {} };
+    applyAnimation(index, time) {
+      const [name, [, rate]] = clips[index];
+      eatingFrame = name === 'eating' ? time * rate : undefined;
+    }, applyCrossFade() {}, updateBoneMatrices() {} };
   const transformManager = { createIdentityMatrix: () => ({ scaling() { return this; }, rotate() { return this; }, translate() { return this; } }), setTransform() {} };
   const mocks = {
     react,
@@ -97,7 +101,7 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
   function feed(finished, amount) {
     save = applyFeedBite(save, finished, now, amount);
     assert.ok(save, 'Each scheduled bite applies to the latest save');
-    bites.push({ finished, amount, fullness: save.pet.stats.hunger, at: now }); dirty = true;
+    bites.push({ finished, amount, eatingFrame, fullness: save.pet.stats.hunger, at: now }); dirty = true;
   }
   function render() {
     const hungry = save.pet.stats.hunger < 30;
@@ -143,6 +147,7 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
     stop() { api.returnHome(); flush(); }, start() { api.startActivity('bowlEat', 'bowl'); flush(); } };
 }
 
+const contacts = JSON.parse(fs.readFileSync('constants/cat-meal.json', 'utf8')).biteFrames;
 for (const compiled of [false, true]) for (const fps of [30, 60, 120]) {
   const meal = mealHarness({ fps, compiled });
   meal.until(() => meal.bites.length === 1);
@@ -152,6 +157,11 @@ for (const compiled of [false, true]) for (const fps of [30, 60, 120]) {
   meal.until(() => meal.api.activity?.plan.steps[meal.api.activity.stepIndex].returnHome);
   assert.equal(meal.bites.length, 13, 'A 36-percent-full cat needs thirteen actual bites');
   assert.equal(meal.fullness, 100, 'The cat can leave the bowl only when full');
+  meal.bites.forEach(({ eatingFrame }, index) => {
+    const contact = contacts[index % contacts.length];
+    assert.ok(eatingFrame >= contact - .001 && eatingFrame <= contact + 1,
+      `Bite ${index + 1} must coincide with muzzle contact at frame ${contact}, saw ${eatingFrame}`);
+  });
   assert.equal(meal.bites.filter(bite => bite.finished).length, 1);
   assert.deepEqual(meal.failures, []);
 }
@@ -193,3 +203,61 @@ for (const compiled of [false, true]) for (const reduced of [false, true]) for (
 }
 console.log('Verified full meals through the real scheduler, native render worklet, and saved stat updates at 30/60/120 FPS.');
 console.log('Verified user interruption after the first bite and in a later helping, retained stats, restart, Reduce Motion, and React Compiler.');
+
+// Exercise the actual GLB joints at the handoff, which the scheduler's
+// animation-clock mock above cannot measure.
+const rig = await import('./check-cat-turning.mjs');
+const { buildNativeRoomWorld, prepareNativeStep, catScreenPoint, FLOOR_Y } = rig.load('@/utils/native-room-world');
+const { buildRoomActivity } = rig.load('@/utils/room-activities');
+const { createRoomActivitySegment } = rig.load('@/pet-display/registry/cat-model-registry');
+rig.openSkin('orange');
+rig.enableActorCrossfade();
+const arrivals = [
+  { x:.37, y:.35 }, { x:-.42, y:.24 }, { x:0, y:-.25 },
+  { x:.29, y:.33, petSize:45, rug:{ x:0, y:.28 } },
+  { x:.29, y:.33, petSize:48, rug:{ x:.08, y:.31 } },
+];
+for (const fps of [30, 60, 120]) for (const { x, y, petSize = 80, rug } of arrivals) {
+  const options = { width:390, height:420, petSize, sizeScale:1.15, homeOffset:{x:-.12,y:.12},
+    decorations:[{decorationId:'bowlBlue',instanceId:'bowl',offset:{x,y}},
+      ...(rug ? [{ decorationId:'carpetRound', instanceId:'rug', offset:rug, scale:3 }] : [])],
+    toys:[], ownedToyIds:[], nativeStepCompletion:true };
+  const world = buildNativeRoomWorld(options);
+  const plan = buildRoomActivity({...options,nativeWorld:world},0,'bowlEat');
+  rig.resetCatActor();
+  let arrived = false;
+  const props = {active:true,world,onRoomStepComplete:()=>{arrived=true;}};
+  rig.render({...props,playback:{kind:'segment',segment:{assetKey:'idle',loop:true}}});
+  for (let i=0;i<fps/2;i++) rig.drawCat(1/fps);
+  function step(index, start) {
+    const action = prepareNativeStep(plan,plan.steps[index],catScreenPoint(start,world),world,start[1]);
+    const segment = createRoomActivitySegment(action.animation,action.reverse,action.animationFps);
+    rig.render({...props,playback:{kind:'segment',mood:action.mood,segment},
+      activityKey:String(index),travel:{...action.native,awaitCompletion:true}});
+  }
+  step(0,world.home);
+  for (let i=0;i<fps*15 && !arrived;i++) {
+    const lift = rig.actorState().supportLift;
+    rig.drawCat(1/fps);
+    if (rug) assert.ok(Math.abs(rig.actorState().supportLift - lift) < 3 * world.catScale / fps,
+      `${fps} FPS at frame ${i}: crossing the rug edge must not snap the body up or down`);
+  }
+  assert.ok(arrived);
+  assert.equal(rig.actorState().stopFeet.length,0,'Finish planting the paws before zooming');
+  const before = rig.actorBones();
+  if (rug) {
+    const height = name => (before[name][13] - FLOOR_Y) / world.catScale - .10;
+    assert.ok(height('L.rear.paw') > height('R.front.paw') + .08,
+      'The rear paw stays on the rug as the forepaw steps down');
+    if (rug.x === 0) for (const side of ['L','R'])
+      assert.ok(Math.abs(height(side + '.front.paw')) < .01, 'Both forepaws settle on wood before eating');
+  }
+  step(1,rig.actorState().position);
+  rig.drawCat(1/fps);
+  const after = rig.actorBones();
+  for (const name of ['head','nose','R.front.paw','R.rear.paw','L.front.paw','L.rear.paw']) {
+    const delta = Math.hypot(...after[name].slice(12,15).map((v,i)=>v-before[name][12+i]));
+    assert.ok(delta/world.catScale < .025, `${fps} FPS at ${x},${y}: ${name} jumped ${delta/world.catScale} rig units`);
+  }
+}
+console.log('Verified planted feet and a continuous muzzle path at bowls on wood and beside a rug at 30/60/120 FPS.');

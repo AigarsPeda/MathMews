@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { ModelStage } from '@/components/puzzle/kit/ModelStage';
 import { QuantityPracticeProvider } from '@/components/puzzle/counting/QuantityPractice';
 import { ExchangeScrollContext } from '@/components/puzzle/place-value/ExchangeDetail';
@@ -7,11 +8,6 @@ import { CheckedPuzzleReveal } from '@/components/puzzle/CheckedPuzzleReveal';
 import { checkedAnswerKey, effectivePuzzlePrompt, freezeCheckedAttempt, type CheckedAttempt } from '@/utils/checked-attempt';
 import type { puzzleQADraft } from '@/utils/puzzle-qa-draft';
 import { getCatPlanReward } from "@/constants/cat-plan-rewards";
-import type { BridgeState } from "@/utils/bridge-models";
-import type { ResponseValue } from '@/utils/puzzle-response';
-import type { DecimalPlaceState } from "@/utils/decimal-models";
-import type { FractionStripState } from "@/utils/fraction-models";
-import type { PlaceValueState } from "@/utils/place-value";
 import { BuyLifeSheet } from "@/components/economy/BuyLifeSheet";
 import { isLimitStory, splitNumberSequence } from '@/components/puzzle/glyphs/StoryGivens';
 import { WrittenAnswer } from "@/components/puzzle/PuzzleResponseTask";
@@ -50,13 +46,11 @@ import type { MathOperator, Puzzle, PuzzleDifficulty } from "@/types/puzzle";
 import type { ChallengeAnswer } from "@/utils/challenge-puzzles";
 import { resizeFractionSelection, toggleFractionSlice } from "@/utils/fraction-pie";
 import { applyLifeRegen, formatRegenCountdown, msUntilNextLife } from "@/utils/lives";
-import { getPuzzleAttemptHint, getPuzzleDraftAnswer } from "@/utils/puzzle-attempt";
+import { getPuzzleAttemptHint, getPuzzleDraftAnswer, type PuzzleDraft } from "@/utils/puzzle-attempt";
 import { getPuzzleCompanionMessage } from "@/utils/puzzle-companion";
 import { moveOrderTile } from "@/utils/puzzle-drag";
 import { shufflePuzzleChoices } from "@/utils/puzzle-practice";
 import {
-  asFractionBuildPuzzle,
-  asOrderNumbersPuzzle,
   checkPuzzleAnswer,
   getOperatorSlotCount,
   fractionChoiceMechanic,
@@ -73,7 +67,6 @@ import {
   AccessibilityInfo,
   Alert,
   ActivityIndicator,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -81,14 +74,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-function triggerHaptic(
-  style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light,
-) {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(style);
-  }
-}
 
 function createEmptyOperators(puzzle: Puzzle): (MathOperator | null)[] {
   const count = getOperatorSlotCount(puzzle);
@@ -120,9 +105,34 @@ function shuffleNumbers(values: number[], seed: string, solved?: number[]): numb
 }
 
 function createInitialOrder(puzzle: Puzzle): number[] {
-  const orderPuzzle = asOrderNumbersPuzzle(puzzle);
-  if (!orderPuzzle) return [];
-  return shuffleNumbers(orderPuzzle.payload.numbers, puzzle.id, orderPuzzle.payload.correctOrder);
+  if (puzzle.type !== "order_numbers") return [];
+  return shuffleNumbers(puzzle.payload.numbers, puzzle.id, puzzle.payload.correctOrder);
+}
+
+// Every live field has an explicit initial value. The shaded count is derived from the drawing.
+type LiveDraft = Omit<Required<PuzzleDraft>, "shaded">;
+
+function createLiveDraft(puzzle: Puzzle, fixture?: ReturnType<typeof puzzleQADraft>): LiveDraft {
+  const saved = fixture?.draft;
+  return {
+    response: saved?.response ?? null,
+    distribution: fixture?.arrangement.distribution ?? [],
+    bridge: saved?.bridge ?? null,
+    geometry: saved?.geometry ?? null,
+    decimalGrid: saved?.decimalGrid ?? null,
+    decimalPlace: saved?.decimalPlace ?? null,
+    fractionStrip: saved?.fractionStrip ?? null,
+    placeValue: saved?.placeValue ?? null,
+    choice: saved?.choice ?? null,
+    operators: saved?.operators ?? createEmptyOperators(puzzle),
+    numberLine: saved?.numberLine ?? null,
+    pairIndices: saved?.pairIndices ?? [],
+    order: saved?.order ?? createInitialOrder(puzzle),
+    matchedCount: 0,
+    selectedByPair: saved?.selectedByPair ?? [],
+    pairs: saved?.pairs ?? [],
+    challenge: saved?.challenge ?? null,
+  };
 }
 
 function applyAnswerResult({
@@ -266,21 +276,29 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const fixture = useMemo(() => qaDraft?.(puzzle), [qaDraft, puzzle]);
   const [snapshot, setSnapshot] = useState<(CheckedAttempt & { submissionId: string; stage: { key: string; height: number } }) | null>(null);
   const [decimalCells, setDecimalCells] = useState<readonly number[]>(fixture?.arrangement.decimalCells ?? []);
-  const [distribution, setDistribution] = useState<readonly number[]>(fixture?.arrangement.distribution ?? []);
+  const [input, setInput] = useState(() => createLiveDraft(puzzle, fixture));
+  const { response: responseValue, distribution, pairIndices } = input;
   const position = { current: lesson.levels.findIndex(item => item.id === level.id) + 1, total: lesson.levels.length };
-  const [foundPairs, setFoundPairs] = useState<[number, number][]>(fixture?.draft.pairs ?? []);
   const [isDraggingTile, setIsDraggingTile] = useState(false);
 
-  const [pendingChoice, setPendingChoice] = useState<number | null>(fixture?.draft.choice ?? null);
-  const [responseValue, setResponseValue] = useState<ResponseValue>(fixture?.draft.response ?? null);
-  const [pendingNumberLine, setPendingNumberLine] = useState<number | null>(fixture?.draft.numberLine ?? null);
-  const [selectedOperators, setSelectedOperators] = useState<
-    (MathOperator | null)[]
-  >(() => fixture?.draft.operators ?? createEmptyOperators(puzzle));
+  // Stable callbacks keep child effects from resubmitting unchanged values.
+  const inputHandlers = useMemo(() => {
+    function field<K extends keyof LiveDraft>(key: K) {
+      return (value: LiveDraft[K]) => setInput(previous =>
+        Object.is(previous[key], value) ? previous : { ...previous, [key]: value });
+    }
+    return {
+      onDistributionChange: field("distribution"), onBridgeChange: field("bridge"),
+      onGeometryChange: field("geometry"), onDecimalGridChange: field("decimalGrid"),
+      onDecimalPlaceChange: field("decimalPlace"), onFractionStripChange: field("fractionStrip"),
+      onPlaceValueChange: field("placeValue"), onFoundPairsChange: field("pairs"),
+      onSelectChoice: field("choice"), onSelectNumberLineValue: field("numberLine"),
+      onPairChange: field("pairIndices"),
+    };
+  }, []);
   const [answered, setAnswered] = useState(false);
-  const [, setSolutionShown] = useState(false);
   const [openResult, setOpenResult] = useState(false);
-  const markSolutionShown = useCallback(() => { setSolutionShown(true); proofAudit?.record({ phase: 'completed' }); }, [proofAudit]);
+  const markSolutionShown = useCallback(() => { proofAudit?.record({ phase: 'completed' }); }, [proofAudit]);
   // "Watch again" restarts the reveal; the result sheet waits for it to settle again.
   const liveFeedback = !preview && !onLayoutMeasured;
   const [controlHost] = useState(createControlHost);
@@ -297,9 +315,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const [fullPromptHeight, setFullPromptHeight] = useState(0);
   const [taskHeight, setTaskHeight] = useState(0);
   const manuallyScrolledAttempt = useRef<string | undefined>(undefined);
-  const [fractionStrip, setFractionStrip] = useState<FractionStripState | null>(fixture?.draft.fractionStrip ?? null);
   const [fractionSelectedSlices, setFractionSelectedSlices] = useState<number[]>(() => [...(fixture?.arrangement.selectedSlices ?? [])]);
-  const [challengeAnswer, setChallengeAnswer] = useState<ChallengeAnswer | null>(fixture?.draft.challenge ?? null);
   const showingSolution = answered && !openResult;
   // A worked solution stays on screen, with Watch again available, until the child taps
   // "See result" themselves (council decision): no automatic deadline can interrupt a replay.
@@ -341,24 +357,28 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     }
   };
   const submittedAnswer = useRef<string | null>(null);
-  const [bridge, setBridge] = useState<BridgeState | null>(fixture?.draft.bridge ?? null);
-  const [geometry, setGeometry] = useState<number | null>(fixture?.draft.geometry ?? null);
-  const [decimalGrid, setDecimalGrid] = useState<number | null>(fixture?.draft.decimalGrid ?? null);
-  const [decimalPlace, setDecimalPlace] = useState<DecimalPlaceState | null>(fixture?.draft.decimalPlace ?? null);
-  const [placeValue, setPlaceValue] = useState<PlaceValueState | null>(fixture?.draft.placeValue ?? null);
   const fractionPieces = fractionSelectedSlices.length;
-  const [pairIndices, setPairIndices] = useState<number[]>(fixture?.draft.pairIndices ?? []);
-  const [numberOrder, setNumberOrder] = useState<number[]>(() =>
-    fixture?.draft.order ?? createInitialOrder(puzzle),
-  );
-  const [selectedByPair, setSelectedByPair] = useState<readonly (readonly number[])[]>(
-    () => fixture?.draft.selectedByPair ?? [],
-  );
+  const draft = useMemo(() => ({ ...input, shaded: fractionPieces }), [input, fractionPieces]);
   const [isCorrect, setIsCorrect] = useState(false);
   const [coinsEarned, setCoinsEarned] = useState(0);
   const [retryCount, setRetryCount] = useState(0);
   const [showVisualHelp, setShowVisualHelp] = useState(false);
   const [showLives, setShowLives] = useState(false);
+  const resetAttempt = useCallback((nextPuzzle: Puzzle) => {
+    setInput(createLiveDraft(nextPuzzle));
+    setHeadingOffscreen(false);
+    setSnapshot(null);
+    setDecimalCells([]);
+    setFractionSelectedSlices([]);
+    setLastAttempt(null);
+    setEditingRetry(false);
+    setRetryCount(0);
+    setIsDraggingTile(false);
+    setOpenResult(false);
+    setAnswered(false);
+    setIsCorrect(false);
+  }, []);
+
   const sessionKey = `${lesson.id}-${level.id}-${sessionIndex}`;
   const [activeSessionKey, setActiveSessionKey] = useState(sessionKey);
   if (activeSessionKey !== sessionKey) {
@@ -369,12 +389,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     setEntryCompleted(getPathCompletedIds(progress));
     setEntryRewardIds(progress.catPlanRewardsClaimed ?? []);
     setChallengeMode("untimed");
-    setResponseValue(null); setPendingChoice(null); setPendingNumberLine(null); setSelectedOperators(createEmptyOperators(nextPuzzle));
-    setBridge(null); setGeometry(null); setDecimalGrid(null); setDecimalPlace(null); setFractionStrip(null); setPlaceValue(null);
-    setHeadingOffscreen(false); setSnapshot(null); setDecimalCells([]); setDistribution([]);
-    setChallengeAnswer(null); setFoundPairs([]); setPairIndices([]); setFractionSelectedSlices([]);
-    setNumberOrder(createInitialOrder(nextPuzzle)); setSelectedByPair([]);
-    setLastAttempt(null); setEditingRetry(false); setRetryCount(0); setIsDraggingTile(false); setSolutionShown(false); setOpenResult(false); setAnswered(false); setIsCorrect(false);
+    resetAttempt(nextPuzzle);
     setCoinsEarned(0); setShowVisualHelp(false); setShowLives(false);
   }
   useEffect(() => {
@@ -399,15 +414,10 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const handleBeginChallenge = useCallback(() => {
     if (!beginChallenge(level.id, challengeMode)) return;
     recordInteraction();
-    setResponseValue(null); setPendingChoice(null); setPendingNumberLine(null); setSelectedOperators(createEmptyOperators(puzzle));
-    setBridge(null); setGeometry(null); setDecimalGrid(null); setDecimalPlace(null); setFractionStrip(null); setPlaceValue(null);
-    setHeadingOffscreen(false); setSnapshot(null); setDecimalCells([]); setDistribution([]);
-    setChallengeAnswer(null); setFoundPairs([]); setPairIndices([]); setFractionSelectedSlices([]);
-    setNumberOrder(createInitialOrder(puzzle)); setSelectedByPair([]);
-    setLastAttempt(null); setEditingRetry(false); setRetryCount(0); setIsDraggingTile(false); setSolutionShown(false); setOpenResult(false); setAnswered(false); setIsCorrect(false);
+    resetAttempt(puzzle);
     submittedAnswer.current = null;
     attemptId.current = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  }, [beginChallenge, level.id, puzzle, recordInteraction, challengeMode]);
+  }, [beginChallenge, level.id, puzzle, recordInteraction, challengeMode, resetAttempt]);
   const handleResumeChallenge = useCallback(() => {
     const location = run && getChallengePathLocation(run);
     if (location) router.replace({ pathname: "/play", params: { difficulty: location.lesson.difficulty, lesson: location.lesson.id, level: location.level.id } });
@@ -417,12 +427,6 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const visualHelpUnlocked = true;
   const hasVisualHelp = helpKeyFor(puzzle) !== null;
 
-  const draft = useMemo(() => ({
-    response: responseValue, distribution,
-    bridge, geometry, decimalGrid, decimalPlace, fractionStrip, placeValue, choice: pendingChoice, operators: selectedOperators, shaded: fractionPieces,
-    numberLine: pendingNumberLine, pairIndices, order: numberOrder,
-    matchedCount: 0, selectedByPair, pairs: foundPairs, challenge: challengeAnswer,
-  }), [responseValue, distribution, bridge, geometry, decimalGrid, decimalPlace, fractionStrip, placeValue, pendingChoice, selectedOperators, fractionPieces, pendingNumberLine, pairIndices, numberOrder, selectedByPair, foundPairs, challengeAnswer]);
   const draftAnswer = useMemo(() => getPuzzleDraftAnswer(puzzle, draft), [puzzle, draft]);
   const draftKey = checkedAnswerKey(draftAnswer);
   if (snapshot && !snapshot.correct && checkedAnswerKey(snapshot.answer) !== draftKey) setSnapshot(null);
@@ -564,7 +568,6 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       manuallyScrolledAttempt.current = undefined;
       if (scrollDenseProof) taskScroll.current?.scrollTo({ y: 0, animated: false });
       else focusCheckedPicture();
-      setSolutionShown(false);
     },
     landingHaptics: liveFeedback || !!proofAudit,
   }), [attemptKey, initialModelPainted, proofAudit, controlHost, liveFeedback, focusCheckedPicture, scrollDenseProof]);
@@ -668,7 +671,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const autoSubmitted = useRef(false);
   const changeChallengeAnswer = useCallback((next: ChallengeAnswer | null) => {
     if (fixture && !autoSubmitted.current && next === null) return;
-    setChallengeAnswer(next);
+    setInput(previous => previous.challenge === next ? previous : { ...previous, challenge: next });
   }, [fixture]);
   useEffect(() => {
     if (!fixture || autoSubmitted.current || !canCheck || !isReady || !(fontsLoaded || fontError)) return;
@@ -692,52 +695,40 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     if (draftKey !== submittedAnswer.current) submittedAnswer.current = null;
   }, [draftKey]);
 
-  const handleExitToPath = useCallback(() => {
-    exitToPath();
-  }, [exitToPath]);
-
   const handleSelectOperator = useCallback((stepIndex: number, operator: MathOperator) => {
     if (answered) return;
-    setSelectedOperators(current => current.map((value, index) => index === stepIndex ? operator : value));
+    setInput(current => ({
+      ...current,
+      operators: current.operators.map((value, index) => index === stepIndex ? operator : value),
+    }));
   }, [answered]);
 
   const handleChangeFractionPieces = useCallback(
     (count: number) => {
-      const fractionPuzzle = asFractionBuildPuzzle(puzzle);
-      if (answered || !fractionPuzzle) return;
-      setFractionSelectedSlices(selected => resizeFractionSelection(selected, count, fractionPuzzle.payload.denominator));
+      if (answered || puzzle.type !== "fraction_build") return;
+      setFractionSelectedSlices(selected => resizeFractionSelection(selected, count, puzzle.payload.denominator));
     },
     [answered, puzzle],
   );
 
   const handleToggleFractionSlice = useCallback((index: number) => {
-    const fractionPuzzle = asFractionBuildPuzzle(puzzle);
-    if (answered || !fractionPuzzle || index < 0 || index >= fractionPuzzle.payload.denominator) return;
+    if (answered || puzzle.type !== "fraction_build" || index < 0 || index >= puzzle.payload.denominator) return;
     setFractionSelectedSlices(selected => toggleFractionSlice(selected, index));
   }, [answered, puzzle]);
 
-  const handleTogglePairIndex = useCallback(
-    (index: number) => {
-      if (answered) return;
-
-      let next: number[];
-      if (pairIndices.includes(index)) {
-        next = pairIndices.filter((i) => i !== index);
-      } else if (pairIndices.length >= 2) {
-        next = [index];
-      } else {
-        next = [...pairIndices, index];
-      }
-
-      setPairIndices(next);
-    },
-    [answered, pairIndices],
-  );
+  const handleTogglePairIndex = useCallback((index: number) => {
+    if (answered) return;
+    if (pairIndices.includes(index)) {
+      inputHandlers.onPairChange(pairIndices.filter(i => i !== index));
+    } else {
+      inputHandlers.onPairChange(pairIndices.length >= 2 ? [index] : [...pairIndices, index]);
+    }
+  }, [answered, pairIndices, inputHandlers]);
 
   const handleMoveOrder = useCallback(
     (from: number, to: number) => {
       if (answered) return;
-      setNumberOrder(current => moveOrderTile(current, from, to));
+      setInput(current => ({ ...current, order: moveOrderTile(current.order, from, to) }));
     },
     [answered],
   );
@@ -747,8 +738,13 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     const pairs = puzzle.payload.pairs;
     const pair = pairs[pairIndex];
     if (!pair || !Number.isInteger(wedge) || wedge < 0 || wedge >= pair.denominator) return;
-    setSelectedByPair(current => pairs.map((_, i) => i === pairIndex
-      ? toggleFractionSlice(current[i] ?? [], wedge) : current[i] ?? []));
+    setInput(current => ({
+      ...current,
+      selectedByPair: pairs.map((_, i) => {
+        const selected = current.selectedByPair[i] ?? [];
+        return i === pairIndex ? toggleFractionSlice(selected, wedge) : selected;
+      }),
+    }));
   }, [playback, answered, hasLives, puzzle]);
 
   const handleContinue = useCallback(() => {
@@ -856,7 +852,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             if (showingSolution) { setOpenResult(true); return; }
             if (!hasLives) { setShowLives(true); return; }
             if (offerRetry) {
-              if (snapshot?.draft.selectedByPair) setSelectedByPair(snapshot.draft.selectedByPair);
+              const selection = snapshot?.draft.selectedByPair;
+              if (selection) setInput(current => ({ ...current, selectedByPair: selection }));
               setPaintedAttempt(undefined);
               setSnapshot(null);
               setEditingRetry(true);
@@ -885,7 +882,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       <View ref={proofAudit?.bindScreen} style={styles.screen}>
         <View testID="play-navigation" style={[styles.header, compactQuestion && styles.clockHeader]}>
           <Pressable
-            onPress={handleExitToPath}
+            onPress={exitToPath}
             disabled={answered}
             style={[styles.backBtn, answered && styles.backBtnDisabled]}
             accessibilityRole="button"
@@ -954,7 +951,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
               headingPosition.current.bottom = y + height;
               updateQuestionLink();
             } : undefined}>
-            <PuzzleCard showIdleCue={!playback && !editingRetry && pendingChoice == null && responseValue == null} stageLayout={pictureInCard ? stageLayout : undefined} checked={!!playback}
+            <PuzzleCard showIdleCue={!playback && !editingRetry && input.choice == null && responseValue == null} stageLayout={pictureInCard ? stageLayout : undefined} checked={!!playback}
               submittedStoryValue={playback && !playback.correct && playback.answer.kind === 'response' ? String(playback.answer.value) : undefined}
               writtenAnswer={storyHostsAnswer ? <WrittenAnswer puzzle={puzzle} value={responseValue} /> : undefined} onPromptLayout={setPromptBottom} hideQuestion={compactQuestion} solved={story} showObjects={(!checkedExample && !playback?.correct) || story || !!inlineModel} checkedIndex={playback?.answer.kind === 'choice' ? playback.answer.index : null} onSolutionShown={story || limitMiss ? markSolutionShown : undefined} puzzle={checkedQuestion === puzzle.question ? puzzle : { ...puzzle, question: checkedQuestion }} />
           </View>}
@@ -963,14 +960,6 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             const { width, y } = event.nativeEvent.layout;
             setModelSlot(previous => previous.width === width && previous.top === y ? previous : { width, top: y });
           }}>
-            {!playback && !puzzle.response && !["compare", "pattern_next", "pair_sum", "target_build", "true_false", "order_numbers", "multiple_choice", "balance", "fraction_build", "fraction_equivalent", "fraction_match", "number_line", "fraction_number_line", "fair_share", "function_machine", "fix_mistake", "estimate", "place_value", "fraction_strip", "decimal_grid", "decimal_place_value", "geometry_measure", "sort_buckets", "repair_pattern", "route_grid", "budget_plan", "operation_path", "find_all_pairs", "ratio_table", "signed_line", "coordinate_map", "equation_board"].includes(getPuzzleType(puzzle)) && !('payload' in puzzle && puzzle.payload && 'guided' in puzzle.payload && puzzle.payload.guided) && !entryCompleted.some(
-              (id) =>
-                puzzles.find((item) => item.id === id)?.type === puzzle.type,
-            ) && (
-              <Text style={styles.mechanicIntro}>
-                {t(`play.mechanicIntro.${getPuzzleType(puzzle)}`)}
-              </Text>
-            )}
             <View onLayout={scrollQuestion ? event => setTaskHeight(event.nativeEvent.layout.height) : undefined}>
             <ModelStage layout={pictureInCard || puzzle.type === 'fraction_number_line' ? undefined : { ...stageLayout,
               intrinsicWidth: !puzzle.response && kind === 'fraction_build' ? 240 : !puzzle.response && kind === 'fraction_match' ? 312 : undefined }}>
@@ -985,10 +974,10 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
               checkedModel={checkedModel}
               checkedAttempt={playback ?? undefined}
               onSolutionShown={inlineModel && playback && (playback.correct || everydayModel?.kind === 'grid' || hasEverydayAttempt) ? markSolutionShown : undefined}
-              initialChallengeAnswer={challengeAnswer}
+              {...inputHandlers}
+              initialChallengeAnswer={input.challenge}
               initialDistribution={distribution}
               onUseHelp={recordHelp}
-              onDistributionChange={setDistribution}
               decimalCells={decimalCells}
               onDecimalSelectionChange={setDecimalCells}
               puzzle={puzzle}
@@ -1000,49 +989,43 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
                     taskScroll.current?.scrollTo({ y: largePromptBottom, animated: false });
                   }
                 }
-                setResponseValue(value);
+                setInput(current => current.response === value ? current : { ...current, response: value });
               }}
               hasLives={hasLives && challengePlayable}
               onIncorrectAttempt={handleInlineMistake}
-              bridge={bridge}
-              onBridgeChange={setBridge}
-              geometry={geometry}
-              onGeometryChange={setGeometry}
-              decimalGrid={decimalGrid}
-              onDecimalGridChange={setDecimalGrid}
-              decimalPlace={decimalPlace}
-              onDecimalPlaceChange={setDecimalPlace}
-              fractionStrip={fractionStrip}
-              onFractionStripChange={setFractionStrip}
-              placeValue={placeValue}
-              onPlaceValueChange={setPlaceValue}
+              bridge={input.bridge}
+              geometry={input.geometry}
+              decimalGrid={input.decimalGrid}
+              decimalPlace={input.decimalPlace}
+              fractionStrip={input.fractionStrip}
+              placeValue={input.placeValue}
               onChallengeAnswerChange={changeChallengeAnswer}
               onDragStateChange={setIsDraggingTile}
-              selectedIndex={playback ? playback.draft.choice ?? null : pendingChoice}
+              selectedIndex={playback ? playback.draft.choice ?? null : input.choice}
               incorrectAttempt={showMistake && !largeRetryEditor}
-              selectedOperators={selectedOperators}
+              selectedOperators={input.operators}
               fractionPieces={fractionPieces}
               fractionSelectedSlices={fractionSelectedSlices}
-              numberLineValue={pendingNumberLine}
+              numberLineValue={input.numberLine}
               pairIndices={pairIndices}
-              foundPairs={foundPairs}
-              onFoundPairsChange={setFoundPairs}
-              numberOrder={numberOrder}
-              selectedByPair={playback?.draft.selectedByPair ?? selectedByPair}
+              foundPairs={input.pairs}
+              numberOrder={input.order}
+              selectedByPair={playback?.draft.selectedByPair ?? input.selectedByPair}
               onToggleWedge={handleToggleWedge}
               answered={answered || !!playback}
               isCorrect={isCorrect}
-              onSelectChoice={setPendingChoice}
               onSelectOperator={handleSelectOperator}
               onChangeFractionPieces={handleChangeFractionPieces}
               onToggleFractionSlice={handleToggleFractionSlice}
-              onSelectNumberLineValue={setPendingNumberLine}
               onTogglePairIndex={handleTogglePairIndex}
-              onPairChange={setPairIndices}
               onMoveOrder={handleMoveOrder}
               onSwapOrder={(from, to) => {
                 if (answered) return;
-                setNumberOrder(current => current.map((value, index) => index === from ? current[to] : index === to ? current[from] : value));
+                setInput(current => ({
+                  ...current,
+                  order: current.order.map((value, index) =>
+                    index === from ? current.order[to] : index === to ? current.order[from] : value),
+                }));
               }}
             />}
             </CheckedDrawingTransition>
@@ -1120,12 +1103,6 @@ const SCROLL_BLEED = moderateScale(12);
 
 const styles = StyleSheet.create({
   readAgain: { minHeight: 48, alignItems: "center", justifyContent: "center" },
-  mechanicIntro: {
-    color: GameColors.textMuted,
-    fontSize: 15,
-    lineHeight: 22,
-    marginBottom: 12,
-  },
   detailIcon: { fontSize: 22, lineHeight: 26, fontWeight: "800", color: GameColors.text, textAlign: "center" },
   largeTypeSubmission: { fontSize: 16 },
   largeTypeResult: { paddingVertical: 4 },

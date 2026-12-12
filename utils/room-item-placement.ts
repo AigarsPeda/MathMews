@@ -257,23 +257,22 @@ function penetration(a: Box, b: Box, tolerance = .005, planarDepth = false): num
   return planarDepth ? depth : Math.min(depth, height);
 }
 
-const boxAxes = (box: Box): Vec3[] => [[box.cos, 0, -box.sin], [box.sin, 0, box.cos], [0, 1, 0]];
 const uniqueAxes = (axes: Vec3[]): Vec3[] => axes.filter((axis, i) => axes.findIndex(other => Math.abs(dot(axis, other)) > 1 - 1e-8) === i);
 const horizontalAxes = (box: Box): Vec3[] => box.axes ?? (box.polygon ? uniqueAxes(box.polygon.map((point, i, points) => {
   const next = points[(i + 1) % points.length], x = next[2] - point[2], z = point[0] - next[0];
   const length = Math.hypot(x, z);
   return [x / length, 0, z / length] as Vec3;
-})) : boxAxes(box).slice(0, 2));
+})) : [[box.cos, 0, -box.sin], [box.sin, 0, box.cos]]);
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const extent = (box: Box, axis: Vec3) => box.polygon
-  ? Math.max(...box.polygon.map(p => Math.abs((p[0] - box.center[0]) * axis[0] + (p[2] - box.center[2]) * axis[2]))) + box.half[1] * Math.abs(axis[1])
-  : box.half[0] * Math.abs(axis[0] * box.cos - axis[2] * box.sin)
-    + box.half[2] * Math.abs(axis[0] * box.sin + axis[2] * box.cos) + box.half[1] * Math.abs(axis[1]);
 
 /** Exact interval for asymmetric mesh footprints, including vertical axes. */
 function projection(box: Box, axis: Vec3): [number, number] {
-  const center = dot(box.center, axis);
-  if (!box.polygon) { const radius = extent(box, axis); return [center - radius, center + radius]; }
+  if (!box.polygon) {
+    const center = dot(box.center, axis);
+    const radius = box.half[0] * Math.abs(axis[0] * box.cos - axis[2] * box.sin)
+      + box.half[2] * Math.abs(axis[0] * box.sin + axis[2] * box.cos) + box.half[1] * Math.abs(axis[1]);
+    return [center - radius, center + radius];
+  }
   let min = Infinity, max = -Infinity;
   for (const p of box.polygon) {
     const value = p[0] * axis[0] + p[2] * axis[2];
@@ -400,11 +399,13 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     }
     return result;
   };
+  const obstacleBoxes = (other: typeof obstacles[number], bed: boolean) =>
+    bed && other.hearth ? [...other.boxes, other.hearth] : other.boxes;
   const nearbyBoxes = (box: Box, obstacle: typeof obstacles[number], reach: number, bed = false) => {
     const found = new Set(obstacle.fallback);
     if (!visitPlacementCells({ ...box, extentX: box.extentX + reach, extentZ: box.extentZ + reach }, key => {
       for (const candidate of obstacle.grid.get(key) ?? []) found.add(candidate);
-    })) return bed && obstacle.hearth ? [...obstacle.boxes, obstacle.hearth] : obstacle.boxes;
+    })) return obstacleBoxes(obstacle, bed);
     return bed && obstacle.hearth ? [...found, obstacle.hearth] : [...found];
   };
   const templates = new Map<string, { object: NativeRoomObject; boxes: Box[] }>();
@@ -418,13 +419,35 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       center: [box.center[0] + dx, box.center[1] + dy, box.center[2] + dz] as Vec3,
       polygon: box.polygon?.map(p => [p[0] + dx, p[1] + dy, p[2] + dz] as Vec3) }));
   };
-  const collisions = (object: NativeRoomObject, tolerance = .005) => {
+  // Resizing and turning old saves may preserve an existing overlap but never deepen it.
+  const collisionDepths = (object: NativeRoomObject) => {
     const own = movingBoxes(object);
     const bed = object.modelId.startsWith('bed-');
-    return obstacles.filter(other => other.id !== object.instanceId).map(other => ({ id: other.id,
-      depth: own.reduce((sum, a) => sum + [...other.boxes, ...(bed && other.hearth ? [other.hearth] : [])]
-        .reduce((total, b) => total + penetration(a, b, tolerance), 0), 0) }));
+    return obstacles.filter(other => other.id !== object.instanceId).map(other => {
+      const fixed = obstacleBoxes(other, bed);
+      return own.reduce((sum, a) => sum + fixed.reduce((total, b) => total + penetration(a, b), 0), 0);
+    });
   };
+  // Snapping needs only the first hit. Visual feedback collects the same hits in model order.
+  function intersects(object: NativeRoomObject, tolerance: number, blockers?: RoomPlacementFeedback['blockers']) {
+    const own = movingBoxes(object);
+    const bed = object.modelId.startsWith('bed-');
+    for (const other of nearby(own, bed)) {
+      if (other.id === object.instanceId) continue;
+      const hits = blockers && new Set<Box>();
+      for (const a of own) for (const b of nearbyBoxes(a, other, 0, bed)) {
+        if (!hits?.has(b) && penetration(a, b, tolerance) > 0) {
+          if (!hits) return true;
+          hits.add(b);
+        }
+      }
+      if (hits?.size) {
+        const boxes = obstacleBoxes(other, bed).filter(box => hits.has(box)).map(boxCorners);
+        blockers?.push({ instanceId: other.id, boxes });
+      }
+    }
+    return !!blockers?.length;
+  }
   const boundaryExcess = (object: NativeRoomObject): { edge: RoomPlacementEdge; depth: number }[] => {
     // Curtains may extend beyond the wall edges or cover other wall fixtures.
     if (isCurtainDecorationId(object.modelId)) return [];
@@ -449,18 +472,12 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
   const outsideRoom = (object: NativeRoomObject) => boundaryExcess(object).reduce((sum, edge) => sum+edge.depth, 0);
   const canPlace = (object: NativeRoomObject, tolerance = .005) => {
     if (outsideRoom(object) > .00001) return false;
-    const own = movingBoxes(object);
-    const bed = object.modelId.startsWith('bed-');
-    for (const other of nearby(own, bed)) {
-      if (other.id === object.instanceId) continue;
-      for (const a of own) for (const b of nearbyBoxes(a, other, 0, bed)) if (penetration(a, b, tolerance) > 0) return false;
-    }
-    return true;
+    return !intersects(object, tolerance);
   };
   const canChange = (before: NativeRoomObject, after: NativeRoomObject) => {
-    const allowed = collisions(before);
-    return outsideRoom(after) <= outsideRoom(before) + .00001
-      && collisions(after).every((hit, i) => hit.depth <= allowed[i].depth + .00001);
+    if (outsideRoom(after) > outsideRoom(before) + .00001) return false;
+    const allowed = collisionDepths(before);
+    return collisionDepths(after).every((depth, i) => depth <= allowed[i] + .00001);
   };
   const preservesSupport = (object: NativeRoomObject) => hasRoomItemSupport(object, world.objects);
   const objectSnapCandidates = (object: NativeRoomObject, zoom: number, snapGaps: boolean): NativeRoomObject[] => {
@@ -550,17 +567,10 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     }).slice(0, 24).map(({ delta }) => translateObject(object, delta));
   };
   const feedback = (candidate: NativeRoomObject): RoomPlacementFeedback => {
-    const own = movingBoxes(candidate);
-    const bed = candidate.modelId.startsWith('bed-');
-    return { candidate, boundaries: boundaryExcess(candidate).filter(edge => edge.depth > .00001).map(edge => edge.edge),
-      blockers: [...nearby(own, bed)].filter(other => other.id !== candidate.instanceId).flatMap(other => {
-        const hitSet = new Set<Box>();
-        for (const a of own) for (const b of nearbyBoxes(a, other, 0, bed)) {
-          if (!hitSet.has(b) && penetration(a, b) > 0) hitSet.add(b);
-        }
-        const hits = [...other.boxes, ...(bed && other.hearth ? [other.hearth] : [])].filter(box => hitSet.has(box));
-        return hits.length ? [{instanceId:other.id,boxes:hits.map(boxCorners)}] : [];
-      }) };
+    const blockers: RoomPlacementFeedback['blockers'] = [];
+    intersects(candidate, .005, blockers);
+    const boundaries = boundaryExcess(candidate).filter(edge => edge.depth > .00001).map(edge => edge.edge);
+    return { candidate, boundaries, blockers };
   };
   const snapObject = (moved: NativeRoomObject, zoom = 1, snapInsideWalls = true): NativeRoomObject => {
     const wallCandidates = wallSnapCandidates(moved, world, zoom, snapInsideWalls);
@@ -656,23 +666,33 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       }
     }
   }
+  function moveTo(original: NativeRoomObject, point: RoomPoint) {
+    return placeObjectOnSurface(roomItemAtPoint(original, point, world.width), fixedObjects, world.width, true);
+  }
+  function evaluate(original: NativeRoomObject, point: RoomPoint, zoom: number, options: {
+    heldSnap?: NativeRoomObject; snapping?: boolean; snapInsideWalls?: boolean;
+  }) {
+    const { heldSnap, snapping = true, snapInsideWalls = true } = options;
+    const moved = moveTo(original, point);
+    const anchor = heldSnap && roomItemAnchor(heldSnap, world.width);
+    const keepSnap = snapping && heldSnap && anchor
+      && Math.hypot(anchor.x - point.x, anchor.y - point.y) * zoom <= OBJECT_SNAP_POINTS * 1.5
+      && canPlace(heldSnap);
+    const object = keepSnap ? heldSnap : placeObjectOnRugs(snapping ? snapObject(moved, zoom, snapInsideWalls) : moved, world.objects);
+    const details = feedback(object);
+    details.unsupportedSurfaceId = unsupportedTarget(object, point);
+    return { object, point: roomItemAnchor(object, world.width), feedback: details,
+      accepted: roomPlacementStatus(details) !== 'blocked',
+      snapped: object.position.some((value, i) => Math.abs(value - moved.position[i]) > .00001) };
+  }
   return {
     canPlace,
     feedback,
-    /** The visible candidate and release use the same snapping and geometry. */
     preview(id: string, point: RoomPoint, zoom = 1, heldSnap?: NativeRoomObject, snapping = true, pose?: NativeRoomObject) {
       const original = pose ?? world.objects.find(object => object.instanceId === id);
       if (!original) return undefined;
-      const moved = placeObjectOnSurface(roomItemAtPoint(original, point, world.width), fixedObjects, world.width, true);
-      const anchor = heldSnap && roomItemAnchor(heldSnap, world.width);
-      const candidate = snapping && heldSnap && anchor
-        && Math.hypot(anchor.x - point.x, anchor.y - point.y) * zoom <= OBJECT_SNAP_POINTS * 1.5 && (!pose || pose.heading === heldSnap.heading && pose.scale === heldSnap.scale) && canPlace(heldSnap)
-        ? heldSnap : placeObjectOnRugs(snapping ? snapObject(moved, zoom) : moved, world.objects);
-      const details = feedback(candidate);
-      details.unsupportedSurfaceId = unsupportedTarget(candidate, point);
-      return { object: candidate, point: roomItemAnchor(candidate, world.width), feedback: details,
-        accepted: !details.blockers.length && !details.boundaries.length && !details.unsupportedSurfaceId,
-        snapped: candidate.position.some((value, i) => Math.abs(value - moved.position[i]) > .00001) };
+      const changed = pose && heldSnap && (pose.heading !== heldSnap.heading || pose.scale !== heldSnap.scale);
+      return evaluate(original, point, zoom, { snapping, heldSnap: changed ? undefined : heldSnap });
     },
     /** New items use the nearest empty spot instead of overlapping furniture. */
     nearestFree(object: NativeRoomObject) {
@@ -724,32 +744,26 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       const inside = translateObject(after, shift);
       const zero = projectWorld(after.position, world.width);
       const candidates = [inside, ...objectSnapCandidates(inside, 1, false)];
-      const allowed = collisions(before);
       return candidates.find(candidate => {
         const point = projectWorld(candidate.position, world.width);
         return Math.hypot(point.x - zero.x, point.y - zero.y) <= OBJECT_SNAP_POINTS
           && preservesSupport(candidate) && canPlace(candidate);
-      }) ?? (preservesSupport(after) && outsideRoom(after) <= outsideRoom(before) + .00001
-        && collisions(after).every((hit, i) => hit.depth <= allowed[i].depth + .00001) ? after : undefined);
+      }) ?? (preservesSupport(after) && canChange(before, after) ? after : undefined);
     },
     /** Drag previews follow the pointer freely; contact matters only at release. */
     move(id: string, point: RoomPoint) {
       const original = world.objects.find(object => object.instanceId === id);
       if (!original) return undefined;
-      const object = placeObjectOnSurface(roomItemAtPoint(original, point, world.width), fixedObjects, world.width, true);
+      const object = moveTo(original, point);
       return { object, point: roomItemAnchor(object, world.width) };
     },
     /** An invalid drop returns to the saved pose without changing the room. */
     drop(id: string, point: RoomPoint, { zoom = 1, snapInsideWalls = true } = {}) {
       const original = world.objects.find(object => object.instanceId === id);
       if (!original) return undefined;
-      const moved = placeObjectOnSurface(roomItemAtPoint(original, point, world.width), fixedObjects, world.width, true);
-      const candidate = placeObjectOnRugs(snapObject(moved, zoom, snapInsideWalls), world.objects);
-      const details = feedback(candidate);
-      details.unsupportedSurfaceId = unsupportedTarget(candidate, point);
-      const accepted = details.boundaries.length === 0 && details.blockers.length === 0 && !details.unsupportedSurfaceId;
-      const object = accepted ? candidate : original;
-      return { accepted, object, point: roomItemAnchor(object, world.width), feedback: accepted ? undefined : details };
+      const result = evaluate(original, point, zoom, { snapInsideWalls });
+      if (result.accepted) return { accepted: true, object: result.object, point: result.point, feedback: undefined };
+      return { accepted: false, object: original, point: roomItemAnchor(original, world.width), feedback: result.feedback };
     },
   };
 }

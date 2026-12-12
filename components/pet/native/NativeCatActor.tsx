@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/immutability */
 /* Native asset requires are statically resolved by Metro. */
 /* eslint-disable @typescript-eslint/no-require-imports */
+import { petReaction, type CatPetting } from '@/utils/cat-petting';
 import { followFeather, type FeatherTouch, type FeatherResponse } from '@/utils/guided-feather';
 import { rockingChairContact, type RockingMotion } from '@/utils/native-rocking-chair';
 import { catPacedPath, catWalkTiming, catCurveStride, catJumpPoint, catJumpAim, catJumpEffort, CAT_JUMP_PREPARE, catMotionSample, CAT_LANDING_WALK_PHASE, CAT_JUMP_TAKEOFF, CAT_JUMP_TOUCHDOWN, CAT_JUMP_HIND_TOUCHDOWN, catPathFromPosition, catPathPoint, catTravelProgress, catWalkExitRate, type CatTravelMotion, type CatMotionLeg } from '@/utils/native-cat-locomotion';
@@ -8,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { RenderCallbackContext, useAnimator, useFilamentContext, useModel, type FilamentModel } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import { resolveCatSkinId } from '@/constants/cat-skins';
-import { FLOOR_Y, ROOM_VIEW_HEADING, isFree, nearestFree, findCatRoomRoute, pathLength, movingCatRoute, catScreenPoint, projectWorld, hasNativeArrived, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-world';
+import { FLOOR_Y, ROOM_SPAN, ROOM_VIEW_HEADING, isFree, nearestFree, findCatRoomRoute, pathLength, movingCatRoute, catScreenPoint, projectWorld, hasNativeArrived, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-world';
 import type { PetPlaybackState } from '@/pet-display/types';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
 import { resolveTailContact, tailJointAngle, tailParentAxis, type TailContact } from '@/utils/native-cat-contact';
@@ -61,6 +62,7 @@ type Props = {
   onStepComplete?: (index: number) => void;
   positionValue?: ISharedValue<Vec3>;
   rockingMotion?: ISharedValue<RockingMotion>;
+  petting?: CatPetting;
   featherTouch?: ISharedValue<FeatherTouch | undefined>;
   featherPosition?: ISharedValue<Vec3 | undefined>;
   windowLeaf?: ISharedValue<Vec3 | undefined>;
@@ -77,7 +79,7 @@ type Props = {
 export function useCatModel(skinId?: string, present = true) {
   return useModel(SOURCES[resolveCatSkinId(skinId)], { shouldReleaseSourceData: false, addToScene: present });
 }
-export function NativeCatActor({ model, playback, windowLeaf, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
+export function NativeCatActor({ model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
   const { transformManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
@@ -169,8 +171,11 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     const meta = CLIPS[segment.assetKey] ?? CLIPS.idle;
     return { name: segment.assetKey.startsWith('walk') ? 'walk' : segment.assetKey,
       duration: segment.model ? segment.model.duration / segment.model.rate : meta[0] / meta[1], reverse: segment.reverse ?? false,
+      // Send the required pose with the clip. The drawing thread can receive
+      // the command before its callback sees the newly mounted touch layer.
+      interactivePet: !!petting && segment.assetKey === 'petLean',
       loop: segment.loop ?? loop ?? false };
-  }), [loop, playback]);
+  }), [loop, petting, playback]);
   const homeAnchor = world?.homeAnchor ?? world?.home;
   const command = useSharedValue({ id: 0, homeAnchor, activityKey, commandAttention, bowlTarget, segments, travel, world, active, reduceMotion, rugSurfaces,
     recoveryPosition: undefined as Vec3 | undefined, steering: undefined as ReturnType<typeof movingCatRoute> });
@@ -185,6 +190,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     sourcePath: [] as Vec3[], sourceDuration: 0, sourceJump: false, jumpPhase: 0, jumpOffset: 0, jumpDuration: 0, jumpArcHeight: 0, jumpFrom: [0, 0, 0] as Vec3,
     preparation: 0, prepareTarget: undefined as Vec3 | undefined, preparedJump: false, gatherYaw: 0,
     noticeId: undefined as number | undefined, noticeTime: 2,
+    stroke: undefined as ReturnType<typeof petReaction> | undefined,
     feather: undefined as FeatherResponse | undefined,
     playTargets: [null,null] as (Vec3 | null)[], playTime: 0, playId: -1,
     turnElapsed: 0, turnDuration: 0, turnFrom: 0, turnAngle: 0,
@@ -196,6 +202,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     landingPending: false, launchFromLanding: false, standingPending: false, launchFromStanding: false, launchDistance: 0, launchStride: .8, launchPhase: 0, launchHeight: 0, walkStride: .8, walkOffset: 0,
     gait: 'walk' as CatGait, gaitSpeed: 0, gaitContacts: [] as (Vec3 | null)[], gaitPadHeadings: [] as number[],
     pushFeet: [] as Vec3[], pushHeading: 0, pushSoles: [] as number[][], landingFeet: [] as Vec3[],
+    pawLifts: [] as number[],
     stopFeet: [] as { from: Vec3; to: Vec3; seatAnchor?: Vec3; seatTarget?: Vec3; yaw: number; turn: number; delay: number }[], stopTime: 0,
     gaitSwings: [] as ({ from: Vec3; elapsed: number; landing?: Vec3; earlyLift?: boolean; release?: { offset: Vec3; duration: number } } | null)[],
     spinePose: catSpinePose(0,0,0), restExpressionWeight: 0,
@@ -227,7 +234,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     const movedHome = !travel && previous.homeAnchor && homeAnchor && previous.homeAnchor.some((v, i) => v !== homeAnchor[i]);
     const sameSegments = previous.segments?.length === segments.length && segments.every((segment, i) => {
       const old = previous.segments![i];
-      return old.name === segment.name && old.duration === segment.duration && old.loop === segment.loop && old.reverse === segment.reverse;
+      return old.name === segment.name && old.interactivePet === segment.interactivePet && old.duration === segment.duration && old.loop === segment.loop && old.reverse === segment.reverse;
     });
     const changed = previous.activityKey !== activityKey || !sameSegments || previous.travel !== travel || movedHome || !!recoveryPosition;
     const id = changed ? ++nextCommandRevision : previous.id;
@@ -494,11 +501,14 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       }
       if (!request.travel && request.world && Math.abs(frameState.position[1] - FLOOR_Y) < .04
         && ['ballToss', 'yarnRoll', 'featherChase', 'box1', 'box2', 'dance', 'excited', 'petLean', 'eating'].includes(request.segments[0]?.name)) {
-        const yaw = ROOM_VIEW_HEADING - frameState.heading;
+        // Present the flank to the camera so the large head doesn't hide
+        // the back and belly. The petting loops turn the face back to us.
+        const sideView = request.segments[0].interactivePet;
+        const yaw = ROOM_VIEW_HEADING - (sideView ? 1.20 : 0) - frameState.heading;
         const delta = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-        if (Math.abs(delta) > Math.PI / 3) {
+        if (Math.abs(delta) > (sideView ? .08 : Math.PI / 3)) {
           // Keep the nearer cheek visible and use the normal paw-stepping turn.
-          const turn = delta - Math.sign(delta) * Math.PI / 6;
+          const turn = sideView ? delta : delta - Math.sign(delta) * Math.PI / 6;
           if (request.reduceMotion) frameState.heading += turn;
           else {
             frameState.turnFrom = frameState.heading;
@@ -536,7 +546,11 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     else if (previousFeather) frameState.elapsed = segment.duration*.87;
     if (featherPosition && (guided || previousFeather || newCommand)) featherPosition.value = guided?.target;
     frameState.feather = guided;
-    if (!segment.loop && !frameState.complete && frameState.elapsed >= (request.reduceMotion ? .6 : segment.duration)) {
+    const stroking = petting && segment.name === 'petLean';
+    const stroke = stroking ? petReaction(newCommand ? undefined : frameState.stroke, petting.touch.value, turning ? 0 : deltaSeconds) : undefined;
+    frameState.stroke = stroke;
+    const finished = stroke ? stroke.finished : frameState.elapsed >= (request.reduceMotion ? .6 : segment.duration);
+    if (!segment.loop && !frameState.complete && finished) {
       notify('step', [request.id, frameState.index]);
       if (frameState.index < request.segments.length - 1) {
         frameState.elapsed -= request.reduceMotion ? .6 : segment.duration;
@@ -628,17 +642,25 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     let desiredHeading = jumpHeading ?? (lookAhead && aheadDistance > .015 * scale
       ? Math.atan2(lookAhead[0] - frameState.position[0], lookAhead[2] - frameState.position[2])
       : moved > .0001 ? Math.atan2(frameState.position[0] - previousPosition[0], frameState.position[2] - previousPosition[2]) : journey?.heading ?? frameState.heading);
-    if (walking && journey?.prepareJump && !request.reduceMotion && frameState.elapsed > frameState.routeDuration - .55) {
+    const arrivalAim = journey?.bowlApproach ? journey.targetPosition : journey?.prepareJump?.target;
+    if (walking && journey && arrivalAim && !request.reduceMotion && frameState.elapsed > frameState.routeDuration - .55) {
       // In a tight approach the body can start facing the seat during the last
       // stride. Leave a larger remaining angle for a supported pivot.
       const path = frameState.routePath, end = path[path.length-1], before = path[path.length-2];
       const tangent = Math.atan2(end[0]-before[0], end[2]-before[2]);
-      const seat = journey.prepareJump.target;
-      const turn = Math.atan2(seat[0]-end[0], seat[2]-end[2]) - tangent;
+      const turn = Math.atan2(arrivalAim[0]-end[0], arrivalAim[2]-end[2]) - tangent;
       const angle = Math.atan2(Math.sin(turn), Math.cos(turn));
-      const aim = tangent + Math.max(-Math.PI/3, Math.min(Math.PI/3, angle));
+      const limit = journey.bowlApproach ? Math.PI/2 : Math.PI/3;
+      const aim = tangent + Math.max(-limit, Math.min(limit, angle));
       const t = Math.min(1,(frameState.elapsed-frameState.routeDuration+.55)/.43);
       desiredHeading += Math.atan2(Math.sin(aim-desiredHeading),Math.cos(aim-desiredHeading))*t*t*(3-2*t);
+    }
+    if (journey?.bowlApproach && arrivalAim && !walking && !turning && frameState.elapsed >= frameState.routeDuration) {
+      const toward = Math.atan2(arrivalAim[0]-frameState.position[0], arrivalAim[2]-frameState.position[2]);
+      const residual = toward - frameState.heading;
+      // Complete small corrections while planting. Larger reversals need
+      // the normal supported pivot rather than a spin on the spot.
+      if (Math.abs(Math.atan2(Math.sin(residual), Math.cos(residual))) <= .35) desiredHeading = toward;
     }
     const previousHeading=frameState.heading;
     const turn = Math.atan2(Math.sin(desiredHeading - frameState.heading), Math.cos(desiredHeading - frameState.heading));
@@ -680,6 +702,9 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       frameState.turnOverlap = 0;
     }
     if (hopPhase !== undefined) frameState.landingPending = hopPhase >= CAT_JUMP_TOUCHDOWN;
+    // Last frame's pads may be on different surfaces. Capture the gait
+    // in floor coordinates, without baking the rug into the next step.
+    const previousLift = (i: number) => frameState.pawLifts[i] ?? frameState.supportLift;
     const landingCapture = walking && frameState.landingPending && !turning && !steppingTurn && !frameState.launchStarted && !request.reduceMotion;
     const standingCapture=walking && frameState.standingPending && !crawling && !turning && !steppingTurn && !frameState.launchStarted && !request.reduceMotion;
     const supportCapture=landingCapture || standingCapture;
@@ -698,9 +723,9 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       frameState.launchFromStanding = standingCapture;frameState.standingPending = false;
       frameState.landingPending = false;
       frameState.launchStarted = true;
-      frameState.launchFeet = turningRig.legs.map(leg => {
+      frameState.launchFeet = turningRig.legs.map((leg, i) => {
         const p = transformManager.getWorldTransform(leg.paw).translation;
-        return [p[0], p[1] - frameState.supportLift, p[2]] as Vec3;
+        return [p[0], p[1] - previousLift(i), p[2]] as Vec3;
       });
       frameState.launchSoles = turningRig.legs.map(leg => transformManager.getWorldTransform(leg.paw).data);
       frameState.launchHeight = (transformManager.getWorldTransform(turningRig.spine).translation[1] - frameState.supportLift - previousPosition[1]) / scale - frameState.spinePose.arch;
@@ -734,10 +759,10 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       let phase = frameState.distance / (frameState.walkStride * scale) + frameState.walkOffset;
       if (walking && turningRig && !posingFeet && !request.reduceMotion) {
         const sin = Math.sin(frameState.heading), cos = Math.cos(frameState.heading);
-        const paws = turningRig.legs.map(leg => {
+        const paws = turningRig.legs.map((leg, i) => {
           const paw = transformManager.getWorldTransform(leg.paw).translation;
           return { forward: ((paw[0]-frameState.position[0])*sin + (paw[2]-frameState.position[2])*cos)/scale - (leg.rear ? -.43 : .40),
-            grounded: paw[1] - frameState.supportLift < previousPosition[1] + .108*scale };
+            grounded: paw[1] - previousLift(i) < previousPosition[1] + .108*scale };
         });
         phase = matchCatGaitPhase(gait, phase, paws);
       }
@@ -758,7 +783,8 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     const wakingNap = !!journey?.sleepPose && clipName === 'curlUp' && segment.reverse && !frameState.napReverseEntry;
     const sleepClip = journey?.sleepPose && (clipName === 'curlUp' || clipName === 'curlSleep')
       ? `rest${journey.sleepPose}${wakingNap ? 'Wake' : clipName === 'curlUp' ? 'Enter' : 'Sleep'}` : clipName;
-    const selectedClip=guided ? guided.pin || guided.swat ? 'batToy' : 'lookUp' : walking && frameState.launchStarted ? walkClip : steppingTurn ? 'idle' : sleepClip;
+    const petClip = stroke && !steppingTurn ? stroke.zone ?? (request.reduceMotion || frameState.elapsed < segment.duration ? 'petLean' : 'idle') : undefined;
+    const selectedClip=petClip ?? (guided ? guided.pin || guided.swat ? 'batToy' : 'lookUp' : walking && frameState.launchStarted ? walkClip : steppingTurn ? 'idle' : sleepClip);
     const clip = clips[lightJump && (selectedClip==='jumpOn'||selectedClip==='jumpOff') ? selectedClip+'Light' : selectedClip] ?? clips[selectedClip] ?? clips.idle;
     if (!clip)
       return;
@@ -775,11 +801,22 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
     // Held commands retain their scheduler semantics while the awake cat
     // continues breathing, blinking and shifting its gaze after the clip ends.
     if(resting)time=(frameState.elapsed+frameState.idleOffset)%clip.duration;
+    if (journey?.catchBall && selectedClip === 'batToy' && !request.reduceMotion) {
+      // Meet the ball early, hold the near paw on it, then bat it back
+      // with the other paw. Keep the original duration and final pose.
+      const phase = time / clip.duration;
+      time = clip.duration * (phase < .27 ? phase * .34 / .27 : phase < .42 ? .34
+        : .34 + .66 * (phase - .42) / .58);
+    }
     if (guided) time = clip.duration * (guided.pin ? .59 : guided.swat ? .37+.45*(1-guided.swat/.46) : .48);
     if (segment.reverse && !wakingNap)
       time = clip.duration - time;
     if (request.reduceMotion)
       time = hopPhase !== undefined ? hopPhase >= CAT_JUMP_TOUCHDOWN ? clip.duration : 0 : clip.duration * (clipName === 'petLean' ? .48 : .25);
+    if (stroke && petClip && !request.reduceMotion) {
+      if (stroke.zone) time = stroke.elapsed % clip.duration;
+      else if (petClip === 'idle') time = frameState.elapsed % clip.duration;
+    }
     if (steppingTurn && !walking) time = 0;
     // A tucked hind paw pushes off from its actual spot on the seat.
     if (hopPhase === undefined || hopPhase >= CAT_JUMP_TAKEOFF+.18) {
@@ -837,10 +874,11 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       const seatRoot = sittingDown ? transformManager.getWorldTransform(entity).data : undefined;
       const feet = turningRig.legs.map(leg => transformManager.getWorldTransform(leg.paw).data);
       animator.applyAnimation(clip.index, 0);
-      const leftFrontFirst = feet[0][13]+feet[3][13] >= feet[1][13]+feet[2][13];
+      const height = (i: number) => feet[i][13] - previousLift(i);
+      const leftFrontFirst = height(0) + height(3) >= height(1) + height(2);
       frameState.stopFeet = turningRig.legs.map((leg, i) => {
         const foot = feet[i], rest = transformManager.getWorldTransform(leg.paw).data;
-        const from: Vec3 = [foot[12], foot[13]-frameState.supportLift, foot[14]];
+        const from: Vec3 = [foot[12], foot[13]-previousLift(i), foot[14]];
         const to = [0,1,2].map(k => rest[12+k]+frameState.position[k]-previousPosition[k]) as Vec3;
         to[1] -= frameState.supportLift;
         const yaw = Math.atan2(-foot[2], foot[0]);
@@ -895,10 +933,12 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       frameState.blend = alreadySeated || frameState.preparedJump && hopPhase!==undefined ? 1 : reversing ? retainedWeight : 0;
       const interruptingStretch = segment.name === 'jumpOff' && frameState.previous === clips.wakeStretch?.index
         && frameState.previousTime < frameState.previousDuration-.001;
-      const gentleLaunch = interruptingStretch || frameState.recoveringAction || (launching && frameState.launchFromStanding)
+      // Let the chin settle over the same 200 ms as the last airborne paw.
+      const arriving = floorStop && [clips.walk?.index, clips.trot?.index, clips.run?.index].includes(frameState.previous);
+      const gentleLaunch = selectedClip === 'eating' || interruptingStretch || frameState.recoveringAction || (launching && frameState.launchFromStanding)
         || (cushionTurn && frameState.previous === clips.sit?.index);
-      frameState.blendEased = !reversing && (gentleLaunch || !journey?.path.length);
-      frameState.blendSeconds = gentleLaunch ? .22 : clip.index === clips.wakeStretch?.index || frameState.previous === clips.wakeStretch?.index ? .22 : walking && [clips.walk?.index,clips.trot?.index,clips.run?.index].includes(frameState.previous) ? .22 : .12;
+      frameState.blendEased = !reversing && (arriving || gentleLaunch || !journey?.path.length);
+      frameState.blendSeconds = stroke || arriving ? .20 : gentleLaunch ? .22 : clip.index === clips.wakeStretch?.index || frameState.previous === clips.wakeStretch?.index ? .22 : walking && [clips.walk?.index,clips.trot?.index,clips.run?.index].includes(frameState.previous) ? .22 : .12;
     }
     const nap = napPose && frameState.napUpright?.length
       ? seatNapPose(time/clip.duration,wakingNap,frameState.napSeated,seatedStretch ? time : undefined) : undefined;
@@ -925,12 +965,12 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       const contactRoot = cushionTurn ? transformManager.getWorldTransform(entity).data : undefined;
       frameState.turnInitialSoles = turningRig.legs.map(leg =>
         localSoleAxes(transformManager.getWorldTransform(leg.paw).data, frameState.turnFrom, contactRoot));
-      frameState.turnFeet = turningRig.legs.map(leg => {
+      frameState.turnFeet = turningRig.legs.map((leg, i) => {
         const p = transformManager.getWorldTransform(leg.paw).translation;
         if (contactRoot) return localPawPoint(contactRoot, p);
         const x = (p[0] - frameState.position[0]) / scale, z = (p[2] - frameState.position[2]) / scale;
         const c = Math.cos(frameState.turnFrom), s = Math.sin(frameState.turnFrom);
-        return [x * c - z * s, (p[1] - frameState.supportLift - frameState.position[1]) / scale, z * c + x * s] as Vec3;
+        return [x * c - z * s, (p[1] - previousLift(i) - frameState.position[1]) / scale, z * c + x * s] as Vec3;
       });
     }
     // The turn starts from standing, then uses the distance-driven walk while
@@ -1162,6 +1202,11 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       }
     }
     if (walking && !steppingTurn && (!launching || frameState.launchFromLanding) && !crawling && turningRig && !request.reduceMotion) {
+      // Distance stops advancing as the route brakes. Start lowering the
+      // airborne paw in real time so it cannot hang at the top of its arc.
+      const braking = !journey?.through && !journey?.prepareJump && !journey?.bed && !journey?.jump
+        && !frameState.routeLegs.length && frameState.routeEndRate === 0;
+      const settle = braking ? Math.max(0, Math.min(1, 1-(frameState.routeDuration-frameState.elapsed)/.14)) : 0;
       for (let i = 0; i < turningRig.legs.length; i++) {
         const leg = turningRig.legs[i], authored = transformManager.getWorldTransform(leg.paw).translation;
         const correction=frameState.turnOverlap>0 && frameState.gait==='walk' && !strideCorrection ? catWalkSwingOffset(frameState.distance/(frameState.walkStride*scale)+frameState.walkOffset,i)*scale : 0;
@@ -1179,8 +1224,8 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
         const previousAnchor = journey?.gait ? frameState.gaitContacts[i] ?? undefined : undefined;
         let anchor = journey?.gait ? catGaitContact(animated, previousAnchor, ground, scale) : undefined;
         const lastPad = blendingGaitPads?.[i];
-        if (lastPad && animated[1] <= ground+.008*scale && lastPad[1]-frameState.supportLift <= ground+.008*scale
-          && (previousAnchor || animated[1] <= lastPad[1]-frameState.supportLift+.0005*scale)) {
+        if (lastPad && animated[1] <= ground+.008*scale && lastPad[1]-previousLift(i) <= ground+.008*scale
+          && (previousAnchor || animated[1] <= lastPad[1]-previousLift(i)+.0005*scale)) {
           anchor = previousAnchor ?? [lastPad[0],ground,lastPad[2]];
         }
         let swing = frameState.gaitSwings[i];
@@ -1249,6 +1294,10 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
           frameState.gaitPadHeadings[i] = frameState.heading+twist;
           turnCatPaw(transformManager, leg, twist);
         }
+        if (settle && !anchor && !swing && animated[1] > ground+.015*scale) {
+          reach = [...animated];
+          reach[1] -= (animated[1]-ground-.015*scale)*.40*settle*settle*(3-2*settle);
+        }
         if (!reach && !correction) continue;
         reach ??= animated;
         const sole = transformManager.getWorldTransform(leg.paw).data;
@@ -1292,32 +1341,22 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       && hopPhase >= CAT_JUMP_TOUCHDOWN && frameState.position[1] <= FLOOR_Y + .001;
     const floorPush = journey?.jump && segment.name === 'jumpOn' && hopPhase !== undefined
       && hopPhase <= CAT_JUMP_TAKEOFF && frameState.position[1] <= FLOOR_Y + .001;
-    if (request.rugSurfaces?.length && supportingPaws.length) {
-      const eating = selectedClip === 'eating';
+    frameState.pawLifts = [];
+    const onRugFloor = request.rugSurfaces?.length && frameState.position[1] <= FLOOR_Y + .001;
+    const separatePads = onRugFloor && turningRig && !crawling && !journey?.jump && !journey?.bed && !journey?.bathroom
+      && (walking || floorStop || steppingTurn || selectedClip === 'eating' || ['idle','idle2','blinkIdle'].includes(selectedClip));
+    if (!separatePads && request.rugSurfaces?.length && supportingPaws.length) {
+      // Jump contacts and reclining poses use the entire support plane.
       const lifts = supportingPaws.map(paw => {
         const p = transformManager.getWorldTransform(paw).translation;
-        // Contact IK corrects compression below the pad. Keep it from lifting
-        // the whole cat a second time on a rug.
         const pivot: Vec3 = floorLanding || floorPush ? [p[0], Math.max(p[1], frameState.position[1]+.10*scale), p[2]] : p;
-        return rugPawLift(frameState.position[1], pivot, request.rugSurfaces, scale, walking || eating);
+        return rugPawLift(frameState.position[1], pivot, request.rugSurfaces, scale, walking || selectedClip === 'eating');
       });
-      // When a meal straddles the rug edge, the front and rear pads can
-      // rest on different surfaces throughout the eating clip.
-      const individualSupport = turningRig && (eating || walking && !request.reduceMotion && !posingFeet && !crawling);
-      const lift = individualSupport ? lifts.reduce((sum, height) => sum + height, 0) / lifts.length : Math.max(...lifts);
+      const lift = Math.max(...lifts);
       if (lift > 0) {
         frameState.supportLift = lift;
         transformManager.setTransform(entity, transform.translate([0, lift, 0]));
         renderedPosition = [frameState.position[0], frameState.position[1] + lift, frameState.position[2]];
-        if (individualSupport) {
-          for (const [i, leg] of turningRig.legs.entries()) {
-            const offset = lifts[i] - lift;
-            if (Math.abs(offset) < .001 * scale) continue;
-            const sole = transformManager.getWorldTransform(leg.paw);
-            const [x, y, z] = sole.translation;
-            placeCatPaw(transformManager, leg, [x, y + offset, z], sole.data, frameState.heading, scale);
-          }
-        }
       }
     }
     if (turningRig && request.world) {
@@ -1559,10 +1598,11 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       const perchWeight = perch && !posingFeet
         ? hopPhase !== undefined ? Math.max(0, 1 - hopPhase / .24)
           : Math.max(0, Math.min(1, (frameState.elapsed - frameState.routeDuration + .48) / .32)) : 0;
-      const watchingToy = journey?.watchToy && floorTarget;
+      const watchingToy = journey?.watchToy && !posingFeet && floorTarget;
+      const trackingWeight = watchingToy ? walking ? .52 : segment.name === 'batToy' ? .44 : 1 : 0;
       const watchedLeaf = journey?.watchingWindow ? windowLeaf?.value : undefined;
       const target = guided?.target ?? watchedLeaf ?? (watchingToy ? floorTarget.position : perchWeight ? perch : food ?? frameState.lookTarget);
-      const gazeWeight = guided || watchedLeaf || watchingToy ? 1 : perchWeight || (resting || food ? rest.look : 0);
+      const gazeWeight = guided || watchedLeaf ? 1 : trackingWeight || perchWeight || (resting || food ? rest.look : 0);
       const head=transformManager.getWorldTransform(turningRig.head);
       const angle=target?Math.atan2(target[0]-head.translation[0],target[2]-head.translation[2])-frameState.heading:0;
       const noticeTarget=request.commandAttention?.target;
@@ -1578,9 +1618,10 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       const gazePitch = target ? -Math.atan2(target[1] - (perchWeight ? frameState.position[1] : head.translation[1]),
         Math.hypot(target[0] - head.translation[0], target[2] - head.translation[2])) : 0;
       const acknowledge = noticeHead && notice.look > 0;
-      const yaw = acknowledge ? notice.yaw : Math.max(-yawLimit, Math.min(yawLimit, gazeYaw)) * gazeWeight;
-      const pitch = acknowledge ? notice.pitch : Math.max(-pitchLimit, Math.min(pitchLimit, gazePitch)) * gazeWeight;
-      const blend=1-Math.exp(-deltaSeconds*(watchedLeaf ? 3.5 : noticeHead&&frameState.noticeTime<1.6?8:resting?7:35));
+      const inviting = petClip && !stroke?.zone;
+      const yaw = inviting ? .56 : acknowledge ? notice.yaw : Math.max(-yawLimit, Math.min(yawLimit, gazeYaw)) * gazeWeight;
+      const pitch = inviting ? -.14 : acknowledge ? notice.pitch : Math.max(-pitchLimit, Math.min(pitchLimit, gazePitch)) * gazeWeight;
+      const blend=1-Math.exp(-deltaSeconds*(stroke ? 9 : journey?.watchToy ? 7 : watchedLeaf ? 3.5 : noticeHead&&frameState.noticeTime<1.6?8:resting?7:35));
       frameState.attentionYaw+=(yaw-frameState.attentionYaw)*blend;
       frameState.attentionPitch+=(pitch-frameState.attentionPitch)*blend;
       const jump=hopPhase!==undefined&&expressionTo?catJumpExpression(hopPhase,expressionFrom,expressionTo,scale):undefined;
@@ -1601,7 +1642,10 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       const earBlend=1-Math.exp(-deltaSeconds*14);
       frameState.earYaw+=(Math.max(-.35,Math.min(.35,reaction.yaw+notice.earYaw+(watchedLeaf ? .35*gazeYaw : 0)))-frameState.earYaw)*earBlend;
       for(let i=0;i<ears.length;i++) {
-        frameState.earPitch[i]+=((i?reaction.right:reaction.left)-notice.earLift-frameState.earPitch[i])*earBlend;
+        // Fold only the ear under the finger. Use the existing time-based
+        // damping on release so brushing past it never snaps the pose.
+        const fold = stroke?.ear === i ? .31 : 0;
+        frameState.earPitch[i]+=((i?reaction.right:reaction.left)+fold-notice.earLift-frameState.earPitch[i])*earBlend;
         const joint=ears[i];
         for(const [angle,axis]of [[frameState.earYaw,[0,1,0]],[frameState.earPitch[i],side]] as [number,Vec3][]) {
           if(Math.abs(angle)<1e-5)continue;
@@ -1681,7 +1725,8 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
         const leg = turningRig.legs[i], sole = transformManager.getWorldTransform(leg.paw).data;
         // The incoming pose already includes the cushion width and rocking motion.
         const from = seatRoot && seatAnchor ? worldPawPoint(seatRoot, seatAnchor) : foot.from;
-        let to: Vec3 = seatAnchor ? [sole[12],sole[13],sole[14]] : foot.to;
+        const aligned = journey?.bowlApproach && frameState.blend >= 1;
+        let to: Vec3 = seatAnchor || aligned ? [sole[12],sole[13]-(aligned ? frameState.supportLift : 0),sole[14]] : foot.to;
         if (seatRoot && seatAnchor) {
           if (!foot.seatTarget && t>=.8) {
             const target = localPawPoint(seatRoot,to);
@@ -1705,6 +1750,26 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
         turnCatPaw(transformManager, leg, Math.atan2(Math.sin(twist), Math.cos(twist)));
       }
       if (!seatRest && frameState.stopTime >= .35) frameState.stopFeet = [];
+    }
+    // Measure the final paw targets, including the two settling steps.
+    // Moving the body by the mean keeps the leg bends balanced at an edge.
+    if (separatePads && turningRig) {
+      const lifts = turningRig.legs.map(leg => rugPawLift(frameState.position[1],
+        transformManager.getWorldTransform(leg.paw).translation, request.rugSurfaces, scale, true));
+      const lift = lifts.reduce((sum, height) => sum + height, 0) / lifts.length;
+      if (lift > 0) {
+        frameState.pawLifts = lifts;
+        frameState.supportLift = lift;
+        transformManager.setTransform(entity, transform.translate([0, lift, 0]));
+        renderedPosition = [frameState.position[0], frameState.position[1] + lift, frameState.position[2]];
+        for (const [i, leg] of turningRig.legs.entries()) {
+          const offset = lifts[i] - lift;
+          if (Math.abs(offset) < .001 * scale) continue;
+          const sole = transformManager.getWorldTransform(leg.paw);
+          const [x, y, z] = sole.translation;
+          placeCatPaw(transformManager, leg, [x, y + offset, z], sole.data, frameState.heading, scale);
+        }
+      }
     }
     if (tail && request.world) {
       const points = tail.joints.map(joint => transformManager.getWorldTransform(joint).translation);
@@ -1740,6 +1805,21 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       // the small rendering correction for a rug's thickness.
       const skull = turningRig ? transformManager.getWorldTransform(turningRig.head).translation : undefined;
       const crown = skull ? projectWorld([skull[0], skull[1] + CAT_CROWN_HEIGHT * request.world.catScale, skull[2]], request.world.width) : undefined;
+      if (petting && stroke && turningRig && skull && !turning) {
+        const width = request.world.width;
+        const face: Vec3 = [skull[0], skull[1] + .21 * scale, skull[2]];
+        petting.areas.value = {
+          head: projectWorld(face, width),
+          ears: ears.map(ear => {
+            const joint = transformManager.getWorldTransform(ear).data;
+            // Local +Y follows the bone from its pivot toward the tip.
+            return projectWorld([joint[12]+.13*joint[4], joint[13]+.13*joint[5], joint[14]+.13*joint[6]], width);
+          }),
+          chest: projectWorld(transformManager.getWorldTransform(turningRig.legs[0].parent).translation, width),
+          hips: projectWorld(transformManager.getWorldTransform(turningRig.legs[2].parent).translation, width),
+          unit: width * scale / ROOM_SPAN,
+        };
+      }
       notify('position', [point.x, point.y, ...frameState.position, frameState.elapsed, request.id, ...(crown ? [crown.x, crown.y] : [])]);
     }
     if (positionValue)
@@ -1748,7 +1828,10 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
       frameState.ready = true;
       notify('ready', 0);
     }
-    if (request.activityKey && request.travel?.awaitCompletion && !frameState.roomComplete
+    // Let both diagonal pairs plant before replacing the walk with eating.
+    // Starting the zoom during the interrupted stop magnifies a one-frame paw snap.
+    const landingAtBowl = journey?.bowlApproach && arrivedWalk && frameState.stopFeet.length > 0;
+    if (request.activityKey && request.travel?.awaitCompletion && !frameState.roomComplete && !landingAtBowl
       && (frameState.elapsed >= (request.reduceMotion ? .6 : frameState.routeDuration)
         || !request.reduceMotion && request.travel.jump && request.travel.walkAfterLanding && frameState.jumpPhase >= CAT_LANDING_WALK_PHASE)
       && hasNativeArrived(frameState.position, request.travel.path[request.travel.path.length - 1])) {
@@ -1762,7 +1845,7 @@ export function NativeCatActor({ model, playback, windowLeaf, featherTouch, feat
         } : undefined });
     }
     state.value = frameState;
-  }, [windowLeaf, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+  }, [windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
   RenderCallbackContext.useRenderCallback(render, [render]);
   return null;
 }

@@ -192,6 +192,8 @@
     "extinguishFire": "Nodzēst uguni",
     "makeBigger": "Lielāks",
     "makeSmaller": "Mazāks",
+    "ballSwipeHint": "Pasit bumbiņu ar pirkstu!",
+    "petStrokeHint": "Glāsti galvu, muguru vai vēderiņu",
     "featherDragHint": "Velc, lai vadītu spalvu",
     "catCommands": {
       "scratchPost": "Asināt nagus uz staba",

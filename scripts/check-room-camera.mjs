@@ -118,3 +118,49 @@ shiftedPinch.handlers.onUpdate({ scale: 1.5, focalX: 200, focalY: 200 + modeFram
 assert.ok(Math.abs(160 + shifted.x.get() + 40 * 1.5 - 200) < 1e-8);
 assert.ok(Math.abs(200 + modeFrame.y + shifted.y.get() + 40 * 1.5 - (200 + modeFrame.y + 40)) < 1e-8);
 console.log('Verified pinch keeps its focal point while the editing frame shifts the room.');
+
+for (const zoom of [1, 2.4]) {
+  slots = []; index = 0;
+  const swipes = [], hit = { get: () => ({ id: 'ball', x: -40, y: 30 }) };
+  const view = renderRoomCamera(320,400,true,false,true,1,0,undefined,hit,(...args) => swipes.push(args));
+  view.scale.set(zoom);
+  const drag = view.gesture[1].handlers;
+  const finger = { x: 160-40*zoom, y: 200+30*zoom };
+  const end = { x: finger.x+60, y: finger.y-45, velocityX: 400, velocityY: -300 };
+  for (const success of [false,true]) {
+    drag.onTouchesDown({allTouches:[finger]},manager);
+    drag.onTouchesMove({numberOfTouches:1,allTouches:[end]},manager);
+    drag.onStart();
+    drag.onUpdate({translationX:60,translationY:-45});
+    drag.onFinalize(end,success);
+  }
+  assert.deepEqual(swipes,[['ball',60,-45,500]], 'Only a completed ball swipe launches the toy');
+  assert.equal(view.x.get(),0); assert.equal(view.y.get(),0);
+}
+
+const { frameCatCare } = load('@/utils/room-camera');
+// Isolate projection math from the furniture registry and collision data.
+const ROOM_SPAN = 8;
+mocks['@/utils/native-room-world'] = { ROOM_SPAN };
+const { showCatFur } = load('@/utils/native-room-camera');
+for (const width of [320, 390, 768]) {
+  const catScale = .45;
+  const visible = (height, previous) => showCatFur(width, catScale, height * ROOM_SPAN / (2 * width * catScale), previous);
+  assert.equal(visible(95.9, false), false);
+  assert.equal(visible(96.1, false), true);
+  assert.equal(visible(78.1, true), true);
+  assert.equal(visible(77.9, true), false);
+}
+for (const scale of [1, 1.73, 3]) {
+  const manual = { x: 55 * (scale-1), y: -70 * (scale-1), scale };
+  const cat = { x: 45, y: -31 }, bowl = { x: 59, y: -15 };
+  for (const target of [undefined, bowl]) {
+    const focus = frameCatCare(390, 420, 48, manual, cat, target);
+    assert.ok(Math.abs(focus.scale * scale - (target ? 5.5 : 6)) < 1e-6);
+    for (const point of [cat, target ?? cat]) {
+      const x = manual.x + scale * (focus.x + focus.scale * point.x);
+      const y = manual.y + scale * (focus.y + focus.scale * point.y);
+      assert.ok(Math.abs(x) < 120 && Math.abs(y) < 120, 'Cat and bowl stay framed after a manual pan');
+    }
+  }
+}

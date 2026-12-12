@@ -1,37 +1,31 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { GameColors } from "@/constants/game";
 import { moderateScale } from "@/utils/scale";
 import { AppIcon } from "@/components/ui/AppIcon";
-import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
-
-export function LicensesLink() {
+export function SettingsLink({ destination }: { destination: "privacy" | "licenses" }) {
   const router = useRouter();
   const { t } = useTranslation();
 
   const handlePress = useCallback(() => {
     triggerHaptic();
-    router.push("/settings/licenses");
-  }, [router]);
+    router.push(`/settings/${destination}` as const);
+  }, [router, destination]);
 
   return (
     <Pressable
       onPress={handlePress}
       style={styles.section}
       accessibilityRole="button"
-      accessibilityLabel={t("settings.licenses")}
+      accessibilityLabel={t(`settings.${destination}`)}
     >
       <View style={styles.textWrap}>
-        <Text style={styles.sectionTitle}>{t("settings.licenses")}</Text>
-        <Text style={styles.sectionHint}>{t("settings.licensesHint")}</Text>
+        <Text style={styles.sectionTitle}>{t(`settings.${destination}`)}</Text>
+        <Text style={styles.sectionHint}>{t(`settings.${destination}Hint`)}</Text>
       </View>
       <AppIcon name="chevron-right" size={moderateScale(24)} />
     </Pressable>

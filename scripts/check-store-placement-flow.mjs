@@ -83,6 +83,26 @@ for(const [kind,tab,id] of [['decoration','kitchen','kitchenModernFloorShelfNavy
   assert.equal(events[0][1].item.kind,kind,'Placing owned items enters the editor too');
   assert.deepEqual(events[1],['route','/']);
 }
+for (const [tab, id, type, suffix] of [
+  ['rooms', 'room2', 'Room', ''], ['colors', 'grey', 'Skin', 'Skin'], ['beds', 'brown', 'Bed', 'Bed'],
+  ['toys', 'orangeBall', 'Toy', 'Toy'], ['kitchen', 'kitchenModernFloorShelfNavy', 'Decoration', 'Decoration'],
+]) {
+  for (const [result, message] of [
+    ['insufficient_funds', 'needCoins' + suffix], ['price_changed', 'priceChanged'],
+    ['unavailable', 'walletOffline'], ['not_for_sale', 'unavailable' + suffix],
+  ]) {
+    setup();
+    game['purchase' + type] = async (itemId, cost) => {
+      assert.equal(itemId, id);
+      assert.equal(cost, price.kind === 'coins' ? price.amount : 0);
+      return result;
+    };
+    const { price, onBuy } = card(tab, id).props;
+    await onBuy();
+    assert.equal(render().find(n => n.type === 'NotificationBanner').props.message, 'store.' + message);
+    assert.deepEqual(events, [], 'An unsuccessful purchase never leaves the store');
+  }
+}
 setup();const nodes=render();assert.equal(nodes.find(n=>n.type==='StoreTabBar').props.active,'kitchen','The shop starts in the current room category');
 nodes.find(n=>n.type==='Pressable' && flatten(n).some(child=>child.props?.children==='store.decorateRoom')).props.onPress();
 assert.equal(events[0][1].item,undefined,'The decoration shortcut opens the editor without buying or selecting an unrelated item');

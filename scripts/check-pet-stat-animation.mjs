@@ -176,6 +176,9 @@ for (let bite = 1; bite <= 5; bite++) {
   assert.equal(displayed(), hunger, 'The Fed ring and number update in the same render as each bite');
   advance(700);
 }
+emit('transitionStart', false); hunger += 5; update();
+assert.equal(displayed(), hunger, 'A visible bite stays current while navigation is settling');
+emit('transitionEnd', false); update();
 reducedMotion = true; hunger += 5; update();
 assert.equal(displayed(), hunger, 'A reduced-motion bite updates Fed immediately');
 const { MealProgressRing } = load('components/pet/MealProgressRing.tsx');

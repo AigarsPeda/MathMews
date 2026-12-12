@@ -8,31 +8,12 @@ import { FRACTION_BOARD_LESSONS } from "./puzzles/fraction-path.mjs";
 /** Curriculum contracts, route authorization, real answer checks and saved progress. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import ts from 'typescript';
+import { createGameLoader } from './game-loader.mjs';
 import { execFileSync } from 'node:child_process';
 import { challengeAnswers } from './puzzles/solve-challenges.mjs';
 execFileSync(process.execPath, ['scripts/puzzles/build-content.mjs', '--check'], { stdio: 'pipe' });
-const cache = new Map(), root = process.cwd(), stored = new Map();
-const storage = { getItem: async key => stored.get(key) ?? null, setItem: async (key,value) => stored.set(key,value),
-  multiSet: async entries => entries.forEach(([key,value]) => stored.set(key,value)), multiRemove: async keys => keys.forEach(key=>stored.delete(key)) };
-function load(id) {
-  if (id === '@/hooks/use-world-clock-now') return { useWorldClockNow: () => Date.now() };
-  if (id === 'react') return {};
-  if (id === 'react-native') return { Dimensions: { get: () => ({width:390,height:844}) }, PixelRatio: { roundToNearestPixel: n => n } };
-  if (id === '@react-native-async-storage/async-storage') return storage;
-  const file = id.startsWith('@/') ? path.join(root,id.slice(2)) : id;
-  if (/\.(png|webp|mp4)$/.test(file)) return file;
-  const resolved = fs.existsSync(file) ? file : ['.ts','.tsx','.json'].map(ext=>file+ext).find(fs.existsSync);
-  assert.ok(resolved,id);
-  if (cache.has(resolved)) return cache.get(resolved).exports;
-  const module = {exports:{}}; cache.set(resolved,module);
-  if (resolved.endsWith('.json')) { module.exports=JSON.parse(fs.readFileSync(resolved,'utf8')); return module.exports; }
-  const source = ts.transpileModule(fs.readFileSync(resolved,'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText;
-  vm.runInNewContext(source,{module,exports:module.exports,require:load,Date,Math,Set,Map});
-  return module.exports;
-}
+
+const load = createGameLoader();
 const { getPuzzlesByDifficulty, computePetWisdom, PUZZLE_CONTENT_VERSION } = load('@/constants/puzzles');
 const { checkPuzzleAnswer, getValidPairs } = load('@/utils/puzzle-type');
 const { helpKeyFor } = load('@/constants/help-examples');

@@ -58,7 +58,64 @@ function checkDirectedLooks(coat) {
     assert.equal(completed, 1, 'Petting releases the care action once');
   }
 }
-for (const coat of coats) checkDirectedLooks(coat);
+const { petEarAt, petZoneAt, petReaction } = load('@/utils/cat-petting');
+function checkStrokes(coat, fps, reduceMotion) {
+  resetCatActor();
+  const petting = { touch: {}, areas: {} };
+  const camera = { x: 120, y: 145, scale: 4.7 };
+  let completed = 0;
+  render({ active: true, world, playback: { kind: 'segment', segment: { assetKey: 'petLean', loop: false } },
+    petting, reduceMotion, onAnimationComplete: () => completed++ });
+  const wait = seconds => { for (let i=0; i<fps*seconds; i++) drawCat(1/fps); };
+  wait(1);
+  const target = zone => {
+    const { head, chest, hips, unit } = petting.areas.value;
+    assert.ok(hips.x - head.x > .65*unit, 'Flank remains visible');
+    const { x, y } = zone === 'petHead' ? head : { x: (chest.x+hips.x)/2,
+      y: (chest.y+hips.y)/2 + (zone === 'petBack' ? -.24 : .22)*unit };
+    return petZoneAt({ x: camera.x+x*camera.scale, y: camera.y+y*camera.scale },
+      camera, petting.areas.value, petting.touch.value?.zone);
+  };
+  const initial = actorBones();
+  const areas = petting.areas.value;
+  assert.equal(areas.ears.length, 2);
+  for (const [index, ear] of areas.ears.entries()) {
+    assert.equal(petEarAt({ x: camera.x+ear.x*camera.scale, y: camera.y+ear.y*camera.scale }, camera, areas), index);
+  }
+  assert.equal(petEarAt({ x: -100, y: -100 }, camera, areas), undefined);
+  for (const zone of ['petHead','petBack','petBelly']) {
+    assert.equal(target(zone), zone);
+    petting.touch.value = { zone, distance: 0, ear: zone === 'petHead' ? 0 : undefined };
+    wait(.4);
+    const pose = actorBones();
+    if (zone === 'petHead') {
+      const [left,right] = actorState().earPitch;
+      if (reduceMotion) assert.equal(left,0);
+      else assert.ok(left-right > .2, 'The ear under the finger folds independently');
+    }
+    if (zone === 'petHead') assert.ok(determinant(pose['eye.L']) < .01, 'Eyes close during a chin lift');
+    if (zone === 'petBack') assert.ok(pose.spine[13] > initial.spine[13]+.03, 'Back rounds up under the finger');
+    if (zone === 'petBelly') assert.ok(pose['R.front.paw'][13] > initial['R.front.paw'][13]+.04, 'Tickle curls the near paw');
+    wait(.5);
+    if (reduceMotion) assert.ok(distance(pose.head,actorBones().head) < 1e-6, 'Hold each accessible pose');
+    assert.equal(completed, 0, 'A continuous stroke keeps the close-up active');
+    assert.ok(distance(actorState().position,world.home)<1e-7, 'Stroking cannot drag the cat off its spot');
+  }
+  petting.touch.value = undefined;
+  wait(.5);
+  assert.equal(actorState().stroke.zone, undefined);
+  if (reduceMotion) petting.touch.value = 'done';
+  wait(reduceMotion ? .1 : 7);
+  assert.equal(completed, 1, `${coat}/${fps}: Done and timeout each release the action once`);
+}
+const holding = { zone:'petHead', distance:0 };
+const start = petReaction(undefined, holding, 0);
+assert.ok(petReaction(start, {...holding, distance:.1}, 1/60).elapsed > petReaction(start, holding, 1/60).elapsed);
+for (const coat of coats) {
+  checkDirectedLooks(coat);
+  for (const fps of rates) for (const reduced of [false,true]) checkStrokes(coat, fps, reduced);
+}
+
 for(const coat of coats)for(const fps of rates) {
   openSkin(coat);resetCatActor();
   const props={active:true,world,activityKey:'held-sit',playback:{kind:'segment',segment:{assetKey:'sit',loop:false}},

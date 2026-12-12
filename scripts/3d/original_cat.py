@@ -50,7 +50,9 @@ def ear(side):
         x, y, z = ear_axis(side, t)
         for j in range(16):
             a = j*math.tau/16
-            vertices.append((x+width*math.cos(a), y+depth*math.sin(a), z))
+            # A shallow cup with a raised rim catches light as an ear swivels.
+            cup = .043*math.sin(math.pi*t)*max(0, -math.sin(a))**4
+            vertices.append((x+width*math.cos(a), y+depth*math.sin(a)+cup, z))
     for i in range(rings-1):
         for j in range(16):
             a = i*16+j
@@ -81,9 +83,13 @@ def leg_surface(side, rear):
     Ring centers follow the rest bones, so the thicker silhouette still bends
     at the same joints and keeps the established support footprint.
     """
-    profile = ([(.78, .42, .175, .200), (.64, .400, .172, .190),
-                (.49, .378, .150, .160), (.35, .392, .132, .138),
-                (.21, .414, .124, .128), (.07, .43, .124, .128)] if rear else
+    # The hind knee points toward the chest. The hock sits behind the
+    # shin, then narrows toward the planted pad. Preserve the paw anchor.
+    profile = ([(.84, .415, .154, .190), (.70, .386, .165, .202),
+                (.56, .358, .153, .180), (.47, .367, .138, .151),
+                (.37, .426, .117, .123), (.30, .469, .112, .115),
+                (.24, .468, .107, .106), (.16, .439, .108, .106),
+                (.07, .43, .114, .118)] if rear else
                [(.78, -.385, .130, .150), (.64, -.378, .134, .146),
                 (.49, -.366, .130, .136), (.31, -.380, .122, .126),
                 (.14, -.396, .118, .122), (.07, -.40, .120, .124)])
@@ -117,15 +123,15 @@ def make_surface():
     # A bean: deep chest, a slight tuck behind the ribs and a round rump.
     pieces = [ellipsoid('Torso', (0, .05, .785), (.320, .66, .305)),
               ellipsoid('Chest', (0, -.33, .795), (.312, .30, .350)),
-              ellipsoid('Rump', (0, .40, .790), (.345, .33, .345)),
+              ellipsoid('Rump', (0, .40, .790), (.339, .316, .323)),
               # A soft tuft of chest fluff gives the profile a little character.
               ellipsoid('Chest fluff', (0, -.585, .835), (.150, .085, .125)),
               ellipsoid('Short neck', (0, -.44, 1.02), (.275, .26, .26)),
               # A mochi head: a round dome, widest through the cheeks.
-              ellipsoid('Rounded head', (0, -.62, 1.325), (.485, .385, .405)),
-              ellipsoid('Muzzle', (0, -.915, 1.185), (.175, .095, .105))]
+              ellipsoid('Rounded head', (0, -.62, 1.325), (.508, .400, .425)),
+              ellipsoid('Muzzle', (0, -.915, 1.185), (.188, .116, .114))]
     for side in (-1, 1):
-        pieces.append(ellipsoid('Cheek', (side*.270, -.70, 1.190), (.265, .275, .220)))
+        pieces.append(ellipsoid('Cheek', (side*.270, -.70, 1.190), (.283, .282, .232)))
         for rear in (False, True):
             pieces.append(leg_surface(side, rear))
             pieces.extend(paw_surface(side, rear))
@@ -140,14 +146,14 @@ def make_surface():
     for i, (point, coordinate) in enumerate(zip(spline.bezier_points, points)):
         point.co = coordinate
         point.handle_left_type = point.handle_right_type = 'AUTO'
-        point.radius = 1-.22*i/(len(points)-1)
+        point.radius = 1-.075*i/(len(points)-1)
     tail = bpy.data.objects.new('Tail', data)
     bpy.context.collection.objects.link(tail)
     bpy.ops.object.select_all(action='DESELECT')
     tail.select_set(True)
     bpy.context.view_layer.objects.active = tail
     bpy.ops.object.convert(target='MESH')
-    pieces.extend((bpy.context.object, ellipsoid('Rounded tail tip', points[-1], (.078, .078, .078))))
+    pieces.extend((bpy.context.object, ellipsoid('Rounded tail tip', points[-1], (.091, .091, .091))))
     mesh = join(pieces, 'Game cat skin')
     remesh = mesh.modifiers.new('Fuse continuous body', 'REMESH')
     remesh.mode, remesh.voxel_size, remesh.use_smooth_shade = 'VOXEL', .028, True
@@ -241,6 +247,14 @@ def bind(mesh, arm):
         # toward one side as the legs swing past each other.
         reach = .14+.12*(1-ramp(.30, .50, p.z))
         leg = (1-ramp(.59, .83, p.z))*(1-ramp(reach, reach+.13, distance))*ramp(0, .07, abs(p.x))
+        if p.y > 0:
+            # Follow the full thigh with the knee. A radial cutoff through
+            # the haunch left a ledge of stationary skin behind each stride.
+            thigh = ((1-ramp(.53, .88, p.z)) * ramp(.04, .20, p.y)
+                   * ramp(.015, .116, abs(p.x)) * (1-ramp(.56, .733, p.y)))
+            # Keep the inner toes fully attached to the paw as the hips
+            # roll over into a side nap. Blend into the thigh above the hock.
+            leg += (thigh-leg)*ramp(.30, .47, p.z)
         body = max(0, 1-head-neck-tail-leg)
         weights = {'head': head, 'neck': neck}
         rear = ramp(-.25, .35, p.y)
@@ -254,10 +268,9 @@ def bind(mesh, arm):
         paw = side+('.front.paw' if p.y < 0 else '.rear.paw')
         # Blend on either side of each anatomical bend, avoiding abrupt
         # rings of rigid vertices at knees, elbows and paw roots.
-        # The hip and knee bands never overlap: a vertex shared by the body
-        # and both limb segments is thrown outward as a fin when the leg tucks.
-        lower = 1-ramp(.45, .53, p.z)
-        toe = 1-ramp(.12, .30, p.z)
+        # Keep the hip and knee bands separate across the upper thigh.
+        lower = 1-ramp(.365, .573, p.z) if p.y > 0 else 1-ramp(.45, .53, p.z)
+        toe = 1-ramp(.14, .33, p.z) if p.y > 0 else 1-ramp(.12, .30, p.z)
         weights[side+'.'+label+'joint0'] = leg*(1-lower)
         weights[side+'.'+label+'joint1'] = leg*lower*(1-toe)
         weights[paw] = leg*lower*toe

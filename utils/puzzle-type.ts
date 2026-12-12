@@ -4,55 +4,9 @@ import { checkGeometryAnswer } from "@/utils/geometry-models";
 import { checkDecimalGrid, checkDecimalPlace, type DecimalPlaceState } from "@/utils/decimal-models";
 import { validFractionPoint, validFractionStrip, type FractionStripState } from "@/utils/fraction-models";
 import { checkPlaceValue, type PlaceValueState } from "@/utils/place-value";
-import type {
-  BalancePuzzle,
-  ComparePuzzle,
-  FixMistakePuzzle,
-  FractionBuildPuzzle,
-  FractionEquivalentPuzzle,
-  FractionMatchPuzzle,
-  FunctionMachinePuzzle,
-  MathOperator,
-  MultipleChoicePuzzle,
-  NumberLinePuzzle,
-  OperationPathPuzzle,
-  OrderNumbersPuzzle,
-  PairSumPuzzle,
-  PatternNextPuzzle,
-  Puzzle,
-  PuzzleType,
-  TargetBuildPuzzle,
-  TrueFalsePuzzle,
-  EstimatePuzzle,
-  FairSharePuzzle,
-} from "@/types/puzzle";
+import type { MathOperator, Puzzle, PuzzleType } from "@/types/puzzle";
 import { evaluateExpression, runOperationPath } from "@/utils/puzzle-math";
 import { checkChallengeAnswer, isOptionalChallengePuzzle, type ChallengeAnswer } from "@/utils/challenge-puzzles";
-
-const INTERACTIVE_TYPES = new Set<PuzzleType>([
-  "ratio_table", "signed_line", "equation_board", "coordinate_map",
-  "geometry_measure", "decimal_grid", "decimal_place_value",
-  "fraction_number_line", "fraction_strip",
-  "place_value",
-  "compare",
-  "operation_path",
-  "target_build",
-  "fraction_build",
-  "true_false",
-  "balance",
-  "number_line",
-  "pair_sum",
-  "fix_mistake",
-  "estimate",
-  "fair_share",
-  "fraction_equivalent",
-  "pattern_next",
-  "function_machine",
-  "order_numbers",
-  "fraction_match",
-  "find_all_pairs",
-  "sort_buckets", "repair_pattern", "route_grid", "budget_plan",
-]);
 
 export function getPuzzleType(puzzle: Puzzle): PuzzleType {
   return puzzle.type ?? "multiple_choice";
@@ -198,24 +152,7 @@ export function checkPuzzleAnswer(puzzle: Puzzle, answer: PuzzleAnswer): boolean
     return pickedTrue === puzzle.isTrue;
   }
 
-  if (answer.kind !== "choice") return false;
-
-  if (puzzle.type === "compare") {
-    return answer.index === puzzle.correctIndex;
-  }
-
-  if (
-    puzzle.type === "balance" ||
-    puzzle.type === "fix_mistake" ||
-    puzzle.type === "estimate" ||
-    puzzle.type === "fraction_equivalent" ||
-    puzzle.type === "pattern_next" ||
-    puzzle.type === "function_machine"
-  ) {
-    return answer.index === puzzle.correctIndex;
-  }
-
-  return answer.index === (puzzle as MultipleChoicePuzzle).correctIndex;
+  return answer.kind === "choice" && answer.index === puzzle.correctIndex;
 }
 
 export function getOperatorSlotCount(puzzle: Puzzle): number {
@@ -228,86 +165,4 @@ export function getOperatorSlotCount(puzzle: Puzzle): number {
   }
 
   return 0;
-}
-
-export function asComparePuzzle(puzzle: Puzzle): ComparePuzzle | null {
-  return puzzle.type === "compare" ? puzzle : null;
-}
-
-export function asOperationPathPuzzle(
-  puzzle: Puzzle,
-): OperationPathPuzzle | null {
-  return puzzle.type === "operation_path" ? puzzle : null;
-}
-
-export function asTargetBuildPuzzle(puzzle: Puzzle): TargetBuildPuzzle | null {
-  return puzzle.type === "target_build" ? puzzle : null;
-}
-
-export function asFractionBuildPuzzle(
-  puzzle: Puzzle,
-): FractionBuildPuzzle | null {
-  return puzzle.type === "fraction_build" ? puzzle : null;
-}
-
-export function asTrueFalsePuzzle(puzzle: Puzzle): TrueFalsePuzzle | null {
-  return puzzle.type === "true_false" ? puzzle : null;
-}
-
-export function asBalancePuzzle(puzzle: Puzzle): BalancePuzzle | null {
-  return puzzle.type === "balance" ? puzzle : null;
-}
-
-export function asNumberLinePuzzle(puzzle: Puzzle): NumberLinePuzzle | null {
-  return puzzle.type === "number_line" ? puzzle : null;
-}
-
-export function asPairSumPuzzle(puzzle: Puzzle): PairSumPuzzle | null {
-  return puzzle.type === "pair_sum" ? puzzle : null;
-}
-
-export function asFixMistakePuzzle(puzzle: Puzzle): FixMistakePuzzle | null {
-  return puzzle.type === "fix_mistake" ? puzzle : null;
-}
-
-export function asEstimatePuzzle(puzzle: Puzzle): EstimatePuzzle | null {
-  return puzzle.type === "estimate" ? puzzle : null;
-}
-
-export function asFairSharePuzzle(puzzle: Puzzle): FairSharePuzzle | null {
-  return puzzle.type === "fair_share" ? puzzle : null;
-}
-
-export function asFractionEquivalentPuzzle(
-  puzzle: Puzzle,
-): FractionEquivalentPuzzle | null {
-  return puzzle.type === "fraction_equivalent" ? puzzle : null;
-}
-
-export function asPatternNextPuzzle(puzzle: Puzzle): PatternNextPuzzle | null {
-  return puzzle.type === "pattern_next" ? puzzle : null;
-}
-
-export function asFunctionMachinePuzzle(
-  puzzle: Puzzle,
-): FunctionMachinePuzzle | null {
-  return puzzle.type === "function_machine" ? puzzle : null;
-}
-
-export function asOrderNumbersPuzzle(puzzle: Puzzle): OrderNumbersPuzzle | null {
-  return puzzle.type === "order_numbers" ? puzzle : null;
-}
-
-export function asFractionMatchPuzzle(puzzle: Puzzle): FractionMatchPuzzle | null {
-  return puzzle.type === "fraction_match" ? puzzle : null;
-}
-
-export function asMultipleChoicePuzzle(
-  puzzle: Puzzle,
-): MultipleChoicePuzzle | null {
-  const type = getPuzzleType(puzzle);
-  if (INTERACTIVE_TYPES.has(type)) {
-    return null;
-  }
-  return puzzle as MultipleChoicePuzzle;
 }

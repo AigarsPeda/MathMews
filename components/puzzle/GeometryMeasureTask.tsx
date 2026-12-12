@@ -349,7 +349,6 @@ const styles = StyleSheet.create({
   helpDimension: { fontSize: 26, lineHeight: 32 },
   stacked: { flexDirection: 'column', alignItems: 'center' },
   side: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: Colors.text },
-  gapChip: { position: 'absolute', top: '50%', marginTop: 16, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 2, backgroundColor: Quantity.amber.light },
   sideLane: { position: 'absolute', justifyContent: 'center', alignItems: 'center' },
   given: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: Colors.text, textAlign: 'center' },
   givenBand: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: 14, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: Quantity.teal.soft },
@@ -359,6 +358,5 @@ const styles = StyleSheet.create({
   answerValue: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   fullChoice: { width: '100%', flexDirection: 'row', gap: 4 }, choice: { flexGrow: 1, flexBasis: 48, flexDirection: 'row', gap: 4 },
   buttonText: { fontSize: 18, fontWeight: '700', color: Colors.text, textAlign: 'center' },
-  answer: { fontSize: 28, fontWeight: '800', color: Colors.text, textAlign: 'center' },
   disabled: { opacity: 0.4 }, reset: { minHeight: 44, justifyContent: 'center', alignItems: 'center' }, resetText: { fontSize: 16, color: Colors.textMuted, textDecorationLine: 'underline' },
 });

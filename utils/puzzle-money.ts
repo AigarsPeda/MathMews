@@ -54,30 +54,6 @@ export function trialValue(model: MoneyModel, choice?: string) {
   return Math.round(Number(choice.replace(',', '.')) * scale);
 }
 
-const drawerValues = [5000, 2000, 1000, 500, ...denominations];
-
-/** Choose up to four real denominations that make every offered amount with few moves. */
-export function purseDrawer(model: MoneyModel, amounts: readonly number[]) {
-  if (model.task === 'afford') return [5, 1];
-  const values = drawerValues.filter(n => n <= Math.max(...amounts));
-  let best: number[] = [1];
-  let cost = Infinity;
-  function visit(coins: number[], start: number) {
-    let taps = 0;
-    for (const amount of amounts) {
-      let left = amount;
-      for (const value of coins) { taps += Math.floor(left / value); left %= value; }
-      if (left) { taps = Infinity; break; }
-    }
-    // A fourth face earns its space only when it saves several taps.
-    const score = taps + coins.length * amounts.length;
-    if (score < cost) { best = coins; cost = score; }
-    if (coins.length < 4) for (let i = start; i < values.length; i++) visit([...coins, values[i]], i + 1);
-  }
-  visit([], 0);
-  return best.length ? best : [1];
-}
-
 /** Compare the submitted quantity against the givens without printing the unknown. */
 export function comparePurse(model: MoneyModel, amount: number, locale: string) {
   const money = (n: number) => formatPriceTicket(n, model.unit, locale);

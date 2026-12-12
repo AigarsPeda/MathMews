@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { AppBottomSheet } from '@/components/ui/AppBottomSheet';
 import { ParentGateSheet } from '@/components/economy/ParentGateSheet';
 import { GameColors } from "@/constants/game";
@@ -16,12 +17,6 @@ import {
   Text,
   View,
 } from "react-native";
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
 
 export function DataManagementSection() {
   const { t } = useTranslation();

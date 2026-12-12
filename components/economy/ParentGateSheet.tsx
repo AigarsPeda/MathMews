@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { AppBottomSheet } from "@/components/ui/AppBottomSheet";
 import { GameColors } from "@/constants/game";
@@ -18,14 +19,6 @@ type ParentGateSheetProps = {
   onPass: () => void;
   onClose: () => void;
 };
-
-function triggerHaptic(
-  style: Haptics.ImpactFeedbackStyle = Haptics.ImpactFeedbackStyle.Light,
-) {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(style);
-  }
-}
 
 export function ParentGateSheet({
   visible,

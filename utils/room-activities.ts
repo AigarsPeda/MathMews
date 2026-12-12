@@ -15,6 +15,7 @@ import { isFridgeDecorationId } from "@/constants/decoration-motion";
 import { bathroomFixtureKind, type BathroomPhase } from "@/constants/bathroom-activities";
 import { isPlayablePlant } from "@/constants/plant-play";
 import { isCatFeederDecorationId } from "@/constants/cat-supplies-decorations";
+import mealTiming from "@/constants/cat-meal.json";
 import { CAT_ANIMATION_CLIPS } from "@/constants/cat-animation-clips";
 import { FEED_BITES_PER_MEAL, FEED_HUNGER_RESTORE } from "@/constants/game";
 import type { NativeRoomWorld, NativeTravel, Vec3 } from "@/utils/native-room-world";
@@ -30,6 +31,31 @@ export { roomOffsetToPoint, type RoomPoint } from '@/utils/room-coordinates';
 
 export const ROOM_IDLE_DELAY_MS = 30_000;
 export const ROOM_MEAL_DURATION_MS = 8_000;
+// A short final helping plays the beginning of the same clip at normal speed.
+// Never redistribute its remaining mouthfuls across the look-up or swallow.
+export const ROOM_MEAL_CONTACT_MS = mealTiming.biteFrames.map(frame =>
+  frame * ROOM_MEAL_DURATION_MS / CAT_ANIMATION_CLIPS.eating[0]);
+
+export function roomMealBitesAt(elapsedMs: number, count: number) {
+  let bites = 0;
+  while (bites < count && elapsedMs >= ROOM_MEAL_CONTACT_MS[bites]) bites++;
+  return bites;
+}
+
+function helpingSize(total: number, offset: number) {
+  return Math.min(FEED_BITES_PER_MEAL, total - offset);
+}
+
+/** Native playback and resumed steps count the same muzzle contacts. A still pose uses a uniform timer. */
+export function mealProgressAt(plan: RoomActivityPlan, step: RoomActivityStep, elapsedMs: number, stillDurationMs?: number) {
+  if (plan.kind !== 'bowlEat' || step.mood !== 'eating' || step.native?.blocked) return;
+  const offset = step.mealBiteOffset ?? 0;
+  const count = helpingSize(plan.mealTotal ?? FEED_BITES_PER_MEAL, offset);
+  const eaten = stillDurationMs === undefined ? roomMealBitesAt(elapsedMs, count)
+    : Math.min(count, Math.floor(elapsedMs / stillDurationMs * count));
+  return { offset, count, eaten };
+}
+
 export type RoomMealProgress = { bites: number; total: number };
 export function roomMealBiteCount(fullness: number): number {
   // Match the displayed percentage. Care decay must not add a near-empty bite
@@ -46,6 +72,8 @@ export type RoomActivityStep = {
   native?: NativeTravel;
   sofaBallRoll?: SofaBallRoll;
   chaseReleasedBall?: boolean;
+  ballPush?: NativeTravel['ballPush'];
+  catchBall?: boolean;
   toyBeat?: 'firstSwat' | 'watch' | 'wait';
   sleepPose?: CatSleepPose;
   wakeToSit?: boolean;
@@ -93,6 +121,7 @@ export type RoomActivityStep = {
 };
 export type RoomActivityPlan = {
   kind: RoomActivityKind | "returnHome";
+  spark?: Vec3;
   mealTotal?: number;
   ambientPeriod?: WorldPeriod;
   /** Only user commands show a notice when their route is blocked. */
@@ -144,9 +173,30 @@ function clampCatPoint(point: RoomPoint, room: RoomActivityOptions): RoomPoint {
   return { x: Math.max(-maxX, Math.min(maxX, point.x)), y: Math.max(-maxY, Math.min(maxY, point.y)) };
 }
 
+const jumpTiming = { durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS };
+
 function walkTo(from: RoomPoint, position: RoomPoint, petSize: number): RoomActivityStep {
   const { durationMs } = getCatWalkMotion(from, position, petSize);
   return { position, mood: "idle", animation: "walk", durationMs, moveMs: durationMs };
+}
+
+function playGesture(position: RoomPoint, animation: 'playInvite' | 'playPounce'): RoomActivityStep {
+  const [frames, fps] = CAT_ANIMATION_CLIPS[animation];
+  return { position, mood: 'idle', animation, durationMs: frames * 1000 / fps };
+}
+
+/** A floor tap is a short, repeatable game. Never change the saved home. */
+export function buildSparkChase(room: RoomActivityOptions, spark: Vec3): RoomActivityPlan | null {
+  const world = room.nativeWorld;
+  if (!world || room.asleep || room.nativeStepCompletion === false) return null;
+  const from = catScreenPoint(world.home, world);
+  const position = catScreenPoint(spark, world);
+  const home = roomOffsetToPoint(room.homeOffset, room.width, room.height, room.petSize);
+  return { kind: 'wander', spark, steps: [
+    { ...walkTo(from, position, room.petSize), gait: 'run' },
+    playGesture(position, 'playPounce'), playGesture(position, 'playInvite'),
+    { ...walkTo(position, home, room.petSize), returnHome: true },
+  ] };
 }
 
 // Decide once per rendered beat. Unsuccessful swats and balls still moving
@@ -163,7 +213,7 @@ export function nextToyBeats(step: RoomActivityStep, key: string, toy: PawObject
   if (separation <= .95 * world.catScale) return [tap];
   if (!toy.settled) return step.toyBeat === 'watch' ? [watch('wait', 1000)] : [];
   const destination = catScreenPoint([toy.position[0], FLOOR_Y, toy.position[2]], world);
-  return [{ ...walkTo(position, destination, petSize), gait: 'trot' }, { ...tap, position: destination }];
+  return [{ ...walkTo(position, destination, petSize), gait: separation > 4 * world.catScale ? 'run' : 'trot' }, { ...tap, position: destination }];
 }
 
 export function buildRoomEntry(room: RoomActivityOptions): RoomActivityPlan | null {
@@ -191,35 +241,36 @@ export function buildRoomReturn(room: RoomActivityOptions, plan: RoomActivityPla
   let floorStart = position;
   const approach = step.sofaApproach ?? plan.sofaApproach;
   const sourceInstanceId = step.targetInstanceId ?? plan.targetInstanceId;
+  const curled = step.animation === 'curlUp' || step.animation === 'curlSleep';
   if (step.bathroomPhase && sourceInstanceId) {
     const inside = ["enter", "wash", "use"].includes(step.bathroomPhase);
     if (inside) steps.push({ position, mood: "idle", animation: "jumpOff",
       bathroomPhase: "exit", bathroomApproach: step.bathroomApproach,
-      targetInstanceId: sourceInstanceId, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS });
+      targetInstanceId: sourceInstanceId, ...jumpTiming });
     if (plan.kind === "toiletUse" || room.decorations.some(item => item.instanceId === sourceInstanceId && bathroomFixtureKind(item.decorationId) === "toilet"))
       steps.push({ position, mood: "idle", animation: "sit", bathroomPhase: "close",
         bathroomApproach: step.bathroomApproach, targetInstanceId: sourceInstanceId, durationMs: 700 });
   }
   if (step.bedPhase && approach) {
-    if (step.animation === 'curlUp' || step.animation === 'curlSleep') steps.push({ ...step, position,
+    if (curled) steps.push({ ...step, position,
       animation: 'curlUp', reverse: true, mood: 'lyingDown', hold: false, ...sleepTransitionTiming(step.sleepPose), moveMs: 0,
       targetInstanceId: sourceInstanceId });
     steps.push({ ...step, position, animation: 'walk', reverse: false, mood: 'idle', bedPhase: 'uncover',
       hold: false, durationMs: 1400, moveMs: 1400, targetInstanceId: sourceInstanceId });
-    if (step.animation === 'curlUp' || step.animation === 'curlSleep') steps.push(wakeStretch({ ...step, targetInstanceId: sourceInstanceId }, position));
+    if (curled) steps.push(wakeStretch({ ...step, targetInstanceId: sourceInstanceId }, position));
     steps.push({ position: approach, mood: 'idle', animation: 'jumpOff', sofaApproach: approach,
       seatApproach: step.seatApproach, targetInstanceId: sourceInstanceId,
-      durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS });
+      ...jumpTiming });
     steps.push({ ...walkTo(approach, home, room.petSize), returnHome: true });
     return { kind: 'returnHome', targetInstanceId: sourceInstanceId, steps };
   }
   if (step.sofaApproach && approach) {
-    if (step.animation === "curlUp" || step.animation === "curlSleep") {
+    if (curled) {
       steps.push({ position, mood: "lyingDown", animation: "curlUp", reverse: true, sofaApproach: approach, seatApproach: step.seatApproach, seatPosition: step.seatPosition, seatHeading: step.seatHeading, targetInstanceId: sourceInstanceId, sleepPose: step.sleepPose, ...sleepTransitionTiming(step.sleepPose) });
       steps.push(wakeStretch({ ...step, targetInstanceId: sourceInstanceId }, position));
     }
     floorStart = approach;
-    steps.push({ position: floorStart, mood: "idle", animation: "jumpOff", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, sofaApproach: approach, seatApproach: step.seatApproach, seatPosition: step.seatPosition, seatHeading: step.seatHeading, treeApproach: step.treeApproach, targetInstanceId: sourceInstanceId, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS });
+    steps.push({ position: floorStart, mood: "idle", animation: "jumpOff", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, sofaApproach: approach, seatApproach: step.seatApproach, seatPosition: step.seatPosition, seatHeading: step.seatHeading, treeApproach: step.treeApproach, targetInstanceId: sourceInstanceId, ...jumpTiming });
   }
   steps.push({ ...walkTo(floorStart, home, room.petSize), returnHome: true, objectPosition: plan.objectStart, objectRotation: 0 });
   return { kind: "returnHome", targetInstanceId: plan.targetInstanceId, objectKind: plan.objectKind, objectStart: plan.objectStart,
@@ -374,10 +425,12 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     const helpings = Math.ceil(Math.max(0, meal.total - meal.bites) / FEED_BITES_PER_MEAL);
     return { kind: "bowlEat", targetInstanceId: bowl.instanceId, mealTotal: meal.total, steps: [
       { ...walkTo(home, position, room.petSize), bowlApproach: true },
-      ...Array.from({ length: helpings }, (_, helping): RoomActivityStep => ({ position, mood: "eating", animation: "eating",
-        animationFps: frames / (ROOM_MEAL_DURATION_MS / 1000),
-        durationMs: ROOM_MEAL_DURATION_MS * Math.min(FEED_BITES_PER_MEAL, meal.total - meal.bites - helping * FEED_BITES_PER_MEAL) / FEED_BITES_PER_MEAL,
-        mealBiteOffset: meal.bites + helping * FEED_BITES_PER_MEAL })),
+      ...Array.from({ length: helpings }, (_, helping): RoomActivityStep => {
+        const mealBiteOffset = meal.bites + helping * FEED_BITES_PER_MEAL;
+        return { position, mood: "eating", animation: "eating", mealBiteOffset,
+          animationFps: frames / (ROOM_MEAL_DURATION_MS / 1000),
+          durationMs: ROOM_MEAL_DURATION_MS * helpingSize(meal.total, mealBiteOffset) / FEED_BITES_PER_MEAL };
+      }),
       ...(turn % 2 === 1 && helpings > 0 ? [{ position, mood: "idle" as const, animation: "wash" as const, durationMs: 2000 }] : []),
       { ...walkTo(position, home, room.petSize), returnHome: true },
     ] };
@@ -394,9 +447,9 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     return { kind: command, targetInstanceId: fixture.instanceId, objectKind: "decoration", steps: [
       { ...walkTo(home, approach, room.petSize), bathroomPhase: "approach" },
       ...(kind === "toilet" ? [{ position: approach, mood: "idle" as const, animation: "sit" as const, bathroomPhase: "open" as const, durationMs: 700 }] : []),
-      { position, mood: "idle", animation: "jumpOn", bathroomPhase: "enter", durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS },
+      { position, mood: "idle", animation: "jumpOn", bathroomPhase: "enter", ...jumpTiming },
       { position, mood: "idle", animation: kind === "toilet" ? "sit" : "wash", bathroomPhase: kind === "toilet" ? "use" : "wash", durationMs: kind === "toilet" ? 6000 : 8000 },
-      { position: approach, mood: "idle", animation: "jumpOff", bathroomPhase: "exit", durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS },
+      { position: approach, mood: "idle", animation: "jumpOff", bathroomPhase: "exit", ...jumpTiming },
       ...(kind === "toilet" ? [{ position: approach, mood: "idle" as const, animation: "sit" as const, bathroomPhase: "close" as const, durationMs: 700 }] : []),
       { ...walkTo(approach, home, room.petSize), returnHome: true },
     ] };
@@ -417,7 +470,7 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
       const sleepPose = covered ? 'Loaf' : CAT_SLEEP_POSES[(room.napTurn ?? turn) % CAT_SLEEP_POSES.length];
       candidates.push({ kind: covered ? 'bedSnuggle' : 'bedSleep', targetInstanceId: bed.id, sofaApproach: approach, steps: [
         { ...walkTo(home, approach, room.petSize), approachingSeat: true },
-        { ...common, mood: 'idle', animation: 'jumpOn', durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS },
+        { ...common, mood: 'idle', animation: 'jumpOn', ...jumpTiming },
         ...(!covered && (room.napTurn ?? turn) % 2 === 1 ? [{ ...common, mood: 'idle' as const, animation: 'knead' as const, durationMs: 2500 }] : []),
         ...(covered ? [{ ...common, mood: 'idle' as const, animation: 'walk' as const,
           bedPhase: 'crawl' as const, durationMs: 1600, moveMs: 1600 }] : []),
@@ -427,7 +480,7 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
         ...(covered ? [{ ...common, mood: 'idle' as const, animation: 'walk' as const,
           bedPhase: 'uncover' as const, durationMs: 1400, moveMs: 1400 }] : []),
         wakeStretch(common),
-        { position: approach, sofaApproach: approach, mood: 'idle', animation: 'jumpOff', durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS },
+        { position: approach, sofaApproach: approach, mood: 'idle', animation: 'jumpOff', ...jumpTiming },
         { ...walkTo(approach, home, room.petSize), returnHome: true },
       ] });
     }
@@ -444,10 +497,10 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     const approach = clampCatPoint({ x: seat.x, y: center.y + size * 0.4 - room.petSize * 0.31 }, room);
     const arrive: RoomActivityStep[] = [
       { ...walkTo(home, approach, room.petSize), approachingSeat: true },
-      { position: seat, mood: "idle", animation: "jumpOn", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS, sofaApproach: approach },
+      { position: seat, mood: "idle", animation: "jumpOn", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, ...jumpTiming, sofaApproach: approach },
     ];
     const leave: RoomActivityStep[] = [
-      { position: approach, mood: "idle", animation: "jumpOff", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS, sofaApproach: approach },
+      { position: approach, mood: "idle", animation: "jumpOff", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, ...jumpTiming, sofaApproach: approach },
       { ...walkTo(approach, home, room.petSize), returnHome: true },
     ];
     if ((!chair || !command || command === 'sofaSit') && (!room.asleep || command === "sofaSit" || command === "islandSit")) candidates.push({ kind: island ? "islandSit" : "sofaSit", targetInstanceId: sofa.instanceId, sofaApproach: approach, steps: [
@@ -477,9 +530,9 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
         seatHeading: perch.heading, sofaApproach: approach, seatApproach: perch.approach } : {};
       candidates.push({ kind: 'windowWatch', targetInstanceId: item.instanceId, sofaApproach: perch ? approach : undefined, steps: [
         { ...walkTo(home, approach, room.petSize), ...contact, sofaApproach: undefined, approachingSeat: Boolean(perch) },
-        ...(perch ? [{ position, mood: 'idle' as const, animation: 'jumpOn' as const, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS, ...contact }] : []),
+        ...(perch ? [{ position, mood: 'idle' as const, animation: 'jumpOn' as const, ...jumpTiming, ...contact }] : []),
         { position, mood: 'idle', animation: 'blinkSit', durationMs: 18_000, hold: Boolean(command), ...contact },
-        ...(perch ? [{ position: approach, mood: 'idle' as const, animation: 'jumpOff' as const, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS, ...contact }] : []),
+        ...(perch ? [{ position: approach, mood: 'idle' as const, animation: 'jumpOff' as const, ...jumpTiming, ...contact }] : []),
         { ...walkTo(approach, home, room.petSize), returnHome: true },
       ] });
     }
@@ -489,9 +542,9 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
       const position = clampCatPoint({ x: center.x, y: center.y - size * .12 }, room);
       candidates.push({ kind: command, targetInstanceId: item.instanceId, sofaApproach: approach, steps: [
         { ...walkTo(home, approach, room.petSize), approachingSeat: true },
-        { position, mood: 'idle', animation: 'jumpOn', sofaApproach: approach, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS },
+        { position, mood: 'idle', animation: 'jumpOn', sofaApproach: approach, ...jumpTiming },
         { position, mood: 'idle', animation: 'sit', sofaApproach: approach, durationMs: 12_000, hold: true },
-        { position: approach, mood: 'idle', animation: 'jumpOff', sofaApproach: approach, durationMs: SOFA_JUMP_DURATION_MS, moveMs: SOFA_JUMP_DURATION_MS },
+        { position: approach, mood: 'idle', animation: 'jumpOff', sofaApproach: approach, ...jumpTiming },
         { ...walkTo(approach, home, room.petSize), returnHome: true },
       ] });
     }
@@ -546,11 +599,9 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
       const object = room.nativeWorld!.objects.find(o => o.instanceId === instanceId);
       const fitsPlatform = object && object.scale >= room.nativeWorld!.catScale;
       const platform: RoomActivityStep[] = fitsPlatform ? [
-        { position: seat, mood: "idle", animation: "jumpOn", durationMs: SOFA_JUMP_DURATION_MS,
-          moveMs: SOFA_JUMP_DURATION_MS, sofaApproach: approach },
+        { position: seat, mood: "idle", animation: "jumpOn", ...jumpTiming, sofaApproach: approach },
         bat(seat, true), bat(seat, true),
-        { position: approach, mood: "idle", animation: "jumpOff", durationMs: SOFA_JUMP_DURATION_MS,
-          moveMs: SOFA_JUMP_DURATION_MS, sofaApproach: approach },
+        { position: approach, mood: "idle", animation: "jumpOff", ...jumpTiming, sofaApproach: approach },
       ] : [];
       candidates.push({ kind: "toyPlay", targetInstanceId: instanceId, objectKind: kind, sofaApproach: approach, steps: [
         walkTo(home, approach, room.petSize), bat(approach), bat(approach),
@@ -614,13 +665,23 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     for (const mouse of room.toys.filter(toy => !toy.support && toy.toyId === "mouse")) {
       const start = mouse ? roomOffsetToPoint(mouse.offset, room.width, room.height, getPlacedToyDisplaySize(mouse) * room.sizeScale) : { x: 0, y: room.height * 0.18 };
       const steps: RoomActivityStep[] = [];
-      for (const direction of [-1, 1, -1, 1]) {
-        const x = Math.max(-room.width * 0.24, Math.min(room.width * 0.24, start.x + direction * room.width * 0.16));
-        const y = Math.min(room.height * 0.28, Math.max(room.height * 0.08 + Math.abs(x) * 0.35, start.y));
+      // Two darts across the room, a shorter feint and a final dash to
+      // the catch. Vary depth so the cat banks instead of retracing a line.
+      const native = room.nativeWorld && room.nativeStepCompletion !== false;
+      const darts = native ? [[-.17, .01], [.20, -.065], [-.08, .045], [.14, -.015]]
+        : [[-.16, 0], [.16, 0], [-.16, 0], [.16, 0]];
+      for (const [across, depth] of darts) {
+        const direction = Math.sign(across);
+        const x = Math.max(-room.width * 0.24, Math.min(room.width * 0.24, start.x + across * room.width));
+        const y = Math.min(room.height * 0.28, Math.max(room.height * 0.08 + Math.abs(x) * 0.35, start.y + depth * room.height));
         const objectPosition = { x, y };
         const position = clampCatPoint({ x: x - direction * room.petSize * 0.22, y: y - room.petSize * 0.28 }, room);
         const walk = walkTo(steps.at(-1)?.position ?? home, position, room.petSize);
         steps.push({ ...walk, objectPosition });
+      }
+      if (room.nativeWorld && room.nativeStepCompletion !== false) {
+        const last = steps.at(-1)!;
+        steps.push({ ...playGesture(last.position, 'playPounce'), objectPosition: last.objectPosition });
       }
       steps.push({ ...walkTo(steps.at(-1)!.position, home, room.petSize), returnHome: true, objectPosition: start });
       candidates.push({ kind: "mouseChase", targetInstanceId: mouse?.instanceId, objectKind: "toy", objectStart: start, steps });
@@ -631,9 +692,10 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
       const direction = turn % 2 ? -1 : 1;
       const first = clampCatPoint({ x: direction * room.width * .2, y: room.height * .12 }, room);
       const second = clampCatPoint({ x: -direction * room.width * .16, y: room.height * .22 }, room);
-      candidates.push({ kind: 'wander', steps: [walkTo(home, first, room.petSize),
-        { position: first, mood: 'idle', animation: 'idle', durationMs: 2000 },
-        { ...walkTo(first, second, room.petSize), gait: turn % 3 === 1 && room.period !== 'night' ? 'run' : 'walk' }, { ...walkTo(second, home, room.petSize), returnHome: true }] });
+      candidates.push({ kind: 'wander', steps: [{ ...walkTo(home, first, room.petSize), gait: room.period === 'night' ? 'walk' : undefined },
+        room.period === 'night' ? { position: first, mood: 'idle', animation: 'idle', durationMs: 2000 }
+          : playGesture(first, 'playInvite'),
+        { ...walkTo(first, second, room.petSize), gait: room.period === 'night' ? 'walk' : turn % 3 === 0 ? 'trot' : 'run' }, { ...walkTo(second, home, room.petSize), returnHome: true }] });
     }
     if (!room.asleep && room.period !== 'night' && room.nativeWorld && room.nativeStepCompletion !== false) {
       const crawl=findCatCrawlPass(room.nativeWorld,turn);

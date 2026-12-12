@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { PetDisplay } from "@/pet-display/components/PetDisplay";
 import { GameColors } from "@/constants/game";
@@ -6,15 +7,8 @@ import {
   type CatSkinId,
 } from "@/constants/cat-skins";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type CatSkinPickerProps = {
   value: CatSkinId;

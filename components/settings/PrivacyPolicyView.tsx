@@ -1,19 +1,13 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { PRIVACY_POLICY_URL } from "@/constants/legal";
 import { ParentGateSheet } from '@/components/economy/ParentGateSheet';
 import { GameColors } from "@/constants/game";
 import { useLocale } from "@/contexts/LocaleProvider";
 import { getPrivacyPolicyContent } from "@/legal/privacy-policy-content";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
 import { openBrowserAsync } from "expo-web-browser";
 import { useCallback, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type PrivacyPolicyViewProps = {
   style?: object;

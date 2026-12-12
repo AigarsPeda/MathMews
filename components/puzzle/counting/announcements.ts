@@ -1,7 +1,5 @@
 import { AccessibilityInfo } from 'react-native';
 
-export const EXCHANGE_SPEECH_GAP_MS = 1500;
-
 type Entry = { time: string; message: string };
 const history: Entry[] = [];
 export const announcementListeners = new Set<() => void>();

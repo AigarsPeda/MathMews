@@ -18,36 +18,7 @@ export type PuzzleTopic =
   | "estimation"
   | "division";
 
-export type PuzzleType =
-  | "ratio_table" | "signed_line" | "equation_board" | "coordinate_map"
-  | "geometry_measure"
-  | "decimal_grid"
-  | "decimal_place_value"
-  | "fraction_number_line"
-  | "fraction_strip"
-  | "place_value"
-  | "multiple_choice"
-  | "compare"
-  | "operation_path"
-  | "target_build"
-  | "fraction_build"
-  | "true_false"
-  | "balance"
-  | "number_line"
-  | "pair_sum"
-  | "fix_mistake"
-  | "estimate"
-  | "fair_share"
-  | "fraction_equivalent"
-  | "pattern_next"
-  | "function_machine"
-  | "order_numbers"
-  | "fraction_match"
-  | "find_all_pairs"
-  | "sort_buckets"
-  | "repair_pattern"
-  | "route_grid"
-  | "budget_plan";
+export type PuzzleType = NonNullable<Puzzle["type"]>;
 
 export type MathOperator = "+" | "-" | "×" | "÷";
 

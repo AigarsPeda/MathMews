@@ -16,11 +16,15 @@ def paw_swing(swing, stride, stance, height, front):
     blend = swing**3*(10-15*swing+6*swing*swing)
     travel = stride*stance/2+stride*(1-stance)*swing-stride*blend
     travel += (-.02 if front else .02)*64*swing**3*(1-swing)**3
-    peel = .26*math.sin(math.pi*min(1, swing/.32))**2
+    # Roll onto the toes as the heel leaves the ground. Fit the rotation
+    # inside a single arcing lift: adding a second lift just for the heel
+    # made the rear pad drop and pop back up before passing the other foot.
+    peel = (.17 if front else .145)*math.sin(math.pi*min(1, swing/.39))**2
     recovery = (.42 if front else .32)*math.sin(math.pi*max(0, (swing-.18)/.82))**2
     pitch = peel-recovery
     lift = height*16*swing*swing*(1-swing)**2
-    lift += .23*math.sin(max(0, pitch))+.10*(math.cos(max(0, pitch))-1)
+    clearance = .23*math.sin(max(0, pitch))+.10*(math.cos(max(0, pitch))-1)
+    lift = max(lift, clearance)
     return travel, lift, pitch
 
 

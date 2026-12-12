@@ -245,7 +245,7 @@ export function countingTrays(model: CountingTask, width: number, captionHeight 
     return { marks, width: w, height: h };
   };
   const steps = stepCounts.map(([a, b], i) => ({ main: build(a, true, join ? amounts[i] : 0), bank: build(b, false, 0) }));
-  const flightDest = steps.slice(0, -1).map((s, i) => {
+  const flightDest = steps.slice(0, -1).map((_, i) => {
     const next = steps[i + 1];
     const value = amounts[i + 1] - amounts[i];
     if (!join) return next.bank.marks[next.bank.marks.length - 1];

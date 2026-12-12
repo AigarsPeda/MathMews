@@ -205,12 +205,12 @@ const dragItem = flatten(renderPet({
 const plainTarget = dragItem.find(({ node }) => node.props.onPanResponderMove).node;
 plainTarget.props.onPanResponderGrant();
 plainTarget.props.onPanResponderMove(null, { dx: 2, dy: 1 });
-plainTarget.props.onPanResponderRelease();
+plainTarget.props.onPanResponderRelease({ nativeEvent: { locationX: 60, locationY: 60 } });
 assert.equal(taps, 1); assert.equal(dragStarts, 0); assert.equal(saves, 0);
 plainTarget.props.onPanResponderGrant();
 plainTarget.props.onPanResponderMove(null, { dx: 25, dy: -10 });
 plainTarget.props.onPanResponderMove(null, { dx: 35, dy: -20 });
-plainTarget.props.onPanResponderRelease();
+plainTarget.props.onPanResponderRelease({ nativeEvent: { locationX: 60, locationY: 60 } });
 assert.equal(taps, 1, 'A drag must never trigger the tap action');
 assert.equal(dragStarts, 1, 'Select the dragged object once when the movement threshold is crossed');
 assert.equal(saves, 1, 'Save the final drag position once');

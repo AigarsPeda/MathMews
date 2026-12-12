@@ -12,6 +12,10 @@ assert.equal(catJourneyGait('bedSleep',10,.5),'walk');
 assert.equal(catJourneyGait('mouseChase',3,.5),'run');
 assert.equal(catJourneyGait('investigate',3,.5),'trot');
 assert.equal(catJourneyGait('mouseChase',.4,.5),'walk');
+assert.equal(catJourneyGait('investigate',3.5,.5),'run');
+assert.equal(catJourneyGait('bowlEat',2.6,.5),'run');
+assert.equal(catJourneyGait('bowlEat',1.8,.5),'trot');
+assert.equal(catJourneyGait('returnHome',4,.5),'walk');
 assert.equal(catSpeedGait(3.6,'run','run'),'run');
 assert.equal(catSpeedGait(3.6,'trot','run'),'trot');
 assert.equal(catSpeedGait(4.6,'walk','walk'),'walk');
@@ -65,6 +69,16 @@ const poses=[],metrics=[];
 for(const skin of process.argv.includes('--orange')?['orange']:['orange','grey','white']) {
   openSkin(skin);
   const rest=sampleCatClip('idle',0);
+  // A stride can repeat several times per second. It must not key a blink.
+  for (const gait of ['walk','trot','run']) for (let frame=0; frame<60; frame++) {
+    const bones=sampleCatClip(gait,frame/60);
+    for (const side of ['L','R']) {
+      const eye=bones['eye.'+side];
+      for (const i of [0,4,8]) {
+        assert.ok(Math.hypot(eye[i],eye[i+1],eye[i+2])>.98, `${skin}/${gait}: eye closes on stride frame ${frame}`);
+      }
+    }
+  }
   for(const gait of ['walk','trot','run'])for(let paw=0;paw<4;paw++) {
     const spec=CAT_GAITS[gait],name=names[paw];
     const support=sampleCatClip(gait,(spec.offsets[paw]+spec.stance*.5)%1)[name];
@@ -89,9 +103,14 @@ for(const skin of process.argv.includes('--orange')?['orange']:['orange','grey',
     render({active:true,world:room,playback:idle});drawCat(1/fps);
     const path=motion.catPacedPath([home,target],scale),timing=motion.catWalkTiming(path,scale,gait);
     let props={active:true,world:room,playback:walking,activityKey:'gait',travel:{path,...timing,distance:travelDistance,jump:false}};
+    const nods=[];
     render(props);let previous,peak=0,contactFrames=0,slip=0,maxStep=0,maxDetail;const seen=new Set();
     for(let i=0;i<Math.ceil((timing.duration+2)*fps);i++) {
       drawCat(1/fps);const state=actorState(),paws=names.map(point);
+      if(state.gait===gait && state.blend===1 && state.gaitSpeed>=.90*CAT_GAITS[gait].speed && state.elapsed<state.routeDuration) {
+        const h=actorBones().head;
+        nods.push(Math.atan2(-h[9], Math.hypot(h[8],h[10])));
+      }
       seen.add(state.gait);peak=Math.max(peak,state.gaitSpeed);
       if(previous && state.distance<travelDistance/2 && state.gaitSpeed>=previous.state.speed) {
         const ranks={walk:0,trot:1,run:2};
@@ -123,11 +142,15 @@ for(const skin of process.argv.includes('--orange')?['orange']:['orange','grey',
         render(props);drawCat(0);
       }
     }
+    const excursion = Math.max(...nods)-Math.min(...nods);
+    const [minPitch, maxPitch] = { walk: [.035,.090], trot: [.025,.073], run: [.065,.120] }[gait];
+    assert.ok(excursion > minPitch && excursion < maxPitch,
+      `${skin}/${gait}/${fps}: visible head pitch at steady pace without excessive bobbing (${excursion})`);
     assert.ok(seen.has(gait),`${skin}/${fps}/${scale}: ${gait} is reached, seen=${[...seen]}`);
     assert.ok(contactFrames>10&&slip<.008,`${skin}/${gait}: planted paws stay fixed (${slip})`);
     assert.ok(maxStep<18/fps+.01,`${skin}/${gait}/${fps}: no paw teleport (${maxStep}, ${JSON.stringify(maxDetail)})`);
     assert.ok(distance(actorState().position,path.at(-1))<1e-6,'The faster cat stops on its original target');
-    if(fps===60&&scale===.8)metrics.push({skin,gait,duration:timing.duration,peak,slip,maxStep});
+    if(fps===60&&scale===.8)metrics.push({skin,gait,duration:timing.duration,peak,slip,maxStep,pitchDegrees:excursion*180/Math.PI});
   }
   for(const fps of [30,60,120]) for(const stopAt of [1.55,1.66,1.765,1.87]) {
     resetCatActor();

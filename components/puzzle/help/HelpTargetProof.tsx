@@ -40,7 +40,7 @@ export function HelpTargetProof({ puzzle, onSolutionShown }: { puzzle: PairSumPu
     <View style={styles.model} accessible accessibilityLabel={puzzle.question}>
       <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={{ height: yTiles + h }}>
         {width > 0 && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, row]}>
-          {numbers.map((n, i) => <Slot key={i} width={tile} height={h} style={[styles.at(yTiles), { left: x(i) }]} />)}
+          {numbers.map((_, i) => <Slot key={i} width={tile} height={h} style={[styles.at(yTiles), { left: x(i) }]} />)}
           {numbers.map((n, i) => i !== ia && i !== ib && <Animated.View key={i} style={[styles.at(yTiles), { left: x(i), width: tile }, others]}>
             <Piece hue={teal} width={tile} height={h}><Digit>{n}</Digit></Piece></Animated.View>)}
         </Animated.View>}

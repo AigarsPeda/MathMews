@@ -44,8 +44,9 @@ export function rugPawLift(baseY: number, paw: Vec3, surfaces: RugSurface[], sca
     const inside = surface.round
       ? (1 - Math.hypot(x / surface.halfX, z / surface.halfZ)) * Math.min(surface.halfX, surface.halfZ)
       : Math.min(surface.halfX - Math.abs(x), surface.halfZ - Math.abs(z));
-    // A reclining paw can overlap an edge with the toe while its joint is outside.
-    const coverage = uprightPads ? (inside + radius) / (2 * radius) : (inside + 2 * radius) / radius;
+    // At the rim the pad is already bearing weight, even though its pivot
+    // has only just crossed. A reclining toe reaches farther past the pivot.
+    const coverage = uprightPads ? (inside + 1.5 * radius) / (2 * radius) : (inside + 2 * radius) / radius;
     const overlap = Math.max(0, Math.min(1, coverage));
     const weight = overlap * overlap * (3 - 2 * overlap);
     if (weight === 0) continue;

@@ -9,6 +9,9 @@ export function catJourneyGait(kind: string, distance: number, scale: number): C
   const lengths = distance / Math.max(.001, scale);
   if (lengths < 2 || /Sleep|Snuggle|Nap|returnHome/.test(kind)) return 'walk';
   if (lengths >= 4 && ['mouseChase', 'featherChase', 'ballToss', 'yarnRoll', 'toyPlay'].includes(kind)) return 'run';
+  // A long open stretch can carry a burst even on an ordinary errand.
+  // Local pacing still brakes for furniture, corners and the destination.
+  if (lengths >= 6.5 || lengths >= 5 && ['bowlEat', 'roomTravel', 'doorTravel'].includes(kind)) return 'run';
   return 'trot';
 }
 

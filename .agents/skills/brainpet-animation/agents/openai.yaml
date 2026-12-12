@@ -1,0 +1,3 @@
+interface:
+  display_name: "BrainPet Animation"
+  short_description: "Author and verify BrainPet cat motion in Blender and Filament"

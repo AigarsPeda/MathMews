@@ -26,9 +26,3 @@ export function distanceAtStops(distance: number, stops: readonly number[], maxH
   }
   return stops[stops.length - 1];
 }
-
-// Height above a landing surface. Contact is the final frame.
-export function dropHeight(progress: number) {
-  'worklet';
-  return 1 - glide(progress);
-}

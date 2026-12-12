@@ -59,14 +59,6 @@ export function patternStep(values: number[]): string | null {
   return null;
 }
 
-/** Keep all digits together when large text needs a second row. */
-export function sequenceLayout(width: number, slots: number, digits: number, fontScale: number) {
-  if (!width) return { wrap: false, slotWidth: undefined };
-  const minimum = Math.max(44, digits * 16 * fontScale + 24);
-  const columns = Math.max(1, Math.min(slots, Math.floor(width / minimum)));
-  return { wrap: columns < slots, slotWidth: Math.floor(width / columns) };
-}
-
 /**
  * The shared "one jump each time" lane over a sequence of evenly spaced slots. Once solved, each hop is a soft
  * violet band the width of one slot (centre to centre) with its rule written inside, in a reserved lane above

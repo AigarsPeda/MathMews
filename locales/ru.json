@@ -177,6 +177,8 @@
     "extinguishFire": "Потушить огонь",
     "makeBigger": "Больше",
     "makeSmaller": "Меньше",
+    "ballSwipeHint": "Толкни мячик пальцем!",
+    "petStrokeHint": "Погладь голову, спинку или животик",
     "featherDragHint": "Веди перо пальцем",
     "catCommands": {
       "scratchPost": "Поточить когти",

@@ -13,11 +13,11 @@ import { captureHomeRoom, removeRoomNavigationDoors, type HomeRoomState } from "
 import { captureRoomLayout } from "@/utils/room-layout";
 import { getCompletedPuzzleIds, getSolvedCounts } from "@/utils/game-operations";
 import { normalizeChallengeAttempt, settleChallengeTimeout } from "@/utils/timed-challenge";
-import { DEFAULT_CAT_ROOM_ID, resolveCatRoomId } from "@/constants/cat-rooms";
-import { resolveCatSkinId } from "@/constants/cat-skins";
-import { DEFAULT_BED_SCALE, getBedPlacementScale, resolveCatBedId, canFlipBed, clampBedScale } from "@/constants/cat-beds";
+import { CAT_ROOM_IDS, DEFAULT_CAT_ROOM_ID, resolveCatRoomId } from "@/constants/cat-rooms";
+import { CAT_SKIN_IDS, resolveCatSkinId } from "@/constants/cat-skins";
+import { CAT_BED_IDS, DEFAULT_BED_SCALE, getBedPlacementScale, resolveCatBedId, canFlipBed, clampBedScale } from "@/constants/cat-beds";
 import type { CatDecorationId } from "@/constants/cat-decorations";
-import { getToyPlacementScale, type CatToyId } from "@/constants/cat-toys";
+import { CAT_TOY_IDS, getToyPlacementScale } from "@/constants/cat-toys";
 import { getDecorationDefaultPlacementScale } from "@/constants/decoration-variants";
 import {
   migrateLegacyPlacedDecorations,
@@ -43,14 +43,12 @@ import {
 } from "@/types/save";
 import { applyLifeRegen, createDefaultLives } from "@/utils/lives";
 import { applyPetTimeDecay } from "@/utils/pet-care";
-import { normalizeRoomsUnlocked } from "@/utils/room-store";
-import { normalizeBedsUnlocked } from "@/utils/bed-store";
-import { normalizeToysUnlocked, normalizeToyQuantities } from "@/utils/toy-store";
+import { unlockedItems } from "@/utils/store-inventory";
+import { normalizeToyQuantities } from "@/utils/toy-store";
 import {
   normalizeDecorationsUnlocked,
   normalizeDecorationQuantities,
 } from "@/utils/decoration-store";
-import { normalizeSkinsUnlocked } from "@/utils/skin-store";
 import { normalizeTopicStats } from "@/utils/topic-stats";
 import { normalizeCoinTransactions } from "@/utils/coin-ledger";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -262,24 +260,17 @@ function parseGameSave(
         : Date.now();
     const awayMs = Math.max(0, Date.now() - rawLastCareAt);
     const normalizedPet = normalizePetProfile(parsed.pet);
-    const roomsUnlocked = normalizeRoomsUnlocked(
-      parsed.progress.roomsUnlocked,
-      resolveCatRoomId(normalizedPet.roomId),
-    );
-    const bedsUnlocked = normalizeBedsUnlocked(
-      parsed.progress.bedsUnlocked,
-      resolveCatBedId(normalizedPet.bedId),
-    );
-    const placedToyIds = (normalizedPet.placedToys ?? []).map(
-      (item) => item.toyId,
-    ) as CatToyId[];
+    const equippedRoomId = resolveCatRoomId(normalizedPet.roomId);
+    const equippedBedId = resolveCatBedId(normalizedPet.bedId);
+    const equippedSkinId = resolveCatSkinId(normalizedPet.catSkinId);
+    const roomsUnlocked = unlockedItems(CAT_ROOM_IDS, parsed.progress.roomsUnlocked, [DEFAULT_CAT_ROOM_ID, equippedRoomId]);
+    const bedsUnlocked = unlockedItems(CAT_BED_IDS, parsed.progress.bedsUnlocked, [equippedBedId]);
+    const skinsUnlocked = unlockedItems(CAT_SKIN_IDS, parsed.progress.skinsUnlocked, [equippedSkinId]);
+    const toysUnlocked = unlockedItems(CAT_TOY_IDS, parsed.progress.toysUnlocked,
+      (normalizedPet.placedToys ?? []).map(item => item.toyId));
     const placedDecorationIds = (normalizedPet.placedDecorations ?? []).map(
       (item) => item.decorationId,
     ) as CatDecorationId[];
-    const toysUnlocked = normalizeToysUnlocked(
-      parsed.progress.toysUnlocked,
-      placedToyIds,
-    );
     const decorationsUnlocked = normalizeDecorationsUnlocked(
       parsed.progress.decorationsUnlocked,
       placedDecorationIds,
@@ -299,13 +290,6 @@ function parseGameSave(
       decorationsUnlocked,
       normalizedPet.placedDecorations ?? [],
     );
-    const equippedSkinId = resolveCatSkinId(normalizedPet.catSkinId);
-    const skinsUnlocked = normalizeSkinsUnlocked(
-      parsed.progress.skinsUnlocked,
-      equippedSkinId,
-    );
-    const equippedRoomId = resolveCatRoomId(normalizedPet.roomId);
-    const equippedBedId = resolveCatBedId(normalizedPet.bedId);
     const pet = resolveAsleepOnLoad(
       applyPetTimeDecay(
         {

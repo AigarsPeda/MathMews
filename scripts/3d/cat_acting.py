@@ -37,6 +37,8 @@ or paw motion remain the responsibility of game_cat and cat_model.
 """
 
 import math
+import json
+from pathlib import Path
 
 
 def beat(t, keys):
@@ -87,17 +89,28 @@ def ball_toss(t):
     return paw, ball
 
 
-# Times within the eating action, after the bowl has arrived.
+# The care driver reserves the outer eighths for the bowl sliding in/out.
+# The room and the exported rig use the same five muzzle contacts. Only
+# the middle three scatter crumbs, matching the existing feeder effects.
+_ROOT = Path(__file__).resolve().parents[2]
+_MEAL_FRAMES = json.loads((_ROOT/'constants/cat-meal.json').read_text())['biteFrames']
+_EATING_FRAMES = json.loads((_ROOT/'scripts/3d/clips.json').read_text())['eating'][0]
+MOUTHFULS = tuple((frame/_EATING_FRAMES-.125)/.75 for frame in _MEAL_FRAMES)
 BITE_CONTACTS = (.17, .405, .655)
 
 
 def meal_motion(t):
-    """Muzzle contact, jaw opening after the bite, and portion eaten."""
+    """Dip into the food, close the jaw, then chew while lifting the chin."""
     bite = chew = eaten = 0
-    for peak in BITE_CONTACTS:
-        bite += accent(t, peak-.085, peak, peak+.080)
-        chew += accent(t, peak+.012, peak+.075, peak+.15)
-        eaten += beat(t, [(peak, 0), (peak+.075, 1/3)])
+    for i, peak in enumerate(MOUTHFULS):
+        # The opening pair is a quick nibble, with more time to savour the rest.
+        rise = .052 if i < 2 else .082
+        fall = .045 if i in (0, len(MOUTHFULS)-1) else .069
+        bite += accent(t, peak-rise, peak, peak+fall)
+        chew += accent(t, peak+.006, peak+fall*.84, peak+fall*1.41)
+        if 0 < i < len(MOUTHFULS)-1:
+            chew += .58*accent(t, peak+.101, peak+.129, peak+.16)
+        eaten += beat(t, [(peak, 0), (peak+fall, 1/len(MOUTHFULS))])
     return bite, chew, eaten
 
 
@@ -127,11 +140,85 @@ def performance(state, t):
                     ears=((.25*listen, 0), (.20*listen, 0)),
                     squint=1-.85*accent(t, .72, .81, .92),
                     tail=tail_pose(reach, (-.21, -.11, .26, .36), .08))
+    if state == 'playInvite':
+        # One ear turns, then a questioning tilt and two beckoning paw curls.
+        listen = hold(t, .01, .16, .64, .90)
+        lift = hold(t, .15, .34, .71, .91)
+        curl = accent(t, .32, .42, .51) + .8*accent(t, .53, .62, .72)
+        return dict(plant=True, side=-.075*lift, lift=-.038*lift, back=.03*lift,
+                    chest=-.11*lift, roll=.09*lift,
+                    paws=((0,0,0), (.055*lift, -.24*lift+.10*curl, .42*lift+.10*curl), (0,0,0), (0,0,0)),
+                    wrists=(0, .28*lift+.63*curl, 0, 0),
+                    head=(.10*listen, -.045*listen, .04*lift),
+                    look=(-.32*listen, .31*listen, .09*curl),
+                    ears=((.26*listen,-.08*curl),(-.14*listen,.25*listen)),
+                    brows=((.034*listen,-.16*listen),(.012*listen,0)),
+                    squint=1-.94*accent(t,.70,.76,.84), whiskers=-.15*listen,
+                    tail=tail_pose(lift,(-.45, .05, .28, .32), .25*listen, -.25*curl))
+    if state == 'playPounce':
+        # Crouch and wiggle on four planted feet. A short spring ends in
+        # a two-paw catch, with the haunches settling after the shoulders.
+        coil = hold(t,.01,.16,.29,.41)
+        rock = beat(t,[(0,0),(.07,0),(.14,1),(.22,-1),(.29,.72),(.37,0),(1,0)])
+        u = max(0, min(1, (t-.36)/.26))
+        flight = 4*u*(1-u)
+        reach = hold(t,.32,.49,.73,.96)
+        catch = hold(t,.52,.62,.72,.95)
+        settle = accent(t,.58,.67,.87)
+        release = accent(t,.72,.86,1)
+        fore = .13*flight + .07*accent(t,.73,.83,.94)
+        rear = .10*accent(t,.39,.53,.66)
+        return dict(plant=True, hop=.31*flight, lift=-.16*coil-.14*catch-.04*settle,
+                    chest=.20*coil-.10*flight+.21*catch, hips=-.12*coil+.13*flight-.14*settle,
+                    side=.075*rock, back=.055*coil-.085*reach,
+                    paws=((.075*reach,-.245*reach,fore),(-.075*reach,-.245*reach,fore),
+                          (0,.055*flight,rear),(0,.055*flight,rear)),
+                    wrists=(.36*flight,.36*flight,.18*flight,.18*flight),
+                    head=(-.065*rock,-.10*reach,-.08*coil-.12*catch),
+                    look=(.23*coil+.31*reach-.20*release,.16*release,0),
+                    ears=((.25*coil-.32*flight,-.17*catch),(.25*coil-.32*flight,.17*catch)),
+                    squint=1+.13*coil-.92*accent(t,.58,.64,.72),
+                    whiskers=-.22*reach, brows=((.025*coil,0),(.025*coil,0)),
+                    tail=tail_pose(hold(t,.02,.28,.62,.95),(-.90,-.23,.10,.26),.23*rock,.30*release))
+    # The interactive strokes are seamless loops. The actor fades them
+    # in at contact and out on release, even midway through a gesture.
+    if state == 'petHead':
+        rub = math.sin(math.tau*t)
+        chin = .5+.5*math.cos(math.tau*t)
+        flick = accent(t, .51, .62, .77)
+        return dict(plant=True, side=.055, chest=-.10, roll=-.075*rub,
+                    head=(.065+.055*rub, -.065, .075+.05*chin),
+                    look=(-.30-.17*chin, -.23*rub, .71+.12*rub),
+                    ears=((.14, -.20), (.13-.25*flick, .20)), squint=.065,
+                    whiskers=-.22, tail=tail_pose(1,(-.17,-.04,.23,.42),.11*rub))
+    if state == 'petBack':
+        wave = math.sin(math.tau*t)
+        stretch = .5+.5*wave
+        sweep = math.sin(math.tau*t-.85)
+        return dict(plant=True, arch=.105+.060*wave, lift=-.025*stretch,
+                    chest=.16+.10*stretch, hips=-.13-.08*stretch, side=.04*sweep,
+                    head=(.06, -.125, -.05-.12*stretch), look=(.05+.19*wave, .06*sweep, .42),
+                    squint=1-.94*hold(t,.05,.22,.46,.70), whiskers=-.14,
+                    ears=((.10,-.08),(.20,.15)),
+                    tail=tail_pose(1,(-.06,.07,.29,.45),.23*sweep,.30*wave))
+    if state == 'petBelly':
+        # Tickle: a double curl of the near mitten and a glance at the hand.
+        wiggle = math.sin(2*math.tau*t)
+        pat = accent(t,.04,.22,.44)+.74*accent(t,.49,.63,.88)
+        return dict(plant=True, side=-.075+.03*wiggle, lift=-.07+.024*wiggle,
+                    chest=-.12, roll=-.18-.08*wiggle, hips=.09,
+                    paws=((0,0,0),(.12+.08*pat,-.17-.16*pat,.22+.18*pat),(0,0,0),(0,0,0)),
+                    wrists=(0,.52+.40*pat,0,0), head=(.11,-.085,.06+.045*wiggle),
+                    look=(.04+.22*pat,.19+.10*wiggle,.92+.15*pat),
+                    ears=((.25,-.16),(-.12+.32*pat,.22)), squint=1.08-.99*accent(t,.42,.55,.72),
+                    whiskers=-.24*pat,tail=tail_pose(1,(-.47,-.15,.25,.35),.18*wiggle,.24*pat))
     if state == 'petLean':
         lean = hold(t, .02, .30, .63, .97)
+        rub = accent(t,.32,.49,.71)
         blink = hold(t, .22, .43, .53, .78)
         return dict(plant=True, side=.07*lean, chest=-.09*lean, roll=-.09*lean,
-                    head=(.10*lean, -.04*lean, .065*lean), look=(-.26*lean, -.18*lean, .10*lean),
+                    head=(.12*lean-.09*rub, -.04*lean, .075*lean+.035*rub), look=(-.35*lean, -.28*lean+.23*rub, .12*lean),
+                    whiskers=-.19*lean,
                     ears=((.12*lean, -.10*lean), (.09*lean, .14*lean)), squint=1-.92*blink,
                     tail=tail_pose(lean, (-.17, -.08, .31, .40), .09))
     if state == 'sad':
@@ -256,7 +343,7 @@ def performance(state, t):
                     side=direction*(.010 if seated else .018)*weight,
                     lift=-.010*breath if seated else -.010*weight-.012*breath,
                     head=(direction*.012*glance,-.008*weight,.008*weight),
-                    look=(-.018*glance,direction*.045*glance,direction*(.18 if alternative else .10)*glance),
+                    look=(-.11*glance,direction*.085*glance,direction*(.23 if alternative else .16)*glance),
                     ears=((-.06*orient,-.035*orient),(.12*orient,.09*orient)),
                     squint=1-.88*accent(t,.69,.75,.86) if state in ('blinkIdle','blinkSit') else 1)
     if state == 'ballToss':
@@ -353,12 +440,22 @@ def performance(state, t):
                     ears=((-.13*watch+.20*gather,.04*watch),(-.13*watch+.20*gather,-.04*watch)),
                     tail=tail_pose(tail,(-.90,-.06,.12,.18),-.25*track))
     if state == 'eating':
-        meal = hold(t,.15,.30,.71,.83)
-        swallow = accent(t,.72,.79,.88)
-        return dict(hips=-.035*meal, roll=.015*meal,
-                    look=(-.035*swallow,0,.025*swallow),
-                    ears=((.16*meal,-.12*meal),(.12*meal,.16*meal)),
-                    tail=tail_pose(meal,(-.85,.07,.17,.20),.025*swallow))
+        meal = hold(t,.035,.16,.83,.97)
+        bite, chew, _ = meal_motion(max(0, min(1, (t-.125)/.75)))
+        # An ear hears something between mouthfuls. The eyes follow it,
+        # then drift shut for the final swallow.
+        listen = accent(t,.46,.52,.59)
+        twitch = accent(t,.439,.475,.53)+.6*accent(t,.677,.710,.76)
+        swallow = accent(t,.86,.919,.985)
+        blink = accent(t,.346,.37,.396)+accent(t,.87,.914,.969)
+        return dict(plant=True, hips=-.035*meal, roll=.022*meal,
+                    head=(.045*listen, .025*listen, .14*listen+.035*swallow),
+                    look=(-.26*listen-.12*swallow,.09*listen,.33*listen-.08*swallow),
+                    ears=((.16*meal-.33*twitch,-.12*meal-.18*twitch),(.12*meal+.09*chew,.16*meal)),
+                    squint=(1-.92*blink)*(1-.35*bite+.32*listen),
+                    whiskers=-.22*bite+.12*chew,
+                    brows=((.03*listen,-.12*listen),(.012*listen,0)),
+                    tail=tail_pose(meal,(-.74,.07,.17,.20),.09*listen,.14*chew-.18*twitch))
     if state == 'wash':
         lick = accent(t, .12, .26, .42)
         stroke = hold(t, .35, .61, .65, .85)

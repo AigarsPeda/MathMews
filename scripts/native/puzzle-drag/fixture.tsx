@@ -11,7 +11,7 @@ import { moveOrderTile } from "@/utils/puzzle-drag";
 import { ChallengeTask } from "@/components/puzzle/ChallengeTasks";
 import { getPuzzlesByDifficulty } from "@/constants/puzzles";
 import { isOptionalChallengePuzzle, type ChallengeAnswer } from "@/utils/challenge-puzzles";
-import { asOrderNumbersPuzzle, checkPuzzleAnswer } from "@/utils/puzzle-type";
+import { checkPuzzleAnswer } from "@/utils/puzzle-type";
 
 function Button({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
@@ -39,7 +39,7 @@ export default function NativeDragFixture() {
     : sample?.type === 'repair_pattern'
       ? { ...sample, payload: { sequence: [5, null, 15, null, 25], tiles: [10, 20, 12, 30], solution: [10, 20] } }
       : sample;
-  const orderPuzzle = puzzle && asOrderNumbersPuzzle(puzzle);
+  const orderPuzzle = puzzle?.type === "order_numbers" ? puzzle : null;
   if (!__DEV__ || !puzzle || (!isOptionalChallengePuzzle(puzzle) && !orderPuzzle)) return <Redirect href="/" />;
   function reset(next = mode) {
     setOrder([1, 6, 8, 3]); setMode(next); setAnswered(false); setResult(""); setMoveCount(0); setLastMove(""); setRevision(n => n + 1);

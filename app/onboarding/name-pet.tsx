@@ -1,3 +1,4 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { CatSkinPicker } from "@/components/onboarding/CatSkinPicker";
 import { RestoreProgressPrompt } from "@/components/onboarding/RestoreProgressPrompt";
@@ -11,7 +12,6 @@ import { useLocale } from "@/contexts/LocaleProvider";
 import { PET_NAME_MAX_LENGTH } from "@/types/save";
 import { APP_LOCALES, type AppLocale } from "@/types/locale";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
 import { Redirect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,12 +27,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
 
 export default function NamePetScreen() {
   const router = useRouter();

@@ -30,7 +30,9 @@ function StatRing({ stat, expanded, active, visible, onPress }: { stat: Stat; ex
   useLayoutEffect(() => {
     const enteredRoom = visible && !wasVisible.current;
     wasVisible.current = visible;
-    if (!visible || enteredRoom) {
+    // Feeding is a direct readout of bite contacts. It never waits for a
+    // navigation transition or plays a deferred reward animation.
+    if (!visible || enteredRoom || stat.icon === 'feed') {
       cancelAnimation(progress);
       cancelAnimation(pulse);
       progress.set(stat.value);
@@ -39,7 +41,7 @@ function StatRing({ stat, expanded, active, visible, onPress }: { stat: Stat; ex
     }
     if (!active) return;
     const changed = progress.get() !== stat.value;
-    if (reducedMotion || stat.icon === 'feed') {
+    if (reducedMotion) {
       progress.set(stat.value);
       pulse.set(1);
     } else if (changed) {

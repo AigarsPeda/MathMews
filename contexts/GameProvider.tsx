@@ -45,7 +45,7 @@ import { resolveCatSkinId, type CatSkinId } from "@/constants/cat-skins";
 import type { CatRoomId } from "@/constants/cat-rooms";
 import { resolveCatRoomId } from "@/constants/cat-rooms";
 import { resolveAsleepOnLoad } from "@/pet-display/engine/derive-mood";
-import type { PetProfile, Progress, RoomItemOffset, RoomLayerItem, Wallet } from "@/types/game";
+import type { PetProfile, PlacedDecoration, Progress, RoomItemOffset, RoomLayerItem, Wallet } from "@/types/game";
 import type {
   BedPurchaseResult,
   RoomPurchaseResult,
@@ -55,15 +55,6 @@ import type {
   StorePurchaseResult,
 } from "@/types/store";
 import type { GameSave } from "@/types/save";
-import {
-  isBedUnlocked,
-} from "@/utils/bed-store";
-import {
-  isRoomUnlocked,
-} from "@/utils/room-store";
-import {
-  isSkinUnlocked,
-} from "@/utils/skin-store";
 import {
   findPlacedDecorationByInstance,
   findPlacedToyByInstance,
@@ -656,11 +647,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const equipRoom = useCallback((roomId: CatRoomId) => {
     const resolvedId = resolveCatRoomId(roomId);
     const current = saveRef.current;
-    const unlocked = current.progress.roomsUnlocked as CatRoomId[];
-
-    if (!isRoomUnlocked(resolvedId, unlocked)) {
-      return false;
-    }
+    if (!current.progress.roomsUnlocked.includes(resolvedId)) return false;
 
     setSave({
       ...current,
@@ -684,11 +671,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     const current = saveRef.current;
-    const unlocked = current.progress.bedsUnlocked as CatBedId[];
-
-    if (!isBedUnlocked(resolvedId, unlocked)) {
-      return false;
-    }
+    if (!current.progress.bedsUnlocked.includes(resolvedId)) return false;
 
     return true;
   }, []);
@@ -945,45 +928,35 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, [setSave, placementDraft]);
 
+  const updateDecoration = useCallback((
+    instanceId: string,
+    supports: (decorationId: string) => boolean,
+    update: (items: PlacedDecoration[] | undefined, id: string) => PlacedDecoration[],
+  ) => {
+    const current = saveRef.current;
+    const items = current.pet.placedDecorations;
+    const placed = findPlacedDecorationByInstance(items, instanceId);
+    if (!placed || !supports(placed.decorationId)) return false;
+    setSave({ ...current, pet: { ...current.pet, placedDecorations: update(items, instanceId) } });
+    return true;
+  }, [setSave]);
+
   const aimPlacedSpotlight = useCallback((instanceId: string, angle: number, swivel?: number) => {
-    const current = saveRef.current;
-    const placed = findPlacedDecorationByInstance(current.pet.placedDecorations, instanceId);
-    if (!placed || !isWallSpotlightDecorationId(placed.decorationId) || !Number.isFinite(angle) || (swivel !== undefined && !Number.isFinite(swivel))) return false;
-    setSave({ ...current, pet: { ...current.pet,
-      placedDecorations: aimPlacedSpotlightByInstance(current.pet.placedDecorations, instanceId, angle, swivel),
-    } });
-    return true;
-  }, [setSave]);
+    if (!Number.isFinite(angle) || (swivel !== undefined && !Number.isFinite(swivel))) return false;
+    return updateDecoration(instanceId, isWallSpotlightDecorationId,
+      (items, id) => aimPlacedSpotlightByInstance(items, id, angle, swivel));
+  }, [updateDecoration]);
 
-  const flipPlacedFridgeHinge = useCallback((instanceId: string) => {
-    const current = saveRef.current;
-    const placed = findPlacedDecorationByInstance(current.pet.placedDecorations, instanceId);
-    if (!placed || !isFridgeDecorationId(placed.decorationId)) return false;
-    setSave({ ...current, pet: { ...current.pet,
-      placedDecorations: flipPlacedFridgeHingeByInstance(current.pet.placedDecorations, instanceId),
-    } });
-    return true;
-  }, [setSave]);
+  const flipPlacedFridgeHinge = useCallback((instanceId: string) =>
+    updateDecoration(instanceId, isFridgeDecorationId, flipPlacedFridgeHingeByInstance), [updateDecoration]);
 
-  const togglePlacedFridge = useCallback((instanceId: string, opening?: "full" | "ajar") => {
-    const current = saveRef.current;
-    const placed = findPlacedDecorationByInstance(current.pet.placedDecorations, instanceId);
-    if (!placed || !isFridgeDecorationId(placed.decorationId)) return false;
-    setSave({ ...current, pet: { ...current.pet,
-      placedDecorations: togglePlacedFridgeByInstance(current.pet.placedDecorations, instanceId, opening),
-    } });
-    return true;
-  }, [setSave]);
+  const togglePlacedFridge = useCallback((instanceId: string, opening?: "full" | "ajar") =>
+    updateDecoration(instanceId, isFridgeDecorationId,
+      (items, id) => togglePlacedFridgeByInstance(items, id, opening)), [updateDecoration]);
 
   const togglePlacedDecorationOpen = useCallback((instanceId: string) => {
+    if (updateDecoration(instanceId, isOpenableDecorationId, togglePlacedDecorationOpenByInstance)) return true;
     const current = saveRef.current;
-    const placed = findPlacedDecorationByInstance(current.pet.placedDecorations, instanceId);
-    if (placed && isOpenableDecorationId(placed.decorationId)) {
-      setSave({ ...current, pet: { ...current.pet,
-        placedDecorations: togglePlacedDecorationOpenByInstance(current.pet.placedDecorations, instanceId),
-      } });
-      return true;
-    }
     // The cat can finish leaving a drawer after the player visits another room.
     const roomEntry = Object.entries(current.pet.homeRooms ?? {}).find(([roomId, room]) =>
       roomId !== (current.pet.homeRoomId ?? DEFAULT_HOME_ROOM_ID) && room.placedDecorations?.some(item => item.instanceId === instanceId && isOpenableDecorationId(item.decorationId)));
@@ -993,32 +966,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       [roomId]: { ...room, placedDecorations: togglePlacedDecorationOpenByInstance(room.placedDecorations, instanceId) },
     } } });
     return true;
-  }, [setSave]);
+  }, [setSave, updateDecoration]);
 
-  const togglePlacedCurtain = useCallback((instanceId: string) => {
-    const current = saveRef.current;
-    const placed = findPlacedDecorationByInstance(current.pet.placedDecorations, instanceId);
-    if (!placed || !isCurtainDecorationId(placed.decorationId)) return false;
-    setSave({ ...current, pet: { ...current.pet,
-      placedDecorations: togglePlacedCurtainByInstance(current.pet.placedDecorations, instanceId),
-    } });
-    return true;
-  }, [setSave]);
+  const togglePlacedCurtain = useCallback((instanceId: string) =>
+    updateDecoration(instanceId, isCurtainDecorationId, togglePlacedCurtainByInstance), [updateDecoration]);
 
-  const togglePlacedDecorationPower = useCallback((instanceId: string) => {
-    const current = saveRef.current;
-    const placed = findPlacedDecorationByInstance(current.pet.placedDecorations, instanceId);
-    if (!placed || !isPoweredDecorationId(placed.decorationId)) return false;
-
-    setSave({
-      ...current,
-      pet: {
-        ...current.pet,
-        placedDecorations: togglePlacedDecorationPowerByInstance(current.pet.placedDecorations, instanceId),
-      },
-    });
-    return true;
-  }, [setSave]);
+  const togglePlacedDecorationPower = useCallback((instanceId: string) =>
+    updateDecoration(instanceId, isPoweredDecorationId, togglePlacedDecorationPowerByInstance), [updateDecoration]);
 
   const rotatePlacedToy = useCallback((instanceId: string) => {
     const current = saveRef.current;
@@ -1127,11 +1081,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
 
     const current = saveRef.current;
-    const unlocked = current.progress.skinsUnlocked as CatSkinId[];
-
-    if (!isSkinUnlocked(resolvedId, unlocked)) {
-      return false;
-    }
+    if (!current.progress.skinsUnlocked.includes(resolvedId)) return false;
 
     setSave({
       ...current,

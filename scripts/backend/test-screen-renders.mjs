@@ -209,7 +209,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   if (screen === 'room-editor') delete mocks['@/hooks/use-room-editor'];
   function load(id, base = process.cwd()) {
     if (id in mocks) return mocks[id];
-    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(['contact-shadows', 'lamp-light'].includes(screen) && /\/Native(ContactShadows|LampLight)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface)$/.test(id))) {
+    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(['contact-shadows', 'lamp-light'].includes(screen) && /\/Native(ContactShadows|LampLight)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
       const name = id.split('/').at(-1);
       return new Proxy({ [name]: view(name) }, { get: (target, key) => key === 'ROOM_NAVIGATION_HEIGHT' ? 52 : key === 'MEAL_RING_SIZE' ? 28 : target[key] ?? view(key) });
     }
@@ -365,6 +365,41 @@ test(`Feather play accepts a drag, releases it, and cleans up when hidden (${mod
   } finally { await h.close(); }
 });
 
+test(`Petting frames the cat even while other room activities are blocked (${mode})`, async () => {
+  const h = await harness('stage', compiled, '3d');
+  try {
+    await h.update(() => h.props('AnimatedView:onLayout')({ nativeEvent: { layout: { width: 390, height: 420 } } }));
+    const lens = h.props('NativeRoomScene').careView;
+    assert.equal(lens.get().scale, 1);
+    await h.setStage({ roomActivityBlocked: true, playback: { kind: 'segment', mood: 'petLean', segment: { assetKey: 'petLean' } } });
+    const { scale, x, y } = lens.get();
+    assert.ok(scale > 3);
+    const { touch, areas } = h.props('NativeRoomScene').petting;
+    const surface = h.props('cat-petting-surface');
+    areas.value = { head: { x: -12, y: -7 }, chest: { x: -6, y: 1 }, hips: { x: 10, y: -2 }, unit: 20 };
+    const at = (u, v) => ({ nativeEvent: { locationX: 195 + x + scale*u, locationY: 210 + y + scale*v, touches: [{}] } });
+    surface.onResponderGrant(at(-12,-7));
+    assert.equal(touch.value.zone, 'petHead');
+    surface.onResponderMove(at(4,-6));
+    assert.equal(touch.value.zone, 'petBack');
+    surface.onResponderMove(at(4,4));
+    assert.equal(touch.value.zone, 'petBelly');
+    assert.ok(touch.value.distance > 1);
+    surface.onResponderMove(at(64,0));
+    assert.equal(touch.value, undefined);
+    surface.onResponderGrant(at(-12,-7));
+    surface.onResponderTerminate();
+    assert.equal(touch.value, undefined);
+    h.props('petting-done').onPress();
+    assert.equal(touch.value, 'done');
+    await h.setStage({ roomActivityBlocked: false, playback: { kind: 'segment', mood: 'idle', segment: { assetKey: 'idle' } } });
+    assert.equal(touch.value, undefined);
+    assert.equal(areas.value, undefined);
+    assert.equal(h.props('NativeRoomScene').petting, undefined);
+    assert.equal(lens.get().scale, 1);
+  } finally { await h.close(); }
+});
+
 for (const graphicsMode of ['3d', 'simple']) test(`Meal progress shows awarded bites and hides after interruption (${graphicsMode}, ${mode})`, async () => {
   const h = await harness('stage', compiled, graphicsMode);
   try {
@@ -376,7 +411,12 @@ for (const graphicsMode of ['3d', 'simple']) test(`Meal progress shows awarded b
     assert.equal(h.props('meal-progress-visible'), true);
     assert.equal(h.props('meal-progress').pointerEvents, 'none');
     assert.equal(h.props('meal-progress').accessibilityLabel, 'home.mealProgress');
-    if (graphicsMode === '3d') await h.setReducedMotion(true);
+    if (graphicsMode === '3d') {
+      const lens = h.props('NativeRoomScene').careView;
+      assert.ok(lens.get().scale > 3);
+      await h.setReducedMotion(true);
+      assert.equal(lens.get().scale, 1);
+    }
     const anchor = h.props('meal-progress').style[1].read();
     assert.equal(anchor.opacity, 1, 'Simple graphics and Reduce Motion do not wait for a rendered head');
     assert.ok(anchor.transform.every(transform => Object.values(transform).every(Number.isFinite)));

@@ -11,7 +11,7 @@ import { RevealSurface, TaskLiveControls } from '@/components/puzzle/kit/RevealS
 import { useRevealBeats } from '@/components/puzzle/kit/useRevealBeats';
 import { Ink, Motion, ProofMotion, Quantity, PuzzleColors as Colors, Radius, Shape } from '@/constants/puzzle-theme';
 import { PlaceValueMat, type PlaceValueTransition } from '@/components/puzzle/place-value/PlaceValueMat';
-import type { PlaceValuePuzzle, Puzzle } from '@/types/puzzle';
+import type { PlaceValuePuzzle } from '@/types/puzzle';
 import { changePlaceValue, checkPlaceValue, initialPlaceValue, placeValueCapacity, placeValueProof, type PlaceValueAction, type PlaceValueState } from '@/utils/place-value';
 import type { PuzzleAnswer } from '@/utils/puzzle-type';
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
@@ -53,14 +53,6 @@ type PlaceAnswer = Extract<PuzzleAnswer, { kind: 'place_value' }>;
 
 export function placeValueFixtureAnswer(puzzle: PlaceValuePuzzle): PlaceAnswer {
   return { kind: 'place_value', state: placeValueProof(puzzle).final };
-}
-
-export function hasPlaceValueExchangeReveal(puzzle: Puzzle): puzzle is PlaceValuePuzzle & { payload: { mode: 'bundle' | 'split' } } {
-  return puzzle.type === 'place_value' && (puzzle.payload.mode === 'bundle' || puzzle.payload.mode === 'split');
-}
-
-export function PlaceValueExchangeReveal({ puzzle, onSolutionShown }: { puzzle: PlaceValuePuzzle; onSolutionShown: () => void }) {
-  return <PlaceValueBuildReveal puzzle={puzzle} answer={placeValueFixtureAnswer(puzzle)} onSolutionShown={onSolutionShown} />;
 }
 
 export function PlaceValueBuildReveal({ puzzle, answer, mode: proofMode = 'attempt', onSolutionShown }: {

@@ -1,12 +1,11 @@
+import { triggerHaptic } from "@/utils/haptics";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { CloudSaveList } from "@/components/cloud-save/CloudSaveList";
 import { GameColors } from "@/constants/game";
 import type { CloudSaveSummary } from "@/services/cloud-save/merge-game-save";
 import { moderateScale } from "@/utils/scale";
-import * as Haptics from "expo-haptics";
 import { useTranslation } from "react-i18next";
 import {
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -19,12 +18,6 @@ type RestoreProgressPromptProps = {
   onRestore: (saveId: string) => void;
   onStartFresh: () => void;
 };
-
-function triggerHaptic() {
-  if (Platform.OS !== "web") {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }
-}
 
 export function RestoreProgressPrompt({
   saves,

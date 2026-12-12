@@ -34,11 +34,6 @@ export function hasOperationsReveal(puzzle: Puzzle): puzzle is OperationsPuzzle 
 const B = ProofMotion.beat;
 /** Repeated identical completions hold 200 ms; nothing holds shorter than that between distinct states. */
 export const PROOF_HOLD = ProofMotion.repeatHold;
-/** Active sequence from Check to the last landing, holds included (the settled frame is excluded). */
-export function proofDuration(steps: readonly ProofStep[], lead: number = ProofMotion.lead) {
-  return lead + steps.reduce((sum, s, i) => sum + s.ms + (i < steps.length - 1 ? s.hold ?? PROOF_HOLD : 0), 0);
-}
-
 export const minus = (n: number) => n < 0 ? `−${Math.abs(n)}` : String(n);
 export const sign = (op: MathOperator | string) => op === '-' ? '−' : op;
 const opOf = (s: string): MathOperator => (s === '−' ? '-' : s) as MathOperator;
@@ -140,7 +135,7 @@ export type BalancePlan = {
   dealtAt: number[]; steps: ProofStep[]; final: string; ok: boolean;
 };
 
-export function balancePlan(puzzle: BalancePuzzle, choiceIndex: number, mode: ProofMode, t?: T): BalancePlan {
+export function balancePlan(puzzle: BalancePuzzle, choiceIndex: number, t?: T): BalancePlan {
   const { leftDisplay, rightValue: right, choices } = puzzle.payload;
   const value = Number(choices[choiceIndex]);
   const parts = parseBalance(leftDisplay);
@@ -585,7 +580,7 @@ export function repairPlan(puzzle: RepairPatternPuzzle, values: number[], mode: 
   const full = sequence.map((v, i) => v ?? solution[gaps.indexOf(i)]);
   const rule = patternRule(full as number[]);
   const filled = sequence.map((v, i) => v ?? values[gaps.indexOf(i)]);
-  const firstBad = gaps.findIndex((g, k) => values[k] !== solution[k]);
+  const firstBad = gaps.findIndex((_, k) => values[k] !== solution[k]);
   const checked = mode === 'attempt' && firstBad >= 0 ? firstBad + 1 : gaps.length;
   const ok = firstBad < 0;
   const used = [...values];
@@ -609,7 +604,7 @@ export function repairPlan(puzzle: RepairPatternPuzzle, values: number[], mode: 
 /* ---------- route grid ---------- */
 
 export type RoutePlan = { cells: number[]; values: number[]; moves: number; steps: ProofStep[]; final: string; ok: boolean };
-export function routePlan(puzzle: RouteGridPuzzle, cells: number[], t: T = (k, o) => String(o?.defaultValue ?? k)): RoutePlan {
+export function routePlan(puzzle: RouteGridPuzzle, cells: number[]): RoutePlan {
   const p = puzzle.payload;
   const { values, failedAt } = routeValue(p, cells);
   const moves = failedAt >= 0 ? failedAt : cells.length - 1;

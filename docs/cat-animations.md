@@ -2,6 +2,28 @@
 
 See the [movement study](art/cat-motion-study.md) for animation references, movement refinements and validation. Its 15 November cartoon review covers tapered legs, higher bend positions, softer swing timing, exported paw curl and reduced body roll.
 
+In the 3D room, tapping free floor sends the cat to a spark. The same two-paw catch (`playPounce`) ends mouse chases. The cat completes the landing before following a new tap. Daytime outings can use `playInvite` to turn toward the player and beckon twice. Run `node scripts/check-room-activities.mjs` to exercise those sequences.
+
+During floor ball play, a one-finger swipe starting on the active ball sends it along the projected floor. The gesture is disabled with Reduce Motion. Each release has its own impulse ID so resuming a step cannot launch the ball twice. The cat follows the rolling body and briefly holds it on paw contact. The mouse follows a separate path with short hops and turns. Run `node scripts/check-room-camera.mjs` for gestures at different zoom levels and `node scripts/check-native-room.mjs` for the physical contacts.
+
+Petting and meal progress temporarily frame the cat through the native camera. The overlay shares this transform so that touches track the objects. The player's pinch and pan stay separate. Reduce Motion uses a fixed close-up for strokes and skips automatic meal framing and the spark game.
+
+In the 3D room, `petLean` opens an interactive session. The actor turns its flank toward the camera, then projects the head, ear centres, shoulders and hips into room coordinates. A touch near an ear folds that ear with damped recovery unless Reduce Motion is on. `CatPettingSurface` maps each touch through the current camera. `utils/cat-petting.ts` allows a little overlap between zones and keeps the previous reaction for 280 ms on release. The `petHead`, `petBack` and `petBelly` loops crossfade as the finger moves. Done or seven seconds without contact ends the session. A standalone `petLean` keeps its one-shot completion. Run `node scripts/check-cat-expression.mjs` to exercise all three coats, reduced motion and both exit paths.
+
+Run `node scripts/check-cat-stepping.mjs --all-skins` after changing the hind legs. It checks for one lift per step, floor clearance, and planted contacts across frame rates.
+
+## Coat and meal timing
+
+The 1024-pixel atlas in `scripts/3d/game_cat.py` holds the tabby pattern and broad colour gradients. `scripts/3d/cat_fur.py` grows tapered geometry in one extra skinned mesh. The three corners of each hair share the colour and interpolated weights at its root. Keep the seed stable across coats and regenerate all three together. The room removes the fur mesh when the estimated cat height on screen drops below 78 points. It reattaches the same mesh at 96 points. `showCatFur` uses both the manual and automatic camera scales. Portraits use the complete model. Temporal filtering is limited to care close-ups.
+
+Check the exported data with `node scripts/check-native-cat-skin.mjs` and sample deformations with `scripts/3d/review-native-cat.py`.
+
+The final stride toward a feeder turns the cat toward the bowl. Wait for the last paw to settle before starting the eating clip and camera close-up. At a rug edge, solve each pad's height after the last step has placed the feet. Remove that pad's previous lift when capturing the next step so the surface height is applied only once. The meal test checks continuity of the head, nose and four paws from three approach directions and at two rug edges.
+
+`constants/cat-meal.json` lists the five contact frames of the 96-frame eating clip. They drive both the Blender muzzle dips and the room's hunger updates. The room plays the clip over eight seconds. A shorter helping keeps the same playback speed and stops after the appropriate number of bites. Three of the bites also scatter crumbs. The room holds the bowl before the refill keys until the camera pulls back or the next helping starts. Keep those effects aligned if you retime the action. Run `node scripts/check-cat-meals.mjs` to compare each saved increment to the actual frame rendered at 30, 60 and 120 FPS.
+
+## Registering clips
+
 The exporter and app both read `scripts/3d/clips.json`. Each entry is `[frameCount, fps]`. A new key automatically becomes a `CatAnimationId` and can be used by a room activity step. All three cat skins must contain the same clips.
 
 1. Add the clip's frame count and rate to `scripts/3d/clips.json`.
@@ -34,7 +56,7 @@ For a command initiated by a menu, pass the timestamp returned by `onRoomInterac
 
 `constants/cat-gaits.json` shares stride lengths, stance proportions and paw offsets between the Blender exporter and native playback. `trot` and `run` are native locomotion clips added by `game_cat.py`; activity plans continue to request `walk`. The native planner chooses a maximum pace from the task and distance. Sleep and return-home trips walk, longer ordinary trips trot, and long toy/mouse approaches can run. Actual clearance and curvature limit speed locally. The first stride and final approach stay at walking speed, with smooth acceleration and braking between them.
 
-Animation phase follows distance traveled. Gait changes preserve phase, outgoing clips follow the same distance clock, and hysteresis prevents repeated switching near a speed threshold. Planted paws use world contacts; an adjustment step lifts a foot before it overextends during a blend. Turning uses its original launch stride even after the locomotion stride changes. The running pose adds restrained shoulder/pelvis flex and a trailing tail. Reduce Motion retains a stable walking pose.
+Animation phase follows distance traveled. Gait changes preserve phase, outgoing clips follow the same distance clock, and hysteresis prevents repeated switching near a speed threshold. Planted paws use world contacts; an adjustment step lifts a foot before it overextends during a blend. Turning uses its original launch stride even after the locomotion stride changes. The running pose adds restrained shoulder/pelvis flex and a trailing tail. The baked neck reaches before forepaw contact and the chin dips just after loading. Walk and trot use two small dips per stride, with a single larger arc per running bound. `scripts/check-cat-gaits.mjs` bounds head pitch at steady speed and checks that eyelids stay independent of the distance clock. The last airborne pad starts lowering during braking and the head eases up with the final 200 ms foot placement. Reduce Motion retains a stable walking pose.
 
 The plush-paw pass uses strides of 0.80, 0.86 and 1.20 rig units for walk, trot and run. The run's hind contacts occur at phases 0.80 and 0.90, before the next fore contacts at 0.00 and 0.10. Recovery first peels the heel, then lifts the toes; a small opposite fore/hind swing bias keeps the mitten volumes apart without moving planted feet. `cat_gaits.paw_swing` supplies this shared walk/trot/run trajectory. Grounded travel still matches the distance clock.
 

@@ -7,7 +7,7 @@ from mathutils.bvhtree import BVHTree
 from cat_model import solid_material
 
 
-class _SkinSurface:
+class SkinSurface:
     def __init__(self, mesh, arm):
         mesh.data.calc_loop_triangles()
         self.mesh = mesh
@@ -33,14 +33,15 @@ class _SkinSurface:
                              for index, weight in zip(indices, barycentric)), Vector()).normalized()
         return location, smooth_normal, indices, barycentric
 
-    def bind(self, name, vertices, faces, materials, slots=None):
+    def bind(self, name, vertices, faces, materials, slots=None, roots=None):
         data = bpy.data.meshes.new(name)
         data.from_pydata(vertices, [], faces)
-        topology = bmesh.new()
-        topology.from_mesh(data)
-        bmesh.ops.recalc_face_normals(topology, faces=list(topology.faces))
-        topology.to_mesh(data)
-        topology.free()
+        if roots is None:
+            topology = bmesh.new()
+            topology.from_mesh(data)
+            bmesh.ops.recalc_face_normals(topology, faces=list(topology.faces))
+            topology.to_mesh(data)
+            topology.free()
         obj = bpy.data.objects.new(name, data)
         bpy.context.collection.objects.link(obj)
         for material in materials:
@@ -49,8 +50,9 @@ class _SkinSurface:
             polygon.use_smooth = True
             polygon.material_index = slots[polygon.index] if slots else 0
         groups = {}
-        for vertex in data.vertices:
-            _, _, indices, barycentric = self.sample(vertex.co)
+        if roots is None:
+            roots = (([v.index], *self.sample(v.co)[2:]) for v in data.vertices)
+        for group, indices, barycentric in roots:
             weights = {}
             for index, factor in zip(indices, barycentric):
                 for source in self.mesh.data.vertices[index].groups:
@@ -64,9 +66,9 @@ class _SkinSurface:
                     continue
                 if joint not in groups:
                     groups[joint] = obj.vertex_groups.new(name=joint)
-                groups[joint].add([vertex.index], weight/total, 'REPLACE')
+                groups[joint].add(group, weight/total, 'REPLACE')
         obj.parent = self.arm
-        obj.modifiers.new('Collar skin deformation', 'ARMATURE').object = self.arm
+        obj.modifiers.new('Surface deformation', 'ARMATURE').object = self.arm
         return obj
 
 
@@ -116,9 +118,8 @@ def _bell(surface, center, gold):
     return surface.bind('Collar gold bell', vertices, faces, [gold, shadow], slots)
 
 
-def add_collar(arm, mesh):
+def add_collar(surface):
     """Return closed accessories, each vertex barycentrically bound to the skin."""
-    surface = _SkinSurface(mesh, arm)
     red = solid_material('Red collar leather', 'C4473F', .56)
     gold = solid_material('Collar warm gold', 'E6AE51', .30)
     gold.node_tree.nodes.get('Principled BSDF').inputs['Metallic'].default_value = .35

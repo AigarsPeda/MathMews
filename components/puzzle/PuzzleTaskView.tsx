@@ -34,25 +34,6 @@ import { MultipleChoiceTask } from "@/components/puzzle/MultipleChoiceTask";
 import { TargetBuildTask } from "@/components/puzzle/TargetBuildTask";
 import { TrueFalseTask } from "@/components/puzzle/TrueFalseTask";
 import type { MathOperator, Puzzle } from "@/types/puzzle";
-import {
-  asBalancePuzzle,
-  asComparePuzzle,
-  asEstimatePuzzle,
-  asFairSharePuzzle,
-  asFixMistakePuzzle,
-  asFractionBuildPuzzle,
-  asFractionEquivalentPuzzle,
-  asFractionMatchPuzzle,
-  asFunctionMachinePuzzle,
-  asMultipleChoicePuzzle,
-  asNumberLinePuzzle,
-  asOperationPathPuzzle,
-  asOrderNumbersPuzzle,
-  asPairSumPuzzle,
-  asPatternNextPuzzle,
-  asTargetBuildPuzzle,
-  asTrueFalsePuzzle,
-} from "@/utils/puzzle-type";
 
 type PuzzleTaskViewProps = {
   storyHostsAnswer?: boolean;
@@ -172,253 +153,73 @@ export function PuzzleTaskView({
     value={checkedAttempt?.answer.kind === 'place_value' ? checkedAttempt.answer.state : placeValue} onChange={onPlaceValueChange} answered={answered} retryOnly={checkedAttempt?.correct === false} />;
   if (isOptionalChallengePuzzle(puzzle)) return <ChallengeTask {...{ initialAnswer: initialChallengeAnswer, initialIndices: initialChallengeAnswer?.kind === "budget" ? initialChallengeAnswer.indices : undefined }} puzzle={puzzle} answered={answered} onAnswerChange={onChallengeAnswerChange} onDragStateChange={onDragStateChange} />;
   if (puzzle.type === "find_all_pairs") return <FindAllPairsTask AnswerRow={AnswerRow} puzzle={puzzle} pairs={foundPairs} answered={answered} canAttempt={hasLives} onIncorrectAttempt={onIncorrectAttempt} onChange={onFoundPairsChange} />;
-  const fractionMatchPuzzle = asFractionMatchPuzzle(puzzle);
-  if (fractionMatchPuzzle) {
-    return (
-      <FractionMatchTask
-        canAttempt={hasLives}
-        puzzle={fractionMatchPuzzle}
-        selectedByPair={selectedByPair} onToggleWedge={onToggleWedge}
-        matchedIds={fractionMatchMatchedIds}
-        selectedId={fractionMatchSelectedId}
-        wrongIds={fractionMatchWrongIds}
-        answered={answered}
-        isCorrect={isCorrect}
-        onTapCard={onTapFractionMatchCard}
-      />
-    );
-  }
+  const result = { answered, isCorrect };
+  const choice = { ...result, selectedIndex, incorrectAttempt, onSelect: onSelectChoice };
+  const operators = { ...result, AnswerRow, selectedOperators, onSelectOperator };
+  const proof = { AnswerRow, checkedModel, checkedResult };
 
-  const orderNumbersPuzzle = asOrderNumbersPuzzle(puzzle);
-  if (orderNumbersPuzzle) {
-    return (
-      <OrderNumbersTask
-        puzzle={orderNumbersPuzzle}
-        order={numberOrder}
-        answered={answered}
-        isCorrect={isCorrect}
-        onMove={onMoveOrder}
-        onSwap={onSwapOrder}
-        onDragStateChange={onDragStateChange}
-      />
-    );
+  switch (puzzle.type) {
+    case "fraction_match":
+      return (
+        <FractionMatchTask {...result} puzzle={puzzle} canAttempt={hasLives}
+          selectedByPair={selectedByPair} onToggleWedge={onToggleWedge}
+          matchedIds={fractionMatchMatchedIds} selectedId={fractionMatchSelectedId}
+          wrongIds={fractionMatchWrongIds} onTapCard={onTapFractionMatchCard} />
+      );
+    case "order_numbers":
+      return <OrderNumbersTask {...result} puzzle={puzzle} order={numberOrder}
+        onMove={onMoveOrder} onSwap={onSwapOrder} onDragStateChange={onDragStateChange} />;
+    case "pattern_next":
+      return <PatternNextTask {...choice} puzzle={puzzle} AnswerRow={AnswerRow} onDragStateChange={onDragStateChange} />;
+    case "function_machine":
+      return <FunctionMachineTask {...choice} puzzle={puzzle} AnswerRow={AnswerRow} />;
+    case "fraction_build":
+      return <FractionBuildTask {...result} puzzle={puzzle} shadedPieces={fractionPieces}
+        selectedSlices={fractionSelectedSlices} onChangeShaded={onChangeFractionPieces} onToggleSlice={onToggleFractionSlice} />;
+    case "number_line":
+      return <NumberLineTask {...result} puzzle={puzzle} selectedValue={numberLineValue} onSelectValue={onSelectNumberLineValue} />;
+    case "pair_sum":
+      return <PairSumTask {...result} puzzle={puzzle} AnswerRow={AnswerRow} selectedIndices={pairIndices}
+        onToggleIndex={onTogglePairIndex} onPairChange={onPairChange} onDragStateChange={onDragStateChange} />;
+    case "true_false": {
+      const hostedProof = playbackOwnsControls ? checkedModel : undefined;
+      return <>
+        {hostedProof}
+        <TrueFalseTask {...choice} puzzle={puzzle} arithmeticModel AnswerRow={AnswerRow}
+          playbackOwnsControls={playbackOwnsControls} hasHostedProof={hostedProof != null} />
+      </>;
+    }
+    case "balance":
+      return <BalanceTask {...choice} puzzle={puzzle} AnswerRow={AnswerRow} onSolutionShown={onSolutionShown} />;
+    case "fix_mistake":
+      return <FixMistakeTask {...choice} {...proof} puzzle={puzzle} />;
+    case "estimate":
+      return <EstimateTask {...choice} {...proof} puzzle={puzzle} />;
+    case "fair_share":
+      return <FairShareTask {...choice} {...proof} puzzle={puzzle} playbackOwnsControls={playbackOwnsControls}
+        initialDistribution={initialDistribution} onDistributionChange={onDistributionChange} onUseHelp={onUseHelp} />;
+    case "fraction_equivalent":
+      return <FractionEquivalentTask {...choice} {...proof} puzzle={puzzle} playbackOwnsControls={playbackOwnsControls} />;
+    case "compare":
+      return <CompareTask {...choice} puzzle={puzzle} playbackOwnsControls={playbackOwnsControls} checkedModel={checkedModel} />;
+    case "operation_path":
+      return <OperationPathTask {...operators} puzzle={puzzle} />;
+    case "target_build":
+      return <TargetBuildTask {...operators} puzzle={puzzle} />;
+    case "multiple_choice":
+    case undefined: {
+      const shapeAttempt = puzzle.everyday?.model.kind === 'shapes' && checkedAttempt?.answer.kind === 'choice'
+        ? checkedAttempt : undefined;
+      return (
+        <MultipleChoiceTask {...choice} puzzle={puzzle} AnswerRow={AnswerRow} onClear={() => onSelectChoice(null)}
+          retainPracticeDrawing={retainPracticeDrawing} playbackOwnsControls={playbackOwnsControls}
+          checkedModel={checkedModel} initialDistribution={initialDistribution} onDistributionChange={onDistributionChange}
+          onSolutionShown={onSolutionShown}
+          selectedIndex={shapeAttempt?.answer.kind === 'choice' ? shapeAttempt.answer.index : selectedIndex}
+          isCorrect={shapeAttempt?.correct ?? isCorrect} />
+      );
+    }
+    default:
+      return null;
   }
-
-  const patternNextPuzzle = asPatternNextPuzzle(puzzle);
-  if (patternNextPuzzle) {
-    return (
-      <PatternNextTask AnswerRow={AnswerRow}
-        puzzle={patternNextPuzzle}
-        onDragStateChange={onDragStateChange}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const functionMachinePuzzle = asFunctionMachinePuzzle(puzzle);
-  if (functionMachinePuzzle) {
-    return (
-      <FunctionMachineTask AnswerRow={AnswerRow}
-        puzzle={functionMachinePuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const fractionPuzzle = asFractionBuildPuzzle(puzzle);
-  if (fractionPuzzle) {
-    return (
-      <FractionBuildTask
-        puzzle={fractionPuzzle}
-        shadedPieces={fractionPieces}
-        selectedSlices={fractionSelectedSlices}
-        answered={answered}
-        isCorrect={isCorrect}
-        onChangeShaded={onChangeFractionPieces}
-        onToggleSlice={onToggleFractionSlice}
-      />
-    );
-  }
-
-  const numberLinePuzzle = asNumberLinePuzzle(puzzle);
-  if (numberLinePuzzle) {
-    return (
-      <NumberLineTask
-        puzzle={numberLinePuzzle}
-        selectedValue={numberLineValue}
-        answered={answered}
-        isCorrect={isCorrect}
-        onSelectValue={onSelectNumberLineValue}
-      />
-    );
-  }
-
-  const pairSumPuzzle = asPairSumPuzzle(puzzle);
-  if (pairSumPuzzle) {
-    return (
-      <PairSumTask AnswerRow={AnswerRow}
-        puzzle={pairSumPuzzle}
-        selectedIndices={pairIndices}
-        answered={answered}
-        isCorrect={isCorrect}
-        onToggleIndex={onTogglePairIndex}
-        onPairChange={onPairChange}
-        onDragStateChange={onDragStateChange}
-      />
-    );
-  }
-
-  const trueFalsePuzzle = asTrueFalsePuzzle(puzzle);
-  if (trueFalsePuzzle) {
-    const hostedProof = playbackOwnsControls ? checkedModel : undefined;
-    return <>
-      {hostedProof}
-      <TrueFalseTask arithmeticModel playbackOwnsControls={playbackOwnsControls} AnswerRow={AnswerRow} hasHostedProof={hostedProof != null}
-        puzzle={trueFalsePuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    </>;
-  }
-
-  const balancePuzzle = asBalancePuzzle(puzzle);
-  if (balancePuzzle) {
-    return (
-      <BalanceTask AnswerRow={AnswerRow}
-        onSolutionShown={onSolutionShown}
-        puzzle={balancePuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const fixMistakePuzzle = asFixMistakePuzzle(puzzle);
-  if (fixMistakePuzzle) {
-    return (
-      <FixMistakeTask {...{ AnswerRow, checkedModel, checkedResult }}
-        puzzle={fixMistakePuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const estimatePuzzle = asEstimatePuzzle(puzzle);
-  if (estimatePuzzle) {
-    return (
-      <EstimateTask {...{ AnswerRow, checkedModel, checkedResult }}
-        puzzle={estimatePuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const fairSharePuzzle = asFairSharePuzzle(puzzle);
-  if (fairSharePuzzle) {
-    return (
-      <FairShareTask {...{ AnswerRow, checkedModel, checkedResult, playbackOwnsControls }} initialDistribution={initialDistribution} onDistributionChange={onDistributionChange}
-        puzzle={fairSharePuzzle}
-        onUseHelp={onUseHelp}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const fractionEquivalentPuzzle = asFractionEquivalentPuzzle(puzzle);
-  if (fractionEquivalentPuzzle) {
-    return (
-      <FractionEquivalentTask {...{ AnswerRow, checkedModel, checkedResult, playbackOwnsControls }}
-        puzzle={fractionEquivalentPuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const comparePuzzle = asComparePuzzle(puzzle);
-  if (comparePuzzle) {
-    return (
-      <CompareTask {...{ playbackOwnsControls, checkedModel }}
-        puzzle={comparePuzzle}
-        selectedIndex={selectedIndex}
-        incorrectAttempt={incorrectAttempt}
-        isCorrect={isCorrect}
-        answered={answered}
-        onSelect={onSelectChoice}
-      />
-    );
-  }
-
-  const operationPathPuzzle = asOperationPathPuzzle(puzzle);
-  if (operationPathPuzzle) {
-    return (
-      <OperationPathTask AnswerRow={AnswerRow}
-        puzzle={operationPathPuzzle}
-        selectedOperators={selectedOperators}
-        answered={answered}
-        isCorrect={isCorrect}
-        onSelectOperator={onSelectOperator}
-      />
-    );
-  }
-
-  const targetBuildPuzzle = asTargetBuildPuzzle(puzzle);
-  if (targetBuildPuzzle) {
-    return (
-      <TargetBuildTask AnswerRow={AnswerRow}
-        puzzle={targetBuildPuzzle}
-        selectedOperators={selectedOperators}
-        answered={answered}
-        isCorrect={isCorrect}
-        onSelectOperator={onSelectOperator}
-      />
-    );
-  }
-
-  const multipleChoicePuzzle = asMultipleChoicePuzzle(puzzle);
-  if (!multipleChoicePuzzle) {
-    return null;
-  }
-
-  const shapeAttempt = multipleChoicePuzzle.everyday?.model.kind === 'shapes' && checkedAttempt?.answer.kind === 'choice' ? checkedAttempt : undefined;
-  return (
-    <MultipleChoiceTask onClear={() => onSelectChoice(null)} retainPracticeDrawing={retainPracticeDrawing} playbackOwnsControls={playbackOwnsControls} AnswerRow={AnswerRow} checkedModel={checkedModel} initialDistribution={initialDistribution} onDistributionChange={onDistributionChange}
-      onSolutionShown={onSolutionShown}
-      puzzle={multipleChoicePuzzle}
-      selectedIndex={shapeAttempt?.answer.kind === 'choice' ? shapeAttempt.answer.index : selectedIndex}
-      incorrectAttempt={incorrectAttempt}
-      isCorrect={shapeAttempt?.correct ?? isCorrect}
-      answered={answered}
-      onSelect={onSelectChoice}
-    />
-  );
 }

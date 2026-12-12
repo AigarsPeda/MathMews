@@ -28,6 +28,26 @@ for (const coat of ['orange', 'grey', 'white']) {
       if (weight === 0) assert.equal(joints[i][k], stable, 'Unused influence slots never reference hidden prop bones');
     });
   }
+  const fur = model.nodes.find(n => n.name === 'Short plush fur');
+  assert.ok(fur && fur.skin === node.skin, `${coat}: fur follows the same skeleton`);
+  const fibres = model.meshes[fur.mesh].primitives;
+  assert.equal(fibres.length, 1, 'Keep the hairs in one primitive');
+  const strand = fibres[0];
+  assert.equal(strand.material, primitive.material, 'Reuse the coat atlas');
+  const hair = accessor(strand.indices).flat();
+  assert.ok(hair.length > 30000 && hair.length < 65536, 'Dense coat within the 16-bit vertex budget');
+  const uv = accessor(strand.attributes.TEXCOORD_0);
+  const mix = accessor(strand.attributes.WEIGHTS_0), bones = accessor(strand.attributes.JOINTS_0);
+  for (let i=0; i<hair.length; i+=3) {
+    const root = hair[i];
+    assert.ok(Math.abs(mix[root].reduce((a,b)=>a+b,0)-1)<1e-5, 'Normalized follicle weights');
+    for (const v of [hair[i+1],hair[i+2]]) {
+      assert.deepEqual(bones[v], bones[root], 'A hair cannot span two joint sets');
+      assert.deepEqual(mix[v], mix[root], 'The tip follows the roots through curled poses');
+      assert.deepEqual(uv[v], uv[root], 'Each strand inherits its root colour');
+    }
+  }
+  console.log(`${coat}: ${hair.length/3} skinned hairs`);
   // GLB splits vertices at attribute seams; weld their positions for topology.
   const welded = new Map(), ids = positions.map(p => {
     const key = p.map(v => Math.round(v * 100000)).join(',');

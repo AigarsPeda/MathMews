@@ -42,6 +42,16 @@ for(const skin of skins) {
     }
     assert.ok(gap>.005,`${skin}/${gait}: same-side mitten volumes clear throughout the entire cycle (${gap})`);
     for(const [index,name] of names.entries()) {
+      if(gait==='walk' && index>=2) {
+        const heights=Array.from({length:41},(_,i)=>
+          sampleCatClip(gait,(spec.offsets[index]+spec.stance+(1-spec.stance)*i/40)%1)[name][13]);
+        const peak=heights.indexOf(Math.max(...heights));
+        assert.ok(peak>=17 && peak<=23);
+        for(let i=1;i<heights.length;i++) {
+          const change=(heights[i]-heights[i-1])*(i<=peak?1:-1);
+          assert.ok(change>-.001,`${skin}/${name}: one smooth arc per rear step at sample ${i}`);
+        }
+      }
       const recovery=(spec.offsets[index]+spec.stance+(1-spec.stance)*.55)%1;
       const paw=sampleCatClip(gait,recovery)[name];
       assert.ok(axis(paw,rest[name],[0,0,1])[1]>.20,`${skin}/${gait}/${name}: toes lift during recovery, rather than pointing into the floor`);

@@ -171,7 +171,7 @@ function RouteGridTask({ puzzle, initialAnswer, answered, onAnswerChange }: Cont
     <Announce trigger={path.join(',')} message={t("challenges.routeStatus", { value, count: path.length - 1, total: moves })} />
     <View testID="play-entry-model" nativeID="play-entry-model" onLayout={e => setGridWidth(e.nativeEvent.layout.width)} style={[styles.grid, { alignSelf: "stretch" }]}>
       <RouteGridSurface width={gridWidth} columns={columns} count={cells.length} path={path} miss={answered && !solved} />
-      {Array.from({ length: Math.ceil(cells.length / columns) }, (_, row) => <View key={row} style={styles.gridRow}>{cells.slice(row * columns, (row + 1) * columns).map((step, col) => {
+      {Array.from({ length: Math.ceil(cells.length / columns) }, (_, row) => <View key={row} style={styles.gridRow}>{cells.slice(row * columns, (row + 1) * columns).map((_, col) => {
         const index = row * columns + col;
         const next = [...path, index];
         const canMove = !answered && getRouteValue(puzzle, next) !== null;
@@ -208,7 +208,6 @@ export function ChallengeTask({ puzzle, ...controls }: Controls & { puzzle: Opti
 
 const styles = StyleSheet.create({
   wrap: { gap: moderateScale(10) },
-  caption: { fontSize: moderateScale(17), lineHeight: moderateScale(23), color: Ink.soft, textAlign: "center" },
   tiles: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: PATTERN_GAP },
   sequence: { flexDirection: "row", alignItems: "center", gap: PATTERN_GAP },
   patternSlot: { alignItems: "center" },
@@ -225,8 +224,6 @@ const styles = StyleSheet.create({
   cellWrap: { flex: 1 },
   gridCell: { height: ROUTE_CELL, alignItems: "center", justifyContent: "center" },
   routeNumber: { alignSelf: "stretch", textAlign: "center", textAlignVertical: "center", includeFontPadding: false, fontSize: moderateScale(28), lineHeight: moderateScale(34), paddingHorizontal: 12 },
-  gridLabel: { fontSize: moderateScale(14), lineHeight: moderateScale(18), fontWeight: "700", color: Ink.soft, textAlign: "center" },
-  currentLabel: { color: GameColors.primaryDark },
   action: { alignSelf: "center", minHeight: 44, paddingHorizontal: 12, justifyContent: "center" },
   actionPressed: { opacity: 0.7 },
   actionText: { fontSize: moderateScale(17), fontWeight: "800", color: GameColors.primaryDark, textAlign: "center" }, disabled: { opacity: 0.4 },

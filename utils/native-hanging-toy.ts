@@ -2,6 +2,8 @@ import type { NativeRoomObject, Vec3 } from '@/utils/native-room-world';
 
 export type HangingToyState = { x: number; z: number; vx: number; vz: number; touching: boolean };
 export const HANGING_TOY_LENGTH = .80;
+// The planner and physics both measure contact from the animated paw pivot.
+export const HANGING_TOY_PAD_RADIUS = .075;
 
 /** Gravity and damping keep the ball on its string after a paw impulse. */
 export function advanceHangingToy(state: HangingToyState, dt: number, scale: number, hit?: Vec3): HangingToyState {
