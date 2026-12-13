@@ -424,8 +424,42 @@ final class NativeDragTests: XCTestCase {
    XCTAssertTrue(app.buttons["See result"].waitForExistence(timeout: 12), id)
   }
  }
+ func testAdditionBalance() {
+  openFixture("v2-easy-addition-explore-8-1")
+  let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
+  app.activate()
+  let three = app.buttons["response-key-3"], check = app.buttons["Check answer"]
+  XCTAssertTrue(three.waitForExistence(timeout: 15))
+  let equation = app.descendants(matching: .any)["bridge-equation"].firstMatch
+  XCTAssertEqual(equation.label, "□ + 1 = 3")
+  let answer = app.staticTexts["response-value"]
+  XCTAssertEqual(app.staticTexts.matching(identifier: "response-value").count, 1)
+  XCTAssertEqual(answer.label, "Your answer: ?")
+  XCTAssertLessThan(answer.frame.maxX, app.frame.midX, "The keypad writes directly to the left pan")
+  three.tap()
+  XCTAssertEqual(answer.label, "Your answer: 3")
+  check.tap()
+  XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 5))
+  app.buttons["Try again"].tap()
+  XCTAssertEqual(answer.label, "Your answer: 3")
+  app.buttons["response-key-erase"].tap()
+  XCTAssertEqual(answer.label, "Your answer: ?")
+  app.buttons["response-key-2"].tap()
+  XCTAssertEqual(answer.label, "Your answer: 2")
+  // Retry adds a navigation row. Measure the equation immediately before the new submission.
+  let y = equation.frame.midY
+  check.tap()
+  let replay = app.buttons["Watch again"]
+  XCTAssertTrue(replay.waitForExistence(timeout: 10))
+  let result = app.descendants(matching: .any)["play-proof-equation"].firstMatch
+  XCTAssertEqual(result.label, "□ = 2")
+  XCTAssertEqual(result.frame.midY, y, accuracy: 3)
+  replay.tap()
+  XCTAssertTrue(replay.waitForExistence(timeout: 10))
+  XCTAssertEqual(result.label, "□ = 2")
+ }
  func testWrittenBalanceRetry() {
-  openFixture("v2-easy-addition-explore-5-2")
+  openFixture("v2-easy-easy-addition-explore-8-path-review-1")
   continueAfterFailure = false
   let app = XCUIApplication(bundleIdentifier: "com.mathmews.app")
   app.activate()
@@ -455,7 +489,7 @@ final class NativeDragTests: XCTestCase {
   XCTAssertEqual(value.label, "Your answer: 5")
   XCTAssertTrue(check.isEnabled)
   check.tap()
-  expectProof(app, "8 + 5 = 13")
+  expectProof(app, "□ = 5")
   seeResult(app)
  }
  func testBalanceReveal() {

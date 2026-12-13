@@ -44,6 +44,12 @@ export function transformEquation(s: EquationState, operation: 'add' | 'divide',
 }
 /** The unknown is a box for the youngest players and x from medium on. */
 export const unknownSymbol = (difficulty?: string) => difficulty === 'easy' ? '□' : 'x';
+/** A single missing addend. Both pans fit two rows of up to five unit blocks. */
+export function isBoxAddition(puzzle: Puzzle): puzzle is EquationBoardPuzzle & { difficulty: 'easy' } {
+  if (puzzle.type !== 'equation_board' || puzzle.difficulty !== 'easy' || !puzzle.response) return false;
+  const { a, b, c } = puzzle.payload;
+  return a === 1 && b > 0 && b <= 3 && c > b && c <= 10;
+}
 export function equationText({ a, b, c }: EquationState, unknown = 'x') {
   return `${a === 1 ? '' : a}${unknown}${b === 0 ? '' : ` ${b < 0 ? '−' : '+'} ${Math.abs(b)}`} = ${c}`;
 }

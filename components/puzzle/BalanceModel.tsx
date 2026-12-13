@@ -124,7 +124,7 @@ export function BalanceModel({ model, choice, checked, onSolutionShown, pan }: P
   const substituted = parts ? leftText.replace('?', choice ?? '?') : model.leftDisplay;
   return <View style={styles.stage}>
     <RevealSurface beats={beats} replayable={weigh}>
-      <BalanceScale wide rightWidth={groups ? 96 : undefined} tilt={tilt} leftAction={pan} accessibilityLabel={pan ? undefined : `${leftText} = ${model.rightValue}`} leftBump={choice}
+      <BalanceScale rightWidth={groups ? 96 : undefined} tilt={tilt} leftAction={pan} accessibilityLabel={pan ? undefined : `${leftText} = ${model.rightValue}`} leftBump={choice}
         left={<Focus active={weigh && beats.landed === 1} dimmed={weigh && !beats.settled && beats.landed >= 2}>{left}</Focus>}
         right={<Focus active={weigh && beats.landed === 2} dimmed={weigh && !beats.settled && beats.landed < 2}>
           {right}</Focus>} />
