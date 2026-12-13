@@ -297,6 +297,18 @@ const dimensions = id => {
   return object.max.map((value,axis) => value-object.min[axis]);
 };
 const diningHeight = dimensions('kitchenDiningTable')[1], chairHeight = dimensions('kitchenChairMint')[1];
+const kitchen = sections.DECORATION_IDS_BY_STORE_TAB.kitchen;
+for (const id of ['kitchenModernIslandSage', 'kitchenBarStoolOak', 'kitchenModernSinkSage',
+  'kitchenModernCounterSage', 'kitchenModernInductionSage', 'kitchenModernFridgeSage',
+  'kitchenModernWallCabinetSage', 'kitchenWallCabinetSage', 'kitchenModernFloorShelfSage',
+  'kitchenModernShelfSage', 'kitchenMicrowave', 'kitchenBreadBasket', 'windowPlain', 'plantTallGreen']) {
+  assert.equal(kitchen.filter(item => item === id).length, 1, `${id} is available once in the kitchen`);
+}
+const island = native.buildNativeRoomWorld({ ...base, sizeScale: roomSizes.ROOM_OBJECT_SCALE,
+  decorations: appendPlacedDecoration([], 'kitchenModernIslandSage') }).objects[0];
+const worktop = native.NATIVE_MODEL_CATALOG[island.modelId].supportSurfaces[0];
+assert.ok(worktop.max[1] * island.scale - dimensions('kitchenBarStoolOak')[1] > .14,
+  'The padded stool leaves legroom below the stone surface at shop scale');
 const bedroom = sections.DECORATION_IDS_BY_STORE_TAB.bedroom;
 for (const id of ['bedroomDoubleBed', 'bedroomNightstand', 'bedroomWardrobe', 'japaneseSeat',
   'bedroomRug', 'bedroomSlippers', 'windowOakWide', 'curtainBlueDrape', 'livingShelvingB',

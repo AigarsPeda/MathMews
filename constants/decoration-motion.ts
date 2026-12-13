@@ -35,6 +35,7 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   wallSpotBellRose: [0, .14, .40],
   wallSpotBarOak: [0, .14, .40],
   wallSpotBarChrome: [0, .14, .40],
+  kitchenModernWallCabinetSage: [0, .003, .169],
   lampFloorArc: [.72, 1.33, 0],
   lampFloorTripod: [0, 1.30, 0],
   lampFloorPaper: [0, .80, 0],

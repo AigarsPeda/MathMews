@@ -6,6 +6,7 @@ import type { CatDecorationId } from "@/constants/cat-decorations";
 export const STORE_PLACEMENT_SCALES = {
   // Match dining-chair backs and dining surfaces to the standing-height doors.
   kitchenDiningTable: 1.2, officeKitchenTable: 1.2,
+  kitchenBarStoolOak: .8,
   kitchenChairWindsor: 1.2, kitchenChairMint: 1.2,
   kitchenChairUpholstered: 1.2, kitchenChairBistro: 1.2,
   chairClassicA: 1.2, chairOfficeA: 1.2, chairOfficeMain: 1.2,

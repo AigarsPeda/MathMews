@@ -147,7 +147,13 @@ export const OFFICE_DECORATION_STORE_IDS = storeIds(
   OFFICE_DECORATION_IDS, DESK_DECORATION_STORE_IDS, COMPUTER_DECORATION_STORE_IDS,
   BOOKS_DECORATION_IDS, ["chairOfficeA", "chairOfficeMain", "chairGamingA", "lampTableBanker"],
 );
-export const KITCHEN_DECORATION_STORE_IDS = storeIds(KITCHEN_DECORATION_IDS, ["officeKitchenTable"]);
+export const KITCHEN_DECORATION_STORE_IDS = storeIds(
+  ["kitchenModernIslandSage", "kitchenBarStoolOak", "kitchenModernSinkSage", "kitchenModernCounterSage",
+   "kitchenModernInductionSage", "kitchenModernFridgeSage", "kitchenModernWallCabinetSage", "kitchenWallCabinetSage",
+   "kitchenModernFloorShelfSage", "kitchenModernShelfSage", "kitchenMicrowave", "kitchenBreadBasket",
+   "windowPlain", "plantTallGreen"],
+  KITCHEN_DECORATION_IDS, ["officeKitchenTable"],
+);
 export const BEDROOM_DECORATION_STORE_IDS = storeIds(
   ["bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
    "bedroomRug", "bedroomSlippers", "windowOakWide", "curtainBlueDrape",

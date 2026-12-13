@@ -15,7 +15,8 @@ import living_room
 from interior_details import DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
 LIVING_IDS=living_room.LIVING_IDS
 BEDROOM_IDS=BEDROOM_FURNITURE | {'curtainBlueDrape'}
-DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS
+SAGE_KITCHEN_IDS={model for model in MODERN_KITCHEN_IDS if model.endswith('Sage')} | {'kitchenBarStoolOak','kitchenWallCabinetSage'}
+DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -945,7 +946,9 @@ def render_furniture(entries):
   catalog_path=OUT/'native/catalog.json'
   if (id in DETAIL_IDS or contact and contact.get('bathroom_kind')=='bath') and catalog_path.exists():
    meta=json.loads(catalog_path.read_text()).get(id)
-   if meta:
+   # The tall hood needs the entire product in its tile, while the native
+   # pivot and placement scale still align the oven with neighboring counters.
+   if meta and id != 'kitchenModernInductionSage':
     center=Vector((meta['center'][0],-meta['center'][2],meta['center'][1]))
     scene.camera.location=center+Vector(ROOM_VIEW_DIRECTION);aim(scene.camera,center);scene.camera.data.ortho_scale=meta['renderScale']
   scene.render.fps=12;scene.frame_start=1;scene.frame_end=count
@@ -990,6 +993,8 @@ def main():
  if ONLY=='branding':branding();return
  if ONLY=='store-furniture':
   render_furniture([e for e in entries if e['id'] in STORE_FURNITURE_IDS]);return
+ if ONLY=='sage-kitchen':
+  render_furniture([e for e in entries if e['id'] in SAGE_KITCHEN_IDS]);return
  if ONLY=='modern-kitchen':
   render_furniture([e for e in entries if e['id'] in MODERN_KITCHEN_IDS]);return
  if ONLY=='cat-feeders':

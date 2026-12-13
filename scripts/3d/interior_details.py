@@ -5,6 +5,7 @@ import bpy
 import numpy as np
 
 from room_finishes import rgb, texture_material
+from modern_kitchen import MODERN_KITCHEN_FINISHES
 
 SOFAS = {
     'sofaA': '97B398', 'sofaB': '97B398', 'sofaCornerSage': '9BB69F',
@@ -154,6 +155,8 @@ def cabinet_front(model):
     tone = np.where(edge > .8, 1.08, .96 - .17 * rib) - .16 * moulding
     base = 'C99466' if model.endswith('Oak') else (
         '63B4B1' if model.startswith('bathroom') else 'A1B69A')
+    if model == 'kitchenWallCabinetSage':
+        base = MODERN_KITCHEN_FINISHES['Sage'][0]
     return texture_material('Fluted front', rgb(base) * tone[:, :, None], relief, .6)
 
 

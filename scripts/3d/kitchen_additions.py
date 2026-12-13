@@ -1,6 +1,7 @@
 """Kitchen storage, counter seating, mixers, dining chairs and cozy living-room pieces."""
 import math
 import bpy
+from modern_kitchen import MODERN_KITCHEN_FINISHES
 
 KITCHEN_ADDITION_IDS = {
     'kitchenWallCabinetSage', 'kitchenWallCabinetOak', 'kitchenWallCabinetGlass',
@@ -24,7 +25,8 @@ def build_kitchen_addition(id, h):
 
     if id.startswith('kitchenWallCabinet'):
         glass = id == 'kitchenWallCabinetGlass'
-        color = 'sage' if id == 'kitchenWallCabinetSage' else 'wood'
+        sage = id == 'kitchenWallCabinetSage'
+        color = h['material']('Modern Sage matte cabinetry', MODERN_KITCHEN_FINISHES['Sage'][0], .64) if sage else 'wood'
         width, depth, height = 1.72, .47, 1.00
         box('Cabinet back', (0, .19, .54), (width, .10, height), color, .04)
         for x in (-width / 2, width / 2):
@@ -54,7 +56,10 @@ def build_kitchen_addition(id, h):
                 if id == 'kitchenWallCabinetOak':
                     box('Oak door panel border', (x, -.297, .55), (.66, .026, .75), 'paper', .02)
                     box('Inset oak door panel', (x, -.315, .55), (.56, .015, .64), 'wood', .015)
-                handle(x / 3, -.312 if color == 'sage' else -.341, .40, .12)
+                if sage:
+                    box('Cabinet handle', (x / 4, -.319, .295), (.04, .065, .22), 'gold', .016)
+                else:
+                    handle(x / 3, -.341, .40, .12)
 
     elif id == 'kitchenIsland':
         box('Island recessed plinth', (0, 0, .075), (1.78, .88, .15), 'wood', .035)
@@ -72,25 +77,37 @@ def build_kitchen_addition(id, h):
         sphere('Green apple', (-.61, .10, 1.39), (.08, .08, .085), 'green')
 
     elif id.startswith('kitchenBarStool'):
-        if id == 'kitchenBarStoolMetal':
+        if id == 'kitchenBarStoolOak':
+            oak = h['material']('Smoked oak', '815135', roughness=.49)
+            leather = h['material']('Espresso leather', '49352B', roughness=.55)
+            for side in (-1, 1):
+                for edge in (-1, 1):
+                    leg = box('Tapered oak leg', (side*.238, edge*.238, .43), (.067, .067, .85), oak, .016)
+                    leg.rotation_euler = (edge*.119, -side*.119, 0)
+                    for vertex in leg.data.vertices:
+                        if vertex.co.z < 0:
+                            vertex.co.x *= .75
+                            vertex.co.y *= .75
+                box('Oak foot rest', (0, side*.253, .31), (.51, .044, .053), oak, .012)
+                box('Oak cross rail', (side*.253, 0, .31), (.044, .51, .053), oak, .012)
+            box('Seat apron', (0, 0, .81), (.534, .534, .09), oak, .034)
+            box('Rounded bar stool seat', (0, 0, .91), (.64, .62, .144), leather, .062)
+        elif id == 'kitchenBarStoolMetal':
             cylinder('Wide stool base', (0, 0, .055), .31, .11, 'silver')
             cylinder('Pedestal stool stem', (0, 0, .47), .047, .78, 'silver')
             torus('Circular footrest', (0, 0, .29), .24, .020, 'silver')
             cylinder('Mint bar stool seat', (0, 0, .91), .32, .14, 'teal')
             box('Low mint stool back', (0, .25, 1.09), (.56, .11, .28), 'teal', .09)
         else:
-            upholstered = id == 'kitchenBarStoolVelvet'
-            color = 'pink' if upholstered else 'wood'
-            splayed_legs(.87, 'gold' if upholstered else 'wood', .29)
+            splayed_legs(.87, 'gold', .29)
             for x in (-.245, .245):
-                box('Bar stool foot rail', (x, 0, .30), (.035, .51, .035), 'gold' if upholstered else 'wood', .010)
+                box('Bar stool foot rail', (x, 0, .30), (.035, .51, .035), 'gold', .010)
             for y in (-.245, .245):
-                box('Bar stool cross rail', (0, y, .31), (.51, .035, .035), 'gold' if upholstered else 'wood', .010)
-            cylinder('Rounded bar stool seat', (0, 0, .91), .32, .12, color)
-            if upholstered:
-                box('Velvet bar stool back', (0, .255, 1.13), (.57, .15, .39), 'pink', .10)
-                for x in (-.19, .19):
-                    cylinder('Back support', (x, .255, .96), .018, .33, 'gold')
+                box('Bar stool cross rail', (0, y, .31), (.51, .035, .035), 'gold', .010)
+            cylinder('Rounded bar stool seat', (0, 0, .91), .32, .12, 'pink')
+            box('Velvet bar stool back', (0, .255, 1.13), (.57, .15, .39), 'pink', .10)
+            for x in (-.19, .19):
+                cylinder('Back support', (x, .255, .96), .018, .33, 'gold')
 
     elif id == 'kitchenMixerStand':
         box('Mixer rounded base', (0, 0, .07), (.78, .51, .13), 'pink', .09)

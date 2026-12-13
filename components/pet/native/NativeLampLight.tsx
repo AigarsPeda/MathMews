@@ -12,6 +12,7 @@ type Props = { castShadows?: boolean; spotlightPose?: ISharedValue<SpotlightAim 
 // Equal segments cover the authored opal diffusers, including both ends.
 const LINEAR_LAMP_DIFFUSERS: Record<string, { width: number; count: number }> = {
   bathroomLightStrip: { width: 1.80, count: 7 },
+  kitchenModernWallCabinetSage: { width: 1.55, count: 3 },
   bathroomLightVanity: { width: 1.01, count: 5 },
 };
 export function NativeLampLight({ object, active, editingObject, spotlightPose, castShadows }: Props) {

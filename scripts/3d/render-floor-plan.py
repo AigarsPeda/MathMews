@@ -142,7 +142,7 @@ def item(model, span):
 
 
 selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--bedroom', art.BEDROOM_IDS),
-                                              ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
+                                              ('--sage-kitchen', art.SAGE_KITCHEN_IDS), ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
 if selected is None:
     frame()
     contact_shadow(bpy.context.scene)

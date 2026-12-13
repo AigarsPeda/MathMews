@@ -214,7 +214,18 @@ for (const decorationId of Object.keys(LAMP_LIGHT_ORIGINS)) {
   assert.deepEqual(Array.from(actions, action => action.label), ['home.turnOffDecoration'], `${decorationId}: normal play offers only power`);
   assert.ok(!normal.some(({node}) => ['RoomRotationControls','RoomSpotlightControls'].includes(node.type)));
 }
-console.log('Verified every lamp offers only On/Off in normal play, including all wall spotlights.');
+// The cabinet has two independent controls. Lighting must not move its doors.
+const cabinet = { decorationId: 'kitchenModernWallCabinetSage', instanceId: 'task-light', offset: { x: 0, y: -.4 } };
+let openedCabinet;
+const cabinetMenu = decorationNode(render([cabinet], {
+  onTogglePlacedDecorationOpen: id => { openedCabinet = id; },
+}), cabinet.instanceId).node.props.menuActions;
+cabinetMenu.find(action => action.label === 'home.turnOnDecoration').onPress();
+assert.equal(toggled, cabinet.instanceId);
+assert.equal(openedCabinet, undefined);
+cabinetMenu.find(action => action.label === 'home.openItem').onPress();
+assert.equal(openedCabinet, cabinet.instanceId);
+console.log('Verified lamp power controls and independent kitchen cabinet doors and lighting.');
 let toggledCurtain;
 const curtain = { decorationId:'curtainRoseTieback', instanceId:'curtain', offset:{x:.3,y:-.3} };
 const curtainProps = { onTogglePlacedCurtain:id => { toggledCurtain=id; } };

@@ -1,4 +1,10 @@
 {
+  "kitchenModernWallCabinetSage": [
+    {
+      "node": "Under-cabinet diffuser",
+      "emission": [0.95, 0.67, 0.36, 1]
+    }
+  ],
   "halloweenGhostLantern": [
     {
       "node": "Ghost body",
