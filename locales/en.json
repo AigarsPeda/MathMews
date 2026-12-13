@@ -1571,7 +1571,7 @@
       "rooms": "Room sets",
       "collections": "Collections"
     },
-    "packWindowStorage": "Windows and their accessories stay in storage for this layout.",
+    "packStorage": "Pack items unused in this layout stay in storage.",
     "windowExteriorOnly": "Place this window or curtain on an exterior wall in another room.",
     "packIncludes": "Includes walls, flooring and furniture. Buying the set leaves your room as it is.",
     "packChoose": "Which room would you like to furnish?",

@@ -15,6 +15,7 @@ const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
 const { applyWalletOrder } = load('@/services/wallet/orders');
 const { isWindowFixture } = load('@/utils/apartment-windows');
+const { PLAN_ROOMS } = load('@/constants/apartment-layout');
 const { switchHomeRoom } = load('@/utils/home-rooms');
 const layouts = load('@/data/room-packs.json');
 const frames = [
@@ -119,8 +120,8 @@ for (const id of ROOM_PACK_IDS) {
   if (id === 'suiteModernBath') {
     assert.equal(target, 'bathroom');
     assert.equal(pack.coinPrice, 195);
-    assert.equal(pack.singlesTotal, 326);
-    assert.equal(pack.items.length, 13);
+    assert.equal(pack.singlesTotal, 340);
+    assert.equal(pack.items.length, 14);
     const { normalizeFurnitureColor } = load('@/utils/furniture-color');
     const { index } = load('@/constants/furniture-masks.json');
     for (const { id: model } of spec.items) {
@@ -136,7 +137,7 @@ for (const id of ROOM_PACK_IDS) {
   if (id === 'suiteModernKitchen') {
     assert.equal(target, 'kitchen');
     assert.equal(pack.coinPrice, 170);
-    assert.equal(pack.singlesTotal, 282);
+    assert.equal(pack.singlesTotal, 298);
     assert.equal(pack.items.find(i => i.itemId === 'kitchenBarStoolLoft').count, 2);
     const { normalizeFurnitureColor } = load('@/utils/furniture-color');
     const { index } = load('@/constants/furniture-masks.json');
@@ -150,7 +151,7 @@ for (const id of ROOM_PACK_IDS) {
   if (id === 'suiteGraphiteKitchen') {
     assert.equal(target, 'kitchen');
     assert.equal(pack.coinPrice, 205);
-    assert.equal(pack.singlesTotal, 382);
+    assert.equal(pack.singlesTotal, 410);
     assert.equal(spec.items.length, 16);
     assert.equal(pack.items.find(i => i.itemId === 'kitchenBarStoolWire').count, 2);
     const { normalizeFurnitureColor } = load('@/utils/furniture-color');
@@ -164,9 +165,53 @@ for (const id of ROOM_PACK_IDS) {
   const bought = applyWalletOrder(start, receipt);
   assert.equal(bought.pet, start.pet, id + ' should not redecorate on receipt');
   assert.equal(applyWalletOrder(bought, receipt), bought);
-  assert.equal(pack.items.reduce((sum, item) => sum + (item.count ?? 1), 0), spec.items.length + 2);
+  const art = spec.wallDecor ?? [];
+  assert.equal(pack.coinPrice, load('@/data/store-prices.json').pack[id]);
+  assert.equal(pack.items.reduce((sum, item) => sum + (item.count ?? 1), 0), spec.items.length + art.length + 2);
   const initial = reload(bought);
   const { pet, progress } = initial;
+  if (art.length || spec.items.some(item => item.inRoom)) {
+    // Test the actual apartment walls, including the shortened kitchen wall
+    // and the single mounting plane in the living area.
+    for (const slot of PLAN_ROOMS) {
+      const preview = createPackLayout(id, PACK_FRAME, slot.id);
+      const { onlyWall, backWallEnd, leftWindowEnd } = slot;
+      const world = buildNativeRoomWorld({ ...PACK_FRAME, onlyWall, backWallEnd, leftWindowEnd,
+        petSize: ROOM_CAT_SIZE * PACK_FRAME.sizeScale / ROOM_OBJECT_SCALE,
+        decorations: preview.placedDecorations, toys: preview.placedToys, layerOrder: preview.roomLayerOrder });
+      for (const o of world.objects) {
+        if (o.wallAxis === undefined) continue;
+        const context = [id, slot.id, o.modelId].join(' ');
+        const feedback = createRoomPlacementResolver(world, [o.instanceId]).feedback(o);
+        assert.equal(feedback.boundaries.length, 0, context + ' must fit the wall');
+        assert.equal(feedback.blockers.length, 0, context + ' must not overlap');
+      }
+    }
+  }
+  if (art.length) {
+    // A previous receipt must still furnish the entire room. Preserve any
+    // separately owned art, even across a reload and another receipt replay.
+    const old = JSON.parse(JSON.stringify(bought));
+    delete old.progress.roomPackWallDecorGranted;
+    for (const { id: model } of art) {
+      assert.equal(progress.decorationQuantities[model], 1, id + ' new delivery');
+      delete old.progress.decorationQuantities[model];
+      old.progress.decorationsUnlocked = old.progress.decorationsUnlocked.filter(item => item !== model);
+    }
+    const updated = reload(old);
+    const restored = reload(applyWalletOrder(updated, receipt));
+    const separate = reload({ ...bought, progress: { ...bought.progress, roomPackWallDecorGranted: undefined } });
+    for (const { id: model } of art) {
+      assert.equal(restored.progress.decorationQuantities[model], 1, id + ' upgrade');
+      assert.ok(restored.progress.decorationsUnlocked.includes(model));
+      assert.equal(separate.progress.decorationQuantities[model], 2, id + ' separately owned copy');
+    }
+    assert.equal(restored.wallet.coins, old.wallet.coins);
+    assert.ok(furnishRoom(restored.pet, restored.progress, id, target, PACK_FRAME));
+    const glazed = createPackLayout(id, PACK_FRAME, 'kidsRoom');
+    assert.ok(glazed.placedDecorations.some(o => isWindowFixture(o.decorationId)), id);
+    assert.ok(!glazed.placedDecorations.some(o => art.some(a => a.id === o.decorationId)), id);
+  }
   if (id === 'suiteGraphiteKitchen') {
     const additions = ['windowOakWide', 'bathroomLightLedge'];
     for (const model of additions) assert.equal(progress.decorationQuantities[model], 1, 'No duplicate on a new purchase');
@@ -222,7 +267,7 @@ for (const id of ROOM_PACK_IDS) {
     assert.equal(finishes.wall, spec.wall.replace('wall', 'room'));
     assert.equal(finishes.floor, spec.floor.replace('floor', 'room'));
     const items = [...saved.placedDecorations, ...saved.placedToys];
-    const expectedItems = spec.items.filter(item => !isWindowFixture(item.id)
+    const expectedItems = [...spec.items, ...art].filter(item => !isWindowFixture(item.id)
       || !['livingRoom', 'kitchen', 'diningRoom'].includes(target) && !(target === 'bathroom' && item.wallFlipped));
     assert.deepEqual(Array.from(items, item => item.decorationId ?? item.toyId).sort(),
       Array.from(expectedItems, item => item.id).sort(), id);

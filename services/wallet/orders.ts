@@ -1,4 +1,4 @@
-import { getStorePack, type StorePackItem } from '@/constants/store-packs';
+import { getStorePack, roomPackWallDecor, type StorePackItem } from '@/constants/store-packs';
 import type { GameSave } from '@/types/save';
 import { equipRoomProduct, isRoomProduct } from '@/utils/room-finishes';
 import { getToyOwnedCount } from '@/utils/toy-store';
@@ -20,13 +20,25 @@ function grantDecoration(progress: GameSave['progress'], itemId: CatDecorationId
   if (progress.storeGoal?.kind === 'decoration' && progress.storeGoal.id === id) progress.storeGoal = undefined;
 }
 
-// Original receipts have already been applied. Give those owners just the two
-// additions, even when a separately purchased copy is in use in another room.
-export function grantGraphiteKitchenLighting(save: GameSave): GameSave {
-  if (!save.progress.packsOwned.includes('suiteGraphiteKitchen') || save.progress.graphiteKitchenLightingGranted) return save;
-  const progress = { ...save.progress, graphiteKitchenLightingGranted: true };
-  grantDecoration(progress, 'windowOakWide');
-  grantDecoration(progress, 'bathroomLightLedge');
+// Existing receipts get only the additions. Don't count a separately purchased
+// copy as the pack's copy, or redecorate any rooms on load.
+export function grantRoomPackUpdates(save: GameSave): GameSave {
+  const { packsOwned = [], graphiteKitchenLightingGranted, roomPackWallDecorGranted } = save.progress;
+  const lighting = !graphiteKitchenLightingGranted && packsOwned.includes('suiteGraphiteKitchen');
+  if (!lighting && roomPackWallDecorGranted) return save;
+  const progress = { ...save.progress, roomPackWallDecorGranted: true };
+  if (lighting) {
+    grantDecoration(progress, 'windowOakWide');
+    grantDecoration(progress, 'bathroomLightLedge');
+    progress.graphiteKitchenLightingGranted = true;
+  }
+  if (!roomPackWallDecorGranted) {
+    for (const id of packsOwned) {
+      const pack = getStorePack(id)?.roomPack;
+      if (!pack) continue;
+      for (const item of roomPackWallDecor(pack)) grantDecoration(progress, item.id as CatDecorationId);
+    }
+  }
   return { ...save, progress };
 }
 
@@ -35,7 +47,7 @@ export function grantGraphiteKitchenLighting(save: GameSave): GameSave {
 export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
   if (save.appliedWalletOrderIds?.includes(order.id)) return save;
   const { kind, item_id: id } = order.request_payload;
-  const progress = { ...save.progress };
+  const progress = { ...(kind === 'pack' ? grantRoomPackUpdates(save) : save).progress };
   let pet = save.pet;
   const add = (ids: string[]) => [...new Set([...ids, id])];
   function grantFurniture(kind: StorePackItem['kind'], id: string) {

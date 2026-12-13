@@ -49,8 +49,8 @@ const roomImages: Record<RoomPackId, number> = {
   suiteChristmas: require('@/assets/3d/packs/suiteChristmas.webp'),
 };
 
-function itemCount(pack: StorePack) {
-  return pack.items.reduce((total, item) => total + (item.count ?? 1), 0);
+function itemCount(pack: StorePack, kind?: StorePackItem['kind']) {
+  return pack.items.reduce((total, item) => kind && item.kind !== kind ? total : total + (item.count ?? 1), 0);
 }
 
 function Thumbnail({ item, size, color }: { item: StorePackItem; size: number; color?: FurnitureColor }) {
@@ -142,8 +142,7 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
   const [room, setRoom] = useState<HomeRoomId>("livingRoom");
   const roomPack = selected?.roomPack;
   const layout = useMemo(() => roomPack && createPackLayout(roomPack, frame, room), [roomPack, frame, room]);
-  const extras = !!layout && !!selected && selected.items.some(item =>
-    item.kind === 'decoration' && !layout.placedDecorations?.some(piece => piece.decorationId === item.itemId));
+  const extras = !!layout && !!selected && itemCount(selected, 'decoration') > (layout.placedDecorations?.length ?? 0);
   const [visible, setVisible] = useState(false);
   const [getCoins, setGetCoins] = useState(false);
   const furnished = useRef(false);
@@ -234,7 +233,7 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
             {item.count && <Text style={styles.status}>×{item.count}</Text>}
           </View>} />}
         <View style={styles.footer}>
-          {extras && <Text style={styles.message}>{t('store.packWindowStorage')}</Text>}
+          {extras && <Text style={styles.message}>{t('store.packStorage')}</Text>}
           {selected.roomPack && owned.includes(selected.id)
             ? <FurnishRoom key={selected.id} room={room} setRoom={setRoom} id={selected.roomPack} frame={frame} homeRoomNames={homeRoomNames} applyRoomPack={applyRoomPack}
                 onFurnished={() => { furnished.current = true; close(); }} />

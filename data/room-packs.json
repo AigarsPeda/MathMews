@@ -15,13 +15,13 @@
     {"id":"livingSmallTable","x":-0.008753,"y":-0.208588,"scale":0.8},
     {"id":"lampTableCeramic","x":-0.01463,"y":-0.31072,"scale":0.8,"poweredOn":true,"furnitureColor":"oak","support":{"parent":12,"position":[-0.111089,1.063981,-0.036377],"heading":0}},
     {"id":"lampFloorPaper","x":0.65341,"y":0.170585,"scale":1.2,"poweredOn":true},
-    {"id":"poster4","x":-0.672902,"y":-0.37541,"scale":1.1,"rotationIndex":1},
-    {"id":"poster2","x":-0.447494,"y":-0.470391,"scale":1.3,"rotationIndex":1},
-    {"id":"poster5","x":-0.254771,"y":-0.518104,"scale":0.9,"rotationIndex":1},
-    {"id":"wallSpotCylinderBlack","x":-0.543593,"y":-0.509581,"scale":0.8,"wallFlipped":true,"poweredOn":true,"spotlightAngle":-16,"spotlightSwivel":44},
-    {"id":"wallSpotCylinderBlack","x":-0.338978,"y":-0.597898,"scale":0.8,"wallFlipped":true,"poweredOn":true,"spotlightAngle":-16,"spotlightSwivel":44},
-    {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7},
-    {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1}
+    {"id":"poster4","x":-0.672902,"y":-0.37541,"scale":1.1,"rotationIndex":1,"inRoom":{"livingRoom":{"x":0.672902,"y":-0.37541,"rotationIndex":0}}},
+    {"id":"poster2","x":-0.447494,"y":-0.470391,"scale":1.3,"rotationIndex":1,"inRoom":{"livingRoom":{"x":0.447494,"y":-0.470391,"rotationIndex":0}}},
+    {"id":"poster5","x":-0.254771,"y":-0.518104,"scale":0.9,"rotationIndex":1,"inRoom":{"livingRoom":{"x":0.254771,"y":-0.518104,"rotationIndex":0}}},
+    {"id":"wallSpotCylinderBlack","x":-0.543593,"y":-0.509581,"scale":0.8,"wallFlipped":true,"poweredOn":true,"spotlightAngle":-16,"spotlightSwivel":44,"inRoom":{"livingRoom":{"x":0.543593,"y":-0.509581,"spotlightSwivel":-44,"wallFlipped":false}}},
+    {"id":"wallSpotCylinderBlack","x":-0.338978,"y":-0.597898,"scale":0.8,"wallFlipped":true,"poweredOn":true,"spotlightAngle":-16,"spotlightSwivel":44,"inRoom":{"livingRoom":{"x":0.338978,"y":-0.597898,"spotlightSwivel":-44,"wallFlipped":false}}},
+    {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7,"inRoom":{"kitchen":{"x":0.614081,"y":-0.286288,"scale":1}}},
+    {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1,"inRoom":{"kitchen":{"x":0.595432,"y":-0.467228,"scale":1.1}}}
   ]},
   "suiteCitrusKids": {"target":"kidsRoom","wall":"wall31","floor":"floor14","pet":{"x":0.18,"y":0.35},"items":[
     {"id":"rugCloud","x":-0.552259,"y":0.667753,"scale":2.4},
@@ -99,18 +99,20 @@
     {"id":"chairRockingNursery","x":0.675513,"y":0.191182,"scale":1.4,"rotationDegrees":338},
     {"id":"kidsToyChest","x":-0.537977,"y":0.24802,"scale":0.9,"rotationDegrees":354}
   ]},
-  "suiteModernBath": {"target":"bathroom","wall":"wall37","floor":"floor37","pet":{"x":0.28,"y":0.144},"items":[
+  "suiteModernBath": {"target":"bathroom","wall":"wall37","floor":"floor37","pet":{"x":0.28,"y":0.144},"coinPrice":195,"items":[
     {"id":"bathroomBathSpa","x":-0.384096,"y":0.313097,"scale":1.8},
     {"id":"bathroomShowerSpa","x":-0.526742,"y":-0.384905,"scale":1.8,"rotationDegrees":90},
     {"id":"bathroomWcAni","x":0.311923,"y":-0.180621,"scale":1.3},
     {"id":"bathroomSpaVanity","x":0.768618,"y":-0.007446,"scale":1.6},
     {"id":"bathroomBathCarpet","x":0.41768,"y":0.229701,"scale":1.6,"furnitureColor":"sage"},
     {"id":"plantB","x":0.057827,"y":0.391679,"scale":1.3},
-    {"id":"bathroomMirrorSpa","x":0.756424,"y":-0.358149,"scale":1.3,"poweredOn":true},
-    {"id":"bathroomLightLedge","x":0.872437,"y":-0.624362,"scale":1.4,"poweredOn":true},
+    {"id":"bathroomMirrorSpa","x":0.756424,"y":-0.358149,"scale":1.3,"poweredOn":true,"inRoom":{"kitchen":{"x":0.687501,"y":-0.38294}}},
+    {"id":"bathroomLightLedge","x":0.872437,"y":-0.624362,"scale":1.4,"poweredOn":true,"inRoom":{"kitchen":{"x":0.705406,"y":-0.609176,"scale":1.1}}},
     {"id":"bathroomBotanicalShelf","x":0.375241,"y":-0.507806,"scale":1.2},
-    {"id":"bathroomHangingTowel","x":0.917138,"y":-0.188966,"scale":0.8,"furnitureColor":"sage"},
+    {"id":"bathroomHangingTowel","x":0.917138,"y":-0.188966,"scale":0.8,"furnitureColor":"sage","inRoom":{"kitchen":null}},
     {"id":"windowSpa","x":-0.873215,"y":-0.326765,"scale":1.2,"wallFlipped":true}
+  ],"wallDecor":[
+    {"id":"poster4","x":-0.928371,"y":-0.320655,"scale":1.3,"rotationIndex":1}
   ]},
   "suiteGraphiteKitchen": {"target":"kitchen","coinPrice":205,"wall":"wall31","floor":"floor20","pet":{"x":0.229,"y":0.36},"items":[
     {"id":"kitchenGraphiteOven","x":-0.874268,"y":-0.227473,"floorPivot":[-2.302,-2.302],"scale":1.8,"rotationDegrees":90},
@@ -129,8 +131,11 @@
     {"id":"kitchenWireBasket","x":-0.57151,"y":0.266847,"scale":1},
     {"id":"windowOakWide","x":-0.451466,"y":-0.659118,"scale":1.3,"wallFlipped":true,"furnitureColor":"charcoal"},
     {"id":"bathroomLightLedge","x":0.422153,"y":-0.790765,"scale":1.5,"poweredOn":true,"furnitureColor":"charcoal"}
+  ],"wallDecor":[
+    {"id":"poster2","x":-0.364783,"y":-0.581665,"scale":1.2,"rotationIndex":1},
+    {"id":"poster5","x":-0.196249,"y":-0.658432,"scale":1.2,"rotationIndex":1}
   ]},
-  "suiteModernKitchen": {"target":"kitchen","wall":"wall34","floor":"floor20","pet":{"x":-0.27,"y":0.29},"items":[
+  "suiteModernKitchen": {"target":"kitchen","wall":"wall34","floor":"floor20","pet":{"x":-0.27,"y":0.29},"coinPrice":170,"items":[
     {"id":"kitchenLoftRange","x":-0.94972,"y":-0.197954,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
     {"id":"kitchenLoftSink","x":-0.62756,"y":-0.428372,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
     {"id":"kitchenLoftPantry","x":-0.113821,"y":-0.529286,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
@@ -141,6 +146,8 @@
     {"id":"kitchenLoftJar","x":-0.097525,"y":0.041424,"scale":1,"support":{"parent":3,"position":[-0.949367,1.232532,0.025316],"heading":-1.570796}},
     {"id":"lampPendantLoft","x":0.050266,"y":-0.318985,"scale":1.5,"poweredOn":true},
     {"id":"windowOakWide","x":0.805992,"y":-0.421959,"scale":1.6,"furnitureColor":"charcoal"}
+  ],"wallDecor":[
+    {"id":"bathroomBotanicalShelf","x":0.575896,"y":-0.449028,"scale":1.7}
   ]},
   "suiteModernBedroom": {"target":"bedroom","wall":"wall31","floor":"floor4","pet":{"x":0.115,"y":0.31},"items":[
     {"id":"bedroomRug","x":-0.200836,"y":0.636498,"scale":3},
@@ -162,12 +169,12 @@
     {"id":"sofaBlueClassic","x":-0.621241,"y":-0.123145,"scale":1.3,"rotationDegrees":90},
     {"id":"windowOakWide","x":0.714851,"y":-0.461558,"scale":1.9},
     {"id":"curtainCreamLinen","x":0.812402,"y":-0.517542,"scale":2.1},
-    {"id":"livingShelvingA","x":-0.803528,"y":-0.489891,"scale":1.2,"wallFlipped":true},
-    {"id":"livingShelvingB","x":-0.646984,"y":-0.390913,"scale":0.9,"wallFlipped":true},
-    {"id":"officeClockAni","x":-0.439939,"y":-0.677296,"scale":1.9,"wallFlipped":true},
-    {"id":"poster1","x":0.924748,"y":-0.225253},
+    {"id":"livingShelvingA","x":-0.803528,"y":-0.489891,"scale":1.2,"wallFlipped":true,"inRoom":{"livingRoom":{"x":0.418777,"y":-0.632898,"scale":1.3,"wallFlipped":false}}},
+    {"id":"livingShelvingB","x":-0.646984,"y":-0.390913,"scale":0.9,"wallFlipped":true,"inRoom":{"livingRoom":{"x":0.427621,"y":-0.410188,"scale":1.1,"wallFlipped":false}}},
+    {"id":"officeClockAni","x":-0.439939,"y":-0.677296,"scale":1.9,"wallFlipped":true,"inRoom":{"livingRoom":{"x":0.854729,"y":-0.51857,"scale":2.1,"wallFlipped":false}}},
+    {"id":"poster1","x":0.924748,"y":-0.225253,"inRoom":{"kitchen":{"x":0.603755,"y":-0.402872,"scale":1.4}}},
     {"id":"shelfWood","x":-0.020146,"y":-0.343087,"scale":1.6,"rotationDegrees":90},
-    {"id":"wallSpotBellBrass","x":0.845435,"y":-0.399563,"poweredOn":true,"spotlightAngle":-20,"spotlightSwivel":-44},
+    {"id":"wallSpotBellBrass","x":0.845435,"y":-0.399563,"poweredOn":true,"spotlightAngle":-20,"spotlightSwivel":-44,"inRoom":{"kitchen":{"x":0.494653,"y":-0.548867}}},
     {"id":"lampTableCeramic","x":-0.037829,"y":-0.465792,"scale":0.8,"poweredOn":true,"support":{"parent":8,"position":[-0.159113,2.088167,0.020274],"heading":-1.570796}},
     {"id":"plantTallGreen","x":0.806835,"y":0.087361,"scale":1.8,"rotationDegrees":21},
     {"id":"plantTallBlue","x":-0.890428,"y":0.098336,"scale":1.3,"rotationDegrees":18},
@@ -180,7 +187,7 @@
     {"id":"bowlBlue","x":0.329322,"y":0.397384,"scale":0.8},
     {"id":"blueBall","toy":true,"x":0.166,"y":0.392,"rotationIndex":1}
   ]},
-  "suiteKitchen": {"target":"kitchen","wall":"wall31","floor":"floor33","pet":{"x":-0.291,"y":0.165},"items":[
+  "suiteKitchen": {"target":"kitchen","wall":"wall31","floor":"floor33","pet":{"x":-0.291,"y":0.165},"coinPrice":240,"items":[
     {"id":"kitchenModernFloorShelfSage","x":0.030006,"y":-0.297704,"wallFlipped":true},
     {"id":"kitchenModernCounterSage","x":-0.192288,"y":-0.215859,"wallFlipped":true},
     {"id":"kitchenModernSinkSage","x":-0.537281,"y":-0.090985,"wallFlipped":true},
@@ -194,10 +201,12 @@
     {"id":"plantTallGreen","x":0.855761,"y":0.093139,"scale":1.4,"rotationDegrees":20},
     {"id":"lampTableMushroom","x":0.367369,"y":-0.223759,"poweredOn":true,"support":{"parent":4,"position":[-0.177058,1.232989,0.198027],"heading":0}},
     {"id":"windowPlain","x":-0.695266,"y":-0.460487,"scale":1.5,"wallFlipped":true},
-    {"id":"kitchenModernWallCabinetSage","x":-0.903108,"y":-0.393799,"scale":1.1,"wallFlipped":true,"poweredOn":true},
-    {"id":"kitchenModernWallCabinetSage","x":-0.173556,"y":-0.732809,"scale":1.5,"wallFlipped":true,"poweredOn":true},
+    {"id":"kitchenModernWallCabinetSage","x":-0.903108,"y":-0.393799,"scale":1.1,"wallFlipped":true,"poweredOn":true,"inRoom":{"livingRoom":null}},
+    {"id":"kitchenModernWallCabinetSage","x":-0.173556,"y":-0.732809,"scale":1.5,"wallFlipped":true,"poweredOn":true,"inRoom":{"livingRoom":null}},
     {"id":"kitchenMicrowave","x":-0.773616,"y":-0.07438,"wallFlipped":true,"support":{"parent":3,"position":[-0.269259,1.232989,-0.082464],"heading":0}},
     {"id":"kitchenBreadBasket","x":-0.121025,"y":-0.333342,"scale":1.1,"rotationDegrees":85,"support":{"parent":1,"position":[0.572182,1.232989,-0.042582],"heading":-0.087266}}
+  ],"wallDecor":[
+    {"id":"livingShelvingB","x":-0.592131,"y":-0.466476,"scale":1,"wallFlipped":true}
   ]},
   "suiteBedroom": {"target":"bedroom","wall":"wall31","floor":"floor33","pet":{"x":-0.007,"y":0.327},"items":[
     {"id":"bedroomRug","x":0.184819,"y":0.482031,"scale":2.3,"rotationDegrees":90},
@@ -217,7 +226,7 @@
     {"id":"bedroomSlippers","x":-0.544892,"y":0.229969,"rotationDegrees":93},
     {"id":"plantB","x":-0.001141,"y":0.406657,"scale":1.2,"rotationDegrees":30}
   ]},
-  "suiteBath": {"target":"bathroom","wall":"wall10","floor":"floor27","pet":{"x":0.025,"y":0.3},"items":[
+  "suiteBath": {"target":"bathroom","wall":"wall10","floor":"floor27","pet":{"x":0.025,"y":0.3},"coinPrice":200,"items":[
     {"id":"bathroomBathClawfootCream","x":-0.344486,"y":-0.187381,"scale":2,"wallFlipped":true},
     {"id":"bathroomWcAni","x":0.3162,"y":-0.161344,"scale":1.4},
     {"id":"bathroomWcFurniture","x":0.706399,"y":-0.071336,"scale":1.2},
@@ -228,12 +237,14 @@
     {"id":"rugBraidedRound","x":-0.14387,"y":0.54542,"scale":1.8},
     {"id":"bathroomBathCarpet","x":0.435861,"y":0.26364},
     {"id":"bathroomBathWindow","x":-0.281346,"y":-0.70255,"scale":1.4,"wallFlipped":true},
-    {"id":"bathroomHangingTowel","x":-0.685044,"y":-0.310403,"scale":1.1,"wallFlipped":true},
-    {"id":"bathroomSmallShelf","x":-0.160812,"y":-0.454057,"wallFlipped":true},
-    {"id":"bathroomLightStrip","x":-0.869535,"y":-0.589823,"scale":1.1,"wallFlipped":true,"poweredOn":true},
+    {"id":"bathroomHangingTowel","x":-0.685044,"y":-0.310403,"scale":1.1,"wallFlipped":true,"inRoom":{"livingRoom":{"x":0.352275,"y":-0.439233,"scale":1,"wallFlipped":false}}},
+    {"id":"bathroomSmallShelf","x":-0.160812,"y":-0.454057,"wallFlipped":true,"inRoom":{"livingRoom":{"x":0.137507,"y":-0.472349,"wallFlipped":false}}},
+    {"id":"bathroomLightStrip","x":-0.869535,"y":-0.589823,"scale":1.1,"wallFlipped":true,"poweredOn":true,"inRoom":{"livingRoom":{"x":0.243342,"y":-0.820098,"scale":1,"wallFlipped":false}}},
     {"id":"bathroomMirror","x":0.900364,"y":-0.444522,"scale":2.2},
     {"id":"bathroomLightGlobe","x":0.4529,"y":-0.514656,"scale":0.9,"poweredOn":true},
-    {"id":"bathroomLightGlobe","x":0.801934,"y":-0.364158,"scale":0.9,"poweredOn":true}
+    {"id":"bathroomLightGlobe","x":0.801934,"y":-0.364158,"scale":0.9,"poweredOn":true,"inRoom":{"kitchen":{"x":0.695992,"y":-0.422541,"scale":0.8}}}
+  ],"wallDecor":[
+    {"id":"poster2","x":-0.222484,"y":-0.652691,"scale":1.2,"rotationIndex":1}
   ]},
   "suiteOffice": {"target":"office","wall":"wall36","floor":"floor35","pet":{"x":0.158,"y":0.26},"items":[
     {"id":"bedroomRug","x":-0.147798,"y":0.412041,"scale":2.4},
@@ -269,13 +280,13 @@
     {"id":"officeClockAni","x":-0.241477,"y":-0.731079,"scale":1.4,"wallFlipped":true},
     {"id":"booksPile","x":0.061634,"y":0.470233,"scale":0.9,"rotationDegrees":352}
   ]},
-  "suiteChristmas": {"target":"livingRoom","wall":"wall31","floor":"floor4","pet":{"x":0.158,"y":0.26},"items":[
+  "suiteChristmas": {"target":"diningRoom","wall":"wall31","floor":"floor4","pet":{"x":0.158,"y":0.26},"coinPrice":200,"items":[
     {"id":"bedroomRug","x":0.137944,"y":0.523862,"scale":2.2,"rotationDegrees":90},
     {"id":"winterTree","x":0.066767,"y":-0.293946,"scale":1.3},
     {"id":"windowOakWide","x":-0.831498,"y":-0.316788,"scale":1.6,"wallFlipped":true},
-    {"id":"curtainCreamLinen","x":-0.744761,"y":-0.436432,"scale":1.8,"wallFlipped":true,"curtainOpen":true},
-    {"id":"winterGarland","x":-0.735416,"y":-0.876896,"scale":1.4,"wallFlipped":true},
-    {"id":"winterGarland","x":0.735416,"y":-0.876896,"scale":1.4},
+    {"id":"curtainCreamLinen","x":-0.744761,"y":-0.436432,"scale":1.8,"wallFlipped":true,"curtainOpen":true,"inRoom":{"bedroom":{"x":-0.695,"y":-0.451,"scale":1.7}}},
+    {"id":"winterGarland","x":-0.735416,"y":-0.876896,"scale":1.4,"wallFlipped":true,"inRoom":{"livingRoom":null}},
+    {"id":"winterGarland","x":0.735416,"y":-0.876896,"scale":1.4,"inRoom":{"kitchen":{"x":0.594135,"y":-0.881217,"scale":1.3}}},
     {"id":"sofaCreamCloud","x":0.796761,"y":-0.035213,"scale":1.4},
     {"id":"livingSmallTable","x":0.279271,"y":0.184262,"scale":1.4},
     {"id":"japaneseCup","x":0.175196,"y":0.000108,"scale":0.9,"support":{"parent":7,"position":[-0.531359,1.028905,-0.117774],"heading":0}},
@@ -284,8 +295,10 @@
     {"id":"kitchenChairUpholstered","x":-0.639337,"y":0.144073,"scale":1.2,"rotationDegrees":151},
     {"id":"kitchenChairUpholstered","x":-0.204588,"y":-0.035525,"scale":1.2,"rotationDegrees":13},
     {"id":"japaneseSeat","x":-0.28751,"y":0.307738,"scale":2,"rotationDegrees":152},
-    {"id":"poster1","x":0.615612,"y":-0.370797,"scale":1},
-    {"id":"poster4","x":0.862938,"y":-0.274889,"scale":0.9},
+    {"id":"poster1","x":0.615612,"y":-0.370797,"scale":1,"inRoom":{"kitchen":{"x":0.526738,"y":-0.409834}}},
+    {"id":"poster4","x":0.862938,"y":-0.274889,"scale":0.9,"inRoom":{"kitchen":{"x":0.730531,"y":-0.332509}}},
     {"id":"sofaPillow","x":0.019522,"y":0.462623,"scale":1.4,"rotationDegrees":90}
+  ],"wallDecor":[
+    {"id":"bathroomBotanicalShelf","x":-0.668039,"y":-0.325013,"scale":1.4,"wallFlipped":true}
   ]}
 }

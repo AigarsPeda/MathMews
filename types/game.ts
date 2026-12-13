@@ -219,6 +219,8 @@ export type Progress = {
   packsOwned: string[];
   /** Includes both new purchases and the one-time update to the original kitchen. */
   graphiteKitchenLightingGranted?: boolean;
+  /** Existing pack receipts have received their solid-wall alternatives. */
+  roomPackWallDecorGranted?: boolean;
   /** Cat beds the player owns. */
   bedsUnlocked: string[];
   /** Cat toys the player owns. */

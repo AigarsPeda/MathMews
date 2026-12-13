@@ -6,7 +6,7 @@ import { normalizeLearningEvidence } from "@/utils/learning-evidence";
 import { PUZZLE_PATHS, migratePathProgress } from "@/constants/puzzle-path";
 import { PUZZLE_CONTENT_VERSION } from "@/constants/puzzles";
 import { normalizePendingWalletPurchases } from "@/services/wallet/offline-orders";
-import { grantGraphiteKitchenLighting } from "@/services/wallet/orders";
+import { grantRoomPackUpdates } from "@/services/wallet/orders";
 import { isCatFeederDecorationId } from "@/constants/cat-supplies-decorations";
 import { createWorldClock, normalizeWorldClock } from '@/utils/world-clock';
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
@@ -336,7 +336,7 @@ function parseGameSave(
     );
 
     return {
-      save: grantGraphiteKitchenLighting(grantCatPlanRewards({
+      save: grantRoomPackUpdates(grantCatPlanRewards({
         ...(parsed as GameSave),
         accountOwnerId: typeof parsed.accountOwnerId === 'string' ? parsed.accountOwnerId : undefined,
         worldClock: normalizeWorldClock(parsed.worldClock),

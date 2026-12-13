@@ -1575,7 +1575,7 @@
       "rooms": "Istabas",
       "collections": "Kolekcijas"
     },
-    "packWindowStorage": "Šajā zonā logi un to piederumi paliks krājumā.",
+    "packStorage": "Komplekta priekšmeti, kas šeit nav izmantoti, paliks krājumā.",
     "windowExteriorOnly": "Logu vai aizkarus vari novietot citā istabā pie ārsienas.",
     "packIncludes": "Komplektā ir sienu apdare, grīda un mēbeles. Iegāde pati par sevi istabu nemaina.",
     "packChoose": "Kuru istabu vēlies iekārtot?",
