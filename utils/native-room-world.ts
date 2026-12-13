@@ -247,9 +247,9 @@ export function buildNativeRoomWorld(options: {
       // Sofa variants already contain their quarter turn in the exported model.
       const variant = modelId === 'sofaB' ? Math.PI / 2 : 0;
       const at = (p: Vec3) => rotate(rotate(p, variant), heading).map((v, i) => position[i] + v * scale) as Vec3;
-      // The loft sofa has deep throw pillows at both ends. Keep the tail
+      // These sofas have deep throw pillows at both ends. Keep the tail
       // clear of them while leaving cushion in front of the landing paws.
-      object.seat = at([0, .70, modelId === 'sofaLoft' ? .28 : .16]);
+      object.seat = at([0, .70, modelId === 'sofaLoft' || modelId === 'sofaPoppy' ? .28 : .16]);
       // Rest along the cushions, choosing the end that faces the camera at
       // positive X/Z. This keeps the face visible on either sofa orientation.
       const alongSeat = heading + variant + Math.PI / 2;

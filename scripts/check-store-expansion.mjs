@@ -18,7 +18,8 @@ const feederIds = Array.from(load('@/constants/cat-supplies-decorations').CAT_FE
 const collections = {
   catItems: feederIds,
   plants: ['plantOlive'],
-  desks: ['deskCitrus'], computers: ['computerDual'],
+  desks: ['deskStudio', 'deskCitrus'], computers: ['computerStudio', 'computerDual'],
+  tables: ['tablePoppy'], furniture: ['shelfGrid'],
   chairs: ['chairShell', 'chairSwivel', 'kitchenBarStoolWire', 'kitchenBarStoolLoft', 'chairCove', 'chairSling', 'kitchenBarStoolOak', 'kitchenBarStoolMetal', 'kitchenBarStoolVelvet', 'kitchenChairWindsor', 'kitchenChairMint', 'kitchenChairUpholstered', 'kitchenChairBistro', 'chairRockingOak'],
   living: ['livingDuo', 'livingPouf', 'livingLowTable', 'chairRockingOak', 'livingFireplaceCream', 'winterTree', 'winterGarland'],
   sofas: sofaIds, bathroom: newBathroomIds,
@@ -31,7 +32,7 @@ const collections = {
   bedroom: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.bedroom).filter(id => id.startsWith('bedroom') || id.startsWith('kids')),
   halloween: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.halloween) };
 const ids = Array.from(new Set(Object.values(collections).flat()));
-assert.equal(ids.length, 173);
+assert.equal(ids.length, 184);
 const { tryPurchaseDecoration, getDecorationStorePrice } = load('@/utils/decoration-store');
 const { appendPlacedDecoration } = load('@/utils/room-placement');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
@@ -319,11 +320,11 @@ for (const width of [320,390,414,768]) {
     const bedside = at('bedroomNightstand').seat;
     assert.ok(bed.seat > bedside && bed.seat < bedside * 1.45, `${id}: mattress near the bedside table`);
   }
-  for (const id of ['livingSmallTable','livingTable','japaneseTable','tableTan','tablePink','tableBlue','tablePurple']) {
+  for (const id of ['tablePoppy','livingSmallTable','livingTable','japaneseTable','tableTan','tablePink','tableBlue','tablePurple']) {
     assert.ok(at(id).seat < lowest, `${id}: lower than all sofa cushions`);
   }
   for (const id of ['chairShell','chairSwivel','chairOfficeA','chairOfficeMain','chairClassicA','chairGamingA']) {
-    for (const desk of ['deskCitrus','deskOffice','deskWoodA','officeDrawingTable','bedroomVanity']) {
+    for (const desk of ['deskStudio','deskCitrus','deskOffice','deskWoodA','officeDrawingTable','bedroomVanity']) {
       const ratio = at(id).seat / at(desk).seat;
       assert.ok(ratio > .51 && ratio < .7, `${id} leaves knee space at ${desk}`);
     }

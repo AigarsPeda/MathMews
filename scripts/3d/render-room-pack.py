@@ -70,7 +70,7 @@ for o in objs:
         if model == 'windowPlain' and part.name == 'Window muntin':
             part.location.y -= .0006
         if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass','Reading diffuser','Cube diffuser','Mirror halo','Oak shelf diffuser','Votive flame','Pendant diffuser','Hood diffuser','Undercabinet light')) or (
-                name in ('suiteModern','suiteModernKitchen','suiteGraphiteKitchen') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
+                name in ('suiteModern','suiteModernKitchen','suiteGraphiteKitchen','suitePoppyKids') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
             glow(part)
     if model.startswith('window'):lit('Window',(-1,-y,1.66) if x < -2 else (x,.99,1.66),53,.85)
     if model=='winterTree':lit('Christmas',(x+.44,-y-.44,z+1.5),12,.51)
@@ -96,8 +96,8 @@ for o in objs:
     if model=='bathroomBathWindow':lit('Transom', (x+.31,-y,z+.4),15,.50)
     for part in parts:part.name=model+" "+part.name
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.262))
-art.finish(bpy.context.object,'Ground',{'suiteCitrusKids':'E5E5EA','suiteModernBath':'756F68','suiteGraphiteKitchen':'E0E2E1','suiteModernKitchen':'D5CFC9','suiteModernBedroom':'D8CBC1','suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
-daylight = name in ('suiteGraphiteKitchen','suiteCitrusKids')
+art.finish(bpy.context.object,'Ground',{'suitePoppyKids':'DBDFE8','suiteCitrusKids':'E5E5EA','suiteModernBath':'756F68','suiteGraphiteKitchen':'E0E2E1','suiteModernKitchen':'D5CFC9','suiteModernBedroom':'D8CBC1','suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
+daylight = name in ('suiteGraphiteKitchen','suiteCitrusKids','suitePoppyKids')
 neutral = name in ('suiteModernBath','suiteModernBedroom','suiteModernKitchen') or daylight
 if neutral and name != 'suiteModernBath':
     ground = bpy.context.object.data.materials[0].node_tree.nodes['Principled BSDF']
@@ -111,7 +111,7 @@ for source,color,power,loc,size in [('Warm key',(1,.90,.76),540,(2,-4,7),5),
     obj.data.size=size
     obj.location=loc
     if daylight:
-        obj.data.color=(.90,.96,1)
+        obj.data.color=(.68,.82,1) if name=='suitePoppyKids' else (.90,.96,1)
     else:
         obj.data.color=tuple(.45+.55*c for c in color) if neutral else color
     art.aim(obj,(0,0,.4))

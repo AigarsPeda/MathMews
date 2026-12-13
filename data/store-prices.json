@@ -568,7 +568,18 @@
     "kidsDisplayShelf": 14,
     "kidsSunsetPoster": 12,
     "lampTableCube": 12,
-    "rugCloud": 14
+    "rugCloud": 14,
+    "sofaPoppy": 28,
+    "tablePoppy": 18,
+    "deskStudio": 32,
+    "computerStudio": 24,
+    "shelfGrid": 20,
+    "kidsLibrary": 20,
+    "kidsLedges": 14,
+    "kidsAccentPanel": 24,
+    "kidsGalleryPoster": 12,
+    "rugSquare": 16,
+    "kidsSketchbook": 10
   },
   "skin": {
     "orange": 6,
@@ -588,6 +599,7 @@
     "seasonal": 30,
     "suiteModern": 240,
     "suiteCitrusKids": 205,
+    "suitePoppyKids": 180,
     "suiteModernBath": 195,
     "suiteGraphiteKitchen": 205,
     "suiteModernKitchen": 170,

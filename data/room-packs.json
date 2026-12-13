@@ -45,6 +45,23 @@
     {"id":"chairSwivel","x":-0.30301,"y":0.392989,"scale":1.2,"rotationDegrees":6},
     {"id":"plantB","x":-0.003676,"y":0.414805,"scale":1.1,"rotationDegrees":26}
   ]},
+  "suitePoppyKids": {"target":"bedroom","wall":"wall31","floor":"floor14","pet":{"x":-0.027,"y":0.314},"items":[
+    {"id":"rugSquare","x":-0.102311,"y":0.733481,"scale":2.4},
+    {"id":"windowPlain","x":0.562479,"y":-0.606617,"scale":1.8},
+    {"id":"kidsAccentPanel","x":1.317542,"y":-0.427068,"scale":1.7},
+    {"id":"kidsLibrary","x":-0.893584,"y":-0.342727,"scale":1.5,"wallFlipped":true},
+    {"id":"kidsGalleryPoster","x":-0.814391,"y":-0.589861,"scale":1.4,"wallFlipped":true},
+    {"id":"kidsLedges","x":-0.153063,"y":-0.641284,"scale":1.2,"wallFlipped":true},
+    {"id":"sofaPoppy","x":-0.864664,"y":0.01904,"scale":1.5,"rotationDegrees":90},
+    {"id":"tablePoppy","x":-0.301443,"y":0.195071,"scale":1.2},
+    {"id":"kidsSketchbook","x":-0.272995,"y":0.112175,"scale":1,"rotationDegrees":351,"support":{"parent":7,"position":[-0.035491,0.467588,0.021921],"heading":6.126106}},
+    {"id":"deskStudio","x":0.458784,"y":-0.122152,"scale":1.5},
+    {"id":"computerStudio","x":0.208734,"y":-0.318446,"scale":1.2,"poweredOn":true,"support":{"parent":9,"position":[0.011734,0.836849,0.062836],"heading":0}},
+    {"id":"plantPotted","x":0.456769,"y":-0.220844,"scale":0.7,"furnitureColor":"ivory","support":{"parent":9,"position":[0.92957,0.8236,-0.036362],"heading":0}},
+    {"id":"shelfGrid","x":0.824202,"y":0.091095,"scale":1.3},
+    {"id":"chairOfficeMain","x":-0.016521,"y":-0.006886,"scale":1.3,"rotationDegrees":168,"furnitureColor":"ivory"},
+    {"id":"chairShell","x":0.464512,"y":0.280449,"scale":1.4,"rotationDegrees":348,"furnitureColor":"ivory"}
+  ]},
   "suiteModernBath": {"target":"bathroom","wall":"wall37","floor":"floor37","pet":{"x":0.28,"y":0.144},"items":[
     {"id":"bathroomBathSpa","x":-0.384096,"y":0.313097,"scale":1.8},
     {"id":"bathroomShowerSpa","x":-0.526742,"y":-0.384905,"scale":1.8,"rotationDegrees":90},

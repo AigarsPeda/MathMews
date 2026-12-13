@@ -2716,6 +2716,72 @@
       "animated": false
     },
     {
+      "id": "sofaPoppy",
+      "kind": "decoration",
+      "displaySize": 81.84171,
+      "animated": false
+    },
+    {
+      "id": "tablePoppy",
+      "kind": "decoration",
+      "displaySize": 50.405973,
+      "animated": false
+    },
+    {
+      "id": "deskStudio",
+      "kind": "decoration",
+      "displaySize": 83.146321,
+      "animated": false
+    },
+    {
+      "id": "computerStudio",
+      "kind": "decoration",
+      "displaySize": 46.046395,
+      "animated": false
+    },
+    {
+      "id": "shelfGrid",
+      "kind": "decoration",
+      "displaySize": 55.390962,
+      "animated": false
+    },
+    {
+      "id": "kidsLibrary",
+      "kind": "decoration",
+      "displaySize": 59.552523,
+      "animated": false
+    },
+    {
+      "id": "kidsLedges",
+      "kind": "decoration",
+      "displaySize": 60.376396,
+      "animated": false
+    },
+    {
+      "id": "kidsAccentPanel",
+      "kind": "decoration",
+      "displaySize": 81.269816,
+      "animated": false
+    },
+    {
+      "id": "kidsGalleryPoster",
+      "kind": "decoration",
+      "displaySize": 54.451479,
+      "animated": false
+    },
+    {
+      "id": "rugSquare",
+      "kind": "decoration",
+      "displaySize": 87.071496,
+      "animated": false
+    },
+    {
+      "id": "kidsSketchbook",
+      "kind": "decoration",
+      "displaySize": 22.975726,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

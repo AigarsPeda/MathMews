@@ -40,7 +40,6 @@ export const DECORATION_ROTATION_GROUPS: readonly (readonly CatDecorationId[])[]
   ];
 
 const VARIANT_TO_GROUP = new Map<CatDecorationId, readonly CatDecorationId[]>();
-const ROTATION_VARIANT_ONLY_IDS = new Set<CatDecorationId>();
 
 /** Wall mounts and furniture with a visible front can face either room wall.
  * Keep this independent of catalog category: portraitCat is sold in cat supplies.
@@ -56,6 +55,8 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "kitchenWallCabinetSage", "kitchenWallCabinetOak", "kitchenWallCabinetGlass", "kitchenIsland", "kitchenBarStoolOak", "kitchenBarStoolMetal", "kitchenBarStoolVelvet", "kitchenMixerStand", "kitchenMixerHand", "kitchenChairWindsor", "kitchenChairMint", "kitchenChairUpholstered", "kitchenChairBistro", "chairRockingOak", "livingFireplaceCream",
   "bedroomBedLoft", "bedroomLoftPanel", "curtainLoft", "bedroomLoftStand", "chairCove", "lampTableReading",
   "sofaLoft", "livingDuo", "livingPouf", "chairSling", "livingLowTable",
+  "sofaPoppy", "tablePoppy", "deskStudio", "computerStudio", "shelfGrid", "kidsSketchbook",
+  "kidsLibrary", "kidsLedges", "kidsAccentPanel", "kidsGalleryPoster",
   "bedroomBedCitrus", "bedroomCitrusDresser", "bedroomCitrusStand", "chairShell", "chairSwivel",
   "deskCitrus", "computerDual", "kidsDisplayShelf", "kidsBookCubby", "kidsSunsetPoster",
   "kidsMoonPoster", "winterGarland", "kidsCottageBed",
@@ -93,9 +94,6 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
 const WALL_FACING_IDS = new Set(WALL_FACING_DECORATION_IDS);
 
 for (const group of DECORATION_ROTATION_GROUPS) {
-  for (let index = 1; index < group.length; index += 1) {
-    ROTATION_VARIANT_ONLY_IDS.add(group[index]);
-  }
   for (const id of group) {
     VARIANT_TO_GROUP.set(id, group);
   }
@@ -108,7 +106,7 @@ export const RUG_SCALE_MAX = 4.4;
 export const DECORATION_SCALE_STEP = 0.1;
 
 export function supportsWallFit(id: string) {
-  return isWindowFrame(id) || isCurtainDecorationId(id) || id === 'winterGarland' || id === 'bedroomLoftPanel';
+  return isWindowFrame(id) || isCurtainDecorationId(id) || id === 'winterGarland' || id === 'bedroomLoftPanel' || id === 'kidsAccentPanel';
 }
 
 function decorationScaleMax(decorationId?: string): number {
@@ -122,7 +120,12 @@ export const POSTER_WALL_ORIENTATION_COUNT = 2;
 export function isCanonicalDecorationStoreId(
   decorationId: CatDecorationId,
 ): boolean {
-  return !ROTATION_VARIANT_ONLY_IDS.has(decorationId);
+  return decorationInventoryId(decorationId) === decorationId;
+}
+
+/** A rotated sprite represents one copy of its base item, including in old packs. */
+export function decorationInventoryId(id: CatDecorationId): CatDecorationId {
+  return VARIANT_TO_GROUP.get(id)?.[0] ?? id;
 }
 
 export function getDecorationRotationGroup(

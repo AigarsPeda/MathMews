@@ -5,6 +5,7 @@ type ImageEntry = {
 
 /** Sofa pack — shown in the dedicated store tab. */
 export const SOFA_DECORATION_CATALOG = {
+  sofaPoppy: { source: require("@/assets/3d/decoration/sofaPoppy.png"), displaySize: 81.84171 },
   sofaLoft: { source: require("@/assets/3d/decoration/sofaLoft.png"), displaySize: 88 },
   sofaCornerSage: { source: require("@/assets/3d/decoration/sofaCornerSage.png"), displaySize: 100 },
   sofaBlueClassic: { source: require("@/assets/3d/decoration/sofaBlueClassic.png"), displaySize: 88 },

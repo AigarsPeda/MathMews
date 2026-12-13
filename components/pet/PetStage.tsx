@@ -1,6 +1,7 @@
 import { homeRoomName } from '@/utils/home-room-names';
 import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import { furnitureSurfaces } from '@/utils/furniture-color';
+import { storedModelRows } from '@/utils/furniture-models';
 import { CatPettingSurface } from '@/components/pet/CatPettingSurface';
 import { FeatherDragSurface } from '@/components/pet/FeatherDragSurface';
 import { ambiguousRoomItems } from '@/utils/room-selection';
@@ -757,7 +758,7 @@ export function PetStage(props: PetStageProps) {
           {decorating && overlapChoices.length > 1 && <RoomOverlapChooser
             items={layerOrder.filter(item => overlapChoices.includes(roomItemId(item))).map(item => ({ item, label: itemLabel(item), picture: itemPicture(item, 44) }))}
             onSelect={item => { cancelMove(); setGroupIds([]); setSelectedMoveItem(item); setOverlapChoices([]); }} onClose={() => setOverlapChoices([])}/>}
-          <RoomEditorSheet storedItems={showEditor ? storedItems.map(entry => ({ ...entry,
+          <RoomEditorSheet storedItems={showEditor ? storedModelRows(storedItems).map(entry => ({ ...entry,
             label: t(`store.${entry.target.kind === 'bed' ? 'bed' : entry.target.kind === 'toy' ? 'toy' : 'decoration'}Name.${entry.target.id}`).replace(/\n/g, ' '),
             picture: entry.target.kind === 'bed' ? <Image source={getCatBedSource(entry.target.id)} style={{ width: 72, height: 72 }} resizeMode="contain"/>
               : entry.target.kind === 'toy' ? <ToySpriteImage toyId={entry.target.id as CatToyId} size={72} still/>

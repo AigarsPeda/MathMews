@@ -42,6 +42,11 @@ type AnimatedDecorationCatalogEntry = {
 export type DecorationCatalogEntry = ImageDecorationCatalogEntry | AnimatedDecorationCatalogEntry;
 
 const BASIC_FURNITURE_CATALOG = {
+  kidsLibrary: { source: require("@/assets/3d/decoration/kidsLibrary.png"), displaySize: 59.552523 },
+  kidsLedges: { source: require("@/assets/3d/decoration/kidsLedges.png"), displaySize: 60.376396 },
+  kidsAccentPanel: { source: require("@/assets/3d/decoration/kidsAccentPanel.png"), displaySize: 81.269816 },
+  kidsGalleryPoster: { source: require("@/assets/3d/decoration/kidsGalleryPoster.png"), displaySize: 54.451479 },
+  kidsSketchbook: { source: require("@/assets/3d/decoration/kidsSketchbook.png"), displaySize: 22.975726 },
   kidsBookCubby: { source: require("@/assets/3d/decoration/kidsBookCubby.png"), displaySize: 55.641146 },
   kidsDisplayShelf: { source: require("@/assets/3d/decoration/kidsDisplayShelf.png"), displaySize: 43.995383 },
   kidsSunsetPoster: { source: require("@/assets/3d/decoration/kidsSunsetPoster.png"), displaySize: 54.511923 },
@@ -50,9 +55,11 @@ const BASIC_FURNITURE_CATALOG = {
   kidsTrain: { source: require("@/assets/3d/decoration/kidsTrain.png"), displaySize: 40 },
   winterTree: { source: require("@/assets/3d/decoration/winterTree.png"), displaySize: 87 },
   winterGarland: { source: require("@/assets/3d/decoration/winterGarland.png"), displaySize: 94 },
+  shelfGrid: { source: require("@/assets/3d/decoration/shelfGrid.png"), displaySize: 55.390962 },
   shelfWood: { source: require("@/assets/3d/decoration/shelfWood.png"), displaySize: 52 },
   shelfBlue: { source: require("@/assets/3d/decoration/shelfBlue.png"), displaySize: 52 },
   shelfGreen: { source: require("@/assets/3d/decoration/shelfGreen.png"), displaySize: 52 },
+  tablePoppy: { source: require("@/assets/3d/decoration/tablePoppy.png"), displaySize: 50.405973 },
   tableTan: { source: require("@/assets/3d/decoration/tableTan.png"), displaySize: 40 },
   tablePink: { source: require("@/assets/3d/decoration/tablePink.png"), displaySize: 40 },
   tableBlue: { source: require("@/assets/3d/decoration/tableBlue.png"), displaySize: 40 },
@@ -61,6 +68,7 @@ const BASIC_FURNITURE_CATALOG = {
 
 /** Floor carpets. */
 const CARPET_DECORATION_CATALOG = {
+  rugSquare: { source: require("@/assets/3d/decoration/rugSquare.png"), displaySize: 87.071496 },
   rugCloud: { source: require("@/assets/3d/decoration/rugCloud.png"), displaySize: 88.401042 },
   rugBraidedRound: { source: require("@/assets/3d/decoration/rugBraidedRound.png"), displaySize: 72 },
   rugGeometricTeal: { source: require("@/assets/3d/decoration/rugGeometricTeal.png"), displaySize: 80 },
@@ -96,6 +104,7 @@ const CHAIR_DECORATION_CATALOG = {
 
 /** Desks. */
 const DESK_DECORATION_CATALOG = {
+  deskStudio: { source: require("@/assets/3d/decoration/deskStudio.png"), displaySize: 83.146321 },
   deskCitrus: { source: require("@/assets/3d/decoration/deskCitrus.png"), displaySize: 71.322711 },
   deskWoodA: { source: require("@/assets/3d/decoration/deskWoodA.png"), displaySize: 80 },
   deskWoodB: { source: require("@/assets/3d/decoration/deskWoodB.png"), displaySize: 80 },
@@ -104,6 +113,7 @@ const DESK_DECORATION_CATALOG = {
 
 /** Computers. */
 const COMPUTER_DECORATION_CATALOG = {
+  computerStudio: { source: require("@/assets/3d/decoration/computerStudio.png"), displaySize: 46.046395 },
   computerDual: { source: require("@/assets/3d/decoration/computerDual.png"), displaySize: 51.244302 },
   computerBendedScreen: { source: require("@/assets/3d/decoration/computerBendedScreen.png"), displaySize: 44 },
   computerNewImacA: { source: require("@/assets/3d/decoration/computerNewImacA.png"), displaySize: 44 },

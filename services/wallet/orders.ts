@@ -6,13 +6,15 @@ import { getDecorationOwnedCount } from '@/utils/decoration-store';
 import { buyOneLife } from '@/utils/lives';
 import type { CatToyId } from '@/constants/cat-toys';
 import type { CatDecorationId } from '@/constants/cat-decorations';
+import { decorationInventoryId } from '@/constants/decoration-variants';
 
 export type WalletOrder = {
   id: string;
   request_payload: { save_id: string; kind: string; item_id: string };
 };
 
-function grantDecoration(progress: GameSave['progress'], id: CatDecorationId) {
+function grantDecoration(progress: GameSave['progress'], itemId: CatDecorationId) {
+  const id = decorationInventoryId(itemId);
   progress.decorationQuantities = { ...progress.decorationQuantities, [id]: getDecorationOwnedCount(id, progress) + 1 };
   if (!progress.decorationsUnlocked.includes(id)) progress.decorationsUnlocked = [...progress.decorationsUnlocked, id];
   if (progress.storeGoal?.kind === 'decoration' && progress.storeGoal.id === id) progress.storeGoal = undefined;

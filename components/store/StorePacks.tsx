@@ -32,6 +32,7 @@ import { getStoreCoinPrice, subscribeStoreCatalog } from '@/utils/store-catalog'
 
 const roomImages: Record<RoomPackId, number> = {
   suiteCitrusKids: require('@/assets/3d/packs/suiteCitrusKids.webp'),
+  suitePoppyKids: require('@/assets/3d/packs/suitePoppyKids.webp'),
   suiteModernBath: require('@/assets/3d/packs/suiteModernBath.webp'),
   suiteGraphiteKitchen: require('@/assets/3d/packs/suiteGraphiteKitchen.webp'),
   suiteModernKitchen: require('@/assets/3d/packs/suiteModernKitchen.webp'),
@@ -67,12 +68,13 @@ function PackCard({ pack, status, onPress }: { pack: StorePack; status?: string;
   const name = t(`store.packName.${pack.id}`);
   const count = t('store.packItems', { count: itemCount(pack) });
   const price = usePackPrice(pack);
+  const gallery = pack.roomPack ? [] : packModelRows(pack.items);
   return <Pressable testID={`pack-${pack.id}`} onPress={onPress} accessibilityRole="button"
     accessibilityLabel={[name, count, status ?? t('store.packBuy', { cost: price }), t('store.packWorth', { value: pack.singlesTotal })].filter(Boolean).join(', ')}
     style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
     {pack.roomPack ? <Image source={roomImages[pack.roomPack]} style={styles.preview} /> : <View style={styles.gallery}>
-      {[0, 1, 2, 3].map(i => {
-        const item = pack.items[Math.floor(i * pack.items.length / 4)];
+      {gallery.slice(0, 4).map((_, i) => {
+        const item = gallery[Math.floor(i * gallery.length / Math.min(4, gallery.length))];
         return <View style={styles.tile} key={item.itemId}><Thumbnail item={item} size={48} /></View>;
       })}
     </View>}

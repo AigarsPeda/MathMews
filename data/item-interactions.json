@@ -1473,5 +1473,40 @@
   },
   "rugCloud": {
     "cat": "investigate"
+  },
+  "sofaPoppy": {
+    "cat": "investigate"
+  },
+  "tablePoppy": {
+    "cat": "investigate"
+  },
+  "deskStudio": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "computerStudio": {
+    "cat": "investigate",
+    "power": "screen"
+  },
+  "shelfGrid": {
+    "cat": "investigate"
+  },
+  "kidsLibrary": {
+    "cat": "investigate"
+  },
+  "kidsLedges": {
+    "cat": "investigate"
+  },
+  "kidsAccentPanel": {
+    "cat": "investigate"
+  },
+  "kidsGalleryPoster": {
+    "cat": "investigate"
+  },
+  "rugSquare": {
+    "cat": "investigate"
+  },
+  "kidsSketchbook": {
+    "cat": "investigate"
   }
 }

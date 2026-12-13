@@ -72,6 +72,47 @@ const receipt = [{kind:'decoration',itemId:navy,count:2},{kind:'decoration',item
 assert.equal(packModelRows(receipt)[0].count,3);
 assert.equal(receipt[0].count,2);
 
+// Original packs billed each orientation. The item list, storage and shop
+// should agree on how many physical copies are available after a reload.
+const { storedModelRows } = load('@/utils/furniture-models');
+const { storedRoomItems } = load('@/utils/room-edit');
+const { getStorePack } = load('@/constants/store-packs');
+const { applyWalletOrder } = load('@/services/wallet/orders');
+const { getPlacedDecorationSpriteId } = load('@/constants/decoration-variants');
+for (const [pack, tab, id, quantity] of [
+  ['livingRoom', 'sofas', 'sofaA', 2],
+  ['office', 'desks', 'deskWoodA', 3],
+  ['gameCorner', 'computers', 'computerBendedScreen', 12],
+  ['gameCorner', 'computers', 'computerNewKeyboard', 2],
+]) {
+  const same = other => modelCopies(other)[0] === id;
+  const items = getStorePack(pack).items;
+  assert.equal(packModelRows(items).find(item => same(item.itemId)).count, quantity);
+  const delivered = applyWalletOrder(createDefaultGameSave(), { id: pack, request_payload: { kind: 'pack', item_id: pack } });
+  for (const snapshot of [delivered, reload(reload(delivered))]) {
+    const stock = houseFurnitureInventory(snapshot.pet, snapshot.progress);
+    assert.equal(modelStock(id, stock).count, quantity);
+    const storage = storedModelRows(storedRoomItems(snapshot.pet, snapshot.progress));
+    assert.deepEqual([...storage].filter(row => same(row.target.id)).map(row => row.count), [quantity]);
+    for (const ownedOnly of [false, true]) {
+      const cards = furnitureStoreRows(DECORATION_IDS_BY_STORE_TAB[tab], stock, ownedOnly);
+      assert.deepEqual([...cards].filter(same), [id]);
+    }
+  }
+}
+const legacy = createDefaultGameSave();
+legacy.progress.decorationsUnlocked.push('sofaA', 'sofaB');
+Object.assign(legacy.progress.decorationQuantities, { sofaA: 1, sofaB: 2 });
+legacy.pet.placedDecorations = [{ ...original, decorationId: 'sofaB', furnitureColor: 'sky' }];
+const restored = reload(reload(legacy));
+const oldSofa = restored.pet.placedDecorations[0];
+assert.equal(getPlacedDecorationSpriteId(oldSofa), 'sofaB');
+assert.equal(oldSofa.furnitureColor, 'sky');
+assert.equal(modelStock('sofaA', houseFurnitureInventory(restored.pet, restored.progress)).count, 2);
+for (const monitor of ['computerNewImacA', 'computerBendedScreen', 'computerRotationScreenB', 'computerVerticalScreen']) {
+  assert.deepEqual([...furnitureSurfaces(monitor)].flatMap(group => [...group.slots]), ['Monitor']);
+}
+
 // Older pots have their own sizes, prices and receipts. Show one shop card
 // and place the actual stored item so its existing size and leaf rig survive.
 const plants = ['plantSmall','plantA','plantB','plantE','plantPotted'];

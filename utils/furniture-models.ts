@@ -1,11 +1,12 @@
 import { CAT_PET_BED_IDS, HUMAN_BED_IDS, isCatPetBedId, type CatBedId } from '@/constants/cat-beds';
 import type { CatDecorationId } from '@/constants/cat-decorations';
+import { decorationInventoryId } from '@/constants/decoration-variants';
 import type { StorePackItem } from '@/constants/store-packs';
-import type { houseFurnitureInventory } from './room-edit';
+import type { houseFurnitureInventory, storedRoomItems } from './room-edit';
 import { getStoreCoinPrice } from '@/utils/store-catalog';
 
-// Receipt IDs and saved placements remain independent. Only the shop groups
-// copies. The brass kitchen has different fittings, including a double sink,
+// Receipt IDs and placed items remain independent. Lists group copies.
+// The brass kitchen has different fittings, including a double sink,
 // a range hood and a fridge dispenser. Shelving has no such differences.
 const families: readonly (readonly CatDecorationId[])[] = [
   ...(['Counter', 'Sink', 'WallCabinet', 'Fridge', 'Island', 'Induction'] as const).map(piece =>
@@ -24,6 +25,10 @@ const families: readonly (readonly CatDecorationId[])[] = [
   ['bathroomJacuzziWhite','bathroomJacuzziSage'],
   ['bathroomTowelBlue','bathroomTowelGreen','bathroomTowelRed'],
   ['officeCopyMachineDarkAni','officeCopyMachineWhiteAni'],
+  ['deskWoodA','deskOffice'],
+  ['computerBendedScreen','computerNewImacA','computerOldImacA','computerOldPcA',
+    'computerRotationScreenA','computerBendedScreenAni'],
+  ['computerNewKeyboard','computerOldKeyboard'],
   ['plantSmall','plantA','plantB','plantE','plantPotted'],
   ['plantCactusA','plantCactusB'],
   ['plantTallGreen','plantTallPink','plantTallPurple','plantTallBlue'],
@@ -36,7 +41,8 @@ const byId = new Map<string, readonly CatDecorationId[]>();
 for (const family of families) for (const id of family) byId.set(id, family);
 
 export function modelCopies(id: CatDecorationId) {
-  return byId.get(id) ?? [id];
+  const base = decorationInventoryId(id);
+  return byId.get(base) ?? [base];
 }
 
 type Inventory = ReturnType<typeof houseFurnitureInventory>;
@@ -82,14 +88,23 @@ export function modelStock(id: CatDecorationId, inventory: Inventory) {
   return { owned, count, rooms, spare };
 }
 
-/** A collection still delivers every physical copy on its original receipt. */
-export function packModelRows(items: readonly StorePackItem[]) {
-  const rows = new Map<string, StorePackItem>();
+/** Show a single row but keep the first actual copy as the placement target. */
+function groupedRows<T extends { count?: number }>(items: readonly T[], identify: (item: T) => { kind: string; id: string }) {
+  const rows = new Map<string, T>();
   for (const item of items) {
-    const key = item.kind + ':' + (item.kind === 'decoration' ? byId.get(item.itemId)?.[0] ?? item.itemId : item.itemId);
+    const { kind, id } = identify(item);
+    const key = kind + ':' + (kind === 'decoration' ? modelCopies(id as CatDecorationId)[0] : id);
     const previous = rows.get(key);
     if (previous) previous.count = (previous.count ?? 1) + (item.count ?? 1);
     else rows.set(key, { ...item });
   }
   return [...rows.values()];
+}
+
+export function packModelRows(items: readonly StorePackItem[]) {
+  return groupedRows(items, item => ({ kind: item.kind, id: item.itemId }));
+}
+
+export function storedModelRows(items: ReturnType<typeof storedRoomItems>) {
+  return groupedRows(items, item => item.target);
 }

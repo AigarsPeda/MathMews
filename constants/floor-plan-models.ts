@@ -192,4 +192,9 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "bedroomCitrusDresser": { source: require("@/assets/3d/plan/bedroomCitrusDresser.webp"), span: 1.72456 },
   "bedroomCitrusStand": { source: require("@/assets/3d/plan/bedroomCitrusStand.webp"), span: 1.05052 },
   "rugCloud": { source: require("@/assets/3d/plan/rugCloud.webp"), span: 5.32084 },
+  "sofaPoppy": { source: require("@/assets/3d/plan/sofaPoppy.webp"), span: 4.22051 },
+  "tablePoppy": { source: require("@/assets/3d/plan/tablePoppy.webp"), span: 1.37149 },
+  "deskStudio": { source: require("@/assets/3d/plan/deskStudio.webp"), span: 3.64972 },
+  "shelfGrid": { source: require("@/assets/3d/plan/shelfGrid.webp"), span: 1.974 },
+  "rugSquare": { source: require("@/assets/3d/plan/rugSquare.webp"), span: 4.19751 },
 };

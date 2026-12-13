@@ -40,6 +40,18 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
     }
   }
+  if (id === 'suitePoppyKids') {
+    assert.equal(target, 'bedroom');
+    assert.equal(pack.coinPrice, 180);
+    assert.equal(pack.singlesTotal, 298);
+    assert.equal(spec.items.length, 15);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    for (const { id: model } of spec.items) {
+      if (model !== 'windowPlain') assert.equal(normalizeFurnitureColor(model, 'sky'), 'sky', model);
+      for (const lang of ['en', 'lv', 'ru'])
+        assert.ok(load('@/locales/' + lang + '.json').store.decorationName[model], model);
+    }
+  }
   if (id === 'suiteCitrusKids') {
     assert.equal(target, 'bedroom');
     assert.equal(pack.coinPrice, 205);
@@ -171,6 +183,21 @@ for (const id of ROOM_PACK_IDS) {
     const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
+    if (id === 'suitePoppyKids') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
+      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.ok(plan.door);
+      assert.equal(plan.items.length, 7);
+      assert.equal(piece('kidsSketchbook').supportId, piece('tablePoppy').instanceId);
+      for (const model of ['computerStudio', 'plantPotted'])
+        assert.equal(piece(model).supportId, piece('deskStudio').instanceId);
+      assert.ok(piece('computerStudio').poweredOn);
+      assert.ok(piece('kidsAccentPanel').min[0] > piece('windowPlain').max[0]);
+      assert.ok(piece('kidsLibrary').min[1] > piece('sofaPoppy').max[1]);
+      for (const chair of ['chairShell', 'chairOfficeMain'])
+        assert.ok(findFurniturePerch(world.home, piece(chair), world), chair + ' at ' + frame.width);
+    }
     if (id === 'suiteCitrusKids') {
       const piece = model => world.objects.find(item => item.modelId === model);
       const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
