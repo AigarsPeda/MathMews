@@ -814,7 +814,12 @@
       "computerOldPcB": "Vecais\nPC",
       "computerRotationScreenB": "Grozošs\nekrāns",
       "computerRotationScreenC": "Grozošs\nekrāns",
-      "computerVerticalScreen": "Grozošs\nekrāns"
+      "computerVerticalScreen": "Grozošs\nekrāns",
+      "sofaLoft": "Lofta dīvāns",
+      "livingDuo": "Divdaļīgs velveta pufs",
+      "livingPouf": "Stepēts kāju soliņš",
+      "chairSling": "Atpūtas krēsls ar metāla rāmi",
+      "livingLowTable": "Zems akmens galdiņš"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1424,6 +1429,7 @@
       "plantsWindows": "Augi un logi",
       "catCorner": "Kaķa stūrītis",
       "seasonal": "Helovīns",
+      "suiteModern": "Moderna viesistaba",
       "suiteLiving": "Viesistaba",
       "suiteKitchen": "Virtuve",
       "suiteBedroom": "Guļamistaba",
@@ -1463,13 +1469,14 @@
       "rooms": "Istabas",
       "collections": "Kolekcijas"
     },
-    "packIncludes": "Komplektā ir sienu apdare, grīda un mēbeles. Pēc pirkuma varēsi izvēlēties, kuru istabu iekārtot.",
+    "packIncludes": "Komplektā ir sienu apdare, grīda un mēbeles. Iegāde pati par sevi istabu nemaina.",
     "packChoose": "Kuru istabu vēlies iekārtot?",
     "packApply": "Iekārtot istabu",
-    "packReplace": "Vai mainīt iekārtojumu istabā “{{room}}”? Pašreizējās mantas atgriezīsies krājumā.",
-    "packConfirm": "Mainīt iekārtojumu",
+    "packReplace": "Mainīsies telpas “{{room}}” sienas, grīda un mēbeles. Vecās mantas paliks krājumā.",
     "packInUse": "Dažas mantas ir citā istabā. Noliec tās krājumā vai izvēlies šo istabu.",
-    "packEmpty": "Šajā sadaļā vēl nav iegādātu komplektu."
+    "packEmpty": "Šajā sadaļā vēl nav iegādātu komplektu.",
+    "packView": "Priekšskatījums",
+    "packContents": "Komplektā"
   },
   "onboarding": {
     "title": "Iepazīsties ar savu kaķi!",

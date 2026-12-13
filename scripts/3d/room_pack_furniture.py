@@ -1,11 +1,11 @@
-"""Small original sets for the nursery and the winter living room."""
+"""Original furniture for the themed room packs."""
 import math
 import bpy
 from bedroom_additions import add_bed_quilt
 from living_room import loft, scatter
+from modern_living import LOFT_MODELS
 
-
-PACK_MODELS = {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
+PACK_MODELS = set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
 
 
 def light(h, color):
@@ -148,5 +148,5 @@ def garland(h):
 
 
 def build_pack_model(model,h):
-    {'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
+    {**LOFT_MODELS,'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
      'winterTree':evergreen,'winterGarland':garland}[model](h)

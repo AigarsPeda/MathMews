@@ -2392,6 +2392,36 @@
       "animated": false
     },
     {
+      "id": "chairSling",
+      "kind": "decoration",
+      "displaySize": 46,
+      "animated": false
+    },
+    {
+      "id": "livingDuo",
+      "kind": "decoration",
+      "displaySize": 62,
+      "animated": false
+    },
+    {
+      "id": "livingPouf",
+      "kind": "decoration",
+      "displaySize": 38,
+      "animated": false
+    },
+    {
+      "id": "livingLowTable",
+      "kind": "decoration",
+      "displaySize": 58,
+      "animated": false
+    },
+    {
+      "id": "sofaLoft",
+      "kind": "decoration",
+      "displaySize": 88,
+      "animated": false
+    },
+    {
       "id": "winterTree",
       "kind": "decoration",
       "displaySize": 87,

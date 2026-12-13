@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { buildFurnitureMasks } from './build-furniture-masks.mjs';
 
 const rules = [
+  [/^windowOakWide$/, /^Window area (wood|cream)$/],
   [/^yarn/, /^(red|blue)$/],
   [/^bathroomSoap/, /^(green|red|gold)$/],
   [/^officeStickyNote/, /^(rose|sage|blue|pink|green|red)$/],
@@ -17,6 +18,7 @@ const rules = [
   [/^bedroomRug$/, /^Oatmeal loop pile$/],
   [/^bed-house/, /^Wildflower coverlet$/],
   [/^bed-/, /^(brown|blue|red|green|pink|purple)$/],
+  [/^(sofaLoft|livingDuo|livingPouf|chairSling|livingLowTable)$/, /^Loft (linen|corduroy|velvet|hide|stone)$/],
   [/^sofaPillow$/, /^E98897$/],
   [/^sofa/, /^(Brushed linen|Saddle leather)$/],
   [/^chairClassic/, /^A5C0AD$/],

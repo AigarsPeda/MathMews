@@ -1,3 +1,4 @@
+import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { getPlacedToyDisplaySize, getPlacedToyScale } from '@/constants/cat-toys';
 import { clampDecorationScale, getPlacedDecorationDragSize, getPlacedDecorationScale, getPlacedDecorationSpriteId } from '@/constants/decoration-variants';
 import { isHomeRoomId, type HomeRoomId } from '@/constants/home-rooms';
@@ -8,16 +9,17 @@ import { captureHomeRoom, switchHomeRoom } from '@/utils/home-rooms';
 import { NATIVE_MODEL_CATALOG, vertical } from '@/utils/native-room-geometry';
 import { isRoomBackgroundDecoration } from '@/utils/room-depth';
 import { restoreOwnedRoomLayout } from '@/utils/room-edit';
-import { isRoomProduct, ownsRoomProduct } from '@/utils/room-finishes';
-import { captureRoomLayout, type RoomLayout } from '@/utils/room-layout';
+import { isRoomProduct, ownsRoomProduct, roomSurfaces } from '@/utils/room-finishes';
+import { normalizeRoomLayerOrder } from '@/utils/room-layer-order';
+import { captureRoomLayout } from '@/utils/room-layout';
 import { createPlacementInstanceId } from '@/utils/room-placement';
 import { fitToViewport } from '@/utils/window-sizing';
 
 // The authored coordinates and renders share a fixed isometric frame.
 export const PACK_FRAME = { width: 361, height: 394, sizeScale: 1.15 };
 export type PackFrame = typeof PACK_FRAME;
-type Piece = Omit<PlacedDecoration, 'instanceId' | 'decorationId' | 'offset' | 'support'> & {
-  id: string; toy?: boolean; x: number; y: number;
+type Piece = Omit<PlacedDecoration, 'instanceId' | 'decorationId' | 'offset' | 'support' | 'furnitureColor'> & {
+  id: string; toy?: boolean; furnitureColor?: string; x: number; y: number;
   support?: { parent: number; position: number[]; heading: number };
 };
 
@@ -47,20 +49,25 @@ function adapt(item: PlacedDecoration | PlacedToy, { width, height, sizeScale }:
   };
 }
 
-export function createPackLayout(id: RoomPackId, frame: PackFrame): RoomLayout {
-  const { items, pet } = layouts[id];
+export function createPackLayout(id: RoomPackId, frame: PackFrame) {
+  const { items, pet, wall, floor } = layouts[id];
   const ids = items.map(() => createPlacementInstanceId());
   const placedToys: PlacedToy[] = [], placedDecorations: PlacedDecoration[] = [];
-  items.forEach(({ id, x, y, toy, support, ...props }: Piece, index) => {
+  items.forEach(({ id, x, y, toy, support, furnitureColor, ...props }: Piece, index) => {
     const anchor: RoomItemSupport | undefined = support && {
       parentId: ids[support.parent], position: [...support.position] as RoomItemSupport['position'], heading: support.heading,
     };
     const placement = { ...props, instanceId: ids[index], offset: { x, y }, support: anchor };
     if (toy) placedToys.push({ ...placement, toyId: id });
-    else placedDecorations.push({ ...placement, decorationId: id });
+    else placedDecorations.push({ ...placement, decorationId: id, furnitureColor: normalizeFurnitureColor(id, furnitureColor) });
   });
   for (const item of [...placedDecorations, ...placedToys]) adapt(item, frame);
-  return captureRoomLayout({ placedDecorations, placedToys, roomPetOffset: { ...pet }, roomLayerOrder: [] });
+  const roomLayerOrder = normalizeRoomLayerOrder({ placedDecorations, placedToys });
+  return {
+    ...captureRoomLayout({ placedDecorations, placedToys, roomPetOffset: { ...pet }, roomLayerOrder }),
+    wallId: roomSurfaces({}, wall).wall,
+    floorId: roomSurfaces({}, floor).floor,
+  };
 }
 
 // Applying is separate from delivery. Never move a copy out of another room
@@ -75,6 +82,6 @@ export function furnishRoom(pet: PetProfile, progress: Progress, id: RoomPackId,
   const next = restoreOwnedRoomLayout(room, layout, progress);
   if (next.placedDecorations?.length !== layout.placedDecorations?.length ||
       next.placedToys?.length !== layout.placedToys?.length) return null;
-  const furnished = { ...next, wallId: wall.replace('wall', 'room'), floorId: floor.replace('floor', 'room') };
+  const furnished = { ...next, wallId: layout.wallId, floorId: layout.floorId };
   return { ...furnished, homeRooms: { ...furnished.homeRooms, [target]: captureHomeRoom(furnished) } };
 }

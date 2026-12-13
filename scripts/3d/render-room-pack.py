@@ -24,26 +24,62 @@ def glow(obj):
     node=m.node_tree.nodes.get('Principled BSDF')
     node.inputs['Emission Color'].default_value=(1,.83,.62,1)
     node.inputs['Emission Strength'].default_value=2.3
+def paint_parts(parts, groups):
+    # Mirror the per-instance material tint used by Filament. Never modify a
+    # shared Blender material, even if a second copy uses the same base fabric.
+    by_name = {part.name: part for part in parts}
+    for group in groups:
+        copies = {}
+        for slot in group['slots']:
+            key, index = (slot, 0) if isinstance(slot, str) else slot
+            part = by_name.get(key)
+            # The interactive sash is added only when exporting the opening animation.
+            if not part and key.startswith("Opening sash "): continue
+            if not part or index >= len(part.material_slots):
+                raise ValueError(f'No paint slot for {key} {index}')
+            source = part.material_slots[index].material
+            if source not in copies:
+                shade = source.copy()
+                nodes = shade.node_tree
+                base_color = nodes.nodes.get('Principled BSDF').inputs['Base Color']
+                color = (*group['rgb'], 1)
+                if base_color.is_linked:
+                    mix = nodes.nodes.new('ShaderNodeMixRGB')
+                    mix.blend_type = 'MULTIPLY'
+                    mix.inputs[0].default_value = 1
+                    mix.inputs[2].default_value = color
+                    nodes.links.new(base_color.links[0].from_socket, mix.inputs[1])
+                    nodes.links.new(mix.outputs[0], base_color)
+                else:
+                    base_color.default_value = color
+                copies[source] = shade
+            part.material_slots[index].material = copies[source]
+
 for o in objs:
     model=o['modelId']
     parts,root=art.build_item({'id':model})
+    paint_parts(parts, o.get('paint', []))
     x,z,y=o['position']
     root.location=(x,-y,z)
     root.rotation_euler.z=o['heading']
     root.scale=(o['scale'],)*3
     for part in parts:
-        if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass')):
+        if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass')) or (
+                name == 'suiteModern' and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
             glow(part)
     if model.startswith('window'):lit('Window',(-1,-y,1.66) if x < -2 else (x,.99,1.66),53,.85)
     if model=='winterTree':lit('Christmas',(x+.44,-y-.44,z+1.5),12,.51)
-    if model.startswith('wallSpot'):lit('Reading light',(x+.247,-y-.19,z-.36),4,.37)
+    if model.startswith('wallSpot'):
+        if name == 'suiteModern':lit('Reading light',(x+.14,-y,z-.29),25,.17)
+        else:lit('Reading light',(x+.247,-y-.19,z-.36),4,.37)
+    if name=='suiteModern' and model=='lampFloorPaper':lit('Floor light',(x,-y,z+.93),14,.38)
     if model=='lampTableCeramic':lit('Lantern',(x,-y,z+.273),3,.25)
     if model=='bathroomLightGlobe':lit('Mirror globe',(x,-y-.42,z+.39),6,.22)
     if model=='bathroomLightStrip':lit('Indirect', (x+.27,-y,z-.11),7,.54)
     if model=='bathroomBathWindow':lit('Transom', (x+.31,-y,z+.4),15,.50)
     for part in parts:part.name=model+" "+part.name
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.262))
-art.finish(bpy.context.object,'Ground',{'suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
+art.finish(bpy.context.object,'Ground',{'suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
 for source,color,power,loc,size in [('Warm key',(1,.90,.76),540,(2,-4,7),5),
                                   ('Fill',(1,.95,.89),245,(4,1,6),4),
                                   ('Rim',(1,.83,.59),410,(-3,4,8),5)]:

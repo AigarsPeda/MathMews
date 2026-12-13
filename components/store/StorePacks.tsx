@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
@@ -12,7 +12,11 @@ import { FINISH_SWATCHES } from '@/constants/finish-swatches';
 import { HOME_ROOM_IDS, type HomeRoomId } from '@/constants/home-rooms';
 import { ROOM_OBJECT_SCALE } from '@/constants/room-scale';
 import { useHomeRoomViewport } from '@/hooks/use-home-room-viewport';
-import { PACK_FRAME, suggestedRoom, type PackFrame } from '@/utils/room-pack';
+import { NativeRoomPreview } from '@/components/pet/native/NativeRoomPreview';
+import { useGraphicsMode } from '@/lib/graphics-mode';
+import type { WorldClock } from '@/utils/world-clock';
+import type { FurnitureColor } from '@/utils/furniture-color';
+import { createPackLayout, PACK_FRAME, suggestedRoom, type PackFrame } from '@/utils/room-pack';
 import { moderateScale } from '@/utils/scale';
 import { getCatBedSource } from '@/constants/cat-beds';
 import type { CatDecorationId } from '@/constants/cat-decorations';
@@ -26,6 +30,7 @@ import type { StorePurchaseResult } from '@/types/store';
 import { getStoreCoinPrice, subscribeStoreCatalog } from '@/utils/store-catalog';
 
 const roomImages: Record<RoomPackId, number> = {
+  suiteModern: require('@/assets/3d/packs/suiteModern.webp'),
   suiteLiving: require('@/assets/3d/packs/suiteLiving.webp'),
   suiteKitchen: require('@/assets/3d/packs/suiteKitchen.webp'),
   suiteBedroom: require('@/assets/3d/packs/suiteBedroom.webp'),
@@ -39,10 +44,10 @@ function itemCount(pack: StorePack) {
   return pack.items.reduce((total, item) => total + (item.count ?? 1), 0);
 }
 
-function Thumbnail({ item, size }: { item: StorePackItem; size: number }) {
+function Thumbnail({ item, size, color }: { item: StorePackItem; size: number; color?: FurnitureColor }) {
   if (item.kind === 'room') return <Image source={FINISH_SWATCHES[item.itemId]} style={{ width: size, height: size, borderRadius: 9 }} />;
   if (item.kind === 'toy') return <ToySpriteImage toyId={item.itemId as CatToyId} size={size} still />;
-  if (item.kind === 'decoration') return <DecorationSpriteImage decorationId={item.itemId as CatDecorationId} size={size} still />;
+  if (item.kind === 'decoration') return <DecorationSpriteImage color={color} decorationId={item.itemId as CatDecorationId} size={size} still />;
   return <Image source={getCatBedSource(item.itemId)} style={{ width: size, height: size }} contentFit="contain" />;
 }
 
@@ -77,6 +82,8 @@ function PackCard({ pack, status, onPress }: { pack: StorePack; status?: string;
 
 type Props = {
   group: 'rooms' | 'collections';
+  skinId?: string;
+  worldClock: WorldClock;
   applyRoomPack: (id: RoomPackId, room: HomeRoomId, frame: PackFrame) => boolean;
   onFurnished: () => void;
   coins: number; ownedOnly: boolean; owned: string[]; pendingIds: string[];
@@ -84,41 +91,46 @@ type Props = {
   showFeedback: (icon: AppIconName, message: string) => void;
 };
 
-function FurnishRoom({ id, applyRoomPack, onFurnished }: Pick<Props, 'applyRoomPack' | 'onFurnished'> & { id: RoomPackId }) {
+function FurnishRoom({ id, frame, applyRoomPack, onFurnished }: Pick<Props, 'applyRoomPack' | 'onFurnished'> & { id: RoomPackId; frame: PackFrame }) {
   const { t } = useTranslation();
-  const viewport = useHomeRoomViewport();
   const [room, setRoom] = useState(() => suggestedRoom(id));
-  const [confirm, setConfirm] = useState(false);
   const [failed, setFailed] = useState(false);
+  const applied = useRef(false);
   const apply = () => {
-    const frame = viewport ? { ...viewport, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE } : PACK_FRAME;
-    if (applyRoomPack(id, room, frame)) onFurnished();
-    else { setFailed(true); setConfirm(false); }
+    if (applied.current) return;
+    if (!applyRoomPack(id, room, frame)) { setFailed(true); return; }
+    applied.current = true;
+    onFurnished();
   };
   return <>
-    {confirm ? <Text style={styles.message}>{t('store.packReplace', { room: t(`home.rooms.${room}`) })}</Text> : <>
-      <Text style={styles.message}>{t(failed ? 'store.packInUse' : 'store.packChoose')}</Text>
-      <View style={styles.targets}>
-        {HOME_ROOM_IDS.map(target => <Pressable key={target} accessibilityRole="radio" accessibilityState={{ checked: room === target }}
-          style={[styles.target, room === target && styles.chosen]} onPress={() => { setRoom(target); setFailed(false); }}>
-          <Text style={[styles.targetText, room === target && styles.buttonText]}>{t(`home.rooms.${target}`)}</Text>
-        </Pressable>)}
-      </View>
-    </>}
-    <Pressable testID={confirm ? 'pack-confirm' : 'pack-apply'} accessibilityRole="button"
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={confirm ? apply : () => setConfirm(true)}>
-      <Text style={styles.buttonText}>{t(confirm ? 'store.packConfirm' : 'store.packApply')}</Text>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('store.packChoose')} style={styles.targets}>
+      {HOME_ROOM_IDS.map(target => <Pressable key={target} testID={`pack-target-${target}`}
+        accessibilityRole="radio" accessibilityState={{ checked: room === target }}
+        style={[styles.target, room === target && styles.chosen]} onPress={() => { setRoom(target); setFailed(false); }}>
+        <Text style={[styles.targetText, room === target && styles.selectedText]}>{t(`home.rooms.${target}`)}</Text>
+      </Pressable>)}
+    </View>
+    <Text accessibilityLiveRegion="polite" style={styles.message}>
+      {failed ? t('store.packInUse') : t('store.packReplace', { room: t(`home.rooms.${room}`) })}
+    </Text>
+    <Pressable testID="pack-apply" accessibilityRole="button"
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={apply}>
+      <Text style={styles.buttonText}>{t('store.packApply')}</Text>
     </Pressable>
-    {confirm && <Pressable accessibilityRole="button" style={styles.cancel} onPress={() => setConfirm(false)}>
-      <Text style={styles.targetText}>{t('common.cancel')}</Text>
-    </Pressable>}
   </>;
 }
 
-export function StorePacks({ group, applyRoomPack, onFurnished, coins, ownedOnly, owned, pendingIds, purchasePack, showFeedback }: Props) {
+export function StorePacks({ group, skinId, worldClock, applyRoomPack, onFurnished, coins, ownedOnly, owned, pendingIds, purchasePack, showFeedback }: Props) {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const [selected, setSelected] = useState<StorePack | null>(null);
+  const [contents, setContents] = useState(false);
+  const mode = useGraphicsMode();
+  const viewport = useHomeRoomViewport();
+  const frame = useMemo(() => viewport
+    ? { ...viewport, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE } : PACK_FRAME, [viewport]);
+  const roomPack = selected?.roomPack;
+  const layout = useMemo(() => roomPack && createPackLayout(roomPack, frame), [roomPack, frame]);
   const [visible, setVisible] = useState(false);
   const [getCoins, setGetCoins] = useState(false);
   const furnished = useRef(false);
@@ -150,7 +162,10 @@ export function StorePacks({ group, applyRoomPack, onFurnished, coins, ownedOnly
     try {
       const result = await purchasePack(selected.id, price);
       if (result !== 'purchased' && result !== 'queued') submitted.current.delete(selected.id);
-      if (selected.roomPack && (result === 'purchased' || result === 'queued')) return;
+      if (selected.roomPack && (result === 'purchased' || result === 'queued')) {
+        setContents(false);
+        return;
+      }
       if (result === 'queued') showFeedback('coin', t('store.packPending'));
       else if (result !== 'purchased') {
         const key = result === 'already_owned' ? 'packOwned' : result === 'price_changed' ? 'priceChanged'
@@ -165,8 +180,9 @@ export function StorePacks({ group, applyRoomPack, onFurnished, coins, ownedOnly
       ListEmptyComponent={<Text style={styles.message}>{t('store.packEmpty')}</Text>}
       keyExtractor={p => p.id} numColumns={2} columnWrapperStyle={styles.cardsRow}
       contentContainerStyle={styles.grid} renderItem={({ item }) =>
-        <PackCard pack={item} status={statusOf(item)} onPress={() => { setSelected(item); setVisible(true); }} />} />
+        <PackCard pack={item} status={statusOf(item)} onPress={() => { setSelected(item); setContents(false); setVisible(true); }} />} />
     {selected && <AppBottomSheet expanded visible={visible} onClose={close} onDismissComplete={() => {
+      setSelected(null);
       if (furnished.current) { furnished.current = false; onFurnished(); return; }
       if (openCoinsAfterDismiss.current) { openCoinsAfterDismiss.current = false; setGetCoins(true); }
     }}>
@@ -179,25 +195,39 @@ export function StorePacks({ group, applyRoomPack, onFurnished, coins, ownedOnly
           <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={close}
             style={({ pressed }) => [styles.close, pressed && styles.pressed]}><AppIcon name="chevron-down" size={22} /></Pressable>
         </View>
-        <FlatList key={selected.id} data={packModelRows(selected.items)} keyExtractor={item => item.kind + item.itemId}
-          ListHeaderComponent={selected.roomPack ? <View style={styles.summary}>
-            <Image source={roomImages[selected.roomPack]} style={[styles.preview, { maxWidth: height * .44 }]} />
-            {!status && <Text style={styles.note}>{t('store.packIncludes')}</Text>}
-          </View> : null}
+        {roomPack && <View style={styles.tabs} accessibilityRole="tablist">
+          {(['packView', 'packContents'] as const).map(tab => {
+            const active = contents === (tab === 'packContents');
+            return <Pressable key={tab} testID={tab} accessibilityRole="tab" accessibilityState={{ selected: active }}
+              style={[styles.tab, active && styles.chosen]} onPress={() => setContents(tab === 'packContents')}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.targetText, active && styles.selectedText]}>
+                {t(`store.${tab}`)}
+              </Text>
+            </Pressable>;
+          })}
+        </View>}
+        {roomPack && layout && !contents ? <View style={styles.scene} testID="pack-scene">
+          {visible && mode === '3d' ?
+            <NativeRoomPreview pet={layout} frame={frame} worldClock={worldClock} roomId={layout.wallId} floorId={layout.floorId}
+              skinId={skinId} decorations={layout.placedDecorations ?? []} toys={layout.placedToys ?? []} /> :
+            <Image source={roomImages[roomPack]} contentFit="contain" style={StyleSheet.absoluteFill} />}
+        </View> : <FlatList key={selected.id} data={packModelRows(selected.items)} keyExtractor={item => item.kind + item.itemId}
           renderItem={({ item }) => <View style={styles.itemRow}>
-            <Thumbnail item={item} size={44} />
+            <Thumbnail item={item} size={44}
+              color={layout?.placedDecorations?.find(piece => piece.decorationId === item.itemId)?.furnitureColor} />
             <Text style={styles.itemName}>{item.kind === 'room'
               ? t(`store.finishSections.${item.itemId.startsWith('wall') ? 'wall' : 'floor'}`) + ' · ' + t(`store.roomStyles.${item.itemId}.name`)
               : t(`store.${item.kind}Name.${item.itemId}`).replace(/\n/g, ' ')}</Text>
             {item.count && <Text style={styles.status}>×{item.count}</Text>}
-          </View>} />
+          </View>} />}
         <View style={styles.footer}>
           {selected.roomPack && owned.includes(selected.id)
-            ? <FurnishRoom key={selected.id} id={selected.roomPack} applyRoomPack={applyRoomPack}
+            ? <FurnishRoom key={selected.id} id={selected.roomPack} frame={frame} applyRoomPack={applyRoomPack}
                 onFurnished={() => { furnished.current = true; close(); }} />
             : status ? <Text style={styles.status}>{status}</Text> : <>
+            {roomPack && <Text style={styles.message}>{t('store.packIncludes')}</Text>}
             {missing > 0 && <Text style={styles.message}>{t('store.packMissing', { count: missing })}</Text>}
-            <Pressable disabled={buying} accessibilityRole="button" accessibilityState={{ busy: buying }}
+            <Pressable testID="pack-buy" disabled={buying} accessibilityRole="button" accessibilityState={{ busy: buying }}
               style={({ pressed }) => [styles.button, (pressed || buying) && styles.pressed]}
               onPress={missing ? () => { openCoinsAfterDismiss.current = true; close(); } : buy}>
               <Text style={styles.buttonText}>{buying ? t('store.packBuying') : missing ? t('iap.getCoins') : t('store.packBuy', { cost: price })}</Text>
@@ -212,12 +242,14 @@ export function StorePacks({ group, applyRoomPack, onFurnished, coins, ownedOnly
 
 const styles = StyleSheet.create({
   preview: { width: '100%', aspectRatio: 720 / 662, borderRadius: StoreCardLayout.innerRadius, marginBottom: 4 },
-  summary: { alignItems: 'center', gap: 6, paddingBottom: 10 },
+  scene: { flex: 1, overflow: 'hidden', borderRadius: StoreCardLayout.innerRadius },
+  tabs: { flexDirection: 'row', backgroundColor: GameColors.card, borderRadius: 16, padding: 3 },
+  tab: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 13, paddingHorizontal: 6 },
+  selectedText: { color: '#fff', fontWeight: '700' },
   targets: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 6 },
   target: { backgroundColor: GameColors.card, width: '48%', borderRadius: 12, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   targetText: { color: GameColors.text, fontSize: 16, fontWeight: '600', textAlign: 'center' },
   chosen: { backgroundColor: GameColors.secondaryDark },
-  cancel: { minHeight: 44, justifyContent: 'center' },
   grid: { gap: 12, paddingBottom: 16 },
   cardsRow: { justifyContent: 'space-between' },
   card: { width: '48%', padding: StoreCardLayout.padding, borderRadius: StoreCardLayout.radius, borderWidth: 2, borderColor: GameColors.cardBorder, backgroundColor: GameColors.card, alignItems: 'center', gap: 4 },
@@ -229,7 +261,7 @@ const styles = StyleSheet.create({
   status: { textAlign: 'center', color: GameColors.secondaryDark, fontWeight: '700', fontSize: 16 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
   price: { color: GameColors.coinText, fontSize: 17, fontWeight: '800' },
-  sheet: { padding: 18, gap: 12 },
+  sheet: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   headingText: { flex: 1, gap: 3 },
   title: { fontWeight: '800', color: GameColors.text, fontSize: 23 },

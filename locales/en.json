@@ -813,7 +813,12 @@
       "computerOldPcB": "Old PC",
       "computerRotationScreenB": "Rotating\nScreen",
       "computerRotationScreenC": "Rotating\nScreen",
-      "computerVerticalScreen": "Rotating\nScreen"
+      "computerVerticalScreen": "Rotating\nScreen",
+      "sofaLoft": "Loft sofa",
+      "livingDuo": "Twin corduroy ottoman",
+      "livingPouf": "Quilted footstool",
+      "chairSling": "Sling chair",
+      "livingLowTable": "Low stone table"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1420,6 +1425,7 @@
       "plantsWindows": "Plants and windows",
       "catCorner": "Cat corner",
       "seasonal": "Halloween",
+      "suiteModern": "Modern living room",
       "suiteLiving": "Living room",
       "suiteKitchen": "Kitchen",
       "suiteBedroom": "Bedroom",
@@ -1459,13 +1465,14 @@
       "rooms": "Room sets",
       "collections": "Collections"
     },
-    "packIncludes": "Includes walls, flooring and furniture. Choose where to put it after purchase.",
+    "packIncludes": "Includes walls, flooring and furniture. Buying the set leaves your room as it is.",
     "packChoose": "Which room would you like to furnish?",
     "packApply": "Furnish room",
-    "packReplace": "Replace the layout in “{{room}}”? Your current items will return to storage.",
-    "packConfirm": "Replace layout",
+    "packReplace": "Replaces the furniture, walls and floor in {{room}}. Your old items go into storage.",
     "packInUse": "Some pieces are in another room. Put them in storage or choose that room.",
-    "packEmpty": "You don’t own any sets in this section yet."
+    "packEmpty": "You don’t own any sets in this section yet.",
+    "packView": "Preview",
+    "packContents": "Contents"
   },
   "onboarding": {
     "title": "Meet your cat!",

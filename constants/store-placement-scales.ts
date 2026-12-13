@@ -15,6 +15,7 @@ export const STORE_PLACEMENT_SCALES = {
   kidsCottageBed: 2.2, kidsMoonPoster: .9, kidsTrain: 1, winterTree: 1.4, winterGarland: 1.5,
 
   // Seating leaves a usable cushion without filling the room.
+  sofaLoft: 1.4, chairSling: 1.3, livingDuo: 1.5, livingPouf: 1.3, livingLowTable: 1.5,
   sofaA: 1.3, sofaB: 1.3,
   sofaBlueClassic: 1.3, sofaRoseTufted: 1.3,
   sofaTanLeather: 1.3, sofaCreamCloud: 1.3, sofaCornerSage: 1.3,

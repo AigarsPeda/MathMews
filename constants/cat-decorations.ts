@@ -73,6 +73,7 @@ const CARPET_DECORATION_CATALOG = {
 const CHAIR_DECORATION_CATALOG = {
   ...KITCHEN_SEATING_DECORATION_CATALOG,
   chairRockingOak: { source: require("@/assets/3d/decoration/chairRockingOak.png"), displaySize: 60 },
+  chairSling: { source: require("@/assets/3d/decoration/chairSling.png"), displaySize: 46 },
   chairOfficeA: { source: require("@/assets/3d/decoration/chairOfficeA.png"), displaySize: 48 },
   chairOfficeB: { source: require("@/assets/3d/decoration/chairOfficeB.png"), displaySize: 48 },
   chairOfficeMain: { source: require("@/assets/3d/decoration/chairOfficeMain.png"), displaySize: 48 },

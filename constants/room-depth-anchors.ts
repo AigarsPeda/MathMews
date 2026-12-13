@@ -398,6 +398,11 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "kidsCottageBed": 0.2949,
   "kidsMoonPoster": 0.3379,
   "kidsTrain": 0.2715,
+  "chairSling": 0.4082,
+  "livingDuo": 0.2871,
+  "livingPouf": 0.3027,
+  "livingLowTable": 0.2676,
+  "sofaLoft": 0.3223,
   "winterTree": 0.373,
   "winterGarland": 0.1582
 };

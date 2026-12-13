@@ -17,7 +17,7 @@ catalog = json.loads((art.OUT / 'native/catalog.json').read_text())
 # loose toys stay in the full room. Keep the actual variants (e.g. sofaB).
 furniture = re.compile(
     r'kidsCottageBed|winterTree|bed-|toy-scratchPost|shelf|table|lampFloor|rug|carpet|chair|desk|catTree|plant|'
-    r'sofa(?!Pillow)|living(?:Fireplace|SmallTable|Table)|'
+    r'sofa(?!Pillow)|living(?:Fireplace|SmallTable|Table|LowTable|Duo|Pouf)|'
     r'japanese(?:Seat|Table|Plant|Closet$|ClothesCase|ToriGate)|'
     r'office(?:DrawingTable|KitchenTable|LongRack|Rack|GlassWall|Partition|'
     r'CopyMachine|MetallicCloset|WoodCloset|WaterDispenser)|'

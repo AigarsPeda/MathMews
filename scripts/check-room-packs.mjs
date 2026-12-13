@@ -4,7 +4,8 @@ import { createGameLoader } from './game-loader.mjs';
 
 const load = createGameLoader();
 const { ROOM_PACK_IDS, getStorePack } = load('@/constants/store-packs');
-const { PACK_FRAME, furnishRoom, suggestedRoom } = load('@/utils/room-pack');
+const { houseFurnitureInventory } = load('@/utils/room-edit');
+const { PACK_FRAME, createPackLayout, furnishRoom, suggestedRoom } = load('@/utils/room-pack');
 const { roomSurfaces } = load('@/utils/room-finishes');
 const { createRoomPlacementResolver } = load('@/utils/room-item-placement');
 const { buildNativeRoomWorld } = load('@/utils/native-room-world');
@@ -25,17 +26,42 @@ for (const id of ROOM_PACK_IDS) {
   for (const lang of ['en', 'lv', 'ru']) assert.ok(load('@/locales/' + lang + '.json').store.packName[id]);
   const start = createDefaultGameSave();
   assert.equal(furnishRoom(start.pet, start.progress, id, target, PACK_FRAME), null);
+  if (id === 'suiteModern') {
+    assert.equal(pack.coinPrice, 240);
+    assert.equal(pack.singlesTotal, 396);
+    assert.equal(pack.items.find(i => i.itemId === 'sofaLoft').count, 2);
+    assert.equal(spec.items.length, 22);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    const { index } = load('@/constants/furniture-masks.json');
+    for (const model of ['sofaLoft', 'livingDuo', 'livingPouf', 'chairSling', 'livingLowTable']) {
+      assert.ok(spec.items.some(item => item.id === model));
+      assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose');
+      assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
+    }
+  }
   const receipt = { id, request_payload: { kind: 'pack', item_id: id } };
   const bought = applyWalletOrder(start, receipt);
   assert.equal(bought.pet, start.pet, id + ' should not redecorate on receipt');
   assert.equal(applyWalletOrder(bought, receipt), bought);
   assert.equal(pack.items.reduce((sum, item) => sum + (item.count ?? 1), 0), spec.items.length + 2);
-  const { pet, progress } = reload(bought);
+  const initial = reload(bought);
+  const { pet, progress } = initial;
   for (const frame of frames) {
+    const preview = createPackLayout(id, frame);
+    const before = JSON.stringify(initial);
     const next = furnishRoom(pet, progress, id, target, frame);
     assert.ok(next, id);
     const saved = reload({ ...bought, pet: next }).pet;
+    assert.equal(JSON.stringify(initial), before, 'Furnishing must preserve the input room and inventory');
+    if (id === 'suiteModern') {
+      const inventory = houseFurnitureInventory(saved, progress);
+      for (const key of ['bed:brown', 'toy:orangeBall', 'decoration:bowlBlue'])
+        assert.equal(inventory.get(key)?.count, 1, key + ' should go to storage');
+      assert.equal(inventory.get('decoration:sofaLoft').rooms.get(target), 2);
+    }
     const finishes = roomSurfaces(saved);
+    assert.equal(finishes.wall, preview.wallId);
+    assert.equal(finishes.floor, preview.floorId);
     assert.equal(finishes.wall, spec.wall.replace('wall', 'room'));
     assert.equal(finishes.floor, spec.floor.replace('floor', 'room'));
     const items = [...saved.placedDecorations, ...saved.placedToys];
@@ -45,6 +71,13 @@ for (const id of ROOM_PACK_IDS) {
     const world = buildNativeRoomWorld({ ...frame, petSize: 48, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
+    const shown = buildNativeRoomWorld({ ...frame, petSize: 48, decorations: preview.placedDecorations,
+      toys: preview.placedToys, layerOrder: preview.roomLayerOrder, homeOffset: preview.roomPetOffset });
+    const poses = scene => Array.from(scene.objects, o =>
+      [o.modelId, o.position, o.heading, o.scale, o.furnitureColor, o.poweredOn, !!o.supportId]);
+    assert.deepEqual(poses(world), poses(shown), id + ' saved room matches preview');
+    assert.deepEqual(Array.from(saved.placedDecorations, d => d.furnitureColor),
+      Array.from(spec.items.filter(item => !item.toy), item => item.furnitureColor), id + ' finishes persist');
     for (const object of world.objects) {
       const expected = items.find(item => item.instanceId === object.instanceId);
       const context = [id, frame.width, object.modelId].join(' ');

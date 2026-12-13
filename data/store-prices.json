@@ -513,7 +513,12 @@
     "kidsMoonPoster": 14,
     "kidsTrain": 12,
     "winterTree": 38,
-    "winterGarland": 16
+    "winterGarland": 16,
+    "sofaLoft": 24,
+    "livingDuo": 10,
+    "livingPouf": 20,
+    "chairSling": 26,
+    "livingLowTable": 22
   },
   "skin": {
     "orange": 6,
@@ -531,6 +536,7 @@
     "plantsWindows": 360,
     "catCorner": 310,
     "seasonal": 30,
+    "suiteModern": 240,
     "suiteLiving": 235,
     "suiteKitchen": 240,
     "suiteBedroom": 175,

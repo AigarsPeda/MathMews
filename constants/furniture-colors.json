@@ -175,6 +175,7 @@
   "sofaA": [{"tint":[0.31999,0.46631,0.32468],"slots":["Back cushion","Back cushion.001","Rounded arm","Rounded arm.001","Seat cushion","Seat cushion.001","Sofa base","Upholstered back"]}],
   "sofaB": [{"tint":[0.31999,0.46631,0.32468],"slots":["Back cushion","Back cushion.001","Rounded arm","Rounded arm.001","Seat cushion","Seat cushion.001","Sofa base","Upholstered back"]}],
   "sofaPillow": [{"tint":[1,1,1],"slots":["Fabric button","Tufted rose"]}],
+  "windowOakWide": [{"tint":[1,1,1],"slots":["Deep window sill","Window center mullion","Window sash","Window crossbar","Window crossbar.001","Window upright","Window upright.001"]},{"tint":[1,1,1],"slots":["Opening sash rail","Opening sash rail.001","Opening sash upright","Opening sash upright.001"]}],
   "bed-brown": [{"tint":[1,1,1],"slots":["Soft bed rim"]}],
   "bed-green": [{"tint":[1,1,1],"slots":["Soft bed rim"]}],
   "bed-blue": [{"tint":[1,1,1],"slots":["Soft bed rim"]}],
@@ -194,5 +195,10 @@
   "bedroomBench": [{"tint":[1,1,1],"slots":["Tuft button","Tuft button.001","Tuft button.002"]},{"tint":[1,1,1],"slots":["Tufted bench cushion"]}],
   "bedroomQuiltChest": [{"tint":[0.71793,0.40358,0.18217],"slots":["Chest lid","Storage inner back","Storage inner floor","Storage inner floor.001","Storage inner side","Storage inner side.001","Storage interior shelf"]}],
   "bedroomRug": [{"tint":[0.79619,0.66476,0.48625],"slots":["Woven bedroom rug"]}],
-  "kidsCottageBed": [{"tint":[0.47187,0.61896,0.61277],"slots":["Soft quilt cloth"]},{"tint":[1,1,1],"slots":["Linen throw.001"]}]
+  "kidsCottageBed": [{"tint":[0.47187,0.61896,0.61277],"slots":["Soft quilt cloth"]},{"tint":[1,1,1],"slots":["Linen throw.001"]}],
+  "chairSling": [{"tint":[0.51806,0.20396,0.08821],"slots":["Backrest","Seat"]}],
+  "livingDuo": [{"tint":[0.81722,0.23691,0.03668],"slots":["Tufted bench cushion","Tufted bench cushion.001"]}],
+  "livingPouf": [{"tint":[0.13768,0.46515,0.62722],"slots":["Seat","Upholstered base","Velvet button"]}],
+  "livingLowTable": [{"tint":[0.68658,0.67234,0.63749],"slots":["Rounded tabletop"]}],
+  "sofaLoft": [{"tint":[0.76438,0.7195,0.65514],"slots":["Arm panel","Arm panel.001","Back cushion","Back cushion.001","Back panel","Floating base","Seat cushion","Seat cushion.001"]}]
 }

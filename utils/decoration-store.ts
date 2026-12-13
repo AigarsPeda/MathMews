@@ -69,7 +69,7 @@ export const LAMP_DECORATION_STORE_IDS = storeIds(LAMP_DECORATION_IDS, BATHROOM_
 ]);
 export const CURTAIN_DECORATION_STORE_IDS = storeIds(CURTAIN_DECORATION_IDS);
 export const CARPET_DECORATION_STORE_IDS = storeIds(CARPET_DECORATION_IDS, ["bathroomBathCarpet"]);
-export const CHAIR_DECORATION_STORE_IDS = storeIds(CHAIR_DECORATION_IDS, ["japaneseSeat"]);
+export const CHAIR_DECORATION_STORE_IDS = storeIds(CHAIR_DECORATION_IDS, ["japaneseSeat", "livingDuo", "livingPouf"]);
 export const DESK_DECORATION_STORE_IDS = storeIds(DESK_DECORATION_IDS, ["officeDrawingTable"]);
 export const COMPUTER_DECORATION_STORE_IDS = storeIds(
   COMPUTER_DECORATION_IDS, COMPUTER_ANIMATED_DECORATION_IDS, [
@@ -80,7 +80,7 @@ export const CONSOLE_DECORATION_STORE_IDS = storeIds(CONSOLE_DECORATION_IDS);
 
 export const TABLE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_COUNTER_IDS, MODERN_KITCHEN_ISLAND_IDS, [
   "tableTan", "tablePink", "tableBlue", "tablePurple",
-  "livingSmallTable", "livingTable", "japaneseTable", "officeKitchenTable",
+  "livingLowTable", "livingSmallTable", "livingTable", "japaneseTable", "officeKitchenTable",
   "kitchenDiningTable", "kitchenIsland", "bedroomNightstand", "officeProjectorStand",
 ]);
 
@@ -133,7 +133,8 @@ export const WINDOW_DECORATION_STORE_IDS = storeIds(WINDOW_DECORATION_IDS, ["bat
 export const JAPANESE_DECORATION_STORE_IDS = storeIds(JAPANESE_DECORATION_IDS, ["windowJapaneseL"]);
 export const LIVING_ROOM_DECORATION_STORE_IDS = storeIds(
   // Group the matching furnishings and accessories before the other room styles.
-  ["winterTree", "winterGarland", "sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
+  ["sofaLoft", "chairSling", "livingDuo", "livingPouf", "livingLowTable",
+   "winterTree", "winterGarland", "sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
    "livingShelvingA", "livingShelvingB", "shelfWood", "plantTallGreen",
    "windowOakWide", "curtainCreamLinen", "officeClockAni", "booksPile",
    "japaneseCup", "plantSmall", "poster1", "lampTableCeramic"],

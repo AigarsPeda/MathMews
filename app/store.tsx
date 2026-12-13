@@ -554,7 +554,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
           {pendingPurchaseCount > 0 ? <Text style={styles.subtitle}>{t("store.pendingPurchases", { count: pendingPurchaseCount })}</Text> : null}
           {activeTab === "packs" ? (
-            <StorePacks group={packGroup} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
+            <StorePacks group={packGroup} skinId={pet.catSkinId} worldClock={game.worldClock} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
               ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
               pendingIds={game.pendingPackIds} purchasePack={game.purchasePack} showFeedback={showFeedback} />
           ) : <FlatList<string>

@@ -63,6 +63,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       if (name === 'PetStage') props.set(`PetStage:${p.homeRoomId}`, p);
       // Strings need no host renderer; keep component children and fragments.
       const children = React.Children.toArray(p.children).filter(React.isValidElement);
+      if (name === 'AppBottomSheet' && p.visible && typeof p.children === 'function') children.push(p.children(620));
       if (name === 'CoinCounter' && p.homeAccessory) children.push(p.homeAccessory(false));
       return React.createElement(React.Fragment, null, ...children);
     });
@@ -71,7 +72,9 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   class FlatList extends React.PureComponent {
     render() {
       props.set('FlatList', this.props); counts.set('FlatList', (counts.get('FlatList') ?? 0) + 1);
-      return this.props.data.slice(0, 2).map((item, index) => this.props.renderItem({ item, index }));
+      return this.props.data.slice(0, 2).map((item, index) =>
+        React.createElement(React.Fragment, { key: this.props.keyExtractor?.(item, index) ?? index },
+          this.props.renderItem({ item, index })));
     }
   }
   const petDisplay = { playback: { mood: 'idle' }, baseMood: 'idle', send() {}, isCareBlocked: false, isCareAnimationPlaying: false };
@@ -90,6 +93,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     clearBlockedActivity() {}, startActivity() {}, returnHome() {}, stopActivity() {} };
   const mocks = {
     '@expo/vector-icons': { Feather: view('Feather') },
+    'expo-image': { Image: view('ExpoImage') },
     'expo-font': { useFonts: () => [true, null] },
     '@shopify/react-native-skia': { Canvas: view('Canvas'), Path: view('Path'), Group: view('Group'), DashPathEffect: view('DashPathEffect'),
       Skia: { Path: { Make() { const points = []; return { points, moveTo(x, y) { points.push([x, y]); }, lineTo(x, y) { points.push([x, y]); }, close() {} }; } } } },
@@ -281,9 +285,13 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   function OverlayProbe() { return React.createElement(load('@/components/pet/RoomPlacementOverlay').RoomPlacementOverlay, stageProps); }
   const playback = { kind: 'segment', mood: 'idle' };
   function StageProbe() {
-    if (stageProps.previewFinish || stageProps.previewDecoration) {
+    if (stageProps.previewFinish || stageProps.previewDecoration || stageProps.previewPacks) {
       mocks['./NativeRoomScene'] = { NativeRoomScene: view('NativeRoomScene') };
       mocks['@/components/pet/native/NativeRoomPreview'] = load('./components/pet/native/NativeRoomPreview');
+      if (stageProps.previewPacks) return React.createElement(load('./components/store/StorePacks').StorePacks, {
+        group: 'rooms', owned: game.progress.packsOwned, coins: game.wallet.coins, pendingIds: [],
+        worldClock: game.worldClock, ...stageProps.previewPacks,
+      });
       return React.createElement(load('./components/store/StorePreviewSheet').StorePreviewSheet, {
         pet: game.pet, item: { kind: stageProps.previewDecoration ? 'decoration' : 'room',
           id: stageProps.previewDecoration ?? stageProps.previewFinish, name: 'Preview', owned: false }, coins: 0,
@@ -369,6 +377,46 @@ test(`Home feeds per bite and speaks only on completion (${mode})`, async () => 
       assert.equal(h.props('PetStage:kitchen').stats.hunger, 40 + bite * 5);
     }
     assert.deepEqual(bites, [false, false, false, false, true]);
+  } finally { await h.close(); }
+});
+
+test(`Room pack opens a separate preview and requires a single explicit action after ownership (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const purchases = [], applied = [];
+    let finished = 0;
+    const previewPacks = {
+      purchasePack: async (...args) => { purchases.push(args); return 'queued'; },
+      applyRoomPack: (...args) => { applied.push(args); return true; },
+      onFurnished: () => { finished++; },
+    };
+    await h.setGame({ wallet: { coins: 300 } });
+    await h.setStage({ previewPacks });
+    const press = name => h.update(() => h.props(name).onPress());
+    await press('pack-suiteModern');
+    const scene = h.props('NativeRoomScene');
+    assert.equal(scene.roomId, 'room34');
+    assert.equal(scene.floorId, 'room26');
+    assert.equal(scene.world.objects.length, 22);
+    assert.equal(scene.world.objects.filter(o => o.modelId === 'sofaLoft' && o.furnitureColor === 'ivory').length, 2);
+    assert.equal(purchases.length, 0);
+    await press('packContents');
+    assert.equal(h.props('FlatList').data.find(item => item.itemId === 'sofaLoft').count, 2);
+    await press('pack-buy');
+    assert.deepEqual(purchases, [['suiteModern', 240]]);
+    assert.equal(h.props('pack-apply'), undefined);
+    await h.setStage({ previewPacks: { ...previewPacks, owned: ['suiteModern'] } });
+    assert.equal(applied.length, 0);
+    assert.equal(h.props('pack-target-livingRoom').accessibilityState.checked, true);
+    await press('pack-target-bedroom');
+    await press('pack-apply');
+    assert.equal(applied.length, 1);
+    assert.deepEqual(applied[0].slice(0, 2), ['suiteModern', 'bedroom']);
+    assert.equal(applied[0][2].width, scene.world.width);
+    assert.equal(h.props('AppBottomSheet').visible, false);
+    await h.update(() => h.props('AppBottomSheet').onDismissComplete());
+    assert.equal(finished, 1);
+    assert.equal(purchases.length, 1);
   } finally { await h.close(); }
 });
 
