@@ -97,7 +97,7 @@ def build_modern_kitchen(id, h):
     front_hex, stone_hex, detail_hex = MODERN_KITCHEN_FINISHES[finish]
     front = h['material']('Modern ' + finish + ' matte cabinetry', front_hex, roughness=.64)
     sage = finish == 'Sage'
-    stone = (marble(stone_hex, detail_hex) if sage and not ('WallCabinet' in id or 'Fridge' in id)
+    stone = (marble(stone_hex, detail_hex) if finish != 'Charcoal' and not ('WallCabinet' in id or 'Fridge' in id)
              else h['material']('Modern ' + finish + ' stone', stone_hex, roughness=.34))
     brass = h['material']('Champagne brass', 'E3B66F', roughness=.29, metallic=.52)
     steel = h['material']('Satin warm steel', 'B8ADA1', roughness=.35, metallic=.56)
@@ -130,18 +130,8 @@ def build_modern_kitchen(id, h):
                            (.025 + (i % 3) * .009, .014 + (i % 2) * .009, .001),
                            detail if i % 3 else 'cream', .004)
                 chip.rotation_euler.z = i * .67
-        elif sage:
-            map_marble(slab)
         else:
-            for i in range(3):
-                x = x_offset + (i - 1) * width * .25
-                bend = min(1, width / .9)
-                vein = curve('Fine stone vein', [(x - .11 * bend, y - depth * .41, 0),
-                      (x + .03 * bend, y - depth * .13, 0),
-                      (x - .05 * bend, y + depth * .16, 0),
-                      (x + .13 * bend, y + depth * .41, 0)], .0045, detail)
-                vein.scale.z = .1
-                vein.location.z = top + .0003
+            map_marble(slab)
 
     if 'Sink' in id:
         metal = h['material']('Brushed stainless steel sink', 'A9B4B8', roughness=.29, metallic=.75)

@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/3d'))
 from store_furniture import STORE_FURNITURE_IDS, MODERN_KITCHEN_IDS, build_store_furniture
-from bedroom_additions import BEDROOM_IDS as BEDROOM_FURNITURE, add_bed_quilt
+from bedroom_additions import BEDROOM_IDS as BEDROOM_FURNITURE, build_bedroom_addition
 from cat_acting import ball_toss, feather_location, BITE_CONTACTS, meal_motion
 from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
 from bathroom_suite import BATH_SUITE_IDS
@@ -13,11 +13,21 @@ from bathroom_additions import build_bathroom_addition, add_bathroom_controls
 from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
 import living_room
-from interior_details import DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
+from interior_details import BEDS, CASEWORK, DESKS, DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
 LIVING_IDS=living_room.LIVING_IDS
 BEDROOM_IDS=BEDROOM_FURNITURE | {'curtainBlueDrape'}
 SAGE_KITCHEN_IDS={model for model in MODERN_KITCHEN_IDS if model.endswith('Sage')} | {'kitchenBarStoolOak','kitchenWallCabinetSage'}
-DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS | BATH_SUITE_IDS
+FURNISHING_IDS=set(BEDS) | CASEWORK | DESKS | (MODERN_KITCHEN_IDS - SAGE_KITCHEN_IDS) | {
+ 'bedroomVanity','bedroomBench','bedroomQuiltChest','japaneseTable','officeKitchenTable',
+ 'officeProjectorStand','officeRack','officeLongRack','officeGlassWall','officePartition',
+ 'officeTrashSquare','officeTrashFull','officeTrashEmpty','officeWhiteboardEraser','bathroomToiletPaper',
+ 'rugGeometricTeal','rugStripedRunner','rugFlowerPink','kitchenBarStoolVelvet','kitchenBarStoolMetal',
+ 'chairOfficeMain','chairOfficeA','chairOfficeB','chairGamingA','chairGamingB','chairGamingC','chairGamingD',
+ 'japaneseTea','japaneseBaseCup','japaneseCandle','japaneseLamp','japaneseCartonBox','officeCartonBox',
+ 'officeWhiteBox','officeTelephone','officeCalculator','officeDocumentShredderAni','officeCopyMachineDarkAni',
+ 'officeCopyMachineWhiteAni','officePrinterAni','officeWaterDispenserAni',
+}
+DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS | BATH_SUITE_IDS | FURNISHING_IDS
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -116,7 +126,7 @@ def frame_camera(objects,margin=1.17):
  center=sum(coords,Vector())/len(coords);camera.location=center+Vector(ROOM_VIEW_DIRECTION);aim(camera,center)
  bpy.context.view_layer.update();inv=camera.matrix_world.inverted();points=[inv@v for v in coords];w=max(v.x for v in points)-min(v.x for v in points);h=max(v.y for v in points)-min(v.y for v in points)
  camera.data.ortho_scale=max(w,h)*margin
- if any(o.get('store_furniture') for o in objects):
+ if any(o.get('store_furniture') or o.parent and o.parent.get('asset_id') in FURNISHING_IDS for o in objects):
   # Detail-heavy lamps need the visual bounds centered, rather than the
   # average of each individual part, which overweights their lampshades.
   offset=camera.matrix_world.to_quaternion()@Vector(((min(v.x for v in points)+max(v.x for v in points))/2,(min(v.y for v in points)+max(v.y for v in points))/2,0))
@@ -269,12 +279,36 @@ def legs(w=1.7,d=.9,h=.9,color='wood'):
 
 def table(id,desk=False):
  if id in TABLES:return living_room.table(globals(),id)
- color=color_for(id);w=2.1 if desk else 1.7;d=1.15
- box('Rounded tabletop',(0,0,1.0),(w,d,.13),'wood' if 'wood' in id.lower() or desk else color,.08)
- legs(w*.82,d*.72,.93)
+ if id in ('japaneseTable','officeKitchenTable','officeProjectorStand'):
+  low=id=='japaneseTable'
+  z=.54 if low else 1.0
+  box('Rounded tabletop',(0,0,z),(1.70,1.15,.13),'wood',.056)
+  box('Recessed apron',(0,0,z-.109),(1.46,.92,.11),'wood',.032)
+  for x in (-.624,.624):
+   for y in (-.36,.36):
+    living_room.turned(globals(),'Tapered leg',(x*1.11,y*1.1,0),(x,y,z-.1),.061,.093,'A16B48' if low else 'BD8757')
+  if id=='officeProjectorStand':
+   box('Equipment shelf',(0,0,.24),(1.36,.84,.065),'C69468',.027)
+  return
+ color={'deskOffice':'65827E','officeDrawingTable':'C48B62'}.get(id,'C9905C')
+ w=2.1 if desk else 1.7
+ box('Rounded tabletop',(0,0,1.0),(w,1.15,.13),'wood',.08)
+ if id=='officeDrawingTable':
+  for x in (-.77,.77):
+   for y in (-.43,.43):
+    living_room.turned(globals(),'Trestle leg',(x,y,0),(x,.23*y,.957),.05,.068,color)
+   box('Trestle brace',(x,0,.33),(.086,.68,.079),color,.021)
+  box('Brass pencil rail',(0,-.52,1.069),(1.39,.036,.027),'D3A054',.013)
+  return
+ legs(w*.82,.83,.93,color)
  if desk:
   box('Drawer unit',(.68,.03,.60),(.57,.84,.65),color,.06)
-  for z in [.43,.68]:box('Drawer face',(.68,-.411,z),(.48,.035,.20),'cream',.025);box('Drawer handle',(.68,-.445,z),(.15,.055,.035),'gold',.015)
+  for z in (.43,.68):
+   box('Drawer face',(.68,-.411,z),(.48,.035,.20),'cream',.025)
+   box('Drawer handle',(.68,-.445,z),(.156,.055,.035),'D59C59',.015)
+  if id=='deskOffice':
+   box('Modesty panel',(0,.413,.691),(1.76,.051,.435),color,.02)
+
 
 def sofa(id):
  color='sage';w=2.4
@@ -292,6 +326,8 @@ def sofa(id):
 
 def chair(id):
  gaming='gaming' in id.lower();office='office' in id.lower();color=color_for(id)
+ if gaming:color='577486'
+ if office:color='99AE97' if id=='chairOfficeMain' else 'D49D7C'
  if id.startswith('chairClassic'):
   color='A5C0AD'
   box('Oak seat rail',(0,0,.554),(.732,.67,.085),'D4A06A',.04)
@@ -303,12 +339,21 @@ def chair(id):
   cylinder('Chair stem',(0,0,.36),.065,.56,'silver')
   for angle in range(5):
    a=angle*math.tau/5;curve('Caster spoke',[(0,0,.12),(.40*math.cos(a),.40*math.sin(a),.07)],.045,'dark');sphere('Wheel',(.4*math.cos(a),.4*math.sin(a),.07),(.075,.06,.075),'dark')
-  for x in [-.46,.46]:box('Arm rest',(x,0,.94),(.12,.57,.09),'dark',.04)
+  for x in (-.46,.46):
+   box('Arm support',(x*.929,.092,.777),(.064,.112,.324),'594A41',.027)
+   box('Arm rest',(x,0,.94),(.12,.57,.09),'D2A16E' if office else '35485A',.04)
  else:
   for x in (-.28,.28):
    for y in (-.23,.23):
     cylinder('Oak leg',(x,y,.30),.052,.61,'wood',rotation=(y*.55,-x*.48,0))
- if gaming:box('Head rest',(0,.22,1.65),(.47,.23,.22),'cream',.08)
+ if gaming:
+  box('Head rest',(0,.22,1.65),(.47,.23,.22),'F4CF9F',.08)
+  # Keep the entire cushion clear for the cat's landing.
+  for x in (-.279,.279):
+   box('Accent stripe',(x,.197,1.263),(.035,.025,.486),'F1B368',.012)
+ elif id=='chairOfficeMain':
+  for x in (-.164,.164):
+   for z in (1.121,1.348):sphere('Tuft',(x,.181,z),(.022,.017,.022),'688374')
 
 def shelf(id):
  if id in living_room.WALL_SHELVES:return living_room.wall_shelf(globals(),id)
@@ -329,10 +374,16 @@ def shelf(id):
    box('Linen lid',(-.31,-.02,1.67),(.51,.48,.06),'paper',.015)
    box('Pull tab',(-.31,-.254,1.55),(.12,.023,.048),'976348',.012)
   else:
-   for x in [-.68,.68]:box('Shelf side',(x,0,h/2),(.12,.65,h),color,.04)
-   box('Shelf back',(0,.31,h/2),(1.45,.06,h),color,.035)
-   for z in [.12,.72,1.32,2.03]:box('Shelf',(0,0,z),(1.46,.70,.11),'wood',.045)
-   for index,x in enumerate([-.40,-.16,.1,.35]):box('Book',(x,.02,.97),(.14,.29,.41),['rose','blue','gold','sage'][index],.018)
+   width=2.19 if id=='officeLongRack' else 1.48
+   for x in (-(width-.12)/2,(width-.12)/2):
+    box('Shelf side',(x,0,h/2),(.12,.65,h),'668C86',.047)
+   box('Shelf back',(0,.31,h/2),(width-.055,.06,h),'A9C0AA',.029)
+   for z in (.12,.72,1.32,2.03):box('Shelf',(0,0,z),(width-.02,.70,.11),'wood',.045)
+   for index,shade in enumerate(('B66C58','688994','DBA257','8F9D72')):
+    x=-width/2+.24+index*.17
+    box('Cloth binder',(x,-.035,1.01),(.154,.42,.465),shade,.021)
+    box('Spine label',(x,-.249,1.09),(.092,.012,.12),'FFF4D8',.005)
+    sphere('Brass eyelet',(x,-.25,.871),(.022,.009,.022),'gold')
   vase((.28,0,1.48),'cream',.45)
 
 def closet(id):
@@ -436,9 +487,7 @@ def vase(loc=(0,0,.35),color='cream',scale=1):
 def bed(id):
  color=color_for(id)
  if 'house' in id:
-  legs(1.48,1.7,.22);box('Bed frame',(0,0,.25),(1.8,2.25,.25),'wood',.08);box('Mattress',(0,0,.46),(1.72,2.14,.23),'cream',.12)
-  add_bed_quilt(globals(),color);box('Headboard',(0,1.07,.77),(1.88,.15,1.02),'wood',.07)
-  for x in [-.43,.43]:box('Pillow',(x,.64,.64),(.70,.48,.18),'white',.12)
+  build_bedroom_addition(id,globals())
  else:
   cushion=sphere('Pet bed cushion',(0,0,.15),(.77,.63,.17),'cream')
   rim=torus('Soft bed rim',(0,0,.26),.64,.17,color);rim.scale=(1.20,1,1)
@@ -644,14 +693,43 @@ def small_object(id,t=0):
  elif 'lamp' in low or 'candle' in low:
   if 'lava' in low:
    lava_lamp(t)
+  elif id=='japaneseCandle':
+   cylinder('Ceramic foot',(0,0,.043),.296,.086,'8A9B79')
+   cylinder('Stoneware',(0,0,.213),.256,.326,'C1885D')
+   cylinder('Wax',(0,0,.398),.231,.059,'FFE1B7')
+   cylinder('Wick',(0,0,.466),.016,.082,'593824')
+   sphere('Flame',(0,0,.602),(.072,.072,.149),'FFBE58')
   elif 'japanese' in low:
+   for z in (.314,.61,.906):
+    box('Bamboo binding',(0,0,z),(.561,.561,.022),'B27949',.009)
    box('Lantern base',(0,0,.10),(.65,.65,.16),'wood',.04);box('Paper lantern',(0,0,.62),(.52,.52,.93),'paper',.05)
    for x in [-.27,.27]:
     for y in [-.27,.27]:box('Lantern frame',(x,y,.62),(.05,.05,.96),'wood',.012)
    box('Lantern lid',(0,0,1.14),(.68,.68,.10),'wood',.035)
   else:cylinder('Candle',(0,0,.40),.20,.75,'cream');sphere('Flame',(0,0,.84),(.065,.065,.13),'gold')
  elif 'carton' in low or 'box' in low:
-  box('Storage box',(0,0,.45),(1.1,.85,.83),'wood' if 'carton' in low else 'cream',.055);box('Box lid',(0,0,.89),(1.16,.9,.10),color,.05);box('Box label',(0,-.446,.5),(.41,.018,.21),'paper',.015)
+  shade,lid={'japaneseCartonBox':('C9A17D','AA7853'),'officeCartonBox':('CAA574','A8805D'),
+             'officeWhiteBox':('F2E9D4','96B3A7')}.get(id,('EDDBBE','AC936B'))
+  box('Storage box',(0,0,.45),(1.1,.85,.83),shade,.055)
+  box('Box lid',(0,0,.89),(1.16,.9,.10),lid,.05)
+  box('Brass label frame',(0,-.433,.50),(.456,.026,.228),'B4874D',.012)
+  box('Box label',(0,-.449,.5),(.382,.015,.151),'F9E6C6',.007)
+  box('Handle slot',(0,-.431,.726),(.32,.021,.065),'604637',.01)
+ elif id=='japaneseBaseCup':
+  cylinder('Saucer',(0,0,.053),.32,.055,'91A17A')
+  torus('Saucer rim',(0,0,.08),.30,.022,'EDCF92')
+  cylinder('Recess',(0,0,.087),.16,.016,'718C60')
+ elif id=='japaneseTea':
+  cylinder('Round tea tray',(0,0,.041),.545,.075,'B77749')
+  torus('Tray edge',(0,0,.087),.527,.024,'DEAB76')
+  sphere('Celadon pot',(-.092,.083,.234),(.218,.218,.193),'87A884')
+  cylinder('Tea lid',(-.092,.083,.408),.153,.046,'C2D3A3')
+  sphere('Tea knob',(-.092,.083,.464),(.047,.047,.045),'AB7646')
+  torus('Bamboo handle',(-.092,.083,.397),.211,.022,'815636',rotation=(math.pi/2,0,0))
+  curve('Tea spout',[(.053,.083,.20),(.176,.079,.256),(.239,.074,.396)],.053,'95B08F')
+  for x in (-.143,.136):
+   cylinder('Teacup',(x,-.266,.147),.098,.137,'F3D9AF')
+   cylinder('Green tea',(x,-.266,.218),.081,.012,'7C843A')
  elif id=='japaneseCup':living_room.teacup(globals())
  elif 'cup' in low or 'tea' in low:
   cylinder('Cup',(0,0,.29),.23,.48,color);torus('Cup rim',(0,0,.53),.20,.04,color);cylinder('Tea',(0,0,.523),.18,.01,'brown');torus('Handle',(.27,0,.30),.13,.036,color,rotation=(math.pi/2,0,0))
@@ -667,13 +745,21 @@ def small_object(id,t=0):
  elif 'rolledpaper' in low:
   for i in range(3):cylinder('Rolled drawing',((i-1)*.16,0,.30),.075,.58,'paper');torus('Drawing band',((i-1)*.16,0,.30),.077,.010,'wood')
  elif 'eraser' in low:box('Whiteboard eraser',(0,0,.12),(.67,.27,.21),'blue',.04);box('Felt pad',(0,0,.025),(.66,.26,.045),'dark',.015)
- elif 'paper' in low or 'blueprint' in low or 'stickynote' in low:
+ elif ('paper' in low and 'toiletpaper' not in low) or 'blueprint' in low or 'stickynote' in low:
   box('Paper',(0,0,.025),(.85,.63,.035),color if 'sticky' in low else 'paper',.015)
   for y in [-.12,.0,.12]:box('Printed line',(-.03,y,.045),(.52,.011,.003),'blue',.003)
- elif 'calculator' in low or 'telephone' in low:
-  box('Device',(0,0,.15),(.63,.9,.28),'cream',.06);box('Display',(0,.20,.30),(.42,.22,.025),'blue',.02)
-  for x in [-.18,0,.18]:
-   for y in [-.26,-.10,.06]:box('Button',(x,y,.30),(.10,.09,.04),'sage',.02)
+ elif id in ('officeCalculator','officeTelephone'):
+  phone=id=='officeTelephone'
+  box('Device',(0,0,.15),(.72 if phone else .63,.9,.28),'8BAEA4' if phone else 'EDD1A6',.06)
+  box('Display',(0,.257,.30),(.42,.188,.025),'435D59',.01)
+  for x in (-.18,0,.18):
+   for y in (-.278,-.126,.026):
+    box('Button',(x,y,.30),(.124,.107,.04),'E49B64' if x>0 and y<-.22 else 'FFF0D7',.018)
+  if phone:
+   for y in (-.311,.311):
+    box('Receiver cradle',(-.339,y,.311),(.212,.17,.121),'667E74',.053)
+    box('Receiver end',(-.339,y,.409),(.241,.204,.174),'3F625B',.077)
+   box('Receiver grip',(-.339,0,.443),(.137,.661,.121),'3F625B',.054)
  elif 'headset' in low:
   torus('Headset band',(0,0,.6),.39,.045,'dark',rotation=(math.pi/2,0,0))
   for x in [-.4,.4]:sphere('Ear cup',(x,0,.46),(.13,.12,.20),'blue')
@@ -692,7 +778,14 @@ def small_object(id,t=0):
   cylinder('Pencil cup',(0,0,.30),.22,.56,'cream')
   for x in [-.12,0,.12]:cylinder('Pencil',(x,0,.68),.021,.59,color);sphere('Eraser',(x,0,.985),(.024,.024,.035),'pink')
  elif 'trash' in low or 'bin' in low:
-  cylinder('Bin',(0,0,.43),.37,.80,color);torus('Bin rim',(0,0,.82),.35,.025,'cream')
+  if id=='officeTrashSquare':
+   box('Bin',(0,0,.43),(.74,.74,.80),'779893',.097)
+   box('Bin rim',(0,0,.82),(.762,.762,.058),'F3E2CB',.026)
+   box('Opening',(0,0,.85),(.664,.664,.016),'465954',.007)
+  else:
+   cylinder('Bin',(0,0,.43),.37,.80,'C8AC87')
+   cylinder('Opening',(0,0,.834),.338,.02,'73553B')
+   torus('Bin rim',(0,0,.84),.35,.029,'FEEBD1')
   if 'full' in low: sphere('Crumpled paper',(0,0,.82),(.29,.24,.23),'paper')
  elif 'clock' in low:
   living_room.clock(globals())
@@ -777,7 +870,11 @@ def machine(id,t=0):
  low=id.lower();color='cream' if 'white' in low or 'wood' not in low else 'wood'
  if 'waterdispenser' in low:
   box('Water cooler',(0,0,.82),(.78,.72,1.6),'cream',.07);cylinder('Water bottle',(0,0,1.9),.26,.7,'blue');box('Dispenser recess',(0,-.37,1.05),(.50,.04,.40),'grey',.025)
-  for x,c in [(-.14,'blue'),(.14,'red')]:box('Tap button',(x,-.4,1.15),(.10,.08,.10),c,.025)
+  for z in (1.63,1.96,2.14):torus('Bottle ridge',(0,0,z),.255,.017,'9DC6D1')
+  for x,c in [(-.14,'759CAC'),(.14,'C26E5D')]:
+   box('Tap button',(x,-.4,1.15),(.10,.08,.10),c,.025)
+   cylinder('Spout',(x,-.419,1.068),.031,.076,'52625F')
+  box('Cup tray',(0,-.407,.853),(.539,.193,.054),'8AABA6',.021)
  elif 'projectorscreen' in low:
   cylinder('Stand',(0,0,.75),.035,1.4,'silver');box('Projection screen',(0,0,1.5),(2.0,.08,1.15),'cream',.025);box('Screen housing',(0,0,2.13),(2.12,.15,.12),'silver',.03)
   for a in [0,2.1,4.2]:curve('Tripod leg',[(0,0,.15),(.4*math.cos(a),.4*math.sin(a),.025)],.025,'silver')
@@ -786,9 +883,25 @@ def machine(id,t=0):
  elif 'medical' in low:
   box('First aid kit',(0,0,.4),(1.02,.35,.75),'cream',.06);box('Medical cross v',(0,-.191,.40),(.12,.025,.38),'coral',.025);box('Medical cross h',(0,-.21,.40),(.37,.025,.12),'coral',.025);curve('Handle',[(-.20,0,.77),(-.20,0,.96),(.20,0,.96),(.20,0,.77)],.035,'wood')
  else:
-  h=1.25 if 'copy' in low or 'shredder' in low else .57
-  box('Office machine',(0,0,h/2),(1.0,.90,h),color,.07);box('Control panel',(.27,-.31,h+.05),(.35,.22,.08),'blue',.03);box('Paper output',(0,-.37,h*.45),(.72,.27,.06),'dark',.025);box('Printed page',(0,-.51,h*.48),(.52,.5,.012),'paper',.01)
-  box('Lid',(0,0,h+.06),(1.02,.92,.10),'silver',.04)
+  shredder='shredder' in low
+  h=1.25 if 'copy' in low or shredder else .57
+  shell='454F5A' if 'dark' in low else '8BA59C' if shredder else 'F5ECDD'
+  lid='68727B' if 'dark' in low else 'D7C4AF'
+  box('Office machine',(0,0,h/2),(1.0,.90,h),shell,.086)
+  box('Lid',(0,0,h+.053),(1.02,.92,.10),lid,.044)
+  box('Control panel',(.242,-.313,h+.12),(.362,.195,.057),'455961',.023)
+  box('LCD',(.178,-.317,h+.152),(.168,.102,.016),'AAD5CC',.007)
+  for x in (.31,.365):cylinder('Key',(x,-.319,h+.157),.018,.021,'E9B56F')
+  if shredder:
+   box('Paper slot',(0,.094,h+.11),(.733,.057,.032),'414E49',.014)
+   box('Bin window',(0,-.452,.514),(.328,.021,.58),'445A54',.009)
+   box('Drawer grip',(0,-.461,.97),(.335,.044,.061),'E4C89A',.019)
+  else:
+   box('Paper output',(0,-.37,h*.565),(.72,.27,.12),'394648',.032)
+   box('Printed page',(0,-.51,h*.565),(.52,.5,.012),'paper',.005)
+   for z in ((.17,.449) if h>1 else (.135,)):
+    box('Paper drawer',(0,-.454,z),(.882,.027,.241 if h>1 else .185),lid,.012)
+    box('Paper drawer pull',(0,-.471,z+.034),(.268,.024,.044),'635853',.01)
 
 
 def door(id,t=0):
@@ -805,6 +918,29 @@ def door(id,t=0):
 
 
 def board(id):
+ if id in ('officeGlassWall','officePartition'):
+  glass=id=='officeGlassWall'
+  height=1.88 if glass else 1.42
+  edge='98643B' if glass else 'D0A16C'
+  for x in (-.833,.833):
+   box('Oak upright',(x,0,height/2),(.084,.093,height),edge,.024)
+   box('Stabilizer',(x,0,.035),(.138,.336,.07),edge,.031)
+   box('Brass foot collar',(x,0,.096),(.094,.1,.047),'D6A450',.012)
+  for z in (.174,height-.041):
+   box('Rail',(0,0,z),(1.66,.08,.082),edge,.02)
+  if glass:
+   for x in (-.526,0,.526):
+    for z in (.607,1.398):
+     box('Frosted glass',(x,0,z),(.528,.027,.79),material('Opal glass','C4E1DE',.21),.012)
+     for y in (-.015,.015):
+      curve('Glint',[(x-.183,y,z-.186),(x+.078,y,z+.124)],.008,'ECF3EF')
+   for x in (-.263,.263):box('Mullion',(x,0,1.005),(.038,.063,1.653),edge,.011)
+   box('Crossbar',(0,0,1.003),(1.65,.063,.042),edge,.011)
+  else:
+   box('Felt panel',(0,0,.772),(1.6,.105,1.157),'89ABA2',.047)
+   for x in (-.618,-.31,0,.31,.618):
+    box('Quilted channel',(x,0,.773),(.297,.136,1.11),'99B8AC',.058)
+  return
  low=id.lower();w=1.75;h=1.10
  box('Board frame',(0,0,.78),(w,.10,h),'wood',.04);box('Board surface',(0,-.058,.78),(w-.12,.025,h-.12),'wood' if 'cork' in low else 'cream',.018)
  if 'empty' not in low:
@@ -839,6 +975,7 @@ def family(id):
  if 'robot' in low or 'rumba' in low:return 'robot'
  if 'torigate' in low:return 'tori'
  if any(s in low for s in ['copy','printer','projector','shredder','medicalkit','waterdispenser']):return 'machine'
+ if id=='officeWhiteboardEraser':return 'small'
  if 'board' in low or 'partition' in low or 'glasswall' in low:return 'board'
  if low.startswith('bathroom'):return 'bathroom'
  return 'small'
@@ -944,7 +1081,7 @@ def render_furniture(entries):
   if (id in DETAIL_IDS or contact and contact.get('bathroom_kind')=='bath') and catalog_path.exists():
    meta=json.loads(catalog_path.read_text()).get(id)
    # Reframe reshaped fixtures in shop tiles while retaining native pivots.
-   if meta and id != 'kitchenModernInductionSage' and id not in BATH_SUITE_IDS:
+   if meta and id != 'kitchenModernInductionSage' and id not in BATH_SUITE_IDS and id not in FURNISHING_IDS:
     center=Vector((meta['center'][0],-meta['center'][2],meta['center'][1]))
     scene.camera.location=center+Vector(ROOM_VIEW_DIRECTION);aim(scene.camera,center);scene.camera.data.ortho_scale=meta['renderScale']
   scene.render.fps=12;scene.frame_start=1;scene.frame_end=count
@@ -989,6 +1126,8 @@ def main():
  if ONLY=='branding':branding();return
  if ONLY=='store-furniture':
   render_furniture([e for e in entries if e['id'] in STORE_FURNITURE_IDS]);return
+ if ONLY=='furnishings':
+  render_furniture([e for e in entries if e['id'] in FURNISHING_IDS]);return
  if ONLY=='bath-suite':
   render_furniture([e for e in entries if e['id'] in BATH_SUITE_IDS]);return
  if ONLY=='sage-kitchen':

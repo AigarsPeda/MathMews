@@ -96,16 +96,18 @@ def build_kitchen_addition(id, h):
             cylinder('Wide stool base', (0, 0, .055), .31, .11, 'silver')
             cylinder('Pedestal stool stem', (0, 0, .47), .047, .78, 'silver')
             torus('Circular footrest', (0, 0, .29), .24, .020, 'silver')
-            cylinder('Mint bar stool seat', (0, 0, .91), .32, .14, 'teal')
-            box('Low mint stool back', (0, .25, 1.09), (.56, .11, .28), 'teal', .09)
+            cylinder('Mint bar stool seat', (0, 0, .91), .32, .14, '80B8AD')
+            torus('Mint piping', (0, 0, .924), .318, .009, 'DDE9CD')
+            box('Low mint stool back', (0, .25, 1.09), (.56, .11, .28), '80B8AD', .09)
         else:
             splayed_legs(.87, 'gold', .29)
             for x in (-.245, .245):
                 box('Bar stool foot rail', (x, 0, .30), (.035, .51, .035), 'gold', .010)
             for y in (-.245, .245):
                 box('Bar stool cross rail', (0, y, .31), (.51, .035, .035), 'gold', .010)
-            cylinder('Rounded bar stool seat', (0, 0, .91), .32, .12, 'pink')
-            box('Velvet bar stool back', (0, .255, 1.13), (.57, .15, .39), 'pink', .10)
+            cylinder('Rounded bar stool seat', (0, 0, .91), .32, .12, 'DB8997')
+            torus('Velvet piping', (0, 0, .937), .317, .009, 'F9CFB4')
+            box('Velvet bar stool back', (0, .255, 1.13), (.57, .15, .39), 'DB8997', .10)
             for x in (-.19, .19):
                 cylinder('Back support', (x, .255, .96), .018, .33, 'gold')
 

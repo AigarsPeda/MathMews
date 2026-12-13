@@ -18,10 +18,16 @@ TABLES = {
 }
 SHELVES = {'shelfWood', 'shelfGreen', 'shelfBlue'}
 RUGS = {'carpetRound', 'carpetClassic', 'carpetRed', 'carpetTile', 'carpetSmall',
-        'bedroomRug', 'bathroomBathCarpet', 'rugBraidedRound'}
+        'bedroomRug', 'bathroomBathCarpet', 'rugBraidedRound', 'rugGeometricTeal', 'rugStripedRunner'}
 BOOKS = {'booksPile', 'booksNotebooks', 'booksBookGreen', 'livingBook'}
-BEDS = {'bedroomDoubleBed': '788FCC', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA'}
-CABINETS = {'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe',
+BEDS = {'bedroomDoubleBed': '788FCC', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA',
+        'bed-houseA': '97B6A1', 'bed-houseB': 'C57458', 'bed-houseC': '7096B1',
+        'bed-houseD': 'DFAC66', 'bed-houseE': '6BABA9', 'bed-houseF': 'DA91A1',
+        'bed-houseG': '536884'}
+CASEWORK = {'officeWoodClosetAni', 'officeMetallicClosetAni', 'japaneseClothesCase',
+            'japaneseCloset', 'japaneseClosetBase', 'japaneseClosetDrawerClosed', 'japaneseClosetDrawerOpen',
+            'japaneseClosetDoor1Closed', 'japaneseClosetDoor1Open', 'japaneseClosetDoor2Closed', 'japaneseClosetDoor2Open'}
+CABINETS = CASEWORK | {'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe',
             'bathroomDoubleVanity', 'kitchenSinkCabinet', 'kitchenWallCabinetSage', 'kitchenWallCabinetOak'}
 PRINTS = {
     'poster1': ('E69E73', 'FFEBAB', 'CF7760', '84475B', '493449'),
@@ -74,7 +80,17 @@ def rug(model):
         if model == 'rugBraidedRound':
             nap += .024*np.cos(radius*176 + np.sin(64*angle))
         return weave('Lavender terry', rgb('B895C6') + nap[:, :, None], rng)
+    if model == 'rugStripedRunner':
+        stripes = np.floor((y+1)*6)
+        dist = np.abs((y+1)*6 % 1 - .5)
+        colors = np.array([rgb(c) for c in ('73998E','E9B870','C97965','597E82')])
+        pixels = colors[stripes.astype(int) % len(colors)]
+        pixels[dist > .28] = rgb('FFE8C5')
+        pixels[(dist > .38) & (dist < .44)] = rgb('B68C63')
+        pixels[np.abs(x) > .91] = rgb('F3D0A0')
+        return weave('Flax runner', pixels, rng)
     colors = {
+        'rugGeometricTeal': ('65A6A1', '387574', 'F9E4BC', 'DB9462'),
         'carpetRound': ('9FC7CC', '578D99', 'FFF1D9', 'EDAE69'),
         'carpetClassic': ('E5C69A', 'A66044', 'FFF1D9', '669186'),
         'carpetTile': ('A4BA9F', '577C70', 'FBF3DB', 'F3B685'),
@@ -159,6 +175,11 @@ def cabinet_front(model):
         '63B4B1' if model.startswith('bathroom') else 'A1B69A')
     if model == 'kitchenWallCabinetSage':
         base = MODERN_KITCHEN_FINISHES['Sage'][0]
+    if model in CASEWORK:
+        base = '8DABAA' if model == 'officeMetallicClosetAni' else 'D7AB7C' if model == 'officeWoodClosetAni' else 'EDDCBB'
+    if model.startswith('kitchenModern'):
+        base = next(tones[0] for name, tones in MODERN_KITCHEN_FINISHES.items() if model.endswith(name))
+        tone = 1 - .073 * rib - .09 * moulding
     return texture_material('Fluted front', rgb(base) * tone[:, :, None], relief, .6)
 
 
@@ -280,7 +301,8 @@ def finish_interior(model, objects, material):
             elif obj.name.startswith(('Oak rocker seat', 'Rocking chair armrest', 'Arm rest')):
                 soft_edge(obj, .68)
     elif model in RUGS:
-        obj = next(o for o in objects if o.name in ('Round rug', 'Rug', 'Woven bedroom rug'))
+        obj = next(o for o in objects if o.name in ('Round rug', 'Rug', 'Woven bedroom rug',
+                                                    'Woven rectangle rug', 'Runner backing'))
         obj.data.materials[0] = rug(model)
         project(obj)
     elif model in BEDS:
@@ -302,20 +324,42 @@ def finish_interior(model, objects, material):
         for obj in objects:
             if obj.name.startswith('Rounded cabinet top'):
                 soft_edge(obj, .26, finish=veneer('B3BF9A', .27))
-    elif model in TABLES or model in DESKS or model in SHELVES or model == 'kitchenDiningTable' or model in CABINETS:
-        oak = veneer(TABLES.get(model, 'DEAC78'))
+    elif model.startswith('kitchenModern') and not model.endswith('Sage'):
+        front = None
+        for obj in objects:
+            if obj.name.startswith(('Flat handleless cabinet door', 'Handleless sink cabinet door',
+                                    'Handleless kitchen drawer', 'Handleless island drawer',
+                                    'Integrated fridge door', 'Integrated freezer door', 'Over-fridge cabinet door')):
+                if front is None:
+                    front = cabinet_front(model)
+                obj.data.materials[0] = front
+                project(obj, (0, 2))
+    elif model in TABLES or model in DESKS or model in SHELVES or model in CABINETS or model in (
+            'kitchenDiningTable', 'japaneseTable', 'officeKitchenTable', 'officeProjectorStand',
+            'officeRack', 'officeLongRack', 'bedroomVanity', 'bedroomBench', 'bedroomQuiltChest'):
+        wood = {'deskOffice':'C99665', 'officeDrawingTable':'F0C997', 'japaneseTable':'BB8055'}
+        oak = veneer(TABLES.get(model, wood.get(model, 'DEAC78')))
         front = cabinet_front(model) if model in CABINETS else None
         for obj in objects:
-            if obj.name.startswith('Rounded tabletop'):
+            if obj.name.startswith(('Bench oak base', 'Chest lid', 'Vanity tabletop')):
+                soft_edge(obj, .22, finish=oak)
+            elif obj.name.startswith(('Mirror frame', 'Vanity mirror')):
+                soft_edge(obj, .76, upright=True)
+            elif obj.name.startswith('Tufted bench cushion'):
+                soft_edge(obj, .36)
+            elif obj.name.startswith('Rounded tabletop'):
                 radius = .88 if model == 'livingTable' else .62 if model in TABLES else .32
                 soft_edge(obj, radius, finish=oak)
             elif obj.name.startswith(('Rounded cabinet top', 'Recessed apron')):
                 soft_edge(obj, .46 if model in TABLES else .28, finish=oak)
-            elif obj.name.startswith(('Round oak tabletop', 'Drawer face')) or (
+            elif obj.name.startswith(('Round oak tabletop', 'Drawer face', 'Linen chest', 'Inner shelf', 'Equipment shelf')) or (
                     obj.name.startswith('Shelf') and obj.data.materials[0].name == 'wood'):
                 obj.data.materials[0] = oak
                 project(obj)
-            elif front and obj.name.startswith(('Cabinet door', 'Wall cabinet door', 'Inset oak panel', 'Inset oak door panel')):
+            elif model in CASEWORK and obj.name in ('Cabinet', 'Drawer') and model != 'officeMetallicClosetAni':
+                obj.data.materials[0] = oak
+                project(obj)
+            elif front and obj.name.startswith(('Cabinet panel', 'Drawer front', 'Cabinet door', 'Wall cabinet door', 'Inset oak panel', 'Inset oak door panel')):
                 obj.data.materials[0] = front
                 project(obj)
             elif obj.name.startswith(('Brass handle', 'Wardrobe door handle', 'Cabinet handle')):

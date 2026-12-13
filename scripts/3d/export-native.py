@@ -132,6 +132,7 @@ def animate_meal_bowl(objects,root):
 
 def items():
  selected=[a.split('=',1)[1] for a in ARGS if a.startswith('--id=')]
+ if '--furnishings' in ARGS:selected.extend(scope['FURNISHING_IDS'])
  if '--bath-suite' in ARGS:selected.extend(scope['BATH_SUITE_IDS'])
  if '--sage-kitchen' in ARGS:selected.extend(scope['SAGE_KITCHEN_IDS'])
  if '--bedroom' in ARGS:selected.extend(scope['BEDROOM_IDS'])
@@ -213,8 +214,11 @@ def items():
    metadata[id]['bathroom']={'kind':contact['bathroom_kind'],'contact':yup(list(contact.location))}
    outlet=next((o for o in objects if o.name=='Bathroom water outlet'),None)
    if outlet:metadata[id]['bathroom']['sprayHeight']=max(.01,outlet.location.z-contact.location.z)
-  if any(o.name=='Bed cover lift' for o in objects):
-   metadata[id]['bed']={'surface':[0,.78,.08], 'covered':[0,.63,-.27]}
+  cover=next((o for o in objects if o.name=='Bed cover lift'),None)
+  if cover:
+   # The sleep contacts follow the flat quilt, including on the lower bunk.
+   height=cover.location.z
+   metadata[id]['bed']={'surface':[0,height+.08,.08], 'covered':[0,height-.07,-.27]}
   if id in PLAYABLE_PLANTS:
    metadata[id]['leaves']=[{'node':o.parent.name,'contact':o.name,'point':yup(list(o.matrix_world.translation))} for o in sorted(objects,key=lambda o:o.name) if o.name.startswith('Leaf contact ')]
   if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id=='lampFloorArc':

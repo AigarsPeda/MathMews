@@ -142,7 +142,7 @@ const compactKitchenIds = collections.kitchen.filter(id => id.startsWith('kitche
     'kitchenSinkCabinet','kitchenRange','kitchenIsland'].includes(id));
 for (const id of compactKitchenIds) {
   const placed = appendPlacedDecoration([], id)[0];
-  assert.equal(placed.scale, .9, `${id}: compact purchase default`);
+  assert.equal(placed.scale, id.startsWith('kitchenModernFridge') ? 1.1 : .9, `${id}: kitchen purchase default`);
   assert.equal(load('@/constants/decoration-variants').getDecorationDefaultPlacementScale(id), placed.scale, 'Store previews use the purchased size');
   for (const scale of [undefined, .7, .9, 1, 1.5, 2.2]) {
     const save = createDefaultGameSave();
@@ -262,6 +262,7 @@ for (const width of [320,390,414,768]) {
   const deviceFactor = (1 + (width + 32) / 390) / 2;
   const options = {width,height:width*1.1,petSize:roomSizes.ROOM_CAT_SIZE*deviceFactor,
     sizeScale:roomSizes.ROOM_OBJECT_SCALE*deviceFactor,decorations:[],toys:[]};
+  const measurements = new Map();
   const measure = (item, label) => {
     const world = native.buildNativeRoomWorld({...options,...item});
     const object = world.objects[0];
@@ -274,6 +275,10 @@ for (const width of [320,390,414,768]) {
     if (object.solid) assert.ok(dimensions[0]*dimensions[2] < roomSpan*roomSpan*.35,`${label}: leaves floor space for the cat`);
     const resolver = createRoomPlacementResolver(world), fitted = resolver.nearestFree(object);
     assert.ok(fitted && resolver.canPlace(fitted),`${label}: default size has a valid placement at ${width}`);
+    if (!measurements.has(label)) {
+      measurements.set(label, { width: dimensions[0], height: dimensions[1], depth: dimensions[2],
+        seat: object.seat?.[1] - native.FLOOR_Y, base: object.min[1] - native.FLOOR_Y });
+    }
     measuredItems++;
     return dimensions;
   };
@@ -289,6 +294,37 @@ for (const width of [320,390,414,768]) {
   }
   for (const id of beds.CAT_BED_IDS) measure({bedId:id,bedScale:beds.getBedPlacementScale(id)},`bed/${id}`);
   for (const id of toys.CAT_TOY_IDS) measure({toys:placements.appendPlacedToy([],id)},`toy/${id}`);
+
+  // Compare actual contacts, ignoring the heights of pillows, books and lamps.
+  const at = id => measurements.get(id);
+  const sofas = sections.DECORATION_IDS_BY_STORE_TAB.sofas.map(at);
+  const widest = Math.max(...sofas.map(o => o.width));
+  const lowest = Math.min(...sofas.map(o => o.seat));
+  for (const id of ['bedroomDoubleBed','bedroomBedRose','bedroomBedLilac',...beds.HUMAN_BED_IDS.map(key => `bed/${key}`)]) {
+    const bed = at(id);
+    assert.ok(bed.depth > widest && bed.depth < roomSpan * .65, `${id}: longer than a sofa, room for an aisle at ${width}`);
+    assert.ok(bed.width >= at('sofaBlueClassic').width * .90 && bed.width < bed.depth, `${id}: full sleeping surface`);
+    const bedside = at('bedroomNightstand').seat;
+    assert.ok(bed.seat > bedside && bed.seat < bedside * 1.45, `${id}: mattress near the bedside table`);
+  }
+  for (const id of ['livingSmallTable','livingTable','japaneseTable','tableTan','tablePink','tableBlue','tablePurple']) {
+    assert.ok(at(id).seat < lowest, `${id}: lower than all sofa cushions`);
+  }
+  for (const id of ['chairOfficeA','chairOfficeMain','chairClassicA','chairGamingA']) {
+    for (const desk of ['deskOffice','deskWoodA','officeDrawingTable','bedroomVanity']) {
+      const ratio = at(id).seat / at(desk).seat;
+      assert.ok(ratio > .51 && ratio < .7, `${id} leaves knee space at ${desk}`);
+    }
+  }
+  for (const id of ['kitchenBarStoolOak','kitchenBarStoolMetal','kitchenBarStoolVelvet']) {
+    assert.ok(at(id).seat > at('kitchenChairMint').seat && at(id).seat < at('kitchenModernIslandSage').seat * .8,
+      `${id}: taller than a dining chair with space under the island`);
+  }
+  for (const id of ['officeGlassWall','officePartition']) {
+    assert.ok(Math.abs(at(id).base) < .02 && at(id).height > at('deskOffice').height * 1.8, `${id}: standing room divider`);
+  }
+  assert.ok(at('officeLongRack').width > at('officeRack').width * 1.2, 'Long rack has wider shelves');
+  assert.ok(at('bathroomToiletPaper').height > at('bathroomToiletPaper').width * .85, 'Paper roll has volume');
 }
 // Compare related items at the baseline room size, rather than sprite framing.
 const dimensions = id => {

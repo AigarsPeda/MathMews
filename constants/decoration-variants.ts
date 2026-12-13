@@ -285,6 +285,7 @@ export function getDecorationDefaultScale(id: CatDecorationId): number {
 export function getDecorationDefaultPlacementScale(id: CatDecorationId): number | undefined {
   const measured = (STORE_PLACEMENT_SCALES as Partial<Record<CatDecorationId, number>>)[id];
   if (measured !== undefined) return measured;
+  if (id.startsWith("kitchenModernFridge")) return 1.1;
   // Leave a wider cat aisle while keeping matching worktops at one height.
   if (id.startsWith("kitchenModern") ||
       id === "kitchenWallCabinetSage" || id === "kitchenWallCabinetOak" ||

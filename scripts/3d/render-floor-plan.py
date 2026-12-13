@@ -142,6 +142,7 @@ def item(model, span):
 
 
 selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--bedroom', art.BEDROOM_IDS),
+                                              ('--furnishings', art.FURNISHING_IDS),
                                               ('--bath-suite', art.BATH_SUITE_IDS),
                                               ('--sage-kitchen', art.SAGE_KITCHEN_IDS), ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
 if selected is None:

@@ -89,22 +89,13 @@ def build_home_detail(id, h):
         cylinder('Round rug', (0, 0, .04), .95, .08, 'B698C0')
         torus('Braided rug binding', (0, 0, .055), .927, .024, 'AF8AB0')
     elif id == 'rugGeometricTeal':
-        box('Woven rectangle rug', (0, 0, .026), (2.20, 1.55, .05), 'teal', .055)
-        box('Cream rug border', (0, 0, .055), (2.02, 1.37, .018), 'cream', .035)
-        box('Teal patterned field', (0, 0, .068), (1.84, 1.19, .013), 'teal', .025)
-        for x in (-.59, 0, .59):
-            diamond = box('Woven diamond', (x, 0, .080), (.34, .34, .010), 'cream', .012)
-            diamond.rotation_euler.z = math.pi / 4
-            center = box('Diamond center', (x, 0, .087), (.14, .14, .006), 'gold', .01)
-            center.rotation_euler.z = math.pi / 4
+        box('Woven rectangle rug', (0, 0, .041), (2.20, 1.55, .08), 'teal', .034)
         for side in (-1, 1):
             for y in (-.60, -.45, -.30, -.15, 0, .15, .30, .45, .60):
                 box('Rug fringe', (side * 1.15, y, .03), (.15, .03, .018), 'cream', .006)
 
     elif id == 'rugStripedRunner':
-        box('Runner backing', (0, 0, .025), (.85, 2.50, .05), 'cream', .065)
-        for i in range(11):
-            box('Woven runner stripe', (0, -1.10 + i * .22, .057), (.82, .11, .015), ['sage', 'pink', 'gold'][i % 3], .015)
+        box('Runner backing', (0, 0, .032), (.85, 2.50, .064), 'cream', .028)
         for side in (-1, 1):
             for x in (-.32, -.16, 0, .16, .32):
                 box('Runner fringe', (x, side * 1.30, .03), (.03, .15, .018), 'paper', .006)
@@ -112,10 +103,10 @@ def build_home_detail(id, h):
     elif id == 'rugFlowerPink':
         for i in range(8):
             a = i * math.tau / 8
-            petal = cylinder('Flower rug petal', (.49 * math.cos(a), .49 * math.sin(a), .030), .35, .06, 'pink')
+            petal = cylinder('Flower rug petal', (.49 * math.cos(a), .49 * math.sin(a), .030), .35, .06, 'E899A6')
             petal.scale.x = 1.08
             petal.rotation_euler.z = a
-        cylinder('Flower rug center', (0, 0, .07), .35, .035, 'gold')
+        cylinder('Flower rug center', (0, 0, .07), .35, .035, 'EBAF58')
         torus('Flower center seam', (0, 0, .09), .30, .012, 'cream')
 
     elif id in ('windowWhiteClassic', 'windowOakWide'):

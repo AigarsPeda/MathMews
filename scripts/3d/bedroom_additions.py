@@ -12,8 +12,8 @@ BEDROOM_IDS = {'bedroomBedRose', 'bedroomBedLilac', 'bedroomVanity', 'bedroomBen
 def add_bed_quilt(h, color='sage', folded=False):
     # Keep the edge flat while raising the middle. The same parent deforms the
     # stitched grid, so the quilt and its seams never separate during snuggling.
-    h['box']('Quilt padded hem', (0, -.34, .65), (1.69, 1.43, .10), color, .04)
-    pivot = h['empty']('Bed cover lift', (0, 0, .70))
+    h['box']('Quilt padded hem', (0, -.34, .53), (1.69, 1.43, .10), color, .04)
+    pivot = h['empty']('Bed cover lift', (0, 0, .58))
     pivot.scale.z = .15
     def point(x, y):
         rise = .48 * max(0, 1 - (x / .85)**2)**1.4 * max(0, 1 - ((y + .32) / .72)**2)**.7
@@ -30,10 +30,10 @@ def add_bed_quilt(h, color='sage', folded=False):
     if folded:
         # The fold follows the same deforming cloth when the cat burrows.
         for x in (-.858, .858):
-            h['box']('Duvet overhang', (x, -.35, .553), (.154, 1.49, .297), color, .073)
-        h['box']('Duvet foot', (0, -1.034, .557), (1.84, .169, .291), color, .079)
+            h['box']('Duvet overhang', (x, -.35, .433), (.154, 1.49, .297), color, .073)
+        h['box']('Duvet foot', (0, -1.034, .437), (1.84, .169, .291), color, .079)
         for x in (-.865, .865):
-            h['box']('Turned cuff', (x, .189, .639), (.169, .399, .237), 'A6B7E5', .081)
+            h['box']('Turned cuff', (x, .189, .519), (.169, .399, .237), 'A6B7E5', .081)
         # Round the rolled edge all the way across the bed, including the corners.
         for y, r, shade in ((.167,.191,'A6B7E5'), (.015,.062,'BBC9F3')):
             h['curve']('Rolled cotton', [(x,y,point(x,y)[2]+.009) for x in
@@ -50,14 +50,14 @@ def double_bed(h):
     for x in (-.735,.735):
         for y in (-.941,.941):
             turned(h, 'Ash foot', (x,y,0), (x*.96,y*.96,.215), .047, .076, 'B77945')
-    box('Oak bed frame', (0,0,.303), (1.78,2.22,.292), 'ECDAC3', .089)
-    box('Upholstered headboard', (0,1.005,.806), (1.863,.186,1.286), 'F7E5CC', .09)
-    box('Mattress', (0,-.02,.49), (1.689,2.06,.27), 'F2D8B1', .10)
+    box('Oak bed frame', (0,0,.246), (1.78,2.22,.215), 'ECDAC3', .089)
+    box('Upholstered headboard', (0,1.005,.647), (1.863,.186,1.035), 'F7E5CC', .09)
+    box('Mattress', (0,-.02,.383), (1.689,2.06,.245), 'F2D8B1', .10)
     for x, color, angle in ((-.398,'BC80BB',-.056),(.398,'7489CA',.072)):
-        pillow = scatter(h, (x,.723,.868), .671, color, angle)
+        pillow = scatter(h, (x,.723,.748), .671, color, angle)
         pillow.scale = (1.16,1,.821)
         pillow.rotation_euler.x = -.35
-    scatter(h, (0,.571,.819), .398, 'FFCD86', -.11)
+    scatter(h, (0,.571,.699), .398, 'FFCD86', -.11)
     add_bed_quilt(h, '788FCC', folded=True)
 
 
@@ -169,39 +169,69 @@ def build_bedroom_addition(id, h):
         sage_storage(h,id)
     elif id=='japaneseSeat':
         reading_chair(h)
-    elif id.startswith('bedroomBed'):
-        color = 'pink' if id.endswith('Rose') else 'lilac'
+    elif id.startswith('bedroomBed') or id.startswith('bed-house'):
+        from interior_details import BEDS
+        color = BEDS[id]
+        timber = id in ('bed-houseB', 'bed-houseD', 'bed-houseE')
+        frame = 'CC935D' if timber else 'EAD6B8'
+        upholstery = frame if timber else color
         for x in (-.72,.72):
             for y in (-.94,.94):cylinder('Oak bed leg',(x,y,.13),.07,.26,'wood')
-        box('Oak bed frame',(0,0,.30),(1.78,2.22,.27),'wood',.07)
-        box('Upholstered headboard',(0,1,.90),(1.84,.18,1.38),color,.09)
-        for x in (-.60,-.30,0,.30,.60):box('Headboard channel',(x,.89,1.02),(.018,.018,.72),'cream',.006)
-        box('Mattress',(0,-.02,.49),(1.65,2.06,.27),'cream',.10)
+        box('Oak bed frame',(0,0,.246),(1.78,2.22,.215),frame,.07)
+        box('Upholstered headboard',(0,1,.676),(1.84,.18,1.11),upholstery,.09)
+        if id == 'bed-houseD':
+            box('Daybed bolster',(-.858,0,.546),(.14,2.18,.79),frame,.068)
+        if id in ('bed-houseE', 'bed-houseF'):
+            # Leave the foot open for the cat to climb onto the lower quilt.
+            for x in (-.845,.845):
+                for y in (-1.048,1.048):
+                    cylinder('Beech post',(x,y,1.137),.051,1.90,frame)
+                box('Canopy rail',(x,0,2.04),(.09,2.12,.093),frame,.027)
+            for y in (-1.048,1.048):
+                box('Cross rail',(0,y,2.04),(1.70,.09,.093),frame,.027)
+            if id == 'bed-houseE':
+                box('Upper bunk',(0,0,1.603),(1.78,2.22,.125),frame,.049)
+                box('Upper mattress',(0,0,1.75),(1.72,2.12,.18),'cream',.068)
+                box('Upper duvet',(0,-.33,1.842),(1.72,1.45,.143),color,.068)
+                box('Bed pillow',(0,.642,1.915),(.84,.51,.18),'cream',.079)
+                for z in (.39,.74,1.09,1.44,1.79):
+                    box('Ladder rung',(-.913,.735,z),(.068,.58,.059),frame,.022)
+                for y in (.45,1.02):
+                    cylinder('Ladder upright',(-.913,y,1.147),.035,1.85,frame)
+            else:
+                for x in (-.65,.65):
+                    box('Gathered linen',(x,.864,1.452),(.43,.16,1.23),'FFF2D8',.078)
+                    box('Curtain tie',(x,.858,1.25),(.44,.19,.09),'DEA452',.038)
+        if id != 'bed-houseG':
+            for x in (-.60,-.30,0,.30,.60):
+                box('Headboard channel',(x,.89,.83),(.018,.018,.64),'B57E47' if timber else 'cream',.006)
+        box('Mattress',(0,-.02,.383),(1.65,2.06,.245),'cream',.10)
         for x in (-.42,.42):
-            pillow = box('Bed pillow',(x,.68,.827),(.788,.56,.27),'white',.08)
+            pillow = box('Bed pillow',(x,.68,.707),(.788,.56,.27),'white',.08)
             pillow.rotation_euler.x = .594
-        scatter(h, (0,.538,.801), .364, 'F8C372' if id.endswith('Rose') else 'F5ADBC', -.1)
+        scatter(h, (0,.538,.681), .364, 'F8C372' if id.endswith('Rose') else 'F5ADBC', -.1)
         add_bed_quilt(h,color)
     elif id=='bedroomVanity':
         for x in (-.59,.59):
-            for y in (-.22,.22):cylinder('Vanity leg',(x,y,.43),.04,.86,'wood')
+            for y in (-.22,.22):turned(h,'Vanity leg',(x,y,0),(x*.95,y*.91,.86),.033,.056,'C9925F')
         box('Vanity tabletop',(0,0,.88),(1.4,.64,.12),'paper',.04)
-        box('Vanity drawer',(0,-.05,.73),(.78,.51,.18),'wood',.025)
+        box('Vanity drawer',(0,-.05,.73),(.78,.51,.18),'A5B898',.048)
         sphere('Drawer knob',(0,-.32,.73),(.035,.025,.035),'gold')
-        box('Mirror frame',(0,.23,1.40),(.85,.10,.88),'wood',.12)
-        box('Vanity mirror',(0,.17,1.40),(.71,.018,.72),'silver',.10)
+        box('Mirror frame',(0,.23,1.40),(.85,.10,.88),'DCAB79',.12)
+        box('Vanity mirror',(0,.17,1.40),(.71,.018,.72),'CDDFDE',.10)
         cylinder('Perfume bottle',(.49,-.04,1.01),.065,.15,'pink')
         sphere('Perfume stopper',(.49,-.04,1.11),(.045,.045,.035),'gold')
     elif id=='bedroomBench':
         for x in (-.65,.65):
-            for y in (-.20,.20):cylinder('Bench leg',(x,y,.22),.055,.44,'wood')
+            for y in (-.20,.20):turned(h,'Bench leg',(x,y,0),(x*.93,y*.91,.44),.041,.071,'C18E5E')
         box('Bench oak base',(0,0,.42),(1.55,.62,.13),'wood',.04)
-        box('Tufted bench cushion',(0,0,.54),(1.54,.65,.20),'88ADB2',.096)
+        box('Tufted bench cushion',(0,0,.54),(1.54,.65,.20),'93B7B6',.096)
         for x in (-.49,0,.49):sphere('Tuft button',(x,0,.642),(.023,.023,.009),'477D86')
     elif id=='bedroomQuiltChest':
         box('Linen chest',(0,0,.30),(1.12,.64,.58),'wood',.06)
         box('Chest lid',(0,0,.62),(1.17,.68,.10),'paper',.04)
-        for x in (-.37,.37):box('Chest strap',(x,-.327,.31),(.055,.015,.48),'gold',.009)
+        for x in (-.37,.37):box('Chest strap',(x,-.327,.31),(.055,.015,.48),'A76B43',.009)
+        for x in (-.37,.37):sphere('Brass stud',(x,-.338,.454),(.033,.014,.033),'gold')
         for i,color in enumerate(('lilac','cream','pink')):box('Folded quilt',(0,0,.72+i*.09),(.77,.48,.095),color,.035)
     elif id=='bedroomSlippers':
         for x in (-.15,.15):
