@@ -668,7 +668,13 @@ export function findFurniturePerch(start: Vec3, object: NativeRoomObject, world:
   const paws = [-.215,.215].flatMap(x=>pawDepth.map(z=>rotate([x*width*world.catScale/object.scale,0,z*world.catScale/object.scale],furniture.front)));
   const fractions = (axis: number) => acceptSeat || furniture.allSides || Math.abs(axis)<.5 ? [.5,.25,.75,.125,.875,0,1]
     : axis>0 ? [1,.875,.75,.5,.25,.125,0] : [0,.125,.25,.5,.75,.875,1];
-  for (const top of furniture.surfaces) {
+  // On both orientations of the sage sofa, land opposite the throw pillow
+  // first so the cat has room to pivot. GLB mesh order can change on export.
+  const surfaces = object.modelId === 'sofaA' || object.modelId === 'sofaB'
+    ? [...furniture.surfaces].sort((a, b) => object.modelId === 'sofaA'
+      ? a.max[0] - b.max[0] : b.min[2] - a.min[2])
+    : furniture.surfaces;
+  for (const top of surfaces) {
     const minX=top.min[0]-Math.min(...paws.map(p=>p[0]))+pawPad,maxX=top.max[0]-Math.max(...paws.map(p=>p[0]))-pawPad;
     const minZ=top.min[2]-Math.min(...paws.map(p=>p[2]))+pawPad,maxZ=top.max[2]-Math.max(...paws.map(p=>p[2]))-pawPad;
     if (minX>maxX || minZ>maxZ) continue;

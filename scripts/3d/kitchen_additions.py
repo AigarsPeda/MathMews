@@ -152,10 +152,12 @@ def build_kitchen_addition(id, h):
             curve('Rocker back side', [(x, .27, .53), (x, .33, 1.30)], .038, 'wood')
         box('Oak rocker seat', (0, 0, .55), (.72, .71, .11), 'wood', .055)
         box('Soft sage seat pad', (0, -.035, .625), (.64, .64, .13), 'sage', .08)
-        pillow = box('Rocker back pillow', (0, .223, .95), (.56, .19, .53), 'cream', .08)
-        pillow.rotation_euler.x = -.10
+        # Follow the spindle slope, leaving the full pad available for landing.
+        pillow = box('Rocker back pillow', (0, .323, .95), (.56, .128, .53), 'cream', .08)
+        pillow.rotation_euler.x = -.075
         for x in (-.22, -.11, 0, .11, .22):
-            curve('Rocker back spindle', [(x, .28, .61), (x, .33, 1.28)], .017, 'wood')
+            curve('Rocker back spindle', [(x, .28, .61), (x, .36, .70), (x, .407, .96),
+                                          (x, .39, 1.18), (x, .33, 1.28)], .017, 'wood')
         curve('Rocker crest', [(-.35, .33, 1.27), (0, .35, 1.38), (.35, .33, 1.27)], .045, 'wood')
 
     elif id == 'livingFireplaceCream':

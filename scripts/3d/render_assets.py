@@ -285,16 +285,16 @@ def sofa(id):
  for x in [-1.075,1.075]:box('Rounded arm',(x,-.01,.65),(.35,1.06,.69),color,.13)
  for x in (-.46,.46):
   box('Seat cushion',(x,-.09,.56),(.91,.84,.28),color,.12)
-  back=box('Back cushion',(x,.285,1.0),(.93,.30,.60),color,.12)
+  back=box('Back cushion',(x,.319,1.0),(.93,.30,.60),color,.12)
   back.rotation_euler.x=-.09
- p=box('Coral accent pillow',(.71,.055,.90),(.38,.20,.42),'pink',.10)
+ # Tuck the pillow beside the arm to keep the launch path to a nearby seat open.
+ p=box('Coral accent pillow',(.745,.08,.90),(.34,.19,.42),'pink',.10)
  p.rotation_euler=(-.05,.16,-.04)
 
 def chair(id):
  gaming='gaming' in id.lower();office='office' in id.lower();color=color_for(id)
  box('Seat',(0,0,.67),(.83,.76,.25),color,.12)
- back=box('Backrest',(0,.25,1.16),(.84,.21,.87),color,.13)
- back.rotation_euler.x=-.06
+ box('Backrest',(0,.29,1.16),(.84,.17,.87),color,.13)
  if office or gaming:
   cylinder('Chair stem',(0,0,.36),.065,.56,'silver')
   for angle in range(5):
