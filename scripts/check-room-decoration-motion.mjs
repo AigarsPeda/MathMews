@@ -44,11 +44,13 @@ const mocks = {
   react: React,
   'react-i18next': { useTranslation: () => ({ t: (key, options) => options?.room ? key + ':' + options.room : key }) },
   'react-native': {
+    Modal: 'Modal', useWindowDimensions: () => ({ width: 390, height: 844 }),
     Keyboard: { dismiss() {} },
     View: 'View', Image: 'Image', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView',
     StyleSheet: { create: styles => styles, absoluteFill: {} },
     PanResponder: { create: handlers => ({ panHandlers: handlers }) },
   },
+  'react-native-safe-area-context': { useSafeAreaInsets: () => ({ left: 0, right: 0, top: 44, bottom: 34 }) },
   'react-native-reanimated': {
     default: { View: 'AnimatedView' }, useReducedMotion: () => false,
     withTiming: value => value,
@@ -577,6 +579,8 @@ assert.equal(doorway.props.menuActions?.length ?? 0, 0, 'A door no longer consum
 assert.equal(house.some(({ node }) => node.props.label === 'home.chooseRoom'), false, 'The large room-selector header is removed');
 const navigation = nodes => nodes.find(({ node }) => node.type === 'RoomNavigation').node;
 assert.equal(navigation(house).props.roomId, 'livingRoom');
+assert.equal(navigation(render([], { ...houseProps, catHomeRoomId: 'kitchen' })).props.catRoomId, 'kitchen');
+assert.equal(navigation(render([], { ...houseProps, roomVisible: false })).props.disabled, true);
 navigation(house).props.onVisit('bedroom');
 assert.equal(visited, 'bedroom');
 assert.equal(navigation(render([], { ...houseProps, roomActivityBlocked: true })).props.disabled, true, 'Care blocks room navigation');
@@ -596,10 +600,18 @@ assert.equal(hiddenNavigation.node.props.disabled, true, 'Room arrows cannot swi
 assert.equal(hiddenNavigation.ancestors.at(-1).props.visible, false, 'Room arrows fade out while editing');
 render([homeDoor], houseProps).find(({ node }) => node.props.accessibilityLabel === 'home.finishDecorating').node.props.onPress();
 const { RoomNavigation, ROOM_NAVIGATION_HEIGHT } = load(path.join(root, 'components/pet/RoomNavigation.tsx'));
+const { HomeFloorPlan } = load(path.join(root, 'components/pet/HomeFloorPlan.tsx'));
 const ids = ['bedroom', 'livingRoom', 'kitchen', 'bathroom'];
+const planSlot = states.length;
+const planRef = refs.length;
 for (const [index, roomId] of ids.entries()) {
-  const nav = flatten(RoomNavigation({ roomId, disabled: false, onVisit: id => { visited = id; } }));
-  const arrows = nav.filter(({ node }) => node.type === 'Pressable').map(({ node }) => node);
+  const renderNavigation = (disabled = false) => {
+    stateIndex = planSlot;
+    return flatten(RoomNavigation({ roomId, catRoomId: 'kitchen', catName: 'Milo', disabled, onVisit: id => { visited = id; } }));
+  };
+  const nav = renderNavigation();
+  const arrows = nav.filter(({ node }) => node.type === 'Pressable' && node.props.accessibilityRole === 'button').map(({ node }) => node);
+  assert.equal(arrows.length, 2);
   assert.equal(arrows[0].props.disabled, index === 0);
   assert.equal(arrows[1].props.disabled, index === ids.length - 1);
   for (const [direction, arrow] of arrows.entries()) {
@@ -610,12 +622,42 @@ for (const [index, roomId] of ids.entries()) {
   const current = nav.find(({ node }) => node.props.accessibilityRole === 'adjustable').node;
   visited = undefined; current.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
   assert.equal(visited, ids[index + 1], 'Screen readers can change rooms without a swipe');
-  const blocked = flatten(RoomNavigation({ roomId, disabled: true, onVisit: id => { visited = id; } }));
+  const plan = () => renderNavigation().find(({ node }) => node.type === 'HomeFloorPlan')?.node;
+  assert.equal(plan(), undefined);
+  for (const destination of ids) {
+    visited = undefined;
+    current.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    refIndex = planRef;
+    refs.length = planRef;
+    const map = flatten(HomeFloorPlan(plan().props));
+    const targets = map.filter(({ node }) => node.props.testID?.startsWith('home-plan-')).map(({ node }) => node);
+    assert.equal(targets.length, 4);
+    assert.equal(targets.find(n => n.props.accessibilityState.selected).props.testID, 'home-plan-' + roomId);
+    assert.equal(targets.find(n => n.props.accessibilityLabel.startsWith('home.roomWithCat')).props.testID, 'home-plan-kitchen');
+    targets.find(n => n.props.testID === 'home-plan-' + destination).props.onPress();
+    targets.find(n => n.props.testID !== 'home-plan-' + destination).props.onPress();
+    assert.equal(visited, destination === roomId ? undefined : destination, 'Only the first tap switches rooms');
+    assert.equal(plan(), undefined);
+  }
+  visited = undefined;
+  current.props.onPress();
+  refIndex = planRef;
+  refs.length = planRef;
+  flatten(HomeFloorPlan(plan().props)).find(({ node }) => node.type === 'Modal').node.props.onRequestClose();
+  assert.equal(plan(), undefined, 'System back closes the floor plan');
+  assert.equal(visited, undefined, 'Dismissing the plan keeps the same room');
+  current.props.onPress();
+  assert.ok(plan());
+  const blocked = renderNavigation(true);
+  assert.equal(plan(), undefined, 'Care and editing close the plan even in a cached room');
   visited = undefined; blocked.filter(({ node }) => node.type === 'Pressable').forEach(({ node }) => node.props.onPress());
   assert.equal(visited, undefined, 'Disabled arrows never dispatch room changes');
+  assert.equal(plan(), undefined, 'A blocked tap never opens the plan');
 }
+states.length = planSlot;
+refs.length = planRef;
 assert.equal(ROOM_NAVIGATION_HEIGHT, 52, 'The scene reserves precisely the old header and gap, preserving saved positions');
-console.log('Verified compact room arrows, all four destinations, boundary and care/edit guards, screen-reader navigation, optional door decor, and direct toy selection.');
+console.log('Verified room arrows, floor plan navigation and dismissal, cat position, care/edit guards, screen readers, optional door decor and direct toy selection.');
 
 let meals = 0, played;
 const bowl = { decorationId: 'bowlBlue', instanceId: 'bowl', offset: { x: .5, y: .15 } };

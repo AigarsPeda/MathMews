@@ -58,11 +58,11 @@ def wall_material(room_id):
     y, x = np.mgrid[0:512, 0:768].astype(float)
     u, v = x / 768, y / 512
     # Fine paper/fabric grain plus broad tonal variation gives even plain walls depth.
-    grain = rng.normal(0, .008, x.shape)
+    grain = rng.normal(0, .004, x.shape)
     cloud = .008 * np.sin(u * 29 + np.sin(v * 18)) * np.cos(v * 27 - u * 9)
-    weave = .007 * (np.sin(x * math.pi * .72) + np.sin(y * math.pi * .8))
+    weave = .005 * (np.sin(x * math.pi * .72) + np.sin(y * math.pi * .8))
     amount = np.zeros_like(x)
-    relief = grain * 2 + weave
+    relief = weave.copy()
     if pattern in ('linen', 'grasscloth', 'plaster'):
         if pattern == 'grasscloth':
             weave += .018 * np.sin(y * 2.1 + np.sin(x * .025))
@@ -201,54 +201,85 @@ def wall_material(room_id):
         amount[(v < .36) & ((u * 26) % 1 < .035)] = 1
         amount[(v >= .36) & (v < .38)] = 1
     pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
+    # Painted joinery lives in the finish, so a flush window or a shelf can
+    # still be mounted anywhere along the original, uninterrupted wall plane.
+    if pattern in ('linen', 'sprig', 'diamond', 'botanical', 'daisy', 'stars',
+                   'scallop', 'stripe', 'deco', 'trellis', 'gingham', 'mushroom'):
+        paint = rgb(base) * .46 + rgb('FFEFDA') * .54
+        if pattern in ('stars', 'deco', 'botanical'):
+            paint = rgb(base) * .70 + rgb(ink) * .13
+        # Six recessed panels, with a rebated edge below a stepped dado.
+        across = np.abs(((u / .975 * 6) % 1) - .5)
+        edge = np.minimum((.405 - across) * 128, (.105 - np.abs(v - .205)) * 512)
+        recess = np.clip(edge / 3, 0, 1)
+        lip = np.exp(-((edge + 1) / 1.65) ** 2)
+        panel = paint * (1 - .075 * recess + .065 * lip)[:, :, None]
+        panel -= (.11 * np.exp(-((edge - 2) / 1.5) ** 2))[:, :, None]
+        pixels = np.where((v < .348)[:, :, None], panel, pixels)
+        relief = np.where(v < .348, lip * .8 - recess * 1.2, relief)
+        rail = np.exp(-((v - .349) / .008) ** 2)
+        pixels += (.09 * rail - .15 * np.exp(-((v - .333) / .006) ** 2))[:, :, None]
+        relief += rail * 2
     pixels += (grain + cloud + weave)[:, :, None]
+    # Both wall UVs run from the open edge to the shared inside corner.
+    corner = np.maximum(0, .975 - u)
+    shade = .16 * np.exp(-corner * 21) + .09 * np.exp(-np.abs(v - .075) * 38)
+    pixels *= (1.045 - shade - .058 * (1 - v))[:, :, None]
     return texture_material('Room %d %s wallpaper' % (index + 1, pattern), pixels, relief)
 
 
+def timber(x, y, width, rng, base, ink):
+    """Saw staggered planks from different parts of a log, including knots."""
+    column = (x // width).astype(int)
+    length = width * 4.5
+    along = y + length * ((column * .382 + rng.uniform(-.08, .08, column.max() + 1)[column]) % 1)
+    row = (along // length).astype(int)
+    s, t = x % width, along % length
+    boards = (column.max() + 1, row.max() + 1)
+
+    def variation(low, high):
+        return rng.uniform(low, high, boards)[column, row]
+
+    phase = variation(0, math.tau)
+    center = variation(-.55, 1.55) * width
+    radial = np.hypot(s - center, (t - length * .53) * .13)
+    knot = np.hypot(s - variation(.2, .8) * width, (t - variation(.2, .8) * length) * .57)
+    knot_mask = np.exp(-(knot / (width * .16)) ** 2) * (variation(0, 1) < .44)
+    rings = radial + np.sin(t * .038 + phase) * .83 + np.sin(t * .013) * 1.6
+    rings += 5 * knot_mask
+    grain = .011 * np.sin(rings * .52) + .006 * np.sin(rings * 1.87 + phase)
+    grain -= .023 * np.maximum(0, np.cos(rings * .97)) ** 6
+    grain -= knot_mask * (.08 + .08 * np.cos(knot * .96))
+    edge = np.minimum(np.minimum(s, width - s), np.minimum(t, length - t))
+    seam = np.exp(-(edge / 1.32) ** 2)
+    grain += .04 * np.exp(-((edge - 2.2) / 1.1) ** 2) - seam * .16
+    amount = variation(.08, .67)
+    color = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
+    color *= np.array([1., .966, .922])
+    return color + grain[:, :, None], .65 * grain - .66 * seam
+
+
 def floor_material(room_id):
-    index = int(room_id[4:]) - 1
-    finish = FINISHES[room_id]['floor']
-    if finish['pattern'] != 'classicOak':
-        return collection_floor_material(room_id)
-    base, ink = finish['base'], finish['ink']
-    rng = np.random.default_rng(8100 + index)
-    y, x = np.mgrid[0:768, 0:768].astype(float)
-    # Staggered oak boards with seams, knots and fine lengthwise grain.
-    column = np.floor(x / 96)
-    cross = (y + (column % 3) * 128) % 384
-    seam = ((x % 96 < 1.6) | (cross < 1.6)).astype(float)
-    grain = .012 * np.sin(x * .85 + np.sin(y * .018) * 2)
-    grain += .013 * np.sin(x * .16 + np.sin(y * .009) * 4)
-    grain += rng.normal(0, .004, x.shape)
-    board = .025 * np.sin(column * 17 + np.floor((y + (column % 3) * 128) / 384) * 31)
-    amount = .12 + seam * .48
-    pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
-    pixels += (grain + board)[:, :, None]
-    return texture_material('Room %d oak floor' % (index + 1), pixels, grain * 2 - seam, .8)
-
-
-def collection_floor_material(room_id):
     index = int(room_id[4:]) - 1
     finish = FINISHES[room_id]['floor']
     style, base, ink = (finish[key] for key in ('pattern', 'base', 'ink'))
     rng = np.random.default_rng(8100 + index)
     y, x = np.mgrid[0:768, 0:768].astype(float)
     u, v = x / 768, y / 768
-    grain = rng.normal(0, .006, x.shape)
+    grain = rng.normal(0, .003, x.shape)
     amount = np.zeros_like(x)
-    relief = grain * 2
+    relief = np.zeros_like(x)
     roughness = .85
-    if style in ('oak', 'bamboo'):
-        width = 48 if style == 'bamboo' else 96
-        column = np.floor(x / width)
-        seam = ((x % width < 1.5) | ((y + (column % 3) * 128) % 384 < 1.5)).astype(float)
-        grain += .018 * np.sin(x * .3 + np.sin(y * .012) * 3)
-        amount = .1 + seam * .5 + .05 * np.sin(column * 17)
-        relief -= seam
+    pixels = None
+    if style in ('classicOak', 'oak', 'bamboo'):
+        size = 32 if style == 'bamboo' else (64 if index % 2 else 48)
+        pixels, relief = timber(x, y, size, rng, base, ink)
+        roughness = .62
     elif style in ('checker', 'slate', 'stone', 'mosaic'):
         count = 10 if style == 'mosaic' else 6
         col, row = np.floor(u * count), np.floor(v * count)
-        seam = (((u * count) % 1 < .015) | ((v * count) % 1 < .015)).astype(float)
+        dist = np.minimum(np.abs(u * count - np.rint(u * count)), np.abs(v * count - np.rint(v * count)))
+        seam = np.clip((.026 - dist) * 70, 0, 1)
         if style == 'checker':
             amount = ((col + row) % 2) * .85
             roughness = .55
@@ -258,8 +289,11 @@ def collection_floor_material(room_id):
         else:
             amount = .12 + .12 * np.sin(col * 19 + row * 31)
             grain += .015 * np.sin(u * 73 + np.sin(v * 38))
-        amount += seam * .4
-        relief -= seam
+        amount += .045 * np.sin(row * 13 + col * 27)
+        grain += .022 * np.exp(-((dist - .028) / .008) ** 2)
+        pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
+        pixels += (rgb('B9AD9E') - pixels) * seam[:, :, None] * .85
+        relief -= seam * .65
     elif style == 'tatami':
         col, row = np.floor(u * 3), np.floor(v * 2)
         seam = (((u * 3) % 1 < .035) | ((v * 2) % 1 < .025)).astype(float)
@@ -274,7 +308,10 @@ def collection_floor_material(room_id):
         seam = (((across % 1) < .025) | ((along % 1) < .012)).astype(float)
         amount = .1 + .12 * np.sin(np.floor(across) * 7 + np.floor(along) * 19) + seam * .5
         grain += .015 * np.sin(across * 24 + np.sin(along * 5))
-        relief -= seam
+        grain += .008 * np.sin(across * 46 + np.sin(along * 8))
+        grain -= .09 * seam
+        relief -= .7 * seam
+        roughness = .58
     elif style in ('terrazzo', 'cork'):
         for _ in range(650 if style == 'terrazzo' else 1400):
             cx, cy = rng.random(2)
@@ -285,15 +322,30 @@ def collection_floor_material(room_id):
     elif style == 'concrete':
         grain += .018 * np.sin(u * 39 + np.sin(v * 28)) * np.cos(v * 35)
         amount = .12 + .02 * np.sin(u * 9 - v * 7)
-    pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
+    if pixels is None:
+        pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
     pixels += grain[:, :, None]
+    if style in ('parquet', 'mosaic', 'stone', 'terrazzo'):
+        # A double inlaid line runs parallel to the exposed room edges.
+        margin = np.minimum.reduce([u, v, 1 - u, 1 - v])
+        band = ((margin > .052) & (margin < .062)) | ((margin > .069) & (margin < .072))
+        pixels[band] = rgb(ink) * .82
+        relief[band] = -.16
+    # The inset edge of the skirting is 2.3075 units from the floor centre.
+    shade = .16 * (np.exp(-np.abs(u - .0385) * 28) + np.exp(-np.abs(.9615 - v) * 28))
+    pixels *= (1 - shade)[:, :, None]
     return texture_material('Room %d %s floor' % (index + 1, style), pixels, relief, roughness)
 
 
-def map_surface(obj, surface):
+def map_surface(obj, surface, trim=None):
     """Keep repeats at a consistent physical scale on both walls and the floor."""
     uv = obj.data.uv_layers.active or obj.data.uv_layers.new()
+    if trim:
+        obj.data.materials.append(trim)
     for polygon in obj.data.polygons:
+        if trim and (polygon.normal.x if surface == 'left' else -polygon.normal.y) < .99:
+            polygon.material_index = 1
+            continue
         for loop_index in polygon.loop_indices:
             point = obj.matrix_world @ obj.data.vertices[obj.data.loops[loop_index].vertex_index].co
             if surface == 'floor':

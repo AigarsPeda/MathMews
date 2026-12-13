@@ -300,6 +300,8 @@
       "bathroom": "Bathroom",
       "kitchen": "Kitchen"
     },
+    "floorPlan": "Floor plan",
+    "roomWithCat": "{{room}}. {{name}} is here.",
     "chooseRoom": "Choose a room",
     "viewRoom": "View {{room}}",
     "previousRoom": "Previous room",

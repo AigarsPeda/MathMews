@@ -615,7 +615,8 @@ export function PetStage(props: PetStageProps) {
             {petting && <CatPettingSurface petting={petControls} camera={projectedCamera} reduceMotion={reduceMotion} />}
             {hasRoomNavigation && !petting && !sceneSlide?.outgoing && <RoomControlsTransition visible={!decorating}
               instant={reduceMotion || !roomVisible || (compact && usesNativeCat)} offsetY={8} style={StyleSheet.absoluteFill}>
-              <RoomNavigation roomId={homeRoomId} disabled={decorating || !!sceneSlide || !!roomActivityBlocked || roomActivity?.plan.kind === "roomTravel"}
+              <RoomNavigation roomId={homeRoomId} catRoomId={catHomeRoomId} catName={name} catSkinId={catSkinId}
+                disabled={!roomVisible || decorating || !!sceneSlide || !!roomActivityBlocked || roomActivity?.plan.kind === "roomTravel"}
                 onVisit={onVisitHomeRoom!} />
             </RoomControlsTransition>}
             {compact && usesNativeCat && !petting && !sceneSlide?.outgoing && !roomToolbar ? (

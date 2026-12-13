@@ -301,6 +301,8 @@
       "bathroom": "Vannasistaba",
       "kitchen": "Virtuve"
     },
+    "floorPlan": "Mājas plāns",
+    "roomWithCat": "{{room}}. Te ir {{name}}.",
     "chooseRoom": "Izvēlies istabu",
     "viewRoom": "Apskatīt istabu: {{room}}",
     "previousRoom": "Iepriekšējā istaba",

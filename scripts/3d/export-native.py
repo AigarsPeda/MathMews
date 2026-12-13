@@ -132,12 +132,13 @@ def animate_meal_bowl(objects,root):
 
 def items():
  selected=[a.split('=',1)[1] for a in ARGS if a.startswith('--id=')]
+ if '--interiors' in ARGS:selected.extend(scope['DETAIL_IDS'])
  existing_metadata=json.loads((OUT/'catalog.json').read_text()) if (OUT/'catalog.json').exists() else {}
  metadata=dict(existing_metadata) if selected else {}
  for entry in json.loads((ROOT/'scripts/3d/inventory.json').read_text())['entries']:
   if selected and entry['id'] not in selected:continue
   clear();scene=scope['setup'](256);id=entry['id'];kind=entry['kind']
-  prior_framing=existing_metadata.get(id) if id=='bedroomDoubleBed' or id.startswith('bed-house') or id=='kitchenFridge' or id.startswith('kitchenModernFridge') or existing_metadata.get(id,{}).get('bathroom',{}).get('kind')=='bath' else None
+  prior_framing=existing_metadata.get(id) if id in scope['DETAIL_IDS'] or id=='bedroomDoubleBed' or id.startswith('bed-house') or id=='kitchenFridge' or id.startswith('kitchenModernFridge') or existing_metadata.get(id,{}).get('bathroom',{}).get('kind')=='bath' else None
   if kind=='room':
    # Reuse the original room builder without producing another raster or .blend.
    previous=scope['render'];scope['render']=lambda path:None
@@ -235,6 +236,11 @@ def items():
      evaluated.to_mesh_clear();continue
     low,high=bounds([obj])
     metadata[id]['collisionBoxes'].append({'min':[low[0],low[2],-high[1]],'max':[high[0],high[2],-low[1]]})
+   # Blender object set order can change even when all physical parts still match.
+   previous=existing_metadata.get(id,{}).get('collisionBoxes',[])
+   def box_key(box):return box['min'],box['max']
+   if sorted(previous,key=box_key)==sorted(metadata[id]['collisionBoxes'],key=box_key):
+    metadata[id]['collisionBoxes']=previous
   print('NATIVE_ITEM',id,flush=True)
  if not selected:
   airflow()

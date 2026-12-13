@@ -10,6 +10,25 @@ Room items retain their saved anchors in React Native layout; animated transform
 
 See [Adding cat animations and room interactions](cat-animations.md) for clip registration, shared command menus, rebuilding and validation.
 
+## Home floor plan
+
+Tap the room name between the arrows to open the plan. Each quadrant visits a room through the same navigation handler as the arrows. The checkmark follows the viewed room. The cat marker follows `catHomeRoomId` and the selected coat. Browsing leaves the cat and furnishings in place.
+
+`scripts/3d/render-floor-plan.py` stages catalog furniture in a single illustrative apartment. The image is independent of player layouts. Keep its shared walls and clear floor areas aligned with the touch targets and cat positions in `components/pet/HomeFloorPlan.tsx`. Only the open plan loads this image.
+
+The furniture and shop previews share finishes from `scripts/3d/interior_details.py`. To rebuild them along with all room finishes and the illustrated plan, run these commands from the project root in zsh or bash.
+
+```bash
+export BRAINPET_BLENDER_ASSET_DIR=/tmp/brainpet-native-blends
+blender=/Applications/Blender.app/Contents/MacOS/Blender
+"$blender" --background --python-exit-code 1 --python scripts/3d/export-native.py -- --items --interiors --id=room{1..30}
+"$blender" --background --python-exit-code 1 --python scripts/3d/render_assets.py -- --only rooms --refresh
+npm run assets:3d -- --only interiors --refresh
+"$blender" --background --python-exit-code 1 --python scripts/3d/render-floor-plan.py
+node scripts/check-room-decoration-motion.mjs
+node scripts/check-placement-bounds.mjs
+```
+
 ## Assets and saved rooms
 
 `assets/3d/native/` contains the inventory models, three cat coats, and room effects. `catalog.json` records original camera scale, mesh bounds, and animation flags. `constants/native-model-sources.ts` provides Metro's static asset references. The exporter shares identical GLB buffer data without changing geometry or animations.

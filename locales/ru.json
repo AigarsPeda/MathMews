@@ -302,6 +302,8 @@
       "bathroom": "Ванная комната",
       "kitchen": "Кухня"
     },
+    "floorPlan": "План дома",
+    "roomWithCat": "{{room}}. Здесь {{name}}.",
     "chooseRoom": "Выбрать комнату",
     "viewRoom": "Посмотреть {{room}}",
     "previousRoom": "Предыдущая комната",

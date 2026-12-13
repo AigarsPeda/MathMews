@@ -11,6 +11,7 @@ from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
 from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
+from interior_details import DETAIL_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -262,7 +263,16 @@ def legs(w=1.7,d=.9,h=.9,color='wood'):
 
 def table(id,desk=False):
  color=color_for(id);w=2.1 if desk else 1.7;d=1.15
- box('Rounded tabletop',(0,0,1.0),(w,d,.13),'wood' if 'wood' in id.lower() or desk else color,.08);legs(w*.82,d*.72,.93)
+ box('Rounded tabletop',(0,0,1.0),(w,d,.13),'wood' if 'wood' in id.lower() or desk else color,.08)
+ if id in TABLES:
+  box('Recessed apron',(0,0,.895),(1.46,.86,.10),'996340',.04)
+  for x in (-.68,.68):
+   for y in (-.40,.40):
+    bpy.ops.mesh.primitive_cone_add(vertices=16,radius1=.053,radius2=.067,depth=.88,location=(x,y,.44))
+    leg=finish(bpy.context.object,'Tapered oak leg','B17A50')
+    for face in leg.data.polygons:face.use_smooth=len(face.vertices)==4
+    cylinder('Brass ferrule',(x,y,.065),.056,.10,material('Antique brass','D6A058',.34,.4))
+ else:legs(w*.82,d*.72,.93)
  if desk:
   box('Drawer unit',(.68,.03,.60),(.57,.84,.65),color,.06)
   for z in [.43,.68]:box('Drawer face',(.68,-.411,z),(.48,.035,.20),'cream',.025);box('Drawer handle',(.68,-.445,z),(.15,.055,.035),'gold',.015)
@@ -293,11 +303,21 @@ def shelf(id):
   box('Wall shelf',(0,0,.25),(2.0,.42,.14),'wood',.045)
   for x in [-.65,.65]:box('Shelf bracket',(x,.16,.15),(.08,.12,.34),'cream',.02)
  else:
-  color=color_for(id);h=2.1
+  color='wood' if id=='shelfWood' else color_for(id);h=2.1
   for x in [-.68,.68]:box('Shelf side',(x,0,h/2),(.12,.65,h),color,.04)
   box('Shelf back',(0,.31,h/2),(1.45,.06,h),color,.035)
   for z in [.12,.72,1.32,2.03]:box('Shelf',(0,0,z),(1.46,.70,.11),'wood',.045)
-  for index,x in enumerate([-.40,-.16,.1,.35]):box('Book',(x,.02,.97),(.14,.29,.41),['rose','blue','gold','sage'][index],.018)
+  if id in SHELVES:
+   for i,height in enumerate((.38,.46,.43,.32,.45,.37,.40)):
+    x=-.515+i*.155
+    box('Clothbound volume',(x,-.045,.775+height/2),(.142,.38,height),
+        ('B36950','D69953','F5DDAE','8AA9A4','527778','D79675','B48661')[i],.014)
+    box('Gilt title',(x,-.236,.775+height*.74),(.10,.008,.035),'cream',.004)
+   box('Linen storage box',(-.31,-.02,1.52),(.49,.46,.29),'D1B592',.026)
+   box('Linen lid',(-.31,-.02,1.67),(.51,.48,.06),'paper',.015)
+   box('Pull tab',(-.31,-.254,1.55),(.12,.023,.048),'976348',.012)
+  else:
+   for index,x in enumerate([-.40,-.16,.1,.35]):box('Book',(x,.02,.97),(.14,.29,.41),['rose','blue','gold','sage'][index],.018)
   vase((.28,0,1.48),'cream',.45)
 
 def closet(id):
@@ -447,6 +467,16 @@ def book(id):
  count=4 if pile else 3 if notebooks else 1
  for i in range(count):
   color=['rose','sage','blue','gold'][i] if count>1 else color_for(id)
+  if id in BOOKS:
+   # Rotate the pages, spine and boards as a single bound volume.
+   binding=empty('Binding',(0,0,.12+i*.17))
+   binding.rotation_euler.z=.08*i
+   for name,z in [('Book cover',.074),('Lower board',-.074)]:
+    box(name,(0,0,z),(1,.68,.022),color,.008,binding)
+   box('Pages',(0,0,0),(.93,.64,.13),'paper',.01,binding)
+   box('Spine',(-.465,0,0),(.07,.68,.18),color,.025,binding)
+   box('Bookmark',(.19,-.311,0),(.062,.065,.012),'B85441',.004,binding)
+   continue
   cover=box('Book cover',(0,0,.12+i*.17),(1.0,.68,.17),color,.025);cover.rotation_euler.z=.08*i
   box('Pages',(0,-.015,.12+i*.17),(.90,.66,.115),'paper',.009)
   box('Spine',(-.47,0,.12+i*.17),(.07,.69,.18),color,.02)
@@ -456,15 +486,27 @@ def book(id):
 
 def poster(id):
  low=id.lower();w=1.1;h=1.4
+ if id in PRINTS:
+  box('Frame',(0,0,h/2),(w,.10,h),'9B633D',.035)
+  box('Paper',(0,-.074,h/2),(w-.12,.052,h-.12),'paper',.008)
+  return
  box('Frame',(0,0,h/2),(w,.10,h),'wood',.035);box('Paper',(0,-.058,h/2),(w-.12,.025,h-.12),'paper',.015)
  if 'medical' in low or 'fire' in low:
   color='red' if 'fire' in low else 'teal';box('Symbol vertical',(0,-.08,h/2),(.16,.012,.60),color,.025);box('Symbol horizontal',(0,-.09,h/2),(.55,.012,.16),color,.025)
  elif 'map' in low or 'blueprint' in low:
   for j in range(4):curve('Map route',[(-.40,-.08,.30+j*.23),(-.15,-.08,.42+j*.2),(.1,-.08,.27+j*.2),(.38,-.08,.36+j*.2)],.013,'teal')
  elif 'portraitcat' in low:
+  box('Portrait mount',(0,-.074,.70),(.88,.012,1.14),'88B7B0',.006)
   sphere('Cat portrait head',(0,-.085,.76),(.31,.035,.28),'orange')
-  for x in [-.2,.2]:sphere('Portrait ear',(x,-.08,1.01),(.10,.032,.16),'orange');sphere('Portrait eye',(x*.6,-.126,.78),(.045,.02,.055),'ink')
+  for x in [-.2,.2]:
+   sphere('Portrait ear',(x,-.08,1.01),(.10,.032,.16),'orange')
+   sphere('Ear lining',(x,-.11,1.01),(.063,.015,.11),'pink')
+   sphere('Portrait eye',(x*.6,-.126,.78),(.045,.02,.055),'ink')
+   sphere('Catchlight',(x*.6-.012,-.145,.797),(.014,.006,.014),'white')
+   sphere('Rosy cheek',(x,-.116,.69),(.062,.012,.039),'pink')
+   sphere('Portrait paw',(x,-.1,.36),(.114,.032,.087),'cream')
   sphere('Portrait muzzle',(0,-.127,.63),(.18,.025,.09),'cream')
+  sphere('Portrait nose',(0,-.144,.69),(.042,.008,.024),'A45249')
  elif 'diploma' in low:
   for i in range(5):box('Certificate line',(0,-.085,.47+i*.14),(.70-i*.06,.01,.016),'wood',.003)
   cylinder('Gold seal',(.25,-.09,.29),.11,.014,'gold',rotation=(math.pi/2,0,0))
@@ -480,9 +522,8 @@ def carpet(id):
   o=cylinder('Round rug',(0,0,.045),.85,.055,color);torus('Rug binding',(0,0,.075),.81,.019,'cream')
  else:
   box('Rug',(0,0,.04),(1.8,1.2,.055),color,.035)
-  for y in [-.5,.5]:box('Rug border',(0,y,.072),(1.63,.035,.007),'cream',.009)
-  if 'classic' in id.lower() or 'red' in id.lower():
-   for x in [-.5,0,.5]:o=box('Rug motif',(x,0,.078),(.25,.25,.006),'cream',.015);o.rotation_euler.z=math.pi/4
+  edge=.081 if id in ('carpetClassic','carpetRed') else .0755
+  for y in [-.57,.57]:box('Rug binding',(0,y,edge-.009),(1.75,.026,.018),'cream',.006)
 
 def toy(id,t=0):
  low=id.lower();color=color_for(id)
@@ -788,6 +829,7 @@ def build_item(entry,t=0):
  elif f=='bathroom':bathroom(id,t)
  else:small_object(id,t)
  objects=list(set(bpy.context.scene.objects)-before);root=empty(id+' orientation')
+ if id in DETAIL_IDS:finish_interior(id,objects,material)
  for o in objects:
   if o.parent is None:o.parent=root
  # Window look variants all remain in the same wall plane. Wall side is
@@ -803,13 +845,18 @@ def build_item(entry,t=0):
 
 def room(entry):
  scene=setup(1024,True)
+ scene.view_settings.exposure=-.68
  wall=wall_material(entry['id']);floor=floor_material(entry['id'])
- box('Rounded room foundation',(0,0,-.13),(5.1,5.1,.26),'wood',.10)
+ trim=material('Ivory painted edges','F7EAD6',.55)
+ box('Rounded room foundation',(0,0,-.13),(5.1,5.1,.26),trim,.08)
+ box('Recessed oak edging',(0,0,-.022),(5.08,5.08,.068),'A77953',.022)
  map_surface(box('Cream floor',(0,0,.018),(5.0,5.0,.10),floor,.04),'floor')
- map_surface(box('Left wall',(-2.46,0,1.38),(.17,5.0,2.8),wall,.035),'left')
- map_surface(box('Back wall',(0,2.46,1.38),(5.0,.17,2.8),wall,.035),'back')
- box('Left skirting',(-2.35,0,.12),(.085,4.9,.18),'cream',.025)
- box('Back skirting',(0,2.35,.12),(4.9,.085,.18),'cream',.025)
+ map_surface(box('Left wall',(-2.46,0,1.38),(.17,5.0,2.8),wall,.035),'left',trim)
+ map_surface(box('Back wall',(0,2.46,1.38),(5.0,.17,2.8),wall,.035),'back',trim)
+ box('Left skirting',(-2.35,0,.12),(.085,4.9,.18),trim,.018)
+ box('Back skirting',(0,2.35,.12),(4.9,.085,.18),trim,.018)
+ box('Left skirting bead',(-2.347,0,.20),(.065,4.90,.045),'DBB894',.017)
+ box('Back skirting bead',(0,2.347,.20),(4.90,.065,.045),'DBB894',.017)
  objects=[o for o in scene.objects if o.type=='MESH'];scene.camera.location=(8,-8,7);aim(scene.camera,(0,0,.9));scene.camera.data.ortho_scale=7.85
  render(OUT/'rooms'/f"{entry['id']}.png")
  library=BLENDER_OUT/'rooms';library.mkdir(parents=True,exist_ok=True);bpy.ops.wm.save_as_mainfile(filepath=str(library/(entry['id']+'.blend')),compress=True)
@@ -849,10 +896,11 @@ def render_furniture(entries):
   if '--refresh' not in ARGS and not animated and (dest/f'{thumbnail}.png').exists():continue
   dest.mkdir(parents=True,exist_ok=True)
   scene=setup(192 if animated or 'thumbnailId' in entry else 256);objects,root=build_item(entry);frame_camera(objects,1.22)
-  # Water detail must not move a saved bath or change its preview framing.
+  # Added detail must not shift a saved model or change its preview framing.
+  if id in DETAIL_IDS:scene.view_settings.exposure=-.56
   contact=next((o for o in objects if o.name=='Bathroom contact'),None)
   catalog_path=OUT/'native/catalog.json'
-  if contact and contact.get('bathroom_kind')=='bath' and catalog_path.exists():
+  if (id in DETAIL_IDS or contact and contact.get('bathroom_kind')=='bath') and catalog_path.exists():
    meta=json.loads(catalog_path.read_text()).get(id)
    if meta:
     center=Vector((meta['center'][0],-meta['center'][2],meta['center'][1]))
@@ -888,6 +936,8 @@ def branding():
 
 def main():
  entries=json.loads((ROOT/'scripts/3d/inventory.json').read_text())['entries']
+ if ONLY=='interiors':
+  render_furniture([e for e in entries if e['id'] in DETAIL_IDS]);return
  if ONLY=='preview':sample();return
  if ONLY=='branding':branding();return
  if ONLY=='store-furniture':
