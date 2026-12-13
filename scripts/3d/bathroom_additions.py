@@ -1,6 +1,7 @@
 """Hollow freestanding baths and jetted tubs, shared by shop thumbnails and native 3D."""
 import math
 import bpy
+from bathroom_suite import bath_accessories
 
 BATHROOM_ADDITION_IDS = {
     'bathroomBathOvalWhite', 'bathroomBathOvalSage', 'bathroomBathOvalRose',
@@ -160,6 +161,8 @@ def build_bathroom_addition(id, h):
     add_bathroom_controls('bath', h, (0, 0, water_z - .32), water_z,
                          (0, faucet_y - .29, top + .20))
 
+    if id == 'bathroomBathClawfootCream':
+        bath_accessories(h, top, water_z, brass)
     if clawfoot:
         for x in (-.79, .79):
             for y in (-.36, .36):

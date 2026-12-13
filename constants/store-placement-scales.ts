@@ -33,7 +33,8 @@ export const STORE_PLACEMENT_SCALES = {
   officeMetallicClosetAni: 1.6, officeWoodClosetAni: 1.6,
   officeRack: 1.3, officeLongRack: 1.7,
   shelfWood: 1.6, shelfBlue: 1.6, shelfGreen: 1.6,
-  bathroomShowerCabin: 1.8,
+  bathroomShowerCabin: 1.8, bathroomShowerBin: 2.2, bathroomWcFurniture: 1.2,
+  bathroomLaundryHamper: 1.2, bathroomTowelStand: 1.4, bathroomBathWindow: 1.4,
   bathroomShowerFloor: 1.8, bathroomShowerTray: 1.8,
   bathroomShowerTap: 1.7, bathroomTapShower: 2.2,
 
@@ -54,7 +55,7 @@ export const STORE_PLACEMENT_SCALES = {
   lampTableMushroom: .8, lampTableCeramic: .8, lampTableBanker: .8,
   lavaLampOff: .8, lavaLampAni: .8,
   halloweenGhostLantern: .7,
-  bathroomLightGlobe: 1.3, bathroomLightVanity: 1.4,
+  bathroomLightGlobe: .8, bathroomLightVanity: 1.4,
   bathroomMirrorBacklit: 1.5, bathroomLightStrip: 1.6,
   plantTallGreen: 1.8, plantTallPink: 1.8,
   plantTallBlue: 1.8, plantTallPurple: 1.8,
@@ -89,5 +90,5 @@ export const STORE_PLACEMENT_SCALES = {
   bathroomSoapGreen: .7, bathroomSoapRed: .7, bathroomSoapYellow: .7,
   bathroomTissues: .7, bathroomToiletPaper: .7,
   bathroomTowelBlue: .7, bathroomTowelGreen: .7, bathroomTowelRed: .7,
-  bathroomSmallShelf: .7, bathroomMirror: 1.6,
+  bathroomSmallShelf: .9, bathroomMirror: 2.2,
 } as const satisfies Partial<Record<CatDecorationId, number>>;

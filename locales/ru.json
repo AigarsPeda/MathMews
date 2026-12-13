@@ -591,18 +591,18 @@
       "officeWhiteBox": "Ящик для хранения \n",
       "officeWhiteboardEraser": "Доска\nЛастик",
       "officeWoodClosetAni": "Деревянный шкаф\n(анимационный)",
-      "bathroomBathCarpet": "Коврик для ванной \n",
-      "bathroomBathWindow": "Ванная\nОкно",
+      "bathroomBathCarpet": "Сиреневый коврик",
+      "bathroomBathWindow": "Дубовое окошко",
       "bathroomDuck": "Резина\nУтка",
       "bathroomHanger": "Вешалка",
-      "bathroomHangingTowel": "Подвесное\nПолотенце",
+      "bathroomHangingTowel": "Голубое полотенце",
       "bathroomLongShelf": "Длинная\nПолка",
-      "bathroomMirror": "Зеркало",
-      "bathroomShowerBin": "Душ\nМусорное ведро",
+      "bathroomMirror": "Зеркало в дубовой раме",
+      "bathroomShowerBin": "Стиральная машина с порошком",
       "bathroomShowerFloor": "Душ\nЭтаж",
       "bathroomShowerTap": "Душ\nНажмите",
       "bathroomShowerTray": "Душ\nПоднос",
-      "bathroomSmallShelf": "Маленькая\nПолка",
+      "bathroomSmallShelf": "Полка с мылом",
       "bathroomSoapGreen": "Зеленое\nмыло",
       "bathroomSoapRed": "Красное\nмыло",
       "bathroomSoapYellow": "Желтое\nмыло",
@@ -613,7 +613,7 @@
       "bathroomTowelBlue": "Синее\nПолотенце",
       "bathroomTowelGreen": "Зеленое\nПолотенце",
       "bathroomTowelRed": "Красное\nПолотенце",
-      "bathroomWcFurniture": "тщеславие",
+      "bathroomWcFurniture": "Дубовая тумба с раковиной",
       "bathroomBathAni": "Ванна\n(анимационный)",
       "bathroomWcAni": "Туалет\n(анимационный)",
       "bathroomWcTapAni": "Смеситель для раковины\n(анимационный)",
@@ -671,14 +671,14 @@
       "bedroomFloorLamp": "Прикроватный торшер",
       "bathroomDoubleVanity": "Двойной туалетный столик",
       "bathroomShowerCabin": "Душевая кабина",
-      "bathroomLaundryHamper": "Корзина для белья",
-      "bathroomTowelStand": "Подставка для полотенец",
+      "bathroomLaundryHamper": "Плетёная корзина для белья",
+      "bathroomTowelStand": "Дубовая скамья с полотенцами",
       "halloweenPumpkin": "Джек-о-фонарь",
       "halloweenGhostLantern": "Дружелюбный фонарь-призрак",
       "halloweenBatGarland": "Гирлянда из летучих мышей",
       "halloweenWitchHat": "Шляпа ведьмы",
       "halloweenCauldron": "Кипящий котел",
-      "rugBraidedRound": "Круглый плетеный ковер",
+      "rugBraidedRound": "Круглый лавандовый ковёр",
       "rugGeometricTeal": "Бирюзовый ковер с геометрическим рисунком",
       "rugStripedRunner": "Полосатый бегун",
       "rugFlowerPink": "Розовый цветочный ковер",
@@ -752,7 +752,7 @@
       "bathroomBathOvalSage": "Овальная ванна Шалфей",
       "bathroomBathOvalRose": "Розовая овальная ванна",
       "bathroomBathOvalCharcoal": "Угольная овальная ванна",
-      "bathroomBathClawfootCream": "Кремовая ванна на ножках",
+      "bathroomBathClawfootCream": "Ванна на ножках с душем",
       "bathroomBathClawfootNavy": "Темно-синяя ванна на ножках",
       "bathroomJacuzziWhite": "Белая ванна-джакузи",
       "bathroomJacuzziSage": "Шалфейная ванна-джакузи",
@@ -767,7 +767,7 @@
       "bedroomQuiltChest": "Одеяло сундук",
       "bedroomSlippers": "Фисташковые тапочки",
       "bedroomRug": "Бежевый шерстяной ковёр",
-      "bathroomLightGlobe": "Матовый бра в форме шара",
+      "bathroomLightGlobe": "Шарообразное латунное бра",
       "bathroomLightVanity": "Хромированная световая панель под туалетным столиком",
       "bathroomMirrorBacklit": "Круглое зеркало с подсветкой",
       "bathroomLightStrip": "Лента непрямого настенного освещения"
@@ -932,8 +932,8 @@
         "description": "Геометрическая бумага · Теплый дуб"
       },
       "room10": {
-        "name": "Мягкий лофт",
-        "description": "Крашеный кирпич · Дуб состаренный"
+        "name": "Тёплый фарфор",
+        "description": "Кремовая плитка · Состаренный дуб"
       },
       "room11": {
         "name": "Сиреневая решетка",
@@ -1001,7 +1001,7 @@
       },
       "room27": {
         "name": "Сотовый камень",
-        "description": "Шестигранная бумага · Каменная карточка"
+        "description": "Шестигранная бумага · Известняк в клетку"
       },
       "room28": {
         "name": "Закатные арки",
@@ -1112,8 +1112,8 @@
         "description": "Доски"
       },
       "wall10": {
-        "name": "Мягкий лофт",
-        "description": "Крашеный кирпич"
+        "name": "Тёплый фарфор",
+        "description": "Кремовая плитка"
       },
       "floor10": {
         "name": "Состаренный дуб",
@@ -1252,7 +1252,7 @@
         "description": "Шестигранная бумага"
       },
       "floor27": {
-        "name": "Известняк",
+        "name": "Известняк в клетку",
         "description": "Плитка"
       },
       "wall28": {

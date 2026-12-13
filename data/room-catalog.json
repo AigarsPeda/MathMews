@@ -283,8 +283,8 @@
     "initialPrice": 18,
     "wall": {
       "pattern": "brick",
-      "base": "D4D2CC",
-      "ink": "F1EDE4"
+      "base": "E9CFA2",
+      "ink": "AB825D"
     },
     "floor": {
       "pattern": "classicOak",
@@ -297,16 +297,16 @@
       }
     },
     "en": {
-      "name": "Soft loft",
-      "description": "Painted brick · Weathered oak"
+      "name": "Warm ivory",
+      "description": "Ivory subway tiles · Weathered oak"
     },
     "lv": {
-      "name": "Gaišais lofts",
-      "description": "Krāsoti ķieģeļi · Vecināts ozols"
+      "name": "Siltais ziloņkauls",
+      "description": "Krēmkrāsas sienas flīzes · Vecināts ozols"
     },
     "ru": {
-      "name": "Мягкий лофт",
-      "description": "Крашеный кирпич · Дуб состаренный"
+      "name": "Тёплый фарфор",
+      "description": "Кремовая плитка · Состаренный дуб"
     }
   },
   {
@@ -815,25 +815,25 @@
     },
     "floor": {
       "pattern": "stone",
-      "base": "D6D0BD",
-      "ink": "ABA28F",
+      "base": "FFF7E9",
+      "ink": "E2C585",
       "names": {
-        "en": "Limestone",
-        "lv": "Kaļķakmens",
-        "ru": "Известняк"
+        "en": "Limestone checks",
+        "lv": "Kaļķakmens rūtiņas",
+        "ru": "Известняк в клетку"
       }
     },
     "en": {
       "name": "Honeycomb stone",
-      "description": "Hexagon paper · Stone tile"
+      "description": "Hexagon paper · Limestone checks"
     },
     "lv": {
       "name": "Medus šūnas",
-      "description": "Sešstūru raksts · Akmens flīzes"
+      "description": "Sešstūru raksts · Kaļķakmens rūtiņas"
     },
     "ru": {
       "name": "Сотовый камень",
-      "description": "Шестигранная бумага · Каменная карточка"
+      "description": "Шестигранная бумага · Известняк в клетку"
     }
   },
   {

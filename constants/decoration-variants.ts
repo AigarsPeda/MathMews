@@ -69,7 +69,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "japaneseClosetDoor1Closed", "japaneseClosetDoor1Open",
   "japaneseClosetDoor2Closed", "japaneseClosetDoor2Open",
   "officeMetallicClosetAni", "officeWoodClosetAni", "bathroomWcFurniture",
-  "bathroomBathAni", "bathroomWcAni", "bathroomWcTapAni",
+  "bathroomBathAni", "bathroomWcAni", "bathroomWcTapAni", "bathroomShowerBin", "bathroomTowelStand",
   "bathroomBathOvalWhite", "bathroomBathOvalSage", "bathroomBathOvalRose", "bathroomBathOvalCharcoal",
   "bathroomBathClawfootCream", "bathroomBathClawfootNavy", "bathroomJacuzziWhite", "bathroomJacuzziSage",
   "chairOfficeMain", "deskOffice", "japaneseSeat", "officeDrawingTable",

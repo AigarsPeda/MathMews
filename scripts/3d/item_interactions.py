@@ -204,6 +204,7 @@ def rig_item_interactions(id, h):
         if power=='water':
             outlets=[]
             if id.startswith('kitchenModernSink'):outlets=[(-.25,.10,1.55,.99)]
+            elif id=='bathroomWcFurniture':outlets=[(0,-.015,1.29,1.057)]
             elif id in ('bathroomDoubleVanity','kitchenSinkCabinet'):outlets=[(x,.02,1.28,1.055) for x in ((-.49,.49) if id=='bathroomDoubleVanity' else (0,))]
             elif id=='officeWaterDispenserAni':outlets=[(-.14,-.42,1.10,.87)]
             else:outlets=[(0,-.30,.45,.12)]

@@ -9,9 +9,10 @@ def build_bathroom_light(id, h):
     chrome = h['material']('Bathroom brushed chrome', 'BCC7CF', .30, .65)
     opal = h['material']('Bathroom opal glass', 'FFF2D8', .48)
     if id == 'bathroomLightGlobe':
-        cylinder('Globe wall plate', (0, 0, .34), .12, .045, chrome, rotation=(math.pi / 2, 0, 0))
-        box('Globe support arm', (0, -.11, .28), (.055, .22, .055), chrome, .018)
-        cylinder('Globe collar', (0, -.24, .23), .085, .08, chrome)
+        brass = h['material']('Honey brass', 'E2A344', .27, .54)
+        cylinder('Globe wall plate', (0, 0, .34), .12, .045, brass, rotation=(math.pi / 2, 0, 0))
+        box('Globe support arm', (0, -.11, .28), (.055, .22, .055), brass, .018)
+        cylinder('Globe collar', (0, -.24, .23), .085, .08, brass)
         sphere('Frosted globe diffuser', (0, -.24, .39), (.18, .18, .18), opal)
     elif id == 'bathroomLightVanity':
         box('Vanity backplate', (0, 0, .22), (.66, .045, .13), chrome, .035)

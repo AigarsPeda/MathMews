@@ -205,6 +205,24 @@ def wall_material(room_id):
         amount[(v < .36) & ((u * 26) % 1 < .035)] = 1
         amount[(v >= .36) & (v < .38)] = 1
     pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
+    if pattern == 'brick':
+        # Glazed half-height brick tiles, a bullnose oak rail and a deeper cap.
+        # Bake the mouldings so that wall fixtures can still sit flush.
+        lip = np.minimum(np.minimum(px, 1-px), .45 * np.minimum(py, 1-py))
+        glaze = .085 * np.exp(-((lip - .045) / .018)**2)
+        pixels += glaze[:, :, None]
+        relief += glaze * 5
+        pixels[v > .56] = rgb('FFF1D9')
+        cloud[v > .56] = 0
+        relief[v > .56] = 0
+        for height, half, color in ((.56, .014, 'BF7C42'), (.97, .035, 'A75729')):
+            edge = (v - height) / half
+            strip = np.abs(edge) < 1
+            shape = np.sqrt(np.clip(1 - edge**2, 0, 1))
+            wood = .05 * shape + .013 * np.cos(18*edge + 2*np.sin(10*u))
+            pixels[strip] = rgb(color) + (wood + .085 * edge)[strip, None]
+            pixels -= (.12 * np.exp(-((edge+1.07) / .25)**2))[:, :, None]
+            relief += shape * 2
     # Painted joinery lives in the finish, so a flush window or a shelf can
     # still be mounted anywhere along the original, uninterrupted wall plane.
     if pattern in ('linen', 'sprig', 'diamond', 'botanical', 'daisy', 'stars',
@@ -305,13 +323,16 @@ def floor_material(room_id):
         relief = grain - .58 * seam
         roughness = .56
     elif style in ('checker', 'slate', 'stone', 'mosaic'):
-        count = 10 if style == 'mosaic' else 6
+        count = 10 if style == 'mosaic' else 8 if style == 'stone' else 6
         col, row = np.floor(u * count), np.floor(v * count)
         dist = np.minimum(np.abs(u * count - np.rint(u * count)), np.abs(v * count - np.rint(v * count)))
         seam = np.clip((.026 - dist) * 70, 0, 1)
-        if style == 'checker':
+        if style in ('checker', 'stone'):
             amount = ((col + row) % 2) * .85
             roughness = .55
+            if style == 'stone':
+                grain += .009 * np.sin(u * 73 + np.sin(v * 38))
+                roughness = .68
         elif style == 'mosaic':
             cx, cy = (u * count) % 1 - .5, (v * count) % 1 - .5
             amount = (np.abs(cx) + np.abs(cy) < .32).astype(float) * .8
@@ -354,7 +375,7 @@ def floor_material(room_id):
     if pixels is None:
         pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
     pixels += grain[:, :, None]
-    if style in ('parquet', 'herringbone', 'mosaic', 'stone', 'terrazzo'):
+    if style in ('parquet', 'herringbone', 'mosaic', 'terrazzo'):
         # A double inlaid line runs parallel to the exposed room edges.
         margin = np.minimum.reduce([u, v, 1 - u, 1 - v])
         band = ((margin > .052) & (margin < .062)) | ((margin > .069) & (margin < .072))

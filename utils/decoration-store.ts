@@ -163,7 +163,12 @@ export const BEDROOM_DECORATION_STORE_IDS = storeIds(
   ],
 );
 export const HALLOWEEN_DECORATION_STORE_IDS = storeIds(HALLOWEEN_DECORATION_IDS);
-export const BATHROOM_DECORATION_STORE_IDS = storeIds(BATHROOM_DECORATION_IDS);
+export const BATHROOM_DECORATION_STORE_IDS = storeIds(
+  ["bathroomBathClawfootCream", "bathroomWcFurniture", "bathroomMirror", "bathroomLightGlobe",
+   "bathroomShowerBin", "bathroomLaundryHamper", "bathroomTowelStand", "bathroomHangingTowel",
+   "bathroomBathWindow", "bathroomSmallShelf", "bathroomWcAni", "rugBraidedRound", "bathroomBathCarpet", "plantB"],
+  BATHROOM_DECORATION_IDS,
+);
 
 /** Current server price, with bundled display defaults while offline. */
 export function getDecorationStorePrice(

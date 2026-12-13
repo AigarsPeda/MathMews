@@ -259,7 +259,17 @@ console.log('Verified every window switches walls with a reflected anchor, retai
       assert.ok(frame && resolver.canPlace(frame), decorationId);
       assert.ok(frame.min[along] >= WALL_PLACEMENT_MIN - 1e-6 && frame.max[along] <= WALL_PLACEMENT_MAX + 1e-6);
       assert.ok(frame.min[1] >= WALL_PLACEMENT_BOTTOM - 1e-6 && frame.max[1] <= WALL_PLACEMENT_TOP + 1e-6);
-      assert.ok(frame.max[1] - frame.min[1] > 2.4, decorationId);
+      if (decorationId === 'bathroomBathWindow') {
+        // A transom reaches the width or editor limit before the wall height.
+        const { WINDOW_SCALE_MAX, DECORATION_SCALE_STEP } = load('@/constants/decoration-variants');
+        const span = frame.max[along] - frame.min[along];
+        assert.ok(span > 2 * (frame.max[1] - frame.min[1]), 'The transom stays horizontal');
+        assert.ok(span > 3.5 && (limit === WINDOW_SCALE_MAX ||
+          span * (limit + DECORATION_SCALE_STEP) / limit > WALL_PLACEMENT_MAX - WALL_PLACEMENT_MIN),
+          'The widest fitting transom uses all available steps');
+      } else {
+        assert.ok(frame.max[1] - frame.min[1] > 2.4, decorationId);
+      }
       const size = frame.scale * width * NATIVE_MODEL_CATALOG[decorationId].renderScale / ROOM_SPAN;
       const point = roomItemAnchor(frame, width);
       const offset = { x: point.x / Math.max(1, (width - size) / 2), y: point.y / Math.max(1, (height - size) / 2) };

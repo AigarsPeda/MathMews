@@ -8,6 +8,7 @@ from store_furniture import STORE_FURNITURE_IDS, MODERN_KITCHEN_IDS, build_store
 from bedroom_additions import BEDROOM_IDS as BEDROOM_FURNITURE, add_bed_quilt
 from cat_acting import ball_toss, feather_location, BITE_CONTACTS, meal_motion
 from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
+from bathroom_suite import BATH_SUITE_IDS
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
 from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
@@ -16,7 +17,7 @@ from interior_details import DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINT
 LIVING_IDS=living_room.LIVING_IDS
 BEDROOM_IDS=BEDROOM_FURNITURE | {'curtainBlueDrape'}
 SAGE_KITCHEN_IDS={model for model in MODERN_KITCHEN_IDS if model.endswith('Sage')} | {'kitchenBarStoolOak','kitchenWallCabinetSage'}
-DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS
+DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS | BATH_SUITE_IDS
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -749,20 +750,16 @@ def bathroom(id,t=0):
  low=id.lower();color=color_for(id)
  if 'bathani' in low:
   build_bathroom_addition(id,globals())
- elif 'wcfurniture' in low:
-  box('Vanity cabinet',(0,0,.45),(1.3,.70,.88),'wood',.07);box('Vanity top',(0,0,.92),(1.4,.78,.10),'cream',.04);torus('Sink rim',(0,-.04,.985),.25,.035,'white');tap((.35,.15,1.0))
-  for x in [-.3,.3]:box('Cabinet door',(x,-.368,.45),(.55,.03,.68),'sage',.025)
  elif 'wctap' in low:
   tap((0,0,.10));curve('Flowing water',[(0,-.30,.40),(0,-.30,.10)],.025,'blue')
  elif 'wc' in low:
   cylinder('Toilet pedestal',(0,-.17,.24),.29,.46,'cream');sphere('Toilet bowl',(0,-.22,.55),(.45,.59,.20),'cream');seat=torus('Toilet seat',(0,-.24,.72),.36,.061,'white');seat.scale.y=1.32
   box('Toilet tank',(0,.38,.83),(.76,.37,.82),'cream',.13);box('Tank lid',(0,.38,1.26),(.80,.41,.07),'white',.04);box('Flush button',(.21,.36,1.31),(.10,.08,.025),'silver',.015)
+  cylinder('Paper roll',(-.175,.39,1.391),.12,.19,'FFF9ED')
+  cylinder('Roll core',(-.175,.39,1.486),.046,.003,'AF8461')
   hinge=empty('Toilet lid hinge',(0,.16,.785))
   sphere('Toilet lid',(0,-.40,.0),(.40,.44,.035),'white',hinge)
   add_bathroom_controls('toilet',globals(),(0,-.24,.783))
- elif 'mirror' in low:
-  cylinder('Mirror frame',(0,0,.78),.66,.085,'wood',rotation=(math.pi/2,0,0));cylinder('Mirror',(0,-.052,.78),.59,.025,'silver',rotation=(math.pi/2,0,0))
-  curve('Reflection',[(-.32,-.075,.45),(.22,-.075,1.04)],.02,'cream')
  elif 'showerfloor' in low or 'showertray' in low:
   box('Shower tray',(0,0,.09),(1.65,1.65,.16),'cream',.09);cylinder('Drain',(0,0,.183),.12,.012,'silver')
   for x in [-.5,0,.5]:box('Tile seam',(x,0,.179),(.01,1.55,.007),'silver',0)
@@ -946,9 +943,8 @@ def render_furniture(entries):
   catalog_path=OUT/'native/catalog.json'
   if (id in DETAIL_IDS or contact and contact.get('bathroom_kind')=='bath') and catalog_path.exists():
    meta=json.loads(catalog_path.read_text()).get(id)
-   # The tall hood needs the entire product in its tile, while the native
-   # pivot and placement scale still align the oven with neighboring counters.
-   if meta and id != 'kitchenModernInductionSage':
+   # Reframe reshaped fixtures in shop tiles while retaining native pivots.
+   if meta and id != 'kitchenModernInductionSage' and id not in BATH_SUITE_IDS:
     center=Vector((meta['center'][0],-meta['center'][2],meta['center'][1]))
     scene.camera.location=center+Vector(ROOM_VIEW_DIRECTION);aim(scene.camera,center);scene.camera.data.ortho_scale=meta['renderScale']
   scene.render.fps=12;scene.frame_start=1;scene.frame_end=count
@@ -993,6 +989,8 @@ def main():
  if ONLY=='branding':branding();return
  if ONLY=='store-furniture':
   render_furniture([e for e in entries if e['id'] in STORE_FURNITURE_IDS]);return
+ if ONLY=='bath-suite':
+  render_furniture([e for e in entries if e['id'] in BATH_SUITE_IDS]);return
  if ONLY=='sage-kitchen':
   render_furniture([e for e in entries if e['id'] in SAGE_KITCHEN_IDS]);return
  if ONLY=='modern-kitchen':

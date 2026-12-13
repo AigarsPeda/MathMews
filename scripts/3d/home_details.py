@@ -86,15 +86,8 @@ def build_home_detail(id, h):
             torus('Curtain hanging ring', (dx, 0, 1.87), .045, .009, 'gold', rotation=(0, math.pi / 2, 0)).parent = panel
 
     if id == 'rugBraidedRound':
-        cylinder('Braided rug backing', (0, 0, .025), .95, .05, 'paper')
-        for i in range(11):
-            torus('Braided rug ring', (0, 0, .052), .045 + i * .084, .038, ['paper', 'wood', 'cream'][i % 3])
-        # Small radial stitches make this read as woven, rather than a target.
-        for i in range(24):
-            a = i * math.tau / 24
-            stitch = box('Rug outer stitch', (.88 * math.cos(a), .88 * math.sin(a), .08), (.055, .018, .013), 'cream', .005)
-            stitch.rotation_euler.z = a
-
+        cylinder('Round rug', (0, 0, .04), .95, .08, 'B698C0')
+        torus('Braided rug binding', (0, 0, .055), .927, .024, 'AF8AB0')
     elif id == 'rugGeometricTeal':
         box('Woven rectangle rug', (0, 0, .026), (2.20, 1.55, .05), 'teal', .055)
         box('Cream rug border', (0, 0, .055), (2.02, 1.37, .018), 'cream', .035)

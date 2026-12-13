@@ -590,18 +590,18 @@
       "officeWhiteBox": "Kaste",
       "officeWhiteboardEraser": "Tāfeles\ndzēšgumija",
       "officeWoodClosetAni": "Koka skapis\n(animēts)",
-      "bathroomBathCarpet": "Vannas\npaklājiņš",
-      "bathroomBathWindow": "Vannasistabas\nlogs",
+      "bathroomBathCarpet": "Ceriņkrāsas paklājiņš",
+      "bathroomBathWindow": "Ozolkoka lodziņš",
       "bathroomDuck": "Gumijas\npīle",
       "bathroomHanger": "Pakaramais",
-      "bathroomHangingTowel": "Karāta\ndvielis",
+      "bathroomHangingTowel": "Gaišzils dvielis",
       "bathroomLongShelf": "Garš\nplaukts",
-      "bathroomMirror": "Spogulis",
-      "bathroomShowerBin": "Dušas\nkaste",
+      "bathroomMirror": "Apaļš spogulis ozolkoka rāmī",
+      "bathroomShowerBin": "Veļasmašīna ar pulvera trauku",
       "bathroomShowerFloor": "Dušas\ngrīda",
       "bathroomShowerTap": "Dušas\nkrāns",
       "bathroomShowerTray": "Dušas\npaliktnis",
-      "bathroomSmallShelf": "Mazs\nplaukts",
+      "bathroomSmallShelf": "Plaukts ar ziepēm",
       "bathroomSoapGreen": "Zaļas\nziepes",
       "bathroomSoapRed": "Sarkanas\nziepes",
       "bathroomSoapYellow": "Dzeltenas\nziepes",
@@ -612,7 +612,7 @@
       "bathroomTowelBlue": "Zils\ndvielis",
       "bathroomTowelGreen": "Zaļš\ndvielis",
       "bathroomTowelRed": "Sarkans\ndvielis",
-      "bathroomWcFurniture": "Vannas\nskapītis",
+      "bathroomWcFurniture": "Ozolkoka izlietnes skapītis",
       "bathroomBathAni": "Vanna\n(animēta)",
       "bathroomWcAni": "Tualete\n(animēta)",
       "bathroomWcTapAni": "Izlietnes krāns\n(animēts)",
@@ -670,14 +670,14 @@
       "bedroomFloorLamp": "Guļamistabas stāvlampa",
       "bathroomDoubleVanity": "Dubultā izlietne",
       "bathroomShowerCabin": "Dušas kabīne",
-      "bathroomLaundryHamper": "Veļas grozs",
-      "bathroomTowelStand": "Dvieļu statīvs",
+      "bathroomLaundryHamper": "Pīts veļas grozs",
+      "bathroomTowelStand": "Ozolkoka soliņš ar dvieļiem",
       "halloweenPumpkin": "Helovīna ķirbis",
       "halloweenGhostLantern": "Draudzīga spoka laterna",
       "halloweenBatGarland": "Sikspārņu virtene",
       "halloweenWitchHat": "Raganas cepure",
       "halloweenCauldron": "Burbuļojošs katls",
-      "rugBraidedRound": "Apaļš pīts paklājs",
+      "rugBraidedRound": "Apaļš lavandkrāsas paklājs",
       "rugGeometricTeal": "Tirkīza ģeometrisks paklājs",
       "rugStripedRunner": "Svītrains celiņš",
       "rugFlowerPink": "Rozā puķes paklājs",
@@ -751,7 +751,7 @@
       "bathroomBathOvalSage": "Salvijas zaļa ovāla vanna",
       "bathroomBathOvalRose": "Rozā ovāla vanna",
       "bathroomBathOvalCharcoal": "Tumši pelēka ovāla vanna",
-      "bathroomBathClawfootCream": "Krēmkrāsas vanna ar kājiņām",
+      "bathroomBathClawfootCream": "Vanna uz kājiņām ar dušu",
       "bathroomBathClawfootNavy": "Tumši zila vanna ar kājiņām",
       "bathroomJacuzziWhite": "Balta džakuzi vanna",
       "bathroomJacuzziSage": "Salvijas zaļa džakuzi vanna",
@@ -766,7 +766,7 @@
       "bedroomQuiltChest": "Segu lāde",
       "bedroomSlippers": "Pistāciju krāsas čības",
       "bedroomRug": "Bēšs vilnas paklājs",
-      "bathroomLightGlobe": "Matēta stikla sienas lampa",
+      "bathroomLightGlobe": "Apaļš misiņa sienas gaismeklis",
       "bathroomLightVanity": "Hromēta spoguļa gaismas josla",
       "bathroomMirrorBacklit": "Apaļš spogulis ar apgaismojumu",
       "bathroomLightStrip": "Netiešā sienas gaismas josla"
@@ -931,8 +931,8 @@
         "description": "Ģeometrisks raksts · Silts ozols"
       },
       "room10": {
-        "name": "Gaišais lofts",
-        "description": "Krāsoti ķieģeļi · Vecināts ozols"
+        "name": "Siltais ziloņkauls",
+        "description": "Krēmkrāsas sienas flīzes · Vecināts ozols"
       },
       "room11": {
         "name": "Ceriņu režģis",
@@ -1000,7 +1000,7 @@
       },
       "room27": {
         "name": "Medus šūnas",
-        "description": "Sešstūru raksts · Akmens flīzes"
+        "description": "Sešstūru raksts · Kaļķakmens rūtiņas"
       },
       "room28": {
         "name": "Saulrieta arkas",
@@ -1111,8 +1111,8 @@
         "description": "Koka dēļi"
       },
       "wall10": {
-        "name": "Gaišais lofts",
-        "description": "Krāsoti ķieģeļi"
+        "name": "Siltais ziloņkauls",
+        "description": "Krēmkrāsas sienas flīzes"
       },
       "floor10": {
         "name": "Vecināts ozols",
@@ -1251,7 +1251,7 @@
         "description": "Sešstūru raksts"
       },
       "floor27": {
-        "name": "Kaļķakmens",
+        "name": "Kaļķakmens rūtiņas",
         "description": "Flīzes"
       },
       "wall28": {

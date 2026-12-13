@@ -309,6 +309,31 @@ const island = native.buildNativeRoomWorld({ ...base, sizeScale: roomSizes.ROOM_
 const worktop = native.NATIVE_MODEL_CATALOG[island.modelId].supportSurfaces[0];
 assert.ok(worktop.max[1] * island.scale - dimensions('kitchenBarStoolOak')[1] > .14,
   'The padded stool leaves legroom below the stone surface at shop scale');
+const bathroom = sections.DECORATION_IDS_BY_STORE_TAB.bathroom;
+for (const id of ['bathroomBathClawfootCream', 'bathroomWcFurniture', 'bathroomMirror', 'bathroomLightGlobe',
+  'bathroomShowerBin', 'bathroomLaundryHamper', 'bathroomTowelStand', 'bathroomHangingTowel', 'bathroomBathWindow',
+  'bathroomSmallShelf', 'bathroomWcAni', 'rugBraidedRound', 'bathroomBathCarpet', 'plantB']) {
+  assert.equal(bathroom.filter(item => item === id).length, 1, `${id} is available once in the bathroom`);
+}
+const [washerWidth, washerHeight] = dimensions('bathroomShowerBin');
+assert.ok(dimensions('bathroomLaundryHamper')[1] < washerHeight && washerWidth < dimensions('bathroomWcFurniture')[0],
+  'The hamper fits below the front loader and the washstand is wider');
+const [windowWidth, windowHeight] = dimensions('bathroomBathWindow');
+assert.ok(windowWidth > 2 * windowHeight, 'The high window fits above the bath');
+for (const id of ['bathroomMirror', 'bathroomHangingTowel']) {
+  for (const wallFlipped of [false, true]) {
+    const item = { ...appendPlacedDecoration([], id)[0], wallFlipped };
+    const fixture = native.buildNativeRoomWorld({ ...base, decorations: [item] }).objects[0];
+    assert.ok(Math.abs(fixture.min[wallFlipped ? 0 : 2] - geometry.WALL_MOUNT_PLANE) < .001,
+      `${id} mounts flush without sinking into either wall`);
+  }
+}
+const washstand = native.NATIVE_MODEL_CATALOG.bathroomWcFurniture;
+assert.equal(washstand.interactionParts.filter(part => part.mode === 'open').length, 2);
+const stream = washstand.interactionParts.find(part => part.mode === 'water');
+const [left, right] = washstand.supportSurfaces;
+assert.ok(stream.pivot[0] > left.max[0] && stream.pivot[0] < right.min[0] && stream.pivot[1] > left.max[1],
+  'The tap runs into the raised basin between the dry parts of the counter');
 const bedroom = sections.DECORATION_IDS_BY_STORE_TAB.bedroom;
 for (const id of ['bedroomDoubleBed', 'bedroomNightstand', 'bedroomWardrobe', 'japaneseSeat',
   'bedroomRug', 'bedroomSlippers', 'windowOakWide', 'curtainBlueDrape', 'livingShelvingB',

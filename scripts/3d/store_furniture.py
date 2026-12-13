@@ -9,6 +9,7 @@ from wall_spotlights import WALL_SPOTLIGHT_IDS, build_wall_spotlight
 from kitchen_additions import KITCHEN_ADDITION_IDS, build_kitchen_addition
 from modern_kitchen import MODERN_KITCHEN_IDS, build_modern_kitchen
 from bathroom_additions import BATHROOM_ADDITION_IDS, build_bathroom_addition, add_bathroom_controls
+from bathroom_suite import FITTINGS, build_fitting
 from bathroom_lights import BATHROOM_LIGHT_IDS, build_bathroom_light
 
 STORE_FURNITURE_IDS = {
@@ -16,7 +17,7 @@ STORE_FURNITURE_IDS = {
     'kitchenFridge', 'kitchenRange', 'kitchenSinkCabinet', 'kitchenDiningTable',
     'kitchenMicrowave', 'kitchenBreadBasket',
     'bedroomFloorLamp', 'bathroomDoubleVanity', 'bathroomShowerCabin',
-    'bathroomLaundryHamper', 'bathroomTowelStand', 'halloweenPumpkin',
+    'halloweenPumpkin',
     'halloweenGhostLantern', 'halloweenBatGarland', 'halloweenWitchHat',
     'halloweenCauldron',
 }
@@ -25,6 +26,7 @@ STORE_FURNITURE_IDS.update(HOME_DETAIL_IDS)
 STORE_FURNITURE_IDS.update(WALL_SPOTLIGHT_IDS)
 STORE_FURNITURE_IDS.update(KITCHEN_ADDITION_IDS)
 STORE_FURNITURE_IDS.update(MODERN_KITCHEN_IDS)
+STORE_FURNITURE_IDS.update(FITTINGS)
 STORE_FURNITURE_IDS.update(BATHROOM_ADDITION_IDS)
 STORE_FURNITURE_IDS.update(BATHROOM_LIGHT_IDS)
 
@@ -80,7 +82,9 @@ def build_store_furniture(id, h):
         curve('Gooseneck faucet', [(x, y + .26, z), (x, y + .26, z + .32), (x, y + .08, z + .32), (x, y + .07, z + .23)], .022, 'silver')
         sphere('Tap handle', (x + .09, y + .25, z + .06), (.055, .035, .025), 'gold')
 
-    if id in BATHROOM_LIGHT_IDS:
+    if id in FITTINGS:
+        build_fitting(id, h)
+    elif id in BATHROOM_LIGHT_IDS:
         build_bathroom_light(id, h)
     elif id in BEDROOM_IDS:
         build_bedroom_addition(id, h)
@@ -235,27 +239,6 @@ def build_store_furniture(id, h):
         box('Soap ledge', (-.38, .39, .94), (.25, .24, .05), 'white', .02)
         box('Shampoo bottle', (-.38, .40, 1.07), (.09, .09, .20), 'pink', .025)
         add_bathroom_controls('shower', h, (0, -.08, .22), outlet=(0, .19, 1.94))
-
-    elif id == 'bathroomLaundryHamper':
-        cylinder('Woven hamper', (0, 0, .39), .34, .76, 'wood')
-        torus('Basket rim', (0, 0, .78), .33, .035, 'gold')
-        for z in (.13, .23, .33, .43, .53, .63, .73):
-            torus('Woven band', (0, 0, z), .341, .013, 'paper')
-        for i in range(12):
-            a = i * math.tau / 12
-            curve('Basket rib', [(.338 * math.cos(a), .338 * math.sin(a), .08), (.338 * math.cos(a), .338 * math.sin(a), .73)], .008, 'gold')
-        box('Blue folded towel', (-.06, 0, .80), (.43, .40, .11), 'blue', .055)
-        box('Cream folded towel', (.04, .04, .89), (.39, .32, .09), 'cream', .045)
-
-    elif id == 'bathroomTowelStand':
-        for x in (-.40, .40):
-            box('Stand foot', (x, 0, .055), (.10, .50, .11), 'wood', .035)
-            cylinder('Towel upright', (x, 0, .63), .035, 1.22, 'wood')
-        bar = cylinder('Towel rail', (0, 0, 1.23), .035, .86, 'wood')
-        bar.rotation_euler.y = math.pi / 2
-        box('Hanging bath towel', (-.09, -.035, .90), (.48, .065, .66), 'teal', .025)
-        for z in (.62, .68):
-            box('Towel border', (-.09, -.073, z), (.45, .008, .021), 'cream', .004)
 
     elif id == 'halloweenPumpkin':
         for i in range(9):

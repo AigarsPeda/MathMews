@@ -24,7 +24,7 @@ furniture = re.compile(
     r'kitchen(?:Chair|BarStool|Island|Fridge|Range|SinkCabinet|DiningTable|'
     r'Modern(?:FloorShelf|Sink|Counter|Induction|Fridge|Island))|'
     r'bedroom(?!Slippers)|bathroom(?:Bath(?!Window)|Jacuzzi|DoubleVanity|'
-    r'Shower(?:Cabin|Floor|Tray)|LaundryHamper|TowelStand|Wc(?:Ani|Furniture))'
+    r'Shower(?:Cabin|Floor|Tray|Bin)|LaundryHamper|TowelStand|Wc(?:Ani|Furniture))'
 )
 
 
@@ -142,6 +142,7 @@ def item(model, span):
 
 
 selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--bedroom', art.BEDROOM_IDS),
+                                              ('--bath-suite', art.BATH_SUITE_IDS),
                                               ('--sage-kitchen', art.SAGE_KITCHEN_IDS), ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
 if selected is None:
     frame()

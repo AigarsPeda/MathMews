@@ -589,18 +589,18 @@
       "officeWhiteBox": "Storage\nBox",
       "officeWhiteboardEraser": "Whiteboard\nEraser",
       "officeWoodClosetAni": "Wood Closet\n(Animated)",
-      "bathroomBathCarpet": "Bath\nMat",
-      "bathroomBathWindow": "Bathroom\nWindow",
+      "bathroomBathCarpet": "Lilac bath mat",
+      "bathroomBathWindow": "High oak window",
       "bathroomDuck": "Rubber\nDuck",
       "bathroomHanger": "Hanger",
-      "bathroomHangingTowel": "Hanging\nTowel",
+      "bathroomHangingTowel": "Sky blue towel",
       "bathroomLongShelf": "Long\nShelf",
-      "bathroomMirror": "Mirror",
-      "bathroomShowerBin": "Shower\nBin",
+      "bathroomMirror": "Round oak mirror",
+      "bathroomShowerBin": "Washer & detergent",
       "bathroomShowerFloor": "Shower\nFloor",
       "bathroomShowerTap": "Shower\nTap",
       "bathroomShowerTray": "Shower\nTray",
-      "bathroomSmallShelf": "Small\nShelf",
+      "bathroomSmallShelf": "Bath shelf with soaps",
       "bathroomSoapGreen": "Green\nSoap",
       "bathroomSoapRed": "Red\nSoap",
       "bathroomSoapYellow": "Yellow\nSoap",
@@ -611,7 +611,7 @@
       "bathroomTowelBlue": "Blue\nTowel",
       "bathroomTowelGreen": "Green\nTowel",
       "bathroomTowelRed": "Red\nTowel",
-      "bathroomWcFurniture": "Vanity",
+      "bathroomWcFurniture": "Oak washstand",
       "bathroomBathAni": "Bathtub\n(Animated)",
       "bathroomWcAni": "Toilet\n(Animated)",
       "bathroomWcTapAni": "Sink Tap\n(Animated)",
@@ -669,14 +669,14 @@
       "bedroomFloorLamp": "Bedside floor lamp",
       "bathroomDoubleVanity": "Double vanity",
       "bathroomShowerCabin": "Shower cabin",
-      "bathroomLaundryHamper": "Laundry basket",
-      "bathroomTowelStand": "Towel stand",
+      "bathroomLaundryHamper": "Wicker hamper",
+      "bathroomTowelStand": "Oak towel bench",
       "halloweenPumpkin": "Jack-o-lantern",
       "halloweenGhostLantern": "Friendly ghost lantern",
       "halloweenBatGarland": "Bat garland",
       "halloweenWitchHat": "Witch hat",
       "halloweenCauldron": "Bubbling cauldron",
-      "rugBraidedRound": "Round braided rug",
+      "rugBraidedRound": "Round lavender rug",
       "rugGeometricTeal": "Teal geometric rug",
       "rugStripedRunner": "Striped runner",
       "rugFlowerPink": "Pink flower rug",
@@ -750,7 +750,7 @@
       "bathroomBathOvalSage": "Sage oval bathtub",
       "bathroomBathOvalRose": "Rose oval bathtub",
       "bathroomBathOvalCharcoal": "Charcoal oval bathtub",
-      "bathroomBathClawfootCream": "Cream clawfoot bathtub",
+      "bathroomBathClawfootCream": "Clawfoot tub with shower",
       "bathroomBathClawfootNavy": "Navy clawfoot bathtub",
       "bathroomJacuzziWhite": "White Jacuzzi tub",
       "bathroomJacuzziSage": "Sage Jacuzzi tub",
@@ -765,7 +765,7 @@
       "bedroomQuiltChest": "Blanket chest",
       "bedroomSlippers": "Pistachio slippers",
       "bedroomRug": "Oatmeal wool rug",
-      "bathroomLightGlobe": "Frosted globe sconce",
+      "bathroomLightGlobe": "Brass globe sconce",
       "bathroomLightVanity": "Chrome vanity light bar",
       "bathroomMirrorBacklit": "Backlit round mirror",
       "bathroomLightStrip": "Indirect wall light strip"
@@ -930,8 +930,8 @@
         "description": "Geometric paper · Warm oak"
       },
       "room10": {
-        "name": "Soft loft",
-        "description": "Painted brick · Weathered oak"
+        "name": "Warm ivory",
+        "description": "Ivory subway tiles · Weathered oak"
       },
       "room11": {
         "name": "Lilac trellis",
@@ -999,7 +999,7 @@
       },
       "room27": {
         "name": "Honeycomb stone",
-        "description": "Hexagon paper · Stone tile"
+        "description": "Hexagon paper · Limestone checks"
       },
       "room28": {
         "name": "Sunset arches",
@@ -1110,8 +1110,8 @@
         "description": "Wood planks"
       },
       "wall10": {
-        "name": "Soft loft",
-        "description": "Painted brick"
+        "name": "Warm ivory",
+        "description": "Ivory subway tiles"
       },
       "floor10": {
         "name": "Weathered oak",
@@ -1250,7 +1250,7 @@
         "description": "Hexagon paper"
       },
       "floor27": {
-        "name": "Limestone",
+        "name": "Limestone checks",
         "description": "Tiles"
       },
       "wall28": {

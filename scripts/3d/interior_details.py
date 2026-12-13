@@ -18,7 +18,7 @@ TABLES = {
 }
 SHELVES = {'shelfWood', 'shelfGreen', 'shelfBlue'}
 RUGS = {'carpetRound', 'carpetClassic', 'carpetRed', 'carpetTile', 'carpetSmall',
-        'bedroomRug', 'bathroomBathCarpet'}
+        'bedroomRug', 'bathroomBathCarpet', 'rugBraidedRound'}
 BOOKS = {'booksPile', 'booksNotebooks', 'booksBookGreen', 'livingBook'}
 BEDS = {'bedroomDoubleBed': '788FCC', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA'}
 CABINETS = {'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe',
@@ -66,6 +66,14 @@ def rug(model):
     rng = np.random.default_rng(92)
     y, x = np.mgrid[-1:1:384j, -1:1:384j]
     radius, angle = np.hypot(x, y), np.arctan2(y, x)
+    if model in ('rugBraidedRound', 'bathroomBathCarpet'):
+        # Short lilac terry loops with a deeper woven edge.
+        border = radius if model == 'rugBraidedRound' else np.maximum(np.abs(x), np.abs(y))
+        nap = rng.normal(0, .055, x.shape) + .015*np.sin(110*y + np.sin(x*77)*4)
+        nap -= .075*(border > .90) + .05*(np.abs(border-.84) < .016)
+        if model == 'rugBraidedRound':
+            nap += .024*np.cos(radius*176 + np.sin(64*angle))
+        return weave('Lavender terry', rgb('B895C6') + nap[:, :, None], rng)
     colors = {
         'carpetRound': ('9FC7CC', '578D99', 'FFF1D9', 'EDAE69'),
         'carpetClassic': ('E5C69A', 'A66044', 'FFF1D9', '669186'),
@@ -73,7 +81,6 @@ def rug(model):
         'carpetSmall': ('E5C6B9', 'B9786A', 'FFEFCE', '628780'),
         'carpetRed': ('C15C58', '813E46', 'FFE5BA', 'F6B165'),
         'bedroomRug': ('F7E5CB', 'A789AC', 'FFF7E4', 'DA917F'),
-        'bathroomBathCarpet': ('A8D9D4', '498C95', 'FFFAE3', 'E4B26D'),
     }[model]
     design = np.zeros_like(x, dtype=int)
     if model == 'carpetSmall':
@@ -92,11 +99,6 @@ def rug(model):
         design[np.abs(radius - .80) < .009] = 2
         design[radius < .235 + .067 * np.cos(angle * 8)] = 2
         design[radius < .11] = 3
-    elif model == 'bathroomBathCarpet':
-        wave = np.cos(3 * math.pi * x)
-        design[np.abs(np.sin(y * math.pi * 3 + wave)) < .42] = 2
-        design[np.abs(y) > .72] = 1
-        design[np.abs(y) > .84] = 0
     elif model == 'bedroomRug':
         # A low-contrast bound edge and flecked oatmeal pile.
         border = np.maximum(np.abs(x),np.abs(y))
