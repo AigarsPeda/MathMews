@@ -1,4 +1,4 @@
-import { LAMP_LIGHT_ORIGINS, isBathroomLightDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel, SPOTLIGHT_PIVOT } from '@/constants/decoration-motion';
+import { LAMP_LIGHT_ORIGINS, isBathroomLightDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel, SPOTLIGHT_PIVOT } from '@/constants/decoration-motion';
 import type { NativeRoomObject, Vec3 } from '@/utils/native-room-world';
 
 /** Light origins are measured inside the shade or bottle in model coordinates. */
@@ -30,18 +30,19 @@ export function lampLightConfig(object: NativeRoomObject) {
   const lava = object.modelId === 'lavaLampOff' || object.modelId === 'lavaLampAni';
   const lantern = object.modelId === 'halloweenGhostLantern';
   const bathroom = isBathroomLightDecorationId(object.modelId);
+  const pendant = isPendantLamp(object.modelId);
   const bathroomIntensity = object.modelId === 'bathroomMirrorBacklit' ? 130_000 : object.modelId === 'bathroomLightStrip' ? 200_000 : 170_000;
   return {
     type: lava || lantern || bathroom ? 'point' as const : 'spot' as const,
     position,
     direction,
-    colorKelvin: lava ? 2200 : wall || bathroom ? 3000 : 2700,
+    colorKelvin: pendant ? 3400 : lava ? 2200 : wall || bathroom ? 3000 : 2700,
     // The room's daylight is bright; enough power makes the warm pool visible.
-    intensity: (bathroom ? bathroomIntensity : lava ? 160_000 : lantern || wall ? 95_000 : 230_000) * object.scale * object.scale,
+    intensity: (pendant ? 325_000 : bathroom ? bathroomIntensity : lava ? 160_000 : lantern || wall ? 95_000 : 230_000) * object.scale * object.scale,
     // Keep light volumes bounded; attenuation fades before their outer limit.
-    falloffRadius: Math.max(3, (lava ? 5 : bathroom ? 4 : 3) * object.scale),
-    // A focused core fades smoothly to the outer cone.
-    spotLightCone: (wall ? [.30, .85] : lava ? [.35, .85] : [.65, 1.45]) as [number, number],
+    falloffRadius: Math.max(3, (lava || pendant ? 5 : bathroom ? 4 : 3) * object.scale),
+    // The shallow pendant spreads light across the island and neighbouring counters.
+    spotLightCone: (pendant ? [.98, 1.55] : wall ? [.30, .85] : lava ? [.35, .85] : [.65, 1.45]) as [number, number],
     // Keep local lights inexpensive when several lamps are placed in a room.
     castShadows: false,
   };

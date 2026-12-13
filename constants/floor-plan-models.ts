@@ -171,4 +171,9 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "bedroomOakStool": { source: require("@/assets/3d/plan/bedroomOakStool.webp"), span: 0.8761 },
   "chairCove": { source: require("@/assets/3d/plan/chairCove.webp"), span: 2.03116 },
   "plantOlive": { source: require("@/assets/3d/plan/plantOlive.webp"), span: 2.0662 },
+  "kitchenLoftRange": { source: require("@/assets/3d/plan/kitchenLoftRange.webp"), span: 3.03872 },
+  "kitchenLoftSink": { source: require("@/assets/3d/plan/kitchenLoftSink.webp"), span: 3.22352 },
+  "kitchenLoftPantry": { source: require("@/assets/3d/plan/kitchenLoftPantry.webp"), span: 3.24992 },
+  "kitchenLoftIsland": { source: require("@/assets/3d/plan/kitchenLoftIsland.webp"), span: 4.3746 },
+  "kitchenBarStoolLoft": { source: require("@/assets/3d/plan/kitchenBarStoolLoft.webp"), span: 1.19368 },
 };

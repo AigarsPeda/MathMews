@@ -828,7 +828,15 @@
       "chairCove": "Округлое кресло букле",
       "plantOlive": "Оливковое дерево в горшке",
       "lampTableReading": "Лампа для чтения",
-      "curtainLoft": "Длинная льняная штора"
+      "curtainLoft": "Длинная льняная штора",
+      "kitchenLoftRange": "Плита с вытяжкой",
+      "kitchenLoftSink": "Мойка с ореховыми шкафчиками",
+      "kitchenLoftPantry": "Высокий ореховый шкаф",
+      "kitchenLoftIsland": "Кухонный остров с кварцевой столешницей",
+      "kitchenBarStoolLoft": "Мягкий барный стул",
+      "kitchenLoftUtensils": "Подставка для кухонных принадлежностей",
+      "kitchenLoftJar": "Баночка для специй",
+      "lampPendantLoft": "Стальной подвесной светильник"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -1449,7 +1457,8 @@
       "suiteOffice": "Кабинет",
       "suiteKids": "Детская",
       "suiteChristmas": "Рождество",
-      "suiteModernBedroom": "Современная спальня"
+      "suiteModernBedroom": "Современная спальня",
+      "suiteModernKitchen": "Современная кухня"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
     "packNeedCoins": "Для этого набора нужно больше монет.",

@@ -2482,6 +2482,54 @@
       "animated": false
     },
     {
+      "id": "kitchenLoftRange",
+      "kind": "decoration",
+      "displaySize": 78.261291,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftSink",
+      "kind": "decoration",
+      "displaySize": 79.32126,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftPantry",
+      "kind": "decoration",
+      "displaySize": 79.472685,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftIsland",
+      "kind": "decoration",
+      "displaySize": 68.280431,
+      "animated": false
+    },
+    {
+      "id": "kitchenBarStoolLoft",
+      "kind": "decoration",
+      "displaySize": 38.965123,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftUtensils",
+      "kind": "decoration",
+      "displaySize": 28.931583,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftJar",
+      "kind": "decoration",
+      "displaySize": 14.515388,
+      "animated": false
+    },
+    {
+      "id": "lampPendantLoft",
+      "kind": "decoration",
+      "displaySize": 35.40437,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

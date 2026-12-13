@@ -50,6 +50,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   ...WALL_SPOTLIGHT_DECORATION_IDS,
   ...BATHROOM_LIGHT_DECORATION_IDS,
   ...MODERN_KITCHEN_DECORATION_IDS,
+  "kitchenLoftRange", "kitchenLoftSink", "kitchenLoftPantry", "kitchenLoftIsland", "kitchenBarStoolLoft",
   "kitchenWallCabinetSage", "kitchenWallCabinetOak", "kitchenWallCabinetGlass", "kitchenIsland", "kitchenBarStoolOak", "kitchenBarStoolMetal", "kitchenBarStoolVelvet", "kitchenMixerStand", "kitchenMixerHand", "kitchenChairWindsor", "kitchenChairMint", "kitchenChairUpholstered", "kitchenChairBistro", "chairRockingOak", "livingFireplaceCream",
   "bedroomBedLoft", "bedroomLoftPanel", "curtainLoft", "bedroomLoftStand", "chairCove", "lampTableReading",
   "sofaLoft", "livingDuo", "livingPouf", "chairSling", "livingLowTable",

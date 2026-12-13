@@ -826,7 +826,15 @@
       "chairCove": "Curved bouclé chair",
       "plantOlive": "Potted olive tree",
       "lampTableReading": "Reading lamp",
-      "curtainLoft": "Floor-length linen curtain"
+      "curtainLoft": "Floor-length linen curtain",
+      "kitchenLoftRange": "Range with extractor hood",
+      "kitchenLoftSink": "Sink with walnut cabinets",
+      "kitchenLoftPantry": "Tall walnut cabinet",
+      "kitchenLoftIsland": "Quartz kitchen island",
+      "kitchenBarStoolLoft": "Padded bar stool",
+      "kitchenLoftUtensils": "Utensil holder",
+      "kitchenLoftJar": "Spice jar",
+      "lampPendantLoft": "Steel pendant light"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1441,7 +1449,8 @@
       "suiteOffice": "Home office",
       "suiteKids": "Kids’ room",
       "suiteChristmas": "Christmas",
-      "suiteModernBedroom": "Modern bedroom"
+      "suiteModernBedroom": "Modern bedroom",
+      "suiteModernKitchen": "Modern kitchen"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",

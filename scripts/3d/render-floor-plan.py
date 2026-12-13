@@ -21,7 +21,7 @@ furniture = re.compile(
     r'japanese(?:Seat|Table|Plant|Closet$|ClothesCase|ToriGate)|'
     r'office(?:DrawingTable|KitchenTable|LongRack|Rack|GlassWall|Partition|'
     r'CopyMachine|MetallicCloset|WoodCloset|WaterDispenser)|'
-    r'kitchen(?:Chair|BarStool|Island|Fridge|Range|SinkCabinet|DiningTable|'
+    r'kitchen(?:Loft(?:Pantry|Range|Sink|Island)|Chair|BarStool|Island|Fridge|Range|SinkCabinet|DiningTable|'
     r'Modern(?:FloorShelf|Sink|Counter|Induction|Fridge|Island))|'
     r'bedroom(?!Slippers|LoftPanel)|bathroom(?:Bath(?!Window)|Jacuzzi|DoubleVanity|'
     r'Shower(?:Cabin|Floor|Tray|Bin)|LaundryHamper|TowelStand|Wc(?:Ani|Furniture))'

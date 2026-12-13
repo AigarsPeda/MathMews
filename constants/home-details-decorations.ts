@@ -27,6 +27,7 @@ export const LAMP_DECORATION_CATALOG = {
   lampTableMushroom: { source: require("@/assets/3d/decoration/lampTableMushroom.png"), displaySize: 32 },
   lampTableCeramic: { source: require("@/assets/3d/decoration/lampTableCeramic.png"), displaySize: 36 },
   lampTableReading: { source: require("@/assets/3d/decoration/lampTableReading.png"), displaySize: 36 },
+  lampPendantLoft: { source: require("@/assets/3d/decoration/lampPendantLoft.png"), displaySize: 35.40437 },
   lampTableBanker: { source: require("@/assets/3d/decoration/lampTableBanker.png"), displaySize: 36 },
 } as const satisfies Record<string, ImageEntry>;
 

@@ -57,6 +57,20 @@ for (const id of ROOM_PACK_IDS) {
         assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
+  if (id === 'suiteModernKitchen') {
+    assert.equal(target, 'kitchen');
+    assert.equal(pack.coinPrice, 170);
+    assert.equal(pack.singlesTotal, 282);
+    assert.equal(pack.items.find(i => i.itemId === 'kitchenBarStoolLoft').count, 2);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    const { index } = load('@/constants/furniture-masks.json');
+    for (const { id: model } of spec.items) {
+      assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose', model);
+      assert.ok(Number.isInteger(index[model]), model);
+      if (/^kitchen(BarStool|Loft(Range|Sink|Pantry|Island))/.test(model))
+        assert.ok(Number.isInteger(index['plan:' + model]), model);
+    }
+  }
   const receipt = { id, request_payload: { kind: 'pack', item_id: id } };
   const bought = applyWalletOrder(start, receipt);
   assert.equal(bought.pet, start.pet, id + ' should not redecorate on receipt');
@@ -103,6 +117,33 @@ for (const id of ROOM_PACK_IDS) {
         assert.ok(findFurniturePerch(world.home, piece(model), world), model + ' is reachable at ' + frame.width);
       const { curtainWindowCoverage } = load('@/utils/native-curtains');
       assert.ok(curtainWindowCoverage(piece('windowPlain'), piece('curtainLoft')) > .9);
+    }
+    if (id === 'suiteModernKitchen') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
+      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.equal(plan.items.length, 6, 'The plan includes three units, the island and two stools');
+      assert.ok(plan.door, 'The full kitchen keeps a clear doorway');
+      const sink = piece('kitchenLoftSink'), island = piece('kitchenLoftIsland');
+      const cooker = piece('kitchenLoftRange'), pantry = piece('kitchenLoftPantry');
+      for (const cabinet of [cooker, pantry]) {
+        assert.ok(Math.abs(cabinet.min[0] - sink.min[0]) < .001, 'Straight cabinet backs');
+        assert.ok(Math.abs(cabinet.max[1] - sink.max[1]) < .001, 'Level cabinets');
+      }
+      assert.ok(Math.abs(cooker.min[2] - sink.max[2]) < .005, 'Range fits against sink');
+      assert.ok(Math.abs(sink.min[2] - pantry.max[2]) < .005, 'Sink fits against pantry');
+      assert.ok(island.min[0] - cooker.max[0] > 2 * world.radius, 'Clear kitchen aisle');
+      for (const model of ['kitchenLoftJar','kitchenLoftUtensils'])
+        assert.equal(piece(model).supportId, island.instanceId);
+      const pendant = piece('lampPendantLoft');
+      assert.equal(pendant.poweredOn, true);
+      assert.equal(pendant.solid, false);
+      assert.ok(Math.abs(pendant.max[1] - load('@/constants/room-geometry').WALL_PLACEMENT_TOP) < .001);
+      assert.ok(pendant.min[1] > piece('kitchenLoftUtensils').max[1]);
+      for (const stool of world.objects.filter(o => o.modelId === 'kitchenBarStoolLoft')) {
+        assert.ok(stool.max[1] < island.max[1] - .15);
+        assert.ok(findFurniturePerch(world.home, stool, world), 'Reachable kitchen stool at ' + frame.width);
+      }
     }
     const shown = buildNativeRoomWorld({ ...frame, petSize, decorations: preview.placedDecorations,
       toys: preview.placedToys, layerOrder: preview.roomLayerOrder, homeOffset: preview.roomPetOffset });

@@ -827,7 +827,15 @@
       "chairCove": "Apaļš buklē krēsls",
       "plantOlive": "Olīvkoks podā",
       "lampTableReading": "Lasāmlampa",
-      "curtainLoft": "Garais lina aizkars"
+      "curtainLoft": "Garais lina aizkars",
+      "kitchenLoftRange": "Plīts ar tvaika nosūcēju",
+      "kitchenLoftSink": "Izlietne ar riekstkoka skapīšiem",
+      "kitchenLoftPantry": "Augstais riekstkoka skapis",
+      "kitchenLoftIsland": "Virtuves sala ar kvarca virsmu",
+      "kitchenBarStoolLoft": "Polsterēts bāra krēsls",
+      "kitchenLoftUtensils": "Virtuves piederumu trauks",
+      "kitchenLoftJar": "Garšvielu trauciņš",
+      "lampPendantLoft": "Metāla piekaramā lampa"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1445,7 +1453,8 @@
       "suiteOffice": "Kabinets",
       "suiteKids": "Bērnistaba",
       "suiteChristmas": "Ziemassvētki",
-      "suiteModernBedroom": "Moderna guļamistaba"
+      "suiteModernBedroom": "Moderna guļamistaba",
+      "suiteModernKitchen": "Moderna virtuve"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
     "packNeedCoins": "Šim komplektam vajag vairāk monētu.",

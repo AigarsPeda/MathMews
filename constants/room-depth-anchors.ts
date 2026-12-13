@@ -412,5 +412,13 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "chairCove": 0.3145,
   "plantOlive": 0.377,
   "lampTableReading": 0.377,
-  "curtainLoft": 0.4043
+  "curtainLoft": 0.4043,
+  "kitchenLoftRange": 0.4082,
+  "kitchenLoftSink": 0.4082,
+  "kitchenLoftPantry": 0.4082,
+  "kitchenLoftIsland": 0.3574,
+  "kitchenBarStoolLoft": 0.3652,
+  "kitchenLoftUtensils": 0.3652,
+  "kitchenLoftJar": 0.3496,
+  "lampPendantLoft": 0.3691
 };

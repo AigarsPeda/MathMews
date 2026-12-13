@@ -25,6 +25,12 @@
       ]
     }
   ],
+  "lampPendantLoft": [
+    {
+      "node": "Pendant diffuser",
+      "emission": [0.8, 0.5, 0.25, 1]
+    }
+  ],
   "lampFloorArc": [
     {
       "node": "Arc lamp shade",

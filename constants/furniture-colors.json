@@ -208,5 +208,13 @@
   "chairCove": [{"tint":[0.66161,0.55519,0.46515],"slots":["Backrest","Seat","Seat base"]}],
   "plantOlive": [{"tint":[1,1,1],"slots":["Planter"]}],
   "lampTableReading": [{"tint":[1,1,1],"slots":["Lamp foot","Reading shade","Upright"]}],
-  "curtainLoft": [{"tint":[1,1,1],"slots":["Folded curtain fabric"]}]
+  "curtainLoft": [{"tint":[1,1,1],"slots":["Folded curtain fabric"]}],
+  "kitchenLoftRange": [{"tint":[0.18623,0.10588,0.07723],"slots":["End panel","End panel.001","Matched upper leaf","Matched upper leaf.001","Top edge","Walnut gable","Walnut gable.001"]}],
+  "kitchenLoftSink": [{"tint":[0.18623,0.10588,0.07723],"slots":["End panel","End panel.001","Handleless sink cabinet door","Handleless sink cabinet door.001","Matched upper leaf","Matched upper leaf.001","Top edge","Walnut gable","Walnut gable.001"]}],
+  "kitchenLoftPantry": [{"tint":[0.18623,0.10588,0.07723],"slots":["End panel","End panel.001","Handleless kitchen drawer","Handleless kitchen drawer.001","Matched upper leaf","Matched upper leaf.001","Top edge","Walnut gable","Walnut gable.001"]}],
+  "kitchenLoftIsland": [{"tint":[0.18623,0.10588,0.07723],"slots":["Bar panel","Bar panel.001","Bar panel.002","Cutlery drawer","Cutlery drawer.001","Cutlery drawer.002","Cutlery drawer.003","Cutlery drawer.004","Cutlery drawer.005","Top filler"]}],
+  "kitchenBarStoolLoft": [{"tint":[0.08191,0.07195,0.07195],"slots":["Rounded bar stool seat"]}],
+  "kitchenLoftUtensils": [{"tint":[1,1,1],"slots":["Ceramic pot"]}],
+  "kitchenLoftJar": [{"tint":[1,1,1],"slots":["Canister"]}],
+  "lampPendantLoft": [{"tint":[1,1,1],"slots":["Ceiling rose","Spun shade"]}]
 }

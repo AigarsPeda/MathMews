@@ -1283,5 +1283,88 @@
   },
   "bathroomLightStrip": {
     "cat": "investigate"
+  },
+  "kitchenLoftRange": {
+    "open": "oven",
+    "power": "heat",
+    "cat": "investigate"
+  },
+  "kitchenLoftSink": {
+    "open": "doors",
+    "power": "water",
+    "cat": "investigate"
+  },
+  "kitchenLoftPantry": {
+    "open": "drawers",
+    "cat": "investigate"
+  },
+  "kidsCottageBed": {
+    "cat": "investigate"
+  },
+  "kidsMoonPoster": {
+    "cat": "investigate"
+  },
+  "kidsTrain": {
+    "cat": "investigate"
+  },
+  "winterTree": {
+    "cat": "investigate"
+  },
+  "winterGarland": {
+    "cat": "investigate"
+  },
+  "sofaLoft": {
+    "cat": "investigate"
+  },
+  "livingDuo": {
+    "cat": "investigate"
+  },
+  "livingPouf": {
+    "cat": "investigate"
+  },
+  "chairSling": {
+    "cat": "investigate"
+  },
+  "livingLowTable": {
+    "cat": "investigate"
+  },
+  "bedroomBedLoft": {
+    "cat": "investigate"
+  },
+  "bedroomLoftPanel": {
+    "cat": "investigate"
+  },
+  "bedroomLoftStand": {
+    "cat": "investigate"
+  },
+  "bedroomOakStool": {
+    "cat": "investigate"
+  },
+  "chairCove": {
+    "cat": "investigate"
+  },
+  "plantOlive": {
+    "cat": "investigate"
+  },
+  "lampTableReading": {
+    "cat": "investigate"
+  },
+  "curtainLoft": {
+    "cat": "investigate"
+  },
+  "kitchenLoftIsland": {
+    "cat": "investigate"
+  },
+  "kitchenBarStoolLoft": {
+    "cat": "investigate"
+  },
+  "kitchenLoftUtensils": {
+    "cat": "investigate"
+  },
+  "kitchenLoftJar": {
+    "cat": "investigate"
+  },
+  "lampPendantLoft": {
+    "cat": "investigate"
   }
 }

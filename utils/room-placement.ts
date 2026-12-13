@@ -5,7 +5,7 @@ import { isModernKitchenWallDecoration } from "@/constants/modern-kitchen";
 import { isWindowDecorationId, isWindowFrame } from "@/constants/window-decorations";
 import { isHomeRoomId, isRoomDoor } from "@/constants/home-rooms";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
-import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
+import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import type { CatDecorationId } from "@/constants/cat-decorations";
 import { getDecorationDisplaySize, resolveCatDecorationId } from "@/constants/cat-decorations";
 import {
@@ -267,10 +267,10 @@ export function appendPlacedDecoration(
       wallFlipped: window ? getPlacedDecorationWallFlipped(window) : undefined,
       rotationDegrees: window?.rotationDegrees,
       instanceId: createPlacementInstanceId(),
-      offset: window ? { ...window.offset } : isWallSpotlightDecorationId(decorationId) ? { x: .2, y: -.70 } : defaultPlacementOffset(
-        (placedDecorations ?? []).length,
-        "decoration",
-      ),
+      offset: window ? { ...window.offset }
+        : isWallSpotlightDecorationId(decorationId) ? { x: .2, y: -.70 }
+        : isPendantLamp(decorationId) ? { x: 0, y: -.36 }
+        : defaultPlacementOffset((placedDecorations ?? []).length, "decoration"),
     },
   ];
 }

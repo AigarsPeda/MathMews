@@ -36,6 +36,7 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   wallSpotBarOak: [0, .14, .40],
   wallSpotBarChrome: [0, .14, .40],
   kitchenModernWallCabinetSage: [0, .003, .169],
+  lampPendantLoft: [0, .016, 0],
   lampFloorArc: [.72, 1.33, 0],
   lampFloorTripod: [0, 1.30, 0],
   lampFloorPaper: [0, .80, 0],
@@ -49,6 +50,10 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   lavaLampAni: [0, .70, 0],
   halloweenGhostLantern: [0, .43, 0],
 };
+
+export function isPendantLamp(id: string): boolean {
+  return id === 'lampPendantLoft';
+}
 
 export function isLampDecorationId(id: string): boolean {
   return Object.hasOwn(LAMP_LIGHT_ORIGINS, id);

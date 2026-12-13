@@ -5,8 +5,9 @@ from bedroom_additions import add_bed_quilt
 from living_room import loft, scatter
 from modern_living import LOFT_MODELS
 from modern_bedroom import BEDROOM_MODELS
+from loft_kitchen import KITCHEN_MODELS
 
-PACK_MODELS = set(BEDROOM_MODELS) | set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
+PACK_MODELS = set(KITCHEN_MODELS) | set(BEDROOM_MODELS) | set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
 
 
 def light(h, color):
@@ -149,5 +150,5 @@ def garland(h):
 
 
 def build_pack_model(model,h):
-    {**LOFT_MODELS, **BEDROOM_MODELS, 'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
+    {**KITCHEN_MODELS, **LOFT_MODELS, **BEDROOM_MODELS, 'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
      'winterTree':evergreen,'winterGarland':garland}[model](h)

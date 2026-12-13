@@ -23,6 +23,18 @@
     {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7},
     {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1}
   ]},
+  "suiteModernKitchen": {"target":"kitchen","wall":"wall34","floor":"floor20","pet":{"x":-0.27,"y":0.29},"items":[
+    {"id":"kitchenLoftRange","x":-0.94972,"y":-0.197954,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenLoftSink","x":-0.62756,"y":-0.428372,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenLoftPantry","x":-0.113821,"y":-0.529286,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenLoftIsland","x":0.027044,"y":0.14775,"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenBarStoolLoft","x":0.138075,"y":0.303415,"scale":1.3,"rotationDegrees":270},
+    {"id":"kitchenBarStoolLoft","x":0.378009,"y":0.200739,"scale":1.3,"rotationDegrees":270},
+    {"id":"kitchenLoftUtensils","x":0.195171,"y":-0.152015,"scale":1,"support":{"parent":3,"position":[0.898734,1.232532,-0.037975],"heading":-1.570796}},
+    {"id":"kitchenLoftJar","x":-0.097525,"y":0.041424,"scale":1,"support":{"parent":3,"position":[-0.949367,1.232532,0.025316],"heading":-1.570796}},
+    {"id":"lampPendantLoft","x":0.050266,"y":-0.318985,"scale":1.5,"poweredOn":true},
+    {"id":"windowOakWide","x":0.805992,"y":-0.421959,"scale":1.6,"furnitureColor":"charcoal"}
+  ]},
   "suiteModernBedroom": {"target":"bedroom","wall":"wall31","floor":"floor4","pet":{"x":0.115,"y":0.31},"items":[
     {"id":"bedroomRug","x":-0.200836,"y":0.636498,"scale":3},
     {"id":"bedroomLoftPanel","x":0.970173,"y":-0.516783,"scale":1.4},

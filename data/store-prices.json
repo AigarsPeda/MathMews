@@ -526,7 +526,15 @@
     "chairCove": 24,
     "plantOlive": 22,
     "lampTableReading": 14,
-    "curtainLoft": 12
+    "curtainLoft": 12,
+    "kitchenLoftRange": 48,
+    "kitchenLoftSink": 44,
+    "kitchenLoftPantry": 40,
+    "kitchenLoftIsland": 46,
+    "kitchenBarStoolLoft": 14,
+    "kitchenLoftUtensils": 8,
+    "kitchenLoftJar": 6,
+    "lampPendantLoft": 18
   },
   "skin": {
     "orange": 6,
@@ -545,6 +553,7 @@
     "catCorner": 310,
     "seasonal": 30,
     "suiteModern": 240,
+    "suiteModernKitchen": 170,
     "suiteModernBedroom": 130,
     "suiteLiving": 235,
     "suiteKitchen": 240,

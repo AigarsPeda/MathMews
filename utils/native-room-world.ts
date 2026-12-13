@@ -8,7 +8,7 @@ import { CAT_FURNITURE, isFurniturePerch } from '@/constants/cat-furniture';
 import { catJourneyGait } from '@/utils/native-cat-gaits';
 import { steerCatPath, roundCatPath, catPacedPath, catClimbArc, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming, CAT_LANDING_WALK_PHASE } from '@/utils/native-cat-locomotion';
 import { buildCatTraversalLinks } from '@/utils/native-cat-traversal';
-import { CURTAIN_FABRIC_BOUNDS, isBathroomLightDecorationId, isCurtainDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
+import { CURTAIN_FABRIC_BOUNDS, isBathroomLightDecorationId, isCurtainDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import { isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/sofa-decorations";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { isPlayablePlant } from "@/constants/plant-play";
@@ -118,7 +118,10 @@ export function buildNativeRoomWorld(options: {
     const center = rotate(meta.center, heading);
     const horizontalCorners = [meta.min[0], meta.max[0]].flatMap(x =>
       [meta.min[2], meta.max[2]].map(z => rotate([x, meta.min[1], z], heading)));
-    let desired = unprojectFloor(screen, FLOOR_Y + center[1] * scale, width);
+    // A pendant moves parallel to the floor, suspended from the wall tops.
+    const pendant = isPendantLamp(modelId);
+    const base = pendant ? WALL_PLACEMENT_TOP - meta.max[1] * scale : FLOOR_Y;
+    let desired = unprojectFloor(screen, base + center[1] * scale, width);
     if (wall) {
       // Solve on the wall plane, so moving a fixture preserves its screen anchor.
       const difference = screen.x / (Math.max(1, width) / ROOM_SPAN) / diagonal;
@@ -185,7 +188,7 @@ export function buildNativeRoomWorld(options: {
     const movable = isLooseRoomToy(modelId);
     // Flat feeding mats remain walkable; bowl rims and dispensers block the body.
     const feederObstacle = isFoodBowlDecorationId(modelId) || modelId === 'kibbleDispenser';
-    const solid = (!isCatFeederDecorationId(modelId) || feederObstacle) && !wall && !/carpet|rug/i.test(modelId) && !movable
+    const solid = (!isCatFeederDecorationId(modelId) || feederObstacle) && !wall && !pendant && !/carpet|rug/i.test(modelId) && !movable
       && max[1] > FLOOR_Y + (feederObstacle ? .01 : .10);
     const collidable = !isCurtainDecorationId(modelId) && !/carpet|rug/i.test(modelId) && (isSurfacePlaceable(modelId) || max[1] > FLOOR_Y + .01);
     const object: NativeRoomObject = { instanceId, modelId, furnitureColor: instanceId === 'bed' ? options.bedColor : furnitureColor, position, scale, heading, min, max, solid, collidable, movable, poweredOn, opened, curtainOpen, fridgeOpen, fridgeHingeSide, spotlightAngle: isWallSpotlightDecorationId(modelId) ? normalizeSpotlightAngle(spotlightAngle) : undefined, spotlightSwivel: isWallSpotlightDecorationId(modelId) ? normalizeSpotlightSwivel(spotlightSwivel) : undefined, placementOffset,
@@ -276,7 +279,7 @@ export function buildNativeRoomWorld(options: {
     if (isKitchenChairDecorationId(modelId) || isKitchenIslandDecorationId(modelId)) {
       const at = (p: Vec3) => rotate(p, heading).map((v, i) => position[i] + v * scale) as Vec3;
       const chair = isKitchenChairDecorationId(modelId);
-      // Dining seats top out at .655; both island worktops are 1.23 high.
+      // Dining seats top out at .655; island worktops are 1.23 high.
       object.seat = at(chair ? [0, .655, .04] : [0, 1.233, 0]);
       object.seatHeading = heading;
       object.approach = at([0, 0, (chair ? .52 : .9) + world.radius / scale]);
