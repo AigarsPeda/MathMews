@@ -7,7 +7,7 @@ import {
 
 /** Editor bounds also exist for traversable rugs. Only solid parts belong in Bullet. */
 export function staticCollisionBoxes(object: NativeRoomObject) {
-  return !object.movable && (object.collidable ?? object.solid) ? object.collisionBoxes ?? [] : [];
+  return !object.movable && object.collidable !== false ? object.collisionBoxes ?? [] : [];
 }
 
 /** Bullet-to-Filament transforms retain mesh scale; remove it before rotation extraction. */

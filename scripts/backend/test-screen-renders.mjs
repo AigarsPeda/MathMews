@@ -1568,7 +1568,9 @@ test(`static room colliders survive navigation and refresh geometry, removals an
   const h = await harness('colliders', compiled);
   try {
     const object = { instanceId: 'furniture', collisionBoxes: [{ min: [0, 0, 0], max: [2, 4, 6] }] };
-    await h.setStage({ objects: [object] });
+    const rug = { ...object, instanceId: 'rug', modelId: 'carpetRound', collidable: false, solid: false };
+    await h.setStage({ objects: [object, rug] });
+    assert.equal(h.props('body:rug:part:0'), undefined, 'Rug mesh bounds never register static Bullet bodies');
     const before = h.count('rigidBody'), changes = h.calls.length;
     for (const roomVisible of [false, true, false, true]) await h.setStage({ roomVisible });
     assert.equal(h.count('rigidBody'), before, 'Unchanged collision geometry must skip room visibility renders');
