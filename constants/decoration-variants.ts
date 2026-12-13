@@ -1,3 +1,5 @@
+import { isCurtainDecorationId } from "@/constants/decoration-motion";
+import { isWindowFrame } from "@/constants/window-decorations";
 import { MODERN_KITCHEN_DECORATION_IDS } from "@/constants/modern-kitchen";
 import { STORE_PLACEMENT_SCALES } from "@/constants/store-placement-scales";
 import { WALL_SPOTLIGHT_DECORATION_IDS } from "@/constants/home-details-decorations";
@@ -92,10 +94,16 @@ for (const group of DECORATION_ROTATION_GROUPS) {
 
 export const DECORATION_SCALE_MIN = 0.7;
 export const DECORATION_SCALE_MAX = 2.2;
+export const WINDOW_SCALE_MAX = 6;
 export const RUG_SCALE_MAX = 4.4;
 export const DECORATION_SCALE_STEP = 0.1;
 
+export function supportsWallFit(id: string) {
+  return isWindowFrame(id) || isCurtainDecorationId(id);
+}
+
 function decorationScaleMax(decorationId?: string): number {
+  if (decorationId && supportsWallFit(decorationId)) return WINDOW_SCALE_MAX;
   return decorationId && /carpet|rug/i.test(decorationId) ? RUG_SCALE_MAX : DECORATION_SCALE_MAX;
 }
 

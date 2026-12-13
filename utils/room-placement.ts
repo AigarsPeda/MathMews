@@ -1,7 +1,7 @@
 import { isOpenableDecorationId, isDecorationOpen } from '@/constants/item-interactions';
 import nativeCatalog from "@/assets/3d/native/catalog.json";
 import { isModernKitchenWallDecoration } from "@/constants/modern-kitchen";
-import { isWindowDecorationId } from "@/constants/window-decorations";
+import { isWindowDecorationId, isWindowFrame } from "@/constants/window-decorations";
 import { isHomeRoomId, isRoomDoor } from "@/constants/home-rooms";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
@@ -15,6 +15,7 @@ import {
   getPlacedDecorationSpriteId,
   getPlacedDecorationWallFlipped,
   resolveDecorationPlacement,
+  supportsWallFit,
 } from "@/constants/decoration-variants";
 import type { CatToyId } from "@/constants/cat-toys";
 import { getToyPlacementScale, getDefaultToyScale, getPlacedToyRotationIndex, resolveCatToyId } from "@/constants/cat-toys";
@@ -122,7 +123,7 @@ export function normalizePlacedDecorations(value: unknown): PlacedDecoration[] {
         typeof record.rotationIndex === "number" ? record.rotationIndex : 0,
       );
       if (!placement) continue;
-      const offset = normalizeRoomItemOffset(record.offset, !isCurtainDecorationId(placement.decorationId));
+      const offset = normalizeRoomItemOffset(record.offset, !supportsWallFit(placement.decorationId));
       if (!offset) continue;
 
       const scale =
@@ -248,13 +249,13 @@ export function appendPlacedDecoration(
 ): PlacedDecoration[] {
   // Start a newly placed pair over an existing window, sized to its aperture.
   const window = isCurtainDecorationId(decorationId)
-    ? placedDecorations?.find(item => isWindowDecorationId(item.decorationId)) : undefined;
+    ? placedDecorations?.find(item => isWindowFrame(item.decorationId)) : undefined;
   const catalog = nativeCatalog as Record<string, { renderScale: number; min: number[]; max: number[] }>;
   const windowModel = window ? catalog[getPlacedDecorationSpriteId(window)] : undefined;
   const curtainModel = catalog[decorationId];
   const curtainScale = window && windowModel && curtainModel
     ? clampDecorationScale(getPlacedDecorationDragSize(window) / windowModel.renderScale *
-      (windowModel.max[0] - windowModel.min[0]) / 1.80 * curtainModel.renderScale / getDecorationDisplaySize(decorationId))
+      (windowModel.max[0] - windowModel.min[0]) / 1.80 * curtainModel.renderScale / getDecorationDisplaySize(decorationId), decorationId)
     : getDecorationDefaultPlacementScale(decorationId);
   return [
     ...(placedDecorations ?? []),

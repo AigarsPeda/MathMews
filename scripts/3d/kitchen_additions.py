@@ -136,11 +136,11 @@ def build_kitchen_addition(id, h):
         else:
             for x in (-.25, .25):
                 cylinder('Dining chair back support', (x, .27, .91), .022, .68, 'silver' if metal else 'wood')
-            back = box('Rounded dining chair back', (0, .28, 1.05), (.67, .14 if padded else .085, .55), color, .10)
+            back = box('Rounded dining chair back', (0, .28, 1.05), (.67, .19 if padded else .12, .59), color, .10)
             back.rotation_euler.x = -.08
             if padded:
                 for x in (-.13, .13):
-                    sphere('Upholstery button', (x, .197, 1.05), (.018, .009, .018), 'paper')
+                    sphere('Upholstery button', (x, .190, 1.05), (.020, .014, .020), 'paper')
 
     elif id == 'chairRockingOak':
         for x in (-.34, .34):
@@ -151,7 +151,9 @@ def build_kitchen_addition(id, h):
             cylinder('Armrest post', (x, -.27, .68), .026, .29, 'wood')
             curve('Rocker back side', [(x, .27, .53), (x, .33, 1.30)], .038, 'wood')
         box('Oak rocker seat', (0, 0, .55), (.72, .71, .11), 'wood', .055)
-        box('Soft sage seat pad', (0, -.035, .64), (.61, .61, .10), 'sage', .08)
+        box('Soft sage seat pad', (0, -.035, .625), (.64, .64, .13), 'sage', .08)
+        pillow = box('Rocker back pillow', (0, .223, .95), (.56, .19, .53), 'cream', .08)
+        pillow.rotation_euler.x = -.10
         for x in (-.22, -.11, 0, .11, .22):
             curve('Rocker back spindle', [(x, .28, .61), (x, .33, 1.28)], .017, 'wood')
         curve('Rocker crest', [(-.35, .33, 1.27), (0, .35, 1.38), (.35, .33, 1.27)], .045, 'wood')

@@ -1195,6 +1195,33 @@ assert.equal(rugAtNewLimit.find(a=>a.icon==='zoom-in').disabled,true);
 assert.equal(rugAtNewLimit.find(a=>a.icon==='zoom-out').disabled,false,'A maximum-size rug can still be shrunk');
 console.log('Verified the actual rug Bigger action passes the old limit, saves its fitted anchor and stops at the new maximum.');
 
+for (const wallFlipped of [false, true]) {
+  states.length=0;drawingValues.length=0;refs.length=0;roomActivityForTest=null;
+  measureWindowRoom({nativeEvent:{layout:{width:390,height:420}}});
+  let items=[{decorationId:'windowOakWide',instanceId:'panorama',offset:{x:wallFlipped?-.8:.8,y:-.88},scale:2.2,wallFlipped}];
+  const saves=[];
+  const props={onScalePlacedDecoration:()=>assert.fail('The anchor and size must commit together'),
+    onCommitRoomEdit:edits=>{assert.equal(edits.length,1);saves.push(edits[0]);return true;}};
+  render(items,props).find(({node})=>node.props.accessibilityLabel==='home.decorateRoom').node.props.onPress();
+  const controls=editControls(items,props,'panorama');
+  assert.equal(controls.canGrow,true);
+  controls.onFitWall();
+  assert.equal(saves.length,1);
+  assert.ok(saves[0].scale>2.2);
+  items=placement.normalizePlacedDecorations([{...items[0],...saves[0]}]);
+  const world=roomWorld(render(items,props));
+  const frame=world.objects.find(item=>item.instanceId==='panorama');
+  const along=wallFlipped?2:0;
+  assert.ok(frame.max[along]-frame.min[along]>4,'The wide frame spans more than four fifths of a wall');
+  assert.ok(frame.min[1]>=.18-1e-6 && frame.max[1]<=2.745+1e-6);
+  assert.equal(placementApi.createRoomPlacementResolver(world).canPlace(frame),true);
+  const fitted=editControls(items,props,'panorama');
+  assert.equal(fitted.canGrow,false);
+  fitted.actions.find(action=>action.icon==='zoom-out').onPress();
+  assert.ok(Math.abs(saves[0].scale-saves[1].scale-.1)<1e-6);
+}
+console.log('Verified one-tap panoramic windows, save/reload, maximum size and shrinking on both walls.');
+
 // Drawers open the selected copy before the cat approaches. Closing waits for exit.
 states.length=0;drawingValues.length=0;refs.length=0;roomActivityForTest=null;
 measureWindowRoom({nativeEvent:{layout:{width:390,height:420}}});

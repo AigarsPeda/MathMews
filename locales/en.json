@@ -341,6 +341,7 @@
     "catExitWarning": "This may block the cat’s way out.",
     "draftHint": "Tap a spot, then Place here. Or drag and release.",
     "defaultSize": "Default size",
+    "fitWall": "Fit to wall",
     "quickTurn": "Turn 90°",
     "turnPrecisely": "Turn precisely",
     "keepStored": "Keep in storage",

@@ -31,8 +31,14 @@ PRINTS = {
     'poster16': ('EEC1B0', 'FFFBDB', 'D38990', 'A74C6A', '5C3753'),
     'poster17': ('558C88', 'FFEBAB', '2A7170', '174849', '142E3B'),
 }
-DETAIL_IDS = (set(SOFAS) | set(TABLES) | SHELVES | RUGS | BOOKS | set(BEDS) |
-              CABINETS | set(PRINTS) | {'portraitCat', 'kitchenDiningTable'})
+CHAIRS = {'chair' + style + variant for style in ('Classic', 'Gaming', 'Office')
+          for variant in ('AB' if style == 'Office' else 'ABCD')}
+CHAIRS.update({'chairOfficeMain', 'chairRockingOak', 'kitchenChairUpholstered', 'kitchenChairMint'})
+DESKS = {'deskWoodA', 'deskWoodB', 'deskOffice', 'officeDrawingTable'}
+SOFT_IDS = (set(SOFAS) | set(TABLES) | set(BEDS) | CHAIRS | DESKS |
+            {'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe'})
+DETAIL_IDS = (SOFT_IDS | SHELVES | RUGS | BOOKS | CABINETS | set(PRINTS) |
+              {'portraitCat', 'kitchenDiningTable'})
 
 
 def project(obj, axes=None):
@@ -181,27 +187,28 @@ def landscape(model):
     return texture_material('Horizon print', pixels, np.zeros_like(y))
 
 
-def cushion(obj, cloth, piping, upright):
-    """Loft a padded edge around the flat support and keep the original contact box."""
+def rounded_form(obj, cloth, radius, profile, upright=False, piping=None):
+    """Loft horizontal or upright rounded rectangles, keeping the native pivot.
+
+    The corner radius in the face plane is independent of the thickness of a
+    panel. Full-width and full-height rings preserve the support extrema.
+    """
     width, depth, height = (max(v.co[i] for v in obj.data.vertices) for i in range(3))
     if upright:
         depth, height = height, depth
-    radius = min(width, depth) * .38
+    radius = min(width, depth) * radius
     outline = []
     for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
         for j in range(6):
             a = (i + j / 5) * math.pi / 2
             outline.append((sx * (width - radius) + radius * math.cos(a),
                             sy * (depth - radius) + radius * math.sin(a)))
-    # The welt is part of the same deforming node as the cushion.
-    rings = [(-1, .77), (-.88, .91), (-.58, .98), (0, 1), (.48, .99),
-             (.60, .98), (.82, .94), (.96, .86), (1, .76)]
     points, faces = [], []
     n = len(outline)
-    for z, k in rings:
+    for z, k in profile:
         for x, y in outline:
             points.append((x*k, -z*height, y*k) if upright else (x*k, y*k, z*height))
-    for row in range(len(rings) - 1):
+    for row in range(len(profile) - 1):
         for j in range(n):
             a, b = row*n + j, row*n + (j+1) % n
             faces.append((a, b, b+n, a+n))
@@ -212,12 +219,29 @@ def cushion(obj, cloth, piping, upright):
     obj.modifiers.clear()
     obj.data = mesh
     mesh.materials.append(cloth)
-    mesh.materials.append(piping)
+    if piping:
+        mesh.materials.append(piping)
     for face in mesh.polygons:
-        face.use_smooth = True
-        if face.index // n == 4:
+        face.use_smooth = len(face.vertices) == 4 or bool(piping)
+        if piping and face.index // n == 4:
             face.material_index = 1
     project(obj, (0, 2) if upright else (0, 1))
+
+
+def cushion(obj, cloth, piping, upright, pillow=False):
+    # Piping is integral to the deforming mesh. Plump throw pillows taper to
+    # a round crown. The cat's seat keeps a broader level contact area.
+    crown = [(.76, .78), (.92, .57), (.98, .34), (1, .14)] if pillow else [
+        (.76, .90), (.94, .80), (1, .66)]
+    profile = [(-1, .63), (-.86, .83), (-.48, .96), (0, 1), (.31, .985), (.40, .977)] + crown
+    rounded_form(obj, cloth, .68 if pillow else .54, profile, upright, piping)
+
+
+def soft_edge(obj, radius, upright=False, finish=None):
+    # Rounded end grain on wood and continuous curved edges on padded frames.
+    rounded_form(obj, finish or obj.data.materials[0], radius,
+                 [(-1, .91), (-.90, .97), (-.58, .995), (0, 1),
+                  (.58, .995), (.90, .97), (1, .91)], upright)
 
 
 def finish_interior(model, objects, material):
@@ -227,12 +251,26 @@ def finish_interior(model, objects, material):
         for obj in objects:
             name = obj.name.lower()
             if 'cushion' in name:
-                cushion(obj, cloth, welt, 'back' in name)
-            elif name.startswith(('coral accent pillow', 'cream corner pillow')):
-                cushion(obj, accent_pillow(), welt, True)
+                back = 'back' in name
+                cushion(obj, cloth, welt, back, pillow=back)
+            elif 'pillow' in name:
+                fabric = accent_pillow() if name.startswith('coral') else obj.data.materials[0]
+                cushion(obj, fabric, welt, True, pillow=True)
+            elif name.startswith(('rounded arm', 'rolled arm', 'left sofa arm', 'long chaise arm')):
+                cushion(obj, cloth, welt, False)
+            elif name.endswith('base') or name.endswith('back'):
+                soft_edge(obj, .56 if name.endswith('back') else .41, name.endswith('back'), cloth)
             elif obj.type == 'MESH' and obj.data.materials[0].name in ('sage', 'brown', 'pink', 'blue', 'cream'):
                 obj.data.materials[0] = cloth
                 project(obj)
+    elif model in CHAIRS:
+        for obj in objects:
+            if obj.name.startswith(('Seat', 'Backrest', 'Soft sage seat pad', 'Rounded dining chair back',
+                                    'Head rest', 'Rocker back pillow')):
+                upright = obj.name.startswith(('Backrest', 'Head rest', 'Rounded dining', 'Rocker back'))
+                cushion(obj, obj.data.materials[0], material('Warm piping', 'F3DCB7'), upright, pillow=upright)
+            elif obj.name.startswith(('Oak rocker seat', 'Rocking chair armrest', 'Arm rest')):
+                soft_edge(obj, .68)
     elif model in RUGS:
         obj = next(o for o in objects if o.name in ('Round rug', 'Rug', 'Woven bedroom rug'))
         obj.data.materials[0] = rug(model)
@@ -243,16 +281,25 @@ def finish_interior(model, objects, material):
         project(cloth, (0, 1))
         for obj in objects:
             if obj.name.startswith('Bed pillow'):
-                cushion(obj, material('white'), material('Honey welt', 'E6BD83'), False)
+                cushion(obj, material('white'), material('Honey welt', 'E6BD83'), False, pillow=True)
+            elif obj.name.startswith('Upholstered headboard'):
+                soft_edge(obj, .44, upright=True)
+            elif obj.name in ('Mattress', 'Oak bed frame'):
+                soft_edge(obj, .21)
     elif model in PRINTS:
         paper = next(o for o in objects if o.name == 'Paper')
         paper.data.materials[0] = landscape(model)
         project(paper, (0, 2))
-    elif model in TABLES or model in SHELVES or model == 'kitchenDiningTable' or model in CABINETS:
+    elif model in TABLES or model in DESKS or model in SHELVES or model == 'kitchenDiningTable' or model in CABINETS:
         oak = veneer(TABLES.get(model, 'DEAC78'))
         front = cabinet_front(model) if model in CABINETS else None
         for obj in objects:
-            if obj.name.startswith(('Rounded tabletop', 'Round oak tabletop', 'Rounded cabinet top', 'Drawer face')) or (
+            if obj.name.startswith('Rounded tabletop'):
+                radius = .89 if model == 'livingSmallTable' else .68 if model in TABLES else .32
+                soft_edge(obj, radius, finish=oak)
+            elif obj.name.startswith(('Rounded cabinet top', 'Recessed apron')):
+                soft_edge(obj, .46 if model in TABLES else .28, finish=oak)
+            elif obj.name.startswith(('Round oak tabletop', 'Drawer face')) or (
                     obj.name.startswith('Shelf') and obj.data.materials[0].name == 'wood'):
                 obj.data.materials[0] = oak
                 project(obj)

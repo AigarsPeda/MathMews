@@ -42,3 +42,8 @@ export function isWindowDecorationId(
 ): decorationId is WindowDecorationId {
   return WINDOW_DECORATION_ID_SET.has(decorationId);
 }
+
+/** The bathroom pack contributes one more frame to the Windows shop tab. */
+export function isWindowFrame(id: string) {
+  return id === "bathroomBathWindow" || isWindowDecorationId(id);
+}

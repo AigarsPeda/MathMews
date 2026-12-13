@@ -31,7 +31,7 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { roomActivityStepKey } from "@/utils/room-activities";
 import { createRoomActivitySegment } from "@/pet-display/registry/cat-model-registry";
 import { getPetMediaRegistry } from "@/pet-display/registry/media-registry";
-import { isCurtainDecorationId } from "@/constants/decoration-motion";
+import { fitToViewport } from "@/utils/window-sizing";
 import { DecorationSpriteImage } from "@/components/pet/DecorationSpriteImage";
 import { SimpleLampLight } from '@/components/pet/SimpleLampLight';
 import { RoomFloorOverlay, WorldRoomTint } from '@/components/pet/WorldRoomTint';
@@ -46,7 +46,7 @@ import { isWindowDecorationId } from "@/constants/window-decorations";
 import type { CatDecorationId } from "@/constants/cat-decorations";
 import type { CatToyId } from "@/constants/cat-toys";
 import { getPlacedToyDisplaySize } from "@/constants/cat-toys";
-import { canScaleDecorationDown, canScaleDecorationUp, getPlacedDecorationDragSize, getPlacedDecorationHitSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped } from "@/constants/decoration-variants";
+import { canScaleDecorationDown, canScaleDecorationUp, getPlacedDecorationDragSize, getPlacedDecorationHitSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped, supportsWallFit } from "@/constants/decoration-variants";
 import { GameColors } from "@/constants/game";
 import { ROOM_OBJECT_SCALE } from "@/constants/room-scale";
 import { RoomNavigation, ROOM_NAVIGATION_HEIGHT } from "@/components/pet/RoomNavigation";
@@ -148,7 +148,7 @@ export function PetStage(props: PetStageProps) {
   } = actions;
   const {
     roomItemDragProps, selectedObject, nativeDragAnchor, tapDestination, overlayFeedback, activeFeedback,
-    pickEditingItem, selectNativeItem, panOrigin, placementMessage, canUseSurface, selectedScale, quickTurn,
+    pickEditingItem, selectNativeItem, panOrigin, placementMessage, canUseSurface, selectedScale, wallLimit, quickTurn,
     placePreview, replaceBlockers, spare, selectedItemActions,
   } = editor;
 
@@ -422,8 +422,9 @@ export function PetStage(props: PetStageProps) {
     const object = nativeWorld.objects.find(entry => entry.instanceId === item.instanceId);
     const anchor = editingAnchors?.[item.instanceId] ?? (object?.supportId ? roomItemAnchor(object, viewport.width) : nativeHitPositions[item.instanceId]);
     if (item.kind === "decoration") {
-      const placed = decorationsById.get(item.instanceId);
-      if (!placed) return null;
+      const saved = decorationsById.get(item.instanceId);
+      if (!saved) return null;
+      const placed = fitToViewport(saved, viewport.width, stage.nativeWorldOptions.sizeScale);
 
       const spriteId = getPlacedDecorationSpriteId(placed);
       const decorationSize = moderateScale(getPlacedDecorationDragSize(placed) * ROOM_OBJECT_SCALE);
@@ -436,7 +437,7 @@ export function PetStage(props: PetStageProps) {
           key={`decoration:${item.instanceId}`}
           depthAnchor={isRoomBackgroundDecoration(spriteId) ? undefined : getRoomObjectDepthAnchor(spriteId)}
           petSize={decorationSize}
-          constrainToRoom={!isCurtainDecorationId(spriteId)}
+          constrainToRoom={!supportsWallFit(spriteId)}
           hitSize={hitSize}
           initialOffset={object?.placementOffset ?? placed.offset}
           onOffsetChange={(offset) =>
@@ -477,7 +478,7 @@ export function PetStage(props: PetStageProps) {
   }), [layerOrder, compact, usesNativeCat, bedSource, editingAnchors, bedId, bedSize, roomBedOffset,
     onCommitRoomEdit, onRoomBedOffsetChange, clearLivePosition, livePosition, roomItemDragProps,
     simpleGraphics, decorationsById, nativeHitPositions, nativeWorld, onPlacedDecorationOffsetChange,
-    toysById, onPlacedToyOffsetChange, supportDepth, viewport.width, spriteRollId, rollingSprite]);
+    toysById, onPlacedToyOffsetChange, supportDepth, viewport.width, stage.nativeWorldOptions.sizeScale, spriteRollId, rollingSprite]);
 
   // Only the selected target needs a fresh preview anchor. Reuse the other JSX
   // nodes so drag feedback does not rebuild every item's gestures and children.
@@ -723,7 +724,9 @@ export function PetStage(props: PetStageProps) {
             draft={!!placementDraft} canUseSurface={canUseSurface}
             sizePercent={movingItem && selectedScale !== undefined ? Math.round(100 * selectedScale / defaultRoomItemScale(movingItem, bedId)) : undefined}
             onDefaultSize={() => resizeSelection(movingItem, 'default')}
-            canGrow={selectedScale === undefined ? undefined : canScaleDecorationUp(selectedScale, movingItem.kind === 'decoration' ? movingItem.decorationId : undefined)}
+            onFitWall={wallLimit === undefined ? undefined : () => resizeSelection(movingItem, 'fit')}
+            canGrow={selectedScale === undefined ? undefined : wallLimit !== undefined ? selectedScale < wallLimit - .001
+              : canScaleDecorationUp(selectedScale, movingItem.kind === 'decoration' ? movingItem.decorationId : undefined)}
             canShrink={selectedScale === undefined ? undefined : canScaleDecorationDown(selectedScale)}
             onQuickTurn={onSetRoomItemRotation ? () => quickTurn(movingItem) : undefined}
             pending={pendingMove || !!placementDraft} placementAllowed={!!activeFeedback && roomPlacementStatus(activeFeedback) === 'ready'}

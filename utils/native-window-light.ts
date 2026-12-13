@@ -1,9 +1,5 @@
-import { isWindowDecorationId } from '@/constants/window-decorations';
 import { NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from '@/utils/native-room-world';
-
-export function isWindowLightSource(modelId: string) {
-  return isWindowDecorationId(modelId) || modelId === 'bathroomBathWindow';
-}
+export { isWindowFrame as isWindowLightSource } from '@/constants/window-decorations';
 
 /** Emit just inside the room, beyond the opaque glass and frame. */
 export function windowLightConfig(object: NativeRoomObject) {

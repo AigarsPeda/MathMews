@@ -39,7 +39,7 @@ def build_bedroom_addition(id, h):
         box('Upholstered headboard',(0,1,.90),(1.84,.18,1.38),color,.09)
         for x in (-.60,-.30,0,.30,.60):box('Headboard channel',(x,.89,1.02),(.018,.018,.72),'cream',.006)
         box('Mattress',(0,-.02,.49),(1.65,2.06,.27),'cream',.10)
-        for x in (-.42,.42):box('Bed pillow',(x,.66,.68),(.67,.40,.18),'white',.08)
+        for x in (-.42,.42):box('Bed pillow',(x,.66,.705),(.73,.44,.23),'white',.08)
         add_bed_quilt(h,color)
     elif id=='bedroomVanity':
         for x in (-.59,.59):

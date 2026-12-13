@@ -13,11 +13,12 @@ import { isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/so
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { isPlayablePlant } from "@/constants/plant-play";
 import { isCatFeederDecorationId, isFoodBowlDecorationId } from "@/constants/cat-supplies-decorations";
-import { isWindowDecorationId } from "@/constants/window-decorations";
+import { isWindowDecorationId, isWindowFrame } from "@/constants/window-decorations";
 import { isKitchenChairDecorationId, isKitchenIslandDecorationId, isKitchenPerchDecorationId } from '@/constants/kitchen-activities';
 import type { RockingChair } from '@/utils/native-rocking-chair';
 import { fridgeDoorGeometry } from '@/utils/native-fridge';
 import windowMounts from '@/constants/window-mount-bounds.json';
+import { fitToViewport } from '@/utils/window-sizing';
 import { getPlacedDecorationDragSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped } from '@/constants/decoration-variants';
 import { getBedDisplaySize, getEquippedBedScale, isCatPetBedId } from '@/constants/cat-beds';
 import { getPlacedToyDisplaySize, getPlacedToyRotationIndex } from '@/constants/cat-toys';
@@ -80,12 +81,14 @@ export function buildNativeRoomWorld(options: {
   const { width, height, sizeScale } = options;
   const catScale = options.petSize * .9 / Math.max(1, width) * ROOM_SPAN / 2.7;
   const world: NativeRoomWorld = { width, height, catScale, radius: 1.04 * catScale, home: [0, FLOOR_Y, 0], objects: [] };
+  const decorationSize = (item: PlacedDecoration) =>
+    getPlacedDecorationDragSize(fitToViewport(item, width, sizeScale)) * sizeScale;
   const curtainMountDepth = (flip: boolean, screen: RoomPoint, curtainSize: number, curtainHeading: number) => {
     const nearby = options.decorations
-      .filter(item => isWindowDecorationId(item.decorationId) && getPlacedDecorationWallFlipped(item) === flip)
+      .filter(item => isWindowFrame(item.decorationId) && getPlacedDecorationWallFlipped(item) === flip)
       .map(item => {
         const meta = NATIVE_MODEL_CATALOG[getPlacedDecorationSpriteId(item)];
-        const size = getPlacedDecorationDragSize(item) * sizeScale;
+        const size = decorationSize(item);
         const point = options.livePositions?.[item.instanceId] ?? roomOffsetToPoint(item.offset, width, height, size);
         const distance = Math.hypot(screen.x - point.x, screen.y - point.y);
         const heading = (flip ? Math.PI / 2 : 0) + (normalizeRotationDegrees(item.rotationDegrees) ?? 0) * Math.PI / 180;
@@ -119,7 +122,7 @@ export function buildNativeRoomWorld(options: {
       // Solve on the wall plane, so moving a fixture preserves its screen anchor.
       const difference = screen.x / (Math.max(1, width) / ROOM_SPAN) / diagonal;
       let plane = WALL_MOUNT_PLANE;
-      if (isWindowDecorationId(modelId) || isCurtainDecorationId(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId) || meta.wallMountBounds || meta.supportSurfaces?.length || normalizeRotationDegrees(rotationDegrees)) {
+      if (isWindowFrame(modelId) || isCurtainDecorationId(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId) || meta.wallMountBounds || meta.supportSurfaces?.length || normalizeRotationDegrees(rotationDegrees)) {
         const normal = flip ? 0 : 2;
         const back = Math.min(...horizontalCorners.map(corner => corner[normal]));
         // Keep the glass and frame in front of the opaque room wall.
@@ -139,7 +142,7 @@ export function buildNativeRoomWorld(options: {
       desired = [x, y, z];
     }
     let placementOffset: RoomItemOffset | undefined;
-    if (isWindowDecorationId(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId)) {
+    if (isWindowFrame(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId)) {
       const before = [...desired];
       const along = flip ? 2 : 0;
       const mount = meta.wallMountBounds;
@@ -290,7 +293,7 @@ export function buildNativeRoomWorld(options: {
   if (options.bedId)
     add('bed', 'bed-' + options.bedId, getBedDisplaySize(options.bedId) * getEquippedBedScale(options.bedScale) * sizeScale, options.bedOffset ?? { x: -.15, y: .3 }, options.bedFlipped, undefined, 0, options.bedRotationDegrees);
   for (const item of options.decorations)
-    add(item.instanceId, getPlacedDecorationSpriteId(item), getPlacedDecorationDragSize(item) * sizeScale, item.offset, getPlacedDecorationWallFlipped(item), item.poweredOn, 0, item.rotationDegrees, item.curtainOpen, item.spotlightAngle, item.spotlightSwivel, item.fridgeOpen, item.fridgeHingeSide, isDecorationOpen(item));
+    add(item.instanceId, getPlacedDecorationSpriteId(item), decorationSize(item), item.offset, getPlacedDecorationWallFlipped(item), item.poweredOn, 0, item.rotationDegrees, item.curtainOpen, item.spotlightAngle, item.spotlightSwivel, item.fridgeOpen, item.fridgeHingeSide, isDecorationOpen(item));
   for (const item of options.toys)
     add(item.instanceId, 'toy-' + item.toyId, getPlacedToyDisplaySize(item) * sizeScale, item.offset, false, undefined, getPlacedToyRotationIndex(item), item.rotationDegrees);
   world.objects = world.objects.map(object => placeObjectOnRugs(object, world.objects));

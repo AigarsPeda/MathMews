@@ -33,6 +33,14 @@ node scripts/check-room-decoration-motion.mjs
 node scripts/check-placement-bounds.mjs
 ```
 
+For just the rounded furniture in `SOFT_IDS`, run the native export with `-- --items --soft`, then the plan script with `-- --soft` and `npm run assets:3d -- --only soft --refresh`. The furniture keeps its original camera framing and seat heights. The mesh generator rounds the outline separately from the edge profile so a thin tabletop can have broad corners.
+
+## Large windows
+
+Select a window or curtain under Decorate → Size → Fit to wall. The editor tries larger sizes in descending 0.1 steps. It starts at the centre of the current wall and checks alternate positions along the edges of obstacles. The existing collision checks include the sill and frame. Curtains can overlap glass. The editor commits only the selected item's size and anchor, or updates its pending placement preview. The smaller and larger buttons keep the existing centre where possible.
+
+`utils/window-sizing.ts` derives a display limit from the model bounds, viewport and wall dimensions. It also applies when loading a room on a narrower screen. Large windows can have saved screen offsets outside ±1 because the square preview extends beyond the visible frame. The actual frame stays within the wall.
+
 ## Assets and saved rooms
 
 `assets/3d/native/` contains the inventory models, three cat coats, and room effects. `catalog.json` records original camera scale, mesh bounds, and animation flags. `constants/native-model-sources.ts` provides Metro's static asset references. The exporter shares identical GLB buffer data without changing geometry or animations.

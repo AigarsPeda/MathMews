@@ -2,6 +2,8 @@ import { surfaceOutline } from '@/utils/room-support-surface';
 import { FLOOR_Y, hasRoomItemSupport, isLooseRoomToy, isSurfacePlaceable, placeObjectOnSurface, placeObjectOnRugs, nativeWallPlacementBounds, NATIVE_MODEL_CATALOG, ROOM_SPAN, projectWorld, unprojectFloor, type NativeRoomObject, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-world';
 import type { RoomPoint } from '@/utils/room-activities';
 import { isCurtainDecorationId } from '@/constants/decoration-motion';
+import { DECORATION_SCALE_STEP, supportsWallFit } from '@/constants/decoration-variants';
+import { transformRoomObject } from '@/utils/room-support';
 import { isCatPetBedId } from '@/constants/cat-beds';
 import { WALL_MOUNT_PLANE, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX, WALL_PLACEMENT_BOTTOM, WALL_PLACEMENT_TOP } from '@/constants/room-geometry';
 import { MODERN_KITCHEN_ISLAND_IDS, MODERN_KITCHEN_COUNTER_IDS, MODERN_KITCHEN_FLOOR_SHELF_IDS, MODERN_KITCHEN_SINK_IDS, MODERN_KITCHEN_INDUCTION_IDS, MODERN_KITCHEN_FRIDGE_IDS } from '@/constants/modern-kitchen';
@@ -669,6 +671,40 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
   function moveTo(original: NativeRoomObject, point: RoomPoint) {
     return placeObjectOnSurface(roomItemAtPoint(original, point, world.width), fixedObjects, world.width, true);
   }
+  // Keep the rear face on the wall as the frame and sill get deeper. Manual
+  // edits grow around the current centre, sliding only enough to clear an edge.
+  function resizeFrame(before: NativeRoomObject, after: NativeRoomObject, fit = false) {
+    const normal = before.wallAxis!;
+    const along = normal === 0 ? 2 : 0;
+    const delta: Vec3 = [0, 0, 0];
+    delta[normal] = before.min[normal] - after.min[normal];
+    const shifts = (axis: number, low: number, high: number) => {
+      const start = low - after.min[axis], end = high - after.max[axis];
+      const center = fit ? (start + end) / 2
+        : (before.min[axis] + before.max[axis] - after.min[axis] - after.max[axis]) / 2;
+      const nearest = Math.max(start, Math.min(end, center));
+      if (!fit) return [nearest];
+      // Check the edges of actual obstructions, including the spaces above
+      // furniture. This avoids scanning every pixel of a crowded wall.
+      const candidates = new Set([nearest, start, end]);
+      for (const other of fixedObjects) {
+        if (other.instanceId === before.instanceId || other.collidable === false ||
+          other.min[normal] > after.max[normal] + delta[normal] || other.max[normal] < before.min[normal]) continue;
+        const left = other.min[axis] - after.max[axis], right = other.max[axis] - after.min[axis];
+        if (left > start && left < end) candidates.add(left);
+        if (right > start && right < end) candidates.add(right);
+      }
+      return [...candidates].sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+    };
+    const horizontal = shifts(along, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX);
+    const vertical = shifts(1, WALL_PLACEMENT_BOTTOM, WALL_PLACEMENT_TOP);
+    for (const dx of horizontal) for (const dy of vertical) {
+      delta[along] = dx;
+      delta[1] = dy;
+      const candidate = translateObject(after, delta);
+      if (canPlace(candidate)) return candidate;
+    }
+  }
   function evaluate(original: NativeRoomObject, point: RoomPoint, zoom: number, options: {
     heldSnap?: NativeRoomObject; snapping?: boolean; snapInsideWalls?: boolean;
   }) {
@@ -715,6 +751,14 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       return undefined;
     },
     canChange,
+    fitWall(before: NativeRoomObject, currentScale: number, limit: number) {
+      if (before.wallAxis === undefined || !supportsWallFit(before.modelId)) return;
+      for (let scale = limit; scale > currentScale + .001; scale -= DECORATION_SCALE_STEP) {
+        const next = transformRoomObject(before, before.position, before.heading, before.scale * scale / currentScale);
+        const fitted = resizeFrame(before, next, true);
+        if (fitted) return fitted;
+      }
+    },
     /** Resize around the floor base or wall mounting center, not sprite framing. */
     resize(before: NativeRoomObject, after: NativeRoomObject) {
       let delta: Vec3;
@@ -724,6 +768,8 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
           before.supportId ? before.min[1] - after.min[1] : before.position[1] - after.position[1],
           before.position[2] - after.position[2]];
         delta = delta.map((v,i) => v - supportDelta * (i === 1 ? 1 : 8 / 6.1)) as Vec3;
+      } else if (supportsWallFit(before.modelId)) {
+        return resizeFrame(before, after);
       } else {
         delta = before.min.map((v, i) => (v + before.max[i] - after.min[i] - after.max[i]) / 2) as Vec3;
         delta[before.wallAxis] = 0;

@@ -21,6 +21,7 @@ type Props = {
   canGrow?: boolean;
   canShrink?: boolean;
   onDefaultSize?: () => void;
+  onFitWall?: () => void;
   onQuickTurn?: () => void;
   pending?: boolean;
   placementAllowed?: boolean;
@@ -44,7 +45,7 @@ type Props = {
 
 /** Dragging is primary; size and precise movement each get their own small tool. */
 export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDone, onRotate, onFaceWall, feedback, feedbackError,
-  draft, canUseSurface, sizePercent, canGrow, canShrink, onDefaultSize, onQuickTurn, pending, placementAllowed = true, tapToMove, onPlace, onCancel, onTapMove, onReplace, onPlaceAnother }: Props) {
+  draft, canUseSurface, sizePercent, canGrow, canShrink, onDefaultSize, onFitWall, onQuickTurn, pending, placementAllowed = true, tapToMove, onPlace, onCancel, onTapMove, onReplace, onPlaceAnother }: Props) {
   const { t } = useTranslation();
   const [tool, setTool] = useState<"size" | "move" | null>(null);
   const bigger = actions.find(action => action.id === "size-up");
@@ -103,9 +104,15 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
           () => onMove(direction), false, t("home.moveItem" + direction, { name })))}
       </View>
       {tool === "size" && onDefaultSize && sizePercent !== undefined &&
-        <Pressable style={[styles.wall, sizePercent === 100 && styles.disabled]} accessibilityRole="button" disabled={sizePercent === 100} accessibilityState={{ disabled: sizePercent === 100 }} onPress={onDefaultSize}>
-          <Text style={styles.wallText}>{t('home.defaultSize')}</Text>
-        </Pressable>}
+        <View style={styles.actions}>
+          <Pressable style={[styles.wall, styles.sizeOption, sizePercent === 100 && styles.disabled]} accessibilityRole="button" disabled={sizePercent === 100} accessibilityState={{ disabled: sizePercent === 100 }} onPress={onDefaultSize}>
+            <Text style={styles.wallText}>{t('home.defaultSize')}</Text>
+          </Pressable>
+          {onFitWall && <Pressable style={[styles.wall, styles.sizeOption, !canGrow && styles.disabled]} accessibilityRole="button"
+            disabled={!canGrow} accessibilityState={{ disabled: !canGrow }} onPress={onFitWall}>
+            <Text style={styles.wallText}>{t('home.fitWall')}</Text>
+          </Pressable>}
+        </View>}
     </> : <View style={styles.actions}>
       {turn && button(t(onQuickTurn ? "home.quickTurn" : "home.turnItem"), "rotate", onQuickTurn ?? turn)}
       {(bigger || smaller) && button(t("home.itemSize"), "addition", () => setTool("size"))}
@@ -135,6 +142,7 @@ const styles = StyleSheet.create({
   placePressed: { backgroundColor: "#06645F" },
   placeText: { color: GameColors.text, fontSize: moderateScale(14), fontWeight: "700", flexShrink: 1 },
   actions: { flexDirection: "row", gap: 6 },
+  sizeOption: { flex: 1 },
   wall: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: GameColors.background, borderRadius: 12 },
   wallText: { flexShrink: 1, color: GameColors.text, fontSize: moderateScale(14), fontWeight: "600", textAlign: "center" },
   action: { flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", paddingVertical: 8, paddingHorizontal: 4, gap: 4, backgroundColor: GameColors.background, borderRadius: 12 },

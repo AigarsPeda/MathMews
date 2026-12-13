@@ -100,28 +100,29 @@ def build_store_furniture(id, h):
         feet(2.4, 1.08, .20, 'gold' if id == 'sofaRoseTufted' else 'wood')
         box('Upholstered base', (0, 0, .37), (2.4, 1.12, .32), color, .15)
         # Every variant retains the open .70-high resting surface used by the cat.
-        box('Sofa back', (0, .43, .97), (2.4, .28, .88), color, .13)
+        box('Sofa back', (0, .475, .90), (2.4, .19, .84), color, .13)
         for x in (-1.09, 1.09):
             if cloud:
-                sphere('Cloud arm', (x, -.02, .63), (.19, .60, .29), color)
+                sphere('Cloud arm', (x, -.02, .63), (.19, .60, .37), color)
             else:
-                box('Rolled arm', (x, -.02, .64), (.30, 1.10, .57), color, .13)
+                box('Rolled arm', (x, -.02, .64), (.30, 1.10, .65), color, .13)
                 if id == 'sofaTanLeather':
-                    box('Wooden arm trim', (x, -.02, .83), (.31, 1.08, .065), 'wood', .03)
-        count = 3 if cloud else 2
-        for i in range(count):
-            x = (i - (count - 1) / 2) * (1.86 / count)
-            box('Seat cushion', (x, -.10, .59), (1.86 / count - .035, .86, .22), color, .10)
-            box('Back cushion', (x, .235, 1.02), (1.86 / count - .035, .20, .59), color, .09)
+                    box('Wooden arm trim', (x, -.02, .96), (.29, .94, .065), 'wood', .03)
+        for x in (-.465, .465):
+            box('Seat cushion', (x, -.10, .56), (.918, .89, .28), color, .10)
+            back = box('Back cushion', (x, .305, 1.05), (.93, .32, .71), color, .09)
+            back.rotation_euler.x = -.085
         if id == 'sofaRoseTufted':
             for x in (-.73, -.24, .24, .73):
                 for z in (.94, 1.16):
-                    sphere('Tuft button', (x, .12, z), (.025, .014, .025), 'rose')
+                    sphere('Tuft button', (x, .16, z), (.029, .028, .029), 'rose')
         if id == 'sofaBlueClassic':
-            pillow = box('Striped accent pillow', (.78, .03, .90), (.24, .15, .32), 'cream', .07)
-            pillow.rotation_euler.y = -.18
-            for z in (.82, .91, 1.0):
-                box('Pillow stripe', (.78, -.052, z), (.23, .009, .021), 'coral', .004)
+            pillow = box('Coral check pillow', (.735, .055, .91), (.37, .20, .44), 'cream', .07)
+            pillow.rotation_euler = (-.05, .18, -.04)
+        elif cloud:
+            for side, shade in ((-1, 'FFCD60'), (1, 'F59955')):
+                pillow = box('Sunrise pillow', (side * .72, .055, .93), (.39, .21, .48), shade, .09)
+                pillow.rotation_euler = (-.05, side * .18, -side * .04)
 
     elif id == 'kitchenFridge':
         for x in (-.525, .525):
@@ -199,7 +200,7 @@ def build_store_furniture(id, h):
         box('Upholstered headboard', (0, .99, .79), (1.84, .15, 1.25), 'rose', .09)
         box('Mattress', (0, -.02, .49), (1.65, 2.06, .27), 'cream', .10)
         for x in (-.42, .42):
-            box('Bed pillow', (x, .66, .68), (.67, .40, .18), 'white', .08)
+            box('Bed pillow', (x, .66, .705), (.73, .44, .23), 'white', .08)
         add_bed_quilt(h, 'sage')
 
     elif id in ('bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe'):

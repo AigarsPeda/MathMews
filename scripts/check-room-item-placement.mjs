@@ -242,6 +242,53 @@ for (const width of [320,414,768]) for (const decorationId of WINDOW_DECORATION_
   assert.equal(restored[0].wallFlipped,undefined);
 }
 console.log('Verified every window switches walls with a reflected anchor, retained height/scale, valid mounting bounds and save/reload.');
+
+{
+  const { wallScaleLimit } = load('@/utils/window-sizing');
+  const { WALL_PLACEMENT_BOTTOM, WALL_PLACEMENT_TOP, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX } = load('@/constants/room-geometry');
+  const ids = [...WINDOW_DECORATION_IDS, 'bathroomBathWindow', 'curtainCreamLinen', 'curtainBlueDrape', 'curtainRoseTieback'];
+  for (const [width, height, sizeScale] of [[320, 185, 1.1], [390, 420, 1.15], [768, 720, 1.55]]) {
+    for (const decorationId of ids) for (const wallFlipped of [false, true]) {
+      const source = { decorationId, instanceId: 'fit', offset: { x: wallFlipped ? -.92 : .92, y: -.71 }, scale: 1, wallFlipped };
+      const input = { width, height, sizeScale, petSize: 88, toys: [], decorations: normalizePlacedDecorations([source]) };
+      const room = buildNativeRoomWorld(input);
+      const resolver = createRoomPlacementResolver(room);
+      const limit = wallScaleLimit(decorationId, width, sizeScale);
+      const frame = resolver.fitWall(room.objects[0], 1, limit);
+      const along = wallFlipped ? 2 : 0;
+      assert.ok(frame && resolver.canPlace(frame), decorationId);
+      assert.ok(frame.min[along] >= WALL_PLACEMENT_MIN - 1e-6 && frame.max[along] <= WALL_PLACEMENT_MAX + 1e-6);
+      assert.ok(frame.min[1] >= WALL_PLACEMENT_BOTTOM - 1e-6 && frame.max[1] <= WALL_PLACEMENT_TOP + 1e-6);
+      assert.ok(frame.max[1] - frame.min[1] > 2.4, decorationId);
+      const size = frame.scale * width * NATIVE_MODEL_CATALOG[decorationId].renderScale / ROOM_SPAN;
+      const point = roomItemAnchor(frame, width);
+      const offset = { x: point.x / Math.max(1, (width - size) / 2), y: point.y / Math.max(1, (height - size) / 2) };
+      const decorations = normalizePlacedDecorations([{ ...source, scale: limit, offset }]);
+      const saved = buildNativeRoomWorld({ ...input, decorations }).objects[0];
+      assert.ok(saved.position.every((v, i) => Math.abs(v - frame.position[i]) < 1e-6), decorationId + ' reloads in place');
+      const smallerScreen = buildNativeRoomWorld({ ...input, decorations, width: 310, sizeScale: 1.2 }).objects[0];
+      assert.ok(smallerScreen.max[1] - smallerScreen.min[1] <= WALL_PLACEMENT_TOP - WALL_PLACEMENT_BOTTOM + 1e-6);
+    }
+  }
+  for (const wallFlipped of [false, true]) {
+    const wide = { decorationId: 'windowOakWide', instanceId: 'wide', offset: { x: 0, y: -.5 }, scale: 1, wallFlipped };
+    const neighbor = { ...wide, decorationId: 'windowWhiteClassic', instanceId: 'fixed', offset: { x: wallFlipped ? -1.5 : 1.5, y: -.25 } };
+    const room = buildNativeRoomWorld({ width: 390, height: 420, sizeScale: 1.15, petSize: 90, decorations: [wide, neighbor], toys: [] });
+    const resolver = createRoomPlacementResolver(room);
+    const [frame, other] = room.objects;
+    const original = JSON.stringify(room);
+    const limit = wallScaleLimit(frame.modelId, 390, 1.15);
+    const fit = resolver.fitWall(frame, 1, limit);
+    assert.ok(fit && resolver.canPlace(fit) && fit.scale > frame.scale && fit.scale < frame.scale * limit);
+    const along = wallFlipped ? 2 : 0;
+    const mount = load('@/constants/window-mount-bounds.json').windowOakWide;
+    // The sill projects to either side below the neighbouring window.
+    assert.ok(fit.position[1] + mount.sill.max[1] * fit.scale < other.min[1]);
+    assert.ok(fit.position[along] + mount.frame.max[0] * fit.scale <= other.min[along], 'The large frame clears its neighbour');
+    assert.equal(JSON.stringify(room), original, 'Fitting never changes the saved layout');
+  }
+}
+console.log('Verified window and curtain sizing on both walls, short screens, narrow device reloads and occupied walls.');
 console.log('Verified free previews through obstacles, overlap/out-of-room drop rejection, clear drop acceptance, retained 20-degree yaw, saves and legacy recovery.');
 const door={decorationId:'japaneseDoorAni',instanceId:'door',offset:{x:-.4,y:-.3},rotationDegrees:20};
 const movedDoor=updatePlacedDecorationOffsetByInstance([door],'door',{x:.4,y:-.3})[0];

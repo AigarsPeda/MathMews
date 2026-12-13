@@ -11,7 +11,7 @@ from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
 from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
-from interior_details import DETAIL_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
+from interior_details import DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -266,8 +266,8 @@ def table(id,desk=False):
  box('Rounded tabletop',(0,0,1.0),(w,d,.13),'wood' if 'wood' in id.lower() or desk else color,.08)
  if id in TABLES:
   box('Recessed apron',(0,0,.895),(1.46,.86,.10),'996340',.04)
-  for x in (-.68,.68):
-   for y in (-.40,.40):
+  for x in (-.58,.58):
+   for y in (-.31,.31):
     bpy.ops.mesh.primitive_cone_add(vertices=16,radius1=.053,radius2=.067,depth=.88,location=(x,y,.44))
     leg=finish(bpy.context.object,'Tapered oak leg','B17A50')
     for face in leg.data.polygons:face.use_smooth=len(face.vertices)==4
@@ -281,20 +281,29 @@ def sofa(id):
  color='sage';w=2.4
  legs(1.8,.65,.24)
  box('Sofa base',(0,0,.37),(w,1.03,.32),color,.16)
- box('Upholstered back',(0,.40,.88),(w, .26,.85),color,.16)
- for x in [-1.11,1.11]:box('Rounded arm',(x,-.01,.63),(.28,1.06,.57),color,.13)
- for x in [-.48,.48]:box('Seat cushion',(x,-.09,.59),(.93,.78,.22),'sage',.12);box('Back cushion',(x,.22,1.0),(.9,.19,.46),'sage',.12)
- p=box('Coral accent pillow',(.63,.04,.86),(.35,.25,.35),'pink',.10);p.rotation_euler.y=.16
+ box('Upholstered back',(0,.44,.84),(w,.18,.79),color,.16)
+ for x in [-1.075,1.075]:box('Rounded arm',(x,-.01,.65),(.35,1.06,.69),color,.13)
+ for x in (-.46,.46):
+  box('Seat cushion',(x,-.09,.56),(.91,.84,.28),color,.12)
+  back=box('Back cushion',(x,.285,1.0),(.93,.30,.60),color,.12)
+  back.rotation_euler.x=-.09
+ p=box('Coral accent pillow',(.71,.055,.90),(.38,.20,.42),'pink',.10)
+ p.rotation_euler=(-.05,.16,-.04)
 
 def chair(id):
  gaming='gaming' in id.lower();office='office' in id.lower();color=color_for(id)
- box('Seat',(0,0,.70),(.83,.76,.19),color,.12);box('Backrest',(0,.29,1.16),(.84,.17,.87),color,.13)
+ box('Seat',(0,0,.67),(.83,.76,.25),color,.12)
+ back=box('Backrest',(0,.25,1.16),(.84,.21,.87),color,.13)
+ back.rotation_euler.x=-.06
  if office or gaming:
   cylinder('Chair stem',(0,0,.36),.065,.56,'silver')
   for angle in range(5):
    a=angle*math.tau/5;curve('Caster spoke',[(0,0,.12),(.40*math.cos(a),.40*math.sin(a),.07)],.045,'dark');sphere('Wheel',(.4*math.cos(a),.4*math.sin(a),.07),(.075,.06,.075),'dark')
   for x in [-.46,.46]:box('Arm rest',(x,0,.94),(.12,.57,.09),'dark',.04)
- else:legs(.63,.55,.60)
+ else:
+  for x in (-.28,.28):
+   for y in (-.23,.23):
+    cylinder('Oak leg',(x,y,.30),.052,.61,'wood',rotation=(y*.55,-x*.48,0))
  if gaming:box('Head rest',(0,.22,1.65),(.47,.23,.22),'cream',.08)
 
 def shelf(id):
@@ -936,6 +945,8 @@ def branding():
 
 def main():
  entries=json.loads((ROOT/'scripts/3d/inventory.json').read_text())['entries']
+ if ONLY=='soft':
+  render_furniture([e for e in entries if e['id'] in SOFT_IDS]);return
  if ONLY=='interiors':
   render_furniture([e for e in entries if e['id'] in DETAIL_IDS]);return
  if ONLY=='preview':sample();return

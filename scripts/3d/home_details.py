@@ -286,15 +286,18 @@ def build_home_detail(id, h):
             cylinder('Corner sofa oak foot', (x, y, .10), .055, .20, 'wood')
         box('Corner sofa main base', (0, 0, .37), (2.40, 1.12, .32), 'sage', .13)
         box('Extended chaise base', (.76, -.88, .37), (.88, 1.22, .32), 'sage', .13)
-        box('Corner sofa back', (0, .43, .97), (2.40, .28, .88), 'sage', .13)
-        box('Left sofa arm', (-1.09, -.02, .64), (.30, 1.10, .57), 'sage', .12)
-        box('Corner side back', (1.09, .03, .94), (.26, .89, .82), 'sage', .12)
-        box('Long chaise arm', (1.09, -.90, .64), (.26, 1.08, .57), 'sage', .11)
+        box('Corner sofa back', (0, .43, .90), (2.40, .28, .84), 'sage', .13)
+        box('Left sofa arm', (-1.09, -.02, .64), (.30, 1.10, .68), 'sage', .12)
+        side = box('Corner side back', (1.09, .03, .94), (.89, .26, .82), 'sage', .12)
+        side.rotation_euler.z = -math.pi / 2
+        box('Long chaise arm', (1.09, -.90, .64), (.26, 1.08, .68), 'sage', .11)
         for x in (-.62, .0):
-            box('Corner sofa seat cushion', (x, -.10, .59), (.58, .86, .22), 'sage', .09)
-            box('Corner sofa back cushion', (x, .235, 1.02), (.58, .20, .59), 'sage', .08)
-        box('Long chaise cushion', (.74, -.51, .59), (.62, 1.68, .22), 'sage', .10)
-        box('Chaise back cushion', (.67, .23, 1.02), (.64, .20, .59), 'sage', .08)
-        box('Cream corner pillow', (.87, -.91, .87), (.16, .30, .28), 'cream', .065)
+            box('Corner sofa seat cushion', (x, -.10, .56), (.61, .89, .28), 'sage', .09)
+            box('Corner sofa back cushion', (x, .235, 1.05), (.62, .31, .70), 'sage', .08)
+        box('Long chaise cushion', (.67, -.56, .56), (.70, 1.82, .28), 'sage', .10)
+        box('Chaise back cushion', (.66, .235, 1.05), (.69, .31, .70), 'sage', .08)
+        for y, size, shade in ((-.28, .46, 'F7AD53'), (-.65, .35, 'cream')):
+            pillow = box('Corner pillow', (.82, y, .69 + size * .5), (size, .23, size), shade, .065)
+            pillow.rotation_euler = (-.16, -.22, -1.32)
     else:
         raise ValueError('Missing home detail builder: ' + id)
