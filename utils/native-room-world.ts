@@ -9,7 +9,7 @@ import { catJourneyGait } from '@/utils/native-cat-gaits';
 import { steerCatPath, roundCatPath, catPacedPath, catClimbArc, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming, CAT_LANDING_WALK_PHASE } from '@/utils/native-cat-locomotion';
 import { buildCatTraversalLinks } from '@/utils/native-cat-traversal';
 import { CURTAIN_FABRIC_BOUNDS, isBathroomLightDecorationId, isCurtainDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
-import { isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/sofa-decorations";
+import { isRockingChair, isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/sofa-decorations";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { isPlayablePlant } from "@/constants/plant-play";
 import { isCatFeederDecorationId, isFoodBowlDecorationId } from "@/constants/cat-supplies-decorations";
@@ -259,10 +259,10 @@ export function buildNativeRoomWorld(options: {
       object.approach = at([0, 0, .85 + world.radius / scale]);
       object.approach[1] = FLOOR_Y;
     }
-    if (modelId === 'chairRockingOak') {
+    if (isRockingChair(modelId)) {
       const at = (p: Vec3) => rotate(p, heading).map((v, i) => position[i] + v * scale) as Vec3;
       // GLB cushion top: Blender Z=.69, with its front along native +Z.
-      object.seat = at([0, .69, .035]);
+      object.seat = at([0, .69, modelId === 'chairRockingNursery' ? .079 : .035]);
       object.seatHeading = heading;
       object.approach = at([0, 0, .78 + world.radius / scale]);
       object.approach[1] = FLOOR_Y;
@@ -603,7 +603,7 @@ export function findSeatApproach(start: Vec3, object: NativeRoomObject, world: N
   const drawerFront = (object.drawer || object.cupboard) && object.interactionBoxes?.length ? Math.max(...object.interactionBoxes.map(box => Math.max(
     ...[box.min[0],box.max[0]].flatMap(x=>[box.min[2],box.max[2]].map(z=>(x-seat[0])*Math.sin(front)+(z-seat[2])*Math.cos(front)))))) + world.radius + .05 : undefined;
   const candidates = drawerFront === undefined ? [object.approach] : [[seat[0]+Math.sin(front)*drawerFront,FLOOR_Y,seat[2]+Math.cos(front)*drawerFront] as Vec3,object.approach];
-  const rockingChair = object.modelId === 'chairRockingOak';
+  const rockingChair = isRockingChair(object.modelId);
   const fartherApproaches: Vec3[] = [];
   // A dining chair faces its table, so the cat often needs a side approach.
   // Worktops and round pet beds have no backrest limiting their entry side.
@@ -739,7 +739,7 @@ export function findFurniturePerch(start: Vec3, object: NativeRoomObject, world:
 function catTransferSupport(object: NativeRoomObject): boolean {
   return !!object.seat && !object.bathroom && !object.opened
     && (isFurniturePerch(object.modelId) || isSeatingSofaDecorationId(object.modelId)
-      || object.modelId==='chairRockingOak' || isKitchenChairDecorationId(object.modelId)
+      || isRockingChair(object.modelId) || isKitchenChairDecorationId(object.modelId)
       || isKitchenIslandDecorationId(object.modelId) || !!object.bed);
 }
 
@@ -1366,11 +1366,11 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   const { path, distance, duration, walkTiming, walkingThrough, legs } = timeStepRoute(plan, step, destination, route);
   const position = catScreenPoint(path.at(-1)!, world);
   const targetHeading = lampTouch ? Math.atan2(lampTouch[0]-start[0], lampTouch[2]-start[2]) : stepHeading(plan, step, destination);
-  const rockingSupport=fromSupport?.modelId==='chairRockingOak' ? fromSupport : object;
+  const rockingSupport=fromSupport && isRockingChair(fromSupport.modelId) ? fromSupport : object;
   const departureSupport=fromSupport ?? (jump && !onSeat ? object : undefined);
   const { stance, width: stanceWidth } = onSeat && step.plantPerch ? step.plantPerch : transferStance(onSeat ? object : undefined, world);
   const { stance: launchStance, width: launchStanceWidth } = departureSupport && step.plantPerch ? step.plantPerch : transferStance(departureSupport, world);
-  const rockingChair: RockingChair | undefined = rockingSupport?.modelId === 'chairRockingOak' && step.sofaApproach && !blocked
+  const rockingChair: RockingChair | undefined = rockingSupport && isRockingChair(rockingSupport.modelId) && step.sofaApproach && !blocked
     ? { instanceId: rockingSupport.instanceId, pivot: [...rockingSupport.position],
       axis: [Math.cos(rockingSupport.heading), 0, -Math.sin(rockingSupport.heading)], seat: rockingSupport.seat!, scale: rockingSupport.scale,
       leaving: rockingSupport===fromSupport || step.animation === 'jumpOff' && !step.jumpFromInstanceId }

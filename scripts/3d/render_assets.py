@@ -121,7 +121,7 @@ def frame_camera(objects,margin=1.17):
   if o.type not in ('MESH','CURVE') or o.hide_render:continue
   # Thin cords and plant detail curves have inflated evaluated bounds.
   if o.name=='Hanging toy string' or o.name.startswith(('Leaf midrib','Leaf vein','Soil grain','Olive bough','Ivy stem')):continue
-  if has_leaves and o.type=='CURVE':continue
+  if o.type=='CURVE' and (has_leaves or o.parent and o.parent.get('asset_id') in ('kidsCrib','lampCloud','kidsWickerBasket')):continue
   e=o.evaluated_get(deps);coords.extend(e.matrix_world@Vector(v) for v in e.bound_box)
  if not coords:return
  center=sum(coords,Vector())/len(coords);camera.location=center+Vector(ROOM_VIEW_DIRECTION);aim(camera,center)

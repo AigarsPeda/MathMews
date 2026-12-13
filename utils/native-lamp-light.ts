@@ -38,7 +38,7 @@ export function lampLightConfig(object: NativeRoomObject) {
   const wall = isWallSpotlightDecorationId(object.modelId);
   const { position, direction } = lampLightPose({ ...object, spotlightAngle: normalizeSpotlightAngle(object.spotlightAngle), spotlightSwivel: normalizeSpotlightSwivel(object.spotlightSwivel) });
   const lava = object.modelId === 'lavaLampOff' || object.modelId === 'lavaLampAni';
-  const lantern = object.modelId === 'halloweenGhostLantern';
+  const lantern = object.modelId === 'halloweenGhostLantern' || object.modelId === 'lampCloud';
   const bathroom = isBathroomLightDecorationId(object.modelId);
   const pendant = isPendantLamp(object.modelId);
   const diffuser = LINEAR_LAMP_DIFFUSERS[object.modelId];

@@ -17,6 +17,8 @@ export const STORE_PLACEMENT_SCALES = {
   chairClassicA: 1.2, chairGamingA: 1.2, chairOfficeA: 1.2, chairOfficeMain: 1.2,
   deskOffice: 1.1, deskWoodA: 1.1, officeDrawingTable: 1.4,
 
+  kidsCrib: 1.6, kidsChangingTable: 1.4, chairRockingNursery: 1.4, kidsTeddyShelf: 1.3,
+  rugJute: 2, lampCloud: 1, kidsToyChest: 1, kidsBearPoster: 1.5, kidsWickerBasket: 1,
   sofaLilac: 1.5, chairPebble: 1.3, shelfLibrary: 1.7, computerMeadow: 1.3,
   kidsDuskPoster: 1.2, kidsNotesPoster: 1, kidsPencils: 1,
   sofaPoppy: 1.5, tablePoppy: 1.2, deskStudio: 1.5, computerStudio: 1.2, shelfGrid: 1.3,

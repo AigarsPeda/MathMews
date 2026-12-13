@@ -121,6 +121,11 @@ export function itemSupportSurfaces(id, meshes) {
         if (x > left) result.push({ min: [left, box.min[1], box.min[2]], max: [x, box.max[1], box.max[2]], kind: 'top' });
         left = basins[index]?.max[0] ?? x;
       }
+    } else if (id === 'windowOakWide' && name === 'Deep window sill') {
+      // Only the ledge in front of the bottom rail can support a pot.
+      const rail = meshes.find(m => m.name === 'Window crossbar');
+      box.min[2] = bounds(rail.points).max[2];
+      result.push({ ...box, kind: 'top' });
     } else if (boardPart.test(name)) result.push(box);
     else if (/^sofa/.test(id) && seatPart.test(name)) cushions.push(box);
     else if (seatPart.test(name) || topPart.test(name)) {

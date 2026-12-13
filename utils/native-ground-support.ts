@@ -23,7 +23,7 @@ export function buildRugSurfaces(world?: NativeRoomWorld): RugSurface[] {
       centerZ: (meta.min[2] + meta.max[2]) * object.scale / 2,
       halfX: (meta.max[0] - meta.min[0]) * object.scale / 2,
       halfZ: (meta.max[2] - meta.min[2]) * object.scale / 2,
-      height: object.max[1], round: /round|flower/i.test(object.modelId) }];
+      height: object.max[1], round: /round|flower|^rugJute$/i.test(object.modelId) }];
   });
 }
 

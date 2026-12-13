@@ -2824,6 +2824,60 @@
       "animated": false
     },
     {
+      "id": "kidsCrib",
+      "kind": "decoration",
+      "displaySize": 79.871265,
+      "animated": false
+    },
+    {
+      "id": "kidsChangingTable",
+      "kind": "decoration",
+      "displaySize": 63.265942,
+      "animated": false
+    },
+    {
+      "id": "chairRockingNursery",
+      "kind": "decoration",
+      "displaySize": 78.764897,
+      "animated": false
+    },
+    {
+      "id": "kidsTeddyShelf",
+      "kind": "decoration",
+      "displaySize": 67.901495,
+      "animated": false
+    },
+    {
+      "id": "rugJute",
+      "kind": "decoration",
+      "displaySize": 71.390334,
+      "animated": false
+    },
+    {
+      "id": "lampCloud",
+      "kind": "decoration",
+      "displaySize": 33.692286,
+      "animated": false
+    },
+    {
+      "id": "kidsToyChest",
+      "kind": "decoration",
+      "displaySize": 52.415915,
+      "animated": false
+    },
+    {
+      "id": "kidsBearPoster",
+      "kind": "decoration",
+      "displaySize": 42.528871,
+      "animated": false
+    },
+    {
+      "id": "kidsWickerBasket",
+      "kind": "decoration",
+      "displaySize": 52.353675,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

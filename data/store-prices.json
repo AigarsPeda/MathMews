@@ -586,7 +586,16 @@
     "computerMeadow": 26,
     "kidsDuskPoster": 14,
     "kidsNotesPoster": 10,
-    "kidsPencils": 8
+    "kidsPencils": 8,
+    "kidsCrib": 38,
+    "kidsChangingTable": 26,
+    "chairRockingNursery": 26,
+    "kidsTeddyShelf": 20,
+    "rugJute": 14,
+    "lampCloud": 14,
+    "kidsToyChest": 12,
+    "kidsBearPoster": 12,
+    "kidsWickerBasket": 10
   },
   "skin": {
     "orange": 6,
@@ -608,6 +617,7 @@
     "suiteCitrusKids": 205,
     "suitePoppyKids": 180,
     "suiteLilacKids": 220,
+    "suiteNursery": 175,
     "suiteModernBath": 195,
     "suiteGraphiteKitchen": 205,
     "suiteModernKitchen": 170,

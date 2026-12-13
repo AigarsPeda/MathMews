@@ -45,6 +45,7 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   lampFloorPaper: [0, .80, 0],
   lampTableMushroom: [0, .35, 0],
   lampTableCeramic: [0, .44, 0],
+  lampCloud: [0, .23, .139],
   lampTableCube: [0, .51, 0],
   lampTableReading: [-.196, .56, .055],
   lampTableBanker: [0, .54, .025],

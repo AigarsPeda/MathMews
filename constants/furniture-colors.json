@@ -287,5 +287,14 @@
   "computerMeadow": [{"tint":[1,1,1],"slots":["Keyboard","Monitor","Mouse","Riser","Speaker cabinet","Speaker cabinet.001"]}],
   "kidsDuskPoster": [{"tint":[1,1,1],"slots":["Canvas edge","Canvas edge.001","Canvas edge.002","Canvas edge.003"]}],
   "kidsNotesPoster": [{"tint":[1,1,1],"slots":["Birch frame"]}],
-  "kidsPencils": [{"tint":[1,1,1],"slots":["Cup","Notebook"]}]
+  "kidsPencils": [{"tint":[1,1,1],"slots":["Cup","Notebook"]}],
+  "kidsCrib": [{"tint":[0.95425,0.69763,0.12157],"slots":["Draped quilt"]}],
+  "kidsChangingTable": [{"tint":[1,1,1],"slots":["Leg","Leg.001","Leg.002","Leg.003","Maple board","Maple board.001","Maple board.002"]}],
+  "chairRockingNursery": [{"tint":[0.96412,0.88232,0.68279],"slots":["High back","Nursery seat pad","Padded arm","Padded arm.001","Seat base"]}],
+  "kidsTeddyShelf": [{"tint":[1,1,1],"slots":["Shelf board","Shelf board.001","Shelf board.002","Shelf end","Shelf end.001"]}],
+  "rugJute": [{"tint":[0.74568,0.57072,0.34833],"slots":["Jute rug"]}],
+  "lampCloud": [{"tint":[1,1,1],"slots":["Cloud diffuser"]}],
+  "kidsToyChest": [{"tint":[1,1,1],"slots":["Bottom","Panel","Panel.001","Side","Side.001"]}],
+  "kidsBearPoster": [{"tint":[1,1,1],"slots":["Frame","Frame.001"]}],
+  "kidsWickerBasket": [{"tint":[0.61269,0.34958,0.14527],"slots":["Basket lid","Wicker drum"]}]
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createGameLoader } from './game-loader.mjs';
+import { readModel } from './3d/build-placement-bounds.mjs';
+import { bounds } from './3d/placement-shapes.mjs';
 
 const load = createGameLoader();
 const { ROOM_PACK_IDS, getStorePack } = load('@/constants/store-packs');
@@ -38,6 +40,19 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(spec.items.some(item => item.id === model));
       assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose');
       assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
+    }
+  }
+  if (id === 'suiteNursery') {
+    assert.equal(target, 'bedroom');
+    assert.equal(pack.coinPrice, 175);
+    assert.equal(pack.singlesTotal, 289);
+    assert.equal(spec.items.length, 14);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    for (const { id: model, furnitureColor } of spec.items) {
+      if (model !== 'officeClockAni')
+        assert.equal(normalizeFurnitureColor(model, furnitureColor ?? 'sage'), furnitureColor ?? 'sage', model);
+      for (const lang of ['en', 'lv', 'ru'])
+        assert.ok(load('@/locales/' + lang + '.json').store.decorationName[model], model);
     }
   }
   if (id === 'suiteLilacKids') {
@@ -200,6 +215,43 @@ for (const id of ROOM_PACK_IDS) {
     const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
+    if (id === 'suiteNursery') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
+      const floorPlan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.ok(floorPlan.door);
+      assert.equal(floorPlan.items.length, 6);
+      assert.equal(piece('kidsChangingTable').wallAxis, undefined);
+      assert.equal(piece('kidsTeddyShelf').wallAxis, 0);
+      assert.equal(piece('lampCloud').wallAxis, 2);
+      assert.ok(load('@/utils/native-lamp-light').lampLightConfig(piece('lampCloud'))?.intensity > 0);
+      for (const plant of ['plantSmall', 'plantCactusA'])
+        assert.equal(piece(plant).supportId, piece('windowOakWide').instanceId);
+      assert.ok(load('@/utils/native-ground-support').buildRugSurfaces(world)[0].round);
+      const { buildRoomActivity } = load('@/utils/room-activities');
+      const { catScreenPoint, prepareNativeStep, hasNativeArrived } = load('@/utils/native-room-world');
+      const options = { ...frame, petSize, decorations: saved.placedDecorations, toys: [], ownedToyIds: [],
+        nativeWorld: world, homeOffset: saved.roomPetOffset, hungry: false, asleep: false };
+      const chair = piece('chairRockingNursery');
+      const { min, max } = bounds(readModel(chair.modelId).find(mesh => mesh.name === 'Nursery seat pad').points);
+      const depth = (min[2] + max[2]) / 2;
+      const landing = [depth * Math.sin(chair.heading), max[1], depth * Math.cos(chair.heading)];
+      assert.ok(landing.every((v, i) => Math.abs(chair.seat[i] - chair.position[i] - v * chair.scale) < .0001),
+        'The cat lands at the center of the upholstered seat');
+      for (const command of ['sofaSit', 'sofaSleep']) {
+        const action = buildRoomActivity(options, 0, command, chair.instanceId);
+        assert.equal(action.kind, command);
+        let position = world.home;
+        for (const [i, step] of action.steps.entries()) {
+          const prepared = prepareNativeStep(action, step, catScreenPoint(position, world), world, position[1]);
+          assert.ok(!prepared.native.blocked, command + ' at ' + frame.width);
+          action.steps[i] = prepared;
+          position = prepared.native.path.at(-1);
+        }
+        assert.ok(action.steps.some(step => step.native.rockingChair?.instanceId === chair.instanceId));
+        assert.ok(hasNativeArrived(position, world.home));
+      }
+    }
     if (id === 'suiteLilacKids') {
       const piece = model => world.objects.find(item => item.modelId === model);
       const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');

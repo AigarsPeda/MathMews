@@ -5,6 +5,12 @@
       "emission": [0.95, 0.67, 0.36, 1]
     }
   ],
+  "lampCloud": [
+    {
+      "node": "Cloud diffuser",
+      "emission": [0.85, 0.64, 0.34, 1]
+    }
+  ],
   "halloweenGhostLantern": [
     {
       "node": "Ghost body",

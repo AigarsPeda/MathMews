@@ -9,9 +9,9 @@ export function getRoomDepthZIndex(groundY: number, tieBreaker = 0): number {
 
 /** Wall-mounted pictures and rugs belong behind things standing on the floor. */
 export function isRoomBackgroundDecoration(id: string): boolean {
-  return /carpet|rug|poster|window|canvas|diploma|photos|pictureframe|portrait|mirror|corkboard|aircon|^officeAc$|ClockAni|ProjectorScreen|hanging|hanger|tapwall|showertap|tapshower/i.test(id)
-    || /^kitchen(?:WallCabinet|ModernWallCabinet|ModernShelf)/i.test(id) || /^(door|curtain|wallSpot|bathroomLight)/i.test(id) || id === "bathroomBotanicalShelf" || /^kids(Library|Ledges|AccentPanel)$/.test(id)
-    || id === "kidsBookCubby" || id === "kidsDisplayShelf" || id === "bedroomLoftPanel" || id === "winterGarland" || id === "halloweenBatGarland" || id === "officeBoardEmpty" || id === "officeBoardFull";
+  return /carpet|rug|poster|window|canvas|diploma|photos|pictureframe|portrait|mirror|corkboard|aircon|^officeAc$|ClockAni|ProjectorScreen|bathroomHangingTowel|hanger|tapwall|showertap|tapshower/i.test(id)
+    || /^kitchen(?:WallCabinet|ModernWallCabinet|ModernShelf)/i.test(id) || /^(door|curtain|wallSpot|bathroomLight)/i.test(id) || id === "bathroomBotanicalShelf" || /^kids(Library|Ledges|AccentPanel|TeddyShelf|BookCubby|DisplayShelf)$/.test(id)
+    || id === "lampCloud" || id === "bedroomLoftPanel" || id === "winterGarland" || id === "halloweenBatGarland" || id === "officeBoardEmpty" || id === "officeBoardFull";
 }
 export function getRoomObjectDepthAnchor(id: string): number {
   return ROOM_DEPTH_ANCHORS[id] ?? .38;

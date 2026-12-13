@@ -889,7 +889,16 @@
       "computerMeadow": "Компьютер с двумя колонками",
       "kidsDuskPoster": "Четыре картины заката",
       "kidsNotesPoster": "Пробковая доска для заметок",
-      "kidsPencils": "Блокнот и стакан для карандашей"
+      "kidsPencils": "Блокнот и стакан для карандашей",
+      "kidsCrib": "Кроватка с мобилем со звёздами",
+      "kidsChangingTable": "Пеленальный столик с корзинами",
+      "chairRockingNursery": "Мягкое кресло-качалка",
+      "kidsTeddyShelf": "Книжная полка с медвежатами",
+      "rugJute": "Плетёный джутовый коврик",
+      "lampCloud": "Ночник-облачко",
+      "kidsToyChest": "Ящик с мягкими игрушками",
+      "kidsBearPoster": "Две картины с медвежатами",
+      "kidsWickerBasket": "Плетёная корзина с крышкой"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -1528,7 +1537,8 @@
       "suiteModernBath": "Современная ванная",
       "suiteCitrusKids": "Мандариновая детская",
       "suitePoppyKids": "Маковая детская",
-      "suiteLilacKids": "Сиреневая детская"
+      "suiteLilacKids": "Сиреневая детская",
+      "suiteNursery": "Детская с медвежатами"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
     "packNeedCoins": "Для этого набора нужно больше монет.",

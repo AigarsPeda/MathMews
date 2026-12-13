@@ -888,7 +888,16 @@
       "computerMeadow": "Dators ar diviem skaļruņiem",
       "kidsDuskPoster": "Četras saulrieta gleznas",
       "kidsNotesPoster": "Korķa piezīmju dēlis",
-      "kidsPencils": "Piezīmju blociņš un zīmuļu trauks"
+      "kidsPencils": "Piezīmju blociņš un zīmuļu trauks",
+      "kidsCrib": "Gultiņa ar zvaigžņu karuseli",
+      "kidsChangingTable": "Pārtinamais galds ar groziem",
+      "chairRockingNursery": "Polsterētais šūpuļkrēsls",
+      "kidsTeddyShelf": "Grāmatplaukts ar lācīšiem",
+      "rugJute": "Pītais džutas paklājs",
+      "lampCloud": "Mākoņa naktslampiņa",
+      "kidsToyChest": "Rotaļlietu kaste ar mīkstajām mantiņām",
+      "kidsBearPoster": "Divas lācīšu gleznas",
+      "kidsWickerBasket": "Pīts grozs ar vāku"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1524,7 +1533,8 @@
       "suiteModernBath": "Moderna vannasistaba",
       "suiteCitrusKids": "Mandarīnu bērnistaba",
       "suitePoppyKids": "Magoņu bērnistaba",
-      "suiteLilacKids": "Ceriņu bērnistaba"
+      "suiteLilacKids": "Ceriņu bērnistaba",
+      "suiteNursery": "Lācēnu istaba"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
     "packNeedCoins": "Šim komplektam vajag vairāk monētu.",

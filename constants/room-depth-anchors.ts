@@ -469,5 +469,14 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "computerMeadow": 0.3887,
   "kidsDuskPoster": 0.4082,
   "kidsNotesPoster": 0.4316,
-  "kidsPencils": 0.3223
+  "kidsPencils": 0.3223,
+  "kidsCrib": 0.4043,
+  "kidsChangingTable": 0.4043,
+  "chairRockingNursery": 0.3652,
+  "kidsTeddyShelf": 0.4043,
+  "rugJute": 0.1387,
+  "lampCloud": 0.2949,
+  "kidsToyChest": 0.3848,
+  "kidsBearPoster": 0.3574,
+  "kidsWickerBasket": 0.3496
 };

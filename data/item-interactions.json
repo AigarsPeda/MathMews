@@ -1530,5 +1530,32 @@
   },
   "kidsPencils": {
     "cat": "investigate"
+  },
+  "kidsCrib": {
+    "cat": "investigate"
+  },
+  "kidsChangingTable": {
+    "cat": "investigate"
+  },
+  "chairRockingNursery": {
+    "cat": "investigate"
+  },
+  "kidsTeddyShelf": {
+    "cat": "investigate"
+  },
+  "rugJute": {
+    "cat": "investigate"
+  },
+  "lampCloud": {
+    "cat": "investigate"
+  },
+  "kidsToyChest": {
+    "cat": "investigate"
+  },
+  "kidsBearPoster": {
+    "cat": "investigate"
+  },
+  "kidsWickerBasket": {
+    "cat": "investigate"
   }
 }

@@ -887,7 +887,16 @@
       "computerMeadow": "Desktop with twin speakers",
       "kidsDuskPoster": "Four sunset prints",
       "kidsNotesPoster": "Cork memo board",
-      "kidsPencils": "Notebook and pencil cup"
+      "kidsPencils": "Notebook and pencil cup",
+      "kidsCrib": "Cot with star mobile",
+      "kidsChangingTable": "Changing table with baskets",
+      "chairRockingNursery": "Upholstered rocking chair",
+      "kidsTeddyShelf": "Teddy bear bookshelf",
+      "rugJute": "Braided jute rug",
+      "lampCloud": "Cloud night light",
+      "kidsToyChest": "Toy box with plush friends",
+      "kidsBearPoster": "Pair of teddy bear prints",
+      "kidsWickerBasket": "Lidded wicker basket"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1520,7 +1529,8 @@
       "suiteModernBath": "Modern bathroom",
       "suiteCitrusKids": "Tangerine kids’ room",
       "suitePoppyKids": "Poppy kids’ room",
-      "suiteLilacKids": "Lilac kids’ room"
+      "suiteLilacKids": "Lilac kids’ room",
+      "suiteNursery": "Teddy bear nursery"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",

@@ -70,8 +70,10 @@ for o in objs:
         if model == 'windowPlain' and part.name == 'Window muntin':
             part.location.y -= .0006
         if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass','Reading diffuser','Cube diffuser','Mirror halo','Oak shelf diffuser','Votive flame','Pendant diffuser','Hood diffuser','Undercabinet light')) or (
-                name in ('suiteModern','suiteModernKitchen','suiteGraphiteKitchen','suitePoppyKids') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
+                name in ('suiteModern','suiteModernKitchen','suiteGraphiteKitchen','suitePoppyKids','suiteNursery') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
             glow(part)
+        if part.name.startswith('Cloud diffuser'):
+            glow(part, .95)
         if name=='suiteLilacKids' and part.name.startswith(('Arc lamp shade','Warm shade interior','Warm bulb','Mushroom shade','Shade warm underside')):
             glow(part, .76 if model == 'lampFloorArc' else 1.15)
     if model.startswith('window'):
@@ -89,6 +91,7 @@ for o in objs:
         lit('Arc light',(x+reach*math.cos(o['heading']),-y+reach*math.sin(o['heading']),z+1.36*o['scale']),19,.24)
     if name=='suiteLilacKids' and model=='lampTableMushroom':
         lit('Desk light',(x+.04,-y,z+.146),8,.12)
+    if model=='lampCloud':lit('Cloud',(x,-y-.234,z+.23),3,.27)
     if model=='lampTableCube':lit('Bedside light',(x,-y,z+.37),6,.24)
     if model=='lampTableReading':lit('Reading light',(x-.22,-y-.09,z+.43),10,.18)
     if model=='lampTableCeramic':lit('Lantern',(x,-y,z+.273),3,.25)
@@ -104,9 +107,13 @@ for o in objs:
     if model=='bathroomBathWindow':lit('Transom', (x+.31,-y,z+.4),15,.50)
     for part in parts:part.name=model+" "+part.name
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.262))
-art.finish(bpy.context.object,'Ground',{'suiteLilacKids':'E4D6E4','suitePoppyKids':'DBDFE8','suiteCitrusKids':'E5E5EA','suiteModernBath':'756F68','suiteGraphiteKitchen':'E0E2E1','suiteModernKitchen':'D5CFC9','suiteModernBedroom':'D8CBC1','suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
+art.finish(bpy.context.object,'Ground',{'suiteNursery':'F2E0C1','suiteLilacKids':'E4D6E4','suitePoppyKids':'DBDFE8','suiteCitrusKids':'E5E5EA','suiteModernBath':'756F68','suiteGraphiteKitchen':'E0E2E1','suiteModernKitchen':'D5CFC9','suiteModernBedroom':'D8CBC1','suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
 daylight = name in ('suiteLilacKids','suiteGraphiteKitchen','suiteCitrusKids','suitePoppyKids')
 neutral = name in ('suiteModernBath','suiteModernBedroom','suiteModernKitchen') or daylight
+if name == 'suiteNursery':
+    ground = bpy.context.object.data.materials[0].node_tree.nodes['Principled BSDF']
+    ground.inputs['Emission Color'].default_value = (.86,.66,.42,1)
+    ground.inputs['Emission Strength'].default_value = .51
 if neutral and name != 'suiteModernBath':
     ground = bpy.context.object.data.materials[0].node_tree.nodes['Principled BSDF']
     ground.inputs['Emission Color'].default_value = (.77,.8,.82,1) if daylight else (.61,.53,.46,1)
@@ -129,7 +136,7 @@ for source,color,power,loc,size in [('Warm key',(1,.90,.76),540,(2,-4,7),5),
 scene.world.node_tree.nodes['Background'].inputs[1].default_value=.43
 scene.render.film_transparent=False
 scene.render.engine='CYCLES'
-scene.cycles.samples=20 if name=='suiteLilacKids' else 8
+scene.cycles.samples=20 if name in ('suiteLilacKids','suiteNursery') else 8
 scene.render.threads_mode='FIXED'
 scene.render.threads=5
 scene.cycles.use_denoising=True

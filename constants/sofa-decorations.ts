@@ -37,7 +37,12 @@ export function isSeatingSofaDecorationId(id: string): boolean {
   return isSofaDecorationId(id) && id !== "sofaPillow";
 }
 
+export function isRockingChair(id: string | undefined): boolean {
+  'worklet';
+  return id === 'chairRockingOak' || id === 'chairRockingNursery';
+}
+
 /** Furniture with a cushion that supports the cat's sit and sleep activities. */
 export function isCatSeatDecorationId(id: string): boolean {
-  return isSeatingSofaDecorationId(id) || id === "chairRockingOak";
+  return isSeatingSofaDecorationId(id) || isRockingChair(id);
 }

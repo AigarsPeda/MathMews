@@ -1,3 +1,4 @@
+import { isRockingChair } from '@/constants/sofa-decorations';
 import { buildRugSurfaces, rollingToyPosition } from '@/utils/native-ground-support';
 import { cushionNames, seatIndex, shadeSwing, STILL_SHADE, type SeatPressure } from '@/utils/native-soft-contact';
 import { sofaBallPosition, SOFA_BALL_ROLL_SECONDS, type SofaBallRoll } from '@/utils/sofa-ball-roll';
@@ -351,7 +352,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
         const load = resetParts ? undefined : pressure.value;
         for (const part of softParts) {
           const depth = load?.id === object.instanceId ? load.depths[part.index] ?? 0 : 0;
-          const chair = object.modelId === 'chairRockingOak';
+          const chair = isRockingChair(object.modelId);
           const base = chair ? .59 : .48, height = chair ? .10 : .22;
           transformManager.setTransform(part.entity, depth ? part.transform.translate([0, -base, 0])
             .scaling([1, 1 - depth / height, 1]).translate([0, base, 0]) : part.transform);
@@ -416,7 +417,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
         transformManager.setTransform(part.entity, local);
       }
     }
-    if (object.modelId === 'chairRockingOak') {
+    if (isRockingChair(object.modelId)) {
       const motion = rockingMotion.value;
       const chair = motion.chair;
       const transform = chair?.instanceId === object.instanceId

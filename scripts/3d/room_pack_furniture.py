@@ -10,9 +10,10 @@ from graphite_kitchen import GRAPHITE_MODELS
 from modern_bathroom import SPA_MODELS
 from citrus_kids import CITRUS_MODELS
 from poppy_kids import POPPY_MODELS
+from nursery import NURSERY_MODELS
 from lilac_kids import LILAC_MODELS
 
-PACK_MODELS = set(LILAC_MODELS) | set(POPPY_MODELS) | set(CITRUS_MODELS) | set(SPA_MODELS) | set(GRAPHITE_MODELS) | set(KITCHEN_MODELS) | set(BEDROOM_MODELS) | set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
+PACK_MODELS = set(NURSERY_MODELS) | set(LILAC_MODELS) | set(POPPY_MODELS) | set(CITRUS_MODELS) | set(SPA_MODELS) | set(GRAPHITE_MODELS) | set(KITCHEN_MODELS) | set(BEDROOM_MODELS) | set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
 
 
 def light(h, color):
@@ -155,5 +156,5 @@ def garland(h):
 
 
 def build_pack_model(model,h):
-    {**LILAC_MODELS, **POPPY_MODELS, **CITRUS_MODELS, **SPA_MODELS, **GRAPHITE_MODELS, **KITCHEN_MODELS, **LOFT_MODELS, **BEDROOM_MODELS, 'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
+    {**NURSERY_MODELS, **LILAC_MODELS, **POPPY_MODELS, **CITRUS_MODELS, **SPA_MODELS, **GRAPHITE_MODELS, **KITCHEN_MODELS, **LOFT_MODELS, **BEDROOM_MODELS, 'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
      'winterTree':evergreen,'winterGarland':garland}[model](h)

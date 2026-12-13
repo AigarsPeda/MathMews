@@ -50,6 +50,12 @@ const BASIC_FURNITURE_CATALOG = {
   kidsDuskPoster: { source: require("@/assets/3d/decoration/kidsDuskPoster.png"), displaySize: 52.139791 },
   kidsNotesPoster: { source: require("@/assets/3d/decoration/kidsNotesPoster.png"), displaySize: 32.350913 },
   kidsPencils: { source: require("@/assets/3d/decoration/kidsPencils.png"), displaySize: 27.214004 },
+  kidsCrib: { source: require("@/assets/3d/decoration/kidsCrib.png"), displaySize: 79.871265 },
+  kidsChangingTable: { source: require("@/assets/3d/decoration/kidsChangingTable.png"), displaySize: 63.265942 },
+  kidsTeddyShelf: { source: require("@/assets/3d/decoration/kidsTeddyShelf.png"), displaySize: 67.901495 },
+  kidsToyChest: { source: require("@/assets/3d/decoration/kidsToyChest.png"), displaySize: 52.415915 },
+  kidsBearPoster: { source: require("@/assets/3d/decoration/kidsBearPoster.png"), displaySize: 42.528871 },
+  kidsWickerBasket: { source: require("@/assets/3d/decoration/kidsWickerBasket.png"), displaySize: 52.353675 },
   kidsBookCubby: { source: require("@/assets/3d/decoration/kidsBookCubby.png"), displaySize: 55.641146 },
   kidsDisplayShelf: { source: require("@/assets/3d/decoration/kidsDisplayShelf.png"), displaySize: 43.995383 },
   kidsSunsetPoster: { source: require("@/assets/3d/decoration/kidsSunsetPoster.png"), displaySize: 54.511923 },
@@ -72,6 +78,7 @@ const BASIC_FURNITURE_CATALOG = {
 
 /** Floor carpets. */
 const CARPET_DECORATION_CATALOG = {
+  rugJute: { source: require("@/assets/3d/decoration/rugJute.png"), displaySize: 71.390334 },
   rugSquare: { source: require("@/assets/3d/decoration/rugSquare.png"), displaySize: 87.071496 },
   rugCloud: { source: require("@/assets/3d/decoration/rugCloud.png"), displaySize: 88.401042 },
   rugBraidedRound: { source: require("@/assets/3d/decoration/rugBraidedRound.png"), displaySize: 72 },
@@ -89,6 +96,7 @@ const CARPET_DECORATION_CATALOG = {
 const CHAIR_DECORATION_CATALOG = {
   ...KITCHEN_SEATING_DECORATION_CATALOG,
   chairRockingOak: { source: require("@/assets/3d/decoration/chairRockingOak.png"), displaySize: 60 },
+  chairRockingNursery: { source: require("@/assets/3d/decoration/chairRockingNursery.png"), displaySize: 78.764897 },
   chairPebble: { source: require("@/assets/3d/decoration/chairPebble.png"), displaySize: 54.989028 },
   chairShell: { source: require("@/assets/3d/decoration/chairShell.png"), displaySize: 52.736618 },
   chairSwivel: { source: require("@/assets/3d/decoration/chairSwivel.png"), displaySize: 53.61459 },

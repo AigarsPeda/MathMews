@@ -200,4 +200,10 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "sofaLilac": { source: require("@/assets/3d/plan/sofaLilac.webp"), span: 4.23612 },
   "chairPebble": { source: require("@/assets/3d/plan/chairPebble.webp"), span: 1.85298 },
   "shelfLibrary": { source: require("@/assets/3d/plan/shelfLibrary.webp"), span: 2.47574 },
+  "kidsCrib": { source: require("@/assets/3d/plan/kidsCrib.webp"), span: 3.52432 },
+  "kidsChangingTable": { source: require("@/assets/3d/plan/kidsChangingTable.webp"), span: 2.27332 },
+  "chairRockingNursery": { source: require("@/assets/3d/plan/chairRockingNursery.webp"), span: 2.65523 },
+  "rugJute": { source: require("@/assets/3d/plan/rugJute.webp"), span: 2.60804 },
+  "kidsToyChest": { source: require("@/assets/3d/plan/kidsToyChest.webp"), span: 1.36985 },
+  "kidsWickerBasket": { source: require("@/assets/3d/plan/kidsWickerBasket.webp"), span: 1.12762 },
 };
