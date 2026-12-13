@@ -50,6 +50,19 @@ def texture_material(name, pixels, relief, roughness=.88):
     return material
 
 
+def travertine(u, v, rows, rng):
+    """Honed stone with cut bands, tiny mineral pores and bevelled grout lines."""
+    x, y = 6 * u, rows * v
+    phase = rng.uniform(0, math.tau, (rows, 6))[y.astype(int), x.astype(int)]
+    band = 22 * y + phase + 1.6 * np.sin(2 * x + phase) + .21 * np.cos(14 * x - y)
+    pores = rng.random(u.shape) < .02 + .02 * np.cos(band)
+    stone = (.12 + .055 * np.cos(phase) + .032 * np.sin(band)
+             + .021 * np.cos(3.2 * band + x) + .16 * pores)
+    edge = np.minimum(np.abs(x - np.round(x)), np.abs(y - np.round(y)))
+    grout = np.exp(-(edge / .010) ** 2)
+    return stone + .50 * grout, -.43 * grout - .12 * pores
+
+
 def wall_material(room_id):
     index = int(room_id[4:]) - 1
     finish = FINISHES[room_id]['wall']
@@ -153,6 +166,9 @@ def wall_material(room_id):
         amount = ((px < .035) | (py < .07)).astype(float)
         cloud += .045 * np.sin(np.floor(u * 8 + (row % 2) * .5) * 19 + row * 47)
         relief -= amount * 2
+    elif pattern == 'travertine':
+        amount, relief = travertine(u, v, 4, rng)
+        weave = 0
     elif pattern == 'concrete':
         cloud *= 4
         amount = .08 + .08 * np.sin(u * 12 + np.sin(v * 17))
@@ -369,6 +385,9 @@ def floor_material(room_id):
             chip = np.abs((u - cx) / sx) + np.abs((v - cy) / sy) < 1
             amount[chip] = rng.uniform(.2, .9)
         roughness = .6 if style == 'terrazzo' else .95
+    elif style == 'travertine':
+        amount, relief = travertine(u, v, 6, rng)
+        roughness = .51
     elif style == 'concrete':
         grain += .018 * np.sin(u * 39 + np.sin(v * 28)) * np.cos(v * 35)
         amount = .12 + .02 * np.sin(u * 9 - v * 7)

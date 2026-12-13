@@ -15,6 +15,8 @@ def lit(name,loc,watts,size):
     bpy.ops.object.light_add(type='POINT',location=loc)
     obj=bpy.context.object
     obj.name=name
+    if name == 'Mirror wash':
+        obj.visible_glossy = False
     obj.data.energy=watts
     obj.data.color=(1,.72,.44)
     obj.data.shadow_soft_size=size
@@ -67,7 +69,7 @@ for o in objs:
         # Keep the crossing window bars from sharing a face in Cycles.
         if model == 'windowPlain' and part.name == 'Window muntin':
             part.location.y -= .0006
-        if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass','Reading diffuser','Pendant diffuser','Hood diffuser','Undercabinet light')) or (
+        if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass','Reading diffuser','Mirror halo','Oak shelf diffuser','Votive flame','Pendant diffuser','Hood diffuser','Undercabinet light')) or (
                 name in ('suiteModern','suiteModernKitchen') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
             glow(part)
     if model.startswith('window'):lit('Window',(-1,-y,1.66) if x < -2 else (x,.99,1.66),53,.85)
@@ -81,15 +83,22 @@ for o in objs:
     if model in ('kitchenLoftSink','kitchenLoftRange'):lit('Task light',(x+.1,-y,z+1.50),4,.34)
     if model=='lampTableReading':lit('Reading light',(x-.22,-y-.09,z+.43),10,.18)
     if model=='lampTableCeramic':lit('Lantern',(x,-y,z+.273),3,.25)
+    if model=='bathroomShowerSpa':lit('Niche',(x-.212,-y-.776,z+1.246),3,.23)
+    if model=='bathroomMirrorSpa':
+        for dx in (-.57,.57):
+            lit('Mirror wash', (x+dx,-y-.083,z+.449),5,.27)
+        lit('Mirror wash', (x,-y-.074,z+.868),5,.25)
+    if model=='bathroomLightLedge':lit('Ledge', (x,-y-.21,z-.05),9,.46)
+    if model=='bathroomBotanicalShelf':lit('Candles', (x+.26,-y-.27,z+.28),3,.25)
     if model=='bathroomLightGlobe':lit('Mirror globe',(x,-y-.42,z+.39),6,.22)
     if model=='bathroomLightStrip':lit('Indirect', (x+.27,-y,z-.11),7,.54)
     if model=='bathroomBathWindow':lit('Transom', (x+.31,-y,z+.4),15,.50)
     for part in parts:part.name=model+" "+part.name
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.262))
-art.finish(bpy.context.object,'Ground',{'suiteGraphiteKitchen':'E0E2E1','suiteModernKitchen':'D5CFC9','suiteModernBedroom':'D8CBC1','suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
+art.finish(bpy.context.object,'Ground',{'suiteModernBath':'756F68','suiteGraphiteKitchen':'E0E2E1','suiteModernKitchen':'D5CFC9','suiteModernBedroom':'D8CBC1','suiteModern':'D5DEE4','suiteOffice':'B4C7AC','suiteKids':'C9E0EF','suiteBedroom':'BED4B3','suiteBath':'DDC9DF','suiteChristmas':'9BAEA1','suiteKitchen':'E9CEA5'}.get(name,'F5D6A9'))
 graphite = name == 'suiteGraphiteKitchen'
-neutral = name in ('suiteModernBedroom','suiteModernKitchen') or graphite
-if neutral:
+neutral = name in ('suiteModernBath','suiteModernBedroom','suiteModernKitchen') or graphite
+if neutral and name != 'suiteModernBath':
     ground = bpy.context.object.data.materials[0].node_tree.nodes['Principled BSDF']
     ground.inputs['Emission Color'].default_value = (.77,.8,.82,1) if graphite else (.61,.53,.46,1)
     ground.inputs['Emission Strength'].default_value = .46
@@ -97,7 +106,7 @@ for source,color,power,loc,size in [('Warm key',(1,.90,.76),540,(2,-4,7),5),
                                   ('Fill',(1,.95,.89),245,(4,1,6),4),
                                   ('Rim',(1,.83,.59),410,(-3,4,8),5)]:
     obj=bpy.data.objects[source]
-    obj.data.energy=power
+    obj.data.energy=power * (.69 if name == 'suiteModernBath' else 1)
     obj.data.size=size
     obj.location=loc
     if graphite:

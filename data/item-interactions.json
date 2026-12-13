@@ -1410,5 +1410,29 @@
   },
   "kitchenThermos": {
     "cat": "investigate"
+  },
+  "bathroomShowerSpa": {
+    "cat": "investigate"
+  },
+  "bathroomBathSpa": {
+    "cat": "investigate"
+  },
+  "bathroomSpaVanity": {
+    "cat": "investigate",
+    "open": "doors",
+    "power": "water"
+  },
+  "bathroomMirrorSpa": {
+    "cat": "investigate"
+  },
+  "bathroomLightLedge": {
+    "cat": "investigate"
+  },
+  "bathroomBotanicalShelf": {
+    "cat": "investigate"
+  },
+  "windowSpa": {
+    "cat": "investigate",
+    "open": "window"
   }
 }

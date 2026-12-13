@@ -2602,6 +2602,48 @@
       "animated": false
     },
     {
+      "id": "bathroomShowerSpa",
+      "kind": "decoration",
+      "displaySize": 82.826051,
+      "animated": false
+    },
+    {
+      "id": "bathroomBathSpa",
+      "kind": "decoration",
+      "displaySize": 66.13985,
+      "animated": false
+    },
+    {
+      "id": "bathroomSpaVanity",
+      "kind": "decoration",
+      "displaySize": 65.759801,
+      "animated": false
+    },
+    {
+      "id": "bathroomMirrorSpa",
+      "kind": "decoration",
+      "displaySize": 46.260513,
+      "animated": false
+    },
+    {
+      "id": "bathroomLightLedge",
+      "kind": "decoration",
+      "displaySize": 64.970936,
+      "animated": false
+    },
+    {
+      "id": "bathroomBotanicalShelf",
+      "kind": "decoration",
+      "displaySize": 51.082482,
+      "animated": false
+    },
+    {
+      "id": "windowSpa",
+      "kind": "decoration",
+      "displaySize": 61.208416,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false
@@ -2778,6 +2820,11 @@
     },
     {
       "id": "room36",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room37",
       "kind": "room",
       "animated": false
     }

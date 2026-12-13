@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const wallPatterns = new Set(['paint','linen','stripe','sprig','panel','botanical','scallop','deco','beadboard','diamond','brick','trellis','tile','grasscloth','plaster','stars','daisy','tropical','waves','redbrick','concrete','arches','terrazzo','quatrefoil','gingham','wainscot','honeycomb','rainbow','mushroom','nautical']);
-const floorPatterns = new Set(['ash','pine','walnut','cherry','herringbone','classicOak','oak','checker','bamboo','tatami','concrete','slate','terrazzo','mosaic','parquet','stone','cork']);
+const wallPatterns = new Set(['paint','linen','stripe','sprig','panel','botanical','scallop','deco','beadboard','diamond','brick','trellis','tile','grasscloth','plaster','stars','daisy','tropical','waves','redbrick','concrete','arches','terrazzo','quatrefoil','gingham','wainscot','honeycomb','rainbow','mushroom','nautical','travertine']);
+const floorPatterns = new Set(['ash','pine','walnut','cherry','herringbone','classicOak','oak','checker','bamboo','tatami','concrete','slate','terrazzo','mosaic','parquet','stone','cork','travertine']);
 const json = value => JSON.stringify(value, null, 2) + '\n';
 
 export function planCatalog(root) {
@@ -65,7 +65,7 @@ export function planCatalog(root) {
       const pattern = room.floor.pattern;
       const group = ['classicOak','oak','pine','walnut','cherry','ash','bamboo'].includes(pattern) ? 'boards'
         : ['herringbone','parquet','tatami'].includes(pattern) ? pattern
-        : ['slate','mosaic','checker','stone'].includes(pattern) ? 'tile' : 'solid';
+        : ['slate','mosaic','checker','stone','travertine'].includes(pattern) ? 'tile' : 'solid';
       data.store.roomStyles['floor' + suffix] = { name: floorName, description: data.store.floorTypes[group] };
     }
     outputs.set(file,json(data));

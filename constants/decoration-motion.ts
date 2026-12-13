@@ -8,7 +8,7 @@ export function isWallSpotlightDecorationId(id: string): boolean {
 }
 
 export function isBathroomLightDecorationId(id: string): boolean {
-  return /^bathroomLight(Globe|Vanity|Strip)$/.test(id) || id === 'bathroomMirrorBacklit';
+  return /^bathroom(Light(Globe|Vanity|Strip|Ledge)|Mirror(Backlit|Spa))$/.test(id);
 }
 
 export const DEFAULT_SPOTLIGHT_ANGLE = -25;
@@ -25,6 +25,8 @@ export function normalizeSpotlightSwivel(value: unknown): number {
 export const SPOTLIGHT_PIVOT: [number, number, number] = [0, .30, .40];
 
 export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
+  bathroomLightLedge: [0, .04, .31],
+  bathroomMirrorSpa: [0, .64, .035],
   bathroomLightGlobe: [0, .39, .44],
   bathroomLightVanity: [0, .22, .25],
   bathroomMirrorBacklit: [0, .60, .20],

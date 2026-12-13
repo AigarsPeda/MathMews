@@ -72,4 +72,6 @@ export const FINISH_SWATCHES: Record<string, number> = {
   floor35: require("@/assets/3d/finishes/floor35.webp"),
   wall36: require("@/assets/3d/finishes/wall36.webp"),
   floor36: require("@/assets/3d/finishes/floor36.webp"),
+  wall37: require("@/assets/3d/finishes/wall37.webp"),
+  floor37: require("@/assets/3d/finishes/floor37.webp"),
 };

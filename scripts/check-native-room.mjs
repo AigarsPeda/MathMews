@@ -2181,7 +2181,7 @@ console.log('Verified hidden-room isolation, display-only viewport corrections, 
 
 // Bathroom journeys use authored basin/tray/seat anchors, retain their entry
 // side through washing, and leave safely when another command interrupts.
-const bathroomIds = ['bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni',
+const bathroomIds = ['bathroomBathSpa', 'bathroomShowerSpa', 'bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni',
   'bathroomBathOvalWhite', 'bathroomBathOvalSage', 'bathroomBathOvalRose', 'bathroomBathOvalCharcoal',
   'bathroomBathClawfootCream', 'bathroomBathClawfootNavy', 'bathroomJacuzziWhite', 'bathroomJacuzziSage'];
 for (const id of bathroomIds) for (const wallFlipped of [false, true]) for (const size of [id === 'bathroomWcAni' ? 1.3 : id === 'bathroomShowerCabin' ? 1 : 1.8, 2.2]) {
@@ -2237,7 +2237,7 @@ context.renderableManager = { getMaterialInstanceAt: entity => {
   });
   return bathMaterials.get(entity.name);
 } };
-for (const id of ['bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni', 'bathroomJacuzziWhite']) for (const fps of [30,60,120]) {
+for (const id of ['bathroomBathSpa', 'bathroomShowerSpa', 'bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni', 'bathroomJacuzziWhite']) for (const fps of [30,60,120]) {
   const room = w.buildNativeRoomWorld({ ...base, petSize:80, decorations:[{decorationId:id,instanceId:'fixture',scale:1.8,offset:{x:0,y:0}}] });
   const model=glb(id), fixture=room.objects[0], fixtureKind=fixture.bathroom.kind;
   toyRoot=matrix();toyNodes=new Map(model.nodes.map(n=>[n.name,n]));

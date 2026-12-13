@@ -1114,5 +1114,36 @@
       "name": "Лесная зелень",
       "description": "Матовая краска · Орех ёлочкой"
     }
+  },
+  {
+    "id": "room37",
+    "initialPrice": 30,
+    "wall": {
+      "pattern": "travertine",
+      "base": "B5A08A",
+      "ink": "786454"
+    },
+    "floor": {
+      "pattern": "travertine",
+      "base": "D8C6AF",
+      "ink": "98836F",
+      "names": {
+        "en": "Sand travertine",
+        "lv": "Smilškrāsas travertīns",
+        "ru": "Песочный травертин"
+      }
+    },
+    "en": {
+      "name": "Warm travertine",
+      "description": "Travertine slabs · Sand travertine"
+    },
+    "lv": {
+      "name": "Siltais travertīns",
+      "description": "Travertīna plāksnes · Smilškrāsas travertīns"
+    },
+    "ru": {
+      "name": "Тёплый травертин",
+      "description": "Плиты травертина · Песочный травертин"
+    }
   }
 ]

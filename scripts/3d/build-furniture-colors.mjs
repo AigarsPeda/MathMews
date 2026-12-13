@@ -5,6 +5,10 @@ import sharp from 'sharp';
 import { buildFurnitureMasks } from './build-furniture-masks.mjs';
 
 const rules = [
+  [/^bathroomBathSpa$/, /^Bath exterior /],
+  [/^bathroom(ShowerSpa|SpaVanity|LightLedge|BotanicalShelf)$/, /^Satin oak veneer$/],
+  [/^bathroomMirrorSpa$/, /^Bronze surround$/],
+  [/^windowSpa$/, /^Window area Garden frame/],
   [/^kitchen(GraphiteHood|Canisters|WireBasket)$/, /^Brushed copper$/],
   [/^kitchen(Graphite|BarStoolWire|Espresso|CupTray|Thermos)/, /^Powder coat$/],
   [/^kitchenLoft(Range|Sink|Pantry|Island)$/, /^Satin oak veneer$/],

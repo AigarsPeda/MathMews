@@ -818,7 +818,7 @@ for (const zoom of [1.73, 2.6, 3]) {
 }
 console.log('Verified decoration mode preserves fractional zoom and enables ball dragging with the correct scale.');
 
-for (const [decorationId, kind] of [['bathroomBathAni','bathWash'],['bathroomShowerCabin','showerWash'],['bathroomWcAni','toiletUse'],['bathroomJacuzziSage','bathWash']]) {
+for (const [decorationId, kind] of [['bathroomBathSpa','bathWash'],['bathroomShowerSpa','showerWash'],['bathroomBathAni','bathWash'],['bathroomShowerCabin','showerWash'],['bathroomWcAni','toiletUse'],['bathroomJacuzziSage','bathWash']]) {
   const fixture={decorationId,instanceId:'fixture',offset:{x:0,y:0}};
   cameraZoom=1;
   const nodes=render([fixture]);

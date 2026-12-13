@@ -57,6 +57,23 @@ for (const id of ROOM_PACK_IDS) {
         assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
+  if (id === 'suiteModernBath') {
+    assert.equal(target, 'bathroom');
+    assert.equal(pack.coinPrice, 195);
+    assert.equal(pack.singlesTotal, 326);
+    assert.equal(pack.items.length, 13);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    const { index } = load('@/constants/furniture-masks.json');
+    for (const { id: model } of spec.items) {
+      for (const lang of ['en', 'lv', 'ru'])
+        assert.ok(load('@/locales/' + lang + '.json').store.decorationName[model], model);
+      if (model === 'bathroomWcAni' || model === 'plantB') continue;
+      assert.equal(normalizeFurnitureColor(model, 'sage'), 'sage', model);
+      assert.ok(Number.isInteger(index[model]), model);
+      if (/^(bathroomBathSpa|bathroomShowerSpa|bathroomSpaVanity)$/.test(model))
+        assert.ok(Number.isInteger(index['plan:' + model]), model);
+    }
+  }
   if (id === 'suiteModernKitchen') {
     assert.equal(target, 'kitchen');
     assert.equal(pack.coinPrice, 170);
@@ -116,6 +133,39 @@ for (const id of ROOM_PACK_IDS) {
     const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
+    if (id === 'suiteModernBath') {
+      const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
+      const { buildRoomActivity } = load('@/utils/room-activities');
+      const { catScreenPoint, prepareNativeStep, hasNativeArrived } = load('@/utils/native-room-world');
+      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.equal(plan.items.length, 6);
+      assert.ok(plan.door);
+      for (const model of ['bathroomLightLedge', 'bathroomMirrorSpa'])
+        assert.ok(world.objects.find(o => o.modelId === model).poweredOn);
+      const options = { ...frame, petSize, decorations: saved.placedDecorations, toys: [], ownedToyIds: [],
+        nativeWorld: world, homeOffset: saved.roomPetOffset, hungry: false, asleep: false };
+      for (const [model, command] of [['bathroomShowerSpa','showerWash'], ['bathroomBathSpa','bathWash'], ['bathroomWcAni','toiletUse']]) {
+        const fixture = world.objects.find(o => o.modelId === model);
+        const action = buildRoomActivity(options, 0, command, fixture.instanceId);
+        let position = world.home;
+        for (const [i, step] of action.steps.entries()) {
+          const prepared = prepareNativeStep(action, step, catScreenPoint(position, world), world, position[1]);
+          assert.ok(!prepared.native.blocked, model + ' ' + frame.width);
+          if (step.bathroomPhase === 'enter') {
+            const [x,,z] = position;
+            if (command === 'showerWash') {
+              assert.ok(x > fixture.max[0] && z < fixture.position[2], 'Enter the shower through the open half');
+            } else if (command === 'bathWash') {
+              assert.ok(Math.abs(x - fixture.position[0]) < .4 * fixture.scale, 'Avoid the bath caddy and tap');
+            }
+            assert.ok(hasNativeArrived(prepared.native.path.at(-1), fixture.bathroom.contact));
+          }
+          action.steps[i] = prepared;
+          position = prepared.native.path.at(-1);
+        }
+        assert.ok(hasNativeArrived(position, world.home));
+      }
+    }
     if (id === 'suiteModernBedroom') {
       const piece = model => world.objects.find(item => item.modelId === model);
       const stands = world.objects.filter(o => o.modelId === 'bedroomLoftStand').sort((a,b) => a.position[0] - b.position[0]);

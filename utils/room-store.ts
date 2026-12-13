@@ -13,12 +13,12 @@ function group(section: RoomSection, pattern: string): FinishFilter {
   if (section === 'wall') {
     if (['paint', 'plaster'].includes(pattern)) return 'paint';
     if (['panel', 'beadboard', 'wainscot', 'nautical'].includes(pattern)) return 'panel';
-    if (['brick', 'redbrick', 'concrete', 'tile', 'terrazzo'].includes(pattern)) return 'masonry';
+    if (['brick', 'redbrick', 'concrete', 'tile', 'terrazzo', 'travertine'].includes(pattern)) return 'masonry';
     return 'paper';
   }
   if (['classicOak', 'oak', 'bamboo', 'ash', 'pine', 'cherry', 'walnut'].includes(pattern)) return 'wood';
   if (['parquet', 'herringbone'].includes(pattern)) return 'parquet';
-  if (['checker', 'stone', 'slate', 'mosaic'].includes(pattern)) return 'tile';
+  if (['checker', 'stone', 'slate', 'mosaic', 'travertine'].includes(pattern)) return 'tile';
   return 'other';
 }
 

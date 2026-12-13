@@ -6,6 +6,12 @@ type AnimatedEntry = { source: number; sheetWidth: number; sheetHeight: number; 
 
 /** Bathroom pack — shown in the dedicated store tab. */
 export const BATHROOM_DECORATION_CATALOG = {
+  bathroomShowerSpa: { source: require("@/assets/3d/decoration/bathroomShowerSpa.png"), displaySize: 82.826051 },
+  bathroomBathSpa: { source: require("@/assets/3d/decoration/bathroomBathSpa.png"), displaySize: 66.13985 },
+  bathroomSpaVanity: { source: require("@/assets/3d/decoration/bathroomSpaVanity.png"), displaySize: 65.759801 },
+  bathroomMirrorSpa: { source: require("@/assets/3d/decoration/bathroomMirrorSpa.png"), displaySize: 46.260513 },
+  bathroomLightLedge: { source: require("@/assets/3d/decoration/bathroomLightLedge.png"), displaySize: 64.970936 },
+  bathroomBotanicalShelf: { source: require("@/assets/3d/decoration/bathroomBotanicalShelf.png"), displaySize: 51.082482 },
   bathroomLightGlobe: { source: require("@/assets/3d/decoration/bathroomLightGlobe.png"), displaySize: 32 },
   bathroomLightVanity: { source: require("@/assets/3d/decoration/bathroomLightVanity.png"), displaySize: 48 },
   bathroomMirrorBacklit: { source: require("@/assets/3d/decoration/bathroomMirrorBacklit.png"), displaySize: 48 },
@@ -53,7 +59,7 @@ export const BATHROOM_DECORATION_CATALOG = {
 export type BathroomDecorationId = keyof typeof BATHROOM_DECORATION_CATALOG;
 
 export const BATHROOM_LIGHT_DECORATION_IDS = [
-  'bathroomLightGlobe', 'bathroomLightVanity', 'bathroomMirrorBacklit', 'bathroomLightStrip',
+  'bathroomLightLedge', 'bathroomMirrorSpa', 'bathroomLightGlobe', 'bathroomLightVanity', 'bathroomMirrorBacklit', 'bathroomLightStrip',
 ] as const satisfies readonly BathroomDecorationId[];
 
 export const BATHROOM_DECORATION_IDS = Object.keys(

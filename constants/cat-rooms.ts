@@ -36,6 +36,7 @@ export const CAT_ROOM_SOURCES = {
   room34: require("@/assets/3d/rooms/room34.png"),
   room35: require("@/assets/3d/rooms/room35.png"),
   room36: require("@/assets/3d/rooms/room36.png"),
+  room37: require("@/assets/3d/rooms/room37.png"),
 } as const;
 
 export type CatRoomId = keyof typeof CAT_ROOM_SOURCES;

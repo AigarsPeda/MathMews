@@ -182,4 +182,7 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "kitchenGraphitePantry": { source: require("@/assets/3d/plan/kitchenGraphitePantry.webp"), span: 2.894 },
   "kitchenGraphiteIsland": { source: require("@/assets/3d/plan/kitchenGraphiteIsland.webp"), span: 4.33331 },
   "kitchenBarStoolWire": { source: require("@/assets/3d/plan/kitchenBarStoolWire.webp"), span: 1.22781 },
+  "bathroomShowerSpa": { source: require("@/assets/3d/plan/bathroomShowerSpa.webp"), span: 4.61732 },
+  "bathroomBathSpa": { source: require("@/assets/3d/plan/bathroomBathSpa.webp"), span: 3.69191 },
+  "bathroomSpaVanity": { source: require("@/assets/3d/plan/bathroomSpaVanity.webp"), span: 4.04519 },
 };

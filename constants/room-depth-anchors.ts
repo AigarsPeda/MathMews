@@ -432,5 +432,12 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "kitchenCupTray": 0.2402,
   "kitchenCanisters": 0.3535,
   "kitchenWireBasket": 0.3496,
-  "kitchenThermos": 0.4355
+  "kitchenThermos": 0.4355,
+  "bathroomShowerSpa": 0.4355,
+  "bathroomBathSpa": 0.2129,
+  "bathroomSpaVanity": 0.373,
+  "bathroomMirrorSpa": 0.3848,
+  "bathroomLightLedge": 0.2598,
+  "bathroomBotanicalShelf": 0.4082,
+  "windowSpa": 0.3535
 };

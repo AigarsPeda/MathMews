@@ -48,6 +48,8 @@ export const STORE_PLACEMENT_SCALES = {
   officeGlassWall: 1.2, officePartition: 1.4,
   officeTrashEmpty: 1.3, officeTrashFull: .8, officeTrashSquare: .7,
   shelfWood: 1.6, shelfBlue: 1.6, shelfGreen: 1.6,
+  bathroomBathSpa: 1.8, bathroomShowerSpa: 1.8, bathroomSpaVanity: 1.6,
+  bathroomMirrorSpa: 1.4, bathroomLightLedge: 1.5, bathroomBotanicalShelf: 1.3, windowSpa: 1.3,
   bathroomShowerCabin: 1.8, bathroomShowerBin: 2.2, bathroomWcFurniture: 1.2,
   bathroomLaundryHamper: 1.2, bathroomTowelStand: 1.4, bathroomBathWindow: 1.4,
   bathroomShowerFloor: 1.8, bathroomShowerTray: 1.8,

@@ -66,6 +66,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "officeGlassWall", "officePartition", "officeProjectorScreenAni",
   "officeTvOff", "japaneseDoorAni", "japaneseSlidingDoorAni",
   "livingShelvingA", "livingShelvingB", "japaneseShelf",
+  "bathroomBathSpa", "bathroomShowerSpa", "bathroomSpaVanity", "bathroomBotanicalShelf",
   "bathroomLongShelf", "bathroomSmallShelf", "bathroomMirror",
   "bathroomBathWindow", "bathroomHanger", "bathroomHangingTowel",
   "bathroomShowerTap", "bathroomTapShower", "bathroomTapWall",

@@ -848,7 +848,14 @@
       "kitchenCupTray": "Кофейные чашки на подносе",
       "kitchenCanisters": "Пара медных баночек",
       "kitchenWireBasket": "Проволочная корзина",
-      "kitchenThermos": "Термос с блюдцем"
+      "kitchenThermos": "Термос с блюдцем",
+      "bathroomShowerSpa": "Стеклянная душевая с тропическим душем",
+      "bathroomBathSpa": "Отдельно стоящая ванна с дубовой полкой",
+      "bathroomSpaVanity": "Дубовая тумба с каменной столешницей и раковиной",
+      "bathroomMirrorSpa": "Прямоугольное зеркало с подсветкой",
+      "bathroomLightLedge": "Полка с подсветкой и дубовыми рейками",
+      "bathroomBotanicalShelf": "Полка со свечами и ботанической иллюстрацией",
+      "windowSpa": "Окно с каскадом плюща"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -1116,6 +1123,10 @@
       "room36": {
         "name": "Лесная зелень",
         "description": "Матовая краска · Орех ёлочкой"
+      },
+      "room37": {
+        "name": "Тёплый травертин",
+        "description": "Плиты травертина · Песочный травертин"
       },
       "wall1": {
         "name": "Розовое белье",
@@ -1404,6 +1415,14 @@
       "floor36": {
         "name": "Орех ёлочкой",
         "description": "Ёлочка"
+      },
+      "wall37": {
+        "name": "Тёплый травертин",
+        "description": "Плиты травертина"
+      },
+      "floor37": {
+        "name": "Песочный травертин",
+        "description": "Плитка"
       }
     },
     "sale": "Распродажа",
@@ -1471,7 +1490,8 @@
       "suiteChristmas": "Рождество",
       "suiteModernBedroom": "Современная спальня",
       "suiteModernKitchen": "Современная кухня",
-      "suiteGraphiteKitchen": "Графитовая кухня"
+      "suiteGraphiteKitchen": "Графитовая кухня",
+      "suiteModernBath": "Современная ванная"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
     "packNeedCoins": "Для этого набора нужно больше монет.",

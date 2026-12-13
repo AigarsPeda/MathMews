@@ -10,6 +10,7 @@ type SheetEntry = {
 
 /** Windows pack — shown in the dedicated store tab. */
 export const WINDOW_DECORATION_CATALOG = {
+  windowSpa: { source: require("@/assets/3d/decoration/windowSpa.png"), displaySize: 61.208416 },
   windowWhiteClassic: { source: require("@/assets/3d/decoration/windowWhiteClassic.png"), displaySize: 64 },
   windowOakWide: { source: require("@/assets/3d/decoration/windowOakWide.png"), displaySize: 72 },
   windowArched: { source: require("@/assets/3d/decoration/windowArched.png"), displaySize: 68 },

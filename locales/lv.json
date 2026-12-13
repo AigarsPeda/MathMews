@@ -847,7 +847,14 @@
       "kitchenCupTray": "Kafijas tasītes uz paplātes",
       "kitchenCanisters": "Divi vara trauciņi",
       "kitchenWireBasket": "Stiepļu grozs",
-      "kitchenThermos": "Termoss ar apakštasīti"
+      "kitchenThermos": "Termoss ar apakštasīti",
+      "bathroomShowerSpa": "Lietus duša ar stikla sienu",
+      "bathroomBathSpa": "Brīvstāvoša vanna ar ozola paplāti",
+      "bathroomSpaVanity": "Ozola skapītis ar akmens virsmu un izlietni",
+      "bathroomMirrorSpa": "Taisnstūra spogulis ar fona gaismu",
+      "bathroomLightLedge": "Izgaismots plaukts ar ozola līstēm",
+      "bathroomBotanicalShelf": "Plaukts ar svecēm un auga ilustrāciju",
+      "windowSpa": "Logs ar nokarenu efeju"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1115,6 +1122,10 @@
       "room36": {
         "name": "Meža zaļais",
         "description": "Matēta krāsa · Riekstkoks skujiņā"
+      },
+      "room37": {
+        "name": "Siltais travertīns",
+        "description": "Travertīna plāksnes · Smilškrāsas travertīns"
       },
       "wall1": {
         "name": "Rozā lins",
@@ -1403,6 +1414,14 @@
       "floor36": {
         "name": "Riekstkoks skujiņā",
         "description": "Skujiņu raksts"
+      },
+      "wall37": {
+        "name": "Siltais travertīns",
+        "description": "Travertīna plāksnes"
+      },
+      "floor37": {
+        "name": "Smilškrāsas travertīns",
+        "description": "Flīzes"
       }
     },
     "sale": "Atlaide",
@@ -1467,7 +1486,8 @@
       "suiteChristmas": "Ziemassvētki",
       "suiteModernBedroom": "Moderna guļamistaba",
       "suiteModernKitchen": "Moderna virtuve",
-      "suiteGraphiteKitchen": "Grafīta virtuve"
+      "suiteGraphiteKitchen": "Grafīta virtuve",
+      "suiteModernBath": "Moderna vannasistaba"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
     "packNeedCoins": "Šim komplektam vajag vairāk monētu.",

@@ -57,7 +57,7 @@ for (const id of load('@/constants/bathroom-decorations').BATHROOM_LIGHT_DECORAT
     assert.equal(saved[1].poweredOn,true,'The second fixture remains lit after save/reload');
   }
 }
-console.log('Verified four bathroom lights, diffuse illumination, isolated diffuser materials, both wall mounts, live dragging and independent saved power at phone/tablet sizes.');
+console.log('Verified all bathroom lights, diffuse illumination, isolated diffuser materials, both wall mounts, live dragging and independent saved power at phone/tablet sizes.');
 const english = data('locales/en.json'), latvian = data('locales/lv.json');
 assert.equal(ids.length, 6);
 for (const id of ids) {

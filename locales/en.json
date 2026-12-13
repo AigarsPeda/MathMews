@@ -846,7 +846,14 @@
       "kitchenCupTray": "Coffee cups on a tray",
       "kitchenCanisters": "Pair of copper tins",
       "kitchenWireBasket": "Wire basket",
-      "kitchenThermos": "Thermos with saucer"
+      "kitchenThermos": "Thermos with saucer",
+      "bathroomShowerSpa": "Walk-in rain shower",
+      "bathroomBathSpa": "Soaking tub with oak tray",
+      "bathroomSpaVanity": "Oak vanity with stone top",
+      "bathroomMirrorSpa": "Soft-lit rectangular mirror",
+      "bathroomLightLedge": "Illuminated slatted oak shelf",
+      "bathroomBotanicalShelf": "Botanical print and candle shelf",
+      "windowSpa": "Garden window with trailing ivy"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1114,6 +1121,10 @@
       "room36": {
         "name": "Forest green",
         "description": "Matte paint · Walnut chevrons"
+      },
+      "room37": {
+        "name": "Warm travertine",
+        "description": "Travertine slabs · Sand travertine"
       },
       "wall1": {
         "name": "Rose linen",
@@ -1402,6 +1413,14 @@
       "floor36": {
         "name": "Walnut chevrons",
         "description": "Herringbone"
+      },
+      "wall37": {
+        "name": "Warm travertine",
+        "description": "Travertine slabs"
+      },
+      "floor37": {
+        "name": "Sand travertine",
+        "description": "Tiles"
       }
     },
     "sale": "Sale",
@@ -1463,7 +1482,8 @@
       "suiteChristmas": "Christmas",
       "suiteModernBedroom": "Modern bedroom",
       "suiteModernKitchen": "Modern kitchen",
-      "suiteGraphiteKitchen": "Graphite kitchen"
+      "suiteGraphiteKitchen": "Graphite kitchen",
+      "suiteModernBath": "Modern bathroom"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",

@@ -23,7 +23,7 @@ furniture = re.compile(
     r'CopyMachine|MetallicCloset|WoodCloset|WaterDispenser)|'
     r'kitchen(?:Graphite(?:Oven|Sink|Counter|Pantry|Island)|Loft(?:Pantry|Range|Sink|Island)|Chair|BarStool|Island|Fridge|Range|SinkCabinet|DiningTable|'
     r'Modern(?:FloorShelf|Sink|Counter|Induction|Fridge|Island))|'
-    r'bedroom(?!Slippers|LoftPanel)|bathroom(?:Bath(?!Window)|Jacuzzi|DoubleVanity|'
+    r'bedroom(?!Slippers|LoftPanel)|bathroom(?:Bath(?!Window)|Jacuzzi|DoubleVanity|SpaVanity|ShowerSpa|'
     r'Shower(?:Cabin|Floor|Tray|Bin)|LaundryHamper|TowelStand|Wc(?:Ani|Furniture))'
 )
 

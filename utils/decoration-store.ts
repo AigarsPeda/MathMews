@@ -93,7 +93,7 @@ export const FURNITURE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_STORAGE_ID
   "japaneseClosetDoor2Closed", "japaneseClosetDoor2Open", "japaneseCartonBox",
   "officeRack", "officeLongRack", "officeMetallicClosetAni", "officeWoodClosetAni",
   "officeCartonBox", "officeWhiteBox", "bathroomLongShelf", "bathroomSmallShelf",
-  "bathroomLaundryHamper", "kitchenWallCabinetSage", "kitchenWallCabinetOak",
+  "bathroomSpaVanity", "bathroomBotanicalShelf", "bathroomLaundryHamper", "kitchenWallCabinetSage", "kitchenWallCabinetOak",
   "kitchenGraphitePantry", "kitchenGraphiteSink",
   "kitchenWallCabinetGlass", "kitchenLoftPantry", "kitchenLoftSink", "kitchenSinkCabinet", "bedroomDresser", "bedroomWardrobe",
 ]);
@@ -173,6 +173,8 @@ export const BEDROOM_DECORATION_STORE_IDS = storeIds(
 );
 export const HALLOWEEN_DECORATION_STORE_IDS = storeIds(HALLOWEEN_DECORATION_IDS);
 export const BATHROOM_DECORATION_STORE_IDS = storeIds(
+  ["bathroomBathSpa", "bathroomShowerSpa", "bathroomSpaVanity", "bathroomMirrorSpa",
+   "bathroomLightLedge", "bathroomBotanicalShelf", "windowSpa"],
   ["bathroomBathClawfootCream", "bathroomWcFurniture", "bathroomMirror", "bathroomLightGlobe",
    "bathroomShowerBin", "bathroomLaundryHamper", "bathroomTowelStand", "bathroomHangingTowel",
    "bathroomBathWindow", "bathroomSmallShelf", "bathroomWcAni", "rugBraidedRound", "bathroomBathCarpet", "plantB"],

@@ -228,5 +228,12 @@
   "kitchenCupTray": [{"tint":[1,1,1],"slots":["Cup handle","Cup handle.001","Cup handle.002","Demitasse","Demitasse.001","Demitasse.002"]}],
   "kitchenCanisters": [{"tint":[1,1,1],"slots":["Copper tin","Copper tin.001","Tin lid","Tin lid.001"]}],
   "kitchenWireBasket": [{"tint":[1,1,1],"slots":["Basket base","Wire","Wire rim","Wire rim.001","Wire rim.002","Wire rim.003","Wire.001","Wire.002","Wire.003","Wire.004","Wire.005","Wire.006","Wire.007","Wire.008","Wire.009","Wire.010","Wire.011","Wire.012","Wire.013","Wire.014","Wire.015","Wire.016","Wire.017","Wire.018","Wire.019"]}],
-  "kitchenThermos": [{"tint":[1,1,1],"slots":["Insulated flask"]}]
+  "kitchenThermos": [{"tint":[1,1,1],"slots":["Insulated flask"]}],
+  "bathroomShowerSpa": [{"tint":[0.30678,0.13675,0.0519],"slots":["Niche edge","Niche edge.001","Niche lip","Niche lip.001","Teak duckboard","Teak duckboard.001","Teak duckboard.002","Teak duckboard.003","Teak duckboard.004","Teak duckboard.005","Teak duckboard.006","Teak duckboard.007","Teak duckboard.008","Teak duckboard.009"]}],
+  "bathroomBathSpa": [{"tint":[1,1,1],"slots":["Inset foot","Oval bath shell"]}],
+  "bathroomSpaVanity": [{"tint":[0.30678,0.13675,0.0519],"slots":["Back","Base","Divider","Divider.001","Divider.002","Divider.003","Cabinet door","Cabinet door.001","Interior shelf","Linen shelf","Linen shelf.001","Stone dish","Stone dish.001"]}],
+  "bathroomMirrorSpa": [{"tint":[1,1,1],"slots":["Rim.001"]}],
+  "bathroomLightLedge": [{"tint":[0.30678,0.13675,0.0519],"slots":["Floating oak shelf","Fluted oak","Fluted oak.001","Fluted oak.002","Fluted oak.003","Fluted oak.004","Fluted oak.005","Fluted oak.006","Fluted oak.007","Fluted oak.008","Fluted oak.009","Fluted oak.010","Fluted oak.011","Fluted oak.012","Fluted oak.013","Fluted oak.014","Fluted oak.015","Fluted oak.016","Fluted oak.017","Fluted oak.018","Fluted oak.019","Fluted oak.020","Fluted oak.021","Fluted oak.022","Fluted oak.023","Fluted oak.024","Fluted oak.025","Fluted oak.026","Fluted oak.027","Fluted oak.028"]}],
+  "bathroomBotanicalShelf": [{"tint":[0.30678,0.13675,0.0519],"slots":["Botanical frame","Candle ledge","Wall backplate"]}],
+  "windowSpa": [{"tint":[1,1,1],"slots":["Frame rail","Frame rail.001","Window crossbar","Window muntin","Window jamb","Window jamb.001"]}]
 }

@@ -977,7 +977,12 @@ export function findBathroomApproach(start: Vec3, object: NativeRoomObject, worl
   const span = object.bathroom.kind === 'bath' ? Math.PI : object.bathroom.kind === 'shower' ? Math.PI / 2 : Math.PI / 4;
   for (let i = 0; i < 33; i++) {
     const turn = i % 2 ? (i + 1) / 2 : -i / 2;
-    const angle = object.heading + turn / 16 * span;
+    const offset = turn / 16 * span;
+    // The target fixture is excluded from jump collisions. Restrict its entry
+    // rays to the gap between the glass panels or the clear part of the rim.
+    if (object.modelId === 'bathroomShowerSpa' && Math.abs(offset) > Math.PI / 8) continue;
+    if (object.modelId === 'bathroomBathSpa' && Math.abs(Math.sin(offset)) > .3) continue;
+    const angle = object.heading + offset;
     const x = Math.sin(angle), z = Math.cos(angle);
     // Clear the fixture's face even when approaching it at an angle.
     // Adding clearance along the ray leaves diagonal entries too close.

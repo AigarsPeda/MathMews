@@ -158,8 +158,9 @@ def rig_item_interactions(id, h):
         if panes:
             lo,hi=bounds(panes);w=hi[0]-lo[0];height=hi[2]-lo[2];y=lo[1]-(.003 if id=='windowPlain' else .04)
             sash_depth=.006 if id=='windowPlain' else .045
-            for x in (lo[0],hi[0]):group.append(box('Opening sash upright',(x,y,(lo[2]+hi[2])/2),(.04,sash_depth,height),'cream',.008))
-            for z in (lo[2],hi[2]):group.append(box('Opening sash rail',((lo[0]+hi[0])/2,y,z),(w,sash_depth,.04),'cream',.008))
+            frame = '352F29' if id=='windowSpa' else 'cream'
+            for x in (lo[0],hi[0]):group.append(box('Opening sash upright',(x,y,(lo[2]+hi[2])/2),(.04,sash_depth,height),frame,.008))
+            for z in (lo[2],hi[2]):group.append(box('Opening sash rail',((lo[0]+hi[0])/2,y,z),(w,sash_depth,.04),frame,.008))
             # Outer frame crossbars should remain stationary on authored modern windows.
             if id in ('windowWhiteClassic','windowOakWide'):group=[o for o in group if not o.name.startswith('Window crossbar')]
             attach(group,(lo[0],y,lo[2]),-math.radians(65))
@@ -208,6 +209,7 @@ def rig_item_interactions(id, h):
             if id.startswith('kitchenModernSink'):outlets=[(-.25,.10,1.55,.99)]
             elif id=='kitchenGraphiteSink':outlets=[(.111,.008,1.51,.964)]
             elif id=='kitchenLoftSink':outlets=[(0,.018,1.565,1.003)]
+            elif id=='bathroomSpaVanity':outlets=[(0,-.015,1.487,1.166)]
             elif id=='bathroomWcFurniture':outlets=[(0,-.015,1.29,1.057)]
             elif id in ('bathroomDoubleVanity','kitchenSinkCabinet'):outlets=[(x,.02,1.28,1.055) for x in ((-.49,.49) if id=='bathroomDoubleVanity' else (0,))]
             elif id=='officeWaterDispenserAni':outlets=[(-.14,-.42,1.10,.87)]
