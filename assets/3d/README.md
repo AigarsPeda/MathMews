@@ -30,6 +30,8 @@ npm run assets:3d -- --only sofaA --refresh
 npm run assets:verify
 ```
 
+Run `npm run assets:native -- -- --wall-weather` to rebuild only the shared wall trim, snow, puddles and leaves. The first separator is for npm and the second is for Blender. The command writes `native/wall-weather.glb` and four transparent `wall-weather/*.webp` overlays for simple graphics. Both use the geometry in `scripts/3d/wall_weather.py`.
+
 The native command writes intermediate catalog blends under `/tmp/brainpet-native-blends`. To rebuild just cats, run:
 
 ```sh

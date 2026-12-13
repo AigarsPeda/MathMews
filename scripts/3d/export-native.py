@@ -1,5 +1,5 @@
 """Export the game's original models and all cat actions for native Filament.
-Blender --background --python scripts/3d/export-native.py -- [--items|--cats|--food-spill|--feeding-effects]
+Blender --background --python scripts/3d/export-native.py -- [--items|--cats|--food-spill|--feeding-effects|--wall-weather]
 Use --items --id=catTreePink to rebuild selected items without exporting cats.
 The saved catalog IDs and the original raster framing are retained in metadata.
 """
@@ -338,7 +338,18 @@ def cats():
  import runpy
  renderer=runpy.run_path(str(ROOT/'scripts/3d/render-native-branding.py'))
  renderer['regenerate'](renderer['selected_skins'](ARGS))
-if '--guided-feather' in ARGS:
+
+def wall_weather_model():
+ from types import SimpleNamespace
+ import wall_weather
+ clear()
+ art=SimpleNamespace(**scope)
+ export(OUT/'wall-weather.glb',wall_weather.build(art))
+ wall_weather.render_overlays(art,OUT.parent/'wall-weather')
+
+if '--wall-weather' in ARGS:
+ wall_weather_model()
+elif '--guided-feather' in ARGS:
  guided_feather()
 else:
  if '--food-spill' in ARGS:food_spill()
@@ -346,3 +357,4 @@ else:
  if '--cats' not in ARGS and '--food-spill' not in ARGS and '--feeding-effects' not in ARGS:items()
  if '--items' not in ARGS and '--food-spill' not in ARGS and '--feeding-effects' not in ARGS:
   cats()
+ if not ARGS:wall_weather_model()

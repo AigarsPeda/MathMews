@@ -152,7 +152,9 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     '@react-native-async-storage/async-storage': {},
   };
   const drawFrames = new Map();
-  if (screen === 'contact-shadows' || screen === 'lamp-light') {
+  const nativeEffect = ['contact-shadows', 'lamp-light', 'wall-weather'].includes(screen);
+  const sceneEntities = new Set();
+  if (nativeEffect) {
     const matrix = (pose = {}) => ({ pose,
       scaling: scale => matrix({ ...pose, scale }), rotate: heading => matrix({ ...pose, heading }),
       translate: position => matrix({ ...pose, position }) });
@@ -163,6 +165,21 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       scene: { addEntities: () => calls.push(['addShadow']), removeEntities: () => calls.push(['removeShadow']) },
       lightManager: { shadowMapsSupported: true, setPosition: (_light, position) => calls.push(['lightPosition', position]), setDirection() {} },
     };
+    if (screen === 'wall-weather') {
+      // Read the shipped nodes so a renamed or missing Blender layer fails this test.
+      const bytes = fs.readFileSync('assets/3d/native/wall-weather.glb');
+      const { nodes } = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+      asset.getFirstEntityByName = name => nodes.find(node => node.name === name);
+      nativeContext.transformManager.getTransform = node => ({ translation: node.translation });
+      nativeContext.transformManager.setTransform = (node, { pose }) => {
+        node.translation = pose.position;
+        calls.push([node.name, pose]);
+      };
+      nativeContext.scene = {
+        addEntities: entries => entries.forEach(node => sceneEntities.add(node.name)),
+        removeEntities: entries => entries.forEach(node => sceneEntities.delete(node.name)),
+      };
+    }
     Object.assign(mocks['react-native-filament'], {
       useFilamentContext: () => nativeContext,
       useModel: () => { counts.set('modelHooks', (counts.get('modelHooks') ?? 0) + 1); return { state: 'loaded', asset, rootEntity: entity }; },
@@ -172,7 +189,13 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
         // eslint-disable-next-line react-hooks/exhaustive-deps
         return React.useMemo(() => ({ config }), [config.intensity, config.castShadows]);
       },
-      useEntityInScene() {},
+      useEntityInScene(scene, node) {
+        React.useEffect(() => {
+          if (!node?.name) return;
+          scene.addEntities([node]);
+          return () => scene.removeEntities([node]);
+        }, [scene, node]);
+      },
       // Match the native worklet hook's mount-only effect.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       useWorkletEffect: fn => React.useEffect(fn, []),
@@ -204,14 +227,14 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     mocks['./use-model-shadows'] = { useModelShadows() {} };
     for (const name of ['NativeFoodSpill', 'NativeAirflow', 'NativeFireplace', 'NativeLampLight', 'NativeSpotlightHead',
       'NativeLampGlow', 'NativeContactShadows', 'NativeCurtain', 'NativeItemInteraction', 'NativeFridge',
-      'NativeLightning', 'NativeWorldLighting', 'NativeWindowPane', 'NativeWindowWeather']) mocks[`./${name}`] = { [name]: view(name) };
+      'NativeLightning', 'NativeWorldLighting', 'NativeWindowPane', 'NativeWindowWeather', 'NativeWallWeather']) mocks[`./${name}`] = { [name]: view(name) };
   }
   if (screen === 'clock-hook' || screen === 'mood' || screen === 'home' || screen === 'stage' || screen === 'home-stage') delete mocks['@/hooks/use-world-clock-now'];
   if (screen === 'home') delete mocks['@/hooks/use-cat-bedtime'];
   if (screen === 'room-editor') delete mocks['@/hooks/use-room-editor'];
   function load(id, base = process.cwd()) {
     if (id in mocks) return mocks[id];
-    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(['contact-shadows', 'lamp-light'].includes(screen) && /\/Native(ContactShadows|LampLight)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
+    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(nativeEffect && /\/Native(ContactShadows|LampLight|WallWeather)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
       const name = id.split('/').at(-1);
       return new Proxy({ [name]: view(name) }, { get: (target, key) => key === 'ROOM_NAVIGATION_HEIGHT' ? 52 : key === 'MEAL_RING_SIZE' ? 28 : target[key] ?? view(key) });
     }
@@ -282,6 +305,8 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     { savedRoom: game.pet, homeRoomId: 'livingRoom', commitRoomEdit: actions.setPet, completeRoomActivity: actions.recordInteraction, ...stageProps }); }
   const emptyNativeWorld = { objects: [] };
   function NativeEffectsProbe() {
+    if (screen === 'wall-weather') return React.createElement(load('@/components/pet/native/NativeWallWeather').NativeWallWeather,
+      { active: true, reduceMotion: false, ...stageProps });
     return screen === 'contact-shadows'
       ? React.createElement(load('@/components/pet/native/NativeContactShadows').NativeContactShadows, { world: emptyNativeWorld, active: true, ...stageProps })
       : stageProps.object ? React.createElement(load('@/components/pet/native/NativeLampLight').NativeLampLight, { active: true, ...stageProps }) : null;
@@ -296,7 +321,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       : load('@/hooks/use-world-clock-now').useWorldClockNow(stageProps.intervalMs ?? 5000, stageProps.enabled);
     props.set('clockReading', value); return null;
   }
-  const Screen = screen === 'period-hook' || screen === 'clock-hook' ? ClockHookProbe : screen === 'native-scene' ? NativeSceneProbe : ['contact-shadows', 'lamp-light'].includes(screen) ? NativeEffectsProbe : screen === 'colliders' ? ColliderProbe : screen === 'puzzles' ? load('@/app/puzzles').default : screen === 'home-adapter' ? HomeAdapterProbe : screen === 'drag-target' ? DragTargetProbe : screen === 'room-editor' ? RoomEditorProbe : screen === 'overlay' ? OverlayProbe : screen === 'stage' ? StageProbe : screen === 'mood' ? MoodProbe : screen === 'store' ? load('@/app/store').default : screen === 'home' || screen === 'home-stage' ? load('@/app/index').default : load('@/components/economy/GameHeaderStats').GameHeaderStats;
+  const Screen = screen === 'period-hook' || screen === 'clock-hook' ? ClockHookProbe : screen === 'native-scene' ? NativeSceneProbe : nativeEffect ? NativeEffectsProbe : screen === 'colliders' ? ColliderProbe : screen === 'puzzles' ? load('@/app/puzzles').default : screen === 'home-adapter' ? HomeAdapterProbe : screen === 'drag-target' ? DragTargetProbe : screen === 'room-editor' ? RoomEditorProbe : screen === 'overlay' ? OverlayProbe : screen === 'stage' ? StageProbe : screen === 'mood' ? MoodProbe : screen === 'store' ? load('@/app/store').default : screen === 'home' || screen === 'home-stage' ? load('@/app/index').default : load('@/components/economy/GameHeaderStats').GameHeaderStats;
   const errors = [], onError = error => errors.push(error);
   const root = renderer.createContainer({}, 1, null, false, null, '', onError, onError, onError, null);
   async function update(fn) { await act(async () => { await fn(); }); if (errors.length) throw errors[0]; }
@@ -311,7 +336,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
             lives: game.progress.lives,
           })))))), root, null, null));
   await render();
-  return { drawFrames, props: name => props.get(name), count: name => counts.get(name) ?? 0, calls, load, update,
+  return { drawFrames, sceneEntities, props: name => props.get(name), count: name => counts.get(name) ?? 0, calls, load, update,
     get now() { return clock; },
     get timerCount() { return timers.size; },
     get frameCount() { return frames.size; },
@@ -1303,6 +1328,45 @@ test(`native scene callbacks keep identity and enforce current save guards (${mo
     assert.equal(saves.length, 1, 'The same callback resumes saving when the room is visible');
     assert.equal(ready.length, 1, 'The retained callback still reports scene readiness');
   } finally { await h.close(); }
+});
+
+test(`weather replaces only the top layer and paused rain stops drawing ripples (${mode})`, async () => {
+  const h = await harness('wall-weather', compiled);
+  const setWeather = weather => h.setStage({ clock: { realMs: h.now, worldMs: 0, speed: 1, weather } });
+  const expectLayers = (...layers) => assert.deepEqual(h.sceneEntities, new Set(['Wall trim', ...layers]));
+  const rain = () => {
+    expectLayers('rain', ...Array.from({ length: 5 }, (_, i) => 'Ripple ' + i));
+    assert.equal(h.drawFrames.size, 1);
+    const frame = [...h.drawFrames.values()][0];
+    for (let i = 0; i < 10; i++) frame({ timeSinceLastFrame: .1 });
+    return h.calls.slice(-5).map(([, pose]) => pose.position);
+  };
+  try {
+    expectLayers();
+    await setWeather('rain');
+    const positions = rain();
+    await h.setStage({ reduceMotion: true });
+    expectLayers('rain');
+    assert.equal(h.drawFrames.size, 0);
+    await h.setStage({ reduceMotion: false, active: false });
+    expectLayers('rain');
+    assert.equal(h.drawFrames.size, 0);
+    await h.setStage({ active: true });
+    assert.deepEqual(rain(), positions, 'Repeated rain starts at the same water level');
+    await setWeather('clear');
+    expectLayers();
+    await setWeather('leaves');
+    expectLayers('leaves');
+    await setWeather('snow');
+    expectLayers('snow');
+    await setWeather('auto');
+    expectLayers('rain', ...Array.from({ length: 5 }, (_, i) => 'Ripple ' + i));
+    await h.advance(3 * 3_600_000);
+    await h.tick();
+    expectLayers('snow');
+    assert.equal(h.drawFrames.size, 0);
+  } finally { await h.close(); }
+  assert.equal(h.sceneEntities.size, 0);
 });
 
 test(`shadow models stay mounted across visibility changes and resume live previews (${mode})`, async () => {

@@ -42,6 +42,7 @@ import { NativeWorldLighting } from './NativeWorldLighting';
 import { NativeWindowPane } from './NativeWindowPane';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import { NativeGuidedFeather } from '@/components/pet/native/NativeGuidedFeather';
+import { NativeWallWeather } from './NativeWallWeather';
 import { NativeWindowWeather } from './NativeWindowWeather';
 import { isWindowLightSource } from '@/utils/native-window-light';
 import { worldClockHandAngles, type WorldClock } from '@/utils/world-clock';
@@ -910,6 +911,7 @@ function Scene(props: Props) {
   {props.floorId && props.floorId !== (props.roomId ?? 'room1')
     ? <MixedRoom wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
     : <RoomModel id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
+  <NativeWallWeather clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
   <NativeContactShadows playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={props.world} editingObject={props.editingObject} active={visible}/>
   <NativeRoomColliders world={world} objects={props.world.objects}/>
   {props.world.objects.map(object => <RoomObject rugs={rugs} support={object.supportId ? props.world.objects.find(o => o.instanceId === object.supportId) : undefined} castFireShadows={object.modelId === 'livingFireplaceCream' && shadowLights.has(object.instanceId)} key={object.instanceId + ':' + object.modelId} watchTarget={props.travel?.watchingWindow === object.instanceId ? windowLeaf : undefined} careFocus={focus} mealClock={eatingFeeder === object ? catAnimationTime : undefined} curtainProgress={curtainProgress} lightning={lightning} windows={windows} worldClock={props.worldClock} editingObject={props.editingObject} previewReset={props.previewReset} spotlightPose={spotlightPose} object={object} onReady={handleObjectReady} registerPickEntities={registerPickEntities} world={world} catPresent={catPresent} catPosition={catPosition} pressure={pressure} rockingMotion={rockingMotion} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} playingId={props.playingId} playContact={props.playContact} active={objectMotion} lightingActive={lightingActive && hasLightingUpdates(object)} reduceMotion={reduceMotion} airflow={airflow} travel={props.travel} activityKey={props.activityKey} roomWidth={props.world.width} catRadius={props.world.radius} onPosition={props.onObjectPosition} onReleaseBall={props.onReleaseBall}/>)}

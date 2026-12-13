@@ -35,6 +35,10 @@ for (const [id, { source, span }] of Object.entries(planModels)) {
 for (const entry of inventory.filter(e => e.kind === 'bed' || /carpet|rug/i.test(e.id))) {
   assert.ok(planModels[entry.id], 'Missing bed or rug in floor plan ' + entry.id);
 }
+for (const weather of ['clear', 'rain', 'snow', 'leaves']) {
+  const overlay = await sharp(`assets/3d/wall-weather/${weather}.webp`).metadata();
+  assert.ok(overlay.hasAlpha && overlay.width === overlay.height, 'Invalid wall weather overlay ' + weather);
+}
 const frame = await sharp('assets/3d/plan/walls.webp').metadata();
 const door = await sharp('assets/3d/plan/entry.webp').metadata();
 assert.ok(frame.hasAlpha && frame.width * 117 === frame.height * 105 && door.hasAlpha && door.width === door.height);
