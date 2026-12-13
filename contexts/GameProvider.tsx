@@ -10,7 +10,7 @@ import { DEFAULT_HOME_ROOM_ID, type HomeRoomId } from "@/constants/home-rooms";
 import { roomDecorationEntry, type RoomDecorationEntry, type RoomDecorationTarget } from '@/utils/room-decoration-entry';
 import { changeWorldClock, createWorldClock, normalizeWorldClock, normalizeWeather, worldClockReading, type WorldClock, type WeatherMode } from '@/utils/world-clock';
 import { removeRoomNavigationDoors, restCatInViewedRoom, sendCatToRoom as moveCatToRoom, switchHomeRoom } from "@/utils/home-rooms";
-import { switchRoomLayout } from "@/utils/room-layout";
+import { canPurchaseRoomProduct, equipRoomProduct, isRoomProduct, ownsRoomProduct, type RoomProductId } from "@/utils/room-finishes";
 import { setRoomItemRotation } from "@/utils/room-rotation";
 import { applyPuzzleAnswer, applyFeed, applyFeedBite, currentPuzzleStreak } from "@/utils/game-operations";
 import type { Puzzle } from "@/types/puzzle";
@@ -42,8 +42,6 @@ import {
   scaleDecorationBy,
 } from "@/constants/decoration-variants";
 import { resolveCatSkinId, type CatSkinId } from "@/constants/cat-skins";
-import type { CatRoomId } from "@/constants/cat-rooms";
-import { resolveCatRoomId } from "@/constants/cat-rooms";
 import { resolveAsleepOnLoad } from "@/pet-display/engine/derive-mood";
 import type { PetProfile, PlacedDecoration, Progress, RoomItemOffset, RoomLayerItem, Wallet } from "@/types/game";
 import type {
@@ -156,8 +154,8 @@ type GameContextValue = {
   refreshWallet: () => Promise<void>;
   isWalletReady: boolean;
   purchaseVisualHelp: (puzzleId: string, cost: number) => boolean;
-  purchaseRoom: (roomId: CatRoomId, expectedPrice?: number) => Promise<RoomPurchaseResult>;
-  equipRoom: (roomId: CatRoomId) => boolean;
+  purchaseRoom: (roomId: RoomProductId, expectedPrice?: number) => Promise<RoomPurchaseResult>;
+  equipRoom: (roomId: RoomProductId) => boolean;
   visitHomeRoom: (roomId: HomeRoomId) => void;
   sendCatToRoom: (roomId: HomeRoomId, follow?: boolean) => void;
   placementDraft: { roomId: HomeRoomId; draft: RoomPlacementDraft } | null;
@@ -637,22 +635,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     setPet(current => moveCatToRoom(current, roomId, follow));
   }, [setPet]);
 
-  const purchaseRoom = useCallback(async (roomId: CatRoomId, expectedPrice?: number): Promise<RoomPurchaseResult> => {
-    const id = resolveCatRoomId(roomId);
-    if (!id) return "invalid_room";
-    if (saveRef.current.progress.roomsUnlocked.includes(id)) return "already_owned";
-    return spendCoins('room',id,expectedPrice);
+  const purchaseRoom = useCallback(async (roomId: RoomProductId, expectedPrice?: number): Promise<RoomPurchaseResult> => {
+    if (!isRoomProduct(roomId)) return "invalid_room";
+    if (!canPurchaseRoomProduct(saveRef.current.progress.roomsUnlocked, roomId)) return "already_owned";
+    return spendCoins('room',roomId,expectedPrice);
   },[spendCoins]);
 
-  const equipRoom = useCallback((roomId: CatRoomId) => {
-    const resolvedId = resolveCatRoomId(roomId);
+  const equipRoom = useCallback((roomId: RoomProductId) => {
     const current = saveRef.current;
-    if (!current.progress.roomsUnlocked.includes(resolvedId)) return false;
-
-    setSave({
-      ...current,
-      pet: switchRoomLayout(current.pet, resolvedId),
-    });
+    if (!isRoomProduct(roomId) || !ownsRoomProduct(current.progress.roomsUnlocked, roomId)) return false;
+    setSave({ ...current, pet: equipRoomProduct(current.pet, roomId, current.progress.roomsUnlocked) });
 
     return true;
   }, [setSave]);

@@ -1,0 +1,16 @@
+{
+  "project_ref": "jcfppquntstgxubtlvqo",
+  "verified_at": "2026-12-13T11:19:42.782455+00:00",
+  "migrations": [
+    "20261213110758_catalog_items.sql"
+  ],
+  "migration_sha256": "8d4e431ac78f0d44e1008fd1080ccd14b6c68d32735befecb39f45e71d5e42d1",
+  "sql_query_id": "f66b3da5-0f84-4b63-baf2-0dde9a741e81",
+  "catalog_items_before": 429,
+  "catalog_items": 507,
+  "added_items": 78,
+  "verified_room_prices": 108,
+  "wall_finishes": 36,
+  "floor_finishes": 36,
+  "all_base_prices_match": true
+}

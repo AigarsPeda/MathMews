@@ -1,3 +1,4 @@
+import { roomSurfaces } from '@/utils/room-finishes';
 import { triggerHaptic } from "@/utils/haptics";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
 import { PuzzleColors } from "@/constants/puzzle-theme";
@@ -617,9 +618,10 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   const renderStage = (savedRoomPet: PetProfile, visible: boolean) => {
     const draft = placementDraft && placementDraft.roomId === savedRoomPet.homeRoomId ? placementDraft.draft : undefined;
     const roomPet = stagedRooms.get(savedRoomPet) ?? savedRoomPet;
+    const finishes = roomSurfaces(roomPet);
     return (
     <HomeRoomStage
-      key={`${roomPet.homeRoomId ?? "livingRoom"}:${roomPet.roomId ?? "room1"}`}
+      key={`${roomPet.homeRoomId ?? "livingRoom"}:${finishes.wall}:${finishes.floor}`}
       worldClock={worldClock}
       nativeSceneMounted={shouldMountNativeRoom(roomPet.homeRoomId ?? "livingRoom")}
       roomVisible={visible && !transition}
@@ -655,7 +657,8 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       catSkinId={pet.catSkinId}
       stats={pet.stats}
       wisdom={wisdom}
-      roomId={roomPet.roomId}
+      roomId={finishes.wall}
+      floorId={finishes.floor}
       roomPetOffset={roomPet.roomPetOffset}
       bedId={roomPet.bedId}
       roomBedOffset={roomPet.roomBedOffset}

@@ -63,7 +63,11 @@ def wall_material(room_id):
     weave = .005 * (np.sin(x * math.pi * .72) + np.sin(y * math.pi * .8))
     amount = np.zeros_like(x)
     relief = weave.copy()
-    if pattern in ('linen', 'grasscloth', 'plaster'):
+    if pattern == 'paint':
+        weave *= 0
+        grain *= .55
+        relief = grain * 2 + cloud
+    elif pattern in ('linen', 'grasscloth', 'plaster'):
         if pattern == 'grasscloth':
             weave += .018 * np.sin(y * 2.1 + np.sin(x * .025))
         if pattern == 'plaster':
@@ -275,6 +279,31 @@ def floor_material(room_id):
         size = 32 if style == 'bamboo' else (64 if index % 2 else 48)
         pixels, relief = timber(x, y, size, rng, base, ink)
         roughness = .62
+    elif style in ('ash', 'walnut', 'pine', 'cherry'):
+        width = {'ash': 80, 'walnut': 53, 'cherry': 42, 'pine': 96}[style]
+        pixels, relief = timber(y, x, width, rng, base, ink)
+        if style == 'ash':
+            grain += .008 * np.sin(y * .96 + np.sin(x * .037))
+        if style == 'pine':
+            grain += .015 * np.sin(y * .36 + np.cos(x * .018))
+        roughness = .52 if style in ('walnut', 'cherry') else .71
+    elif style == 'herringbone':
+        # Interlocking 4:1 boards on a 45-degree grid. Each strip alternates
+        # horizontal and vertical ends at the stepped diagonal joint.
+        a, b = (x + y) / 54, (y - x) / 54
+        horizontal = (np.floor(a) - np.floor(b)) % 8 < 4
+        s = np.where(horizontal, b, a)
+        t = np.where(horizontal, a - np.floor(b), b - np.floor(a) - 1) % 4
+        board = np.floor(s) * 317 + np.where(horizontal, np.floor((a - np.floor(b)) / 8),
+                                              np.floor((b - np.floor(a) - 1) / 8) + .5)
+        phase = np.sin(board * 37.75)
+        amount = .4 + .23 * phase + np.where(horizontal, .06, -.06)
+        grain += .018 * np.sin(s * 14 + np.sin(t * 3 + phase)) + .009 * np.sin(s * 51 + t)
+        distance = np.minimum.reduce([s % 1, 1 - s % 1, t, 4 - t])
+        seam = np.exp(-(distance / .033) ** 2)
+        grain += .035 * np.exp(-((distance - .055) / .025) ** 2) - .16 * seam
+        relief = grain - .58 * seam
+        roughness = .56
     elif style in ('checker', 'slate', 'stone', 'mosaic'):
         count = 10 if style == 'mosaic' else 6
         col, row = np.floor(u * count), np.floor(v * count)
@@ -325,7 +354,7 @@ def floor_material(room_id):
     if pixels is None:
         pixels = rgb(base) + (rgb(ink) - rgb(base)) * amount[:, :, None]
     pixels += grain[:, :, None]
-    if style in ('parquet', 'mosaic', 'stone', 'terrazzo'):
+    if style in ('parquet', 'herringbone', 'mosaic', 'stone', 'terrazzo'):
         # A double inlaid line runs parallel to the exposed room edges.
         margin = np.minimum.reduce([u, v, 1 - u, 1 - v])
         band = ((margin > .052) & (margin < .062)) | ((margin > .069) & (margin < .072))

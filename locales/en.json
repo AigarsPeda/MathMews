@@ -362,7 +362,7 @@
     "decorateRoom": "Decorate room",
     "buyPlaceHint": "Buy an item, then place it in your room.",
     "title": "Pet Store",
-    "subtitleRooms": "Choose wallpaper, wall finishes and wood floors for this room.",
+    "subtitleRooms": "{{room}} · Use your finishes in any room.",
     "subtitleColors": "Buy new fur colors for your cat.",
     "subtitleBeds": "Buy cozy beds and place them in the room.",
     "subtitleToys": "Buy fun toys and scatter them around the room.",
@@ -373,7 +373,7 @@
     "subtitleDesks": "Work surfaces for the room.",
     "subtitleComputers": "Computers, keyboards, printers, and desk gadgets.",
     "subtitleConsoles": "Retro and modern game consoles.",
-    "tabRooms": "Rooms",
+    "tabRooms": "Finishes",
     "tabColors": "Colors",
     "tabBeds": "Beds",
     "tabToys": "Toys",
@@ -1011,6 +1011,318 @@
       "room30": {
         "name": "Nautical navy",
         "description": "Striped paneling · Checkerboard"
+      },
+      "room31": {
+        "name": "Vanilla",
+        "description": "Matte paint · Pale ash"
+      },
+      "room32": {
+        "name": "Soft sage",
+        "description": "Matte paint · American walnut"
+      },
+      "room33": {
+        "name": "Dusty rose",
+        "description": "Matte paint · Cherrywood"
+      },
+      "room34": {
+        "name": "Morning mist",
+        "description": "Matte paint · Maple chevrons"
+      },
+      "room35": {
+        "name": "Warm clay",
+        "description": "Matte paint · Golden pine"
+      },
+      "room36": {
+        "name": "Forest green",
+        "description": "Matte paint · Walnut chevrons"
+      },
+      "wall1": {
+        "name": "Rose linen",
+        "description": "Woven walls"
+      },
+      "floor1": {
+        "name": "Pale oak",
+        "description": "Wood planks"
+      },
+      "wall2": {
+        "name": "Coastal stripes",
+        "description": "Blue stripes"
+      },
+      "floor2": {
+        "name": "Sand oak",
+        "description": "Wood planks"
+      },
+      "wall3": {
+        "name": "Lavender sprigs",
+        "description": "Floral paper"
+      },
+      "floor3": {
+        "name": "Mist oak",
+        "description": "Wood planks"
+      },
+      "wall4": {
+        "name": "Warm oak",
+        "description": "Wood panels"
+      },
+      "floor4": {
+        "name": "Natural oak",
+        "description": "Wood planks"
+      },
+      "wall5": {
+        "name": "Botanical sage",
+        "description": "Leaf wallpaper"
+      },
+      "floor5": {
+        "name": "Honey oak",
+        "description": "Wood planks"
+      },
+      "wall6": {
+        "name": "Blush scallops",
+        "description": "Scallop paper"
+      },
+      "floor6": {
+        "name": "Almond oak",
+        "description": "Wood planks"
+      },
+      "wall7": {
+        "name": "Teal deco",
+        "description": "Fan wallpaper"
+      },
+      "floor7": {
+        "name": "Golden oak",
+        "description": "Wood planks"
+      },
+      "wall8": {
+        "name": "Country cream",
+        "description": "Beadboard"
+      },
+      "floor8": {
+        "name": "Wheat oak",
+        "description": "Wood planks"
+      },
+      "wall9": {
+        "name": "Honey diamonds",
+        "description": "Geometric paper"
+      },
+      "floor9": {
+        "name": "Caramel oak",
+        "description": "Wood planks"
+      },
+      "wall10": {
+        "name": "Soft loft",
+        "description": "Painted brick"
+      },
+      "floor10": {
+        "name": "Weathered oak",
+        "description": "Wood planks"
+      },
+      "wall11": {
+        "name": "Lilac trellis",
+        "description": "Trellis paper"
+      },
+      "floor11": {
+        "name": "Oat oak",
+        "description": "Wood planks"
+      },
+      "wall12": {
+        "name": "Blue tile",
+        "description": "Glazed tile"
+      },
+      "floor12": {
+        "name": "Pearl oak",
+        "description": "Wood planks"
+      },
+      "wall13": {
+        "name": "Sage grasscloth",
+        "description": "Woven fibers"
+      },
+      "floor13": {
+        "name": "Amber oak",
+        "description": "Wood planks"
+      },
+      "wall14": {
+        "name": "Terracotta",
+        "description": "Limewash plaster"
+      },
+      "floor14": {
+        "name": "Apricot oak",
+        "description": "Wood planks"
+      },
+      "wall15": {
+        "name": "Walnut retreat",
+        "description": "Wood panels"
+      },
+      "floor15": {
+        "name": "Toasted oak",
+        "description": "Wood planks"
+      },
+      "wall16": {
+        "name": "Midnight stars",
+        "description": "Gold stars"
+      },
+      "floor16": {
+        "name": "Smoked oak",
+        "description": "Wood planks"
+      },
+      "wall17": {
+        "name": "Cottage daisies",
+        "description": "Daisy paper"
+      },
+      "floor17": {
+        "name": "Sage checks",
+        "description": "Tiles"
+      },
+      "wall18": {
+        "name": "Tropical canopy",
+        "description": "Tropical leaves"
+      },
+      "floor18": {
+        "name": "Golden bamboo",
+        "description": "Wood planks"
+      },
+      "wall19": {
+        "name": "Japanese waves",
+        "description": "Wave paper"
+      },
+      "floor19": {
+        "name": "Tatami",
+        "description": "Woven mats"
+      },
+      "wall20": {
+        "name": "Red brick loft",
+        "description": "Rustic brick"
+      },
+      "floor20": {
+        "name": "Polished concrete",
+        "description": "Seamless flooring"
+      },
+      "wall21": {
+        "name": "Charcoal studio",
+        "description": "Concrete walls"
+      },
+      "floor21": {
+        "name": "Slate",
+        "description": "Tiles"
+      },
+      "wall22": {
+        "name": "Retro arches",
+        "description": "Ochre arches"
+      },
+      "floor22": {
+        "name": "Peach terrazzo",
+        "description": "Seamless flooring"
+      },
+      "wall23": {
+        "name": "Blush terrazzo",
+        "description": "Stone chips"
+      },
+      "floor23": {
+        "name": "Cream terrazzo",
+        "description": "Seamless flooring"
+      },
+      "wall24": {
+        "name": "Moroccan teal",
+        "description": "Quatrefoil paper"
+      },
+      "floor24": {
+        "name": "Clay mosaic",
+        "description": "Tiles"
+      },
+      "wall25": {
+        "name": "Rose gingham",
+        "description": "Gingham paper"
+      },
+      "floor25": {
+        "name": "Whitewashed oak",
+        "description": "Wood planks"
+      },
+      "wall26": {
+        "name": "Heritage blue",
+        "description": "Half paneling"
+      },
+      "floor26": {
+        "name": "Oak parquet",
+        "description": "Basket weave"
+      },
+      "wall27": {
+        "name": "Honeycomb stone",
+        "description": "Hexagon paper"
+      },
+      "floor27": {
+        "name": "Limestone",
+        "description": "Tiles"
+      },
+      "wall28": {
+        "name": "Sunset arches",
+        "description": "Layered arches"
+      },
+      "floor28": {
+        "name": "Natural cork",
+        "description": "Seamless flooring"
+      },
+      "wall29": {
+        "name": "Woodland nook",
+        "description": "Mushroom paper"
+      },
+      "floor29": {
+        "name": "Chestnut parquet",
+        "description": "Basket weave"
+      },
+      "wall30": {
+        "name": "Nautical navy",
+        "description": "Striped paneling"
+      },
+      "floor30": {
+        "name": "Navy checks",
+        "description": "Tiles"
+      },
+      "wall31": {
+        "name": "Vanilla",
+        "description": "Matte paint"
+      },
+      "floor31": {
+        "name": "Pale ash",
+        "description": "Wood planks"
+      },
+      "wall32": {
+        "name": "Soft sage",
+        "description": "Matte paint"
+      },
+      "floor32": {
+        "name": "American walnut",
+        "description": "Wood planks"
+      },
+      "wall33": {
+        "name": "Dusty rose",
+        "description": "Matte paint"
+      },
+      "floor33": {
+        "name": "Cherrywood",
+        "description": "Wood planks"
+      },
+      "wall34": {
+        "name": "Morning mist",
+        "description": "Matte paint"
+      },
+      "floor34": {
+        "name": "Maple chevrons",
+        "description": "Herringbone"
+      },
+      "wall35": {
+        "name": "Warm clay",
+        "description": "Matte paint"
+      },
+      "floor35": {
+        "name": "Golden pine",
+        "description": "Wood planks"
+      },
+      "wall36": {
+        "name": "Forest green",
+        "description": "Matte paint"
+      },
+      "floor36": {
+        "name": "Walnut chevrons",
+        "description": "Herringbone"
       }
     },
     "sale": "Sale",
@@ -1064,7 +1376,32 @@
       "seasonal": "Halloween"
     },
     "packPurchased": "The {{name}} pack is yours!",
-    "packNeedCoins": "You need more coins for this pack."
+    "packNeedCoins": "You need more coins for this pack.",
+    "floorTypes": {
+      "boards": "Wood planks",
+      "herringbone": "Herringbone",
+      "parquet": "Basket weave",
+      "tatami": "Woven mats",
+      "tile": "Tiles",
+      "solid": "Seamless flooring"
+    },
+    "finishSections": {
+      "wall": "Walls",
+      "floor": "Floors",
+      "room": "Sets"
+    },
+    "finishFilters": {
+      "all": "All styles",
+      "paint": "Paint",
+      "paper": "Wallpaper",
+      "panel": "Panels",
+      "masonry": "Brick & tile",
+      "wood": "Wood",
+      "parquet": "Parquet",
+      "tile": "Tiles",
+      "other": "Other floors"
+    },
+    "noOwnedFinishes": "You don’t own any finishes in this group yet."
   },
   "onboarding": {
     "title": "Meet your cat!",

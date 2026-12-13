@@ -81,6 +81,7 @@ type Props = {
   world: NativeRoomWorld;
   catPresent?: boolean;
   roomId?: string;
+  floorId?: string;
   skinId?: string;
   playback: PetPlaybackState;
   travel?: NativeTravel;
@@ -114,6 +115,30 @@ function RoomModel({ id, onReady }: { id: string; onReady?: () => void }) {
   const model = useModel(NATIVE_MODEL_SOURCES[id] ?? NATIVE_MODEL_SOURCES.room1);
   useModelShadows(model.state === 'loaded' ? model.asset : undefined);
   useEffect(() => { if (model.state === 'loaded') onReady?.(); }, [model.state, onReady]);
+  return null;
+}
+// The floor slab is the only mesh whose finish differs below the skirting.
+// Keep the original one-asset path for matching sets.
+function MixedRoom({ wallId, floorId, onReady }: { wallId: string; floorId: string; onReady: () => void }) {
+  const { scene } = useFilamentContext();
+  const wallModel = useModel(NATIVE_MODEL_SOURCES[wallId], { addToScene: false });
+  const floorModel = useModel(NATIVE_MODEL_SOURCES[floorId], { addToScene: false });
+  const walls = wallModel.state === 'loaded' ? wallModel.asset : undefined;
+  const floor = floorModel.state === 'loaded' ? floorModel.asset : undefined;
+  useModelShadows(walls);
+  useModelShadows(floor);
+  useWorkletEffect(() => {
+    'worklet';
+    if (!walls || !floor) return;
+    const oldSlab = walls.getFirstEntityByName('Cream floor');
+    const newSlab = floor.getFirstEntityByName('Cream floor');
+    if (!oldSlab || !newSlab) return;
+    const parts = walls.getRenderableEntities().filter(part => part.id !== oldSlab.id);
+    parts.push(newSlab);
+    scene.addEntities(parts);
+    return () => { 'worklet'; scene.removeEntities(parts); };
+  });
+  useEffect(() => { if (walls && floor) onReady(); }, [walls, floor, onReady]);
   return null;
 }
 // The final eighth of the authored bowl clip resets the portion for reuse.
@@ -882,7 +907,9 @@ function Scene(props: Props) {
   {props.worldClock ? <NativeWorldLighting lightning={lightning} curtainProgress={curtainProgress} clock={props.worldClock} objects={props.world.objects} editingObject={props.editingObject} active={lightingActive}/> : <DefaultLight/>}
   {props.world.objects.filter(object => isLampDecorationId(object.modelId)).map(object =>
     <NativeLampLight key={`lamp:${object.instanceId}`} castShadows={shadowLights.has(object.instanceId)} object={object} editingObject={props.editingObject} spotlightPose={spotlightPose} active={lightingActive}/>)}
-  <RoomModel id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>
+  {props.floorId && props.floorId !== (props.roomId ?? 'room1')
+    ? <MixedRoom wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
+    : <RoomModel id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
   <NativeContactShadows playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={props.world} editingObject={props.editingObject} active={visible}/>
   <NativeRoomColliders world={world} objects={props.world.objects}/>
   {props.world.objects.map(object => <RoomObject rugs={rugs} support={object.supportId ? props.world.objects.find(o => o.instanceId === object.supportId) : undefined} castFireShadows={object.modelId === 'livingFireplaceCream' && shadowLights.has(object.instanceId)} key={object.instanceId + ':' + object.modelId} watchTarget={props.travel?.watchingWindow === object.instanceId ? windowLeaf : undefined} careFocus={focus} mealClock={eatingFeeder === object ? catAnimationTime : undefined} curtainProgress={curtainProgress} lightning={lightning} windows={windows} worldClock={props.worldClock} editingObject={props.editingObject} previewReset={props.previewReset} spotlightPose={spotlightPose} object={object} onReady={handleObjectReady} registerPickEntities={registerPickEntities} world={world} catPresent={catPresent} catPosition={catPosition} pressure={pressure} rockingMotion={rockingMotion} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} playingId={props.playingId} playContact={props.playContact} active={objectMotion} lightingActive={lightingActive && hasLightingUpdates(object)} reduceMotion={reduceMotion} airflow={airflow} travel={props.travel} activityKey={props.activityKey} roomWidth={props.world.width} catRadius={props.world.radius} onPosition={props.onObjectPosition} onReleaseBall={props.onReleaseBall}/>)}

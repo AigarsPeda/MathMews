@@ -100,8 +100,10 @@ export type PetProfile = {
   lastInteractionAt?: number;
   /** Persisted asleep loop — cleared when the player feeds or pets. */
   isAsleep?: boolean;
-  /** Owned room background for cat pets (`room1` default). */
+  /** Full set and legacy furniture layout key. Overrides reference the source room model. */
   roomId?: string;
+  wallId?: string;
+  floorId?: string;
   /** Normalized offset from room center (-1..1). */
   roomPetOffset?: { x: number; y: number };
   /** Equipped bed in the cat room (`brown`, `green`, …). */
@@ -207,7 +209,7 @@ export type Progress = {
   lives: LivesState;
   /** Puzzle ids with a permanently unlocked visual help. */
   visualHelpsUnlocked: string[];
-  /** Cat room backgrounds the player owns (`room1` is always included). */
+  /** Room sets, wall finishes and flooring receipts. The starter set is always owned. */
   roomsUnlocked: string[];
   /** Themed packs delivered to this save. */
   packsOwned: string[];

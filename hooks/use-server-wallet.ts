@@ -1,3 +1,4 @@
+import { canPurchaseRoomProduct, isRoomProduct } from '@/utils/room-finishes';
 import { markDecorationTiming } from '@/utils/decoration-timing';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import { AppState } from 'react-native';
@@ -245,7 +246,11 @@ export function useServerWallet({ userId,enabled,activeSaveIdRef,getSave,setSave
       }
       if(projectedWalletCoins(save,userId,environment)<expectedPrice)return {result:'insufficient_funds' as StorePurchaseResult};
       if(kind==='life' && applyLifeRegen(save.progress.lives).current>=MAX_LIVES)return {result:'already_owned' as StorePurchaseResult};
-      const unique=kind==='room'?save.progress.roomsUnlocked:kind==='bed'?save.progress.bedsUnlocked:kind==='skin'?save.progress.skinsUnlocked:[];
+      if (kind === 'room') {
+        if (!isRoomProduct(itemId)) return {result:'not_for_sale' as StorePurchaseResult};
+        if (!canPurchaseRoomProduct(save.progress.roomsUnlocked, itemId)) return {result:'already_owned' as StorePurchaseResult};
+      }
+      const unique=kind==='bed'?save.progress.bedsUnlocked:kind==='skin'?save.progress.skinsUnlocked:[];
       if(unique.includes(itemId))return {result:'already_owned' as StorePurchaseResult};
       const purchase=createPendingPurchase(save,{id:createSaveId(),userId,environment,saveId,kind:kind as PurchaseKind,itemId,expectedPrice,at:Date.now()});
       await updateWalletOutbox(scope,orders=>[...orders,purchase]);

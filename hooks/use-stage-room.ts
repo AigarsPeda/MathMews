@@ -88,6 +88,7 @@ export type PetStageProps = {
   stats: PetStats;
   wisdom: number;
   roomId?: string;
+  floorId?: string;
   roomPetOffset?: { x: number; y: number };
   bedId?: string;
   roomBedOffset?: { x: number; y: number };

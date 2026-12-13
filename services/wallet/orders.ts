@@ -1,10 +1,9 @@
 import { getStorePack, type StorePackItem } from '@/constants/store-packs';
 import type { GameSave } from '@/types/save';
-import { switchRoomLayout } from '@/utils/room-layout';
+import { equipRoomProduct, isRoomProduct } from '@/utils/room-finishes';
 import { getToyOwnedCount } from '@/utils/toy-store';
 import { getDecorationOwnedCount } from '@/utils/decoration-store';
 import { buyOneLife } from '@/utils/lives';
-import type { CatRoomId } from '@/constants/cat-rooms';
 import type { CatToyId } from '@/constants/cat-toys';
 import type { CatDecorationId } from '@/constants/cat-decorations';
 
@@ -39,7 +38,10 @@ export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
     if (progress.storeGoal?.kind === kind && progress.storeGoal.id === id) progress.storeGoal = undefined;
   }
   switch (kind) {
-    case 'room': progress.roomsUnlocked = add(progress.roomsUnlocked); pet = switchRoomLayout(pet,id as CatRoomId); break;
+    case 'room':
+      progress.roomsUnlocked = add(progress.roomsUnlocked);
+      if (isRoomProduct(id)) pet = equipRoomProduct(pet, id);
+      break;
     case 'skin': progress.skinsUnlocked = add(progress.skinsUnlocked); pet = { ...pet,catSkinId:id }; break;
     case 'bed':
     case 'toy':

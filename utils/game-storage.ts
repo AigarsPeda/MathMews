@@ -13,7 +13,8 @@ import { captureHomeRoom, removeRoomNavigationDoors, type HomeRoomState } from "
 import { captureRoomLayout } from "@/utils/room-layout";
 import { getCompletedPuzzleIds, getSolvedCounts } from "@/utils/game-operations";
 import { normalizeChallengeAttempt, settleChallengeTimeout } from "@/utils/timed-challenge";
-import { CAT_ROOM_IDS, DEFAULT_CAT_ROOM_ID, resolveCatRoomId } from "@/constants/cat-rooms";
+import { ROOM_PRODUCTS, ownedOverrides, ownsRoomProduct } from "@/utils/room-finishes";
+import { DEFAULT_CAT_ROOM_ID, resolveCatRoomId } from "@/constants/cat-rooms";
 import { CAT_SKIN_IDS, resolveCatSkinId } from "@/constants/cat-skins";
 import { CAT_BED_IDS, DEFAULT_BED_SCALE, getBedPlacementScale, resolveCatBedId, canFlipBed, clampBedScale } from "@/constants/cat-beds";
 import type { CatDecorationId } from "@/constants/cat-decorations";
@@ -168,6 +169,8 @@ function normalizePetProfile(pet: Record<string, unknown>): PetProfile {
       typeof pet.roomId === "string"
         ? resolveCatRoomId(pet.roomId)
         : DEFAULT_CAT_ROOM_ID,
+    wallId: typeof pet.wallId === "string" ? pet.wallId : undefined,
+    floorId: typeof pet.floorId === "string" ? pet.floorId : undefined,
     roomLayouts: normalizeRoomLayouts(pet.roomLayouts),
     savedRoomLayouts: normalizeRoomLayouts(pet.savedRoomLayouts),
     roomPetOffset: normalizeRoomPetOffset(pet.roomPetOffset),
@@ -263,7 +266,10 @@ function parseGameSave(
     const equippedRoomId = resolveCatRoomId(normalizedPet.roomId);
     const equippedBedId = resolveCatBedId(normalizedPet.bedId);
     const equippedSkinId = resolveCatSkinId(normalizedPet.catSkinId);
-    const roomsUnlocked = unlockedItems(CAT_ROOM_IDS, parsed.progress.roomsUnlocked, [DEFAULT_CAT_ROOM_ID, equippedRoomId]);
+    const roomsUnlocked = unlockedItems(ROOM_PRODUCTS, parsed.progress.roomsUnlocked, [DEFAULT_CAT_ROOM_ID]);
+    // Pre-inventory saves may carry only their active set. A pair of separate
+    // purchases already covers it and must not gain a third permanent receipt.
+    if (!ownsRoomProduct(roomsUnlocked, equippedRoomId)) roomsUnlocked.push(equippedRoomId);
     const bedsUnlocked = unlockedItems(CAT_BED_IDS, parsed.progress.bedsUnlocked, [equippedBedId]);
     const skinsUnlocked = unlockedItems(CAT_SKIN_IDS, parsed.progress.skinsUnlocked, [equippedSkinId]);
     const toysUnlocked = unlockedItems(CAT_TOY_IDS, parsed.progress.toysUnlocked,
@@ -295,14 +301,14 @@ function parseGameSave(
         {
           ...normalizedPet,
           homeRooms: normalizedPet.homeRooms && Object.fromEntries(Object.entries(normalizedPet.homeRooms).map(([id, room]) => [id, {
-            ...room, roomId: roomsUnlocked.includes(resolveCatRoomId(room.roomId)) ? resolveCatRoomId(room.roomId) : DEFAULT_CAT_ROOM_ID,
+            ...room, ...ownedOverrides(room, roomsUnlocked),
+            roomId: ownsRoomProduct(roomsUnlocked, resolveCatRoomId(room.roomId)) ? resolveCatRoomId(room.roomId) : DEFAULT_CAT_ROOM_ID,
             bedId: room.bedId && bedsUnlocked.includes(resolveCatBedId(room.bedId)!) ? resolveCatBedId(room.bedId) : undefined,
             placedToys: filterPlacedToysForUnlocked(room.placedToys, toysUnlocked),
             placedDecorations: filterPlacedDecorationsForUnlocked(room.placedDecorations, decorationsUnlocked),
           } satisfies HomeRoomState])),
-          roomId: roomsUnlocked.includes(equippedRoomId)
-            ? equippedRoomId
-            : DEFAULT_CAT_ROOM_ID,
+          ...ownedOverrides(normalizedPet, roomsUnlocked),
+          roomId: equippedRoomId,
           bedId:
             equippedBedId && bedsUnlocked.includes(equippedBedId)
               ? equippedBedId

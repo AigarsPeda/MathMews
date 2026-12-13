@@ -2522,6 +2522,36 @@
       "id": "room30",
       "kind": "room",
       "animated": false
+    },
+    {
+      "id": "room31",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room32",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room33",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room34",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room35",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room36",
+      "kind": "room",
+      "animated": false
     }
   ]
 }

@@ -10,7 +10,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "F1E5D2",
-      "ink": "D1B991"
+      "ink": "D1B991",
+      "names": {
+        "en": "Pale oak",
+        "lv": "Gaišs ozols",
+        "ru": "Светлый дуб"
+      }
     },
     "en": {
       "name": "Rose linen",
@@ -36,7 +41,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E8D8B8",
-      "ink": "D0B88F"
+      "ink": "D0B88F",
+      "names": {
+        "en": "Sand oak",
+        "lv": "Smilšu ozols",
+        "ru": "Песочный дуб"
+      }
     },
     "en": {
       "name": "Coastal stripes",
@@ -62,7 +72,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E4D7C6",
-      "ink": "C6B399"
+      "ink": "C6B399",
+      "names": {
+        "en": "Mist oak",
+        "lv": "Dūmakains ozols",
+        "ru": "Туманный дуб"
+      }
     },
     "en": {
       "name": "Lavender sprigs",
@@ -88,7 +103,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E6D9C1",
-      "ink": "C3AA87"
+      "ink": "C3AA87",
+      "names": {
+        "en": "Natural oak",
+        "lv": "Dabīgs ozols",
+        "ru": "Натуральный дуб"
+      }
     },
     "en": {
       "name": "Warm oak",
@@ -114,7 +134,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "DECEAC",
-      "ink": "BCA17C"
+      "ink": "BCA17C",
+      "names": {
+        "en": "Honey oak",
+        "lv": "Medus ozols",
+        "ru": "Медовый дуб"
+      }
     },
     "en": {
       "name": "Botanical sage",
@@ -140,7 +165,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E9D9C5",
-      "ink": "CCB69A"
+      "ink": "CCB69A",
+      "names": {
+        "en": "Almond oak",
+        "lv": "Mandeļu ozols",
+        "ru": "Миндальный дуб"
+      }
     },
     "en": {
       "name": "Blush scallops",
@@ -166,7 +196,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "C9AE86",
-      "ink": "A48965"
+      "ink": "A48965",
+      "names": {
+        "en": "Golden oak",
+        "lv": "Zeltains ozols",
+        "ru": "Золотистый дуб"
+      }
     },
     "en": {
       "name": "Teal deco",
@@ -192,7 +227,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E3D4B8",
-      "ink": "BDA784"
+      "ink": "BDA784",
+      "names": {
+        "en": "Wheat oak",
+        "lv": "Kviešu ozols",
+        "ru": "Пшеничный дуб"
+      }
     },
     "en": {
       "name": "Country cream",
@@ -218,7 +258,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E3CCAA",
-      "ink": "BDA17C"
+      "ink": "BDA17C",
+      "names": {
+        "en": "Caramel oak",
+        "lv": "Karameļu ozols",
+        "ru": "Карамельный дуб"
+      }
     },
     "en": {
       "name": "Honey diamonds",
@@ -244,7 +289,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "C3B7A6",
-      "ink": "A19485"
+      "ink": "A19485",
+      "names": {
+        "en": "Weathered oak",
+        "lv": "Vecināts ozols",
+        "ru": "Состаренный дуб"
+      }
     },
     "en": {
       "name": "Soft loft",
@@ -270,7 +320,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E0D1BE",
-      "ink": "B9A58C"
+      "ink": "B9A58C",
+      "names": {
+        "en": "Oat oak",
+        "lv": "Auzu ozols",
+        "ru": "Овсяный дуб"
+      }
     },
     "en": {
       "name": "Lilac trellis",
@@ -296,7 +351,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E7DFCE",
-      "ink": "C9BEA6"
+      "ink": "C9BEA6",
+      "names": {
+        "en": "Pearl oak",
+        "lv": "Pērļu ozols",
+        "ru": "Жемчужный дуб"
+      }
     },
     "en": {
       "name": "Blue tile",
@@ -322,7 +382,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "DDC9A6",
-      "ink": "B89C76"
+      "ink": "B89C76",
+      "names": {
+        "en": "Amber oak",
+        "lv": "Dzintara ozols",
+        "ru": "Янтарный дуб"
+      }
     },
     "en": {
       "name": "Sage grasscloth",
@@ -348,7 +413,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "E6CBAA",
-      "ink": "C4A17D"
+      "ink": "C4A17D",
+      "names": {
+        "en": "Apricot oak",
+        "lv": "Aprikožu ozols",
+        "ru": "Абрикосовый дуб"
+      }
     },
     "en": {
       "name": "Terracotta",
@@ -374,7 +444,12 @@
     "floor": {
       "pattern": "classicOak",
       "base": "D9C4A2",
-      "ink": "B49872"
+      "ink": "B49872",
+      "names": {
+        "en": "Toasted oak",
+        "lv": "Grauzdēts ozols",
+        "ru": "Обжаренный дуб"
+      }
     },
     "en": {
       "name": "Walnut retreat",
@@ -400,7 +475,12 @@
     "floor": {
       "pattern": "oak",
       "base": "80644F",
-      "ink": "4E3D32"
+      "ink": "4E3D32",
+      "names": {
+        "en": "Smoked oak",
+        "lv": "Kūpināts ozols",
+        "ru": "Копчёный дуб"
+      }
     },
     "en": {
       "name": "Midnight stars",
@@ -426,7 +506,12 @@
     "floor": {
       "pattern": "checker",
       "base": "F2E8D6",
-      "ink": "87978B"
+      "ink": "87978B",
+      "names": {
+        "en": "Sage checks",
+        "lv": "Salvijas rūtiņas",
+        "ru": "Шалфейная клетка"
+      }
     },
     "en": {
       "name": "Cottage daisies",
@@ -452,7 +537,12 @@
     "floor": {
       "pattern": "bamboo",
       "base": "D6BC83",
-      "ink": "A68B57"
+      "ink": "A68B57",
+      "names": {
+        "en": "Golden bamboo",
+        "lv": "Zeltains bambuss",
+        "ru": "Золотистый бамбук"
+      }
     },
     "en": {
       "name": "Tropical canopy",
@@ -478,7 +568,12 @@
     "floor": {
       "pattern": "tatami",
       "base": "C6BE8A",
-      "ink": "8A8E60"
+      "ink": "8A8E60",
+      "names": {
+        "en": "Tatami",
+        "lv": "Tatami",
+        "ru": "Татами"
+      }
     },
     "en": {
       "name": "Japanese waves",
@@ -504,7 +599,12 @@
     "floor": {
       "pattern": "concrete",
       "base": "B6AEA1",
-      "ink": "8F877B"
+      "ink": "8F877B",
+      "names": {
+        "en": "Polished concrete",
+        "lv": "Slīpēts betons",
+        "ru": "Шлифованный бетон"
+      }
     },
     "en": {
       "name": "Red brick loft",
@@ -530,7 +630,12 @@
     "floor": {
       "pattern": "slate",
       "base": "7C878A",
-      "ink": "4B595E"
+      "ink": "4B595E",
+      "names": {
+        "en": "Slate",
+        "lv": "Šīferis",
+        "ru": "Сланец"
+      }
     },
     "en": {
       "name": "Charcoal studio",
@@ -556,7 +661,12 @@
     "floor": {
       "pattern": "terrazzo",
       "base": "EADBC6",
-      "ink": "A28777"
+      "ink": "A28777",
+      "names": {
+        "en": "Peach terrazzo",
+        "lv": "Persiku teraco",
+        "ru": "Персиковое терраццо"
+      }
     },
     "en": {
       "name": "Retro arches",
@@ -582,7 +692,12 @@
     "floor": {
       "pattern": "terrazzo",
       "base": "EBE5D6",
-      "ink": "939E93"
+      "ink": "939E93",
+      "names": {
+        "en": "Cream terrazzo",
+        "lv": "Krēmkrāsas teraco",
+        "ru": "Кремовое терраццо"
+      }
     },
     "en": {
       "name": "Blush terrazzo",
@@ -608,7 +723,12 @@
     "floor": {
       "pattern": "mosaic",
       "base": "CFAD82",
-      "ink": "9C6D50"
+      "ink": "9C6D50",
+      "names": {
+        "en": "Clay mosaic",
+        "lv": "Māla mozaīka",
+        "ru": "Глиняная мозаика"
+      }
     },
     "en": {
       "name": "Moroccan teal",
@@ -634,7 +754,12 @@
     "floor": {
       "pattern": "oak",
       "base": "E8E3D8",
-      "ink": "BEB5A4"
+      "ink": "BEB5A4",
+      "names": {
+        "en": "Whitewashed oak",
+        "lv": "Balināts ozols",
+        "ru": "Белёный дуб"
+      }
     },
     "en": {
       "name": "Rose gingham",
@@ -660,7 +785,12 @@
     "floor": {
       "pattern": "parquet",
       "base": "B99C77",
-      "ink": "816549"
+      "ink": "816549",
+      "names": {
+        "en": "Oak parquet",
+        "lv": "Ozola parkets",
+        "ru": "Дубовый паркет"
+      }
     },
     "en": {
       "name": "Heritage blue",
@@ -686,7 +816,12 @@
     "floor": {
       "pattern": "stone",
       "base": "D6D0BD",
-      "ink": "ABA28F"
+      "ink": "ABA28F",
+      "names": {
+        "en": "Limestone",
+        "lv": "Kaļķakmens",
+        "ru": "Известняк"
+      }
     },
     "en": {
       "name": "Honeycomb stone",
@@ -712,7 +847,12 @@
     "floor": {
       "pattern": "cork",
       "base": "CFAD82",
-      "ink": "A68A63"
+      "ink": "A68A63",
+      "names": {
+        "en": "Natural cork",
+        "lv": "Dabīgs korķis",
+        "ru": "Натуральная пробка"
+      }
     },
     "en": {
       "name": "Sunset arches",
@@ -738,7 +878,12 @@
     "floor": {
       "pattern": "parquet",
       "base": "A68A66",
-      "ink": "705C44"
+      "ink": "705C44",
+      "names": {
+        "en": "Chestnut parquet",
+        "lv": "Kastaņbrūns parkets",
+        "ru": "Каштановый паркет"
+      }
     },
     "en": {
       "name": "Woodland nook",
@@ -764,7 +909,12 @@
     "floor": {
       "pattern": "checker",
       "base": "ECE5D6",
-      "ink": "506775"
+      "ink": "506775",
+      "names": {
+        "en": "Navy checks",
+        "lv": "Zilas rūtiņas",
+        "ru": "Синяя клетка"
+      }
     },
     "en": {
       "name": "Nautical navy",
@@ -777,6 +927,192 @@
     "ru": {
       "name": "Морской флот",
       "description": "Полосатая вагонка · Шахматная доска"
+    }
+  },
+  {
+    "id": "room31",
+    "initialPrice": 12,
+    "wall": {
+      "pattern": "paint",
+      "base": "F6E8CE",
+      "ink": "F6E8CE"
+    },
+    "floor": {
+      "pattern": "ash",
+      "base": "F6EACF",
+      "ink": "DFD1B4",
+      "names": {
+        "en": "Pale ash",
+        "lv": "Gaišs osis",
+        "ru": "Светлый ясень"
+      }
+    },
+    "en": {
+      "name": "Vanilla",
+      "description": "Matte paint · Pale ash"
+    },
+    "lv": {
+      "name": "Vaniļa",
+      "description": "Matēta krāsa · Gaišs osis"
+    },
+    "ru": {
+      "name": "Ваниль",
+      "description": "Матовая краска · Светлый ясень"
+    }
+  },
+  {
+    "id": "room32",
+    "initialPrice": 20,
+    "wall": {
+      "pattern": "paint",
+      "base": "ABC4A4",
+      "ink": "ABC4A4"
+    },
+    "floor": {
+      "pattern": "walnut",
+      "base": "926345",
+      "ink": "523329",
+      "names": {
+        "en": "American walnut",
+        "lv": "Amerikas riekstkoks",
+        "ru": "Американский орех"
+      }
+    },
+    "en": {
+      "name": "Soft sage",
+      "description": "Matte paint · American walnut"
+    },
+    "lv": {
+      "name": "Maiga salvija",
+      "description": "Matēta krāsa · Amerikas riekstkoks"
+    },
+    "ru": {
+      "name": "Нежный шалфей",
+      "description": "Матовая краска · Американский орех"
+    }
+  },
+  {
+    "id": "room33",
+    "initialPrice": 16,
+    "wall": {
+      "pattern": "paint",
+      "base": "DFAB9D",
+      "ink": "DFAB9D"
+    },
+    "floor": {
+      "pattern": "cherry",
+      "base": "CF845D",
+      "ink": "8A4232",
+      "names": {
+        "en": "Cherrywood",
+        "lv": "Ķirškoks",
+        "ru": "Вишня"
+      }
+    },
+    "en": {
+      "name": "Dusty rose",
+      "description": "Matte paint · Cherrywood"
+    },
+    "lv": {
+      "name": "Vecrozā",
+      "description": "Matēta krāsa · Ķirškoks"
+    },
+    "ru": {
+      "name": "Пыльная роза",
+      "description": "Матовая краска · Вишня"
+    }
+  },
+  {
+    "id": "room34",
+    "initialPrice": 24,
+    "wall": {
+      "pattern": "paint",
+      "base": "ABC5D6",
+      "ink": "ABC5D6"
+    },
+    "floor": {
+      "pattern": "herringbone",
+      "base": "EFD4A6",
+      "ink": "B77F51",
+      "names": {
+        "en": "Maple chevrons",
+        "lv": "Kļava skujiņā",
+        "ru": "Клён ёлочкой"
+      }
+    },
+    "en": {
+      "name": "Morning mist",
+      "description": "Matte paint · Maple chevrons"
+    },
+    "lv": {
+      "name": "Rīta migla",
+      "description": "Matēta krāsa · Kļava skujiņā"
+    },
+    "ru": {
+      "name": "Утренний туман",
+      "description": "Матовая краска · Клён ёлочкой"
+    }
+  },
+  {
+    "id": "room35",
+    "initialPrice": 16,
+    "wall": {
+      "pattern": "paint",
+      "base": "CD805F",
+      "ink": "CD805F"
+    },
+    "floor": {
+      "pattern": "pine",
+      "base": "F3D297",
+      "ink": "C2884D",
+      "names": {
+        "en": "Golden pine",
+        "lv": "Zeltaina priede",
+        "ru": "Золотистая сосна"
+      }
+    },
+    "en": {
+      "name": "Warm clay",
+      "description": "Matte paint · Golden pine"
+    },
+    "lv": {
+      "name": "Silts māls",
+      "description": "Matēta krāsa · Zeltaina priede"
+    },
+    "ru": {
+      "name": "Тёплая глина",
+      "description": "Матовая краска · Золотистая сосна"
+    }
+  },
+  {
+    "id": "room36",
+    "initialPrice": 28,
+    "wall": {
+      "pattern": "paint",
+      "base": "405950",
+      "ink": "405950"
+    },
+    "floor": {
+      "pattern": "herringbone",
+      "base": "A6785C",
+      "ink": "57392C",
+      "names": {
+        "en": "Walnut chevrons",
+        "lv": "Riekstkoks skujiņā",
+        "ru": "Орех ёлочкой"
+      }
+    },
+    "en": {
+      "name": "Forest green",
+      "description": "Matte paint · Walnut chevrons"
+    },
+    "lv": {
+      "name": "Meža zaļais",
+      "description": "Matēta krāsa · Riekstkoks skujiņā"
+    },
+    "ru": {
+      "name": "Лесная зелень",
+      "description": "Матовая краска · Орех ёлочкой"
     }
   }
 ]

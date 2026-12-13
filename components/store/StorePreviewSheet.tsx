@@ -1,3 +1,4 @@
+import { roomProduct, roomSurfaces } from '@/utils/room-finishes';
 import { getToyPlacementScale } from '@/constants/cat-toys';
 import { getBedPlacementScale } from '@/constants/cat-beds';
 import { getCatalogStorePrice } from "@/utils/store-catalog";
@@ -21,8 +22,8 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 export type StorePreviewItem = { kind: NonNullable<Progress["storeGoal"]>["kind"]; id: string; name: string; owned: boolean; onBuy: (expectedPrice?: number) => void };
 
-type Props = { availabilityLabel?: string; owned?: boolean; onPlace?: () => void; item: StorePreviewItem | null; pet: PetProfile; coins: number; onClose: () => void; onSaveGoal: () => void };
-export function StorePreviewSheet({ item, pet, coins, owned = item?.owned, availabilityLabel, onPlace, onClose, onSaveGoal }: Props) {
+type Props = { onEquipFinish?: () => void; availabilityLabel?: string; owned?: boolean; onPlace?: () => void; item: StorePreviewItem | null; pet: PetProfile; coins: number; onClose: () => void; onSaveGoal: () => void };
+export function StorePreviewSheet({ onEquipFinish, item, pet, coins, owned = item?.owned, availabilityLabel, onPlace, onClose, onSaveGoal }: Props) {
   useStoreCatalog();
   const { t } = useTranslation();
   const kind = item?.kind, id = item?.id;
@@ -34,6 +35,7 @@ export function StorePreviewSheet({ item, pet, coins, owned = item?.owned, avail
     if (modelId) warmHomeRoomModel(homeRoomId, NATIVE_MODEL_SOURCES[modelId]);
   }, [kind, id, homeRoomId]);
   if (!item) return null;
+  const { wall, floor } = roomSurfaces(pet, item.kind === "room" ? item.id : undefined);
   const bedId = item.kind === "bed" ? item.id : pet.bedId;
   const toys = [...(pet.placedToys ?? []), ...(item.kind === "toy" ? [{ toyId: item.id as CatToyId, scale: getToyPlacementScale(item.id), instanceId: "preview-toy", offset: { x: .4, y: .5 } }] : [])];
   const decorations = [...(pet.placedDecorations ?? []), ...(item.kind === "decoration" ? [{ decorationId: item.id as CatDecorationId, scale: getDecorationDefaultPlacementScale(item.id as CatDecorationId), instanceId: "preview-decoration", offset: { x: .35, y: -.2 }, poweredOn: isBathroomLightDecorationId(item.id) }] : [])];
@@ -44,21 +46,26 @@ export function StorePreviewSheet({ item, pet, coins, owned = item?.owned, avail
   return <AppBottomSheet visible onClose={onClose} expanded>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.title}>{item.name.replace(/\n/g, " ")}</Text>
-      {item.kind === "room" ? <Text style={styles.note}>{t(`store.roomStyles.${item.id}.description`)}</Text> : null}
+      {item.kind === "room" && <Text style={styles.note}>
+        {t(`store.roomStyles.${roomProduct('wall', wall)}.name`)} · {t(`store.roomStyles.${roomProduct('floor', floor)}.name`)}
+      </Text>}
       {availabilityLabel ? <Text style={styles.note}>{availabilityLabel}</Text>
         : !owned && <Text style={styles.note}>{t("store.previewNote")}</Text>}
       <View style={styles.room} accessibilityLabel={t("store.preview")}>
-        <NativeRoomPreview pet={item.kind === "bed" ? { ...pet, bedScale: getBedPlacementScale(item.id), bedFlipped: false } : pet} roomId={item.kind === "room" ? item.id : pet.roomId}
+        <NativeRoomPreview pet={item.kind === "bed" ? { ...pet, bedScale: getBedPlacementScale(item.id), bedFlipped: false } : pet} roomId={wall} floorId={floor}
           bedId={bedId} skinId={item.kind === "skin" ? item.id : pet.catSkinId} decorations={decorations} toys={toys} />
       </View>
       <StorePromotion price={price} />
+      {onEquipFinish && <Pressable style={styles.place} accessibilityRole="button" onPress={onEquipFinish}>
+        <Text style={styles.buttonText}>{t('store.equip')}</Text>
+      </Pressable>}
       {onPlace && <Pressable style={styles.place} accessibilityRole="button" onPress={onPlace}>
         <Text style={styles.buttonText}>{t('store.placeSpare')}</Text>
       </Pressable>}
       {canBuy && price.kind !== 'iap' && <Pressable
         style={[onPlace ? styles.secondary : styles.button, coins < cost && styles.disabled]}
         accessibilityRole="button" disabled={coins < cost} accessibilityState={{ disabled: coins < cost }}
-        accessibilityLabel={t(owned ? 'store.a11yBuyAnotherDecoration' : 'store.a11yBuyDecoration', { name: item.name.replace(/\n/g, ' '), cost })}
+        accessibilityLabel={t(item.kind === 'room' ? 'store.a11yBuy' : owned ? 'store.a11yBuyAnotherDecoration' : 'store.a11yBuyDecoration', { name: item.name.replace(/\n/g, ' '), cost })}
         onPress={() => { item.onBuy(cost); onClose(); }}>
         <Text style={onPlace ? styles.secondaryText : styles.buttonText}>
           {price.kind === 'free' ? t(owned ? 'store.claimAnother' : 'store.free')

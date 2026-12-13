@@ -363,7 +363,7 @@
     "decorateRoom": "Iekārtot istabu",
     "buyPlaceHint": "Iegādājies priekšmetu un novieto to savā istabā.",
     "title": "Mājdzīvnieku veikals",
-    "subtitleRooms": "Izvēlies šai istabai tapetes, sienu apdari un koka grīdu.",
+    "subtitleRooms": "{{room}} · Apdari vari izmantot visās istabās.",
     "subtitleColors": "Pērc jaunas kaķa kažokāda krāsas.",
     "subtitleBeds": "Pērc mīkstas gultas un novieto tās istabā.",
     "subtitleToys": "Pērc jautras rotaļlietas un izvieto tās istabā.",
@@ -374,7 +374,7 @@
     "subtitleDesks": "Darba virsmas istabai.",
     "subtitleComputers": "Datori, tastatūras, printeri un galda ierīces.",
     "subtitleConsoles": "Retro un mūsdienu spēļu konsoles.",
-    "tabRooms": "Istabas",
+    "tabRooms": "Apdare",
     "tabColors": "Krāsas",
     "tabBeds": "Gultas",
     "tabToys": "Rotaļlietas",
@@ -1012,6 +1012,318 @@
       "room30": {
         "name": "Jūras zilais",
         "description": "Svītraini paneļi · Rūtainas flīzes"
+      },
+      "room31": {
+        "name": "Vaniļa",
+        "description": "Matēta krāsa · Gaišs osis"
+      },
+      "room32": {
+        "name": "Maiga salvija",
+        "description": "Matēta krāsa · Amerikas riekstkoks"
+      },
+      "room33": {
+        "name": "Vecrozā",
+        "description": "Matēta krāsa · Ķirškoks"
+      },
+      "room34": {
+        "name": "Rīta migla",
+        "description": "Matēta krāsa · Kļava skujiņā"
+      },
+      "room35": {
+        "name": "Silts māls",
+        "description": "Matēta krāsa · Zeltaina priede"
+      },
+      "room36": {
+        "name": "Meža zaļais",
+        "description": "Matēta krāsa · Riekstkoks skujiņā"
+      },
+      "wall1": {
+        "name": "Rozā lins",
+        "description": "Austas sienas"
+      },
+      "floor1": {
+        "name": "Gaišs ozols",
+        "description": "Koka dēļi"
+      },
+      "wall2": {
+        "name": "Piekrastes svītras",
+        "description": "Zilas svītras"
+      },
+      "floor2": {
+        "name": "Smilšu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall3": {
+        "name": "Lavandas zariņi",
+        "description": "Ziedu tapetes"
+      },
+      "floor3": {
+        "name": "Dūmakains ozols",
+        "description": "Koka dēļi"
+      },
+      "wall4": {
+        "name": "Siltais ozols",
+        "description": "Koka paneļi"
+      },
+      "floor4": {
+        "name": "Dabīgs ozols",
+        "description": "Koka dēļi"
+      },
+      "wall5": {
+        "name": "Salvijas lapas",
+        "description": "Lapu tapetes"
+      },
+      "floor5": {
+        "name": "Medus ozols",
+        "description": "Koka dēļi"
+      },
+      "wall6": {
+        "name": "Rozā zvīņas",
+        "description": "Zvīņu raksts"
+      },
+      "floor6": {
+        "name": "Mandeļu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall7": {
+        "name": "Tirkīza art deco",
+        "description": "Vēdekļu raksts"
+      },
+      "floor7": {
+        "name": "Zeltains ozols",
+        "description": "Koka dēļi"
+      },
+      "wall8": {
+        "name": "Lauku krēms",
+        "description": "Dēļu apdare"
+      },
+      "floor8": {
+        "name": "Kviešu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall9": {
+        "name": "Medus rombi",
+        "description": "Ģeometrisks raksts"
+      },
+      "floor9": {
+        "name": "Karameļu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall10": {
+        "name": "Gaišais lofts",
+        "description": "Krāsoti ķieģeļi"
+      },
+      "floor10": {
+        "name": "Vecināts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall11": {
+        "name": "Ceriņu režģis",
+        "description": "Režģa raksts"
+      },
+      "floor11": {
+        "name": "Auzu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall12": {
+        "name": "Zilās flīzes",
+        "description": "Glazētas flīzes"
+      },
+      "floor12": {
+        "name": "Pērļu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall13": {
+        "name": "Salvijas pinums",
+        "description": "Austas šķiedras"
+      },
+      "floor13": {
+        "name": "Dzintara ozols",
+        "description": "Koka dēļi"
+      },
+      "wall14": {
+        "name": "Terakota",
+        "description": "Kaļķa apmetums"
+      },
+      "floor14": {
+        "name": "Aprikožu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall15": {
+        "name": "Riekstkoka miers",
+        "description": "Koka paneļi"
+      },
+      "floor15": {
+        "name": "Grauzdēts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall16": {
+        "name": "Pusnakts zvaigznes",
+        "description": "Zelta zvaigznes"
+      },
+      "floor16": {
+        "name": "Kūpināts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall17": {
+        "name": "Lauku margrietiņas",
+        "description": "Ziedu tapetes"
+      },
+      "floor17": {
+        "name": "Salvijas rūtiņas",
+        "description": "Flīzes"
+      },
+      "wall18": {
+        "name": "Tropu lapotne",
+        "description": "Tropu lapas"
+      },
+      "floor18": {
+        "name": "Zeltains bambuss",
+        "description": "Koka dēļi"
+      },
+      "wall19": {
+        "name": "Japāņu viļņi",
+        "description": "Viļņu raksts"
+      },
+      "floor19": {
+        "name": "Tatami",
+        "description": "Austi paklāji"
+      },
+      "wall20": {
+        "name": "Ķieģeļu lofts",
+        "description": "Sarkani ķieģeļi"
+      },
+      "floor20": {
+        "name": "Slīpēts betons",
+        "description": "Vienlaidu segums"
+      },
+      "wall21": {
+        "name": "Ogļu studija",
+        "description": "Betona sienas"
+      },
+      "floor21": {
+        "name": "Šīferis",
+        "description": "Flīzes"
+      },
+      "wall22": {
+        "name": "Retro arkas",
+        "description": "Okera arkas"
+      },
+      "floor22": {
+        "name": "Persiku teraco",
+        "description": "Vienlaidu segums"
+      },
+      "wall23": {
+        "name": "Rozā teraco",
+        "description": "Akmens šķembas"
+      },
+      "floor23": {
+        "name": "Krēmkrāsas teraco",
+        "description": "Vienlaidu segums"
+      },
+      "wall24": {
+        "name": "Marokas tirkīzs",
+        "description": "Četrlapju raksts"
+      },
+      "floor24": {
+        "name": "Māla mozaīka",
+        "description": "Flīzes"
+      },
+      "wall25": {
+        "name": "Rozā rūtiņas",
+        "description": "Rūtainas tapetes"
+      },
+      "floor25": {
+        "name": "Balināts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall26": {
+        "name": "Klasiskais zilais",
+        "description": "Puspaneļi"
+      },
+      "floor26": {
+        "name": "Ozola parkets",
+        "description": "Groza pinums"
+      },
+      "wall27": {
+        "name": "Medus šūnas",
+        "description": "Sešstūru raksts"
+      },
+      "floor27": {
+        "name": "Kaļķakmens",
+        "description": "Flīzes"
+      },
+      "wall28": {
+        "name": "Saulrieta arkas",
+        "description": "Arku raksts"
+      },
+      "floor28": {
+        "name": "Dabīgs korķis",
+        "description": "Vienlaidu segums"
+      },
+      "wall29": {
+        "name": "Meža stūrītis",
+        "description": "Sēņu tapetes"
+      },
+      "floor29": {
+        "name": "Kastaņbrūns parkets",
+        "description": "Groza pinums"
+      },
+      "wall30": {
+        "name": "Jūras zilais",
+        "description": "Svītraini paneļi"
+      },
+      "floor30": {
+        "name": "Zilas rūtiņas",
+        "description": "Flīzes"
+      },
+      "wall31": {
+        "name": "Vaniļa",
+        "description": "Matēta krāsa"
+      },
+      "floor31": {
+        "name": "Gaišs osis",
+        "description": "Koka dēļi"
+      },
+      "wall32": {
+        "name": "Maiga salvija",
+        "description": "Matēta krāsa"
+      },
+      "floor32": {
+        "name": "Amerikas riekstkoks",
+        "description": "Koka dēļi"
+      },
+      "wall33": {
+        "name": "Vecrozā",
+        "description": "Matēta krāsa"
+      },
+      "floor33": {
+        "name": "Ķirškoks",
+        "description": "Koka dēļi"
+      },
+      "wall34": {
+        "name": "Rīta migla",
+        "description": "Matēta krāsa"
+      },
+      "floor34": {
+        "name": "Kļava skujiņā",
+        "description": "Skujiņu raksts"
+      },
+      "wall35": {
+        "name": "Silts māls",
+        "description": "Matēta krāsa"
+      },
+      "floor35": {
+        "name": "Zeltaina priede",
+        "description": "Koka dēļi"
+      },
+      "wall36": {
+        "name": "Meža zaļais",
+        "description": "Matēta krāsa"
+      },
+      "floor36": {
+        "name": "Riekstkoks skujiņā",
+        "description": "Skujiņu raksts"
       }
     },
     "sale": "Atlaide",
@@ -1068,7 +1380,32 @@
       "seasonal": "Helovīns"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
-    "packNeedCoins": "Šim komplektam vajag vairāk monētu."
+    "packNeedCoins": "Šim komplektam vajag vairāk monētu.",
+    "floorTypes": {
+      "boards": "Koka dēļi",
+      "herringbone": "Skujiņu raksts",
+      "parquet": "Groza pinums",
+      "tatami": "Austi paklāji",
+      "tile": "Flīzes",
+      "solid": "Vienlaidu segums"
+    },
+    "finishSections": {
+      "wall": "Sienas",
+      "floor": "Grīdas",
+      "room": "Komplekti"
+    },
+    "finishFilters": {
+      "all": "Visi stili",
+      "paint": "Krāsas",
+      "paper": "Tapetes",
+      "panel": "Paneļi",
+      "masonry": "Mūris un flīzes",
+      "wood": "Koks",
+      "parquet": "Parkets",
+      "tile": "Flīzes",
+      "other": "Citi segumi"
+    },
+    "noOwnedFinishes": "Šajā grupā tev vēl nav apdares."
   },
   "onboarding": {
     "title": "Iepazīsties ar savu kaķi!",

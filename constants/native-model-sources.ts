@@ -425,4 +425,10 @@ export const NATIVE_MODEL_SOURCES: Record<string, number> = {
   "room28": require("@/assets/3d/native/room28.glb"),
   "room29": require("@/assets/3d/native/room29.glb"),
   "room30": require("@/assets/3d/native/room30.glb"),
+  "room31": require("@/assets/3d/native/room31.glb"),
+  "room32": require("@/assets/3d/native/room32.glb"),
+  "room33": require("@/assets/3d/native/room33.glb"),
+  "room34": require("@/assets/3d/native/room34.glb"),
+  "room35": require("@/assets/3d/native/room35.glb"),
+  "room36": require("@/assets/3d/native/room36.glb"),
 };

@@ -17,7 +17,7 @@ function fixture(t) {
 }
 function addRoom(root) {
   const file=path.join(root,'data/room-catalog.json');const rooms=JSON.parse(fs.readFileSync(file));
-  rooms.push({...rooms[0],id:'room31',initialPrice:64,en:{name:'New room',description:'Linen and cork'},lv:{name:'Jauna istaba',description:'Lins un korķis'},ru:{name:'Новая комната',description:'Лён и пробка'}});
+  rooms.push({...rooms[0],id:'room37',initialPrice:64,en:{name:'New room',description:'Linen and cork'},lv:{name:'Jauna istaba',description:'Lins un korķis'},ru:{name:'Новая комната',description:'Лён и пробка'}});
   fs.writeFileSync(file,JSON.stringify(rooms));
 }
 test('one room definition generates registrations, locales and an insert-only migration', t => {
@@ -26,11 +26,11 @@ test('one room definition generates registrations, locales and an insert-only mi
   assert.throws(()=>syncCatalog(root,{check:true}),/out of date/);
   const result=syncCatalog(root,{now:new Date('2026-10-17T12:00:00Z')});
   assert.ok(result.migration);
-  assert.match(fs.readFileSync(path.join(root,result.migration),'utf8'),/\('room','room31',64\)/);
+  assert.match(fs.readFileSync(path.join(root,result.migration),'utf8'),/\('room','room37',64\)/);
   assert.match(fs.readFileSync(path.join(root,result.migration),'utf8'),/on conflict\(kind,item_id\) do nothing/);
-  assert.match(fs.readFileSync(path.join(root,'constants/cat-rooms.ts'),'utf8'),/room31: require/);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'locales/en.json'))).store.roomStyles.room31.name,'New room');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'locales/ru.json'))).store.roomStyles.room31.name,'Новая комната');
+  assert.match(fs.readFileSync(path.join(root,'constants/cat-rooms.ts'),'utf8'),/room37: require/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'locales/en.json'))).store.roomStyles.room37.name,'New room');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'locales/ru.json'))).store.roomStyles.room37.name,'Новая комната');
   assert.equal(fs.readFileSync(path.join(root,'supabase/migrations/202610160004_wallet_catalog.sql'),'utf8'),before);
   assert.equal(syncCatalog(root).migration,null);
   assert.deepEqual(syncCatalog(root,{check:true}).changed,[]);

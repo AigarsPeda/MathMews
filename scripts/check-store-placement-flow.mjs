@@ -175,3 +175,36 @@ ball = card('toys', 'blueBall');
 assert.equal(ball.props.storedCount, 1);
 render().find(node => node.type === 'StorePreviewSheet').props.onPlace();
 assert.deepEqual(events.map(event => event[0]), ['entry', 'route'], 'Placing a spare from an open preview never starts a purchase');
+
+setup();
+game.progress.roomsUnlocked = ['room1', 'room3', 'wall5', 'floor6'];
+game.pet = { ...game.pet, roomId: 'room3', wallId: 'room5', floorId: 'room6' };
+const finishes = load('@/utils/room-finishes');
+const groups = load('@/utils/room-store');
+const styles = load('@/constants/cat-rooms').CAT_ROOM_IDS;
+const swatches = load('@/constants/finish-swatches').FINISH_SWATCHES;
+for (const section of ['wall', 'floor']) {
+  const all = groups.roomStoreItems(section, 'all', game.progress.roomsUnlocked, false);
+  assert.equal(all.length, styles.length);
+  const filtered = Array.from(groups.FINISH_FILTERS[section]).slice(1).flatMap(filter =>
+    Array.from(groups.roomStoreItems(section, filter, game.progress.roomsUnlocked, false)));
+  assert.deepEqual(filtered.sort(), Array.from(all).sort());
+  for (const id of all) assert.ok(fs.existsSync(path.join(root, swatches[id].slice(2))));
+}
+for (const wall of styles) for (const floor of styles) {
+  const previous = finishes.equipRoomProduct(game.pet, finishes.roomProduct('wall', wall));
+  const preview = finishes.roomSurfaces(previous, finishes.roomProduct('floor', floor));
+  assert.equal(preview.wall, wall);
+  assert.equal(preview.floor, floor);
+  assert.equal(previous.floorId, 'room6', 'Preview must not change the saved floor');
+}
+assert.ok(!groups.roomStoreItems('room','all',game.progress.roomsUnlocked,false).includes('room5'));
+assert.equal(card('rooms','wall3').props.isOwned, true);
+assert.equal(card('rooms','wall5').props.isEquipped, true);
+assert.equal(card('rooms','wall6').props.isOwned, false);
+render().find(n=>n.props?.testID==='finish-section-floor').props.onPress();
+assert.equal(card('rooms','floor6').props.isEquipped, true);
+assert.equal(card('rooms','floor5').props.isOwned, false);
+render().find(n=>n.props?.accessibilityRole==='checkbox').props.onPress();
+assert.deepEqual(Array.from(render().find(n=>n.type==='FlatList').props.data).sort(), ['floor1','floor3','floor6']);
+console.log('Verified independent wall and floor filters, previews, swatches, set ownership and equipped states.');

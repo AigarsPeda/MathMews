@@ -34,7 +34,7 @@ import { getPetMediaRegistry } from "@/pet-display/registry/media-registry";
 import { isCurtainDecorationId } from "@/constants/decoration-motion";
 import { DecorationSpriteImage } from "@/components/pet/DecorationSpriteImage";
 import { SimpleLampLight } from '@/components/pet/SimpleLampLight';
-import { WorldRoomTint } from '@/components/pet/WorldRoomTint';
+import { RoomFloorOverlay, WorldRoomTint } from '@/components/pet/WorldRoomTint';
 import { DraggableRoomPet } from "@/components/pet/DraggableRoomPet";
 import { PetSpeechBubble } from "@/components/pet/PetSpeechBubble";
 import type { RoomItemMenuAction } from "@/components/pet/RoomActionMenu";
@@ -112,7 +112,7 @@ export function PetStage(props: PetStageProps) {
   const {
     placementDraft, onCommitRoomEdit, storedItems = [], onPlaceStoredItem, roomToolbar, worldClock, roomEditor,
     homeRoomId = DEFAULT_HOME_ROOM_ID, onVisitHomeRoom, catHomeRoomId = homeRoomId, roomVisible = true, roomEntry,
-    sceneSlide, onOpenStore, nativeSceneMounted = true, name, petType, catSkinId, stats, wisdom, roomId,
+    sceneSlide, onOpenStore, nativeSceneMounted = true, name, petType, catSkinId, stats, wisdom, roomId, floorId,
     roomPetOffset, bedId, roomBedOffset, bedRotationDegrees, placedToys, placedDecorations,
     roomActivityBlocked = false, onFeed, onRoomActivityFailure, onPlay, speechMessage, playback, compact = false,
     onPetPress, onRoomPetOffsetChange, onRoomBedOffsetChange, onPlacedToyOffsetChange,
@@ -541,13 +541,14 @@ export function PetStage(props: PetStageProps) {
             <Animated.View style={[compact ? [StyleSheet.absoluteFill, { bottom: -editingFrame.overlap }] : { width: "100%", minHeight: displayWidth, alignItems: "center" }, compact && usesNativeCat ? sceneZoomStyle : undefined]}>
             {usesNativeCat && compact && simpleGraphics ? <>
               <Image source={getCatRoomSource(roomId)} resizeMode="contain" style={{ position: 'absolute', width: viewport.width, height: viewport.width, top: (viewport.height - viewport.width) / 2 }}/>
+              {floorId && floorId !== roomId && <RoomFloorOverlay floorId={floorId} size={viewport.width} top={(viewport.height - viewport.width) / 2} />}
               {worldClock && <WorldRoomTint clock={worldClock} roomId={roomId} size={viewport.width} top={(viewport.height - viewport.width) / 2}/>}
               <SimpleLampLight world={nativeWorld}/>
               {movingItem && <Pressable style={StyleSheet.absoluteFill} accessible={false}
                 onPress={({ nativeEvent }) => tapDestination(nativeEvent.locationX, nativeEvent.locationY)} />}
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
-            {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}><NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
+            {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}><NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}
               activityKey={roomActivity ? roomActivityStepKey(roomActivity) : undefined}
