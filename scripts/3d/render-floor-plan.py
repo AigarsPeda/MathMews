@@ -141,7 +141,8 @@ def item(model, span):
     art.render(OUT / (model + '.webp'))
 
 
-selected = art.LIVING_IDS if '--living' in art.ARGS else art.SOFT_IDS if '--soft' in art.ARGS else None
+selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--bedroom', art.BEDROOM_IDS),
+                                              ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
 if selected is None:
     frame()
     contact_shadow(bpy.context.scene)

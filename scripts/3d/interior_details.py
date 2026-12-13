@@ -19,7 +19,7 @@ SHELVES = {'shelfWood', 'shelfGreen', 'shelfBlue'}
 RUGS = {'carpetRound', 'carpetClassic', 'carpetRed', 'carpetTile', 'carpetSmall',
         'bedroomRug', 'bathroomBathCarpet'}
 BOOKS = {'booksPile', 'booksNotebooks', 'booksBookGreen', 'livingBook'}
-BEDS = {'bedroomDoubleBed': '8CAFA4', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA'}
+BEDS = {'bedroomDoubleBed': '788FCC', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA'}
 CABINETS = {'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe',
             'bathroomDoubleVanity', 'kitchenSinkCabinet', 'kitchenWallCabinetSage', 'kitchenWallCabinetOak'}
 PRINTS = {
@@ -97,11 +97,13 @@ def rug(model):
         design[np.abs(y) > .72] = 1
         design[np.abs(y) > .84] = 0
     elif model == 'bedroomRug':
-        petal = np.sin(angle * 5) ** 2
-        design[radius < .46 + .15 * petal] = 1
-        design[radius < .40 + .15 * petal] = 2
-        design[radius < .18] = 3
-        design[(np.abs(x) > .56) & (np.abs(x) + np.abs(y) < .96)] = 1
+        # A low-contrast bound edge and flecked oatmeal pile.
+        border = np.maximum(np.abs(x),np.abs(y))
+        fibers = rng.normal(0,.039,x.shape) + .014*np.sin(207*y)
+        pixels = rgb('E9D7BB') + fibers[:,:,None]
+        pixels[border > .946] *= .92
+        pixels[(border > .904) & (border < .914)] *= .95
+        return weave('Oatmeal loop pile', pixels, rng)
     else:
         edge = np.maximum(np.abs(x), np.abs(y))
         design[edge > .76] = 1
@@ -130,6 +132,9 @@ def upholstery(model):
 def quilt(model):
     # Six by five squares line up with the stitches on the liftable cloth.
     y, x = np.mgrid[0:1:240j, 0:1:288j]
+    if model == 'bedroomDoubleBed':
+        folds = .047*np.cos(5*y + np.sin(x*5)) - .037*np.exp(-((y-.754)/.033)**2)
+        return weave('Periwinkle cotton', rgb(BEDS[model]) + folds[:,:,None], np.random.default_rng(42))
     u, v = (x * 6) % 1 - .5, (y * 5) % 1 - .5
     alternate = (np.floor(x * 6) + np.floor(y * 5)) % 2
     bloom = np.hypot(u, v) < .2 + .075 * np.cos(6 * np.arctan2(v, u))
@@ -147,16 +152,17 @@ def cabinet_front(model):
     moulding = np.exp(-((edge - .81) / .025) ** 2)
     relief = np.where(edge > .8, .4, -.25 * rib) - .65 * moulding
     tone = np.where(edge > .8, 1.08, .96 - .17 * rib) - .16 * moulding
-    base = 'C99466' if model.startswith('bedroom') or model.endswith('Oak') else (
+    base = 'C99466' if model.endswith('Oak') else (
         '63B4B1' if model.startswith('bathroom') else 'A1B69A')
     return texture_material('Fluted front', rgb(base) * tone[:, :, None], relief, .6)
 
 
-def veneer(base):
+def veneer(base, strength=1):
     y, x = np.mgrid[0:128, 0:256]
     r = np.hypot(y - 42, .17 * (x - 96)) + 1.4 * np.sin(.04 * x + .21 * y)
     grain = .025 * np.cos(r * .31) + .008 * np.sin(r * 2.4) - .047 * np.maximum(0, np.cos(r)) ** 6
     grain += .016 * np.sin(y * .1 + np.cos(x * .03))
+    grain *= strength
     return texture_material('Satin oak veneer', rgb(base) + grain[:, :, None], grain, .52)
 
 
@@ -287,6 +293,10 @@ def finish_interior(model, objects, material):
         paper = next(o for o in objects if o.name == 'Paper')
         paper.data.materials[0] = landscape(model)
         project(paper, (0, 2))
+    elif model in ('bedroomWardrobe', 'bedroomNightstand', 'bedroomDresser'):
+        for obj in objects:
+            if obj.name.startswith('Rounded cabinet top'):
+                soft_edge(obj, .26, finish=veneer('B3BF9A', .27))
     elif model in TABLES or model in DESKS or model in SHELVES or model == 'kitchenDiningTable' or model in CABINETS:
         oak = veneer(TABLES.get(model, 'DEAC78'))
         front = cabinet_front(model) if model in CABINETS else None

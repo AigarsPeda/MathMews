@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/3d'))
 from store_furniture import STORE_FURNITURE_IDS, MODERN_KITCHEN_IDS, build_store_furniture
-from bedroom_additions import add_bed_quilt
+from bedroom_additions import BEDROOM_IDS as BEDROOM_FURNITURE, add_bed_quilt
 from cat_acting import ball_toss, feather_location, BITE_CONTACTS, meal_motion
 from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
@@ -14,7 +14,8 @@ from room_finishes import wall_material, floor_material, map_surface
 import living_room
 from interior_details import DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
 LIVING_IDS=living_room.LIVING_IDS
-DETAIL_IDS=DETAIL_IDS | LIVING_IDS
+BEDROOM_IDS=BEDROOM_FURNITURE | {'curtainBlueDrape'}
+DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -824,7 +825,7 @@ def family(id):
  if id.startswith('toy-') or low.startswith('cattree'):return 'toy'
  if low.startswith('room'):return 'room'
  if low.startswith('sofa') and 'pillow' not in low:return 'sofa'
- if low.startswith('chair') or low=='japaneseseat':return 'chair'
+ if low.startswith('chair'):return 'chair'
  if 'window' in low:return 'window'
  if low.startswith('poster') or any(s in low for s in ['canvas','diploma','pictureframe','portrait','photos']):return 'poster'
  if low.startswith('computer'):return 'monitor'
@@ -978,8 +979,9 @@ def branding():
 
 def main():
  entries=json.loads((ROOT/'scripts/3d/inventory.json').read_text())['entries']
- if ONLY=='living':
-  render_furniture([e for e in entries if e['id'] in LIVING_IDS]);return
+ if ONLY in ('living','bedroom'):
+  selected=LIVING_IDS if ONLY=='living' else BEDROOM_IDS
+  render_furniture([e for e in entries if e['id'] in selected]);return
  if ONLY=='soft':
   render_furniture([e for e in entries if e['id'] in SOFT_IDS]);return
  if ONLY=='interiors':

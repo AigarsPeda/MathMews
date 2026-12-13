@@ -69,7 +69,7 @@ def build_home_detail(id, h):
         obj = bpy.data.objects.new('Folded curtain fabric', mesh)
         bpy.context.collection.objects.link(obj)
         h['finish'](obj, obj.name, color)
-        # Separate fabric from the valance and metal hardware for transmitted light.
+        # Separate fabric from the metal hardware for transmitted light.
         obj.data.materials[0] = obj.data.materials[0].copy()
         obj.data.materials[0].name = side + ' curtain fabric'
         panel = h['empty'](side + ' curtain panel', (
@@ -201,7 +201,7 @@ def build_home_detail(id, h):
 
     elif id.startswith('curtain'):
         curtain_objects_before = set(bpy.context.scene.objects)
-        color = {'curtainRoseTieback': 'pink', 'curtainBlueDrape': 'blue', 'curtainCreamLinen': 'cream'}[id]
+        color = {'curtainRoseTieback': 'pink', 'curtainBlueDrape': '7DA5C4', 'curtainCreamLinen': 'cream'}[id]
         tied = id != 'curtainCreamLinen'
         rod = cylinder('Curtain rod', (0, .005, 1.91), .027, 1.94, 'gold')
         rod.rotation_euler.y = math.pi / 2
@@ -209,8 +209,6 @@ def build_home_detail(id, h):
             sphere('Rod finial', (x, .005, 1.91), (.06, .055, .055), 'gold')
         for side in ('Left', 'Right'):
             curtain_panel(side, color, tied)
-        if id == 'curtainBlueDrape':
-            curve('Soft draped valance', [(-.85, -.07, 1.82), (-.42, -.08, 1.59), (0, -.07, 1.78), (.42, -.08, 1.59), (.85, -.07, 1.82)], .095, 'blue')
         # Match wide room windows while leaving a soft hem beneath the sill.
         parts = set(bpy.context.scene.objects) - curtain_objects_before
         height = h['empty']('Curtain height')

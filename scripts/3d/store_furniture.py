@@ -1,7 +1,7 @@
 """Authored room furniture and friendly Halloween props, shared by PNG and GLB exports."""
 import math
 import living_room
-from bedroom_additions import BEDROOM_ADDITION_IDS, build_bedroom_addition, add_bed_quilt
+from bedroom_additions import BEDROOM_IDS, build_bedroom_addition
 from fridge_interior import add_fridge_interior
 import bpy
 from home_details import HOME_DETAIL_IDS, build_home_detail
@@ -15,13 +15,12 @@ STORE_FURNITURE_IDS = {
     'sofaBlueClassic', 'sofaRoseTufted', 'sofaTanLeather', 'sofaCreamCloud',
     'kitchenFridge', 'kitchenRange', 'kitchenSinkCabinet', 'kitchenDiningTable',
     'kitchenMicrowave', 'kitchenBreadBasket',
-    'bedroomDoubleBed', 'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe',
     'bedroomFloorLamp', 'bathroomDoubleVanity', 'bathroomShowerCabin',
     'bathroomLaundryHamper', 'bathroomTowelStand', 'halloweenPumpkin',
     'halloweenGhostLantern', 'halloweenBatGarland', 'halloweenWitchHat',
     'halloweenCauldron',
 }
-STORE_FURNITURE_IDS.update(BEDROOM_ADDITION_IDS)
+STORE_FURNITURE_IDS.update(BEDROOM_IDS)
 STORE_FURNITURE_IDS.update(HOME_DETAIL_IDS)
 STORE_FURNITURE_IDS.update(WALL_SPOTLIGHT_IDS)
 STORE_FURNITURE_IDS.update(KITCHEN_ADDITION_IDS)
@@ -83,7 +82,7 @@ def build_store_furniture(id, h):
 
     if id in BATHROOM_LIGHT_IDS:
         build_bathroom_light(id, h)
-    elif id in BEDROOM_ADDITION_IDS:
+    elif id in BEDROOM_IDS:
         build_bedroom_addition(id, h)
     elif id in MODERN_KITCHEN_IDS:
         build_modern_kitchen(id, h)
@@ -208,30 +207,6 @@ def build_store_furniture(id, h):
             sphere('Bread loaf', (x, 0, .37), (.17, .22, .12), 'gold')
             for y in (-.10, 0, .10):
                 curve('Bread scoring', [(x - .08, y, .465), (x, y + .018, .485), (x + .08, y, .465)], .012, 'cream')
-
-    elif id == 'bedroomDoubleBed':
-        feet(1.78, 2.22, .18)
-        box('Oak bed frame', (0, 0, .30), (1.78, 2.22, .27), 'wood', .07)
-        box('Upholstered headboard', (0, .99, .79), (1.84, .15, 1.25), 'rose', .09)
-        box('Mattress', (0, -.02, .49), (1.65, 2.06, .27), 'cream', .10)
-        for x in (-.42, .42):
-            box('Bed pillow', (x, .66, .705), (.73, .44, .23), 'white', .08)
-        add_bed_quilt(h, 'sage')
-
-    elif id in ('bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe'):
-        wardrobe = id == 'bedroomWardrobe'
-        width, depth, height = (1.50, .75, 1.94) if wardrobe else ((1.48, .73, .97) if id == 'bedroomDresser' else (.70, .58, .53))
-        cabinet(width, depth, height, 'wood', drawers=not wardrobe)
-        box('Rounded cabinet top', (0, 0, .19 + height), (width + .06, depth + .05, .065), 'wood', .025)
-        if wardrobe:
-            for x in (-.39, .39):
-                box('Inset oak panel', (x, -.425, 1.12), (.55, .02, 1.60), 'paper', .035)
-                box('Wardrobe door handle', (x / 3, -.46, 1.13), (.04, .05, .28), 'gold', .012)
-        else:
-            box('Bedside book', (-.10, -.06, height + .24), (.32, .30, .045), 'blue', .01)
-            cylinder('Small ceramic vase', (.18, .10, height + .31), .09, .20, 'pink')
-            curve('Flower stem', [(.18, .10, height + .39), (.17, .10, height + .56)], .012, 'green')
-            sphere('Little flower', (.17, .10, height + .58), (.09, .04, .09), 'gold')
 
     elif id == 'bedroomFloorLamp':
         cylinder('Lamp base', (0, 0, .07), .31, .13, 'wood')

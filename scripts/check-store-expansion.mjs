@@ -297,6 +297,19 @@ const dimensions = id => {
   return object.max.map((value,axis) => value-object.min[axis]);
 };
 const diningHeight = dimensions('kitchenDiningTable')[1], chairHeight = dimensions('kitchenChairMint')[1];
+const bedroom = sections.DECORATION_IDS_BY_STORE_TAB.bedroom;
+for (const id of ['bedroomDoubleBed', 'bedroomNightstand', 'bedroomWardrobe', 'japaneseSeat',
+  'bedroomRug', 'bedroomSlippers', 'windowOakWide', 'curtainBlueDrape', 'livingShelvingB',
+  'shelfWood', 'plantB', 'officeClockAni', 'poster2', 'poster4', 'wallSpotBellRose']) {
+  assert.equal(bedroom.filter(item => item === id).length, 1, `${id} is available once in the bedroom`);
+}
+const [bedWidth, headboardHeight] = dimensions('bedroomDoubleBed');
+const [seatWidth, seatHeight] = dimensions('japaneseSeat');
+const [nightstandWidth, nightstandHeight] = dimensions('bedroomNightstand');
+assert.ok(nightstandWidth < seatWidth && seatWidth < bedWidth && bedWidth < dimensions('bedroomRug')[0],
+  'The bedside table and chair fit beside the double bed, with the rug extending past its foot');
+assert.ok(nightstandHeight < seatHeight && seatHeight < headboardHeight && headboardHeight < dimensions('bedroomWardrobe')[1],
+  'The bedroom pieces have compatible purchase heights');
 const living = sections.DECORATION_IDS_BY_STORE_TAB.living;
 for (const id of ['sofaBlueClassic', 'livingSmallTable', 'carpetSmall', 'sofaPillow', 'livingShelvingA',
   'livingShelvingB', 'shelfWood', 'plantTallGreen', 'officeClockAni', 'japaneseCup', 'booksPile']) {

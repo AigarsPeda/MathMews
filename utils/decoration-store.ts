@@ -149,6 +149,9 @@ export const OFFICE_DECORATION_STORE_IDS = storeIds(
 );
 export const KITCHEN_DECORATION_STORE_IDS = storeIds(KITCHEN_DECORATION_IDS, ["officeKitchenTable"]);
 export const BEDROOM_DECORATION_STORE_IDS = storeIds(
+  ["bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
+   "bedroomRug", "bedroomSlippers", "windowOakWide", "curtainBlueDrape",
+   "livingShelvingB", "shelfWood", "plantB", "officeClockAni", "poster2", "poster4", "wallSpotBellRose"],
   BEDROOM_DECORATION_IDS, CURTAIN_DECORATION_IDS, CARPET_DECORATION_IDS, [
     "lampTableMushroom", "lampTableCeramic", "sofaPillow",
   ],
