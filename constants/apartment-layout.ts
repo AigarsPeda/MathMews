@@ -12,6 +12,7 @@ export const PLAN_HEIGHT = Math.max(...extrema(1)) - NORTH + .5;
 export const OUTLINE = layout.outline;
 export const PARTITIONS = layout.partitions;
 export const LANDING = layout.landing;
+export const CUTAWAYS = layout.cutaways;
 export const PLAN_ROOMS = (Object.keys(layout.zones) as HomeRoomId[]).map(id => {
   const zone = layout.zones[id];
   const [left, top, right, bottom] = zone.bounds;

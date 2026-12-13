@@ -8,6 +8,12 @@
     "kitchen":   { "bounds": [0, 5.5, 6.65, 13.1],      "mount": "NW", "inset": [0, 1.05], "backWidth": 4.02 },
     "livingRoom":{ "bounds": [6.65, 4.25, 14.2, 11.2],  "mount": "N", "inset": [1.65, 0] }
   },
+  "cutaways": [
+    { "target": "bedroom", "room": "diningRoom", "side": "N" },
+    { "target": "kidsRoom", "room": "diningRoom", "side": "W" },
+    { "target": "office", "room": "kitchen", "side": "W" },
+    { "target": "bathroom", "room": "livingRoom", "side": "N", "exterior": true }
+  ],
   "landing": [6.65, 2.45, 8.3, 4.25],
   "outline": [
     [0, -5.7], [6.65, -5.7], [6.65, -2.95], [11.9, -2.95], [11.9, 2.45],

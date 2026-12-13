@@ -1,3 +1,4 @@
+import { hasApartmentWall } from '@/utils/apartment-walls';
 import { isLampDecorationId } from '@/constants/decoration-motion';
 import { isWindowFixture } from '@/utils/apartment-windows';
 import { resolveCatRoomId } from '@/constants/cat-rooms';
@@ -43,7 +44,11 @@ export function buildApartment(plan: FloorPlanRooms, modelLimit = 28, focus?: Ho
     const room = plan[slot.id];
     const objects = room?.objects ?? [];
     const walls: Wall[] = [{ side: 'N', name: 'Back' }, { side: 'W', name: 'Left' }];
-    const outer = walls.filter(({ side }) => slot.mount.includes(side));
+    // The overview omits a few interior walls. During a swipe the neighbor
+    // must use exactly the same walls as its preloaded, focused scene.
+    const outer = walls.filter(({ side }) => active
+      ? hasApartmentWall(slot.onlyWall, side === 'N' ? 2 : 0)
+      : slot.mount.includes(side));
     // A distant room is outside the viewport at rest.
     // Keep silhouettes for long drags without decoding every trinket seven times.
     const limit = active && Math.hypot(active.x - x, active.z - z) > 10 ? 3 : modelLimit;

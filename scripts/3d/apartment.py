@@ -71,7 +71,7 @@ for n in range(7):
                     linen if n % 3 == 2 else ash, .004))
 
 
-def run(x0, z0, x1, z1, outer=False):
+def run(x0, z0, x1, z1, outer=False, separate=None):
     vertical = x0 == x1
     x, z = (x0+x1)/2, (z0+z1)/2
     length = abs(x1-x0) + abs(z1-z0)
@@ -89,7 +89,7 @@ def run(x0, z0, x1, z1, outer=False):
                  rail(.055, .315, .064, edge, span=length+.315),
                  rail(.176, .31, .19, plaster, span=length+.31),
                  rail(.272, .33, .036, trim, span=length+.33)])
-    parts = walls[side]
+    parts = walls[side] if separate is None else separate
     parts.append(rail(2.78, .315, .085, trim, span=length+.3))
     # Expose glazed bays on the reverse view without screening the player.
     if length > 5 and side in 'ES':
@@ -103,9 +103,44 @@ def run(x0, z0, x1, z1, outer=False):
         parts.append(rail(1.49, .24, 2.56, plaster, span=length+.24))
 
 
+# The long low partitions and their rounded caps stay in Base. A stepped
+# return closes the exposed end where the two wallpaper panels meet.
+facades = {}
+for cut in plan['cutaways']:
+    zone = plan['zones'][cut['room']]
+    left, top, *_ = zone['bounds']
+    dx, dz = zone.get('inset', [0, 0])
+    x, z = left + dx, top + dz
+    name = 'Cut-' + cut['target']
+    if cut.get('exterior'):
+        facades[x, z] = name
+        continue
+    vertical = cut['side'] == 'W'
+    # Offset the first riser for a corner just beyond the furnished square.
+    tx, tz, *_ = plan['zones'][cut['target']]['bounds']
+    overhang = max(0, abs((x - tx) - (z - tz)) - 5)
+    steps = []
+    start = 0
+    for distance, height in [(.34, 2.77), (.72, 2.23), (1.1, 1.71)]:
+        end = distance + overhang
+        center = (start + end) / 2
+        for y, h, width, material in [((height+1.15)/2, height-1.15, .214, plaster),
+                                      (height, .054, .235, trim)]:
+            length = end - start + .008
+            steps.append(box('Step', x if vertical else x+center, y, z+center if vertical else z,
+                             width if vertical else length, h, length if vertical else width, material, .012))
+        start = end
+    combine(name, steps)
+
 outline = plan['outline']
 for a, b in zip(outline, outline[1:] + outline[:1]):
-    run(*a, *b, outer=True)
+    if tuple(a) in facades:
+        parts = []
+        run(*a, *b, outer=True, separate=parts)
+        combine(facades.pop(tuple(a)), parts)
+    else:
+        run(*a, *b, outer=True)
+assert not facades, 'Cutaway facade must start at an outline corner'
 for section in plan['partitions']:
     run(*section)
 for zone in plan['zones'].values():

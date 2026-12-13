@@ -1383,7 +1383,8 @@ test(`native scene callbacks keep identity and enforce current save guards (${mo
 test(`weather replaces only the top layer and paused rain stops drawing ripples (${mode})`, async () => {
   const h = await harness('wall-weather', compiled);
   const setWeather = weather => h.setStage({ clock: { realMs: h.now, worldMs: 0, speed: 1, weather } });
-  const expectLayers = (...layers) => assert.deepEqual(h.sceneEntities, new Set(['Wall trim', ...layers]));
+  const expectLayers = (...layers) => assert.deepEqual(h.sceneEntities, new Set(['Wall trim', ...layers]
+    .flatMap(layer => layer.startsWith('Ripple ') ? [layer] : [layer + ' N', layer + ' W'])));
   const rain = () => {
     expectLayers('rain', ...Array.from({ length: 5 }, (_, i) => 'Ripple ' + i));
     assert.equal(h.drawFrames.size, 1);

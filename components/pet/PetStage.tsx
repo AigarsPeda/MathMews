@@ -202,6 +202,15 @@ export function PetStage(props: PetStageProps) {
   const apartmentRef = hasRoomNavigation && nativeRendering ? props.floorPlanRef : undefined;
   const apartment = !!apartmentRef && !decorating && !guidingFeather && !care;
   const apartmentArea = apartment ? PLAN_ROOMS.find(slot => slot.id === homeRoomId) : undefined;
+  // Stats updates should leave all seven preloaded scenes untouched.
+  const surroundings = useMemo<React.ComponentProps<typeof NativeRoomScene>['surroundings']>(() => {
+    if (!apartmentRef) return;
+    return function renderSurroundings(onReady, daylight, active, lightning, reduceMotion) {
+      return <ApartmentSurroundings planRef={apartmentRef}
+        daylight={daylight} clock={worldClock} active={active} lightning={lightning} reduceMotion={reduceMotion}
+        id={homeRoomId} hidden={!apartment} onReady={onReady}/>;
+    };
+  }, [apartmentRef, worldClock, homeRoomId, apartment]);
   const feeder = eating ? nativeWorld.objects.find(object => object.instanceId === playingId) : undefined;
   const bowlPoint = feeder && projectWorld(feeder.position, viewport.width);
   const bowlX = bowlPoint?.x, bowlY = bowlPoint?.y;
@@ -567,9 +576,7 @@ export function PetStage(props: PetStageProps) {
             </> : null}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}><NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
-              surroundings={apartmentRef ? (onReady, daylight, active, lightning, reduceMotion) => <ApartmentSurroundings planRef={apartmentRef}
-                daylight={daylight} clock={worldClock} active={active} lightning={lightning} reduceMotion={reduceMotion}
-                id={homeRoomId} hidden={!apartment} onReady={onReady}/> : undefined}
+              surroundings={surroundings}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}
               activityKey={roomActivity ? roomActivityStepKey(roomActivity) : undefined}

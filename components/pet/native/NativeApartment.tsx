@@ -1,10 +1,12 @@
 import shadowSource from '@/assets/3d/native/room-contact-shadow.glb';
 import { isCurtainDecorationId, isLampDecorationId } from '@/constants/decoration-motion';
+import { CUTAWAYS } from '@/constants/apartment-layout';
+import { mountedScale } from '@/utils/apartment-walls';
 import { isWindowFrame } from '@/constants/window-decorations';
 import type { WorldClock } from '@/utils/world-clock';
 import type { CurtainProgress } from '@/utils/native-curtains';
 import { neighboringLights } from '@/utils/apartment-lighting';
-import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import type { Daylight } from './NativeWorldLighting';
 import { NativeLampLight } from './NativeLampLight';
 import { NativeWindowLight } from './NativeWindowLight';
@@ -18,14 +20,14 @@ import type { Vec3 } from '@/utils/native-room-geometry';
 import source from '@/assets/3d/apartment.glb';
 import { NATIVE_MODEL_SOURCES } from '@/constants/native-model-sources';
 import type { HomeRoomId } from '@/constants/home-rooms';
-import { useApartmentWalls } from './use-apartment-walls';
+import { CutawayContext, foregroundMotion, useApartmentWalls, useShellCutaways } from './use-apartment-walls';
 import { OpenFloor, useApartmentFloor } from './use-apartment-floor';
 import { watchFloorPlan, type FloorPlanRooms } from '@/utils/home-floor-plan';
 import { apartmentWalls, buildApartment, focusApartment, type Apartment, type ApartmentCamera } from '@/utils/home-apartment';
-import { memo, useCallback, useEffect, useMemo, useSyncExternalStore, type RefObject } from 'react';
+import { memo, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type RefObject } from 'react';
 import { StyleSheet } from 'react-native';
 import {
-  type Entity, EnvironmentalLight, FilamentScene, FilamentView, Light, useFilamentContext, useModel, useWorkletEffect,
+  type Entity, EnvironmentalLight, FilamentScene, FilamentView, Light, RenderCallbackContext, useFilamentContext, useModel, useWorkletEffect,
 } from 'react-native-filament';
 import { useFurnitureColor } from './use-furniture-color';
 import { useModelShadows } from './use-model-shadows';
@@ -65,7 +67,11 @@ function Shell({ visible, loaded, anchor, hidden }: Loaded & { visible: Walls; a
   const offsetX = -(anchor?.x ?? 0), offsetZ = -(anchor?.z ?? 0);
   const { scene, transformManager } = useFilamentContext();
   const asset = usePart(source, loaded);
-  const names = useMemo(() => ['Base', ...visible.map(side => 'Outer' + side)], [visible]);
+  const cuts = useContext(CutawayContext);
+  const names = useMemo(() => ['Base', ...visible.map(side => 'Outer' + side),
+    ...CUTAWAYS.filter(cut => cut.exterior ? visible.some(side => side === cut.side) : !!anchor)
+      .map(cut => 'Cut-' + cut.target)], [visible, anchor]);
+  useShellCutaways(asset, cuts, hidden);
   useWorkletEffect(() => {
     'worklet';
     if (!asset?.isValid || hidden) return;
@@ -88,7 +94,13 @@ function Surface({ room, visible, onlyFloor, loaded, hidden }: Loaded & { room: 
   const { scene, transformManager } = useFilamentContext();
   const { floorId, wallId, area, x, z, walls } = room;
   const asset = usePart(NATIVE_MODEL_SOURCES[onlyFloor ? floorId : wallId], loaded);
-  useApartmentWalls(asset, undefined, onlyFloor ? undefined : area.backWidth);
+  const cuts = useContext(CutawayContext);
+  const motion = useMemo(() => {
+    if (onlyFloor) return;
+    const front = foregroundMotion(cuts, area);
+    if (front.left || front.back) return front;
+  }, [cuts, area, onlyFloor]);
+  useApartmentWalls(asset, motion, onlyFloor ? undefined : area.backWidth);
   useApartmentFloor(asset, onlyFloor || floorId === wallId ? area : undefined);
   const names = useMemo(() => {
     if (onlyFloor) return ['Cream floor'];
@@ -113,23 +125,51 @@ function Surface({ room, visible, onlyFloor, loaded, hidden }: Loaded & { room: 
     ? <OpenFloor area={area} asset={asset} hidden={hidden} x={x} z={z}/> : null;
 }
 
+function MountedPiece({ entry, entity, progress }: { entry: Entry; entity: Entity; progress: ISharedValue<number> }) {
+  const { transformManager } = useFilamentContext();
+  const { heading, position, object } = entry;
+  const { center, last, root } = useMemo(() => ({
+    center: position.map((v, i) => v + (object.min[i] + object.max[i]) / 2 - object.position[i]),
+    last: Worklets.createSharedValue(-1), root: entity,
+  }), [position, object, entity]);
+  const scale = object.scale, axis = entry.wall === 'W' ? 0 : 2;
+  RenderCallbackContext.useRenderCallback(() => {
+    'worklet';
+    const size = mountedScale(progress.value, axis, center[1]);
+    if (last.value === size) return;
+    // eslint-disable-next-line react-hooks/immutability -- Render-thread cache of this native transform.
+    last.value = size;
+    const s = scale * size;
+    transformManager.setTransform(root, transformManager.createIdentityMatrix()
+      .scaling([s, s, s]).rotate(heading, [0, 1, 0])
+      .translate([position[0] * size + center[0] * (1 - size), position[1] * size + (center[1] - .07) * (1 - size),
+        position[2] * size + center[2] * (1 - size)]));
+  }, [scale, heading, position, center, axis, root, last, progress, transformManager]);
+  return null;
+}
+
 const Piece = memo(function Piece({ entry, shown, loaded, lighting, room, progress }: Loaded & {
   entry: Entry; shown: boolean; lighting?: Lighting; room: Room; progress: ISharedValue<CurtainProgress>;
 }) {
   const { transformManager } = useFilamentContext();
   const { object, heading, position } = entry;
   const { modelId, scale, furnitureColor } = object;
+  const cuts = useContext(CutawayContext);
+  const cut = entry.wall && cuts.find(c => c.room === room.id && c.side === entry.wall);
   const asset = usePart(NATIVE_MODEL_SOURCES[modelId], loaded, shown);
   useFurnitureColor(asset, modelId, furnitureColor);
   useWorkletEffect(() => {
     'worklet';
-    if (!asset?.isValid) return;
+    if (!asset?.isValid || cut) return;
     transformManager.setTransform(asset.getRoot(), transformManager.createIdentityMatrix()
       .scaling([scale, scale, scale]).rotate(heading, [0, 1, 0]).translate(position));
   });
   if (!asset || !shown) return null;
-  if (isLampDecorationId(modelId))
-    return <NativeLampGlow asset={asset} modelId={modelId} poweredOn={object.poweredOn === true}/>;
+  if (cut || isLampDecorationId(modelId))
+    return <>
+      {cut && <MountedPiece entity={asset.getRoot()} entry={entry} progress={cut.progress}/>}
+      {isLampDecorationId(modelId) && <NativeLampGlow asset={asset} modelId={modelId} poweredOn={object.poweredOn === true}/>}
+    </>;
   if (lighting?.clock && isWindowFrame(modelId))
     return <NativeWindowPane asset={asset} clock={lighting.clock} active={lighting.active} lightning={lighting.lightning}/>;
   if (lighting && isCurtainDecorationId(modelId))

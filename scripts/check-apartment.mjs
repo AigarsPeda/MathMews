@@ -8,7 +8,7 @@ const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
 const { buildNativeRoomWorld, FLOOR_Y, projectWorld, nativeWallPlacementBounds } = load('@/utils/native-room-world');
 const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { FURNISHED, WEST, NORTH, PARTITIONS, RETURNS, PLAN_ROOMS } = load('@/constants/apartment-layout');
-const { hasApartmentWall, wallProgress, wallHeight, mountedScale, corniceScale } = load('@/utils/apartment-walls');
+const { hasApartmentWall, cutawayStops, cutawayProgress, wallHeight, mountedScale, corniceScale } = load('@/utils/apartment-walls');
 const { projectPlanRoom, publishRoom, watchFloorPlan } = load('@/utils/home-floor-plan');
 const { apartmentCamera, apartmentHit, apartmentWalls, buildApartment, focusApartment } = load('@/utils/home-apartment');
 const { dragApartment, nearestApartmentStop, APARTMENT_ZOOM } = load('@/utils/room-camera');
@@ -137,10 +137,58 @@ for (const slot of PLAN_ROOMS.filter(slot => slot.social)) {
     }
   }
 }
-let progress = wallProgress(1, .6, 1 / 60);
+// These are the only four walls between the camera and a furnished zone.
+const foreground = {
+  bedroom: 'diningRoom:N', kidsRoom: 'diningRoom:W',
+  office: 'kitchen:W', bathroom: 'livingRoom:N',
+};
+for (const id of Object.keys(foreground)) assert.ok(parts.has('Cut-' + id));
+const north = gltf.nodes.find(n => n.name === 'OuterN');
+for (const primitive of gltf.meshes[north.mesh].primitives) {
+  assert.ok(gltf.accessors[primitive.attributes.POSITION].max[2] < living.top,
+    'The static facade must not cover the bathroom cut');
+}
+const weather = fs.readFileSync('assets/3d/native/wall-weather.glb');
+const { nodes } = JSON.parse(weather.subarray(20, 20 + weather.readUInt32LE(12)));
+for (const side of ['N', 'W']) {
+  const cap = nodes.find(node => node.name === 'Cornice ' + side);
+  const children = cap.children.map(i => nodes[i].name);
+  const layers = ['Wall trim', 'rain', 'snow', 'leaves'].map(name => name + ' ' + side);
+  const rings = side === 'N' ? ['Ripple 0', 'Ripple 1'] : ['Ripple 2', 'Ripple 3', 'Ripple 4'];
+  assert.deepEqual(children.sort(), [...layers, ...rings].sort(), 'Weather must move only with its wall');
+}
+for (const origin of PLAN_ROOMS) {
+  const cuts = cutawayStops(origin);
+  assert.deepEqual(Object.fromEntries(cuts.map(c => [c.target, c.room + ':' + c.side])), foreground);
+  for (const room of buildApartment(home, 14, origin.id)) {
+    const sides = Array.from(room.walls, wall => wall.side);
+    assert.deepEqual(sides, room.id === 'livingRoom' ? ['N'] : ['N', 'W'],
+      'Neighbor and focused walls must match for ' + room.id + ' from ' + origin.id);
+  }
+  for (const destination of PLAN_ROOMS) {
+    const point = projectWorld([origin.x - destination.x, .9, origin.z - destination.z], APARTMENT_ZOOM);
+    for (const reduced of [true, false]) {
+      for (let frame = 0; frame <= 60; frame++) {
+        const t = frame / 60;
+        const moving = cuts.filter(cut => cutawayProgress(
+          Math.hypot(t * point.x - cut.x, t * point.y - cut.y), cut.radius, reduced) < 1);
+        assert.ok(moving.length <= 1, 'Neighboring cuts never overlap');
+        for (const cut of moving) {
+          assert.ok(cut.target === origin.id || cut.target === destination.id,
+            origin.id + ' to ' + destination.id + ' must not move ' + cut.room + ':' + cut.side);
+        }
+      }
+      for (const cut of cuts) {
+        const distance = Math.hypot(point.x - cut.x, point.y - cut.y);
+        close(cutawayProgress(distance, cut.radius, reduced), destination.id === cut.target ? 0 : 1);
+      }
+    }
+  }
+}
+let progress = cutawayProgress(0, .3, false);
 close(progress, 0);
-for (let frame = 0; frame < 36; frame++) {
-  const next = wallProgress(progress, 0, 1 / 60);
+for (let frame = 1; frame <= 36; frame++) {
+  const next = cutawayProgress(.3 * frame / 36, .3, false);
   assert.ok(next >= progress && next <= 1);
   for (const axis of [0, 2]) {
     assert.ok(wallHeight(next, axis) >= wallHeight(progress, axis));
