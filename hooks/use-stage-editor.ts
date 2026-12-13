@@ -156,7 +156,7 @@ export function useStagePlacement(props: PetStageProps,
   const placement = useMemo(() => resolvePlacement(nativeWorld, editingIds), [resolvePlacement, nativeWorld, editingIds]);
   const suggestionStarted = useRef<RoomPlacementDraft | undefined>(undefined);
   useEffect(() => {
-    if (!placementDraft || !movingItem || !roomVisible || viewport.width <= 0 || suggestionStarted.current === placementDraft) return;
+    if (!placementDraft || !movingItem || !roomVisible || viewport.width <= 0 || suggestionStarted.current?.item === placementDraft.item) return;
     suggestionStarted.current = placementDraft;
     markDecorationTiming('roomMounted');
     const id = placementDraft.item.kind === 'bed' ? 'bed' : placementDraft.item.instanceId;

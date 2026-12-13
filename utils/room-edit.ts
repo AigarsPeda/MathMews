@@ -1,3 +1,4 @@
+import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { getBedPlacementScale } from '@/constants/cat-beds';
 import type { PetProfile, PlacedDecoration, PlacedToy, Progress, RoomItemSupport, RoomLayerItem } from '@/types/game';
 import type { RoomDecorationTarget } from '@/utils/room-decoration-entry';
@@ -16,7 +17,7 @@ export type RoomObjectEdit = {
 };
 
 export function roomFurnitureVersion(room: RoomLayout) {
-  return JSON.stringify([room.bedId, room.roomBedOffset, room.bedFlipped, room.bedScale, room.bedRotationDegrees,
+  return JSON.stringify([room.bedId, room.bedColor, room.roomBedOffset, room.bedFlipped, room.bedScale, room.bedRotationDegrees,
     room.placedToys, room.placedDecorations, room.roomLayerOrder]);
 }
 
@@ -57,6 +58,8 @@ export function createRoomPlacementDraft(target: RoomDecorationTarget, room?: Ro
   if (target.kind === 'bed') return { target, item: { kind: 'bed' } };
   const initial = target.kind === 'toy' ? appendPlacedToy(room?.placedToys, target.id as CatToyId).at(-1)!
     : appendPlacedDecoration(room?.placedDecorations, target.id as CatDecorationId).at(-1)!;
+  if ('decorationId' in initial && target.furnitureColor)
+    initial.furnitureColor = normalizeFurnitureColor(initial.decorationId, target.furnitureColor);
   const instanceId = initial.instanceId ?? createPlacementInstanceId();
   return { target, initial, item: target.kind === 'toy' ? { kind: 'toy', toyId: target.id, instanceId }
     : { kind: 'decoration', decorationId: target.id, instanceId } };
@@ -71,6 +74,7 @@ export function withRoomPlacementDraft<T extends RoomLayout>(room: T, draft?: Ro
       items?.some(i => i.support?.parentId === 'bed')
         ? items.map(i => i.support?.parentId === 'bed' ? { ...i, support: undefined } : i) : items;
     return { ...room, bedId: draft.target.id, roomBedOffset: offset,
+      bedColor: normalizeFurnitureColor('bed-' + draft.target.id, draft.target.furnitureColor),
       placedToys: detach(room.placedToys), placedDecorations: detach(room.placedDecorations),
       bedFlipped: undefined, bedScale: getBedPlacementScale(draft.target.id), bedRotationDegrees: undefined };
   }
@@ -98,6 +102,7 @@ export function applyRoomObjectEdits(pet: PetProfile, edits: RoomObjectEdit[], r
   const next = { ...room,
     roomPetOffset: reuseOffset(room.roomPetOffset, byId.get('cat')?.offset ?? room.roomPetOffset),
     bedId: removed.has('bed') ? undefined : room.bedId,
+    bedColor: removed.has('bed') ? undefined : room.bedColor,
     roomBedOffset: reuseOffset(room.roomBedOffset, bed?.offset ?? room.roomBedOffset),
     bedRotationDegrees: bed?.rotationDegrees ?? room.bedRotationDegrees,
     bedScale: bed?.scale ?? room.bedScale,
@@ -130,5 +135,5 @@ export function restoreOwnedRoomLayout(pet: PetProfile, layout: RoomLayout, prog
   const bedId = layout.bedId && take('bed', layout.bedId) ? layout.bedId : undefined;
   const retained = new Set([...(bedId ? ['bed'] : []), ...(toys ?? []).map(item => item.instanceId), ...(decorations ?? []).map(item => item.instanceId)]);
   const support = <T extends { support?: RoomItemSupport }>(item: T): T => item.support && !retained.has(item.support.parentId) ? { ...item, support: undefined } : item;
-  return syncPetLayerOrder({ ...pet, ...layout, bedId, placedToys: toys?.map(support), placedDecorations: decorations?.map(support) });
+  return syncPetLayerOrder({ ...pet, ...layout, bedId, bedColor: bedId ? layout.bedColor : undefined, placedToys: toys?.map(support), placedDecorations: decorations?.map(support) });
 }

@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createGameLoader } from './game-loader.mjs';
+const colors = createGameLoader()('@/utils/furniture-color');
 const root = process.cwd();
 let state = [], cursor = 0, language = 'en';
-const locales = Object.fromEntries(['en', 'lv'].map(lang => [lang, JSON.parse(fs.readFileSync(`locales/${lang}.json`, 'utf8'))]));
+const locales = Object.fromEntries(['en', 'lv', 'ru'].map(lang => [lang, JSON.parse(fs.readFileSync(`locales/${lang}.json`, 'utf8'))]));
 const t = (key, values = {}) => {
   let value = key.split('.').reduce((value, part) => value?.[part], locales[language]);
   assert.equal(typeof value, 'string', `Missing ${language} translation: ${key}`);
@@ -28,6 +30,8 @@ function loadComponent(file, exportName) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021, jsx: ts.JsxEmit.React, esModuleInterop: true },
   }).outputText;
   const mocks = {
+    './FurniturePalette': { FurniturePalette: 'FurniturePalette' },
+    '@/utils/furniture-color': colors,
     react: React, 'react-native': native,
     'react-i18next': { useTranslation: () => ({ t }) },
     '@/utils/scale': { moderateScale: value => value },
@@ -42,6 +46,7 @@ function loadComponent(file, exportName) {
   } });
   return module.exports[exportName];
 }
+const palette = loadComponent('components/pet/FurniturePalette.tsx', 'FurniturePalette');
 const controls = loadComponent('components/pet/RoomItemMoveControls.tsx', 'RoomItemMoveControls');
 const rotation = loadComponent('components/pet/RoomRotationControls.tsx', 'RoomRotationControls');
 const flatten = node => !node?.props ? [] : [node, ...node.props.children.flat(Infinity).flatMap(flatten)];
@@ -55,8 +60,23 @@ const button = (nodes, label) => {
   const found = nodes.find(n => n.type === 'Pressable' && (n.props.accessibilityLabel === label || text(n) === label));
   assert.ok(found, `Button ${label} must be discoverable`); return found;
 };
-for (language of ['en', 'lv']) {
+for (language of ['en', 'lv', 'ru']) {
   state = []; calls = [];
+  const paint = { onColor: value => calls.push(value) };
+  assert.ok(!render().some(n => n.props.accessibilityLabel === t('home.itemColor')));
+  button(render(controls,paint),t('home.itemColor')).props.onPress();
+  const panel = render(controls,paint);
+  const propsForPalette = panel.find(n => n.type === 'FurniturePalette').props;
+  const swatches = flatten(palette(propsForPalette));
+  assert.equal(swatches.filter(n => n.props.accessibilityRole === 'radio').length,12);
+  assert.ok(button(swatches, t('home.resetColor')).props.disabled);
+  swatches.find(n => n.props.testID === 'finish-navy').props.onPress();
+  const colored = flatten(palette({ ...propsForPalette, color:'navy' }));
+  assert.ok(colored.find(n => n.props.testID === 'finish-navy').props.accessibilityState.checked);
+  button(colored,t('home.resetColor')).props.onPress();
+  assert.deepEqual(calls, ['navy',undefined]);
+  button(panel,t('common.back')).props.onPress();
+  calls = [];
   let nodes = render();
   assert.equal(nodes[0].props.panelKey, 'item', 'The item panel has a stable animation identity');
   assert.ok(nodes.some(n => n.type === 'Text' && text(n) === props.name), 'Show the selected furniture name');
@@ -124,4 +144,4 @@ assert.equal(committed, 47.2);
 button(rotate(), t('common.back')).props.onPress();
 assert.equal(closed, true);
 assert.equal(committed, 47.2, 'Leaving the tool does not revert its selected angle');
-console.log('Verified EN/LV decoration controls and automatic turn saving without a confirmation step.');
+console.log('Verified EN/LV/RU decoration controls, free color changes, reset and automatic turn saving.');

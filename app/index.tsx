@@ -113,6 +113,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     removeToyFromRoom,
     scalePlacedToy,
     rotatePlacedToy,
+    setFurnitureColor,
     setRoomItemRotation,
     moveRoomLayerItem,
     rotatePlacedDecoration,
@@ -666,6 +667,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       bedId={roomPet.bedId}
       roomBedOffset={roomPet.roomBedOffset}
       bedFlipped={roomPet.bedFlipped}
+      bedColor={roomPet.bedColor}
       bedRotationDegrees={roomPet.bedRotationDegrees}
       bedScale={roomPet.bedScale}
       placedToys={roomPet.placedToys}
@@ -703,6 +705,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onPlacedToyRemove={handleRemoveToy}
       onScalePlacedToy={handleScalePlacedToy}
       onRotatePlacedToy={handleRotatePlacedToy}
+      onSetFurnitureColor={setFurnitureColor}
       onSetRoomItemRotation={handleSetRoomItemRotation}
       onOpenMathStats={handleOpenMathStats}
       onAnimationComplete={handleAnimationComplete}

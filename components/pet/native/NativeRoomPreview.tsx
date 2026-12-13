@@ -49,13 +49,13 @@ export function NativeRoomPreview({ pet, roomId, floorId, bedId, skinId, decorat
     const result = buildNativeRoomWorld({
       width, height, petSize: moderateScale(ROOM_CAT_SIZE), sizeScale,
       homeOffset: pet.roomPetOffset, bedId, bedOffset: pet.roomBedOffset, bedScale: pet.bedScale,
-      bedFlipped: pet.bedFlipped, bedRotationDegrees: pet.bedRotationDegrees,
+      bedColor: pet.bedColor, bedFlipped: pet.bedFlipped, bedRotationDegrees: pet.bedRotationDegrees,
       ...previewLayout(decorations, width, height, sizeScale), toys, layerOrder: pet.roomLayerOrder,
     });
     placeNativePreview(result, 'preview-decoration');
     placeNativePreview(result, 'preview-toy');
     return result;
-  }, [bedId, decorations, pet.bedFlipped, pet.bedRotationDegrees, pet.bedScale, pet.roomBedOffset, pet.roomLayerOrder, pet.roomPetOffset, width, height, toys]);
+  }, [bedId, decorations, pet.bedColor, pet.bedFlipped, pet.bedRotationDegrees, pet.bedScale, pet.roomBedOffset, pet.roomLayerOrder, pet.roomPetOffset, width, height, toys]);
   const playback = useMemo<PetPlaybackState>(() => ({ kind: 'segment', mood: 'idle', segment: getPetMediaRegistry('cat').getSegment('idle') }), []);
   return <View style={StyleSheet.absoluteFill} onLayout={home ? undefined : event => setSize(event.nativeEvent.layout)}>
     <NativeRoomScene world={world} roomId={roomId} floorId={floorId} skinId={skinId} playback={playback}/>

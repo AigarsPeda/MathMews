@@ -79,10 +79,37 @@ for(const [kind,tab,id] of [['decoration','kitchen','kitchenModernFloorShelfNavy
   assert.deepEqual(events[2],['route','/']);
   setup();purchaseResult='insufficient_funds';await card(tab,id).props.onBuy();
   assert.equal(events.length,1,'Failed purchases remain in the shop');
-  setup();const owned=card(tab,id);owned.props[kind==='bed'?'onEquip':'onPlace']();
+  setup();
+  if(kind==='decoration'){game.progress.decorationsUnlocked=[id];game.progress.decorationQuantities={[id]:2};}
+  const owned=card(tab,id);owned.props[kind==='bed'?'onEquip':'onPlace']();
   assert.equal(events[0][1].item.kind,kind,'Placing owned items enters the editor too');
   assert.deepEqual(events[1],['route','/']);
 }
+// Preview color follows a specific spare, even when the displayed model's
+// original receipt is a different finish. It never issues another purchase.
+setup();
+const oldId = 'kitchenModernFloorShelfWhite';
+game.progress.decorationsUnlocked = [oldId];
+game.progress.decorationQuantities = { [oldId]:1 };
+game.requestRoomDecoration = target => events.push(['entry',target]);
+const shelf = card('kitchen', 'kitchenModernFloorShelfSage');
+assert.equal(shelf.props.storedCount,1);
+assert.ok(shelf.props.isOwned);
+shelf.props.onPreview();
+render().find(node => node.type === 'StorePreviewSheet').props.onPlace('rose');
+assert.deepEqual(events.map(event => event[0]), ['entry','route']);
+assert.equal(events[0][1].id,oldId);
+assert.equal(events[0][1].furnitureColor,'rose');
+
+setup();
+game.requestRoomDecoration = target => events.push(['entry',target]);
+const newTable = card('living','tableBlue');
+newTable.props.onPreview();
+const sheet = render().find(node => node.type === 'StorePreviewSheet').props;
+await sheet.item.onBuy(newTable.props.price.amount,'honey');
+assert.deepEqual(events.map(event => event[0]), ['buy','entry','route']);
+assert.equal(events[1][1].furnitureColor, 'honey');
+assert.equal(events[1][1].id, 'tableBlue');
 for (const [tab, id, type, suffix] of [
   ['rooms', 'room2', 'Room', ''], ['colors', 'grey', 'Skin', 'Skin'], ['beds', 'brown', 'Bed', 'Bed'],
   ['toys', 'orangeBall', 'Toy', 'Toy'], ['kitchen', 'kitchenModernFloorShelfNavy', 'Decoration', 'Decoration'],
@@ -123,7 +150,11 @@ for (const action of categories.actions) {
   action.onPress();
   const updated = render();
   assert.equal(updated.find(n => n.type === 'StoreTabBar').props.active, action.id);
-  assert.deepEqual(Array.from(updated.find(n => n.type === 'FlatList').props.data), Array.from(DECORATION_IDS_BY_STORE_TAB[action.id]));
+  const { modelCopies } = load('@/utils/furniture-models');
+  const model = id => modelCopies(id)[0];
+  const cards = Array.from(updated.find(n => n.type === 'FlatList').props.data);
+  const expected = new Set(Array.from(DECORATION_IDS_BY_STORE_TAB[action.id], model));
+  assert.deepEqual(cards.map(model), [...expected], 'Each model appears once, in category order');
   assert.equal(updated.find(n => n.type === 'AppActionMenu').props.actions.find(a => a.selected).id, action.id);
 }
 setup();render();game.pet={...game.pet,homeRoomId:'bedroom'};render();focusEffect();
@@ -144,7 +175,7 @@ discovery=render();
 assert.equal(discovery.find(n=>n.type==='StoreTabBar').props.active,'rooms');
 assert.ok(discovery.find(n=>n.type==='FlatList').props.data.includes('room2'),'View deals clears Owned so unowned offers are visible');
 assert.equal(events.length,0,'Discovering offers never buys an item');
-setup();catalog.acceptStoreCatalog({server_time:new Date().toISOString(),items:[saleItem('decoration','kitchenModernFloorShelfNavy')]});
+setup();catalog.acceptStoreCatalog({server_time:new Date().toISOString(),items:[{...saleItem('decoration','kitchenModernFloorShelfNavy'),sale_price:1}]});
 discovery=render();discovery.find(n=>n.type==='StoreTabBar').props.onChange('living');
 discovery=render();const decorBanner=discovery.find(n=>n.type==='StoreSaleBanner');
 decorBanner.props.onOpenSale(decorBanner.props.sales[0]);

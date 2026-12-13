@@ -96,6 +96,7 @@ export type PetStageProps = {
   bedId?: string;
   roomBedOffset?: { x: number; y: number };
   bedFlipped?: boolean;
+  bedColor?: import('@/utils/furniture-color').FurnitureColor;
   bedRotationDegrees?: number;
   bedScale?: number;
   placedToys?: PlacedToy[];
@@ -124,6 +125,7 @@ export type PetStageProps = {
   onPlacedDecorationRemove?: (instanceId: string) => void;
   onRotatePlacedDecoration?: (instanceId: string) => void;
   onRotatePlacedToy?: (instanceId: string) => void;
+  onSetFurnitureColor?: (instanceId: string, color?: import('@/utils/furniture-color').FurnitureColor) => void;
   onSetRoomItemRotation?: (item: RoomLayerItem, degrees: number, offset?: RoomItemOffset) => void;
   onFlipPlacedDecorationWall?: (instanceId: string) => void;
   onAimPlacedSpotlight?: (instanceId: string, angle: number, swivel?: number) => void;
@@ -152,7 +154,7 @@ export function useStageRoom(props: PetStageProps) {
   const {
     placementDraft, roomToolbar, worldClock, homeRoomId = DEFAULT_HOME_ROOM_ID, onVisitHomeRoom,
     catHomeRoomId = homeRoomId, roomVisible = true, sceneSlide, onSceneReady, onSendCatToRoom,
-    nativeSceneMounted = true, petType, stats, roomPetOffset, bedId, roomBedOffset, bedFlipped, bedRotationDegrees,
+    nativeSceneMounted = true, petType, stats, roomPetOffset, bedId, roomBedOffset, bedFlipped, bedColor, bedRotationDegrees,
     bedScale, placedToys, placedDecorations, roomLayerOrder, playback, compact = false,
   } = props;
 
@@ -284,9 +286,9 @@ export function useStageRoom(props: PetStageProps) {
   const period = useWorldPeriod(worldClock, (roomVisible || catPresent) && !decorating);
   const nativeWorldOptions = useMemo(() => ({
       width: viewport.width, height: viewport.height, petSize: displayWidth, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
-      homeOffset: roomPetOffset, bedId, bedOffset: roomBedOffset, bedFlipped, bedScale,
+      homeOffset: roomPetOffset, bedId, bedOffset: roomBedOffset, bedColor, bedFlipped, bedScale,
       bedRotationDegrees, decorations: roomPlacedDecorations, toys: roomPlacedToys, livePositions, layerOrder: roomLayerOrder,
-    }), [bedFlipped, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
+    }), [bedFlipped, bedColor, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
   const savedNativeWorld = useMemo(() => buildNativeRoomWorld(nativeWorldOptions), [nativeWorldOptions]);
   // All four stages already resolve placement, even with their 3D surfaces unmounted.
   // Share the results without rebuilding navigation or re-rendering sibling rooms.

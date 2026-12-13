@@ -1,7 +1,7 @@
 import type { HomeRoomId } from '@/constants/home-rooms';
 import type { PetProfile, RoomLayerItem } from '@/types/game';
 
-export type RoomDecorationTarget = { kind: 'bed' | 'toy' | 'decoration'; id: string };
+export type RoomDecorationTarget = { kind: 'bed' | 'toy' | 'decoration'; id: string; furnitureColor?: import('@/utils/furniture-color').FurnitureColor };
 export type RoomDecorationEntry = { roomId: HomeRoomId; item?: RoomLayerItem };
 
 /** Resolve against the committed purchase, including the newest copy of a repeatable item. */

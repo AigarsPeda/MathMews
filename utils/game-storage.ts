@@ -1,3 +1,4 @@
+import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { grantCatPlanRewards } from "@/utils/cat-plan-rewards";
 import { getCatPlanReward } from "@/constants/cat-plan-rewards";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
@@ -183,6 +184,7 @@ function normalizePetProfile(pet: Record<string, unknown>): PetProfile {
       pet.bedFlipped === true
         ? true
         : undefined,
+    bedColor: typeof pet.bedId === 'string' ? normalizeFurnitureColor('bed-' + pet.bedId, pet.bedColor) : undefined,
     bedRotationDegrees: normalizeRotationDegrees(pet.bedRotationDegrees),
     bedScale:
       typeof pet.bedScale === "number" && Number.isFinite(pet.bedScale)

@@ -9,6 +9,7 @@ const core = [
   "check-game-systems",
   "check-store-placement-flow",
   "check-room-editing",
+  "check-furniture-colors",
   "check-room-packs",
   "check-room-transition",
   "check-cat-task-chains",

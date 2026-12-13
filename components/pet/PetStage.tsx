@@ -1,3 +1,5 @@
+import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
+import { furnitureSurfaces } from '@/utils/furniture-color';
 import { CatPettingSurface } from '@/components/pet/CatPettingSurface';
 import { FeatherDragSurface } from '@/components/pet/FeatherDragSurface';
 import { ambiguousRoomItems } from '@/utils/room-selection';
@@ -414,7 +416,10 @@ export function PetStage(props: PetStageProps) {
           onDragPositionChange={point => livePosition("bed", point)}
           {...roomItemDragProps(item, layerZIndex)}
         >
-          {simpleGraphics ? <Image source={bedSource} style={{ width: bedSize, height: bedSize }} resizeMode="contain"/> : undefined}
+          {simpleGraphics ? <View style={{ width: bedSize, height: bedSize }}>
+            <Image source={bedSource} style={StyleSheet.absoluteFill} resizeMode="contain"/>
+            {props.bedColor && <FurnitureFinish model={'bed-' + bedId} size={bedSize} color={props.bedColor}/>}
+          </View> : undefined}
         </DraggableRoomPet>
       );
     }
@@ -446,7 +451,7 @@ export function PetStage(props: PetStageProps) {
           onDragPositionChange={point => livePosition(item.instanceId, point)}
           {...roomItemDragProps(item, layerZIndex)}
         >
-          {simpleGraphics ? <DecorationSpriteImage decorationId={spriteId} size={decorationSize} still flipHorizontal={getPlacedDecorationWallFlipped(placed)}/> : undefined}
+          {simpleGraphics ? <DecorationSpriteImage decorationId={spriteId} color={placed.furnitureColor} size={decorationSize} still flipHorizontal={getPlacedDecorationWallFlipped(placed)}/> : undefined}
         </DraggableRoomPet>
       );
     }
@@ -475,7 +480,7 @@ export function PetStage(props: PetStageProps) {
         {simpleGraphics ? <ToySpriteImage toyId={toyId} size={toySize} still/> : undefined}
       </DraggableRoomPet>
     );
-  }), [layerOrder, compact, usesNativeCat, bedSource, editingAnchors, bedId, bedSize, roomBedOffset,
+  }), [layerOrder, compact, usesNativeCat, bedSource, editingAnchors, bedId, props.bedColor, bedSize, roomBedOffset,
     onCommitRoomEdit, onRoomBedOffsetChange, clearLivePosition, livePosition, roomItemDragProps,
     simpleGraphics, decorationsById, nativeHitPositions, nativeWorld, onPlacedDecorationOffsetChange,
     toysById, onPlacedToyOffsetChange, supportDepth, viewport.width, stage.nativeWorldOptions.sizeScale, spriteRollId, rollingSprite]);
@@ -717,6 +722,10 @@ export function PetStage(props: PetStageProps) {
               onAimPlacedSpotlight?.(spotlightPreview.instanceId, angle, swivel);
               setSpotlightPreview(null);
             }} /> : movingItem ? <RoomItemMoveControls key={roomLayerItemKey(movingItem)} name={groupIds.length > 1 ? t('home.selectedGroup', { count: editingIds.length }) : itemLabel(movingItem)} picture={itemPicture(movingItem, 44)} feedback={editNotice ?? placementMessage} feedbackError={!!editNotice || !!activeFeedback?.blockers.length || !!activeFeedback?.boundaries.length || !!activeFeedback?.unsupportedSurfaceId}
+            color={movingItem.kind === 'bed' ? props.bedColor : movingItem.kind === 'decoration' ? decorationsById.get(movingItem.instanceId)?.furnitureColor : undefined}
+            onColor={groupIds.length <= 1 && props.onSetFurnitureColor &&
+              (movingItem.kind === 'bed' || (movingItem.kind === 'decoration' && furnitureSurfaces(movingItem.decorationId)))
+              ? value => props.onSetFurnitureColor?.(roomItemId(movingItem), value) : undefined}
             rotationDegrees={getRoomItemRotation({ bedId, bedRotationDegrees, placedDecorations, placedToys }, movingItem)}
             onRotate={onSetRoomItemRotation && canTurnItem(movingItem) ? () => openRotation(movingItem) : undefined}
             onFaceWall={movingItem.kind === "decoration" && isWindowDecorationId(movingItem.decorationId) && onFlipPlacedDecorationWall

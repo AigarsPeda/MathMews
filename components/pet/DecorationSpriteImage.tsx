@@ -1,3 +1,6 @@
+import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
+import type { FurnitureColor } from '@/utils/furniture-color';
+import { View } from 'react-native';
 import { AnimatedStripSprite } from "@/components/pet/AnimatedStripSprite";
 import {
   getDecorationCatalogEntry,
@@ -11,15 +14,20 @@ type DecorationSpriteImageProps = {
   decorationId: CatDecorationId;
   size: number;
   still?: boolean;
+  color?: FurnitureColor;
   flipHorizontal?: boolean;
 };
 
-export function DecorationSpriteImage({
-  decorationId,
-  size,
-  still = false,
-  flipHorizontal = false,
-}: DecorationSpriteImageProps) {
+export function DecorationSpriteImage(props: DecorationSpriteImageProps) {
+  const { color, still, size, decorationId, flipHorizontal } = props;
+  if (!color || !still) return <Sprite {...props}/>;
+  return <View style={{ width: size, height: size }}>
+    <Sprite {...props}/>
+    <FurnitureFinish model={decorationId} size={size} color={color} flipped={flipHorizontal}/>
+  </View>;
+}
+
+function Sprite({ decorationId, size, still = false, flipHorizontal = false }: DecorationSpriteImageProps) {
   const entry = getDecorationCatalogEntry(decorationId);
   if (!entry) {
     return null;

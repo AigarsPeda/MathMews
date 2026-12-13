@@ -110,7 +110,7 @@ export function projectPlanRoom(slot: typeof PLAN_ROOMS[number], room: PlanRoom 
     const size = span * obj.scale * unit;
     const { x, z } = turn(obj.position, turns);
     return {
-      id: obj.instanceId, source, size, rotation: angle - obj.heading,
+      id: obj.instanceId, model: obj.modelId, color: obj.furnitureColor, source, size, rotation: angle - obj.heading,
       left: (x + half) * unit - size / 2, top: (z + half) * unit - size / 2,
     };
   });

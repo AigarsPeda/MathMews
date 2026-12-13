@@ -648,6 +648,7 @@ console.log('Consecutive tail frames:', contactFrames, 'blocked:', blockedFrames
 
 // Shadow bindings are exercised separately by check-native-shadows.
 mocks['./use-model-shadows'] = { useModelShadows() {} };
+mocks['./use-furniture-color'] = { useFurnitureColor() {} };
 // Execute NativeCatActor's actual render worklet, with only engine handles mocked.
 let slots = [], cursor = 0, effects = [], renderFrame, applies = [], scale, position, rigMatrices;
 let exposeFoodProps = false;
@@ -1038,6 +1039,7 @@ mocks['react-native'] = { View: 'View', ActivityIndicator: 'ActivityIndicator', 
 mocks['react-native-reanimated'] = { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(next) { this.value = next; } }), []) };
 mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
+mocks['./NativeWallWeather'] = { NativeWallWeather: 'WallWeather' };
 mocks['./NativeFireplace'] = { NativeFireplace: 'Fireplace' };
 mocks['./NativeLampLight'] = { NativeLampLight: 'LampLight' };
 mocks['./NativeSpotlightHead'] = { NativeSpotlightHead: 'SpotlightHead' };

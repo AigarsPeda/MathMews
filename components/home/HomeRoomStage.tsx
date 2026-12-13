@@ -16,10 +16,10 @@ export function HomeRoomStage({ savedRoom, commitRoomEdit, completeRoomActivity,
   commitRoomEdit: ReturnType<typeof useGame>['commitRoomEdit'];
   completeRoomActivity: (kind: RoomActivityKind, modelId?: string) => void;
 }) {
-  const { bedId, roomBedOffset, bedFlipped, bedScale, bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder } = savedRoom;
-  const version = useMemo(() => roomFurnitureVersion({ bedId, roomBedOffset, bedFlipped, bedScale,
+  const { bedId, bedColor, roomBedOffset, bedFlipped, bedScale, bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder } = savedRoom;
+  const version = useMemo(() => roomFurnitureVersion({ bedId, bedColor, roomBedOffset, bedFlipped, bedScale,
     bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder }),
-  [bedId, roomBedOffset, bedFlipped, bedScale, bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder]);
+  [bedId, bedColor, roomBedOffset, bedFlipped, bedScale, bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder]);
   const { homeRoomId, placedToys: stagedToys, placedDecorations: stagedDecorations } = props;
   const decorating = props.roomToolbar?.decorating;
   const onDecoratingChange = props.roomToolbar?.onDecoratingChange;

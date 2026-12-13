@@ -1,3 +1,4 @@
+import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
 import { isOpenableDecorationId, isDecorationOpen, itemInteraction } from '@/constants/item-interactions';
 import { setSpotlightAim } from '@/utils/native-spotlight-aim';
@@ -20,7 +21,7 @@ import { moderateScale } from "@/utils/scale";
 import { getRoomObjectDepthAnchor } from "@/utils/room-depth";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDerivedValue } from "react-native-reanimated";
-import { Image, type GestureResponderEvent } from "react-native";
+import { Image, View, type GestureResponderEvent } from "react-native";
 import { roomItemId, type PetStageProps, type useStageRoom } from '@/hooks/use-stage-room';
 import type { useStagePlacement } from '@/hooks/use-stage-editor';
 
@@ -409,11 +410,14 @@ export function useStageCommands(props: PetStageProps,
   useEffect(() => bindBlockedActivity(notifyBlockedActivity), [bindBlockedActivity, notifyBlockedActivity]);
   const itemPicture = (item: RoomLayerItem, pictureSize = 64) => {
     const size = moderateScale(pictureSize);
-    if (item.kind === "bed") return <Image source={getCatBedSource(bedId)} style={{ width: size, height: size }} resizeMode="contain" />;
+    if (item.kind === "bed") return <View style={{ width: size, height: size }}>
+      <Image source={getCatBedSource(bedId)} style={{ width: size, height: size }} resizeMode="contain" />
+      {props.bedColor && <FurnitureFinish model={'bed-' + bedId} size={size} color={props.bedColor}/>}
+    </View>;
     if (item.kind === "toy") return <ToySpriteImage toyId={item.toyId as CatToyId} size={size} still />;
     const placed = decorationsById.get(item.instanceId);
     if (!placed) return null;
-    return <DecorationSpriteImage decorationId={getPlacedDecorationSpriteId(placed)} size={size} still
+    return <DecorationSpriteImage decorationId={getPlacedDecorationSpriteId(placed)} color={placed.furnitureColor} size={size} still
       flipHorizontal={getPlacedDecorationWallFlipped(placed)} />;
   };
   // The item, its drag target and its light switch share the same actions.

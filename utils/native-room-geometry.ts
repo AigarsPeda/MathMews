@@ -59,6 +59,7 @@ export const elevation = 6.1 / Math.hypot(8, 8, 6.1);
 export const vertical = Math.sqrt(1 - elevation * elevation);
 export const diagonal = Math.SQRT1_2;
 export type NativeRoomObject = {
+  furnitureColor?: import('@/utils/furniture-color').FurnitureColor;
   /** Other objects carried by the editor preview, never persisted on the model. */
   editingChildren?: NativeRoomObject[];
   instanceId: string;

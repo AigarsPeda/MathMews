@@ -178,7 +178,30 @@ def build_bedroom_addition(id, h):
         for x in (-.72,.72):
             for y in (-.94,.94):cylinder('Oak bed leg',(x,y,.13),.07,.26,'wood')
         box('Oak bed frame',(0,0,.246),(1.78,2.22,.215),frame,.07)
-        box('Upholstered headboard',(0,1,.676),(1.84,.18,1.11),upholstery,.09)
+        if id == 'bedroomBedLilac':
+            for i in range(-2,3):
+                height = 1.11 - .076 * abs(i)**1.5
+                box('Upholstered headboard',(i*.362,1,.121+height/2),(.379,.195,height),upholstery,.096)
+                h['sphere']('Tuft button',(i*.362,.898,height-.061),(.035,.015,.035),'cream')
+        elif id == 'bed-houseA':
+            box('Upholstered headboard',(0,1,.547),(1.84,.18,.852),upholstery,.09)
+            for x in (-.442,.442):
+                h['sphere']('Cloud bolster',(x,1,.92),(.461,.101,.311),upholstery)
+                h['sphere']('Fabric button',(x,.90,.999),(.036,.015,.036),'cream')
+        elif id == 'bed-houseB':
+            for x in (-.848,.848):
+                box('Oak upright',(x,1,.674),(.136,.166,1.108),frame,.048)
+            for i in range(-4,5):
+                cylinder('Turned spindle',(i*.17,1,.759),.039,.819,frame)
+            box('Oak cap rail',(0,1,1.163),(1.84,.174,.136),'B57E47',.051)
+        elif id == 'bed-houseC':
+            for x in (-.443,.443):
+                box('Upholstered headboard',(x,1,.646),(.882,.18,1.049),upholstery,.09)
+            for x in (-.858,.858):
+                box('Padded wing',(x,.837,.79),(.123,.484,.881),upholstery,.06)
+                box('Wing piping',(x,.593,.83),(.046,.018,.637),'cream',.009)
+        else:
+            box('Upholstered headboard',(0,1,.676),(1.84,.18,1.11),upholstery,.09)
         if id == 'bed-houseD':
             box('Daybed bolster',(-.858,0,.546),(.14,2.18,.79),frame,.068)
         if id in ('bed-houseE', 'bed-houseF'):
@@ -202,7 +225,7 @@ def build_bedroom_addition(id, h):
                 for x in (-.65,.65):
                     box('Gathered linen',(x,.864,1.452),(.43,.16,1.23),'FFF2D8',.078)
                     box('Curtain tie',(x,.858,1.25),(.44,.19,.09),'DEA452',.038)
-        if id != 'bed-houseG':
+        if id in ('bedroomBedRose','bed-houseD','bed-houseE','bed-houseF'):
             for x in (-.60,-.30,0,.30,.60):
                 box('Headboard channel',(x,.89,.83),(.018,.018,.64),'B57E47' if timber else 'cream',.006)
         box('Mattress',(0,-.02,.383),(1.65,2.06,.245),'cream',.10)

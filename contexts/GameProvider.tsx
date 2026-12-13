@@ -1,3 +1,4 @@
+import { normalizeFurnitureColor, paintDecoration, type FurnitureColor } from '@/utils/furniture-color';
 import { furnishRoom, type PackFrame } from '@/utils/room-pack';
 import type { RoomPackId, StorePackId } from '@/constants/store-packs';
 import { roomFurnitureVersion, applyRoomObjectEdits, createRoomPlacementDraft, houseFurnitureInventory, storedRoomItems, type RoomObjectEdit, type RoomPlacementDraft } from '@/utils/room-edit';
@@ -185,6 +186,7 @@ type GameContextValue = {
     instanceId?: string,
   ) => boolean;
   rotatePlacedDecoration: (instanceId: string) => boolean;
+  setFurnitureColor: (instanceId: string, color?: FurnitureColor) => void;
   flipPlacedDecorationWall: (instanceId: string) => boolean;
   togglePlacedDecorationPower: (instanceId: string) => boolean;
   aimPlacedSpotlight: (instanceId: string, angle: number, swivel?: number) => boolean;
@@ -896,6 +898,33 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, [placementDraft, setSave]);
 
+  const setFurnitureColor = useCallback((instanceId: string, color?: FurnitureColor) => {
+    const draft = placementDraft?.draft;
+    if (instanceId === 'bed' && draft?.item.kind !== 'bed') {
+      setPet(current => {
+        if (!current.bedId || (color && !normalizeFurnitureColor('bed-' + current.bedId, color))) return current;
+        return current.bedColor === color ? current : { ...current, bedColor: color };
+      });
+      return;
+    }
+    if (draft && (draft.item.kind === 'bed' ? instanceId === 'bed' : draft.initial?.instanceId === instanceId)) {
+      setPlacementDraft(current => {
+        if (!current || current.draft.item !== draft.item) return current;
+        const { target, initial } = current.draft;
+        return { ...current, draft: { ...current.draft, target: { ...target, furnitureColor: color },
+          initial: initial && 'decorationId' in initial ? paintDecoration(initial, color) : initial } };
+      });
+      return;
+    }
+    setPet(current => {
+      const placed = findPlacedDecorationByInstance(current.placedDecorations, instanceId);
+      if (!placed) return current;
+      const painted = paintDecoration(placed, color);
+      return placed === painted ? current : { ...current,
+        placedDecorations: current.placedDecorations?.map(item => item === placed ? painted : item) };
+    });
+  }, [placementDraft, setPet]);
+
   const flipPlacedDecorationWall = useCallback((instanceId: string) => {
     const staged = placementDraft?.draft.initial;
     if (staged && 'decorationId' in staged && staged.instanceId === instanceId && canFlipWallDecoration(staged.decorationId as CatDecorationId)) {
@@ -1279,6 +1308,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       placeDecorationInRoom,
       removeDecorationFromRoom,
       rotatePlacedDecoration,
+      setFurnitureColor,
       flipPlacedDecorationWall,
       togglePlacedDecorationPower,
       togglePlacedCurtain,
@@ -1342,6 +1372,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       placeDecorationInRoom,
       removeDecorationFromRoom,
       rotatePlacedDecoration,
+      setFurnitureColor,
       flipPlacedDecorationWall,
       togglePlacedDecorationPower,
       togglePlacedCurtain,

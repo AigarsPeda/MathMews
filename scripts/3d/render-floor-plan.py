@@ -145,6 +145,7 @@ selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--b
                                               ('--packs', art.PACK_MODELS), ('--furnishings', art.FURNISHING_IDS),
                                               ('--bath-suite', art.BATH_SUITE_IDS),
                                               ('--sage-kitchen', art.SAGE_KITCHEN_IDS), ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
+selected = {arg.split('=', 1)[1] for arg in art.ARGS if arg.startswith('--id=')} or selected
 if selected is None:
     frame()
     contact_shadow(bpy.context.scene)

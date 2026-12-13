@@ -46,6 +46,8 @@ export type PlacedToy = {
 };
 
 export type PlacedDecoration = {
+  /** A finish belongs to this copy, independently of the purchased product. */
+  furnitureColor?: import("@/utils/furniture-color").FurnitureColor;
   support?: RoomItemSupport;
   /** A doorway connects named spaces, independently of their background. */
   doorDestination?: import("@/constants/home-rooms").HomeRoomId;
@@ -112,6 +114,7 @@ export type PetProfile = {
   roomBedOffset?: { x: number; y: number };
   /** Mirror human beds horizontally in the room. */
   bedFlipped?: boolean;
+  bedColor?: import("@/utils/furniture-color").FurnitureColor;
   bedRotationDegrees?: number;
   /** Display scale multiplier for the equipped bed (default 1.3). */
   bedScale?: number;

@@ -1,3 +1,4 @@
+import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { isOpenableDecorationId, isDecorationOpen } from '@/constants/item-interactions';
 import nativeCatalog from "@/assets/3d/native/catalog.json";
 import { isModernKitchenWallDecoration } from "@/constants/modern-kitchen";
@@ -133,6 +134,7 @@ export function normalizePlacedDecorations(value: unknown): PlacedDecoration[] {
 
       placed.push({
         decorationId: placement.decorationId,
+        furnitureColor: normalizeFurnitureColor(placement.decorationId, record.furnitureColor),
         support: normalizeSupport(record.support),
         doorDestination: isRoomDoor(placement.decorationId) && isHomeRoomId(record.doorDestination) ? record.doorDestination : undefined,
         instanceId: resolvePlacementInstanceId(

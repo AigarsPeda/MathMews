@@ -20,6 +20,7 @@ import type { CatToyId } from '@/constants/cat-toys';
 import type { AppIconName } from '@/constants/app-icons';
 import { GameColors } from '@/constants/game';
 import { StoreCardLayout } from '@/constants/store-card-layout';
+import { packModelRows } from '@/utils/furniture-models';
 import { STORE_PACKS, type RoomPackId, type StorePack, type StorePackId, type StorePackItem } from '@/constants/store-packs';
 import type { StorePurchaseResult } from '@/types/store';
 import { getStoreCoinPrice, subscribeStoreCatalog } from '@/utils/store-catalog';
@@ -178,7 +179,7 @@ export function StorePacks({ group, applyRoomPack, onFurnished, coins, ownedOnly
           <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={close}
             style={({ pressed }) => [styles.close, pressed && styles.pressed]}><AppIcon name="chevron-down" size={22} /></Pressable>
         </View>
-        <FlatList key={selected.id} data={selected.items} keyExtractor={item => item.kind + item.itemId}
+        <FlatList key={selected.id} data={packModelRows(selected.items)} keyExtractor={item => item.kind + item.itemId}
           ListHeaderComponent={selected.roomPack ? <View style={styles.summary}>
             <Image source={roomImages[selected.roomPack]} style={[styles.preview, { maxWidth: height * .44 }]} />
             {!status && <Text style={styles.note}>{t('store.packIncludes')}</Text>}

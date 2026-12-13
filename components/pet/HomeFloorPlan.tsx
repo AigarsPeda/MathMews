@@ -1,3 +1,4 @@
+import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { CAT_SKIN_PREVIEWS, resolveCatSkinId } from '@/constants/cat-skins';
 import { GameColors } from '@/constants/game';
@@ -83,10 +84,13 @@ export function HomeFloorPlan({ plan, roomId, catRoomId, catSkinId, catName, onS
                 <Image source={floor} contentFit="fill" accessible={false}
                   style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${angle}rad` }] }]} />
                 {items.map(item => (
-                  <Image key={item.id} source={item.source} accessible={false} style={{
+                  <View key={item.id} style={{
                     position: 'absolute', left: item.left, top: item.top, width: item.size, height: item.size,
                     transform: [{ rotate: `${item.rotation}rad` }],
-                  }} />
+                  }}>
+                    <Image source={item.source} accessible={false} style={StyleSheet.absoluteFill} />
+                    {item.color && <FurnitureFinish model={'plan:' + item.model} color={item.color} size={item.size}/>}
+                  </View>
                 ))}
                 {cat && <View style={[styles.cat, cat]}>
                   <View style={styles.shadow} />

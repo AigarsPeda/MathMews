@@ -264,6 +264,7 @@ def items():
  (ROOT/'constants/native-model-sources.ts').write_text(sources)
  subprocess.run(['node',str(ROOT/'scripts/3d/build-placement-bounds.mjs')],cwd=ROOT,check=True)
  subprocess.run(['node',str(ROOT/'scripts/3d/build-cat-furniture.mjs')],cwd=ROOT,check=True)
+ subprocess.run(['node',str(ROOT/'scripts/3d/build-furniture-colors.mjs')],cwd=ROOT,check=True)
 def airflow():
  clear();scene=scope['setup'](256)
  material=scope['material']('Soft mint airflow','A9D5DF')

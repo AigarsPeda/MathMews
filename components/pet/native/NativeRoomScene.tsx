@@ -42,6 +42,7 @@ import { NativeWorldLighting } from './NativeWorldLighting';
 import { NativeWindowPane } from './NativeWindowPane';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import { NativeGuidedFeather } from '@/components/pet/native/NativeGuidedFeather';
+import { useFurnitureColor } from './use-furniture-color';
 import { NativeWallWeather } from './NativeWallWeather';
 import { NativeWindowWeather } from './NativeWindowWeather';
 import { isWindowLightSource } from '@/utils/native-window-light';
@@ -198,6 +199,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   const entity = model.state === 'loaded' ? model.rootEntity : undefined;
   const asset = model.state === 'loaded' ? model.asset : undefined;
   useModelShadows(asset);
+  useFurnitureColor(asset, object.modelId, object.furnitureColor);
   useEffect(() => asset ? registerPickEntities?.(object.instanceId, asset.getRenderableEntities()) : undefined,
     [asset, object.instanceId, registerPickEntities]);
   const clockHands = useMemo(() => {

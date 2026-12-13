@@ -94,6 +94,38 @@ def table(h, model):
         return
     coffee = model == 'livingTable'
     box('Rounded tabletop', (0,0,1), (1.70,1.15,.13), 'wood', .06)
+    # Keep the landing plane and saved footprints. Each base has its own
+    # silhouette, independent of the finish chosen by the player.
+    if model == 'tablePink':
+        for x in (-.43,.43):
+            cylinder('Drum pedestal', (x,0,.49), .298, .89, TABLES[model])
+            for i in range(20):
+                a = math.tau*i/20
+                cylinder('Rounded flute', (x+.285*math.cos(a),.285*math.sin(a),.49),
+                         .043,.875,TABLES[model])
+            cylinder('Brass plinth', (x,0,.039), .307,.078,brass)
+        return
+    if model == 'tableBlue':
+        for y in (-.38,.38):
+            for side in (-1,1):
+                brace = box('Trestle', (0,y+.056*side,.49), (.155,.106,1.44), TABLES[model],.043)
+                brace.rotation_euler.y = side*.933
+            for x in (-.59,.59):
+                box('Oak foot',(x,y,.042),(.247,.21,.084),'B5794D',.027)
+            cylinder('Brass pivot', (0,y,.49), .082,.254,brass,rotation=(math.pi/2,0,0))
+        box('Lower stretcher',(0,0,.49),(.142,.81,.132),'B5794D',.035)
+        return
+    if model == 'tablePurple':
+        box('Lower shelf',(0,0,.284),(1.63,1.09,.115),TABLES[model],.053)
+        for x in (-.746,.11,.746):
+            box('Cabinet side',(x,0,.632),(.112,1.047,.62),TABLES[model],.04)
+        for x in (-.638,.638):
+            for y in (-.385,.385):
+                turned(h, 'Brass foot',(x*1.08,y*1.08,0),(x,y,.25),.046,.075,brass)
+        for i, shade in enumerate(('628582','F5D49F','C17864')):
+            box('Art book',(-.327+i*.022,-.147,.389+.097*i),(.516,.62,.094),shade,.016)
+            box('Book title',(-.327+i*.022,-.46,.389+.097*i),(.22,.012,.026),'cream',.005)
+        return
     box('Recessed apron', (0,0,.895), (1.46,.86,.10), '996340', .04)
     for x in (-.58,.58):
         for y in (-.31,.31):
@@ -172,6 +204,18 @@ def shelf_frame(h, model, color):
                     h['sphere']('Dowel cap',(x,side*(.353-z*.064),z),(.034,.012,.034),'EBBD78')
         for z in (.34,.927,1.54):
             box('Book stop',(0,.248,z),(1.36,.055,.115),'DBA46A',.025)
+    elif model == 'shelfBlue':
+        # Open hoop ends, a pair of low drawers and crescent pulls.
+        for x in (-.68,.68):
+            points = [(x,-.282,.032), (x,-.282,1.72)]
+            points += [(x,-.282*math.cos(a),1.72+.273*math.sin(a))
+                       for a in (i*math.pi/8 for i in range(1,9))]
+            h['curve']('Hoop upright', [*points,(x,.282,.032)], .052, color)
+            for y in (-.282,.282):
+                h['cylinder']('Brass glide',(x,y,.041),.062,.082,'gold')
+        for x in (-.31,.31):
+            box('Low drawer',(x,0,.418),(.594,.627,.485),color,.04)
+            box('Pull',(x,-.327,.51),(.218,.058,.068),'gold',.025)
     else:
         for x in (-.68,.68):
             box('Shelf side',(x,0,1.05),(.12,.65,2.1),color,.05)
