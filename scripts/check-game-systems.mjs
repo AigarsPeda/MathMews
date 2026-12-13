@@ -380,6 +380,40 @@ assert.equal(parseGameSaveFromValue(start).save.pet.homeRoomId, 'livingRoom', 'O
 const { getPlacedDecorationWallFlipped } = load('@/constants/decoration-variants');
 const { updatePlacedDecorationOffsetByInstance, updatePlacedDecorationWallFlipByInstance } = load('@/utils/room-placement');
 const { CAT_DECORATION_CATALOG, isImageDecorationEntry } = load('@/constants/cat-decorations');
+{
+  const { buildNativeRoomWorld, FLOOR_Y } = load('@/utils/native-room-world');
+  const { buildRugSurfaces, rollingToyPosition } = load('@/utils/native-ground-support');
+  const { staticCollisionBoxes } = load('@/utils/native-room-physics');
+  const rugIds = Object.keys(CAT_DECORATION_CATALOG).filter(id => /rug|carpet/i.test(id));
+  assert.ok(rugIds.includes('carpetRound'));
+  for (const id of rugIds) {
+    const world = buildNativeRoomWorld({ width: 390, height: 390, petSize: 84, sizeScale: 1, toys: [],
+      decorations: [id, 'booksPile'].map((decorationId, index) => ({
+        decorationId, instanceId: decorationId, rotationDegrees: 37, scale: index ? .8 : 1.25, offset: { x: 0, y: .2 },
+      })) });
+    const [rug, books] = world.objects;
+    assert.ok(rug.collisionBoxes?.length, id + ' keeps placement bounds');
+    assert.equal(staticCollisionBoxes(rug).length, 0, id + ' has no hard rim in Bullet');
+    assert.ok(staticCollisionBoxes(books).length, 'Books on the rug still block the ball');
+    const surfaces = buildRugSurfaces(world), [surface] = surfaces;
+    for (const radius of [.09, .12, .22]) {
+      const span = surface.halfX + radius * 2;
+      let previous = 0;
+      for (let frame = -100; frame <= 100; frame++) {
+        const x = frame * span / 100 + surface.centerX;
+        const point = [rug.position[0] + x * surface.cos + surface.centerZ * surface.sin, FLOOR_Y + radius,
+          rug.position[2] - x * surface.sin + surface.centerZ * surface.cos];
+        const [px, y, pz] = rollingToyPosition(point, radius, surfaces);
+        assert.equal(px, point[0]); assert.equal(pz, point[2]);
+        if (Math.abs(frame) === 100) assert.equal(y, point[1]);
+        if (frame === 0) assert.ok(Math.abs(y - radius - surface.height) < 1e-6);
+        assert.ok(frame <= 0 ? y >= previous : y <= previous, 'Continuous entry and exit across a rotated rug');
+        previous = y;
+      }
+    }
+  }
+  console.log('Verified rolling balls across ' + rugIds.length + ' rugs, with books still collidable.');
+}
 for (const decorationId of ['japaneseDoorAni', 'japaneseSlidingDoorAni']) {
   assert.ok(isImageDecorationEntry(CAT_DECORATION_CATALOG[decorationId]), 'Door panels stay still instead of looping open');
   const left = { ...bathDoor, decorationId, offset: { x: -.6, y: -.3 } };

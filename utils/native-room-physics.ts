@@ -5,6 +5,11 @@ import {
   type NativeRoomObject, type NativeRoomWorld, projectWorld, unprojectFloor,
 } from '@/utils/native-room-geometry';
 
+/** Editor bounds also exist for traversable rugs. Only solid parts belong in Bullet. */
+export function staticCollisionBoxes(object: NativeRoomObject) {
+  return !object.movable && (object.collidable ?? object.solid) ? object.collisionBoxes ?? [] : [];
+}
+
 /** Bullet-to-Filament transforms retain mesh scale; remove it before rotation extraction. */
 export function nativeBodyRotation(matrix: readonly number[]): {
   angle: number;
