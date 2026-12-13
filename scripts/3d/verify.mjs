@@ -39,10 +39,12 @@ for (const weather of ['clear', 'rain', 'snow', 'leaves']) {
   const overlay = await sharp(`assets/3d/wall-weather/${weather}.webp`).metadata();
   assert.ok(overlay.hasAlpha && overlay.width === overlay.height, 'Invalid wall weather overlay ' + weather);
 }
-const frame = await sharp('assets/3d/plan/walls.webp').metadata();
 const door = await sharp('assets/3d/plan/entry.webp').metadata();
-assert.ok(frame.hasAlpha && frame.width * 117 === frame.height * 105 && door.hasAlpha && door.width === door.height);
-console.log(`Verified the hallway, entry and ${Object.keys(planModels).length} floor plan models.`);
+assert.ok(door.hasAlpha && door.width === door.height, 'Invalid floor plan doorway');
+const planImages = fs.readdirSync('assets/3d/plan').filter(name => name.endsWith('.webp'));
+assert.deepEqual(planImages.sort(), ['entry.webp', ...Object.keys(planModels).map(id => id + '.webp')].sort(),
+  'Floor plan images must match the doorway and furniture used by the app');
+console.log(`Verified the entry and ${Object.keys(planModels).length} floor plan models.`);
 for(const entry of inventory){
  const source=entry.kind==='decoration'?decor.CAT_DECORATION_CATALOG[entry.id]?.source:entry.kind==='room'?rooms.CAT_ROOM_SOURCES[entry.id]:entry.kind==='bed'?beds.CAT_BED_SOURCES[entry.id.slice(4)]:toys.getCatToySource(entry.id.slice(4));
  assert.ok(source?.startsWith('assets/3d/'),`Unmigrated ${entry.id}`);
