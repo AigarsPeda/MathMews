@@ -44,3 +44,22 @@ export function advancePlantLeaf(state: PlantLeafState, dt: number, floor: numbe
   const scale = age < 3 ? 1 : age < 4 ? 4 - age : growth * growth * (3 - 2 * growth);
   return { age, position, velocity, angle, scale };
 }
+
+// render_assets.py places the contact at 48% of a .49 long folded blade.
+// Use the last broad part of the blade for a cat reaching from a perch.
+export const LEAF_EDGE_X = .47;
+export const LEAF_EDGE_Y = -.047;
+export const LEAF_EDGE_RADIUS = .055;
+
+export function restingLeafEdge(base: Vec3, contact: Vec3, scale: number): Vec3 {
+  const ratio = (.13 + LEAF_EDGE_X) / (.13 + .48 * .49);
+  return [base[0] + (contact[0] - base[0]) * ratio, contact[1] + (LEAF_EDGE_Y - .014275) * scale,
+    base[2] + (contact[2] - base[2]) * ratio];
+}
+
+export function movingLeafEdge(matrix: readonly number[]): Vec3 {
+  'worklet';
+  return [matrix[12] + matrix[0]*LEAF_EDGE_X + matrix[4]*LEAF_EDGE_Y,
+    matrix[13] + matrix[1]*LEAF_EDGE_X + matrix[5]*LEAF_EDGE_Y,
+    matrix[14] + matrix[2]*LEAF_EDGE_X + matrix[6]*LEAF_EDGE_Y];
+}

@@ -52,7 +52,7 @@ import { DefaultLight, FilamentScene, FilamentView, RenderCallbackContext, useAn
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import type { CatPetting } from '@/utils/cat-petting';
 import { NativeCatActor, useCatModel } from './NativeCatActor';
-import { advancePlantLeaf, attachedPlantLeaf, detachPlantLeaf, LEAF_REGROW_DELAY, type PlantLeafState } from '@/utils/native-plant-play';
+import { movingLeafEdge, LEAF_EDGE_RADIUS, advancePlantLeaf, attachedPlantLeaf, detachPlantLeaf, LEAF_REGROW_DELAY, type PlantLeafState } from '@/utils/native-plant-play';
 import { airflowStrength, roomAirflowSources, type AirflowSource } from '@/utils/native-airflow';
 import { advanceHangingToy, containHangingToySwing, HANGING_TOY_PAD_RADIUS, hangingToyContact } from '@/utils/native-hanging-toy';
 import { NATIVE_MODEL_SOURCES } from '@/constants/native-model-sources';
@@ -224,7 +224,7 @@ const RoomObject = memo(function RoomObject({ object, support, castFireShadows, 
   const leafBends = useSharedValue<number[]>([]);
   const leafCooldown = useSharedValue(0);
   const leafTouch = useSharedValue<{ index: number; age: number } | undefined>(undefined);
-  const previousLeaves = useSharedValue<{ points: Vec3[]; paws: Vec3[] } | undefined>(undefined);
+  const previousLeaves = useSharedValue<{ points: Vec3[]; paws: Vec3[]; edge?: number } | undefined>(undefined);
   useEffect(() => {
     leafStates.value = leaves.map(() => attachedPlantLeaf());
     leafBends.value = leaves.map(() => 0);
@@ -610,7 +610,10 @@ const RoomObject = memo(function RoomObject({ object, support, castFireShadows, 
       const paws = catPresent ? pawPositions.value : [];
       const contact = leafTouch.value;
       if (contact) leafTouch.value = contact.age > .9 ? undefined : { ...contact, age: contact.age + dt };
-      const points = leaves.map(leaf => transformManager.getWorldTransform(leaf.contact).translation);
+      const edge = playingId === object.instanceId ? travel?.plantLeafIndex : undefined;
+      const points = leaves.map((leaf, i) => i === edge
+        ? movingLeafEdge(transformManager.getWorldTransform(leaf.entity).data)
+        : transformManager.getWorldTransform(leaf.contact).translation);
       let target: Vec3 | undefined, nearest = Infinity;
       const cat = catPosition.value;
       for (let i = 0; i < leaves.length; i++) {
@@ -619,10 +622,10 @@ const RoomObject = memo(function RoomObject({ object, support, castFireShadows, 
         let touch = 0;
         if (state.age < 0 && catPresent) {
           const distance = Math.hypot(point[0] - cat[0], point[1] - cat[1] - .79 * catRadius / 1.04, point[2] - cat[2]);
-          if (playingId === object.instanceId && distance < nearest) { nearest = distance; target = point; }
+          if (playingId === object.instanceId && (edge === undefined || i === edge) && distance < nearest) { nearest = distance; target = point; }
           const prior = previousLeaves.value;
-          const pawIndex = hangingToyContact(point, paws, .20 * object.scale + .18 * catRadius,
-            prior && i < prior.points.length ? { ball: prior.points[i], paws: prior.paws } : undefined);
+          const pawIndex = hangingToyContact(point, paws, (i === edge ? LEAF_EDGE_RADIUS : .20) * object.scale + .18 * catRadius,
+            prior && prior.edge === edge && i < prior.points.length ? { ball: prior.points[i], paws: prior.paws } : undefined);
           if (pawIndex >= 0) {
             touch = .34;
             leafTouch.value = { index: i, age: 0 };
@@ -666,7 +669,7 @@ const RoomObject = memo(function RoomObject({ object, support, castFireShadows, 
       }
       leafStates.value = states;
       leafBends.value = bends;
-      previousLeaves.value = { points, paws };
+      previousLeaves.value = { points, paws, edge };
       if (playingId === object.instanceId) plantLeaf.value = target;
     }
     clock.value = s;

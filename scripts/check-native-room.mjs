@@ -1582,6 +1582,64 @@ for (const [width, height] of [[390,425],[360,438],[390,512]]) {
   assert.ok(w.hasNativeArrived(point,world.home));
 }
 
+// At a shorter viewport the lamp and sofa close the last floor approach.
+// Play the shipped swat against the rendered leaf edge on the nearer arm.
+for (const fps of [30,60,120]) {
+  const options = { ...cornerRoom, width:361, height:395, petSize:48, sizeScale:1.15,
+    homeOffset:{x:-.11,y:-.013}, ownedToyIds:[], hungry:false, asleep:false, nativeStepCompletion:true };
+  const world = w.buildNativeRoomWorld(options);
+  const plant = world.objects.find(o=>o.modelId==='plantB');
+  const sofa = world.objects.find(o=>o.modelId==='sofaB');
+  assert.equal(w.findPlantApproach(world.home,plant,world), undefined);
+  const room = {...options,nativeWorld:world};
+  const plan = buildRoomActivity(room,0,'plantPlay',plant.instanceId);
+  assert.equal(plan.targetInstanceId,plant.instanceId);
+  assert.deepEqual(Array.from(plan.steps,s=>s.animation),['walk','jumpOn','idle','batToy','idle','jumpOff','walk']);
+  let point = world.home;
+  for (const step of plan.steps) {
+    const { native } = w.prepareNativeStep(plan,step,w.catScreenPoint(point,world),world,point[1]);
+    assert.ok(!native.blocked && w.hasNativeArrived(point,native.path[0]), step.animation);
+    if (step.animation.startsWith('jump')) assert.ok(native.jump && native.arcHeight>0);
+    if (step.sofaApproach) assert.equal(step.targetInstanceId,sofa.instanceId);
+    point = native.path.at(-1);
+  }
+  assert.ok(w.hasNativeArrived(point,world.home));
+  const swat = plan.steps[3], seat = swat.seatPosition;
+  const exit = buildRoomExit(room,plan,3,swat.position);
+  assert.equal(exit.steps[0].animation,'jumpOff');
+  const down = w.prepareNativeStep(exit,exit.steps[0],swat.position,world,seat[1]);
+  assert.ok(down.native.jump && down.native.launchStance<1 && w.hasNativeArrived(down.native.path.at(-1),swat.seatApproach));
+  const {native} = w.prepareNativeStep(plan,swat,swat.position,world,seat[1]);
+  assert.ok(native.plantPlay && native.stance<1 && native.plantLeafIndex!==undefined);
+  const model=glb(plant.modelId), meta=catalog[plant.modelId];
+  slots=[];catRoot=matrix();liveLocals=posedTail('idle',0,[0,0,0],0,1,[],true);
+  toyRoot=matrix();toyNodes=new Map(model.nodes.map(n=>[n.name,n]));
+  toyLocals=new Map(model.nodes.map(n=>[n.name,n.matrix??matrix(n.translation,n.rotation,n.scale)]));
+  toyParents=new Map(model.nodes.flatMap(n=>(n.children??[]).map(i=>[model.nodes[i].name,n.name])));
+  const target={value:undefined},paws={value:[]},catPosition={value:seat};
+  render({playback:{kind:'segment',segment:{assetKey:'batToy',loop:true}},active:true,world,travel:native,
+    plantLeaf:target,pawPositions:paws,positionValue:catPosition,initialPosition:seat});
+  const catFrame=renderFrame;
+  const child=sceneChildren({world,catPresent:true,playingId:plant.instanceId,travel:native})
+    .find(c=>c.type.name==='RoomObject' && c.props.object.instanceId===plant.instanceId);
+  slots=[];cursor=0;effects=[];
+  child.type({...child.props,plantLeaf:target,pawPositions:paws,catPosition,playContact:true,airflow:[],onReady:undefined});
+  effects.forEach(fn=>fn());
+  renderFrame({timeSinceLastFrame:0});
+  const edge = plantPhysics.restingLeafEdge(plant.position,plant.leaves[native.plantLeafIndex],plant.scale);
+  assert.ok(Math.hypot(...target.value.map((v,i)=>v-edge[i]))<.002, 'Planner and GLB agree on the leaf edge');
+  const leaf = meta.leaves[native.plantLeafIndex].node, height = toyWorldMatrix(leaf)[13];
+  let closest=Infinity;
+  for (let frame=0;frame<fps*2;frame++) {
+    catFrame({timeSinceLastFrame:1/fps});
+    closest=Math.min(closest,...paws.value.map(p=>Math.hypot(...p.map((v,i)=>v-edge[i]))));
+    renderFrame({timeSinceLastFrame:1/fps});
+  }
+  assert.ok(closest<=plantPhysics.LEAF_EDGE_RADIUS*plant.scale+.18*world.radius && toyWorldMatrix(leaf)[13]<height-.04,
+    `The supported paw reaches the tip and knocks down the leaf at ${fps} FPS, gap ${closest}`);
+}
+console.log('Verified blocked-floor sofa approaches, supported leaf-tip swats and interrupted descents.');
+
 const plantRooms=[plantWorld];
 for(const x of [-1,1]) for(const z of [-1,1]) {
   const shift=[x*(2.25-.64*plantObject.scale)-plantObject.position[0],0,z*(2.25-.64*plantObject.scale)-plantObject.position[2]];

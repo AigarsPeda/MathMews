@@ -2267,3 +2267,46 @@ console.log('Verified post contact and independent batting, one post-meal groom,
   }
 }
 console.log('Verified feather swats on a quick pass, pins on a reachable hold, and releases at 30/60/120 FPS.');
+
+// A plant remains the reward target while the sofa is the physical support.
+for (const mode of ['complete','interrupt','switch','reduced']) {
+  slots.forEach(value=>value?.cleanup?.()); slots.length=0; timers.clear();
+  visibility={active:true,reduceMotion:mode==='reduced'}; roomVisible=true; enabled=true;
+  const options={...JSON.parse(fs.readFileSync('scripts/fixtures/crowded-living-room.json')),
+    width:361,height:395,petSize:48,sizeScale:1.15,homeOffset:{x:-.11,y:-.013},
+    hungry:false,asleep:false,ownedToyIds:[],nativeStepCompletion:true};
+  const world=nativeRoom.buildNativeRoomWorld(options);
+  hookRoom={...options,nativeWorld:world};
+  const plant=world.objects.find(o=>o.modelId==='plantB');
+  render(); reportCat(world.home); render();
+  render().startActivity('plantPlay',plant.instanceId); render(); advance(0); render();
+  const current=()=>{const {plan,stepIndex}=render().activity;return plan.steps[stepIndex];};
+  finishClockStep();
+  assert.equal(current().native.jump,mode!=='reduced');
+  finishClockStep(); finishClockStep();
+  assert.equal(current().animation,mode==='reduced' ? undefined : 'batToy');
+  assert.equal(current().native.plantPlay,true);
+  assert.equal(render().activity.plan.targetInstanceId,plant.instanceId);
+  assert.ok(current().native.path[0][1]>nativeRoom.FLOOR_Y);
+  if (mode==='interrupt') { render().returnHome(); render(); advance(0); render(); }
+  else if (mode==='switch') {
+    render().startActivity('sofaSit',world.objects.find(o=>o.modelId==='sofaB').instanceId);
+    render(); advance(0); render();
+  } else { finishClockStep(); finishClockStep(); }
+  assert.equal(current().animation,mode==='reduced' ? undefined : 'jumpOff');
+  assert.equal(current().native.jump,mode!=='reduced');
+  assert.ok(Math.abs(current().native.path.at(-1)[1]-nativeRoom.FLOOR_Y)<.001);
+  finishClockStep();
+  if (mode==='switch') {
+    assert.equal(render().activity.plan.kind,'sofaSit');
+    assert.equal(current().approachingSeat,true);
+    continue;
+  }
+  finishClockStep();
+  assert.equal(render().activity,null);
+  const seat=buildRoomActivity(hookRoom,0,'plantPlay',plant.instanceId).steps[1].seatPosition;
+  const block={instanceId:'occupied',modelId:'sofaPillow',solid:true,
+    min:seat.map(v=>v-.1),max:seat.map(v=>v+.25)};
+  assert.equal(nativeRoom.findPlantPerch(plant,{...world,objects:[...world.objects,block]}),undefined);
+}
+console.log('Verified elevated plant play, blocked landings, interruption and Reduce Motion.');

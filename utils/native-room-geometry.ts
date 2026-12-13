@@ -161,6 +161,7 @@ export type NativeTravel = {
   scratchingPost?: { center: Vec3; radius: number; top: number };
   watchingWindow?: string;
   plantPlay?: boolean;
+  plantLeafIndex?: number;
   lampTouch?: Vec3;
   playTargetId?: string;
   pawTargetRadius?: number;

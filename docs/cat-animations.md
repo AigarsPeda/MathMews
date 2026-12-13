@@ -22,7 +22,9 @@ A new floor tap during a landing or roll shows the queued spark until this step 
 
 Seat pressure uses the loaded paws and the centre of the body. The room applies the resulting local displacement to the cushion and supported objects. Navigation keeps its original support height. Check `utils/native-soft-contact.ts` against GLB node names and local axes when adding a sofa. The arc lamp responds to paw contact at its base. An unreachable lamp falls back to looking up. Plant leaves bend on contact and only a deliberate moving swat can detach a leaf.
 
-Run `node scripts/check-cat-playful.mjs` for scheduling, rendered play, cushions and the lamp. Run `node scripts/check-room-activities.mjs` for tap replacement and delayed reports.
+When the floor route to a plant is blocked, the cat can use a nearby sofa cushion or armrest. Keep the plant as the activity target and the sofa as the support for each elevated step. Check clearance for the landing, the turn, the swat and the return jump. The paw aims at the moving blade edge. If the leaf shape changes in `scripts/3d/render_assets.py`, update the matching contact in `utils/native-plant-play.ts`.
+
+Run `node scripts/check-cat-playful.mjs` for scheduling, rendered play, cushions and the lamp. Run `node scripts/check-room-activities.mjs` for tap replacement and delayed reports. Run `node scripts/check-native-room.mjs` to verify paw contact against the exported leaves from the floor and sofa.
 
 ## Coat and meal timing
 

@@ -1,3 +1,4 @@
+import { plantPerchCandidates } from '@/utils/native-plant-perch';
 import { lampFoot, lampFootRadius } from '@/utils/native-soft-contact';
 import { sofaBallPosition } from '@/utils/sofa-ball-roll';
 import { surfaceContains } from '@/utils/room-support-surface';
@@ -356,6 +357,31 @@ export function findFoodBowlApproach(start: Vec3, bowl: NativeRoomObject, world:
 /** Try reachable leaves from free floor positions, including corner approaches. */
 export function findPlantApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
   return findPawApproach(start, object.leaves ?? [], .20 * object.scale, world);
+}
+
+/** Retain the plant as the command target. The sofa only supplies the foothold. */
+export function findPlantPerch(plant: NativeRoomObject, world: NativeRoomWorld) {
+  const candidates = plantPerchCandidates(plant, world);
+  if (!candidates.length || findPlantApproach(world.home, plant, world)) return;
+  for (const candidate of candidates) {
+    const { support, seat } = candidate;
+    const front = support.heading + (support.modelId === 'sofaB' ? Math.PI/2 : 0);
+    // Launch from in front of this cushion or arm, not the sofa centre.
+    for (const distance of [3.4, 3, 3.8, 2.6]) {
+      const approach: Vec3 = [seat[0] + Math.sin(front)*distance*world.catScale, FLOOR_Y,
+        seat[2] + Math.cos(front)*distance*world.catScale];
+      if (!isFree(approach,world) || perchArc(approach,seat,world,support.instanceId) === undefined
+        || perchArc(seat,approach,world,support.instanceId) === undefined) continue;
+      if (pathLength([findRoomPath(world.home,approach,world).at(-1)!,approach]) < .01)
+        return { ...candidate, approach };
+    }
+  }
+}
+
+// Apply the strict furniture-transfer sweep in both directions. An ordinary
+// sofa jump ignores the sofa itself, which could cut through a raised arm.
+function perchArc(from: Vec3, to: Vec3, world: NativeRoomWorld, supportId: string) {
+  return nativeJumpArc(from,to,world,undefined,supportId);
 }
 
 export function findHangingToyApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
@@ -978,7 +1004,7 @@ function resolveStepSupport(kind: RoomActivityPlan['kind'], step: RoomActivitySt
   const seating = object?.seat && !tree && (step.approachingSeat || step.sofaApproach);
   let seatApproach: Vec3 | undefined;
   if (seating) {
-    const known = step.animation?.startsWith('walk') && !step.bedPhase ? perch?.approach : step.seatApproach ?? recorded('seatApproach');
+    const known = step.animation?.startsWith('walk') && !step.bedPhase && !step.plantPerch ? perch?.approach : step.seatApproach ?? recorded('seatApproach');
     seatApproach = known ?? findSeatApproach(start, object, world);
   }
   const unavailable = (seating && !seatApproach)
@@ -1160,7 +1186,8 @@ function resolveStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destin
   const fromSupport = world.objects.find(o => o.instanceId === step.jumpFromInstanceId);
   let arcHeight: number | undefined;
   if (jump) {
-    if (!step.jumpFromInstanceId) arcHeight = nativeJumpArc(start, target, world, object?.instanceId);
+    if (step.plantPerch && object) arcHeight = perchArc(start,target,world,object.instanceId);
+    else if (!step.jumpFromInstanceId) arcHeight = nativeJumpArc(start, target, world, object?.instanceId);
     else if (fromSupport && object) {
       arcHeight = furnitureTransferArc(start, target, fromSupport, object, world, step.seatHeading, step.jumpLaunchHeading);
     }
@@ -1291,19 +1318,20 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
   const targetHeading = lampTouch ? Math.atan2(lampTouch[0]-start[0], lampTouch[2]-start[2]) : stepHeading(plan, step, destination);
   const rockingSupport=fromSupport?.modelId==='chairRockingOak' ? fromSupport : object;
   const departureSupport=fromSupport ?? (jump && !onSeat ? object : undefined);
-  const { stance, width: stanceWidth } = transferStance(onSeat ? object : undefined, world);
-  const { stance: launchStance, width: launchStanceWidth } = transferStance(departureSupport, world);
+  const { stance, width: stanceWidth } = onSeat && step.plantPerch ? step.plantPerch : transferStance(onSeat ? object : undefined, world);
+  const { stance: launchStance, width: launchStanceWidth } = departureSupport && step.plantPerch ? step.plantPerch : transferStance(departureSupport, world);
   const rockingChair: RockingChair | undefined = rockingSupport?.modelId === 'chairRockingOak' && step.sofaApproach && !blocked
     ? { instanceId: rockingSupport.instanceId, pivot: [...rockingSupport.position],
       axis: [Math.cos(rockingSupport.heading), 0, -Math.sin(rockingSupport.heading)], seat: rockingSupport.seat!, scale: rockingSupport.scale,
       leaving: rockingSupport===fromSupport || step.animation === 'jumpOff' && !step.jumpFromInstanceId }
     : undefined;
   const preparationArc=walking && step.approachingSeat && object?.seat && !object.bed && !blocked && !legs
-    ? nativeJumpArc(target,object.seat,world,object.instanceId) : undefined;
+    ? step.plantPerch ? perchArc(target,object.seat,world,object.instanceId) : nativeJumpArc(target,object.seat,world,object.instanceId) : undefined;
   const prepareJump=preparationArc!==undefined && object?.seat
     ? {target:object.seat,light:catJumpEffort(target,object.seat,world.catScale,preparationArc)<.8} : undefined;
   return { ...step, kitchenNavigation: world.kitchenNavigation, seatPosition, seatApproach, treeApproach, plantApproach, bathroomApproach, position, durationMs: walking || jump ? duration * 1000 : step.durationMs, moveMs: walking || jump ? duration * 1000 : step.moveMs,
-    native: { lampTouch, watchingWindow: plan.kind === 'windowWatch' && step.animation === 'blinkSit' && !blocked ? plan.targetInstanceId : undefined,
+    native: { lampTouch, plantLeafIndex: onSeat && !jump && !blocked ? step.plantPerch?.leaf : undefined,
+      watchingWindow: plan.kind === 'windowWatch' && step.animation === 'blinkSit' && !blocked ? plan.targetInstanceId : undefined,
       scratchingPost: step.animation === 'scratchPost' && !blocked ? post : undefined,
       bowlApproach: step.bowlApproach && !blocked,
       ballPush: step.ballPush, catchBall: step.catchBall,
@@ -1315,7 +1343,7 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
       navigation: { radius: world.radius, kitchenNavigation: world.kitchenNavigation, fridgeDoorClearance: world.fridgeDoorClearance, toyClearance: world.toyClearance }, sleepPose: step.sleepPose, wakeToSit: step.wakeToSit, prepareJump, brushSide: !blocked ? brush?.side : undefined, through: walkingThrough, entryMotion: step.entryMotion, path, distance, duration, arcHeight, stance, launchStance, stanceWidth, launchStanceWidth, landingHeading:step.jumpFromInstanceId ? step.seatHeading : undefined, paces: walkTiming?.paces, gait: walkTiming?.gait, ramp: walkTiming?.ramp, legs, rockingChair, bed: object?.bed && step.bedPhase && !blocked
       ? { instanceId: object.instanceId, phase: step.bedPhase } : undefined, bathroom: object?.bathroom && step.bathroomPhase && !blocked
       ? { instanceId: object.instanceId, kind: object.bathroom.kind, phase: step.bathroomPhase } : undefined,
-      jump: jump && !blocked, blocked, hideEatingProps: plan.kind === "bowlEat", treePlay: plan.kind === 'toyPlay' && !!tree, plantPlay: !!plant, sofaBallRoll: step.sofaBallRoll, playTargetId: step.sofaBallRoll?.ballId ?? (plan.kind==='toyPlay' || objectPath ? object?.instanceId : undefined), pawTargetRadius: tree && object ? .1*object.scale : 0, targetPosition: object?.position, objectPath, objectDuration: duration * .6,
+      jump: jump && !blocked, blocked, hideEatingProps: plan.kind === "bowlEat", treePlay: plan.kind === 'toyPlay' && !!tree, plantPlay: !!plant || !!step.plantPerch && onSeat && !jump && !blocked, sofaBallRoll: step.sofaBallRoll, playTargetId: step.sofaBallRoll?.ballId ?? (plan.kind==='toyPlay' || objectPath ? object?.instanceId : undefined), pawTargetRadius: tree && object ? .1*object.scale : 0, targetPosition: object?.position, objectPath, objectDuration: duration * .6,
       heading: object?.bed && (step.bedPhase === 'crawl' || step.bedPhase === 'covered') ? object.heading + Math.PI
         : object?.bathroom && step.bathroomPhase ? object.heading : object?.seat && onSeat ? object.seatHeading : targetHeading } };
 }

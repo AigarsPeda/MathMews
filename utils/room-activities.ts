@@ -1,3 +1,4 @@
+import type { PlantPerch } from '@/utils/native-plant-perch';
 import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
 import type { PawObjectTarget } from '@/utils/native-paw-contact';
 import { CAT_SLEEP_POSES, sleepTransitionTiming, type CatSleepPose } from '@/constants/cat-sleep';
@@ -19,7 +20,7 @@ import mealTiming from "@/constants/cat-meal.json";
 import { CAT_ANIMATION_CLIPS } from "@/constants/cat-animation-clips";
 import { FEED_BITES_PER_MEAL, FEED_HUNGER_RESTORE } from "@/constants/game";
 import type { NativeRoomWorld, NativeTravel, Vec3 } from "@/utils/native-room-world";
-import { FLOOR_Y, hasPlaySpace, catFloorPoint, catScreenPoint, findFoodBowlApproach, findSofaBallPlay, findFurnitureTransfer, findWindowWatchPerch, findCatBrushPass, findCatCrawlPass } from "@/utils/native-room-world";
+import { FLOOR_Y, hasPlaySpace, catFloorPoint, catScreenPoint, findFoodBowlApproach, findPlantPerch, findSofaBallPlay, findFurnitureTransfer, findWindowWatchPerch, findCatBrushPass, findCatCrawlPass } from "@/utils/native-room-world";
 import { isHomeRoomId, isRoomDoor, roomTravelDirection, type HomeRoomId, type RoomEntry, type RoomTravelDirection } from "@/constants/home-rooms";
 import { getPlacedDecorationDragSize, getPlacedDecorationSpriteId } from "@/constants/decoration-variants";
 import { getPlacedToyDisplaySize } from "@/constants/cat-toys";
@@ -104,6 +105,7 @@ export type RoomActivityStep = {
   seatHeading?: number;
   treeApproach?: Vec3;
   plantApproach?: Vec3;
+  plantPerch?: PlantPerch;
   bedPhase?: BedPhase;
   bathroomPhase?: BathroomPhase;
   bathroomApproach?: Vec3;
@@ -290,7 +292,7 @@ export function buildRoomReturn(room: RoomActivityOptions, plan: RoomActivityPla
       steps.push(wakeStretch({ ...step, targetInstanceId: sourceInstanceId }, position));
     }
     floorStart = approach;
-    steps.push({ position: floorStart, mood: "idle", animation: "jumpOff", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, sofaApproach: approach, seatApproach: step.seatApproach, seatPosition: step.seatPosition, seatHeading: step.seatHeading, treeApproach: step.treeApproach, targetInstanceId: sourceInstanceId, ...jumpTiming });
+    steps.push({ position: floorStart, mood: "idle", animation: "jumpOff", animationFps: 24_000 / SOFA_JUMP_DURATION_MS, sofaApproach: approach, seatApproach: step.seatApproach, seatPosition: step.seatPosition, seatHeading: step.seatHeading, treeApproach: step.treeApproach, plantPerch: step.plantPerch, targetInstanceId: sourceInstanceId, ...jumpTiming });
   }
   steps.push({ ...walkTo(floorStart, home, room.petSize), returnHome: true, objectPosition: plan.objectStart, objectRotation: 0 });
   return { kind: "returnHome", targetInstanceId: plan.targetInstanceId, objectKind: plan.objectKind, objectStart: plan.objectStart,
@@ -403,6 +405,31 @@ export function continueFurnitureExploration(
         durationMs: item.animation === 'sit' ? 6000 + turn % 4 * 1500 : item.durationMs })) };
   }
   return null;
+}
+
+/** Only solve the selected activity. Other toys and idle choices should
+ * never pay for plant reachability or jump collision checks. */
+function withPlantPerch(plan: RoomActivityPlan | null, room: RoomActivityOptions) {
+  const world = room.nativeWorld;
+  if (plan?.kind !== 'plantPlay' || !world || room.nativeStepCompletion === false) return plan;
+  const plant = world.objects.find(item => item.instanceId === plan.targetInstanceId);
+  const play = plant && findPlantPerch(plant,world);
+  if (!play) return plan;
+  const approach = catScreenPoint(play.approach, world), seat = catScreenPoint(play.seat, world);
+  const contact = { targetInstanceId: play.support.instanceId, seatPosition: play.seat,
+    seatHeading: play.heading, seatApproach: play.approach, plantPerch: play.perch };
+  const supported = { ...contact, sofaApproach: approach };
+  const home = plan.steps.at(-1)!.position;
+  const steps: RoomActivityStep[] = [
+    { ...walkTo(home, approach, room.petSize), ...contact, approachingSeat: true },
+    { ...supported, position: seat, mood: 'idle', animation: 'jumpOn', ...jumpTiming },
+    { ...supported, position: seat, mood: 'idle', animation: 'idle', durationMs: 480 },
+    { ...plan.steps[1], ...supported, position: seat },
+    { ...supported, position: seat, mood: 'idle', animation: 'idle', durationMs: 580 },
+    { ...supported, position: approach, mood: 'idle', animation: 'jumpOff', ...jumpTiming },
+    { ...walkTo(approach, home, room.petSize), returnHome: true },
+  ];
+  return { ...plan, steps };
 }
 
 /** Commands and idle choices share object eligibility and rendered coordinates. */
@@ -759,11 +786,12 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     // Count each pool's own turns. Using turn % length skips a fifth primary
     // choice forever when there happen to be exactly five activities.
     const choiceTurn = turn % 5 < 4 ? Math.floor(turn / 5) * 4 + turn % 5 : Math.floor(turn / 5);
-    const plan = eligible[choiceTurn % eligible.length];
+    const plan = withPlantPerch(eligible[choiceTurn % eligible.length] ?? null, room);
     return plan ? { ...plan, ambientPeriod: room.period, steps: plan.steps.map(step =>
       step.animation === 'curlSleep' ? { ...step, durationMs: night ? 120_000 : CAT_DAY_NAP_MS } : step) } : null;
   }
   const eligible = command ? candidates.filter(plan => plan.kind === command) : candidates;
-  return preferredInstanceId !== undefined ? eligible.find(plan => plan.targetInstanceId === preferredInstanceId) ?? null
+  const selected = preferredInstanceId !== undefined ? eligible.find(plan => plan.targetInstanceId === preferredInstanceId) ?? null
     : eligible[turn % eligible.length] ?? null;
+  return withPlantPerch(selected, room);
 }

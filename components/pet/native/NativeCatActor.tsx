@@ -1092,7 +1092,15 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       -(1-(journey.stance ?? 1))*gather*gather*(3-2*gather) : journey?.stance ?? 1;
     const stanceWidth = journey?.jump ? 1-(1-(journey.launchStanceWidth ?? 1))*(1-release*release*(3-2*release))
       -(1-(journey.stanceWidth ?? 1))*gather*gather*(3-2*gather) : journey?.stanceWidth ?? 1;
-    if ((stance < .999 || stanceWidth < .999) && turningRig) {
+    // Shift weight toward the leaf during each swat. The other paws keep
+    // their support points as the shoulders move out over the armrest.
+    const tip = journey?.plantLeafIndex !== undefined && segment.name === 'batToy' &&
+      !posingFeet && turnPhase === undefined && !request.reduceMotion
+      ? plantLeaf?.value ?? frameState.playTargets[0] ?? frameState.playTargets[1] : undefined;
+    const swatWeight = tip ? Math.max(pawReachWeight(time/clip.duration,0),pawReachWeight(time/clip.duration,1)) : 0;
+    const lean = tip ? Math.max(0,Math.min(.4,
+      Math.hypot(tip[0]-frameState.position[0],tip[2]-frameState.position[2])/scale - 1.03))*swatWeight : 0;
+    if ((stance < .999 || stanceWidth < .999 || lean > 0) && turningRig) {
       const supportedPaws=turningRig.legs.map(leg=>{
         const paw=transformManager.getWorldTransform(leg.paw);
         return {translation:paw.translation,data:paw.data};
@@ -1100,7 +1108,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       // Adducted legs need a little knee bend. Lower the torso while retaining
       // the original contact heights, instead of suspending the paw pads.
       const spine=transformManager.getTransform(turningRig.spine);
-      transformManager.setTransform(turningRig.spine,spine.translate([0,-.06*(1-stance)-.08*(1-stanceWidth),0]));
+      transformManager.setTransform(turningRig.spine,spine.translate([0,-.06*(1-stance)-.08*(1-stanceWidth)-.32*lean,lean]));
       const root = transform.data;
       for (let i=0;i<turningRig.legs.length;i++) {
         const paw = supportedPaws[i], local = localPawPoint(root, paw.translation);
@@ -1547,7 +1555,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         const paw = transformManager.getWorldTransform(leg.paw).translation;
         // Commit each swat to a surface point. A moving toy can escape the
         // paw; the arm must not chase it during recovery.
-        const contact=frameState.playTargets[i] ?? pawSurfaceTarget(shoulder,elbow,paw,pawTarget!,targetRadius,scale);
+        // The shoulder is still travelling at the start of a perched swat.
+        // Lock the leaf point, then solve the bent foreleg from its current pose.
+        const contact=frameState.playTargets[i] ?? (tip || pawSurfaceTarget(shoulder,elbow,paw,pawTarget!,targetRadius,scale));
         frameState.playTargets[i]=contact;
         const reach = paw.map((v, k) => v + (contact[k] - v) * swat) as Vec3;
         const sole=transformManager.getWorldTransform(leg.paw).data;
