@@ -46,7 +46,7 @@ import {
 } from "@/utils/room-placement";
 import { moderateScale } from "@/utils/scale";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -138,6 +138,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   }, [inventory, t]);
   const placedDecorations = useMemo(() => pet.placedDecorations ?? [], [pet.placedDecorations]);
   const [activeTab, setActiveTab] = useState<StoreTab>(() => ({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
+  const [packGroup, setPackGroup] = useState<"rooms" | "collections">("rooms");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [preview, setPreview] = useState<StorePreviewItem | null>(null);
   const sales = getActiveStoreSales();
@@ -149,12 +150,16 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const [buyingFurniture, setBuyingFurniture] = useState(false);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Choose the starting tab on focus only. A pack can change the viewed room
+  // while its confirmation sheet is still dismissing.
+  const roomOnFocus = useRef(pet.homeRoomId);
+  useLayoutEffect(() => { roomOnFocus.current = pet.homeRoomId; }, [pet.homeRoomId]);
   useFocusEffect(useCallback(() => {
     void refreshStoreCatalog();
     leavingForDecoration.current = false;
     // Prefetch may have happened before the player changed rooms.
-    setActiveTab(({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
-  }, [pet.homeRoomId]));
+    setActiveTab(({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[roomOnFocus.current ?? "livingRoom"]);
+  }, []));
 
   useEffect(() => {
     return () => {
@@ -486,6 +491,15 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
         {buyingFurniture && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.subtitle}>{t("store.preparingPurchase")}</Text>}
         {sales.length > 0 ? <StoreSaleBanner sales={sales} activeTab={activeTab} onOpenSale={handleOpenSale} /> : null}
         <StoreTabBar active={activeTab} onChange={handleTabChange} sales={sales} />
+        {activeTab === "packs" && <View style={styles.sections}>
+          {(["rooms", "collections"] as const).map(group => <Pressable key={group}
+            testID={`packs-${group}`} accessibilityRole="tab" accessibilityState={{ selected: packGroup === group }}
+            style={[styles.section, packGroup === group && styles.sectionActive]} onPress={() => setPackGroup(group)}>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.filterText, packGroup === group && styles.selectedText]}>
+              {t(`store.packGroup.${group}`)}
+            </Text>
+          </Pressable>)}
+        </View>}
         {activeTab === "rooms" && <View style={styles.sections}>
           {(["wall", "floor", "room"] as const).map(id => <Pressable key={id}
             testID={`finish-section-${id}`} accessibilityRole="tab" accessibilityState={{ selected: id === section }}
@@ -532,7 +546,8 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
           {pendingPurchaseCount > 0 ? <Text style={styles.subtitle}>{t("store.pendingPurchases", { count: pendingPurchaseCount })}</Text> : null}
           {activeTab === "packs" ? (
-            <StorePacks ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
+            <StorePacks group={packGroup} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
+              ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
               pendingIds={game.pendingPackIds} purchasePack={game.purchasePack} showFeedback={showFeedback} />
           ) : <FlatList<string>
             key={activeTab === "rooms" ? `${section}-${finishFilter}-${ownedOnly}` : activeTab}

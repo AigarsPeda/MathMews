@@ -159,4 +159,6 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "bedroomBench": { source: require("@/assets/3d/plan/bedroomBench.webp"), span: 2.29338 },
   "bedroomQuiltChest": { source: require("@/assets/3d/plan/bedroomQuiltChest.webp"), span: 1.90445 },
   "bedroomRug": { source: require("@/assets/3d/plan/bedroomRug.webp"), span: 2.39215 },
+  "kidsCottageBed": { source: require("@/assets/3d/plan/kidsCottageBed.webp"), span: 3.89381 },
+  "winterTree": { source: require("@/assets/3d/plan/winterTree.webp"), span: 3.04444 },
 };

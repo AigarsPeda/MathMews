@@ -23,6 +23,9 @@ export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
   function grantFurniture(kind: StorePackItem['kind'], id: string) {
     const add = (ids: string[]) => ids.includes(id) ? ids : [...ids, id];
     switch (kind) {
+      case 'room':
+        progress.roomsUnlocked = add(progress.roomsUnlocked);
+        break;
       case 'bed':
         progress.bedsUnlocked = add(progress.bedsUnlocked);
         break;
@@ -50,7 +53,9 @@ export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
       const pack = getStorePack(id);
       if (!pack) throw new Error('Unknown store pack');
       if (!progress.packsOwned?.includes(id)) {
-        for (const item of pack.items) grantFurniture(item.kind, item.itemId);
+        for (const { kind, itemId, count = 1 } of pack.items) {
+          for (let i = 0; i < count; i++) grantFurniture(kind, itemId);
+        }
         progress.packsOwned = [...(progress.packsOwned ?? []), id];
       }
       break;

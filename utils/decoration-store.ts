@@ -106,7 +106,7 @@ export const APPLIANCE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_INDUCTION_
 export const ACCESSORY_DECORATION_STORE_IDS = storeIds([
   "sofaPillow", "japaneseCandle", "japaneseBaseCup", "japaneseCup", "japaneseDish",
   "japaneseTea", "japaneseVase", "kitchenBreadBasket", "bathroomDuck",
-  "halloweenPumpkin", "halloweenWitchHat", "halloweenCauldron",
+  "kidsTrain", "winterTree", "halloweenPumpkin", "halloweenWitchHat", "halloweenCauldron",
 ]);
 
 export const BOOKS_DECORATION_STORE_IDS = storeIds(BOOKS_DECORATION_IDS, [
@@ -119,7 +119,7 @@ export const BOOKS_DECORATION_STORE_IDS = storeIds(BOOKS_DECORATION_IDS, [
 export const CAT_SUPPLIES_DECORATION_STORE_IDS = storeIds(CAT_SUPPLIES_DECORATION_IDS);
 export const PLANT_DECORATION_STORE_IDS = storeIds(PLANT_DECORATION_IDS, ["japaneseBonsai", "japanesePlant"]);
 export const POSTER_DECORATION_STORE_IDS = storeIds(POSTER_DECORATION_IDS, [
-  "portraitCat", "japaneseCanvas", "japaneseCanvasLetters", "officeDiploma",
+  "winterGarland", "kidsMoonPoster", "portraitCat", "japaneseCanvas", "japaneseCanvasLetters", "officeDiploma",
   "officePhotosA", "officePhotosB", "officePictureFrame", "officeBoardEmpty", "officeBoardFull",
   "officeCorkboardA", "officeCorkboardB", "officeClockAni", "bathroomMirror", "halloweenBatGarland",
 ]);
@@ -133,7 +133,7 @@ export const WINDOW_DECORATION_STORE_IDS = storeIds(WINDOW_DECORATION_IDS, ["bat
 export const JAPANESE_DECORATION_STORE_IDS = storeIds(JAPANESE_DECORATION_IDS, ["windowJapaneseL"]);
 export const LIVING_ROOM_DECORATION_STORE_IDS = storeIds(
   // Group the matching furnishings and accessories before the other room styles.
-  ["sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
+  ["winterTree", "winterGarland", "sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
    "livingShelvingA", "livingShelvingB", "shelfWood", "plantTallGreen",
    "windowOakWide", "curtainCreamLinen", "officeClockAni", "booksPile",
    "japaneseCup", "plantSmall", "poster1", "lampTableCeramic"],
@@ -158,7 +158,7 @@ export const BEDROOM_DECORATION_STORE_IDS = storeIds(
   ["bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
    "bedroomRug", "bedroomSlippers", "windowOakWide", "curtainBlueDrape",
    "livingShelvingB", "shelfWood", "plantB", "officeClockAni", "poster2", "poster4", "wallSpotBellRose"],
-  BEDROOM_DECORATION_IDS, CURTAIN_DECORATION_IDS, CARPET_DECORATION_IDS, [
+  ["kidsCottageBed", "kidsMoonPoster", "kidsTrain"], BEDROOM_DECORATION_IDS, CURTAIN_DECORATION_IDS, CARPET_DECORATION_IDS, [
     "lampTableMushroom", "lampTableCeramic", "sofaPillow",
   ],
 );

@@ -1,16 +1,37 @@
-/**
- * Themed item packs. A pack is bought once per save with earned or bought coins
- * and grants one of each listed item. Coin price is about 60% of buying the items singly.
- * Generated from data/store-prices.json by grouping id prefixes; plan-reward items are excluded.
- */
-export type StorePackItem = { kind: 'decoration' | 'bed' | 'toy'; itemId: string };
-export type StorePack = { id: StorePackId; coinPrice: number; singlesTotal: number; items: readonly StorePackItem[] };
+import layouts from '@/data/room-packs.json';
+import prices from '@/data/store-prices.json';
 
-export const STORE_PACK_IDS = ['bathroom', 'kitchen', 'office', 'gameCorner', 'japanese', 'livingRoom', 'bedroom', 'plantsWindows', 'catCorner', 'seasonal'] as const;
+export const ROOM_PACK_IDS = ['suiteLiving', 'suiteKitchen', 'suiteBedroom', 'suiteBath', 'suiteOffice', 'suiteKids', 'suiteChristmas'] as const;
+export type RoomPackId = (typeof ROOM_PACK_IDS)[number];
+
+export type StorePackItem = { kind: 'decoration' | 'bed' | 'toy' | 'room'; itemId: string; count?: number };
+export type StorePack = { id: StorePackId; roomPack?: RoomPackId; coinPrice: number; singlesTotal: number; items: readonly StorePackItem[] };
+
+export const STORE_PACK_IDS = ['bathroom', 'kitchen', 'office', 'gameCorner', 'japanese', 'livingRoom', 'bedroom', 'plantsWindows', 'catCorner', 'seasonal', ...ROOM_PACK_IDS] as const;
 export type StorePackId = (typeof STORE_PACK_IDS)[number];
 
 function packItems(kind: StorePackItem['kind'], ids: readonly string[]): StorePackItem[] {
   return ids.map(itemId => ({ kind, itemId }));
+}
+
+// Derive the receipt contents from the exact layout used for the preview.
+// Keep the original collection IDs and prices stable for receipt replay.
+function roomPack(id: RoomPackId): StorePack {
+  const layout = layouts[id];
+  const contents = new Map<string, StorePackItem>();
+  function include(kind: StorePackItem['kind'], itemId: string) {
+    const key = kind + ':' + itemId;
+    const existing = contents.get(key);
+    if (existing) existing.count = (existing.count ?? 1) + 1;
+    else contents.set(key, { kind, itemId });
+  }
+  include('room', layout.wall);
+  include('room', layout.floor);
+  for (const item of layout.items) include('toy' in item && item.toy ? 'toy' : 'decoration', item.id);
+  const items = [...contents.values()];
+  const singlesTotal = items.reduce((total, { kind, itemId, count = 1 }) =>
+    total + (prices[kind] as Record<string, number>)[itemId] * count, 0);
+  return { id, roomPack: id, coinPrice: Math.round(singlesTotal * .6 / 5) * 5, singlesTotal, items };
 }
 
 export const STORE_PACKS: readonly StorePack[] = [
@@ -127,6 +148,7 @@ export const STORE_PACKS: readonly StorePack[] = [
     'halloweenPumpkin', 'halloweenGhostLantern', 'halloweenBatGarland', 'halloweenWitchHat',
     'halloweenCauldron',
   ]) },
+  ...ROOM_PACK_IDS.map(roomPack),
 ];
 
 export const getStorePack = (id: string) => STORE_PACKS.find(pack => pack.id === id);

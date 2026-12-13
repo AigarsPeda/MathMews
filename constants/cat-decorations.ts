@@ -42,6 +42,11 @@ type AnimatedDecorationCatalogEntry = {
 export type DecorationCatalogEntry = ImageDecorationCatalogEntry | AnimatedDecorationCatalogEntry;
 
 const BASIC_FURNITURE_CATALOG = {
+  kidsCottageBed: { source: require("@/assets/3d/decoration/kidsCottageBed.png"), displaySize: 94 },
+  kidsMoonPoster: { source: require("@/assets/3d/decoration/kidsMoonPoster.png"), displaySize: 78 },
+  kidsTrain: { source: require("@/assets/3d/decoration/kidsTrain.png"), displaySize: 40 },
+  winterTree: { source: require("@/assets/3d/decoration/winterTree.png"), displaySize: 87 },
+  winterGarland: { source: require("@/assets/3d/decoration/winterGarland.png"), displaySize: 94 },
   shelfWood: { source: require("@/assets/3d/decoration/shelfWood.png"), displaySize: 52 },
   shelfBlue: { source: require("@/assets/3d/decoration/shelfBlue.png"), displaySize: 52 },
   shelfGreen: { source: require("@/assets/3d/decoration/shelfGreen.png"), displaySize: 52 },

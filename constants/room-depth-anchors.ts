@@ -394,5 +394,10 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "bathroomLightGlobe": 0.3105,
   "bathroomLightVanity": 0.252,
   "bathroomMirrorBacklit": 0.3145,
-  "bathroomLightStrip": 0.2246
+  "bathroomLightStrip": 0.2246,
+  "kidsCottageBed": 0.2949,
+  "kidsMoonPoster": 0.3379,
+  "kidsTrain": 0.2715,
+  "winterTree": 0.373,
+  "winterGarland": 0.1582
 };

@@ -18,7 +18,7 @@ const feederIds = Array.from(load('@/constants/cat-supplies-decorations').CAT_FE
 const collections = {
   catItems: feederIds,
   chairs: ['kitchenBarStoolOak', 'kitchenBarStoolMetal', 'kitchenBarStoolVelvet', 'kitchenChairWindsor', 'kitchenChairMint', 'kitchenChairUpholstered', 'kitchenChairBistro', 'chairRockingOak'],
-  living: ['chairRockingOak', 'livingFireplaceCream'],
+  living: ['chairRockingOak', 'livingFireplaceCream', 'winterTree', 'winterGarland'],
   sofas: sofaIds, bathroom: newBathroomIds,
   carpets: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.carpets).filter(id => id.startsWith('rug')),
   windows: ['windowWhiteClassic', 'windowOakWide', 'windowArched', 'windowRoundPorthole'],
@@ -26,10 +26,10 @@ const collections = {
   lamps: ['lampFloorArc', 'lampFloorTripod', 'lampFloorPaper', 'lampTableMushroom', 'lampTableCeramic', 'lampTableBanker', ...bathroomLights],
   curtains: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.curtains),
   kitchen: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.kitchen).filter(id => id.startsWith('kitchen')),
-  bedroom: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.bedroom).filter(id => id.startsWith('bedroom')),
+  bedroom: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.bedroom).filter(id => id.startsWith('bedroom') || id.startsWith('kids')),
   halloween: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.halloween) };
 const ids = Array.from(new Set(Object.values(collections).flat()));
-assert.equal(ids.length, 116);
+assert.equal(ids.length, 121);
 const { tryPurchaseDecoration, getDecorationStorePrice } = load('@/utils/decoration-store');
 const { appendPlacedDecoration } = load('@/utils/room-placement');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');

@@ -16,7 +16,7 @@ catalog = json.loads((art.OUT / 'native/catalog.json').read_text())
 # Floor-standing pieces only. Tiny accessories, table props, wall fixtures and
 # loose toys stay in the full room. Keep the actual variants (e.g. sofaB).
 furniture = re.compile(
-    r'bed-|toy-scratchPost|shelf|table|lampFloor|rug|carpet|chair|desk|catTree|plant|'
+    r'kidsCottageBed|winterTree|bed-|toy-scratchPost|shelf|table|lampFloor|rug|carpet|chair|desk|catTree|plant|'
     r'sofa(?!Pillow)|living(?:Fireplace|SmallTable|Table)|'
     r'japanese(?:Seat|Table|Plant|Closet$|ClothesCase|ToriGate)|'
     r'office(?:DrawingTable|KitchenTable|LongRack|Rack|GlassWall|Partition|'
@@ -142,7 +142,7 @@ def item(model, span):
 
 
 selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--bedroom', art.BEDROOM_IDS),
-                                              ('--furnishings', art.FURNISHING_IDS),
+                                              ('--packs', art.PACK_MODELS), ('--furnishings', art.FURNISHING_IDS),
                                               ('--bath-suite', art.BATH_SUITE_IDS),
                                               ('--sage-kitchen', art.SAGE_KITCHEN_IDS), ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
 if selected is None:

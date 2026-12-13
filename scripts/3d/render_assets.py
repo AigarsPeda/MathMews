@@ -12,6 +12,7 @@ from bathroom_suite import BATH_SUITE_IDS
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
 from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
+from room_pack_furniture import PACK_MODELS, build_pack_model
 import living_room
 from interior_details import BEDS, CASEWORK, DESKS, DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
 LIVING_IDS=living_room.LIVING_IDS
@@ -27,7 +28,7 @@ FURNISHING_IDS=set(BEDS) | CASEWORK | DESKS | (MODERN_KITCHEN_IDS - SAGE_KITCHEN
  'officeWhiteBox','officeTelephone','officeCalculator','officeDocumentShredderAni','officeCopyMachineDarkAni',
  'officeCopyMachineWhiteAni','officePrinterAni','officeWaterDispenserAni',
 }
-DETAIL_IDS=DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS | BATH_SUITE_IDS | FURNISHING_IDS
+DETAIL_IDS=PACK_MODELS | DETAIL_IDS | LIVING_IDS | BEDROOM_IDS | SAGE_KITCHEN_IDS | BATH_SUITE_IDS | FURNISHING_IDS
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -126,7 +127,7 @@ def frame_camera(objects,margin=1.17):
  center=sum(coords,Vector())/len(coords);camera.location=center+Vector(ROOM_VIEW_DIRECTION);aim(camera,center)
  bpy.context.view_layer.update();inv=camera.matrix_world.inverted();points=[inv@v for v in coords];w=max(v.x for v in points)-min(v.x for v in points);h=max(v.y for v in points)-min(v.y for v in points)
  camera.data.ortho_scale=max(w,h)*margin
- if any(o.get('store_furniture') or o.parent and o.parent.get('asset_id') in FURNISHING_IDS for o in objects):
+ if any(o.get('store_furniture') or o.parent and o.parent.get('asset_id') in (FURNISHING_IDS | PACK_MODELS) for o in objects):
   # Detail-heavy lamps need the visual bounds centered, rather than the
   # average of each individual part, which overweights their lampshades.
   offset=camera.matrix_world.to_quaternion()@Vector(((min(v.x for v in points)+max(v.x for v in points))/2,(min(v.y for v in points)+max(v.y for v in points))/2,0))
@@ -982,7 +983,8 @@ def family(id):
 
 def build_item(entry,t=0):
  id=entry['id'];f=family(id);before=set(bpy.context.scene.objects)
- if f=='store_furniture':build_store_furniture(id,globals())
+ if id in PACK_MODELS:build_pack_model(id,globals())
+ elif f=='store_furniture':build_store_furniture(id,globals())
  elif f=='cat_feeder':build_cat_feeder(id,globals())
  elif f=='bed':bed(id)
  elif f=='toy':toy(id,t)
@@ -1024,7 +1026,7 @@ def build_item(entry,t=0):
 def room(entry):
  scene=setup(1024,True)
  scene.view_settings.exposure=-.68
- wall=wall_material(entry['id']);floor=floor_material(entry['id'])
+ wall=wall_material(entry['id']);floor=floor_material(entry.get('floorId',entry['id']))
  trim=material('Ivory painted edges','F7EAD6',.55)
  box('Rounded room foundation',(0,0,-.13),(5.1,5.1,.26),trim,.08)
  box('Recessed oak edging',(0,0,-.022),(5.08,5.08,.068),'A77953',.022)
@@ -1036,6 +1038,7 @@ def room(entry):
  box('Left skirting bead',(-2.347,0,.20),(.065,4.90,.045),'DBB894',.017)
  box('Back skirting bead',(0,2.347,.20),(4.90,.065,.045),'DBB894',.017)
  objects=[o for o in scene.objects if o.type=='MESH'];scene.camera.location=(8,-8,7);aim(scene.camera,(0,0,.9));scene.camera.data.ortho_scale=7.85
+ if entry.get('preview'):return scene
  render(OUT/'rooms'/f"{entry['id']}.png")
  library=BLENDER_OUT/'rooms';library.mkdir(parents=True,exist_ok=True);bpy.ops.wm.save_as_mainfile(filepath=str(library/(entry['id']+'.blend')),compress=True)
 
@@ -1126,6 +1129,8 @@ def main():
  if ONLY=='branding':branding();return
  if ONLY=='store-furniture':
   render_furniture([e for e in entries if e['id'] in STORE_FURNITURE_IDS]);return
+ if ONLY=='packs':
+  render_furniture([e for e in entries if e['id'] in PACK_MODELS]);return
  if ONLY=='furnishings':
   render_furniture([e for e in entries if e['id'] in FURNISHING_IDS]);return
  if ONLY=='bath-suite':

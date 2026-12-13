@@ -768,7 +768,34 @@
       "bathroomLightGlobe": "Brass globe sconce",
       "bathroomLightVanity": "Chrome vanity light bar",
       "bathroomMirrorBacklit": "Backlit round mirror",
-      "bathroomLightStrip": "Indirect wall light strip"
+      "bathroomLightStrip": "Indirect wall light strip",
+      "kidsCottageBed": "Cottage bed",
+      "kidsMoonPoster": "Sleepy moon",
+      "kidsTrain": "Wooden train",
+      "winterTree": "Christmas tree",
+      "winterGarland": "Festive lights",
+      "chairOfficeB": "Office\nChair",
+      "chairClassicB": "Classic\nChair",
+      "chairClassicC": "Classic\nChair",
+      "chairClassicD": "Classic\nChair",
+      "chairGamingB": "Gaming\nChair",
+      "chairGamingC": "Gaming\nChair",
+      "chairGamingD": "Gaming\nChair",
+      "deskWoodB": "Wood\nDesk",
+      "sofaB": "Sofa",
+      "window7B": "Window 7",
+      "window7C": "Window 7",
+      "window8B": "Window 8",
+      "window8C": "Window 8",
+      "window11B": "Window 11",
+      "window11C": "Window 11",
+      "windowJapaneseR": "Japanese\nWindow",
+      "computerNewImacB": "New iMac",
+      "computerOldImacB": "Old iMac",
+      "computerOldPcB": "Old PC",
+      "computerRotationScreenB": "Rotating\nScreen",
+      "computerRotationScreenC": "Rotating\nScreen",
+      "computerVerticalScreen": "Rotating\nScreen"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1354,7 +1381,7 @@
     "viewDeals": "View deals",
     "preparingPurchase": "Getting your item ready…",
     "tabPacks": "Packs",
-    "packHint": "Get a whole set with coins you earn by playing.",
+    "packHint": "Choose a furnished room or a collection of items.",
     "packWorth": "Worth {{value}}",
     "packItems_one": "{{count}} item",
     "packItems_other": "{{count}} items",
@@ -1374,7 +1401,14 @@
       "bedroom": "Bedroom",
       "plantsWindows": "Plants and windows",
       "catCorner": "Cat corner",
-      "seasonal": "Halloween"
+      "seasonal": "Halloween",
+      "suiteLiving": "Living room",
+      "suiteKitchen": "Kitchen",
+      "suiteBedroom": "Bedroom",
+      "suiteBath": "Bathroom",
+      "suiteOffice": "Home office",
+      "suiteKids": "Kids’ room",
+      "suiteChristmas": "Christmas"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",
@@ -1402,7 +1436,18 @@
       "tile": "Tiles",
       "other": "Other floors"
     },
-    "noOwnedFinishes": "You don’t own any finishes in this group yet."
+    "noOwnedFinishes": "You don’t own any finishes in this group yet.",
+    "packGroup": {
+      "rooms": "Room sets",
+      "collections": "Collections"
+    },
+    "packIncludes": "Includes walls, flooring and furniture. Choose where to put it after purchase.",
+    "packChoose": "Which room would you like to furnish?",
+    "packApply": "Furnish room",
+    "packReplace": "Replace the layout in “{{room}}”? Your current items will return to storage.",
+    "packConfirm": "Replace layout",
+    "packInUse": "Some pieces are in another room. Put them in storage or choose that room.",
+    "packEmpty": "You don’t own any sets in this section yet."
   },
   "onboarding": {
     "title": "Meet your cat!",
@@ -2445,7 +2490,9 @@
     "unshadeStrip_one": "Unshade {{count}} strip",
     "shadeStrip_one": "Shade {{count}} strip",
     "tapPart": "Tap a part to shade it.",
-    "inspectColumn": "Inspect column {{column}}"
+    "inspectColumn": "Inspect column {{column}}",
+    "shadeStrip_other": "Shade {{count}} strips",
+    "unshadeStrip_other": "Unshade {{count}} strips"
   },
   "geometryModels": {
     "squaresCounted": "Squares counted",

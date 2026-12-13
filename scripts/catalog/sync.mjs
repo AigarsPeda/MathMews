@@ -38,9 +38,16 @@ export function planCatalog(root) {
   prices.room = roomPrices;
   const packModule = { exports: {} };
   const compiled = ts.transpileModule(read('constants/store-packs.ts'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
-  vm.runInNewContext(compiled.outputText, { module: packModule, exports: packModule.exports });
+  vm.runInNewContext(compiled.outputText, {
+    module: packModule, exports: packModule.exports,
+    require(id) {
+      if (id === '@/data/store-prices.json') return prices;
+      if (id === '@/data/room-packs.json') return JSON.parse(read('data/room-packs.json'));
+      throw new Error('Unsupported catalog dependency ' + id);
+    },
+  });
   prices.pack = Object.fromEntries(packModule.exports.STORE_PACKS.map(pack => [pack.id, pack.coinPrice]));
   const outputs = new Map([['data/store-prices.json',json(prices)]]);
   const sources = rooms.map(room => `  ${room.id}: require("@/assets/3d/rooms/${room.id}.png"),`).join('\n');

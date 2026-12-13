@@ -20,7 +20,7 @@ SHELVES = {'shelfWood', 'shelfGreen', 'shelfBlue'}
 RUGS = {'carpetRound', 'carpetClassic', 'carpetRed', 'carpetTile', 'carpetSmall',
         'bedroomRug', 'bathroomBathCarpet', 'rugBraidedRound', 'rugGeometricTeal', 'rugStripedRunner'}
 BOOKS = {'booksPile', 'booksNotebooks', 'booksBookGreen', 'livingBook'}
-BEDS = {'bedroomDoubleBed': '788FCC', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA',
+BEDS = {'kidsCottageBed': '9AC3D0', 'bedroomDoubleBed': '788FCC', 'bedroomBedRose': 'E99493', 'bedroomBedLilac': 'AA98CA',
         'bed-houseA': '97B6A1', 'bed-houseB': 'C57458', 'bed-houseC': '7096B1',
         'bed-houseD': 'DFAC66', 'bed-houseE': '6BABA9', 'bed-houseF': 'DA91A1',
         'bed-houseG': '536884'}

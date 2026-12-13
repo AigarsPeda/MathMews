@@ -508,7 +508,12 @@
     "bathroomLightGlobe": 14,
     "bathroomLightVanity": 18,
     "bathroomMirrorBacklit": 24,
-    "bathroomLightStrip": 20
+    "bathroomLightStrip": 20,
+    "kidsCottageBed": 35,
+    "kidsMoonPoster": 14,
+    "kidsTrain": 12,
+    "winterTree": 38,
+    "winterGarland": 16
   },
   "skin": {
     "orange": 6,
@@ -525,6 +530,13 @@
     "bedroom": 120,
     "plantsWindows": 360,
     "catCorner": 310,
-    "seasonal": 30
+    "seasonal": 30,
+    "suiteLiving": 235,
+    "suiteKitchen": 240,
+    "suiteBedroom": 175,
+    "suiteBath": 200,
+    "suiteOffice": 200,
+    "suiteKids": 145,
+    "suiteChristmas": 200
   }
 }

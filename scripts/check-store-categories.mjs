@@ -46,7 +46,7 @@ for (const [tab, ids] of Object.entries(expected)) for (const id of ids) {
 }
 for (const id of ['lavaLampAni', 'cleaningRobot', 'tableTan']) assert.ok(!DECORATION_IDS_BY_STORE_TAB.furniture.includes(id), `${id}: moved out of storage`);
 assert.ok(!DECORATION_IDS_BY_STORE_TAB.sofas.includes('sofaPillow'), 'Cushions belong to small decor');
-for (const locale of ['en', 'lv']) {
+for (const locale of ['en', 'lv', 'ru']) {
   const translations = JSON.parse(fs.readFileSync(`locales/${locale}.json`, 'utf8')).store;
   for (const tab of tabs) {
     assert.ok(translations[`tab${tab[0].toUpperCase()}${tab.slice(1)}`], `${locale}/${tab}: category label`);
@@ -55,4 +55,4 @@ for (const locale of ['en', 'lv']) {
   for (const group of DECORATION_STORE_CATEGORY_GROUPS) assert.ok(translations[group.titleKey.split('.')[1]], `${locale}: group heading`);
   for (const id of canonicalIds) assert.ok(translations.decorationName[id], `${locale}/${id}: item name`);
 }
-console.log(`Verified all ${canonicalIds.length} purchasable decorations across ${tabs.length} grouped categories in both languages.`);
+console.log(`Verified all ${canonicalIds.length} purchasable decorations across ${tabs.length} grouped categories in all three languages.`);

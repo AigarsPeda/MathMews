@@ -8,7 +8,7 @@ import { planCatalog, syncCatalog } from './sync.mjs';
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'brainpet-catalog-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-  for (const file of ['data/room-catalog.json','data/store-prices.json','constants/cat-rooms.ts','constants/store-packs.ts','locales/en.json','locales/lv.json','locales/ru.json','scripts/3d/inventory.json']) {
+  for (const file of ['data/room-packs.json','data/room-catalog.json','data/store-prices.json','constants/cat-rooms.ts','constants/store-packs.ts','locales/en.json','locales/lv.json','locales/ru.json','scripts/3d/inventory.json']) {
     fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true});
     fs.copyFileSync(file,path.join(root,file));
   }

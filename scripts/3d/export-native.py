@@ -132,6 +132,7 @@ def animate_meal_bowl(objects,root):
 
 def items():
  selected=[a.split('=',1)[1] for a in ARGS if a.startswith('--id=')]
+ if '--packs' in ARGS:selected.extend(scope['PACK_MODELS'])
  if '--furnishings' in ARGS:selected.extend(scope['FURNISHING_IDS'])
  if '--bath-suite' in ARGS:selected.extend(scope['BATH_SUITE_IDS'])
  if '--sage-kitchen' in ARGS:selected.extend(scope['SAGE_KITCHEN_IDS'])

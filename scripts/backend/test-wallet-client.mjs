@@ -817,3 +817,20 @@ test('rejecting an offline wall purchase restores the old wall without reverting
   assert.notEqual(roomSurfaces(h.save.pet).wall, 'room34');
   assert.deepEqual(Object.values(roomSurfaces(switchHomeRoom(h.save.pet, 'livingRoom'))), ['room5', 'room1']);
 });
+
+test('furnished room receipts grant finishes and all copies once without changing the current room', () => {
+  const h = harness();
+  const { applyWalletOrder } = h.load('@/services/wallet/orders');
+  const before = { ...h.save, progress: { ...h.save.progress, roomsUnlocked: ['room31'],
+    decorationsUnlocked: ['kitchenBarStoolOak'], decorationQuantities: { kitchenBarStoolOak: 1 } } };
+  const order = { id: 'sage-receipt', request_payload: { save_id: 'save-a', kind: 'pack', item_id: 'suiteKitchen' } };
+  const after = applyWalletOrder(before, order);
+  assert.equal(after.pet, before.pet);
+  assert.deepEqual([...after.progress.roomsUnlocked], ['room31', 'wall31', 'floor33']);
+  assert.equal(after.progress.decorationQuantities.kitchenBarStoolOak, 3);
+  assert.equal(after.progress.decorationQuantities.kitchenModernCounterSage, 2);
+  assert.equal(before.progress.decorationQuantities.kitchenBarStoolOak, 1);
+  assert.equal(applyWalletOrder(after, order), after);
+  const duplicate = applyWalletOrder(after, { ...order, id: 'different-receipt' });
+  assert.deepEqual(duplicate.progress, after.progress);
+});

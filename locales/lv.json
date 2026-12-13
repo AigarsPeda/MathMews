@@ -769,7 +769,34 @@
       "bathroomLightGlobe": "Apaļš misiņa sienas gaismeklis",
       "bathroomLightVanity": "Hromēta spoguļa gaismas josla",
       "bathroomMirrorBacklit": "Apaļš spogulis ar apgaismojumu",
-      "bathroomLightStrip": "Netiešā sienas gaismas josla"
+      "bathroomLightStrip": "Netiešā sienas gaismas josla",
+      "kidsCottageBed": "Mājiņgulta",
+      "kidsMoonPoster": "Miegainais mēness",
+      "kidsTrain": "Koka vilcieniņš",
+      "winterTree": "Ziemassvētku eglīte",
+      "winterGarland": "Svētku virtene",
+      "chairOfficeB": "Biroja\nkrēsls",
+      "chairClassicB": "Klasiskais\nkrēsls",
+      "chairClassicC": "Klasiskais\nkrēsls",
+      "chairClassicD": "Klasiskais\nkrēsls",
+      "chairGamingB": "Spēļu\nkrēsls",
+      "chairGamingC": "Spēļu\nkrēsls",
+      "chairGamingD": "Spēļu\nkrēsls",
+      "deskWoodB": "Koka\ngalds",
+      "sofaB": "Dīvāns",
+      "window7B": "Logs 7",
+      "window7C": "Logs 7",
+      "window8B": "Logs 8",
+      "window8C": "Logs 8",
+      "window11B": "Logs 11",
+      "window11C": "Logs 11",
+      "windowJapaneseR": "Japāņu\nlogs",
+      "computerNewImacB": "Jaunais\niMac",
+      "computerOldImacB": "Vecais\niMac",
+      "computerOldPcB": "Vecais\nPC",
+      "computerRotationScreenB": "Grozošs\nekrāns",
+      "computerRotationScreenC": "Grozošs\nekrāns",
+      "computerVerticalScreen": "Grozošs\nekrāns"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1356,7 +1383,7 @@
     "viewDeals": "Skatīt atlaides",
     "preparingPurchase": "Sagatavojam tavu priekšmetu…",
     "tabPacks": "Komplekti",
-    "packHint": "Par spēlē nopelnītajām monētām vari iegādāties veselu komplektu.",
+    "packHint": "Izvēlies iekārtotu istabu vai priekšmetu kolekciju.",
     "packWorth": "Atsevišķi {{value}}",
     "packItems_one": "{{count}} priekšmets",
     "packItems_other": "{{count}} priekšmeti",
@@ -1378,7 +1405,14 @@
       "bedroom": "Guļamistaba",
       "plantsWindows": "Augi un logi",
       "catCorner": "Kaķa stūrītis",
-      "seasonal": "Helovīns"
+      "seasonal": "Helovīns",
+      "suiteLiving": "Viesistaba",
+      "suiteKitchen": "Virtuve",
+      "suiteBedroom": "Guļamistaba",
+      "suiteBath": "Vannasistaba",
+      "suiteOffice": "Kabinets",
+      "suiteKids": "Bērnistaba",
+      "suiteChristmas": "Ziemassvētki"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
     "packNeedCoins": "Šim komplektam vajag vairāk monētu.",
@@ -1406,7 +1440,18 @@
       "tile": "Flīzes",
       "other": "Citi segumi"
     },
-    "noOwnedFinishes": "Šajā grupā tev vēl nav apdares."
+    "noOwnedFinishes": "Šajā grupā tev vēl nav apdares.",
+    "packGroup": {
+      "rooms": "Istabas",
+      "collections": "Kolekcijas"
+    },
+    "packIncludes": "Komplektā ir sienu apdare, grīda un mēbeles. Pēc pirkuma varēsi izvēlēties, kuru istabu iekārtot.",
+    "packChoose": "Kuru istabu vēlies iekārtot?",
+    "packApply": "Iekārtot istabu",
+    "packReplace": "Vai mainīt iekārtojumu istabā “{{room}}”? Pašreizējās mantas atgriezīsies krājumā.",
+    "packConfirm": "Mainīt iekārtojumu",
+    "packInUse": "Dažas mantas ir citā istabā. Noliec tās krājumā vai izvēlies šo istabu.",
+    "packEmpty": "Šajā sadaļā vēl nav iegādātu komplektu."
   },
   "onboarding": {
     "title": "Iepazīsties ar savu kaķi!",
@@ -1613,8 +1658,8 @@
     "take_awayReady": "Papīra zvaigžņu skaits: {{left}}. Atņem {{right}} sarkanās zvaigznes.",
     "take_awayDone": "Sarkanās zvaigznes ir pārvietotas prom. Saskaiti atlikušās.",
     "arrayReady": "Skaiti pa rindām: rindu skaits — {{rows}}, katrā rindā — {{columns}} ({{objects}}).",
-    "arrayBuilt": "Izveidotas {{rows}} rindas, katrā pa {{columns}} priekšmetiem. Cik kopā?",
-    "shareDescription": "Kopējā kaudzītē: {{remaining}}. Grupu skaits: {{groups}}. Katrā pa {{each}}.",
+    "arrayBuilt": "Izveidotas {{rows}} rindas. Katrā rindā ir {{columns}} {{objects}}. Cik pavisam?",
+    "shareDescription": "Kaudzītē vēl ir {{remaining}} {{objects}}. Grupu skaits ir {{groups}}, katrā pa {{each}}.",
     "joinAction": "Apvienot lentes"
   },
   "pictograph": {
@@ -1831,7 +1876,8 @@
     "tapGapThenSign": "Pieskaries tukšajai vietai, tad izvēlies zīmi.",
     "ruleThen": "{{first}}, tad {{next}}",
     "hopEach": "Katrā lēcienā {{hop}}",
-    "eachHop": "Katrā lēcienā"
+    "eachHop": "Katrā lēcienā",
+    "fractionMatchPairsLeft_zero": "Vēl jāsavieno {{count}} pāru."
   },
   "puzzlePath": {
     "title": "Uzdevumu taka",
@@ -2489,7 +2535,11 @@
     "unshadeStrip_one": "Notīri {{count}} joslu",
     "shadeStrip_one": "Iekrāso {{count}} joslu",
     "tapPart": "Pieskaries daļai, lai to iekrāsotu.",
-    "inspectColumn": "Apskati {{column}}. kolonnu"
+    "inspectColumn": "Apskati {{column}}. kolonnu",
+    "shadeStrip_other": "Iekrāso {{count}} joslas",
+    "shadeStrip_zero": "Iekrāso {{count}} joslu",
+    "unshadeStrip_other": "Notīri {{count}} joslas",
+    "unshadeStrip_zero": "Notīri {{count}} joslu"
   },
   "geometryModels": {
     "squaresCounted": "Saskaitītās rūtiņas",

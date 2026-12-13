@@ -2374,6 +2374,36 @@
       "animated": false
     },
     {
+      "id": "kidsCottageBed",
+      "kind": "decoration",
+      "displaySize": 94,
+      "animated": false
+    },
+    {
+      "id": "kidsMoonPoster",
+      "kind": "decoration",
+      "displaySize": 78,
+      "animated": false
+    },
+    {
+      "id": "kidsTrain",
+      "kind": "decoration",
+      "displaySize": 40,
+      "animated": false
+    },
+    {
+      "id": "winterTree",
+      "kind": "decoration",
+      "displaySize": 87,
+      "animated": false
+    },
+    {
+      "id": "winterGarland",
+      "kind": "decoration",
+      "displaySize": 94,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

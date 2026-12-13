@@ -1,4 +1,5 @@
-import type { StorePackId } from '@/constants/store-packs';
+import { furnishRoom, type PackFrame } from '@/utils/room-pack';
+import type { RoomPackId, StorePackId } from '@/constants/store-packs';
 import { roomFurnitureVersion, applyRoomObjectEdits, createRoomPlacementDraft, houseFurnitureInventory, storedRoomItems, type RoomObjectEdit, type RoomPlacementDraft } from '@/utils/room-edit';
 import { applyLearningReview } from "@/utils/learning-review";
 import type { LearningAttemptContext } from "@/types/learning";
@@ -164,6 +165,7 @@ type GameContextValue = {
   decorationEntry: RoomDecorationEntry | null;
   requestRoomDecoration: (target?: RoomDecorationTarget) => void;
   clearDecorationEntry: () => void;
+  applyRoomPack: (id: RoomPackId, roomId: HomeRoomId, frame: PackFrame) => boolean;
   purchasePack: (id: StorePackId, expectedPrice: number) => Promise<StorePurchaseResult>;
   purchaseBed: (bedId: CatBedId, expectedPrice?: number) => Promise<BedPurchaseResult>;
   equipBed: (bedId: CatBedId) => boolean;
@@ -776,6 +778,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, [setSave]);
 
+  const applyRoomPack = useCallback((id: RoomPackId, roomId: HomeRoomId, frame: PackFrame) => {
+    const current = saveRef.current;
+    const pet = furnishRoom(current.pet, current.progress, id, roomId, frame);
+    if (!pet) return false;
+    setPlacementDraft(null);
+    setDecorationEntry(null);
+    setSave({ ...current, pet });
+    return true;
+  }, [setSave]);
+
   const purchasePack = useCallback((id: StorePackId, expectedPrice: number) =>
     spendCoins('pack', id, expectedPrice, 'background'), [spendCoins]);
 
@@ -1261,6 +1273,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       scalePlacedToy,
       rotatePlacedToy,
       setRoomItemRotation: changeRoomItemRotation,
+      applyRoomPack,
       purchasePack,
       purchaseDecoration,
       placeDecorationInRoom,
@@ -1323,6 +1336,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       scalePlacedToy,
       rotatePlacedToy,
       changeRoomItemRotation,
+      applyRoomPack,
       purchasePack,
       purchaseDecoration,
       placeDecorationInRoom,

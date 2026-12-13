@@ -213,7 +213,7 @@ test('the catalog accepts pack prices and keeps them out of timed sale banners',
   assert.equal(api.getActiveStoreSales(at).length, 0);
 });
 
-test('pack definitions match bundled prices, with distinct priced furnishings and no plan rewards', () => {
+test('pack definitions match bundled prices, with distinct priced furnishings and no plan rewards in collections', () => {
   const h = harness();
   const { STORE_PACKS, STORE_PACK_IDS } = h.load('@/constants/store-packs');
   const prices = h.load('@/data/store-prices.json');
@@ -225,13 +225,21 @@ test('pack definitions match bundled prices, with distinct priced furnishings an
     assert.equal(pack.coinPrice, prices.pack[pack.id]);
     assert.ok(pack.coinPrice > 0 && pack.coinPrice < pack.singlesTotal);
     let total = 0;
-    for (const {kind, itemId} of pack.items) {
+    const keys = new Set();
+    for (const {kind, itemId, count = 1} of pack.items) {
       const key = kind + ':' + itemId;
-      assert.ok(prices[kind][itemId] > 0, key);
-      assert.ok(!seen.has(key), key);
-      assert.ok(kind !== 'decoration' || !rewards.has(itemId), key);
-      seen.add(key);
-      total += prices[kind][itemId];
+      assert.ok(Number.isInteger(count) && count > 0);
+      assert.ok(!keys.has(key), key);
+      keys.add(key);
+      if (pack.roomPack) {
+        assert.ok(prices[kind][itemId] > 0 || key === 'decoration:shelfWood', key);
+      } else {
+        assert.ok(prices[kind][itemId] > 0, key);
+        assert.ok(!seen.has(key), key);
+        assert.ok(kind !== 'decoration' || !rewards.has(itemId), key);
+        seen.add(key);
+      }
+      total += prices[kind][itemId] * count;
     }
     assert.equal(total, pack.singlesTotal);
   }
