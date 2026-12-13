@@ -23,6 +23,28 @@
     {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7},
     {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1}
   ]},
+  "suiteCitrusKids": {"target":"bedroom","wall":"wall31","floor":"floor14","pet":{"x":0.18,"y":0.35},"items":[
+    {"id":"rugCloud","x":-0.552259,"y":0.667753,"scale":2.4},
+    {"id":"windowPlain","x":-0.772873,"y":-0.412946,"scale":1.7,"wallFlipped":true},
+    {"id":"kidsBookCubby","x":-0.187696,"y":-0.717937,"scale":1.4,"wallFlipped":true},
+    {"id":"kidsDisplayShelf","x":-0.874213,"y":-0.360636,"scale":1.2,"wallFlipped":true},
+    {"id":"kidsSunsetPoster","x":0.723825,"y":-0.452537,"scale":1.3},
+    {"id":"bedroomBedCitrus","x":0.684207,"y":0.044566,"scale":1.9},
+    {"id":"bedroomCitrusStand","x":0.234264,"y":-0.118088,"scale":1.2},
+    {"id":"bedroomCitrusStand","x":0.846021,"y":0.144387,"scale":1.2},
+    {"id":"lampTableCube","x":0.237122,"y":-0.249829,"scale":1,"poweredOn":true,"support":{"parent":6,"position":[0,0.526053,0],"heading":0}},
+    {"id":"lampTableReading","x":0.818099,"y":-0.014441,"scale":1,"poweredOn":true,"furnitureColor":"clay","support":{"parent":7,"position":[0,0.526053,0],"heading":0}},
+    {"id":"booksBookGreen","x":0.21034,"y":0.091013,"scale":0.8,"rotationDegrees":17,"furnitureColor":"charcoal","support":{"parent":5,"position":[0.412963,0.644407,0.798148],"heading":0.296706}},
+    {"id":"deskCitrus","x":-0.192914,"y":-0.285804,"scale":1.4,"rotationDegrees":90},
+    {"id":"computerDual","x":-0.187908,"y":-0.336128,"scale":1.1,"rotationDegrees":90,"poweredOn":true,"support":{"parent":11,"position":[-0.073961,0.823237,0.019195],"heading":0}},
+    {"id":"chairShell","x":0.008078,"y":-0.099866,"scale":1.3,"rotationDegrees":247},
+    {"id":"bedroomCitrusDresser","x":-0.788061,"y":0.032477,"scale":1.3,"rotationDegrees":90},
+    {"id":"lampTableCeramic","x":-0.703192,"y":-0.158671,"scale":0.7,"poweredOn":true,"furnitureColor":"ivory","support":{"parent":14,"position":[-0.048596,1.15016,-0.041037],"heading":-1.570796}},
+    {"id":"kitchenWireBasket","x":-0.840156,"y":0.170333,"scale":0.7,"furnitureColor":"clay"},
+    {"id":"chairShell","x":-0.4255,"y":0.057888,"scale":1.4,"rotationDegrees":90,"furnitureColor":"ivory"},
+    {"id":"chairSwivel","x":-0.30301,"y":0.392989,"scale":1.2,"rotationDegrees":6},
+    {"id":"plantB","x":-0.003676,"y":0.414805,"scale":1.1,"rotationDegrees":26}
+  ]},
   "suiteModernBath": {"target":"bathroom","wall":"wall37","floor":"floor37","pet":{"x":0.28,"y":0.144},"items":[
     {"id":"bathroomBathSpa","x":-0.384096,"y":0.313097,"scale":1.8},
     {"id":"bathroomShowerSpa","x":-0.526742,"y":-0.384905,"scale":1.8,"rotationDegrees":90},

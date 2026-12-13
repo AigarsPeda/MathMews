@@ -9,7 +9,7 @@ const {isSeatingSofaDecorationId}=load('@/constants/sofa-decorations');
 const {isKitchenChairDecorationId,isKitchenIslandDecorationId}=load('@/constants/kitchen-activities');
 const {getDecorationRotationGroup}=load('@/constants/decoration-variants');
 const ids=[...new Set([...Object.keys(CAT_FURNITURE),...Object.keys(w.NATIVE_MODEL_CATALOG).filter(id=>
-  isSeatingSofaDecorationId(id)||isKitchenChairDecorationId(id)||isKitchenIslandDecorationId(id)||/^bedroom(DoubleBed|BedLoft|BedRose|BedLilac)$/.test(id))])];
+  isSeatingSofaDecorationId(id)||isKitchenChairDecorationId(id)||isKitchenIslandDecorationId(id)||/^bedroom(DoubleBed|BedCitrus|BedLoft|BedRose|BedLilac)$/.test(id))])];
 const offsets=[[-1.35,0],[1.35,0],[0,-1.35],[0,1.35],[-1.65,0],[1.65,0],[0,-1.65],[0,1.65],[-1.1,-.6],[1.1,.6]];
 const narrowOnly=process.argv.includes('--narrow');
 function scene(id,scale,x,z,angle=0) {

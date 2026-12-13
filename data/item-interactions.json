@@ -1434,5 +1434,44 @@
   "windowSpa": {
     "cat": "investigate",
     "open": "window"
+  },
+  "bedroomBedCitrus": {
+    "cat": "investigate"
+  },
+  "deskCitrus": {
+    "cat": "investigate"
+  },
+  "computerDual": {
+    "cat": "investigate",
+    "power": "screen"
+  },
+  "chairShell": {
+    "cat": "investigate"
+  },
+  "chairSwivel": {
+    "cat": "investigate"
+  },
+  "bedroomCitrusDresser": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "bedroomCitrusStand": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "kidsBookCubby": {
+    "cat": "investigate"
+  },
+  "kidsDisplayShelf": {
+    "cat": "investigate"
+  },
+  "kidsSunsetPoster": {
+    "cat": "investigate"
+  },
+  "lampTableCube": {
+    "cat": "investigate"
+  },
+  "rugCloud": {
+    "cat": "investigate"
   }
 }

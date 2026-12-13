@@ -1544,7 +1544,7 @@ console.log('Verified all four kitchen activities continue from pending commands
 {
   const { getRoomCommands } = load('@/constants/room-commands');
   const { buildNativeRoomWorld, prepareNativeStep, catScreenPoint } = load('@/utils/native-room-world');
-  const bedIds = ['bedroomBedLoft', 'bedroomDoubleBed', 'bedroomBedRose', 'bedroomBedLilac', ...'ABCDEFG'.split('').map(c => `bed-house${c}`)];
+  const bedIds = ['bedroomBedCitrus', 'bedroomBedLoft', 'bedroomDoubleBed', 'bedroomBedRose', 'bedroomBedLilac', ...'ABCDEFG'.split('').map(c => `bed-house${c}`)];
   for (const modelId of bedIds) for (const rotationDegrees of [0, 90, 180, 270]) {
     const human = modelId.startsWith('bed-');
     const id = human ? 'bed' : 'sleep-bed';
@@ -1590,7 +1590,7 @@ console.log('Verified all four kitchen activities continue from pending commands
     }
   }
 }
-console.log('Verified all ten full-size beds, four rotations, mattress-height crawling, held sleep, quilt commands and interrupted exits.');
+console.log('Verified all full-size beds, four rotations, mattress-height crawling, held sleep, quilt commands and interrupted exits.');
 
 // Pet baskets use the cushion contact and offer sleep without quilt actions.
 {

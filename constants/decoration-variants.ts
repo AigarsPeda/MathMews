@@ -56,6 +56,8 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "kitchenWallCabinetSage", "kitchenWallCabinetOak", "kitchenWallCabinetGlass", "kitchenIsland", "kitchenBarStoolOak", "kitchenBarStoolMetal", "kitchenBarStoolVelvet", "kitchenMixerStand", "kitchenMixerHand", "kitchenChairWindsor", "kitchenChairMint", "kitchenChairUpholstered", "kitchenChairBistro", "chairRockingOak", "livingFireplaceCream",
   "bedroomBedLoft", "bedroomLoftPanel", "curtainLoft", "bedroomLoftStand", "chairCove", "lampTableReading",
   "sofaLoft", "livingDuo", "livingPouf", "chairSling", "livingLowTable",
+  "bedroomBedCitrus", "bedroomCitrusDresser", "bedroomCitrusStand", "chairShell", "chairSwivel",
+  "deskCitrus", "computerDual", "kidsDisplayShelf", "kidsBookCubby", "kidsSunsetPoster",
   "kidsMoonPoster", "winterGarland", "kidsCottageBed",
   "doorOakPanel", "doorMintGlass", "doorBarnSliding", "curtainRoseTieback", "curtainBlueDrape", "curtainCreamLinen", "lampFloorArc", "lampFloorTripod", "lampFloorPaper", "lampTableMushroom", "lampTableCeramic", "lampTableBanker", "sofaCornerSage",
   "sofaBlueClassic", "sofaRoseTufted", "sofaTanLeather", "sofaCreamCloud", "kitchenFridge", "kitchenRange", "kitchenSinkCabinet", "kitchenMicrowave", "bedroomDoubleBed", "bedroomBedRose", "bedroomBedLilac", "bedroomVanity", "bedroomBench", "bedroomQuiltChest", "bedroomDresser", "bedroomNightstand", "bedroomWardrobe", "bathroomDoubleVanity", "bathroomShowerCabin", "halloweenBatGarland",

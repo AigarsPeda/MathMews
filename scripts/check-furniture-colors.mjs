@@ -72,6 +72,30 @@ const receipt = [{kind:'decoration',itemId:navy,count:2},{kind:'decoration',item
 assert.equal(packModelRows(receipt)[0].count,3);
 assert.equal(receipt[0].count,2);
 
+// Older pots have their own sizes, prices and receipts. Show one shop card
+// and place the actual stored item so its existing size and leaf rig survive.
+const plants = ['plantSmall','plantA','plantB','plantE','plantPotted'];
+const cacti = ['plantCactusA','plantCactusB'];
+const plantRows = furnitureStoreRows(DECORATION_IDS_BY_STORE_TAB.plants, new Map(), false);
+for (const family of [plants, cacti]) {
+  assert.deepEqual([...plantRows].filter(key => family.includes(key)), [family[0]]);
+  for (const key of family) {
+    const slots = furnitureSurfaces(key).flatMap(group => group.slots);
+    assert.ok(slots.length && slots.every(node => ['Ceramic planter','Pot rim'].includes(node)), key);
+  }
+}
+const oldPots = houseFurnitureInventory({
+  homeRoomId:'kitchen', placedDecorations:[{ decorationId:'plantB' }],
+}, { ...save.progress, decorationsUnlocked:['plantPotted','plantB'], decorationQuantities:{plantPotted:2,plantB:1} });
+const pots = modelStock('plantSmall', oldPots);
+assert.equal(pots.rooms.get('kitchen'), 1);
+assert.equal(pots.spare, 'plantPotted');
+assert.equal(pots.count, 2);
+assert.equal(furnitureStoreRows(DECORATION_IDS_BY_STORE_TAB.plants, oldPots, true).length, 1);
+const plantItems = plants.map(itemId => ({ kind:'decoration',itemId }));
+assert.equal(packModelRows(plantItems)[0].count, 5);
+assert.equal(plantItems.length, 5);
+
 const surfaces = load('@/constants/furniture-colors.json');
 const masks = load('@/constants/furniture-masks.json');
 const planModels = load('@/constants/floor-plan-models').FLOOR_PLAN_MODELS;

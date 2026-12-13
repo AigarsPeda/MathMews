@@ -9,7 +9,7 @@ BEDROOM_IDS = {'bedroomBedRose', 'bedroomBedLilac', 'bedroomVanity', 'bedroomBen
                'bedroomWardrobe', 'bedroomNightstand', 'bedroomDresser', 'japaneseSeat'}
 
 
-def add_bed_quilt(h, color='sage', folded=False):
+def add_bed_quilt(h, color='sage', folded=False, stitched=True):
     # Keep the edge flat while raising the middle. The same parent deforms the
     # stitched grid, so the quilt and its seams never separate during snuggling.
     h['box']('Quilt padded hem', (0, -.34, .53), (1.69, 1.43, .10), color, .04)
@@ -38,6 +38,8 @@ def add_bed_quilt(h, color='sage', folded=False):
         for y, r, shade in ((.167,.191,'A6B7E5'), (.015,.062,'BBC9F3')):
             h['curve']('Rolled cotton', [(x,y,point(x,y)[2]+.009) for x in
                       [-.866+1.732*i/32 for i in range(33)]], r, shade, pivot)
+        return pivot
+    if not stitched:
         return pivot
     for x in (-.56, -.28, 0, .28, .56):
         h['curve']('Quilt stitching', [(a,b,c+.008) for a,b,c in [point(x,-1.02+1.36*i/24) for i in range(25)]], .006, 'cream', pivot)

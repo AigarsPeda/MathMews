@@ -185,4 +185,11 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "bathroomShowerSpa": { source: require("@/assets/3d/plan/bathroomShowerSpa.webp"), span: 4.61732 },
   "bathroomBathSpa": { source: require("@/assets/3d/plan/bathroomBathSpa.webp"), span: 3.69191 },
   "bathroomSpaVanity": { source: require("@/assets/3d/plan/bathroomSpaVanity.webp"), span: 4.04519 },
+  "bedroomBedCitrus": { source: require("@/assets/3d/plan/bedroomBedCitrus.webp"), span: 3.49636 },
+  "deskCitrus": { source: require("@/assets/3d/plan/deskCitrus.webp"), span: 2.98119 },
+  "chairShell": { source: require("@/assets/3d/plan/chairShell.webp"), span: 1.25883 },
+  "chairSwivel": { source: require("@/assets/3d/plan/chairSwivel.webp"), span: 1.4866 },
+  "bedroomCitrusDresser": { source: require("@/assets/3d/plan/bedroomCitrusDresser.webp"), span: 1.72456 },
+  "bedroomCitrusStand": { source: require("@/assets/3d/plan/bedroomCitrusStand.webp"), span: 1.05052 },
+  "rugCloud": { source: require("@/assets/3d/plan/rugCloud.webp"), span: 5.32084 },
 };

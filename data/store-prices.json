@@ -556,7 +556,19 @@
     "bathroomMirrorSpa": 24,
     "bathroomLightLedge": 24,
     "bathroomBotanicalShelf": 16,
-    "windowSpa": 18
+    "windowSpa": 18,
+    "bedroomBedCitrus": 36,
+    "deskCitrus": 26,
+    "computerDual": 28,
+    "chairShell": 14,
+    "chairSwivel": 22,
+    "bedroomCitrusDresser": 22,
+    "bedroomCitrusStand": 12,
+    "kidsBookCubby": 18,
+    "kidsDisplayShelf": 14,
+    "kidsSunsetPoster": 12,
+    "lampTableCube": 12,
+    "rugCloud": 14
   },
   "skin": {
     "orange": 6,
@@ -575,6 +587,7 @@
     "catCorner": 310,
     "seasonal": 30,
     "suiteModern": 240,
+    "suiteCitrusKids": 205,
     "suiteModernBath": 195,
     "suiteGraphiteKitchen": 205,
     "suiteModernKitchen": 170,

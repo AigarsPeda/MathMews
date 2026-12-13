@@ -439,5 +439,17 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "bathroomMirrorSpa": 0.3848,
   "bathroomLightLedge": 0.2598,
   "bathroomBotanicalShelf": 0.4082,
-  "windowSpa": 0.3535
+  "windowSpa": 0.3535,
+  "bedroomBedCitrus": 0.291,
+  "deskCitrus": 0.334,
+  "computerDual": 0.3262,
+  "chairShell": 0.4082,
+  "chairSwivel": 0.3965,
+  "bedroomCitrusDresser": 0.4043,
+  "bedroomCitrusStand": 0.3809,
+  "kidsBookCubby": 0.3027,
+  "kidsDisplayShelf": 0.4043,
+  "kidsSunsetPoster": 0.4043,
+  "lampTableCube": 0.3965,
+  "rugCloud": 0.1738
 };

@@ -8,8 +8,9 @@ from modern_bedroom import BEDROOM_MODELS
 from loft_kitchen import KITCHEN_MODELS
 from graphite_kitchen import GRAPHITE_MODELS
 from modern_bathroom import SPA_MODELS
+from citrus_kids import CITRUS_MODELS
 
-PACK_MODELS = set(SPA_MODELS) | set(GRAPHITE_MODELS) | set(KITCHEN_MODELS) | set(BEDROOM_MODELS) | set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
+PACK_MODELS = set(CITRUS_MODELS) | set(SPA_MODELS) | set(GRAPHITE_MODELS) | set(KITCHEN_MODELS) | set(BEDROOM_MODELS) | set(LOFT_MODELS) | {'kidsCottageBed', 'kidsMoonPoster', 'kidsTrain', 'winterTree', 'winterGarland'}
 
 
 def light(h, color):
@@ -152,5 +153,5 @@ def garland(h):
 
 
 def build_pack_model(model,h):
-    {**SPA_MODELS, **GRAPHITE_MODELS, **KITCHEN_MODELS, **LOFT_MODELS, **BEDROOM_MODELS, 'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
+    {**CITRUS_MODELS, **SPA_MODELS, **GRAPHITE_MODELS, **KITCHEN_MODELS, **LOFT_MODELS, **BEDROOM_MODELS, 'kidsCottageBed':cottage,'kidsMoonPoster':moon,'kidsTrain':train,
      'winterTree':evergreen,'winterGarland':garland}[model](h)

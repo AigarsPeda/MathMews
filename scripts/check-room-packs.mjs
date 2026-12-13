@@ -40,6 +40,20 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
     }
   }
+  if (id === 'suiteCitrusKids') {
+    assert.equal(target, 'bedroom');
+    assert.equal(pack.coinPrice, 205);
+    assert.equal(pack.singlesTotal, 340);
+    assert.equal(spec.items.length, 20);
+    for (const model of ['chairShell', 'bedroomCitrusStand'])
+      assert.equal(pack.items.find(i => i.itemId === model).count, 2);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    for (const { id: model } of spec.items) {
+      if (model !== 'windowPlain') assert.equal(normalizeFurnitureColor(model, 'sky'), 'sky', model);
+      for (const lang of ['en', 'lv', 'ru'])
+        assert.ok(load('@/locales/' + lang + '.json').store.decorationName[model], model);
+    }
+  }
   if (id === 'suiteModernBedroom') {
     assert.equal(target, 'bedroom');
     assert.equal(pack.coinPrice, 130);
@@ -157,6 +171,25 @@ for (const id of ROOM_PACK_IDS) {
     const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
+    if (id === 'suiteCitrusKids') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
+      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.ok(plan.door);
+      assert.equal(plan.items.length, 10);
+      const screen = piece('computerDual');
+      assert.equal(screen.supportId, piece('deskCitrus').instanceId);
+      assert.ok(screen.poweredOn && screen.max[1] < piece('kidsBookCubby').min[1]);
+      assert.equal(piece('booksBookGreen').supportId, piece('bedroomBedCitrus').instanceId);
+      const { lampLightConfig } = load('@/utils/native-lamp-light');
+      const stands = world.objects.filter(o => o.modelId === 'bedroomCitrusStand').sort((a,b) => a.position[0] - b.position[0]);
+      for (const [index, model] of ['lampTableCube', 'lampTableReading'].entries()) {
+        assert.equal(piece(model).supportId, stands[index].instanceId);
+        assert.ok(lampLightConfig(piece(model))?.intensity > 0);
+      }
+      assert.ok(findFurniturePerch(world.home, piece('chairSwivel'), world), 'Reachable swivel chair');
+      assert.ok(items.every(item => Math.max(Math.abs(item.offset.x), Math.abs(item.offset.y)) <= 1));
+    }
     if (id === 'suiteModernBath') {
       const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
       const { buildRoomActivity } = load('@/utils/room-activities');

@@ -17,6 +17,9 @@ export const STORE_PLACEMENT_SCALES = {
   chairClassicA: 1.2, chairGamingA: 1.2, chairOfficeA: 1.2, chairOfficeMain: 1.2,
   deskOffice: 1.1, deskWoodA: 1.1, officeDrawingTable: 1.4,
 
+  bedroomBedCitrus: 1.9, bedroomCitrusDresser: 1.3, bedroomCitrusStand: 1.2,
+  deskCitrus: 1.4, computerDual: 1.1, chairShell: 1.2, chairSwivel: 1.2,
+  kidsBookCubby: 1.4, kidsDisplayShelf: 1.2, kidsSunsetPoster: 1.3, lampTableCube: 1, rugCloud: 2.6,
   kidsCottageBed: 2.2, kidsMoonPoster: .9, kidsTrain: 1, winterTree: 1.4, winterGarland: 1.5,
 
   // Seating leaves a usable cushion without filling the room.

@@ -26,6 +26,7 @@ export const LAMP_DECORATION_CATALOG = {
   lampFloorPaper: { source: require("@/assets/3d/decoration/lampFloorPaper.png"), displaySize: 64 },
   lampTableMushroom: { source: require("@/assets/3d/decoration/lampTableMushroom.png"), displaySize: 32 },
   lampTableCeramic: { source: require("@/assets/3d/decoration/lampTableCeramic.png"), displaySize: 36 },
+  lampTableCube: { source: require("@/assets/3d/decoration/lampTableCube.png"), displaySize: 36.474996 },
   lampTableReading: { source: require("@/assets/3d/decoration/lampTableReading.png"), displaySize: 36 },
   lampPendantLoft: { source: require("@/assets/3d/decoration/lampPendantLoft.png"), displaySize: 35.40437 },
   lampTableBanker: { source: require("@/assets/3d/decoration/lampTableBanker.png"), displaySize: 36 },

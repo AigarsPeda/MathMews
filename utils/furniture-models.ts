@@ -24,6 +24,8 @@ const families: readonly (readonly CatDecorationId[])[] = [
   ['bathroomJacuzziWhite','bathroomJacuzziSage'],
   ['bathroomTowelBlue','bathroomTowelGreen','bathroomTowelRed'],
   ['officeCopyMachineDarkAni','officeCopyMachineWhiteAni'],
+  ['plantSmall','plantA','plantB','plantE','plantPotted'],
+  ['plantCactusA','plantCactusB'],
   ['plantTallGreen','plantTallPink','plantTallPurple','plantTallBlue'],
   ['bowlTan','bowlPink','bowlBlue','bowlPurple'],
   ['catTreeTan','catTreeBlue','catTreePink'],

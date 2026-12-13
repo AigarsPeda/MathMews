@@ -2644,6 +2644,78 @@
       "animated": false
     },
     {
+      "id": "bedroomBedCitrus",
+      "kind": "decoration",
+      "displaySize": 87.523366,
+      "animated": false
+    },
+    {
+      "id": "deskCitrus",
+      "kind": "decoration",
+      "displaySize": 71.322711,
+      "animated": false
+    },
+    {
+      "id": "computerDual",
+      "kind": "decoration",
+      "displaySize": 51.244302,
+      "animated": false
+    },
+    {
+      "id": "chairShell",
+      "kind": "decoration",
+      "displaySize": 52.736618,
+      "animated": false
+    },
+    {
+      "id": "chairSwivel",
+      "kind": "decoration",
+      "displaySize": 53.61459,
+      "animated": false
+    },
+    {
+      "id": "bedroomCitrusDresser",
+      "kind": "decoration",
+      "displaySize": 56.182032,
+      "animated": false
+    },
+    {
+      "id": "bedroomCitrusStand",
+      "kind": "decoration",
+      "displaySize": 36.259977,
+      "animated": false
+    },
+    {
+      "id": "kidsBookCubby",
+      "kind": "decoration",
+      "displaySize": 55.641146,
+      "animated": false
+    },
+    {
+      "id": "kidsDisplayShelf",
+      "kind": "decoration",
+      "displaySize": 43.995383,
+      "animated": false
+    },
+    {
+      "id": "kidsSunsetPoster",
+      "kind": "decoration",
+      "displaySize": 54.511923,
+      "animated": false
+    },
+    {
+      "id": "lampTableCube",
+      "kind": "decoration",
+      "displaySize": 36.474996,
+      "animated": false
+    },
+    {
+      "id": "rugCloud",
+      "kind": "decoration",
+      "displaySize": 88.401042,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false
