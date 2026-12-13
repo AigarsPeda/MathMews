@@ -602,12 +602,19 @@ render([homeDoor], houseProps).find(({ node }) => node.props.accessibilityLabel 
 const { RoomNavigation, ROOM_NAVIGATION_HEIGHT } = load(path.join(root, 'components/pet/RoomNavigation.tsx'));
 const { HomeFloorPlan } = load(path.join(root, 'components/pet/HomeFloorPlan.tsx'));
 const ids = ['bedroom', 'livingRoom', 'kitchen', 'bathroom'];
+const floorPlanRef = { current: {} };
+for (const [index, homeRoomId] of ids.entries()) {
+  const stageNodes = render([{ ...sofa, instanceId: 'seat-' + homeRoomId }],
+    { ...houseProps, homeRoomId, floorPlanRef, floorId: 'room' + (index + 2), roomVisible: index === 1, nativeSceneMounted: index === 1 });
+  assert.equal(navigation(stageNodes).props.floorPlanRef, floorPlanRef);
+  assert.equal(floorPlanRef.current[homeRoomId].objects[0].instanceId, 'seat-' + homeRoomId);
+}
 const planSlot = states.length;
 const planRef = refs.length;
 for (const [index, roomId] of ids.entries()) {
   const renderNavigation = (disabled = false) => {
     stateIndex = planSlot;
-    return flatten(RoomNavigation({ roomId, catRoomId: 'kitchen', catName: 'Milo', disabled, onVisit: id => { visited = id; } }));
+    return flatten(RoomNavigation({ roomId, catRoomId: 'kitchen', catName: 'Milo', floorPlanRef, disabled, onVisit: id => { visited = id; } }));
   };
   const nav = renderNavigation();
   const arrows = nav.filter(({ node }) => node.type === 'Pressable' && node.props.accessibilityRole === 'button').map(({ node }) => node);
@@ -629,7 +636,14 @@ for (const [index, roomId] of ids.entries()) {
     current.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
     refIndex = planRef;
     refs.length = planRef;
+    for (const id of ids) assert.equal(plan().props.plan[id], floorPlanRef.current[id], 'Include the latest layout of ' + id);
     const map = flatten(HomeFloorPlan(plan().props));
+    const drawings = map.filter(({ node }) => node.type?.name === 'HallWall').map(({ node }) => node.props.room);
+    assert.equal(drawings.length, 4);
+    for (const drawing of drawings) {
+      assert.equal(drawing.items.length, floorPlanRef.current[drawing.id].objects.length);
+      assert.ok(drawing.door, 'Each furnished room has a clear opening onto the hall');
+    }
     const targets = map.filter(({ node }) => node.props.testID?.startsWith('home-plan-')).map(({ node }) => node);
     assert.equal(targets.length, 4);
     assert.equal(targets.find(n => n.props.accessibilityState.selected).props.testID, 'home-plan-' + roomId);
@@ -638,6 +652,19 @@ for (const [index, roomId] of ids.entries()) {
     targets.find(n => n.props.testID !== 'home-plan-' + destination).props.onPress();
     assert.equal(visited, destination === roomId ? undefined : destination, 'Only the first tap switches rooms');
     assert.equal(plan(), undefined);
+    if (roomId === 'bedroom' && destination === 'bedroom') {
+      const old = floorPlanRef.current.livingRoom.objects[0];
+      render([{ ...sofa, scale: 1.6, rotationDegrees: 45, offset: { x: -.18, y: .16 } }],
+        { ...houseProps, floorPlanRef, floorId: 'room35' });
+      const updated = floorPlanRef.current.livingRoom;
+      assert.equal(updated.floorId, 'room35');
+      assert.ok(updated.objects[0].scale > old.scale);
+      assert.notDeepEqual(updated.objects[0].position, old.position);
+      assert.equal(updated.objects[0].heading, Math.PI / 4);
+      render([], { ...houseProps, floorPlanRef, homeRoomId: 'bathroom' });
+      assert.equal(floorPlanRef.current.bathroom.objects.length, 0, 'Removing a piece leaves its room empty');
+      assert.equal(floorPlanRef.current.livingRoom, updated, 'Edits are isolated to the correct room');
+    }
   }
   visited = undefined;
   current.props.onPress();

@@ -1,4 +1,5 @@
 import { roomSurfaces } from '@/utils/room-finishes';
+import type { FloorPlanRooms } from '@/utils/home-floor-plan';
 import { triggerHaptic } from "@/utils/haptics";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
 import { PuzzleColors } from "@/constants/puzzle-theme";
@@ -151,6 +152,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     setDecoratingRoom(current => active ? roomId : current === roomId ? null : current);
   }, [cancelPlacementDraft]);
   const preloadedRooms = useMemo(() => HOME_ROOM_IDS.map(id => previewHomeRoom(pet, id)), [pet]);
+  const floorPlanRef = useRef<FloorPlanRooms>({});
   const stagedRooms = useMemo(() => new Map(preloadedRooms.map(room => [room, withRoomPlacementDraft(room,
     placementDraft && placementDraft.roomId === room.homeRoomId ? placementDraft.draft : undefined)])), [preloadedRooms, placementDraft]);
   const { transition, progress: roomSlideProgress, visit: slideToRoom, ready: roomSceneReady } = useRoomTransition(pet, visitHomeRoom);
@@ -630,6 +632,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onSceneReady={roomSceneReady}
       roomEntry={catEntry && catEntry.roomId === roomPet.homeRoomId ? catEntry.entry : undefined}
       homeRoomId={roomPet.homeRoomId}
+      floorPlanRef={floorPlanRef}
       onVisitHomeRoom={handleVisitRoom}
       catHomeRoomId={getCatHomeRoomId(pet)}
       onSendCatToRoom={handleCatRoomArrival}

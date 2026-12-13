@@ -14,9 +14,13 @@ See [Adding cat animations and room interactions](cat-animations.md) for clip re
 
 Tap the room name between the arrows to open the plan. Each quadrant visits a room through the same navigation handler as the arrows. The checkmark follows the viewed room. The cat marker follows `catHomeRoomId` and the selected coat. Browsing leaves the cat and furnishings in place.
 
-`scripts/3d/render-floor-plan.py` stages catalog furniture in a single illustrative apartment. The image is independent of player layouts. Keep its shared walls and clear floor areas aligned with the touch targets and cat positions in `components/pet/HomeFloorPlan.tsx`. Only the open plan loads this image.
+The four mounted stages expose their resolved objects, home point and floor finish to a ref scoped to Home. Opening the plan takes a snapshot. It uses the same native positions, model variants, scale and yaw even for rooms whose Filament surface is unmounted. The plan leaves off small accessories, supported items, loose toys and wall decor. A room with no furnishings shows its own bare floor. The cat marker favours the resting spot and avoids furniture and door swings.
 
-The furniture and shop previews share finishes from `scripts/3d/interior_details.py`. To rebuild them along with all room finishes and the illustrated plan, run these commands from the project root in zsh or bash.
+`utils/home-floor-plan.ts` projects the rooms onto opposite sides of a common hall. Whole-room quarter turns favour exterior walls facing out. Each opening needs a clear strip for its jambs, swing and approach. Rugs are walkable. If all four sides are obstructed even at the narrower door width, the room remains tappable without an opening. These choices only affect the diagram. They never alter saved layouts, collision bodies or cat travel.
+
+`scripts/3d/render-floor-plan.py` renders the frame, door and individual overhead views in `assets/3d/plan/`. It generates `constants/floor-plan-models.ts` with each model's framing span in world units. Rebuild after changing models or adding large items to the script's furniture list. Use `-- --frame-only` for changes to the hall and entry alone. Keep the 10.5 by 11.7 frame and 1.2-wide hall in sync with the projection constants.
+
+The furniture and shop previews share finishes from `scripts/3d/interior_details.py`. To rebuild them along with all room finishes and the plan, run these commands from the project root in zsh or bash.
 
 ```bash
 export BRAINPET_BLENDER_ASSET_DIR=/tmp/brainpet-native-blends

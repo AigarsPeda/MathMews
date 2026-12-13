@@ -3,7 +3,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { GameColors } from '@/constants/game';
 import { HOME_ROOM_IDS, type HomeRoomId } from '@/constants/home-rooms';
 import { moderateScale } from '@/utils/scale';
-import { useState } from 'react';
+import type { FloorPlanRooms } from '@/utils/home-floor-plan';
+import { useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,8 +12,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 // artwork keeps its viewport dimensions and saved placements across the change.
 export const ROOM_NAVIGATION_HEIGHT = 44 + moderateScale(8);
 
-export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, disabled, onVisit }: {
+export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, floorPlanRef, disabled, onVisit }: {
   roomId: HomeRoomId;
+  floorPlanRef?: RefObject<FloorPlanRooms>;
   catRoomId: HomeRoomId;
   catSkinId?: string;
   catName: string;
@@ -20,9 +22,9 @@ export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, disabled
   onVisit: (id: HomeRoomId) => void;
 }) {
   const { t } = useTranslation();
-  const [showPlan, setShowPlan] = useState(false);
-  if (showPlan && disabled) setShowPlan(false);
-  const openPlan = () => { if (!disabled) setShowPlan(true); };
+  const [plan, setPlan] = useState<FloorPlanRooms>();
+  if (plan && disabled) setPlan(undefined);
+  const openPlan = () => { if (!disabled) setPlan({ ...floorPlanRef?.current }); };
   const index = HOME_ROOM_IDS.indexOf(roomId);
   const previous = HOME_ROOM_IDS[index - 1], next = HOME_ROOM_IDS[index + 1];
   const visit = (id: HomeRoomId | undefined) => { if (id && !disabled) onVisit(id); };
@@ -36,7 +38,7 @@ export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, disabled
       onPress={openPlan} disabled={disabled} accessibilityRole="adjustable"
       accessibilityLabel={`${t(`home.rooms.${roomId}`)}, ${t('home.floorPlan')}`}
       accessibilityValue={{ min: 1, max: HOME_ROOM_IDS.length, now: index + 1, text: t('home.roomPosition', { current: index + 1, total: HOME_ROOM_IDS.length }) }}
-      accessibilityState={{ disabled, expanded: showPlan }}
+      accessibilityState={{ disabled, expanded: !!plan }}
       accessibilityActions={[{ name: 'activate', label: t('home.floorPlan') },
         { name: 'decrement', label: t('home.previousRoom') }, { name: 'increment', label: t('home.nextRoom') }]}
       onAccessibilityAction={({ nativeEvent: { actionName } }) => {
@@ -56,8 +58,8 @@ export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, disabled
       onPress={() => visit(next)}>
       <AppIcon name="chevron-right" size={16} style={{ opacity: disabled || !next ? .25 : 1 }} />
     </Pressable>
-    {showPlan && !disabled && <HomeFloorPlan roomId={roomId} catRoomId={catRoomId}
-      catName={catName} catSkinId={catSkinId} onClose={() => setShowPlan(false)} onSelect={visit} />}
+    {plan && !disabled && <HomeFloorPlan roomId={roomId} catRoomId={catRoomId} plan={plan}
+      catName={catName} catSkinId={catSkinId} onClose={() => setPlan(undefined)} onSelect={visit} />}
   </View>;
 }
 

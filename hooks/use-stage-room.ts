@@ -1,4 +1,5 @@
 import type { PetAreas, PetStroke } from '@/utils/cat-petting';
+import type { FloorPlanRooms } from '@/utils/home-floor-plan';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import { registerRoomDragLatency } from '@/utils/room-drag-latency';
 import { IDLE_ROOM_DRAG, roomDragAnchor, type RoomDragBase, type RoomDragMotion } from '@/utils/room-drag-motion';
@@ -30,7 +31,7 @@ import type { PetPlaybackState } from "@/pet-display/types";
 import type { PetStats, PetType, PlacedDecoration, PlacedToy, RoomItemOffset, RoomLayerItem } from "@/types/game";
 import { isSameRoomLayerItem, normalizeRoomLayerOrder } from "@/utils/room-layer-order";
 import { moderateScale } from "@/utils/scale";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useDerivedValue, useReducedMotion, useSharedValue } from "react-native-reanimated";
 
@@ -70,6 +71,7 @@ export type PetStageProps = {
   worldClock?: WorldClock;
   roomEditor?: RoomEditorControls;
   homeRoomId?: HomeRoomId;
+  floorPlanRef?: RefObject<FloorPlanRooms>;
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;
   roomVisible?: boolean;
@@ -282,6 +284,15 @@ export function useStageRoom(props: PetStageProps) {
       bedRotationDegrees, decorations: roomPlacedDecorations, toys: roomPlacedToys, livePositions, layerOrder: roomLayerOrder,
     }), [bedFlipped, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
   const savedNativeWorld = useMemo(() => buildNativeRoomWorld(nativeWorldOptions), [nativeWorldOptions]);
+  // All four stages already resolve placement, even with their 3D surfaces unmounted.
+  // Share the results without rebuilding navigation or re-rendering sibling rooms.
+  const { floorPlanRef, floorId, roomId } = props;
+  useLayoutEffect(() => {
+    if (!floorPlanRef || !viewport.width || !viewport.height) return;
+    const rooms = floorPlanRef.current;
+    rooms[homeRoomId] = { floorId: floorId ?? roomId, objects: savedNativeWorld.objects, home: savedNativeWorld.home };
+    return () => { delete rooms[homeRoomId]; };
+  }, [floorPlanRef, homeRoomId, floorId, roomId, savedNativeWorld, viewport.width, viewport.height]);
 
   return {
     t, usesNativeCat, graphicsMode, nativeRendering, simpleGraphics, nativeHitPositions, setNativeHitPositions,

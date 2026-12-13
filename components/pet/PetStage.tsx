@@ -617,6 +617,7 @@ export function PetStage(props: PetStageProps) {
             {hasRoomNavigation && !petting && !sceneSlide?.outgoing && <RoomControlsTransition visible={!decorating}
               instant={reduceMotion || !roomVisible || (compact && usesNativeCat)} offsetY={8} style={StyleSheet.absoluteFill}>
               <RoomNavigation roomId={homeRoomId} catRoomId={catHomeRoomId} catName={name} catSkinId={catSkinId}
+                floorPlanRef={props.floorPlanRef}
                 disabled={!roomVisible || decorating || !!sceneSlide || !!roomActivityBlocked || roomActivity?.plan.kind === "roomTravel"}
                 onVisit={onVisitHomeRoom!} />
             </RoomControlsTransition>}

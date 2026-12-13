@@ -2,22 +2,16 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { CAT_SKIN_PREVIEWS, resolveCatSkinId } from '@/constants/cat-skins';
 import { GameColors } from '@/constants/game';
 import type { HomeRoomId } from '@/constants/home-rooms';
+import { PLAN_HEIGHT, PLAN_ROOMS, PLAN_WIDTH, ROOM_WIDTH, projectPlanRoom, type FloorPlanRooms } from '@/utils/home-floor-plan';
 import { Image } from 'expo-image';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// Match the shared walls and clear floor beside each doorway in render-floor-plan.py.
-const rooms = {
-  bedroom:    { left: '0%',  top: '0%',  catLeft: '69%', catTop: '23%' },
-  bathroom:   { left: '50%', top: '0%',  catLeft: '3%',  catTop: '36%' },
-  livingRoom: { left: '0%',  top: '50%', catLeft: '69%', catTop: '3%' },
-  kitchen:    { left: '50%', top: '50%', catLeft: '4%',  catTop: '4%' },
-} as const satisfies Record<HomeRoomId, object>;
-
 type Props = {
+  plan: FloorPlanRooms;
   roomId: HomeRoomId;
   catRoomId: HomeRoomId;
   catSkinId?: string;
@@ -26,13 +20,41 @@ type Props = {
   onClose: () => void;
 };
 
-export function HomeFloorPlan({ roomId, catRoomId, catSkinId, catName, onSelect, onClose }: Props) {
+const labelOverhang = 15;
+
+function HallWall({ room, unit }: { room: ReturnType<typeof projectPlanRoom>; unit: number }) {
+  const { left, top, bottom, door } = room;
+  const length = ROOM_WIDTH * unit;
+  const y = top + (bottom ? 0 : length);
+  const height = unit * .2;
+  const wall = (x: number, width: number) => (
+    <View style={[styles.wall, { left: left + x, top: y - height / 2, width, height }]} />
+  );
+  if (!door) return wall(0, length);
+  const start = door.center - door.width / 2, end = start + door.width;
+  // The door texture includes both jambs, the threshold and its inward swing.
+  return <>
+    {wall(0, start)}
+    {wall(end, length - end)}
+    <Image source={require('@/assets/3d/plan/entry.webp')} accessible={false} style={{
+      position: 'absolute', width: door.width * 1.6, height: door.width * 1.6,
+      left: left + door.center - door.width * .8, top: y - door.width * (bottom ? .4 : 1.2),
+      transform: [{ scaleY: bottom ? -1 : 1 }, { scaleX: door.center > length / 2 ? -1 : 1 }],
+    }} />
+  </>;
+}
+
+export function HomeFloorPlan({ plan, roomId, catRoomId, catSkinId, catName, onSelect, onClose }: Props) {
   const { t } = useTranslation();
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const closed = useRef(false);
-  const size = Math.min(540, width - insets.left - insets.right - 28, height - insets.top - insets.bottom - 116);
+  const unit = Math.min(540 / PLAN_WIDTH, (width - insets.left - insets.right - 40) / PLAN_WIDTH,
+    (height - insets.top - insets.bottom - 128) / PLAN_HEIGHT);
+  const planWidth = unit * PLAN_WIDTH, planHeight = unit * PLAN_HEIGHT, side = unit * ROOM_WIDTH;
+  const layout = useMemo(() => PLAN_ROOMS.map(slot =>
+    projectPlanRoom(slot, plan[slot.id], unit, slot.id === catRoomId)), [plan, unit, catRoomId]);
   const close = (id?: HomeRoomId) => {
     if (closed.current) return;
     closed.current = true;
@@ -42,7 +64,7 @@ export function HomeFloorPlan({ roomId, catRoomId, catSkinId, catName, onSelect,
   return <Modal transparent animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => close()}>
     <View style={styles.overlay}>
       <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={() => close()} />
-      <View style={[styles.card, { width: size + 8 }]} accessibilityViewIsModal onAccessibilityEscape={() => close()}>
+      <View style={[styles.card, { width: planWidth + 20 }]} accessibilityViewIsModal onAccessibilityEscape={() => close()}>
         <View style={styles.header}>
           <AppIcon name="home" size={38} />
           <View style={styles.heading}>
@@ -54,21 +76,35 @@ export function HomeFloorPlan({ roomId, catRoomId, catSkinId, catName, onSelect,
             <Text style={styles.cross}>×</Text>
           </Pressable>
         </View>
-        <View style={{ width: size, height: size }}>
-          <Image source={require('@/assets/3d/home-plan.png')} style={StyleSheet.absoluteFill} accessible={false} />
-          {(Object.keys(rooms) as HomeRoomId[]).map(id => {
-            const { left, top, catLeft, catTop } = rooms[id];
+        <View style={{ width: planWidth, height: planHeight + labelOverhang * 2 }}>
+          <View pointerEvents="none" style={[styles.plan, { width: planWidth, height: planHeight }]}>
+            {layout.map(({ id, left, top, angle, floor, items, cat }) => (
+              <View key={id} style={[styles.floor, { left, top, width: side, height: side }]}>
+                <Image source={floor} contentFit="fill" accessible={false}
+                  style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${angle}rad` }] }]} />
+                {items.map(item => (
+                  <Image key={item.id} source={item.source} accessible={false} style={{
+                    position: 'absolute', left: item.left, top: item.top, width: item.size, height: item.size,
+                    transform: [{ rotate: `${item.rotation}rad` }],
+                  }} />
+                ))}
+                {cat && <View style={[styles.cat, cat]}>
+                  <View style={styles.shadow} />
+                  <Image source={CAT_SKIN_PREVIEWS[resolveCatSkinId(catSkinId)]} style={StyleSheet.absoluteFill} accessible={false} />
+                </View>}
+              </View>
+            ))}
+            <Image source={require('@/assets/3d/plan/walls.webp')} style={StyleSheet.absoluteFill} contentFit="fill" accessible={false} />
+            {layout.map(room => <HallWall key={room.id} room={room} unit={unit} />)}
+          </View>
+          {layout.map(({ id, left, bottom, cat }) => {
             const selected = id === roomId;
-            const hasCat = id === catRoomId;
             const label = t(`home.rooms.${id}`);
             return <Pressable key={id} testID={`home-plan-${id}`} onPress={() => close(id)}
               accessibilityRole="button" accessibilityState={{ selected }}
-              accessibilityLabel={hasCat ? t('home.roomWithCat', { room: label, name: catName }) : label}
-              style={({ pressed }) => [styles.room, { left, top }, top === '50%' && styles.bottomRoom, pressed && styles.pressed]}>
-              {hasCat && <View pointerEvents="none" style={[styles.cat, { left: catLeft, top: catTop }]}>
-                <View style={styles.shadow} />
-                <Image source={CAT_SKIN_PREVIEWS[resolveCatSkinId(catSkinId)]} style={StyleSheet.absoluteFill} accessible={false} />
-              </View>}
+              accessibilityLabel={cat ? t('home.roomWithCat', { room: label, name: catName }) : label}
+              style={({ pressed }) => [styles.room, { left, width: side, height: side + unit * .25 + labelOverhang },
+                bottom ? styles.lower : styles.upper, pressed && styles.pressed]}>
               <View style={[styles.label, selected && styles.selected]}>
                 {selected && <AppIcon name="check" size={16} />}
                 <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.7}
@@ -84,23 +120,27 @@ export function HomeFloorPlan({ roomId, catRoomId, catSkinId, catName, onSelect,
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(43, 32, 29, .48)', justifyContent: 'center', alignItems: 'center' },
-  card: { backgroundColor: GameColors.background, borderRadius: 26, alignItems: 'center', paddingBottom: 8 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 10, paddingTop: 13, paddingBottom: 6 },
+  card: { backgroundColor: GameColors.background, borderRadius: 26, alignItems: 'center', paddingBottom: 15 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 10, paddingTop: 13, paddingBottom: 14 },
   heading: { flex: 1 },
   title: { color: GameColors.text, fontSize: 21, fontWeight: '800' },
   subtitle: { color: GameColors.textMuted, fontSize: 14, marginTop: 2 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   cross: { color: GameColors.text, fontSize: 29, lineHeight: 32, fontWeight: '500' },
-  room: { position: 'absolute', width: '50%', height: '50%', alignItems: 'center', justifyContent: 'flex-end',
-    borderRadius: 14, paddingBottom: '6%', paddingHorizontal: '3%' },
-  bottomRoom: { paddingBottom: '8%' },
+  plan: { top: labelOverhang, backgroundColor: '#B27B53', borderRadius: 5, boxShadow: '0 3px 0 #845638', overflow: 'hidden' },
+  floor: { position: 'absolute', overflow: 'hidden', backgroundColor: '#E8C9A6' },
+  wall: { position: 'absolute', backgroundColor: '#EAE1D5', borderBottomWidth: 1, borderBottomColor: '#C49978',
+    boxShadow: '0 2px 4px rgba(67, 45, 28, .32)' },
+  room: { position: 'absolute', alignItems: 'center', borderRadius: 8, paddingHorizontal: 4 },
+  upper: { top: 0 },
+  lower: { bottom: 0, justifyContent: 'flex-end' },
   pressed: { backgroundColor: 'rgba(24, 98, 86, .15)' },
   label: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, paddingVertical: 6,
     borderRadius: 18, backgroundColor: GameColors.card, boxShadow: '0 2px 6px rgba(67, 45, 28, .23)' },
   roomName: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: GameColors.text },
   selected: { backgroundColor: '#11655F' },
   selectedText: { color: GameColors.card },
-  cat: { position: 'absolute', width: '31%', aspectRatio: 1 },
+  cat: { position: 'absolute' },
   shadow: { position: 'absolute', width: '53%', height: '13%', left: '19%', bottom: '10%',
     borderRadius: 20, backgroundColor: 'rgba(67, 45, 28, .23)' },
 });

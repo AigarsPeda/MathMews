@@ -381,6 +381,51 @@ const { getPlacedDecorationWallFlipped } = load('@/constants/decoration-variants
 const { updatePlacedDecorationOffsetByInstance, updatePlacedDecorationWallFlipByInstance } = load('@/utils/room-placement');
 const { CAT_DECORATION_CATALOG, isImageDecorationEntry } = load('@/constants/cat-decorations');
 {
+  const { buildNativeRoomWorld } = load('@/utils/native-room-world');
+  const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
+  const { FLOOR_PLAN_MODELS } = load('@/constants/floor-plan-models');
+  const room = buildNativeRoomWorld({ width: 360, height: 390, petSize: 48, sizeScale: 1.15,
+    bedId: 'green', bedRotationDegrees: 30, decorations: [
+      { instanceId: 'seat', decorationId: 'sofaA', rotationIndex: 1, rotationDegrees: 35, scale: 1.3, offset: { x: .2, y: .1 } },
+      { instanceId: 'mat', decorationId: 'carpetRound', scale: 3, offset: { x: 0, y: .24 } },
+      { instanceId: 'window', decorationId: 'windowOakWide', offset: { x: .1, y: -.3 } },
+      { instanceId: 'books', decorationId: 'booksPile', offset: { x: .4, y: .2 } },
+    ], toys: [{ instanceId: 'ball', toyId: 'blueBall', offset: { x: 0, y: .3 } }],
+  });
+  const before = JSON.stringify(room);
+  for (const slot of PLAN_ROOMS) {
+    const empty = projectPlanRoom(slot, undefined, 32, false);
+    assert.equal(empty.items.length, 0);
+    assert.equal(empty.angle, slot.turns * Math.PI / 2);
+    assert.equal(empty.cat, false);
+    const plan = projectPlanRoom(slot, { ...room, floorId: 'room34' }, 32, true);
+    assert.ok(plan.cat && plan.door);
+    assert.ok(plan.floor.endsWith('floor34.webp'));
+    assert.deepEqual(Array.from(plan.items, item => item.id), ['mat', 'bed', 'seat']);
+    const seat = room.objects.find(o => o.instanceId === 'seat'), item = plan.items[2];
+    assert.ok(item.source.endsWith('/sofaB.webp'), 'Use the actual rotated model variant');
+    assert.equal(item.size, FLOOR_PLAN_MODELS.sofaB.span * seat.scale * 32);
+    assert.equal(item.rotation, plan.angle - seat.heading);
+    const [x, , z] = seat.position, c = Math.cos(plan.angle), s = Math.sin(plan.angle);
+    assert.ok(Math.abs(item.left + item.size / 2 - (x * c - z * s + 2.5) * 32) < 1e-6);
+    assert.ok(Math.abs(item.top + item.size / 2 - (x * s + z * c + 2.5) * 32) < 1e-6);
+  }
+  assert.equal(JSON.stringify(room), before, 'Projecting the floor plan must not move or reorder real objects');
+  const obstacle = (left, top, right, bottom) => ({
+    ...room.objects[0], solid: true, min: [left, 0, top], max: [right, 1, bottom],
+  });
+  const entrance = (...objects) => projectPlanRoom(PLAN_ROOMS[0], { ...room, objects }, 1, false);
+  const atDoor = obstacle(-1.3, 1.2, .5, 2.5);
+  const shifted = entrance(atDoor);
+  assert.equal(shifted.angle, 0);
+  assert.ok(shifted.door.center - shifted.door.width / 2 > 3, 'Entire doorway clears a sofa on the approach');
+  assert.equal(entrance({ ...atDoor, modelId: 'bedroomRug' }).door.center, 2.5, 'Rugs stay walkable');
+  const turned = entrance(obstacle(-2.5, 1.4, 2.5, 2.5));
+  assert.ok(turned.door && turned.angle === Math.PI / 2, 'Turn the room when a whole wall is blocked');
+  assert.equal(entrance(obstacle(-2.5, -2.5, 2.5, 2.5)).door, undefined, 'Never invent a door behind furniture');
+  console.log('Verified the live floor plan, floor finishes, scales, rotations, clear doorways and overfilled layouts.');
+}
+{
   const { buildNativeRoomWorld, FLOOR_Y } = load('@/utils/native-room-world');
   const { buildRugSurfaces, rollingToyPosition } = load('@/utils/native-ground-support');
   const { staticCollisionBoxes } = load('@/utils/native-room-physics');
