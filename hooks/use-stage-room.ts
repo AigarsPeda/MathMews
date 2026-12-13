@@ -13,6 +13,7 @@ import { useGraphicsMode } from "@/lib/graphics-mode";
 import { canFeedForEffect } from "@/utils/pet-care";
 import { type CatPlayActivity } from "@/constants/cat-play";
 import { useRoomCamera, type BallHit, type BallSwipe } from "@/hooks/use-room-camera";
+import { measureHomeRoom } from '@/hooks/use-home-room-viewport';
 import { type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
 import { buildNativeRoomWorld, type NativeRoomObject } from "@/utils/native-room-world";
@@ -252,6 +253,9 @@ export function useStageRoom(props: PetStageProps) {
   }
   const displayWidth = avatarWidth;
   const hasRoomNavigation = compact && usesNativeCat && !!onVisitHomeRoom;
+  useLayoutEffect(() => {
+    if (hasRoomNavigation && roomVisible) measureHomeRoom(viewport.width, viewport.height);
+  }, [hasRoomNavigation, roomVisible, viewport.width, viewport.height]);
   const editingDockHeight = Math.min(moderateScale(260), Math.max(160, viewport.height * .55));
   const editingToolbarHeight = moderateScale(roomToolbar ? 66 : 116);
   const editingFrame = decorating && compact && usesNativeCat

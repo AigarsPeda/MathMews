@@ -258,6 +258,13 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   function OverlayProbe() { return React.createElement(load('@/components/pet/RoomPlacementOverlay').RoomPlacementOverlay, stageProps); }
   const playback = { kind: 'segment', mood: 'idle' };
   function StageProbe() {
+    if (stageProps.previewFinish) {
+      mocks['./NativeRoomScene'] = { NativeRoomScene: view('NativeRoomScene') };
+      mocks['@/components/pet/native/NativeRoomPreview'] = load('./components/pet/native/NativeRoomPreview');
+      return React.createElement(load('./components/store/StorePreviewSheet').StorePreviewSheet, {
+        pet: game.pet, item: { kind: 'room', id: stageProps.previewFinish, name: 'Finish', owned: false }, coins: 0,
+      });
+    }
     return React.createElement(load('@/components/pet/PetStage').PetStage, {
       name: game.pet.name, petType: 'cat', compact: true, stats: game.pet.stats, wisdom: 0,
       worldClock: game.worldClock, playback, ...stageProps,
@@ -336,6 +343,32 @@ test(`Home feeds per bite and speaks only on completion (${mode})`, async () => 
       assert.equal(h.props('PetStage:kitchen').stats.hunger, 40 + bite * 5);
     }
     assert.deepEqual(bites, [false, false, false, false, true]);
+  } finally { await h.close(); }
+});
+
+test(`Wall and floor previews preserve the measured room and all furniture poses (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const layout = h.load('@/scripts/fixtures/crowded-living-room.json');
+    const room = {
+      bedId: layout.bedId, roomBedOffset: layout.bedOffset, bedRotationDegrees: 37, bedScale: .9,
+      placedDecorations: layout.decorations, placedToys: layout.toys, roomPetOffset: { x: .1, y: .2 },
+    };
+    await h.setGame({ pet: { ...h.game.pet, ...room, wallId: 'room3', floorId: 'room36' } });
+    await h.setStage({ ...room, onVisitHomeRoom() {} });
+    const measure = (width, height) => h.update(() => h.props('AnimatedView:onLayout')({ nativeEvent: { layout: { width, height } } }));
+    await measure(358, 398);
+    const original = h.props('NativeRoomScene').world;
+    assert.equal(original.objects.length, layout.decorations.length + layout.toys.length + 1);
+    // A detached screen may report a zero frame while the shop opens.
+    await measure(0, 0);
+    for (const [previewFinish, wall, floor] of [['wall24', 'room24', 'room36'], ['floor2', 'room3', 'room2']]) {
+      await h.setStage({ previewFinish });
+      const scene = h.props('NativeRoomScene');
+      assert.equal(scene.roomId, wall);
+      assert.equal(scene.floorId, floor);
+      assert.deepEqual(scene.world, original);
+    }
   } finally { await h.close(); }
 });
 

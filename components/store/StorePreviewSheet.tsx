@@ -52,7 +52,7 @@ export function StorePreviewSheet({ onEquipFinish, item, pet, coins, owned = ite
       {availabilityLabel ? <Text style={styles.note}>{availabilityLabel}</Text>
         : !owned && <Text style={styles.note}>{t("store.previewNote")}</Text>}
       <View style={styles.room} accessibilityLabel={t("store.preview")}>
-        <NativeRoomPreview pet={item.kind === "bed" ? { ...pet, bedScale: getBedPlacementScale(item.id), bedFlipped: false } : pet} roomId={wall} floorId={floor}
+        <NativeRoomPreview pet={item.kind === "bed" ? { ...pet, bedScale: getBedPlacementScale(item.id), bedFlipped: false, bedRotationDegrees: undefined } : pet} roomId={wall} floorId={floor}
           bedId={bedId} skinId={item.kind === "skin" ? item.id : pet.catSkinId} decorations={decorations} toys={toys} />
       </View>
       <StorePromotion price={price} />
@@ -80,7 +80,8 @@ export function StorePreviewSheet({ onEquipFinish, item, pet, coins, owned = ite
 }
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 12 }, title: { color: GameColors.text, fontSize: 22, fontWeight: "800" },
-  note: { color: GameColors.textMuted, fontSize: 15 }, room: { height: 300, borderRadius: 16, overflow: "hidden" },
+  note: { color: GameColors.textMuted, fontSize: 15 },
+  room: { width: "100%", maxWidth: 480, aspectRatio: 1.08, alignSelf: "center", borderRadius: 16, overflow: "hidden" },
   place: { minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#23766F" },
   button: { minHeight: 48, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: GameColors.primary },
   buttonText: { textAlign: "center", color: "#FFFFFF", fontSize: 17, fontWeight: "700" }, disabled: { opacity: .45 },
