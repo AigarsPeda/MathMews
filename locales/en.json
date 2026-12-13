@@ -880,7 +880,14 @@
       "kidsAccentPanel": "Accent panel with shelves",
       "kidsGalleryPoster": "Trio of miniature prints",
       "rugSquare": "Colour block rug",
-      "kidsSketchbook": "Sketchbook and cocoa"
+      "kidsSketchbook": "Sketchbook and cocoa",
+      "sofaLilac": "Loveseat with patterned cushions",
+      "chairPebble": "Round reading chair",
+      "shelfLibrary": "Tall bookcase with baskets",
+      "computerMeadow": "Desktop with twin speakers",
+      "kidsDuskPoster": "Four sunset prints",
+      "kidsNotesPoster": "Cork memo board",
+      "kidsPencils": "Notebook and pencil cup"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1512,7 +1519,8 @@
       "suiteGraphiteKitchen": "Graphite kitchen",
       "suiteModernBath": "Modern bathroom",
       "suiteCitrusKids": "Tangerine kids’ room",
-      "suitePoppyKids": "Poppy kids’ room"
+      "suitePoppyKids": "Poppy kids’ room",
+      "suiteLilacKids": "Lilac kids’ room"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",

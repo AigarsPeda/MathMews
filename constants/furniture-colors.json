@@ -215,6 +215,7 @@
   "bedroomVanity": [{"tint":[0.71793,0.40358,0.18217],"slots":["Vanity tabletop"]}],
   "bedroomBench": [{"tint":[1,1,1],"slots":["Tuft button","Tuft button.001","Tuft button.002"]},{"tint":[1,1,1],"slots":["Tufted bench cushion"]}],
   "bedroomQuiltChest": [{"tint":[0.71793,0.40358,0.18217],"slots":["Chest lid","Storage inner back","Storage inner floor","Storage inner floor.001","Storage inner side","Storage inner side.001","Storage interior shelf"]}],
+  "bedroomSlippers": [{"tint":[1,1,1],"slots":["Slipper sole","Slipper sole.001"]},{"tint":[1,1,1],"slots":["Slipper toe","Slipper toe.001"]}],
   "bedroomRug": [{"tint":[0.79619,0.66476,0.48625],"slots":["Woven bedroom rug"]}],
   "kidsCottageBed": [{"tint":[0.47187,0.61896,0.61277],"slots":["Soft quilt cloth"]},{"tint":[1,1,1],"slots":["Linen throw.001"]}],
   "chairSling": [{"tint":[0.51806,0.20396,0.08821],"slots":["Backrest","Seat"]}],
@@ -279,5 +280,12 @@
   "kidsAccentPanel": [{"tint":[1,1,1],"slots":["Painted wall panel"]}],
   "kidsGalleryPoster": [{"tint":[1,1,1],"slots":["Ink disk","Ink disk.002"]}],
   "rugSquare": [{"tint":[0.81808,0.06447,0.04352],"slots":["Woven square"]}],
-  "kidsSketchbook": [{"tint":[1,1,1],"slots":["Cup","Handle"]}]
+  "kidsSketchbook": [{"tint":[1,1,1],"slots":["Cup","Handle"]}],
+  "sofaLilac": [{"tint":[0.35441,0.33061,0.7263],"slots":["Loose back","Loose back.001","Rolled arm","Rolled arm.001","Seat cushion","Upholstered back","Upholstered base"]}],
+  "chairPebble": [{"tint":[0.93357,0.85007,0.80233],"slots":["Backrest","Seat"]}],
+  "shelfLibrary": [{"tint":[1,1,1],"slots":["Bookcase shelf","Bookcase shelf.001","Bookcase shelf.002","Bookcase shelf.003","Bookcase shelf.004","Bookcase shelf.005","Upright","Upright.001"]}],
+  "computerMeadow": [{"tint":[1,1,1],"slots":["Keyboard","Monitor","Mouse","Riser","Speaker cabinet","Speaker cabinet.001"]}],
+  "kidsDuskPoster": [{"tint":[1,1,1],"slots":["Canvas edge","Canvas edge.001","Canvas edge.002","Canvas edge.003"]}],
+  "kidsNotesPoster": [{"tint":[1,1,1],"slots":["Birch frame"]}],
+  "kidsPencils": [{"tint":[1,1,1],"slots":["Cup","Notebook"]}]
 }

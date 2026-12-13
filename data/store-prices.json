@@ -579,7 +579,14 @@
     "kidsAccentPanel": 24,
     "kidsGalleryPoster": 12,
     "rugSquare": 16,
-    "kidsSketchbook": 10
+    "kidsSketchbook": 10,
+    "sofaLilac": 32,
+    "chairPebble": 22,
+    "shelfLibrary": 28,
+    "computerMeadow": 26,
+    "kidsDuskPoster": 14,
+    "kidsNotesPoster": 10,
+    "kidsPencils": 8
   },
   "skin": {
     "orange": 6,
@@ -600,6 +607,7 @@
     "suiteModern": 240,
     "suiteCitrusKids": 205,
     "suitePoppyKids": 180,
+    "suiteLilacKids": 220,
     "suiteModernBath": 195,
     "suiteGraphiteKitchen": 205,
     "suiteModernKitchen": 170,

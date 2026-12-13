@@ -197,4 +197,7 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "deskStudio": { source: require("@/assets/3d/plan/deskStudio.webp"), span: 3.64972 },
   "shelfGrid": { source: require("@/assets/3d/plan/shelfGrid.webp"), span: 1.974 },
   "rugSquare": { source: require("@/assets/3d/plan/rugSquare.webp"), span: 4.19751 },
+  "sofaLilac": { source: require("@/assets/3d/plan/sofaLilac.webp"), span: 4.23612 },
+  "chairPebble": { source: require("@/assets/3d/plan/chairPebble.webp"), span: 1.85298 },
+  "shelfLibrary": { source: require("@/assets/3d/plan/shelfLibrary.webp"), span: 2.47574 },
 };

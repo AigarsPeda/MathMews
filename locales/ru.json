@@ -882,7 +882,14 @@
       "kidsAccentPanel": "Настенная панель с полками",
       "kidsGalleryPoster": "Три миниатюры",
       "rugSquare": "Ковёр с ярким квадратом",
-      "kidsSketchbook": "Альбом и кружка какао"
+      "kidsSketchbook": "Альбом и кружка какао",
+      "sofaLilac": "Диван с узорчатыми подушками",
+      "chairPebble": "Круглое кресло для чтения",
+      "shelfLibrary": "Высокий книжный шкаф с корзинами",
+      "computerMeadow": "Компьютер с двумя колонками",
+      "kidsDuskPoster": "Четыре картины заката",
+      "kidsNotesPoster": "Пробковая доска для заметок",
+      "kidsPencils": "Блокнот и стакан для карандашей"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -1520,7 +1527,8 @@
       "suiteGraphiteKitchen": "Графитовая кухня",
       "suiteModernBath": "Современная ванная",
       "suiteCitrusKids": "Мандариновая детская",
-      "suitePoppyKids": "Маковая детская"
+      "suitePoppyKids": "Маковая детская",
+      "suiteLilacKids": "Сиреневая детская"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
     "packNeedCoins": "Для этого набора нужно больше монет.",

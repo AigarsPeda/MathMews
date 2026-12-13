@@ -2782,6 +2782,48 @@
       "animated": false
     },
     {
+      "id": "sofaLilac",
+      "kind": "decoration",
+      "displaySize": 82.259579,
+      "animated": false
+    },
+    {
+      "id": "chairPebble",
+      "kind": "decoration",
+      "displaySize": 54.989028,
+      "animated": false
+    },
+    {
+      "id": "shelfLibrary",
+      "kind": "decoration",
+      "displaySize": 78.030369,
+      "animated": false
+    },
+    {
+      "id": "computerMeadow",
+      "kind": "decoration",
+      "displaySize": 51.462768,
+      "animated": false
+    },
+    {
+      "id": "kidsDuskPoster",
+      "kind": "decoration",
+      "displaySize": 52.139791,
+      "animated": false
+    },
+    {
+      "id": "kidsNotesPoster",
+      "kind": "decoration",
+      "displaySize": 32.350913,
+      "animated": false
+    },
+    {
+      "id": "kidsPencils",
+      "kind": "decoration",
+      "displaySize": 27.214004,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

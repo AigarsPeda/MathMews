@@ -86,7 +86,7 @@ export const TABLE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_COUNTER_IDS, M
 
 // Keep the existing tab ID while giving shelves and cabinets their own category.
 export const FURNITURE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_STORAGE_IDS, MODERN_KITCHEN_FLOOR_SHELF_IDS, MODERN_KITCHEN_SINK_IDS, [
-  "shelfGrid", "kidsLibrary", "kidsLedges", "kidsAccentPanel",
+  "shelfLibrary", "shelfGrid", "kidsLibrary", "kidsLedges", "kidsAccentPanel",
   "kidsBookCubby", "kidsDisplayShelf", "bedroomCitrusDresser",
   "shelfWood", "shelfBlue", "shelfGreen", "livingShelvingA", "livingShelvingB",
   "japaneseShelf", "japaneseClothesCase", "japaneseCloset", "japaneseClosetBase",
@@ -115,7 +115,7 @@ export const ACCESSORY_DECORATION_STORE_IDS = storeIds([
 ]);
 
 export const BOOKS_DECORATION_STORE_IDS = storeIds(BOOKS_DECORATION_IDS, [
-  "kidsSketchbook",
+  "kidsPencils", "kidsSketchbook",
   "livingBook", "officeBlueprint", "officePencilHolder", "officeRolledPapers", "officeRuler",
   "officeWhiteboardEraser", "officePaper1", "officePaper2", "officePaper3", "officePaper4",
   "officePaper5", "officePaper6", "officeStickyNote1", "officeStickyNote2", "officeStickyNote3",
@@ -125,7 +125,7 @@ export const BOOKS_DECORATION_STORE_IDS = storeIds(BOOKS_DECORATION_IDS, [
 export const CAT_SUPPLIES_DECORATION_STORE_IDS = storeIds(CAT_SUPPLIES_DECORATION_IDS);
 export const PLANT_DECORATION_STORE_IDS = storeIds(PLANT_DECORATION_IDS, ["japaneseBonsai", "japanesePlant"]);
 export const POSTER_DECORATION_STORE_IDS = storeIds(POSTER_DECORATION_IDS, [
-  "winterGarland", "kidsGalleryPoster", "kidsSunsetPoster", "kidsMoonPoster", "portraitCat", "japaneseCanvas", "japaneseCanvasLetters", "officeDiploma",
+  "winterGarland", "kidsDuskPoster", "kidsNotesPoster", "kidsGalleryPoster", "kidsSunsetPoster", "kidsMoonPoster", "portraitCat", "japaneseCanvas", "japaneseCanvasLetters", "officeDiploma",
   "officePhotosA", "officePhotosB", "officePictureFrame", "officeBoardEmpty", "officeBoardFull",
   "officeCorkboardA", "officeCorkboardB", "officeClockAni", "bathroomMirror", "halloweenBatGarland",
 ]);
@@ -139,7 +139,7 @@ export const WINDOW_DECORATION_STORE_IDS = storeIds(WINDOW_DECORATION_IDS, ["bat
 export const JAPANESE_DECORATION_STORE_IDS = storeIds(JAPANESE_DECORATION_IDS, ["windowJapaneseL"]);
 export const LIVING_ROOM_DECORATION_STORE_IDS = storeIds(
   // Group the matching furnishings and accessories before the other room styles.
-  ["sofaPoppy", "tablePoppy", "shelfGrid", "sofaLoft", "chairSling", "livingDuo", "livingPouf", "livingLowTable",
+  ["sofaLilac", "chairPebble", "shelfLibrary", "sofaPoppy", "tablePoppy", "shelfGrid", "sofaLoft", "chairSling", "livingDuo", "livingPouf", "livingLowTable",
    "winterTree", "winterGarland", "sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
    "livingShelvingA", "livingShelvingB", "shelfWood", "plantTallGreen",
    "windowOakWide", "curtainCreamLinen", "officeClockAni", "booksPile",
@@ -170,6 +170,7 @@ export const BEDROOM_DECORATION_STORE_IDS = storeIds(
    "chairCove", "plantOlive", "curtainLoft", "lampTableReading", "bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
    "bedroomRug", "bedroomSlippers", "windowOakWide", "curtainBlueDrape",
    "livingShelvingB", "shelfWood", "plantB", "officeClockAni", "poster2", "poster4", "wallSpotBellRose"],
+  ["sofaLilac", "chairPebble", "shelfLibrary", "computerMeadow", "kidsDuskPoster", "kidsNotesPoster", "kidsPencils"],
   ["sofaPoppy", "deskStudio", "computerStudio", "shelfGrid", "tablePoppy", "kidsLibrary",
    "kidsLedges", "kidsAccentPanel", "kidsGalleryPoster", "rugSquare", "kidsSketchbook"],
   ["bedroomBedCitrus", "bedroomCitrusStand", "lampTableCube", "deskCitrus", "computerDual",

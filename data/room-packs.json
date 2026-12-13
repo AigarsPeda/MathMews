@@ -62,6 +62,27 @@
     {"id":"chairOfficeMain","x":-0.016521,"y":-0.006886,"scale":1.3,"rotationDegrees":168,"furnitureColor":"ivory"},
     {"id":"chairShell","x":0.464512,"y":0.280449,"scale":1.4,"rotationDegrees":348,"furnitureColor":"ivory"}
   ]},
+  "suiteLilacKids": {"target":"bedroom","wall":"wall33","floor":"floor12","pet":{"x":-0.027,"y":0.314},"items":[
+    {"id":"rugBraidedRound","x":-0.028261,"y":0.465894,"scale":1.9,"furnitureColor":"ivory"},
+    {"id":"windowOakWide","x":-0.699212,"y":-0.453509,"scale":1.2,"wallFlipped":true,"furnitureColor":"walnut"},
+    {"id":"curtainLoft","x":-0.660134,"y":-0.552759,"scale":1.7,"wallFlipped":true,"curtainOpen":true},
+    {"id":"windowOakWide","x":0.470352,"y":-0.555748,"scale":1.2,"furnitureColor":"walnut"},
+    {"id":"curtainLoft","x":0.581714,"y":-0.584971,"scale":1.7,"curtainOpen":true},
+    {"id":"kidsDuskPoster","x":0.885973,"y":-0.364247,"scale":1.2},
+    {"id":"kidsNotesPoster","x":0.164473,"y":-0.566197,"scale":0.8},
+    {"id":"officeClockAni","x":-0.976055,"y":-0.386454,"scale":1.5,"wallFlipped":true},
+    {"id":"shelfLibrary","x":-0.096064,"y":-0.704206,"scale":1.7,"rotationDegrees":90},
+    {"id":"deskStudio","x":-0.545043,"y":-0.097722,"scale":1.5,"rotationDegrees":90,"furnitureColor":"ivory"},
+    {"id":"computerMeadow","x":-0.463726,"y":-0.169302,"scale":1.4,"rotationDegrees":90,"poweredOn":true,"support":{"parent":9,"position":[0.038545,0.839074,0.09372],"heading":0}},
+    {"id":"kidsPencils","x":-0.587195,"y":-0.053126,"scale":0.9,"rotationDegrees":90,"support":{"parent":9,"position":[-0.951435,0.832868,0.21897],"heading":0}},
+    {"id":"lampTableMushroom","x":-0.680812,"y":-0.107681,"scale":0.8,"poweredOn":true,"support":{"parent":9,"position":[-1.008549,0.832004,-0.188845],"heading":-1.570796}},
+    {"id":"chairClassicA","x":-0.275246,"y":0.081901,"scale":1.3,"rotationDegrees":269,"furnitureColor":"ivory"},
+    {"id":"sofaLilac","x":0.607268,"y":-0.056815,"scale":1.5},
+    {"id":"lampFloorArc","x":0.857773,"y":-0.169942,"scale":1.6,"rotationDegrees":180,"poweredOn":true},
+    {"id":"plantSmall","x":-0.855644,"y":0.088456,"scale":2},
+    {"id":"chairPebble","x":-0.600239,"y":0.174963,"scale":1.3,"rotationDegrees":67},
+    {"id":"bedroomSlippers","x":-0.358396,"y":0.367324,"scale":1.1,"rotationDegrees":202,"furnitureColor":"ivory"}
+  ]},
   "suiteModernBath": {"target":"bathroom","wall":"wall37","floor":"floor37","pet":{"x":0.28,"y":0.144},"items":[
     {"id":"bathroomBathSpa","x":-0.384096,"y":0.313097,"scale":1.8},
     {"id":"bathroomShowerSpa","x":-0.526742,"y":-0.384905,"scale":1.8,"rotationDegrees":90},

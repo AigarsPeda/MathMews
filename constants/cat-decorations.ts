@@ -47,6 +47,9 @@ const BASIC_FURNITURE_CATALOG = {
   kidsAccentPanel: { source: require("@/assets/3d/decoration/kidsAccentPanel.png"), displaySize: 81.269816 },
   kidsGalleryPoster: { source: require("@/assets/3d/decoration/kidsGalleryPoster.png"), displaySize: 54.451479 },
   kidsSketchbook: { source: require("@/assets/3d/decoration/kidsSketchbook.png"), displaySize: 22.975726 },
+  kidsDuskPoster: { source: require("@/assets/3d/decoration/kidsDuskPoster.png"), displaySize: 52.139791 },
+  kidsNotesPoster: { source: require("@/assets/3d/decoration/kidsNotesPoster.png"), displaySize: 32.350913 },
+  kidsPencils: { source: require("@/assets/3d/decoration/kidsPencils.png"), displaySize: 27.214004 },
   kidsBookCubby: { source: require("@/assets/3d/decoration/kidsBookCubby.png"), displaySize: 55.641146 },
   kidsDisplayShelf: { source: require("@/assets/3d/decoration/kidsDisplayShelf.png"), displaySize: 43.995383 },
   kidsSunsetPoster: { source: require("@/assets/3d/decoration/kidsSunsetPoster.png"), displaySize: 54.511923 },
@@ -55,6 +58,7 @@ const BASIC_FURNITURE_CATALOG = {
   kidsTrain: { source: require("@/assets/3d/decoration/kidsTrain.png"), displaySize: 40 },
   winterTree: { source: require("@/assets/3d/decoration/winterTree.png"), displaySize: 87 },
   winterGarland: { source: require("@/assets/3d/decoration/winterGarland.png"), displaySize: 94 },
+  shelfLibrary: { source: require("@/assets/3d/decoration/shelfLibrary.png"), displaySize: 78.030369 },
   shelfGrid: { source: require("@/assets/3d/decoration/shelfGrid.png"), displaySize: 55.390962 },
   shelfWood: { source: require("@/assets/3d/decoration/shelfWood.png"), displaySize: 52 },
   shelfBlue: { source: require("@/assets/3d/decoration/shelfBlue.png"), displaySize: 52 },
@@ -85,6 +89,7 @@ const CARPET_DECORATION_CATALOG = {
 const CHAIR_DECORATION_CATALOG = {
   ...KITCHEN_SEATING_DECORATION_CATALOG,
   chairRockingOak: { source: require("@/assets/3d/decoration/chairRockingOak.png"), displaySize: 60 },
+  chairPebble: { source: require("@/assets/3d/decoration/chairPebble.png"), displaySize: 54.989028 },
   chairShell: { source: require("@/assets/3d/decoration/chairShell.png"), displaySize: 52.736618 },
   chairSwivel: { source: require("@/assets/3d/decoration/chairSwivel.png"), displaySize: 53.61459 },
   chairCove: { source: require("@/assets/3d/decoration/chairCove.png"), displaySize: 47 },
@@ -113,6 +118,7 @@ const DESK_DECORATION_CATALOG = {
 
 /** Computers. */
 const COMPUTER_DECORATION_CATALOG = {
+  computerMeadow: { source: require("@/assets/3d/decoration/computerMeadow.png"), displaySize: 51.462768 },
   computerStudio: { source: require("@/assets/3d/decoration/computerStudio.png"), displaySize: 46.046395 },
   computerDual: { source: require("@/assets/3d/decoration/computerDual.png"), displaySize: 51.244302 },
   computerBendedScreen: { source: require("@/assets/3d/decoration/computerBendedScreen.png"), displaySize: 44 },

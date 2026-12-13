@@ -55,6 +55,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "kitchenWallCabinetSage", "kitchenWallCabinetOak", "kitchenWallCabinetGlass", "kitchenIsland", "kitchenBarStoolOak", "kitchenBarStoolMetal", "kitchenBarStoolVelvet", "kitchenMixerStand", "kitchenMixerHand", "kitchenChairWindsor", "kitchenChairMint", "kitchenChairUpholstered", "kitchenChairBistro", "chairRockingOak", "livingFireplaceCream",
   "bedroomBedLoft", "bedroomLoftPanel", "curtainLoft", "bedroomLoftStand", "chairCove", "lampTableReading",
   "sofaLoft", "livingDuo", "livingPouf", "chairSling", "livingLowTable",
+  "sofaLilac", "chairPebble", "shelfLibrary", "computerMeadow", "kidsDuskPoster", "kidsNotesPoster", "kidsPencils",
   "sofaPoppy", "tablePoppy", "deskStudio", "computerStudio", "shelfGrid", "kidsSketchbook",
   "kidsLibrary", "kidsLedges", "kidsAccentPanel", "kidsGalleryPoster",
   "bedroomBedCitrus", "bedroomCitrusDresser", "bedroomCitrusStand", "chairShell", "chairSwivel",

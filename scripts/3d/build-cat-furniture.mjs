@@ -9,7 +9,7 @@ const catalog=JSON.parse(fs.readFileSync(path.join(root,'assets/3d/native/catalo
 export function buildCatFurniture() {
   const result={};
   for(const id of Object.keys(catalog)) {
-    if(!/^(chair(Office|Classic|Gaming|Sling|Cove|Shell|Swivel)|living(LowTable|Pouf|Duo)$|kitchenBarStool|bedroom(CitrusStand|CitrusDresser|LoftStand|OakStool|Bench|Dresser|Nightstand|Wardrobe|Vanity|QuiltChest)$|shelfGrid$|table(Poppy|Tan|Pink|Blue|Purple)$|desk|japanese(Table|Shelf)$|living(SmallTable|Table)$|office(DrawingTable|KitchenTable)$|kitchenDiningTable$|kitchenModernFloorShelf)/.test(id))continue;
+    if(!/^(chair(Office|Classic|Gaming|Sling|Cove|Pebble|Shell|Swivel)|living(LowTable|Pouf|Duo)$|kitchenBarStool|bedroom(CitrusStand|CitrusDresser|LoftStand|OakStool|Bench|Dresser|Nightstand|Wardrobe|Vanity|QuiltChest)$|shelfGrid$|table(Poppy|Tan|Pink|Blue|Purple)$|desk|japanese(Table|Shelf)$|living(SmallTable|Table)$|office(DrawingTable|KitchenTable)$|kitchenDiningTable$|kitchenModernFloorShelf)/.test(id))continue;
     const meshes=readModel(id);
     const surfaces=meshes.filter(m=>/^(Seat|Rounded bar stool seat|Mint bar stool seat|Tufted bench cushion|Rounded tabletop|Round oak tabletop|Rounded cabinet top|Vanity tabletop|Chest lid|Wall shelf|Thick stone worktop)$/.test(m.name))
       .map(m=>({...bounds(m.points),footprint:hull(m.points)}));

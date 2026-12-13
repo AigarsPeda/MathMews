@@ -74,7 +74,7 @@ const cushionItems = [
   /^computerMacbook/, /^console(Gameboy.*|Psp|Switch)$/,
 ];
 const hardSurfaceItems = [
-  /^kidsSketchbook$/, /^(computer|console)/, /^bowl(Tan|Blue|Purple|Pink)$/,
+  /^kids(Sketchbook|Pencils)$/, /^(computer|console)/, /^bowl(Tan|Blue|Purple|Pink)$/,
   /^japanese(Bonsai|Candle|BaseCup|Cup|Dish|Tea|Vase|Lamp|CartonBox|Plant)$/,
   /^bathroom(Soap.+|Tissues|ToiletPaper)$/,
   /^office(Calculator|PencilHolder|Telephone|Ruler|PrinterAni|ProjectorAni|MedicalKitAni|CartonBox|WhiteBox|TvOff|WhiteboardEraser)$/,

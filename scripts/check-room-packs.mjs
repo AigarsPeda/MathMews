@@ -40,6 +40,23 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
     }
   }
+  if (id === 'suiteLilacKids') {
+    assert.equal(target, 'bedroom');
+    assert.equal(pack.coinPrice, 220);
+    assert.equal(pack.singlesTotal, 368);
+    assert.equal(spec.items.length, 19);
+    for (const model of ['windowOakWide', 'curtainLoft'])
+      assert.equal(pack.items.find(item => item.itemId === model).count, 2);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    for (const { id: model, furnitureColor } of spec.items) {
+      if (!['lampTableMushroom', 'lampFloorArc', 'officeClockAni'].includes(model)) {
+        const paint = furnitureColor ?? 'lilac';
+        assert.equal(normalizeFurnitureColor(model, paint), paint, model);
+      }
+      for (const lang of ['en', 'lv', 'ru'])
+        assert.ok(load('@/locales/' + lang + '.json').store.decorationName[model], model);
+    }
+  }
   if (id === 'suitePoppyKids') {
     assert.equal(target, 'bedroom');
     assert.equal(pack.coinPrice, 180);
@@ -183,6 +200,22 @@ for (const id of ROOM_PACK_IDS) {
     const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
+    if (id === 'suiteLilacKids') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
+      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.ok(plan.door);
+      assert.equal(plan.items.length, 8);
+      for (const model of ['computerMeadow', 'kidsPencils', 'lampTableMushroom'])
+        assert.equal(piece(model).supportId, piece('deskStudio').instanceId);
+      for (const model of ['windowOakWide', 'curtainLoft']) {
+        const axes = world.objects.filter(item => item.modelId === model).map(item => item.wallAxis);
+        assert.deepEqual([...axes].sort(), [0, 2], model + ' on both walls');
+      }
+      assert.ok(piece('computerMeadow').poweredOn);
+      for (const chair of ['chairClassicA', 'chairPebble'])
+        assert.ok(findFurniturePerch(world.home, piece(chair), world), chair + ' at ' + frame.width);
+    }
     if (id === 'suitePoppyKids') {
       const piece = model => world.objects.find(item => item.modelId === model);
       const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');

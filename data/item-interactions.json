@@ -1508,5 +1508,27 @@
   },
   "kidsSketchbook": {
     "cat": "investigate"
+  },
+  "sofaLilac": {
+    "cat": "investigate"
+  },
+  "chairPebble": {
+    "cat": "investigate"
+  },
+  "shelfLibrary": {
+    "cat": "investigate"
+  },
+  "computerMeadow": {
+    "cat": "investigate",
+    "power": "screen"
+  },
+  "kidsDuskPoster": {
+    "cat": "investigate"
+  },
+  "kidsNotesPoster": {
+    "cat": "investigate"
+  },
+  "kidsPencils": {
+    "cat": "investigate"
   }
 }

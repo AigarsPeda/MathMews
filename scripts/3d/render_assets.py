@@ -332,8 +332,10 @@ def chair(id):
  if id.startswith('chairClassic'):
   color='A5C0AD'
   box('Oak seat rail',(0,0,.554),(.732,.67,.085),'D4A06A',.04)
-  for x in (-.24,.24):
-   cylinder('Bent oak upright',(x,.325,1.08),.035,.85,'C88E59',rotation=(-.07,0,0))
+  # The rear frame runs behind the tapered cushion, clear of the upholstery.
+  for x in (-.285,.285):
+   box('Oak upright',(x,.365,.997),(.071,.077,.854),'AD734B',.022)
+  box('Oak back rail',(0,.369,1.386),(.643,.086,.129),'AD734B',.026)
  box('Seat',(0,0,.67),(.83,.76,.25),color,.12)
  box('Backrest',(0,.29,1.16),(.84,.17,.87),color,.13)
  if office or gaming:
