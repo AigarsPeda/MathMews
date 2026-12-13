@@ -79,7 +79,7 @@ const hardSurfaceItems = [
   /^bathroom(Soap.+|Tissues|ToiletPaper)$/,
   /^office(Calculator|PencilHolder|Telephone|Ruler|PrinterAni|ProjectorAni|MedicalKitAni|CartonBox|WhiteBox|TvOff|WhiteboardEraser)$/,
   /^tv(BigOff|BigAniA|BigAniB|DvdAni)$/, /^plant(Small|A|B|E|Potted|Sunflower|CactusA|CactusB)$/,
-  /^kitchen(BreadBasket|Microwave|LoftUtensils|LoftJar)$/, /^(foodBag|halloweenPumpkin|livingSpeaker)$/,
+  /^kitchen(BreadBasket|Microwave|LoftUtensils|LoftJar|Espresso|CupTray|Canisters|Thermos)$/, /^(foodBag|halloweenPumpkin|livingSpeaker)$/,
 ];
 function portableItem(id) {
   if (/^(livingBook|books(BookGreen|Pile|Notebooks|RingBinder.+))$/.test(id)) return 'book';

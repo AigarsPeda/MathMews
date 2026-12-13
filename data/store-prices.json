@@ -534,7 +534,19 @@
     "kitchenBarStoolLoft": 14,
     "kitchenLoftUtensils": 8,
     "kitchenLoftJar": 6,
-    "lampPendantLoft": 18
+    "lampPendantLoft": 18,
+    "kitchenGraphiteOven": 48,
+    "kitchenGraphiteSink": 40,
+    "kitchenGraphiteCounter": 34,
+    "kitchenGraphitePantry": 36,
+    "kitchenGraphiteIsland": 50,
+    "kitchenBarStoolWire": 14,
+    "kitchenGraphiteHood": 20,
+    "kitchenEspresso": 22,
+    "kitchenCupTray": 10,
+    "kitchenCanisters": 8,
+    "kitchenWireBasket": 8,
+    "kitchenThermos": 8
   },
   "skin": {
     "orange": 6,
@@ -553,6 +565,7 @@
     "catCorner": 310,
     "seasonal": 30,
     "suiteModern": 240,
+    "suiteGraphiteKitchen": 205,
     "suiteModernKitchen": 170,
     "suiteModernBedroom": 130,
     "suiteLiving": 235,

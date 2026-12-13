@@ -280,9 +280,11 @@ export function buildNativeRoomWorld(options: {
       const at = (p: Vec3) => rotate(p, heading).map((v, i) => position[i] + v * scale) as Vec3;
       const chair = isKitchenChairDecorationId(modelId);
       // Dining seats top out at .655; island worktops are 1.23 high.
-      object.seat = at(chair ? [0, .655, .04] : [0, 1.233, 0]);
+      // The induction island has dry landing areas on either side of the glass.
+      const seatX = modelId === 'kitchenGraphiteIsland' ? -.968 : 0;
+      object.seat = at(chair ? [0, .655, .04] : [seatX, 1.233, 0]);
       object.seatHeading = heading;
-      object.approach = at([0, 0, (chair ? .52 : .9) + world.radius / scale]);
+      object.approach = at([seatX, 0, (chair ? .52 : .9) + world.radius / scale]);
       object.approach[1] = FLOOR_Y;
     }
     if (/^catTree|^toy-scratchPost/.test(modelId)) {

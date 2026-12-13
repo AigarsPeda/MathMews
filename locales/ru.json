@@ -836,7 +836,19 @@
       "kitchenBarStoolLoft": "Мягкий барный стул",
       "kitchenLoftUtensils": "Подставка для кухонных принадлежностей",
       "kitchenLoftJar": "Баночка для специй",
-      "lampPendantLoft": "Стальной подвесной светильник"
+      "lampPendantLoft": "Стальной подвесной светильник",
+      "kitchenGraphiteOven": "Колонна со встроенной духовкой",
+      "kitchenGraphiteSink": "Мойка со стальными ящиками",
+      "kitchenGraphiteCounter": "Тумба для кофе с мраморной столешницей",
+      "kitchenGraphitePantry": "Высокий шкаф с медными ручками",
+      "kitchenGraphiteIsland": "Рифлёный остров с индукционной плитой",
+      "kitchenBarStoolWire": "Барный стул на медном каркасе",
+      "kitchenGraphiteHood": "Вытяжка из стали и меди",
+      "kitchenEspresso": "Кофемашина эспрессо",
+      "kitchenCupTray": "Кофейные чашки на подносе",
+      "kitchenCanisters": "Пара медных баночек",
+      "kitchenWireBasket": "Проволочная корзина",
+      "kitchenThermos": "Термос с блюдцем"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -1458,7 +1470,8 @@
       "suiteKids": "Детская",
       "suiteChristmas": "Рождество",
       "suiteModernBedroom": "Современная спальня",
-      "suiteModernKitchen": "Современная кухня"
+      "suiteModernKitchen": "Современная кухня",
+      "suiteGraphiteKitchen": "Графитовая кухня"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
     "packNeedCoins": "Для этого набора нужно больше монет.",

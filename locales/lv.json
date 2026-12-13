@@ -835,7 +835,19 @@
       "kitchenBarStoolLoft": "Polsterēts bāra krēsls",
       "kitchenLoftUtensils": "Virtuves piederumu trauks",
       "kitchenLoftJar": "Garšvielu trauciņš",
-      "lampPendantLoft": "Metāla piekaramā lampa"
+      "lampPendantLoft": "Metāla piekaramā lampa",
+      "kitchenGraphiteOven": "Skapis ar iebūvētu cepeškrāsni",
+      "kitchenGraphiteSink": "Izlietne ar tērauda atvilktnēm",
+      "kitchenGraphiteCounter": "Kafijas skapītis ar marmora virsmu",
+      "kitchenGraphitePantry": "Augstais skapis ar vara rokturiem",
+      "kitchenGraphiteIsland": "Rievota sala ar indukcijas plīti",
+      "kitchenBarStoolWire": "Bāra krēsls ar vara rāmi",
+      "kitchenGraphiteHood": "Tērauda un vara tvaika nosūcējs",
+      "kitchenEspresso": "Espreso kafijas automāts",
+      "kitchenCupTray": "Kafijas tasītes uz paplātes",
+      "kitchenCanisters": "Divi vara trauciņi",
+      "kitchenWireBasket": "Stiepļu grozs",
+      "kitchenThermos": "Termoss ar apakštasīti"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1454,7 +1466,8 @@
       "suiteKids": "Bērnistaba",
       "suiteChristmas": "Ziemassvētki",
       "suiteModernBedroom": "Moderna guļamistaba",
-      "suiteModernKitchen": "Moderna virtuve"
+      "suiteModernKitchen": "Moderna virtuve",
+      "suiteGraphiteKitchen": "Grafīta virtuve"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
     "packNeedCoins": "Šim komplektam vajag vairāk monētu.",

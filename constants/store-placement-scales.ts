@@ -6,6 +6,8 @@ import type { CatDecorationId } from "@/constants/cat-decorations";
 export const STORE_PLACEMENT_SCALES = {
   // Match dining-chair backs and dining surfaces to the standing-height doors.
   // These modules share one scale step so the worktops meet exactly.
+  kitchenGraphiteOven: 1.8, kitchenGraphiteSink: 1.8, kitchenGraphiteCounter: 1.8,
+  kitchenGraphitePantry: 1.8, kitchenGraphiteIsland: 1.8, kitchenBarStoolWire: 1.3, kitchenGraphiteHood: 1.5,
   kitchenLoftRange: 1.8, kitchenLoftSink: 1.8, kitchenLoftPantry: 1.8, kitchenLoftIsland: 1.8,
   kitchenBarStoolLoft: 1.3, lampPendantLoft: 1.5,
   kitchenDiningTable: 1.2, officeKitchenTable: 1.2,

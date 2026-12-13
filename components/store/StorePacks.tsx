@@ -30,6 +30,7 @@ import type { StorePurchaseResult } from '@/types/store';
 import { getStoreCoinPrice, subscribeStoreCatalog } from '@/utils/store-catalog';
 
 const roomImages: Record<RoomPackId, number> = {
+  suiteGraphiteKitchen: require('@/assets/3d/packs/suiteGraphiteKitchen.webp'),
   suiteModernKitchen: require('@/assets/3d/packs/suiteModernKitchen.webp'),
   suiteModernBedroom: require('@/assets/3d/packs/suiteModernBedroom.webp'),
   suiteModern: require('@/assets/3d/packs/suiteModern.webp'),

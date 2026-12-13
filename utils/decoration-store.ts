@@ -81,7 +81,7 @@ export const CONSOLE_DECORATION_STORE_IDS = storeIds(CONSOLE_DECORATION_IDS);
 export const TABLE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_COUNTER_IDS, MODERN_KITCHEN_ISLAND_IDS, [
   "tableTan", "tablePink", "tableBlue", "tablePurple",
   "livingLowTable", "livingSmallTable", "livingTable", "japaneseTable", "officeKitchenTable",
-  "kitchenDiningTable", "kitchenLoftIsland", "kitchenIsland", "bedroomNightstand", "bedroomLoftStand", "officeProjectorStand",
+  "kitchenGraphiteIsland", "kitchenGraphiteCounter", "kitchenDiningTable", "kitchenLoftIsland", "kitchenIsland", "bedroomNightstand", "bedroomLoftStand", "officeProjectorStand",
 ]);
 
 // Keep the existing tab ID while giving shelves and cabinets their own category.
@@ -94,16 +94,19 @@ export const FURNITURE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_STORAGE_ID
   "officeRack", "officeLongRack", "officeMetallicClosetAni", "officeWoodClosetAni",
   "officeCartonBox", "officeWhiteBox", "bathroomLongShelf", "bathroomSmallShelf",
   "bathroomLaundryHamper", "kitchenWallCabinetSage", "kitchenWallCabinetOak",
+  "kitchenGraphitePantry", "kitchenGraphiteSink",
   "kitchenWallCabinetGlass", "kitchenLoftPantry", "kitchenLoftSink", "kitchenSinkCabinet", "bedroomDresser", "bedroomWardrobe",
 ]);
 
 export const APPLIANCE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_INDUCTION_IDS, MODERN_KITCHEN_FRIDGE_IDS, [
+  "kitchenGraphiteOven", "kitchenGraphiteHood", "kitchenGraphiteIsland", "kitchenEspresso",
   "kitchenFridge", "kitchenLoftRange", "kitchenRange", "kitchenMicrowave", "kitchenMixerStand", "kitchenMixerHand",
   "cleaningRobot", "officeRumbaRobot", "livingAirCon", "officeAc", "livingFireplaceCream",
   "officeWaterDispenserAni", "officeCopyMachineDarkAni", "officeCopyMachineWhiteAni",
   "officeDocumentShredderAni",
 ]);
 export const ACCESSORY_DECORATION_STORE_IDS = storeIds([
+  "kitchenCupTray", "kitchenCanisters", "kitchenWireBasket", "kitchenThermos",
   "sofaPillow", "japaneseCandle", "japaneseBaseCup", "japaneseCup", "japaneseDish",
   "japaneseTea", "japaneseVase", "kitchenBreadBasket", "kitchenLoftUtensils", "kitchenLoftJar", "bathroomDuck",
   "kidsTrain", "winterTree", "halloweenPumpkin", "halloweenWitchHat", "halloweenCauldron",
@@ -149,7 +152,10 @@ export const OFFICE_DECORATION_STORE_IDS = storeIds(
   BOOKS_DECORATION_IDS, ["chairOfficeA", "chairOfficeMain", "chairGamingA", "lampTableBanker"],
 );
 export const KITCHEN_DECORATION_STORE_IDS = storeIds(
-  ["kitchenLoftIsland", "kitchenBarStoolLoft", "kitchenLoftRange", "kitchenLoftSink", "kitchenLoftPantry",
+  ["kitchenGraphiteIsland", "kitchenBarStoolWire", "kitchenGraphiteOven", "kitchenGraphiteSink",
+   "kitchenGraphitePantry", "kitchenGraphiteCounter", "kitchenGraphiteHood", "kitchenEspresso",
+   "kitchenCupTray", "kitchenCanisters", "kitchenThermos", "kitchenWireBasket",
+   "kitchenLoftIsland", "kitchenBarStoolLoft", "kitchenLoftRange", "kitchenLoftSink", "kitchenLoftPantry",
    "lampPendantLoft", "kitchenLoftUtensils", "kitchenLoftJar", "kitchenModernIslandSage", "kitchenBarStoolOak", "kitchenModernSinkSage", "kitchenModernCounterSage",
    "kitchenModernInductionSage", "kitchenModernFridgeSage", "kitchenModernWallCabinetSage", "kitchenWallCabinetSage",
    "kitchenModernFloorShelfSage", "kitchenModernShelfSage", "kitchenMicrowave", "kitchenBreadBasket",

@@ -86,8 +86,10 @@ def rig_item_interactions(id, h):
                       'Oak door panel border','Inset oak door panel','Glass door mullion','Glass door reflection','Glass leaf rail','Glass leaf stile')
         if id == 'kitchenIsland': trims=[o for o in trims if o.location.z < .8]
         if id == 'kitchenWallCabinetGlass': leaves = [o for o in trims if o.location.x != 0]
+        # The drawer bank pushes this pair of sink doors off centre.
+        seam = .36 if id == 'kitchenGraphiteSink' else 0
         for side in (-1,1):
-            group = [o for o in leaves+trims if (o.matrix_world.translation.x < 0) == (side < 0)]
+            group = [o for o in leaves+trims if (o.matrix_world.translation.x < seam) == (side < 0)]
             group = list(set(group))
             if not group: continue
             lo, hi = bounds(group)
@@ -204,6 +206,7 @@ def rig_item_interactions(id, h):
         if power=='water':
             outlets=[]
             if id.startswith('kitchenModernSink'):outlets=[(-.25,.10,1.55,.99)]
+            elif id=='kitchenGraphiteSink':outlets=[(.111,.008,1.51,.964)]
             elif id=='kitchenLoftSink':outlets=[(0,.018,1.565,1.003)]
             elif id=='bathroomWcFurniture':outlets=[(0,-.015,1.29,1.057)]
             elif id in ('bathroomDoubleVanity','kitchenSinkCabinet'):outlets=[(x,.02,1.28,1.055) for x in ((-.49,.49) if id=='bathroomDoubleVanity' else (0,))]

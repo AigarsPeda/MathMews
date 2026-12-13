@@ -216,5 +216,17 @@
   "kitchenBarStoolLoft": [{"tint":[0.08191,0.07195,0.07195],"slots":["Rounded bar stool seat"]}],
   "kitchenLoftUtensils": [{"tint":[1,1,1],"slots":["Ceramic pot"]}],
   "kitchenLoftJar": [{"tint":[1,1,1],"slots":["Canister"]}],
-  "lampPendantLoft": [{"tint":[1,1,1],"slots":["Ceiling rose","Spun shade"]}]
+  "lampPendantLoft": [{"tint":[1,1,1],"slots":["Ceiling rose","Spun shade"]}],
+  "kitchenGraphiteOven": [{"tint":[1,1,1],"slots":["Cabinet back","Flush panel","Flush panel.001","Flush panel.002","Flush panel.003","Gable","Gable.001","Top cap"]}],
+  "kitchenGraphiteSink": [{"tint":[1,1,1],"slots":["Cabinet back","Divider","Gable","Gable.001","Handleless sink cabinet door","Handleless sink cabinet door.001","Top rail"]}],
+  "kitchenGraphiteCounter": [{"tint":[1,1,1],"slots":["Blind corner","Cabinet back","Flush panel","Flush panel.001","Gable","Gable.001","Handleless kitchen drawer.002","Handleless kitchen drawer","Handleless kitchen drawer.001","Top rail"]}],
+  "kitchenGraphitePantry": [{"tint":[1,1,1],"slots":["Cabinet back","Flush panel","Flush panel.001","Gable","Gable.001","Cabinet door","Cabinet door.001","Pantry shelf","Pantry shelf.001","Pantry shelf.002","Pantry shelf.003","Top cap"]}],
+  "kitchenGraphiteIsland": [{"tint":[1,1,1],"slots":["Fluted fascia","Island carcass"]}],
+  "kitchenBarStoolWire": [{"tint":[1,1,1],"slots":["Seat"]}],
+  "kitchenGraphiteHood": [{"tint":[1,1,1],"slots":["Canopy","Cap"]}],
+  "kitchenEspresso": [{"tint":[1,1,1],"slots":["Device","Espresso head"]}],
+  "kitchenCupTray": [{"tint":[1,1,1],"slots":["Cup handle","Cup handle.001","Cup handle.002","Demitasse","Demitasse.001","Demitasse.002"]}],
+  "kitchenCanisters": [{"tint":[1,1,1],"slots":["Copper tin","Copper tin.001","Tin lid","Tin lid.001"]}],
+  "kitchenWireBasket": [{"tint":[1,1,1],"slots":["Basket base","Wire","Wire rim","Wire rim.001","Wire rim.002","Wire rim.003","Wire.001","Wire.002","Wire.003","Wire.004","Wire.005","Wire.006","Wire.007","Wire.008","Wire.009","Wire.010","Wire.011","Wire.012","Wire.013","Wire.014","Wire.015","Wire.016","Wire.017","Wire.018","Wire.019"]}],
+  "kitchenThermos": [{"tint":[1,1,1],"slots":["Insulated flask"]}]
 }

@@ -25,6 +25,12 @@
       ]
     }
   ],
+  "kitchenGraphiteHood": [
+    {
+      "node": "Hood diffuser",
+      "emission": [0.85, 0.67, 0.46, 1]
+    }
+  ],
   "lampPendantLoft": [
     {
       "node": "Pendant diffuser",

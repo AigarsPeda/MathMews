@@ -2530,6 +2530,78 @@
       "animated": false
     },
     {
+      "id": "kitchenGraphiteOven",
+      "kind": "decoration",
+      "displaySize": 76.707461,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteSink",
+      "kind": "decoration",
+      "displaySize": 57.222118,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteCounter",
+      "kind": "decoration",
+      "displaySize": 76.503486,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphitePantry",
+      "kind": "decoration",
+      "displaySize": 76.707461,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteIsland",
+      "kind": "decoration",
+      "displaySize": 65.152367,
+      "animated": false
+    },
+    {
+      "id": "kitchenBarStoolWire",
+      "kind": "decoration",
+      "displaySize": 33.449022,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteHood",
+      "kind": "decoration",
+      "displaySize": 39.202886,
+      "animated": false
+    },
+    {
+      "id": "kitchenEspresso",
+      "kind": "decoration",
+      "displaySize": 43.023077,
+      "animated": false
+    },
+    {
+      "id": "kitchenCupTray",
+      "kind": "decoration",
+      "displaySize": 38.422827,
+      "animated": false
+    },
+    {
+      "id": "kitchenCanisters",
+      "kind": "decoration",
+      "displaySize": 20.644309,
+      "animated": false
+    },
+    {
+      "id": "kitchenWireBasket",
+      "kind": "decoration",
+      "displaySize": 36.668604,
+      "animated": false
+    },
+    {
+      "id": "kitchenThermos",
+      "kind": "decoration",
+      "displaySize": 33.711937,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

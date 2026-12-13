@@ -420,5 +420,17 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "kitchenBarStoolLoft": 0.3652,
   "kitchenLoftUtensils": 0.3652,
   "kitchenLoftJar": 0.3496,
-  "lampPendantLoft": 0.3691
+  "lampPendantLoft": 0.3691,
+  "kitchenGraphiteOven": 0.3887,
+  "kitchenGraphiteSink": 0.4238,
+  "kitchenGraphiteCounter": 0.2598,
+  "kitchenGraphitePantry": 0.3848,
+  "kitchenGraphiteIsland": 0.3965,
+  "kitchenBarStoolWire": 0.4082,
+  "kitchenGraphiteHood": 0.373,
+  "kitchenEspresso": 0.4004,
+  "kitchenCupTray": 0.2402,
+  "kitchenCanisters": 0.3535,
+  "kitchenWireBasket": 0.3496,
+  "kitchenThermos": 0.4355
 };

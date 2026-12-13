@@ -834,7 +834,19 @@
       "kitchenBarStoolLoft": "Padded bar stool",
       "kitchenLoftUtensils": "Utensil holder",
       "kitchenLoftJar": "Spice jar",
-      "lampPendantLoft": "Steel pendant light"
+      "lampPendantLoft": "Steel pendant light",
+      "kitchenGraphiteOven": "Built-in oven tower",
+      "kitchenGraphiteSink": "Inset sink with steel drawers",
+      "kitchenGraphiteCounter": "Marble coffee counter",
+      "kitchenGraphitePantry": "Tall pantry with copper knobs",
+      "kitchenGraphiteIsland": "Fluted island with induction hob",
+      "kitchenBarStoolWire": "Copper frame bar stool",
+      "kitchenGraphiteHood": "Steel and copper range hood",
+      "kitchenEspresso": "Espresso machine",
+      "kitchenCupTray": "Coffee cups on a tray",
+      "kitchenCanisters": "Pair of copper tins",
+      "kitchenWireBasket": "Wire basket",
+      "kitchenThermos": "Thermos with saucer"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1450,7 +1462,8 @@
       "suiteKids": "Kids’ room",
       "suiteChristmas": "Christmas",
       "suiteModernBedroom": "Modern bedroom",
-      "suiteModernKitchen": "Modern kitchen"
+      "suiteModernKitchen": "Modern kitchen",
+      "suiteGraphiteKitchen": "Graphite kitchen"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",

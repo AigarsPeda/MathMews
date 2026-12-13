@@ -1,7 +1,7 @@
 import layouts from '@/data/room-packs.json';
 import prices from '@/data/store-prices.json';
 
-export const ROOM_PACK_IDS = ['suiteModern', 'suiteModernKitchen', 'suiteModernBedroom', 'suiteLiving', 'suiteKitchen', 'suiteBedroom', 'suiteBath', 'suiteOffice', 'suiteKids', 'suiteChristmas'] as const;
+export const ROOM_PACK_IDS = ['suiteModern', 'suiteGraphiteKitchen', 'suiteModernKitchen', 'suiteModernBedroom', 'suiteLiving', 'suiteKitchen', 'suiteBedroom', 'suiteBath', 'suiteOffice', 'suiteKids', 'suiteChristmas'] as const;
 export type RoomPackId = (typeof ROOM_PACK_IDS)[number];
 
 export type StorePackItem = { kind: 'decoration' | 'bed' | 'toy' | 'room'; itemId: string; count?: number };

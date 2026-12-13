@@ -1366,5 +1366,49 @@
   },
   "lampPendantLoft": {
     "cat": "investigate"
+  },
+  "kitchenGraphiteOven": {
+    "cat": "investigate",
+    "open": "oven",
+    "power": "heat"
+  },
+  "kitchenGraphiteSink": {
+    "cat": "investigate",
+    "open": "doors",
+    "power": "water"
+  },
+  "kitchenGraphiteCounter": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "kitchenGraphitePantry": {
+    "cat": "investigate",
+    "open": "doors"
+  },
+  "kitchenGraphiteIsland": {
+    "cat": "investigate",
+    "power": "heat"
+  },
+  "kitchenBarStoolWire": {
+    "cat": "investigate"
+  },
+  "kitchenGraphiteHood": {
+    "cat": "investigate"
+  },
+  "kitchenEspresso": {
+    "cat": "investigate",
+    "power": "machine"
+  },
+  "kitchenCupTray": {
+    "cat": "investigate"
+  },
+  "kitchenCanisters": {
+    "cat": "investigate"
+  },
+  "kitchenWireBasket": {
+    "cat": "investigate"
+  },
+  "kitchenThermos": {
+    "cat": "investigate"
   }
 }

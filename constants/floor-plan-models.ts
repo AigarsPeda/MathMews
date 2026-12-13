@@ -176,4 +176,10 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "kitchenLoftPantry": { source: require("@/assets/3d/plan/kitchenLoftPantry.webp"), span: 3.24992 },
   "kitchenLoftIsland": { source: require("@/assets/3d/plan/kitchenLoftIsland.webp"), span: 4.3746 },
   "kitchenBarStoolLoft": { source: require("@/assets/3d/plan/kitchenBarStoolLoft.webp"), span: 1.19368 },
+  "kitchenGraphiteOven": { source: require("@/assets/3d/plan/kitchenGraphiteOven.webp"), span: 2.93096 },
+  "kitchenGraphiteSink": { source: require("@/assets/3d/plan/kitchenGraphiteSink.webp"), span: 4.03684 },
+  "kitchenGraphiteCounter": { source: require("@/assets/3d/plan/kitchenGraphiteCounter.webp"), span: 5.4702 },
+  "kitchenGraphitePantry": { source: require("@/assets/3d/plan/kitchenGraphitePantry.webp"), span: 2.894 },
+  "kitchenGraphiteIsland": { source: require("@/assets/3d/plan/kitchenGraphiteIsland.webp"), span: 4.33331 },
+  "kitchenBarStoolWire": { source: require("@/assets/3d/plan/kitchenBarStoolWire.webp"), span: 1.22781 },
 };

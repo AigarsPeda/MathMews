@@ -222,7 +222,7 @@ def items():
    metadata[id]['bed']={'surface':[0,height+.08,.08], 'covered':[0,height-.07,-.27]}
   if id in PLAYABLE_PLANTS:
    metadata[id]['leaves']=[{'node':o.parent.name,'contact':o.name,'point':yup(list(o.matrix_world.translation))} for o in sorted(objects,key=lambda o:o.name) if o.name.startswith('Leaf contact ')]
-  if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id in ('lampFloorArc','chairCove'):
+  if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id in ('lampFloorArc','chairCove','kitchenGraphiteIsland'):
    # Keep the open space above the seat. One enclosing box fills that space.
    metadata[id]['collisionBoxes']=[]
    for obj in objects:

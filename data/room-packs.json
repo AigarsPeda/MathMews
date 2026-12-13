@@ -23,6 +23,22 @@
     {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7},
     {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1}
   ]},
+  "suiteGraphiteKitchen": {"target":"kitchen","wall":"wall31","floor":"floor20","pet":{"x":0.229,"y":0.36},"items":[
+    {"id":"kitchenGraphiteOven","x":-0.874268,"y":-0.227473,"floorPivot":[-2.302,-2.302],"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenGraphiteSink","x":-0.38962,"y":-0.205513,"floorPivot":[-2.302,-2.302],"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenGraphiteCounter","x":0.403668,"y":-0.179862,"floorPivot":[-2.302,-2.302],"scale":1.8},
+    {"id":"kitchenGraphitePantry","x":0.961561,"y":-0.212101,"floorPivot":[-2.302,-2.302],"scale":1.8},
+    {"id":"kitchenGraphiteIsland","x":-0.121343,"y":0.135362,"scale":1.8,"rotationDegrees":90},
+    {"id":"kitchenBarStoolWire","x":-0.038561,"y":0.343578,"scale":1.3,"rotationDegrees":270},
+    {"id":"kitchenBarStoolWire","x":0.181789,"y":0.249036,"scale":1.3,"rotationDegrees":270},
+    {"id":"kitchenGraphiteHood","x":-0.116923,"y":-0.231186,"scale":1.5,"rotationDegrees":90,"poweredOn":true},
+    {"id":"kitchenCanisters","x":0.047546,"y":-0.059681,"scale":1,"support":{"parent":4,"position":[0.966234,1.232597,0.012987],"heading":-1.570796}},
+    {"id":"kitchenThermos","x":-0.019353,"y":-0.459534,"scale":1,"support":{"parent":2,"position":[-1.487013,1.232597,-0.038961],"heading":0}},
+    {"id":"kitchenLoftUtensils","x":0.051311,"y":-0.416487,"scale":1,"furnitureColor":"charcoal","support":{"parent":2,"position":[-0.922078,1.232597,0.106494],"heading":0}},
+    {"id":"kitchenEspresso","x":0.131914,"y":-0.345197,"scale":1,"support":{"parent":2,"position":[-0.290909,1.232597,0.012987],"heading":0}},
+    {"id":"kitchenCupTray","x":0.318741,"y":-0.23424,"scale":1,"support":{"parent":2,"position":[0.781818,1.232597,0.201299],"heading":0}},
+    {"id":"kitchenWireBasket","x":-0.57151,"y":0.266847,"scale":1}
+  ]},
   "suiteModernKitchen": {"target":"kitchen","wall":"wall34","floor":"floor20","pet":{"x":-0.27,"y":0.29},"items":[
     {"id":"kitchenLoftRange","x":-0.94972,"y":-0.197954,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},
     {"id":"kitchenLoftSink","x":-0.62756,"y":-0.428372,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},

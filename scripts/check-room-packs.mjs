@@ -71,6 +71,18 @@ for (const id of ROOM_PACK_IDS) {
         assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
+  if (id === 'suiteGraphiteKitchen') {
+    assert.equal(target, 'kitchen');
+    assert.equal(pack.coinPrice, 205);
+    assert.equal(pack.singlesTotal, 338);
+    assert.equal(pack.items.find(i => i.itemId === 'kitchenBarStoolWire').count, 2);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    for (const { id: model } of spec.items) {
+      assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose', model);
+      for (const lang of ['en', 'lv', 'ru'])
+        assert.ok(load('@/locales/' + lang + '.json').store.decorationName[model], model);
+    }
+  }
   const receipt = { id, request_payload: { kind: 'pack', item_id: id } };
   const bought = applyWalletOrder(start, receipt);
   assert.equal(bought.pet, start.pet, id + ' should not redecorate on receipt');
@@ -144,6 +156,44 @@ for (const id of ROOM_PACK_IDS) {
         assert.ok(stool.max[1] < island.max[1] - .15);
         assert.ok(findFurniturePerch(world.home, stool, world), 'Reachable kitchen stool at ' + frame.width);
       }
+    }
+    if (id === 'suiteGraphiteKitchen') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
+      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
+      assert.equal(plan.items.length, 7);
+      assert.ok(plan.door);
+      const counter = piece('kitchenGraphiteCounter'), sink = piece('kitchenGraphiteSink');
+      const oven = piece('kitchenGraphiteOven'), pantry = piece('kitchenGraphitePantry');
+      const island = piece('kitchenGraphiteIsland'), hood = piece('kitchenGraphiteHood');
+      assert.ok(Math.abs(oven.min[2] - sink.max[2]) < .005, 'Sink meets oven');
+      assert.ok(Math.abs(sink.min[2] - (counter.position[2] + .565 * counter.scale)) < .005, 'Corner fits');
+      assert.ok(Math.abs(pantry.min[0] - counter.max[0]) < .005, 'Pantry meets counter');
+      assert.ok(island.min[0] - oven.max[0] > 2 * world.radius, 'Clear side aisle');
+      assert.ok(island.min[2] - counter.max[2] > 2 * world.radius, 'Clear rear aisle');
+      for (const model of ['kitchenThermos', 'kitchenLoftUtensils', 'kitchenEspresso', 'kitchenCupTray'])
+        assert.equal(piece(model).supportId, counter.instanceId);
+      assert.equal(piece('kitchenCanisters').supportId, island.instanceId);
+      assert.ok(hood.poweredOn && !hood.solid && hood.min[1] > island.max[1]);
+      for (const axis of [0,2]) assert.ok(Math.abs(hood.position[axis] - island.position[axis]) < .02);
+      const { NATIVE_MODEL_CATALOG, catScreenPoint, prepareNativeStep } = load('@/utils/native-room-world');
+      const wings = NATIVE_MODEL_CATALOG[island.modelId].supportSurfaces;
+      assert.equal(wings.length, 2);
+      assert.ok(wings.every(top => top.min[0] > .47 || top.max[0] < -.47), 'No items over the induction hob');
+      const { buildRoomActivity } = load('@/utils/room-activities');
+      const options = { ...frame, petSize, decorations: saved.placedDecorations, toys: [], ownedToyIds: [],
+        nativeWorld: world, homeOffset: saved.roomPetOffset, hungry: false, asleep: false };
+      const activity = buildRoomActivity(options, 0, 'islandSit', island.instanceId);
+      const approach = prepareNativeStep(activity, activity.steps[0], catScreenPoint(world.home, world), world, world.home[1]);
+      assert.equal(approach.native.blocked, false);
+      const start = approach.native.path.at(-1);
+      const jump = prepareNativeStep({ ...activity, steps: [approach,...activity.steps.slice(1)] },
+        activity.steps[1], catScreenPoint(start, world), world, start[1]);
+      assert.ok(jump.native.jump && !jump.native.blocked);
+      const landing = jump.native.path.at(-1);
+      assert.ok(landing[2] > island.position[2] + .47 * island.scale, 'Cat uses the clear end away from hob and tins');
+      for (const stool of world.objects.filter(o => o.modelId === 'kitchenBarStoolWire'))
+        assert.ok(findFurniturePerch(world.home, stool, world), 'Reachable copper stool at ' + frame.width);
     }
     const shown = buildNativeRoomWorld({ ...frame, petSize, decorations: preview.placedDecorations,
       toys: preview.placedToys, layerOrder: preview.roomLayerOrder, homeOffset: preview.roomPetOffset });

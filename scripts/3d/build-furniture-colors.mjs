@@ -5,6 +5,8 @@ import sharp from 'sharp';
 import { buildFurnitureMasks } from './build-furniture-masks.mjs';
 
 const rules = [
+  [/^kitchen(GraphiteHood|Canisters|WireBasket)$/, /^Brushed copper$/],
+  [/^kitchen(Graphite|BarStoolWire|Espresso|CupTray|Thermos)/, /^Powder coat$/],
   [/^kitchenLoft(Range|Sink|Pantry|Island)$/, /^Satin oak veneer$/],
   [/^kitchenBarStoolLoft$/, /^Loft tweed$/],
   [/^kitchenLoftUtensils$/, /^DED7CD$/],
