@@ -1,5 +1,6 @@
 """Original rugs, wall fixtures, lighting and an L-shaped sofa."""
 import math
+import living_room
 import bpy
 
 HOME_DETAIL_IDS = {
@@ -296,8 +297,7 @@ def build_home_detail(id, h):
             box('Corner sofa back cushion', (x, .235, 1.05), (.62, .31, .70), 'sage', .08)
         box('Long chaise cushion', (.67, -.56, .56), (.70, 1.82, .28), 'sage', .10)
         box('Chaise back cushion', (.66, .235, 1.05), (.69, .31, .70), 'sage', .08)
-        for y, size, shade in ((-.28, .46, 'F7AD53'), (-.65, .35, 'cream')):
-            pillow = box('Corner pillow', (.82, y, .69 + size * .5), (size, .23, size), shade, .065)
-            pillow.rotation_euler = (-.16, -.22, -1.32)
+        living_room.scatter(h, (.82, -.28, .922), .46, 'F5BC61', -.22, -1.32)
+        living_room.scatter(h, (.82, -.65, .872), .36, 'FDF0D8', -.16, -1.34)
     else:
         raise ValueError('Missing home detail builder: ' + id)

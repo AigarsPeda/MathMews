@@ -8,11 +8,11 @@ from room_finishes import rgb, texture_material
 
 SOFAS = {
     'sofaA': '97B398', 'sofaB': '97B398', 'sofaCornerSage': '9BB69F',
-    'sofaBlueClassic': '87AEC9', 'sofaCreamCloud': 'F4E4CD',
+    'sofaBlueClassic': '9BBFCF', 'sofaCreamCloud': 'F4E4CD',
     'sofaRoseTufted': 'DC9897', 'sofaTanLeather': 'BD7851',
 }
 TABLES = {
-    'livingTable': 'DAA46F', 'livingSmallTable': 'E8C39A', 'tableTan': 'D9A375',
+    'livingTable': 'DAA46F', 'livingSmallTable': 'E6B77D', 'tableTan': 'D9A375',
     'tablePink': 'ECADA4', 'tableBlue': '8EBBCB', 'tablePurple': 'BAA7CF',
 }
 SHELVES = {'shelfWood', 'shelfGreen', 'shelfBlue'}
@@ -75,6 +75,10 @@ def rug(model):
         'bathroomBathCarpet': ('A8D9D4', '498C95', 'FFFAE3', 'E4B26D'),
     }[model]
     design = np.zeros_like(x, dtype=int)
+    if model == 'carpetSmall':
+        # The flocked ivory pile follows a cloud-shaped silhouette.
+        pile = np.sin(11*x+2*y)*.008 + np.sin(9*y)*.007
+        return weave('Vanilla fleece', rgb('F8E7CD') + pile[:, :, None], rng)
     if model == 'carpetRound':
         # A scalloped medallion and a ring of paired leaves around the field.
         design[radius > .78] = 1
@@ -121,13 +125,6 @@ def upholstery(model):
         pores = rng.normal(0, .014, x.shape)
         return texture_material('Saddle leather', pixels + pores[:, :, None], pores, .44)
     return weave('Brushed linen', pixels, rng)
-
-
-def accent_pillow():
-    y, x = np.mgrid[0:1:128j, 0:1:128j]
-    plaid = ((x * 5 % 1 < .48).astype(float) + (y * 5 % 1 < .48)) * .39
-    pixels = rgb('E88158') + (rgb('FFF1C8') - rgb('E88158')) * plaid[:, :, None]
-    return weave('Apricot gingham', pixels, np.random.default_rng(20))
 
 
 def quilt(model):
@@ -228,13 +225,14 @@ def rounded_form(obj, cloth, radius, profile, upright=False, piping=None):
     project(obj, (0, 2) if upright else (0, 1))
 
 
-def cushion(obj, cloth, piping, upright, pillow=False):
+def cushion(obj, cloth, piping, upright, pillow=False, tailored=False):
     # Piping is integral to the deforming mesh. Plump throw pillows taper to
     # a round crown. The cat's seat keeps a broader level contact area.
     crown = [(.76, .78), (.92, .57), (.98, .34), (1, .14)] if pillow else [
         (.76, .90), (.94, .80), (1, .66)]
     profile = [(-1, .63), (-.86, .83), (-.48, .96), (0, 1), (.31, .985), (.40, .977)] + crown
-    rounded_form(obj, cloth, .68 if pillow else .54, profile, upright, piping)
+    radius = (.57 if pillow else .48) if tailored else (.68 if pillow else .54)
+    rounded_form(obj, cloth, radius, profile, upright, piping)
 
 
 def soft_edge(obj, radius, upright=False, finish=None):
@@ -252,10 +250,9 @@ def finish_interior(model, objects, material):
             name = obj.name.lower()
             if 'cushion' in name:
                 back = 'back' in name
-                cushion(obj, cloth, welt, back, pillow=back)
-            elif 'pillow' in name:
-                fabric = accent_pillow() if name.startswith('coral') else obj.data.materials[0]
-                cushion(obj, fabric, welt, True, pillow=True)
+                cushion(obj, cloth, None if model == 'sofaBlueClassic' else welt, back, pillow=back, tailored=True)
+            elif name.startswith('tailored arm'):
+                soft_edge(obj, .72, finish=cloth)
             elif name.startswith(('rounded arm', 'rolled arm', 'left sofa arm', 'long chaise arm')):
                 cushion(obj, cloth, welt, False)
             elif name.endswith('base') or name.endswith('back'):
@@ -295,7 +292,7 @@ def finish_interior(model, objects, material):
         front = cabinet_front(model) if model in CABINETS else None
         for obj in objects:
             if obj.name.startswith('Rounded tabletop'):
-                radius = .89 if model == 'livingSmallTable' else .68 if model in TABLES else .32
+                radius = .88 if model == 'livingTable' else .62 if model in TABLES else .32
                 soft_edge(obj, radius, finish=oak)
             elif obj.name.startswith(('Rounded cabinet top', 'Recessed apron')):
                 soft_edge(obj, .46 if model in TABLES else .28, finish=oak)

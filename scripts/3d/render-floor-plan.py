@@ -141,8 +141,8 @@ def item(model, span):
     art.render(OUT / (model + '.webp'))
 
 
-soft_only = '--soft' in art.ARGS
-if not soft_only:
+selected = art.LIVING_IDS if '--living' in art.ARGS else art.SOFT_IDS if '--soft' in art.ARGS else None
+if selected is None:
     frame()
     contact_shadow(bpy.context.scene)
     entrance()
@@ -155,7 +155,7 @@ for model, meta in catalog.items():
     # Keep the native pivot at the exact centre, including asymmetric models.
     radius = max(abs(meta[key][axis]) for key in ('min', 'max') for axis in (0, 2))
     span = round(2 * radius * 1.32 + .38 * meta['max'][1], 5)
-    if not soft_only or model in art.SOFT_IDS:
+    if selected is None or model in selected:
         item(model, span)
     sources.append(f'  "{model}": {{ source: require("@/assets/3d/plan/{model}.webp"), span: {span} }},')
 (art.ROOT / 'constants/floor-plan-models.ts').write_text(

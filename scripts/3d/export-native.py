@@ -132,6 +132,7 @@ def animate_meal_bowl(objects,root):
 
 def items():
  selected=[a.split('=',1)[1] for a in ARGS if a.startswith('--id=')]
+ if '--living' in ARGS:selected.extend(scope['LIVING_IDS'])
  if '--soft' in ARGS:selected.extend(scope['SOFT_IDS'])
  if '--interiors' in ARGS:selected.extend(scope['DETAIL_IDS'])
  existing_metadata=json.loads((OUT/'catalog.json').read_text()) if (OUT/'catalog.json').exists() else {}
@@ -218,7 +219,7 @@ def items():
    metadata[id]['collisionBoxes']=[]
    for obj in objects:
     if obj.type not in ('MESH','CURVE'):continue
-    if id in PLAYABLE_PLANTS and obj.name not in ('Ceramic planter','Pot rim','Soil'):continue
+    if id in PLAYABLE_PLANTS and obj.name not in ('Ceramic planter','Pot rim','Soil') and not obj.name.startswith('Plant stand'):continue
     if obj.name in ('Dangling toy','Hanging toy string') or obj.name.startswith('Rope ring'):continue
     if id=='lampFloorArc' and obj.name=='Brass arch stem':
      # One box around the curved stem fills the air below its arch. Short

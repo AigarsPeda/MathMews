@@ -1,5 +1,6 @@
 """Authored room furniture and friendly Halloween props, shared by PNG and GLB exports."""
 import math
+import living_room
 from bedroom_additions import BEDROOM_ADDITION_IDS, build_bedroom_addition, add_bed_quilt
 from fridge_interior import add_fridge_interior
 import bpy
@@ -97,32 +98,46 @@ def build_store_furniture(id, h):
     elif id.startswith('sofa'):
         color = {'sofaBlueClassic': 'blue', 'sofaRoseTufted': 'pink', 'sofaTanLeather': 'brown', 'sofaCreamCloud': 'cream'}[id]
         cloud = id == 'sofaCreamCloud'
-        feet(2.4, 1.08, .20, 'gold' if id == 'sofaRoseTufted' else 'wood')
-        box('Upholstered base', (0, 0, .37), (2.4, 1.12, .32), color, .15)
+        # Recessed plinth and deeper skirt on the low blue loveseat.
+        blue = id == 'sofaBlueClassic'
+        for side in (-1, 1):
+            for end in (-1, 1):
+                living_room.turned(h, 'Turned foot', (side*1.03, end*.423, .004),
+                                   (side*.994, end*.38, .235), .052, .075,
+                                   'D39A55' if id == 'sofaRoseTufted' else 'AC7047')
+        box('Upholstered base', (0, 0, .295 if blue else .335), (2.4, 1.12, .417 if blue else .355), color, .15)
         # Every variant retains the open .70-high resting surface used by the cat.
-        box('Sofa back', (0, .475, .90), (2.4, .19, .84), color, .13)
+        box('Sofa back', (0, .475, .84), (2.36, .19, .75), color, .13)
         for x in (-1.09, 1.09):
             if cloud:
                 sphere('Cloud arm', (x, -.02, .63), (.19, .60, .37), color)
             else:
-                box('Rolled arm', (x, -.02, .64), (.30, 1.10, .65), color, .13)
+                if blue:
+                    box('Tailored arm', (x, -.02, .55), (.30, 1.10, .89), color, .128)
+                else:
+                    box('Rolled arm', (x, -.02, .64), (.30, 1.10, .65), color, .13)
                 if id == 'sofaTanLeather':
                     box('Wooden arm trim', (x, -.02, .96), (.29, .94, .065), 'wood', .03)
         for x in (-.465, .465):
             box('Seat cushion', (x, -.10, .56), (.918, .89, .28), color, .10)
-            back = box('Back cushion', (x, .305, 1.05), (.93, .32, .71), color, .09)
-            back.rotation_euler.x = -.085
+            back = box('Back cushion', (x, .322, 1.054), (.96, .332, .765), color, .09)
+            back.rotation_euler.x = -.134
         if id == 'sofaRoseTufted':
             for x in (-.73, -.24, .24, .73):
-                for z in (.94, 1.16):
-                    sphere('Tuft button', (x, .16, z), (.029, .028, .029), 'rose')
-        if id == 'sofaBlueClassic':
-            pillow = box('Coral check pillow', (.735, .055, .91), (.37, .20, .44), 'cream', .07)
-            pillow.rotation_euler = (-.05, .18, -.04)
+                for z in (.964, 1.159):
+                    sphere('Tuft button', (x, .148 if z < 1 else .166, z), (.032, .036, .032), 'rose')
+        if blue:
+            living_room.scatter(h, (-.754, .106, .912), .404, 'EE8B8A', -.26, .21)
+            living_room.scatter(h, (.762, .106, .943), .453, 'E87889', .155, -.12)
+            living_room.scatter(h, (-.431, .128, .866), .323, 'FFBF4C', -.21, .03)
+            living_room.rosette(h, (.448, .111, .88), .187, 'FFCCBC', True)
         elif cloud:
-            for side, shade in ((-1, 'FFCD60'), (1, 'F59955')):
-                pillow = box('Sunrise pillow', (side * .72, .055, .93), (.39, .21, .48), shade, .09)
-                pillow.rotation_euler = (-.05, side * .18, -side * .04)
+            living_room.scatter(h, (-.738, .113, .915), .42, 'FFCD60', -.24, .12)
+            living_room.scatter(h, (.738, .113, .915), .42, 'F59955', .18, -.07)
+        elif id == 'sofaRoseTufted':
+            living_room.rosette(h, (.721, .088, .903), .224, 'FFE5C8', True)
+        else:
+            living_room.scatter(h, (.735, .107, .919), .407, '829A89', .19, -.11)
 
     elif id == 'kitchenFridge':
         for x in (-.525, .525):

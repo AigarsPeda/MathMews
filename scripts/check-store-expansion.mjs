@@ -297,6 +297,23 @@ const dimensions = id => {
   return object.max.map((value,axis) => value-object.min[axis]);
 };
 const diningHeight = dimensions('kitchenDiningTable')[1], chairHeight = dimensions('kitchenChairMint')[1];
+const living = sections.DECORATION_IDS_BY_STORE_TAB.living;
+for (const id of ['sofaBlueClassic', 'livingSmallTable', 'carpetSmall', 'sofaPillow', 'livingShelvingA',
+  'livingShelvingB', 'shelfWood', 'plantTallGreen', 'officeClockAni', 'japaneseCup', 'booksPile']) {
+  assert.equal(living.filter(item => item === id).length, 1, `${id} is available once in the living room`);
+}
+const [diameter, coffeeHeight, depth] = dimensions('livingSmallTable');
+const [sofaWidth] = dimensions('sofaBlueClassic');
+const blueSofa = native.buildNativeRoomWorld({ ...base, petSize: roomSizes.ROOM_CAT_SIZE, sizeScale: roomSizes.ROOM_OBJECT_SCALE,
+  decorations: appendPlacedDecoration([], 'sofaBlueClassic') }).objects[0];
+assert.ok(Math.abs(diameter - depth) < .01 && diameter > sofaWidth * .32 && diameter < sofaWidth * .5,
+  'The round table fits in front of one cushion at the default shop sizes');
+assert.ok(coffeeHeight < blueSofa.seat[1] - native.FLOOR_Y && coffeeHeight < diningHeight,
+  'The coffee table stays below seat height');
+assert.ok(dimensions('carpetSmall')[0] > diameter && dimensions('carpetSmall')[0] < sofaWidth,
+  'The cloud rug spans the coffee table without covering the full sofa width');
+assert.ok(dimensions('livingBook')[0] + dimensions('japaneseCup')[0] < diameter,
+  'The journal and cup fit side by side');
 assert.ok(diningHeight > .70 && diningHeight < .82 && chairHeight > diningHeight && chairHeight < .95,
   'Dining surfaces and chair backs use compatible human dimensions in the baseline room');
 const starter = createDefaultGameSave().pet;

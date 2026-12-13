@@ -258,11 +258,12 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   function OverlayProbe() { return React.createElement(load('@/components/pet/RoomPlacementOverlay').RoomPlacementOverlay, stageProps); }
   const playback = { kind: 'segment', mood: 'idle' };
   function StageProbe() {
-    if (stageProps.previewFinish) {
+    if (stageProps.previewFinish || stageProps.previewDecoration) {
       mocks['./NativeRoomScene'] = { NativeRoomScene: view('NativeRoomScene') };
       mocks['@/components/pet/native/NativeRoomPreview'] = load('./components/pet/native/NativeRoomPreview');
       return React.createElement(load('./components/store/StorePreviewSheet').StorePreviewSheet, {
-        pet: game.pet, item: { kind: 'room', id: stageProps.previewFinish, name: 'Finish', owned: false }, coins: 0,
+        pet: game.pet, item: { kind: stageProps.previewDecoration ? 'decoration' : 'room',
+          id: stageProps.previewDecoration ?? stageProps.previewFinish, name: 'Preview', owned: false }, coins: 0,
       });
     }
     return React.createElement(load('@/components/pet/PetStage').PetStage, {
@@ -369,6 +370,33 @@ test(`Wall and floor previews preserve the measured room and all furniture poses
       assert.equal(scene.floorId, floor);
       assert.deepEqual(scene.world, original);
     }
+  } finally { await h.close(); }
+});
+
+test(`A rug preview replaces only the main rug and leaves the saved layout intact (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const small = { instanceId: 'runner', decorationId: 'rugStripedRunner', scale: .8, offset: { x: .35, y: .1 } };
+    const main = { instanceId: 'main', decorationId: 'carpetRound', rotationDegrees: 30, scale: 3, offset: { x: 0, y: .2 } };
+    const placedDecorations = [small, main];
+    const saved = JSON.stringify(placedDecorations);
+    await h.setGame({ pet: { ...h.game.pet, placedDecorations } });
+    await h.setStage({ placedDecorations, onVisitHomeRoom() {} });
+    await h.update(() => h.props('AnimatedView:onLayout')({ nativeEvent: { layout: { width: 358, height: 398 } } }));
+    const { roomItemAnchor } = h.load('@/utils/room-item-placement');
+    const previous = h.props('NativeRoomScene').world.objects.find(o => o.instanceId === 'main');
+    const anchor = roomItemAnchor(previous, 358);
+    await h.setStage({ previewDecoration: 'carpetSmall' });
+    assert.equal(h.props('NativeRoomScene').world.width, 358);
+    const rugs = h.props('NativeRoomScene').world.objects.filter(o => /carpet|rug/i.test(o.modelId));
+    assert.equal(rugs.length, 2);
+    assert.equal(rugs.find(o => o.instanceId === 'runner').modelId, 'rugStripedRunner');
+    const sample = rugs.find(o => o.instanceId === 'main');
+    assert.equal(sample.modelId, 'carpetSmall');
+    const point = roomItemAnchor(sample, 358);
+    assert.ok(Math.hypot(anchor.x - point.x, anchor.y - point.y) < .01, 'A differently sized rug stays centred on the original');
+    assert.ok(Math.abs(sample.heading - Math.PI / 6) < 1e-6);
+    assert.equal(JSON.stringify(placedDecorations), saved);
   } finally { await h.close(); }
 });
 

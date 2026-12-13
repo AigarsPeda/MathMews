@@ -2,7 +2,7 @@ import { plantPerchCandidates } from '@/utils/native-plant-perch';
 import { lampFoot, lampFootRadius } from '@/utils/native-soft-contact';
 import { sofaBallPosition } from '@/utils/sofa-ball-roll';
 import { surfaceContains } from '@/utils/room-support-surface';
-import { restoreRoomSupports } from '@/utils/room-support';
+import { restoreRoomSupports, roomSupportGroup, transformRoomObject } from '@/utils/room-support';
 import { isDecorationOpen } from '@/constants/item-interactions';
 import { CAT_FURNITURE, isFurniturePerch } from '@/constants/cat-furniture';
 import { catJourneyGait } from '@/utils/native-cat-gaits';
@@ -449,6 +449,25 @@ export function placeNativePreview(world: NativeRoomWorld, id: string): void {
         distance = d;
       }
     }
+  if (!best && isSeatingSofaDecorationId(object.modelId)) {
+    // In a furnished room a second sofa often won't fit. Try the new
+    // upholstery in the existing seat's footprint in this preview only.
+    const seat = world.objects.find(o => o !== object && isSeatingSofaDecorationId(o.modelId));
+    if (seat) {
+      const front = (o: NativeRoomObject) => o.modelId === 'sofaB' ? Math.PI / 2 : 0;
+      const heading = seat.heading + front(seat) - front(object);
+      const pose = transformRoomObject(object, seat.position, heading);
+      const fit = Math.min(1, ...[0, 2].map(i => (seat.max[i] - seat.min[i]) / (pose.max[i] - pose.min[i])));
+      const scale = object.scale * fit;
+      const position = seat.position.map((v, i) => i === 1 ? v :
+        (seat.min[i] + seat.max[i]) / 2 - ((pose.min[i] + pose.max[i]) / 2 - v) * fit) as Vec3;
+      const hidden = new Set(roomSupportGroup(world.objects, [seat.instanceId]));
+      world.objects = world.objects.filter(o => !hidden.has(o) && o !== object);
+      world.objects.push(transformRoomObject(object, position, heading, scale));
+      world.home = nearestFree(world.home, world);
+    }
+    return;
+  }
   if (!best)
     return;
   const shift = [best[0] - center[0], 0, best[1] - center[2]];

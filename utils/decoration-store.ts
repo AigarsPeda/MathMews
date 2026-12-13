@@ -132,6 +132,11 @@ export const WINDOW_DECORATION_STORE_IDS = storeIds(WINDOW_DECORATION_IDS, ["bat
 /** Room and theme collections intentionally share items with type categories. */
 export const JAPANESE_DECORATION_STORE_IDS = storeIds(JAPANESE_DECORATION_IDS, ["windowJapaneseL"]);
 export const LIVING_ROOM_DECORATION_STORE_IDS = storeIds(
+  // Group the matching furnishings and accessories before the other room styles.
+  ["sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
+   "livingShelvingA", "livingShelvingB", "shelfWood", "plantTallGreen",
+   "windowOakWide", "curtainCreamLinen", "officeClockAni", "booksPile",
+   "japaneseCup", "plantSmall", "poster1", "lampTableCeramic"],
   LIVING_ROOM_DECORATION_IDS, SOFA_DECORATION_STORE_IDS, TV_DECORATION_STORE_IDS,
   CARPET_DECORATION_IDS, LAMP_DECORATION_IDS, CURTAIN_DECORATION_IDS, [
     "chairClassicA", "tableTan", "tablePink", "tableBlue", "tablePurple",

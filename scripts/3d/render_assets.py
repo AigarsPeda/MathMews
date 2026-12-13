@@ -11,7 +11,10 @@ from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
 from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
+import living_room
 from interior_details import DETAIL_IDS, SOFT_IDS, TABLES, SHELVES, BOOKS, PRINTS, finish_interior
+LIVING_IDS=living_room.LIVING_IDS
+DETAIL_IDS=DETAIL_IDS | LIVING_IDS
 OUT=ROOT/'assets/3d'
 OUT.mkdir(parents=True,exist_ok=True)
 BLENDER_OUT=Path(os.environ.get('BRAINPET_BLENDER_ASSET_DIR',str(ROOT.parent/'BrainPet-blender-assest'))).expanduser().resolve()
@@ -262,25 +265,19 @@ def legs(w=1.7,d=.9,h=.9,color='wood'):
   for y in [-d/2,d/2]:box('Leg',(x,y,h/2),(.11,.11,h),color,.04)
 
 def table(id,desk=False):
+ if id in TABLES:return living_room.table(globals(),id)
  color=color_for(id);w=2.1 if desk else 1.7;d=1.15
  box('Rounded tabletop',(0,0,1.0),(w,d,.13),'wood' if 'wood' in id.lower() or desk else color,.08)
- if id in TABLES:
-  box('Recessed apron',(0,0,.895),(1.46,.86,.10),'996340',.04)
-  for x in (-.58,.58):
-   for y in (-.31,.31):
-    bpy.ops.mesh.primitive_cone_add(vertices=16,radius1=.053,radius2=.067,depth=.88,location=(x,y,.44))
-    leg=finish(bpy.context.object,'Tapered oak leg','B17A50')
-    for face in leg.data.polygons:face.use_smooth=len(face.vertices)==4
-    cylinder('Brass ferrule',(x,y,.065),.056,.10,material('Antique brass','D6A058',.34,.4))
- else:legs(w*.82,d*.72,.93)
+ legs(w*.82,d*.72,.93)
  if desk:
   box('Drawer unit',(.68,.03,.60),(.57,.84,.65),color,.06)
   for z in [.43,.68]:box('Drawer face',(.68,-.411,z),(.48,.035,.20),'cream',.025);box('Drawer handle',(.68,-.445,z),(.15,.055,.035),'gold',.015)
 
 def sofa(id):
  color='sage';w=2.4
- legs(1.8,.65,.24)
- box('Sofa base',(0,0,.37),(w,1.03,.32),color,.16)
+ for x in (-.95,.95):
+  for y in (-.34,.34):living_room.turned(globals(),'Oak bun foot',(x,y,0),(x,y,.26),.052,.084,'AB7148')
+ box('Sofa base',(0,0,.32),(w,1.03,.36),color,.16)
  box('Upholstered back',(0,.44,.84),(w,.18,.79),color,.16)
  for x in [-1.075,1.075]:box('Rounded arm',(x,-.01,.65),(.35,1.06,.69),color,.13)
  for x in (-.46,.46):
@@ -288,11 +285,15 @@ def sofa(id):
   back=box('Back cushion',(x,.319,1.0),(.93,.30,.60),color,.12)
   back.rotation_euler.x=-.09
  # Tuck the pillow beside the arm to keep the launch path to a nearby seat open.
- p=box('Coral accent pillow',(.745,.08,.90),(.34,.19,.42),'pink',.10)
- p.rotation_euler=(-.05,.16,-.04)
+ living_room.scatter(globals(),(.745,.08,.898),.382,'F2AD68',.145,-.07)
 
 def chair(id):
  gaming='gaming' in id.lower();office='office' in id.lower();color=color_for(id)
+ if id.startswith('chairClassic'):
+  color='A5C0AD'
+  box('Oak seat rail',(0,0,.554),(.732,.67,.085),'D4A06A',.04)
+  for x in (-.24,.24):
+   cylinder('Bent oak upright',(x,.325,1.08),.035,.85,'C88E59',rotation=(-.07,0,0))
  box('Seat',(0,0,.67),(.83,.76,.25),color,.12)
  box('Backrest',(0,.29,1.16),(.84,.17,.87),color,.13)
  if office or gaming:
@@ -307,16 +308,15 @@ def chair(id):
  if gaming:box('Head rest',(0,.22,1.65),(.47,.23,.22),'cream',.08)
 
 def shelf(id):
+ if id in living_room.WALL_SHELVES:return living_room.wall_shelf(globals(),id)
  low=id.lower();wall=any(s in low for s in ['longshelf','smallshelf','shelving','japaneseshelf'])
  if wall:
   box('Wall shelf',(0,0,.25),(2.0,.42,.14),'wood',.045)
   for x in [-.65,.65]:box('Shelf bracket',(x,.16,.15),(.08,.12,.34),'cream',.02)
  else:
   color='wood' if id=='shelfWood' else color_for(id);h=2.1
-  for x in [-.68,.68]:box('Shelf side',(x,0,h/2),(.12,.65,h),color,.04)
-  box('Shelf back',(0,.31,h/2),(1.45,.06,h),color,.035)
-  for z in [.12,.72,1.32,2.03]:box('Shelf',(0,0,z),(1.46,.70,.11),'wood',.045)
   if id in SHELVES:
+   living_room.shelf_frame(globals(),id,color)
    for i,height in enumerate((.38,.46,.43,.32,.45,.37,.40)):
     x=-.515+i*.155
     box('Clothbound volume',(x,-.045,.775+height/2),(.142,.38,height),
@@ -326,6 +326,9 @@ def shelf(id):
    box('Linen lid',(-.31,-.02,1.67),(.51,.48,.06),'paper',.015)
    box('Pull tab',(-.31,-.254,1.55),(.12,.023,.048),'976348',.012)
   else:
+   for x in [-.68,.68]:box('Shelf side',(x,0,h/2),(.12,.65,h),color,.04)
+   box('Shelf back',(0,.31,h/2),(1.45,.06,h),color,.035)
+   for z in [.12,.72,1.32,2.03]:box('Shelf',(0,0,z),(1.46,.70,.11),'wood',.045)
    for index,x in enumerate([-.40,-.16,.1,.35]):box('Book',(x,.02,.97),(.14,.29,.41),['rose','blue','gold','sage'][index],.018)
   vase((.28,0,1.48),'cream',.45)
 
@@ -345,11 +348,16 @@ def closet(id):
    box('Cabinet door',(x,-.395,h/2),(.70,.05,h-.17),'cream' if color=='wood' else color,.03)
    box('Door handle',(x+(.21 if x<0 else -.21),-.45,h/2),(.045,.08,.23),'gold' if color=='wood' else 'dark',.015)
 
-def plant_leaf(index,loc,angle):
+def plant_leaf(index,loc,angle,sword=False):
  # A folded, tapered blade with a darker underside and a fine central vein.
  parent=empty(f'Leaf attachment {index}',loc);parent.rotation_euler.z=angle
  length=.49;width=.145;rows=12;cols=4;vertices=[];faces=[]
  def surface(u,v):
+  if sword:
+   # Cupped, pointed leaves rise from the same wind and paw pivots.
+   arc=.138+.128*(index%3)
+   span=math.sin(math.pi*u)**.67
+   return (.04+arc*u**1.65+.043*abs(v)*span,.129*v*span, (.735+.122*(index%6))*u)
   return (length*u,width*math.sin(math.pi*u)**.72*v,.027*math.sin(math.pi*u)-.055*u*u+.018*abs(v)*math.sin(math.pi*u))
  for side in [1,-1]:
   for row in range(rows+1):
@@ -364,9 +372,14 @@ def plant_leaf(index,loc,angle):
  for a,b in zip(border,border[1:]+border[:1]):faces.append((a,a+layer,b+layer,b))
  mesh=bpy.data.meshes.new(f'Leaf blade {index}');mesh.from_pydata(vertices,[],faces);mesh.update()
  leaf=bpy.data.objects.new(f'Leaf blade {index}',mesh);bpy.context.collection.objects.link(leaf);leaf.parent=parent
- mesh.materials.append(material('Deep leaf green',['315D3B','396847','2D5737'][index%3],roughness=.48));mesh.materials.append(material('Leaf underside','426C47',roughness=.65))
+ if sword:
+  mesh.materials.append(material('Olive blade',('697C26','92A038','556B23')[index%3],roughness=.48))
+  mesh.materials.append(material('Olive underside','6D8329',roughness=.65))
+ else:
+  mesh.materials.append(material('Deep leaf green',['315D3B','396847','2D5737'][index%3],roughness=.48))
+  mesh.materials.append(material('Leaf underside','426C47',roughness=.65))
  for polygon in mesh.polygons:polygon.use_smooth=True;polygon.material_index=1 if polygon.index<rows*cols*2 and polygon.index%2 else 0
- vein=material('Leaf veins','51784C',roughness=.65)
+ vein=material('Leaf veins','A8BA51' if sword else '51784C',roughness=.65)
  curve(f'Leaf midrib {index}',[tuple(v+.006 if k==2 else v for k,v in enumerate(surface(u,0))) for u in [0,.25,.5,.75,.95]],.0028,vein,parent)
  for row in [1,2,3]:
   u=row*.2
@@ -377,17 +390,26 @@ def plant_leaf(index,loc,angle):
 def plant(id):
  low=id.lower();color=color_for(id);cactus='cactus' in low;bonsai='bonsai' in low;sunflower='sunflower' in low
  pot=material('Terracotta planter','B86C4B',roughness=.78) if id in ('plantSmall','plantA','plantB','plantE','plantPotted') else color
- planter=cylinder('Ceramic planter',(0,0,.24),.33,.44,pot)
- # Open the pot's top so the soil is visible below its rounded rim.
- mesh=bmesh.new();mesh.from_mesh(planter.data)
- bmesh.ops.delete(mesh,geom=[face for face in mesh.faces if face.normal.z>.5],context='FACES_ONLY')
- mesh.to_mesh(planter.data);mesh.free()
- wall=planter.modifiers.new('Planter wall','SOLIDIFY');wall.thickness=.025
- torus('Pot rim',(0,0,.43),.31,.03,pot);cylinder('Soil',(0,0,.445),.285,.02,material('Dark potting soil','45362A',roughness=1))
+ if id in living_room.TALL_PLANTS:
+  living_room.planter(globals(),id)
+ else:
+  planter=cylinder('Ceramic planter',(0,0,.24),.33,.44,pot)
+  # Open the pot's top so the soil is visible below its rounded rim.
+  mesh=bmesh.new();mesh.from_mesh(planter.data)
+  bmesh.ops.delete(mesh,geom=[face for face in mesh.faces if face.normal.z>.5],context='FACES_ONLY')
+  mesh.to_mesh(planter.data);mesh.free()
+  wall=planter.modifiers.new('Planter wall','SOLIDIFY');wall.thickness=.025
+  torus('Pot rim',(0,0,.43),.31,.03,pot)
+ cylinder('Soil',(0,0,.445),.285,.02,material('Dark potting soil','45362A',roughness=1))
  for n in range(18):
   angle=n*2.4;r=.25*math.sqrt((n+.5)/18)
   sphere('Soil grain',(r*math.cos(angle),r*math.sin(angle),.457),(.012,.009,.006),material('Soil grains','685342',roughness=1))
- if cactus:
+ if id in living_room.TALL_PLANTS:
+  for i in range(9):
+   angle=i*2.4
+   radius=.09+.04*((i+1)%3)
+   plant_leaf(i+1,(radius*math.cos(angle),radius*math.sin(angle),.434),angle,True)
+ elif cactus:
   cylinder('Cactus',(0,0,.87),.15,.85,'green');sphere('Cactus top',(0,0,1.29),(.15,.15,.16),'green')
   for side in [-1,1]:curve('Cactus arm',[(0,0,.83),(side*.32,0,.86),(side*.32,0,1.12)],.085,'green')
  elif bonsai:
@@ -476,6 +498,7 @@ def book(id):
  count=4 if pile else 3 if notebooks else 1
  for i in range(count):
   color=['rose','sage','blue','gold'][i] if count>1 else color_for(id)
+  if id in ('livingBook','booksPile'):color=('BA7F99','86A6C0','F2BC7B','8DB49A')[i]
   if id in BOOKS:
    # Rotate the pages, spine and boards as a single bound volume.
    binding=empty('Binding',(0,0,.12+i*.17))
@@ -484,6 +507,11 @@ def book(id):
     box(name,(0,0,z),(1,.68,.022),color,.008,binding)
    box('Pages',(0,0,0),(.93,.64,.13),'paper',.01,binding)
    box('Spine',(-.465,0,0),(.07,.68,.18),color,.025,binding)
+   if id in ('livingBook','booksPile'):
+    for x in (-.375,.375):box('Gilt foil rule',(x,0,.085),(.013,.635,.001),'F5DA87',0,binding)
+    box('Stamped title',(0,.11,.085),(.42,.062,.001),'FFEBD1',0,binding)
+    box('Subtitle',(0,.013,.085),(.27,.019,.001),'F8D593',0,binding)
+    for y in (-.191,.191):box('Leather spine bands',(-.467,y,0),(.072,.043,.175),'E9C07A',.016,binding)
    box('Bookmark',(.19,-.311,0),(.062,.065,.012),'B85441',.004,binding)
    continue
   cover=box('Book cover',(0,0,.12+i*.17),(1.0,.68,.17),color,.025);cover.rotation_euler.z=.08*i
@@ -526,6 +554,7 @@ def poster(id):
 
 
 def carpet(id):
+ if id=='carpetSmall':return living_room.cloud_rug(globals())
  roundrug='round' in id.lower();color=color_for(id)
  if roundrug:
   o=cylinder('Round rug',(0,0,.045),.85,.055,color);torus('Rug binding',(0,0,.075),.81,.019,'cream')
@@ -620,10 +649,12 @@ def small_object(id,t=0):
   else:cylinder('Candle',(0,0,.40),.20,.75,'cream');sphere('Flame',(0,0,.84),(.065,.065,.13),'gold')
  elif 'carton' in low or 'box' in low:
   box('Storage box',(0,0,.45),(1.1,.85,.83),'wood' if 'carton' in low else 'cream',.055);box('Box lid',(0,0,.89),(1.16,.9,.10),color,.05);box('Box label',(0,-.446,.5),(.41,.018,.21),'paper',.015)
+ elif id=='japaneseCup':living_room.teacup(globals())
  elif 'cup' in low or 'tea' in low:
   cylinder('Cup',(0,0,.29),.23,.48,color);torus('Cup rim',(0,0,.53),.20,.04,color);cylinder('Tea',(0,0,.523),.18,.01,'brown');torus('Handle',(.27,0,.30),.13,.036,color,rotation=(math.pi/2,0,0))
  elif 'dish' in low:cylinder('Plate',(0,0,.05),.48,.06,'cream');torus('Plate rim',(0,0,.08),.44,.035,'cream')
  elif 'vase' in low:vase((0,0,0),color)
+ elif id=='sofaPillow':living_room.rosette(globals(),(0,0,.213),.411,'E98897')
  elif 'pillow' in low:box('Pillow',(0,0,.22),(.9,.7,.4),'pink',.17)
  elif 'duck' in low:
   sphere('Duck body',(0,0,.3),(.4,.3,.28),'gold');sphere('Duck head',(0,-.18,.64),(.23,.23,.23),'gold');box('Beak',(0,-.42,.60),(.19,.23,.07),'orange',.035)
@@ -643,6 +674,7 @@ def small_object(id,t=0):
  elif 'headset' in low:
   torus('Headset band',(0,0,.6),.39,.045,'dark',rotation=(math.pi/2,0,0))
   for x in [-.4,.4]:sphere('Ear cup',(x,0,.46),(.13,.12,.20),'blue')
+ elif id=='livingSpeaker':living_room.speaker(globals())
  elif 'speaker' in low:
   box('Speaker',(0,0,.69),(.59,.45,1.30),'wood',.04)
   for z,r in [(.43,.17),(.93,.10)]:cylinder('Speaker cone',(0,-.24,z),r,.04,'dark',rotation=(math.pi/2,0,0))
@@ -660,11 +692,12 @@ def small_object(id,t=0):
   cylinder('Bin',(0,0,.43),.37,.80,color);torus('Bin rim',(0,0,.82),.35,.025,'cream')
   if 'full' in low: sphere('Crumpled paper',(0,0,.82),(.29,.24,.23),'paper')
  elif 'clock' in low:
-  cylinder('Clock body',(0,0,.60),.54,.10,'wood',rotation=(math.pi/2,0,0));cylinder('Clock face',(0,-.063,.60),.48,.02,'cream',rotation=(math.pi/2,0,0))
+  living_room.clock(globals())
   curve('Hour hand',[(0,-.08,.60),(.12,-.08,.83)],.018,'dark');curve('Minute hand',[(0,-.085,.60),(-.32,-.085,.65+t*.15)],.012,'dark')
  elif 'tissues' in low or 'toiletpaper' in low:
   if 'toilet' in low:cylinder('Paper roll',(0,0,.28),.25,.50,'cream');cylinder('Roll core',(0,0,.537),.065,.018,'wood')
   else:box('Tissue box',(0,0,.17),(.85,.50,.30),'blue',.04);box('Tissue',(0,0,.46),(.28,.05,.39),'white',.02)
+ elif id=='livingAirCon':living_room.air_conditioner(globals())
  elif 'ac' in low or 'aircon' in low:
   box('Air conditioner',(0,0,.40),(1.65,.37,.72),'cream',.08)
   for z in [.25,.31,.37]:box('Vent',(0,-.20,z),(1.33,.015,.025),'silver',.01)
@@ -945,6 +978,8 @@ def branding():
 
 def main():
  entries=json.loads((ROOT/'scripts/3d/inventory.json').read_text())['entries']
+ if ONLY=='living':
+  render_furniture([e for e in entries if e['id'] in LIVING_IDS]);return
  if ONLY=='soft':
   render_furniture([e for e in entries if e['id'] in SOFT_IDS]);return
  if ONLY=='interiors':

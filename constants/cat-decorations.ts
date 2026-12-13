@@ -330,13 +330,6 @@ export function getDecorationDisplaySize(decorationId: string | undefined): numb
   return entry?.displaySize ?? 40;
 }
 
-/** Max dimension for store card previews. */
-export function getDecorationStorePreviewSize(
-  decorationId: string | undefined,
-): number {
-  return Math.round(getDecorationDisplaySize(decorationId) * 1.35);
-}
-
 /** Some animated items preview better on the opposite-wall frame set. */
 export function getDecorationStorePreviewWallFlipped(
   decorationId: CatDecorationId,

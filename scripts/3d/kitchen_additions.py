@@ -147,11 +147,13 @@ def build_kitchen_addition(id, h):
             curve('Curved rocking runner', [(x, -.72, .16), (x, -.38, .065), (x, 0, .04), (x, .43, .08), (x, .76, .19)], .045, 'wood')
             for y in (-.24, .25):
                 cylinder('Rocker seat support', (x, y, .30), .032, .48, 'wood')
-            box('Rocking chair armrest', (x, -.045, .83), (.10, .73, .09), 'wood', .035)
+            box('Rocking chair armrest', (x, -.045, .83), (.105, .73, .094), 'D69F65', .035)
             cylinder('Armrest post', (x, -.27, .68), .026, .29, 'wood')
             curve('Rocker back side', [(x, .27, .53), (x, .33, 1.30)], .038, 'wood')
         box('Oak rocker seat', (0, 0, .55), (.72, .71, .11), 'wood', .055)
-        box('Soft sage seat pad', (0, -.035, .625), (.64, .64, .13), 'sage', .08)
+        box('Soft sage seat pad', (0, -.035, .625), (.64, .64, .13), 'A0BCA7', .08)
+        for x in (-.123, .123):
+            sphere('Honey tuft', (x, .258, .972), (.027,.012,.027), 'E5AD61')
         # Follow the spindle slope, leaving the full pad available for landing.
         pillow = box('Rocker back pillow', (0, .323, .95), (.56, .128, .53), 'cream', .08)
         pillow.rotation_euler.x = -.075
@@ -166,10 +168,16 @@ def build_kitchen_addition(id, h):
         box('Dark firebox recess', (0, .087, .53), (.99, .025, .80), 'dark', .035)
         for x in (-.64, .64):
             box('Cream stone pillar', (x, -.025, .70), (.26, .41, 1.22), 'cream', .035)
-            for z in (.37, .62, .87, 1.12):
-                box('Stonework joint', (x, -.234, z), (.23, .010, .013), 'paper', .003)
+            for i in (-1, 0, 1):
+                box('Fluted column', (x+i*.066,-.228,.648), (.048,.029,.892), 'F7E7C8', .014)
+            box('Limestone foot', (x,-.039,.176), (.304,.46,.107), 'F5DEC0', .024)
         box('Fireplace arch lintel', (0, -.025, 1.16), (1.52, .41, .21), 'cream', .035)
-        box('Broad fireplace mantel', (0, -.045, 1.37), (1.79, .59, .13), 'white', .04)
+        box('Broad fireplace mantel', (0, -.045, 1.37), (1.79, .59, .13), 'DCAC73', .055)
+        for i in range(13):
+            a = math.pi*i/12
+            key = box('Arched fire surround', (.49*math.cos(a),-.061,.774+.307*math.sin(a)),
+                      (.157,.33,.15), 'F9E8C8' if i != 6 else 'EDC593', .019)
+            key.rotation_euler.y = math.pi/2-a
         box('Mantel trim', (0, -.065, 1.27), (1.63, .49, .08), 'paper', .025)
         for y, a in ((-.16, .10), (-.035, -.12)):
             log = cylinder('Firewood log', (0, y, .22), .07, .75, 'brown', rotation=(0, math.pi / 2, a))

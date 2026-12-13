@@ -13,8 +13,11 @@ export const STORE_PLACEMENT_SCALES = {
 
   // Seating leaves a usable cushion without filling the room.
   sofaA: 1.3, sofaB: 1.3,
-  sofaBlueClassic: 1.3, sofaRoseTufted: 1.3,
-  sofaTanLeather: 1.3, sofaCreamCloud: 1.3, sofaCornerSage: 1.2,
+  sofaBlueClassic: 1.6, sofaRoseTufted: 1.4,
+  sofaTanLeather: 1.4, sofaCreamCloud: 1.4, sofaCornerSage: 1.3,
+  // Keep the low round table below the cushions, with room for a book and cup.
+  livingSmallTable: 1.2, livingTable: 1.2, sofaPillow: 1.6,
+  livingShelvingA: 1.5, livingShelvingB: 1.5, officeClockAni: 2,
   bowlTan: .7, bowlBlue: .7, bowlPurple: .7, bowlPink: .7,
   feedingTile: .7, feedingPebble: .7, lickingPad: .7,
   catTreeTan: 1.6, catTreeBlue: 1.6, catTreePink: 1.6,
@@ -55,10 +58,10 @@ export const STORE_PLACEMENT_SCALES = {
   plantTallBlue: 1.8, plantTallPurple: 1.8,
   plantB: 1.5, plantPotted: 1.5, japanesePlant: 1.4, japaneseBonsai: .7,
 
-  // Rugs sit beneath seating; the small mat and carpet tile stay small.
+  // Rugs sit beneath seating. The small cloud has a narrow source frame.
   rugBraidedRound: 1.3, rugGeometricTeal: 1.3,
   rugStripedRunner: 1.3, rugFlowerPink: 1.2,
-  carpetClassic: 1.5, carpetRound: 1.8, carpetRed: 1.4,
+  carpetSmall: 4, carpetClassic: 1.5, carpetRound: 1.8, carpetRed: 1.4,
 
   // Small electronics belong beside furniture rather than matching its size.
   tvBigOff: 2, officeTvOff: 1.8, officeProjectorScreenAni: 2,

@@ -5,6 +5,9 @@ import { buildNativeRoomWorld, placeNativePreview } from '@/utils/native-room-wo
 import { getPetMediaRegistry } from '@/pet-display/registry/media-registry';
 import { moderateScale } from '@/utils/scale';
 import { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } from '@/constants/room-scale';
+import { isCarpetDecorationId } from '@/constants/cat-decorations';
+import { getPlacedDecorationDragSize } from '@/constants/decoration-variants';
+import { roomOffsetToPoint } from '@/utils/room-coordinates';
 import { useHomeRoomViewport } from '@/hooks/use-home-room-viewport';
 import type { PetProfile, PlacedDecoration, PlacedToy } from '@/types/game';
 import type { PetPlaybackState } from '@/pet-display/types';
@@ -17,6 +20,24 @@ type Props = {
   decorations: PlacedDecoration[];
   toys: PlacedToy[];
 };
+
+function previewLayout(decorations: PlacedDecoration[], width: number, height: number, sizeScale: number) {
+  const sample = decorations.find(d => d.instanceId === 'preview-decoration');
+  if (!sample || !isCarpetDecorationId(sample.decorationId)) return { decorations };
+
+  // An existing rug can completely cover a new one. Keep the largest rug's
+  // visible anchor and layer, even when the new sample has a different size.
+  const placed = decorations.filter(d => d !== sample);
+  const main = placed.filter(d => isCarpetDecorationId(d.decorationId))
+    .sort((a, b) => getPlacedDecorationDragSize(b) - getPlacedDecorationDragSize(a))[0];
+  if (!main) return { decorations, livePositions: { [sample.instanceId]: { x: 0, y: height * .08 } } };
+  const anchor = roomOffsetToPoint(main.offset, width, height, getPlacedDecorationDragSize(main) * sizeScale);
+  return {
+    decorations: placed.map(d => d === main ? { ...d, decorationId: sample.decorationId, scale: sample.scale } : d),
+    livePositions: { [main.instanceId]: anchor },
+  };
+}
+
 export function NativeRoomPreview({ pet, roomId, floorId, bedId, skinId, decorations, toys }: Props) {
   const home = useHomeRoomViewport();
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -24,11 +45,12 @@ export function NativeRoomPreview({ pet, roomId, floorId, bedId, skinId, decorat
   // Filament fits that world to the preview surface using its own aspect ratio.
   const { width, height } = home ?? size;
   const world = useMemo(() => {
+    const sizeScale = moderateScale(100) / 100 * ROOM_OBJECT_SCALE;
     const result = buildNativeRoomWorld({
-      width, height, petSize: moderateScale(ROOM_CAT_SIZE), sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
+      width, height, petSize: moderateScale(ROOM_CAT_SIZE), sizeScale,
       homeOffset: pet.roomPetOffset, bedId, bedOffset: pet.roomBedOffset, bedScale: pet.bedScale,
       bedFlipped: pet.bedFlipped, bedRotationDegrees: pet.bedRotationDegrees,
-      decorations, toys, layerOrder: pet.roomLayerOrder,
+      ...previewLayout(decorations, width, height, sizeScale), toys, layerOrder: pet.roomLayerOrder,
     });
     placeNativePreview(result, 'preview-decoration');
     placeNativePreview(result, 'preview-toy');

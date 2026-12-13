@@ -114,6 +114,26 @@ const savedObjects = JSON.stringify(previewWorld.objects.filter(o => o.instanceI
 w.placeNativePreview(previewWorld, 'preview-decoration');
 assert.equal(JSON.stringify(previewWorld.objects.filter(o => o.instanceId !== 'preview-decoration')), savedObjects, 'Preview placement never moves the saved furnishings');
 assert.ok(w.isFree(previewWorld.home, previewWorld), 'The preview cat remains outside solid furniture');
+{
+  const furnished = JSON.parse(fs.readFileSync('scripts/fixtures/crowded-living-room.json'));
+  const preview = { ...sofa, instanceId: 'preview-decoration', decorationId: 'sofaBlueClassic', scale: 1.6 };
+  const input = { ...furnished, width: 358, height: 398, petSize: 48, sizeScale: 1.15,
+    decorations: [...furnished.decorations, preview] };
+  const original = JSON.stringify(input);
+  const room = w.buildNativeRoomWorld(input);
+  const previous = room.objects.find(o => o.modelId === 'sofaB');
+  const others = room.objects.filter(o => !o.modelId.startsWith('sofa'));
+  w.placeNativePreview(room, preview.instanceId);
+  const replacement = room.objects.find(o => o.instanceId === preview.instanceId);
+  assert.ok(!room.objects.includes(previous), 'A second sofa cannot fit the crowded room');
+  assert.ok(Math.cos(replacement.heading - previous.heading - Math.PI / 2) > .999, 'Match the rotated sofa front');
+  for (const axis of [0, 2]) {
+    assert.ok(replacement.min[axis] >= previous.min[axis] - 1e-5 && replacement.max[axis] <= previous.max[axis] + 1e-5);
+  }
+  assert.deepEqual(room.objects.filter(o => o !== replacement), others);
+  assert.equal(JSON.stringify(input), original, 'Trying a different sofa leaves the saved layout untouched');
+  assert.ok(w.isFree(room.home, room));
+}
 for (const o of world.objects) {
   const meta = catalog[o.modelId];const cos = Math.cos(o.heading), sin = Math.sin(o.heading);
   const center = [o.position[0] + (cos * meta.center[0] + sin * meta.center[2]) * o.scale, o.position[1] + meta.center[1] * o.scale, o.position[2] + (-sin * meta.center[0] + cos * meta.center[2]) * o.scale];
