@@ -7,7 +7,8 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/3d'))
 scope={'__file__':str(ROOT/'scripts/3d/render_assets.py'),'__name__':'__native_cat_review__'}
 exec(compile((ROOT/'scripts/3d/render_assets.py').read_text(),scope['__file__'],'exec'),scope)
-OUT=ROOT/'docs/art/native-cat-rebuild'
+output = next((Path(arg.split('=', 1)[1]) for arg in sys.argv if arg.startswith('--output=')), None)
+OUT = output or ROOT/'docs/art/native-cat-rebuild'
 OUT.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=scope['setup'](640)
@@ -95,7 +96,7 @@ if '--motion' in sys.argv:
         track.mute = track.name != 'walk'
     track = next(t for t in arm.animation_data.nla_tracks if t.name == 'walk')
     end = max(s.frame_end for s in track.strips)
-    directory = Path('/tmp/brainpet-original-cat-walk')
+    directory = OUT/'walk' if output else Path('/tmp/brainpet-original-cat-walk')
     directory.mkdir(exist_ok=True)
     for i in range(24):
         frame = 1+(end-1)*i/24

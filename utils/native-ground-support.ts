@@ -71,10 +71,10 @@ export function rugPawLift(baseY: number, paw: Vec3, surfaces: RugSurface[], sca
     const overlap = Math.max(0, Math.min(1, coverage));
     const weight = overlap * overlap * (3 - 2 * overlap);
     if (weight === 0) continue;
-    // Reclining clips lower a paw pivot below its standing height. Include
-    // the toe pad beneath that pivot, while lifted walking paws retain the
-    // model's floor origin as their lowest required support plane.
-    const bottom = Math.min(baseY, paw[1] - .105 * scale);
+    // An upright pivot rests .10 above the floor with .105 of pad below
+    // it. Keep that support plane through lift-off or the pile absorbs
+    // the first .005 of lift while the toes are already moving forward.
+    const bottom = Math.min(baseY - (uprightPads ? .005 * scale : 0), paw[1] - .105 * scale);
     lift = Math.max(lift, (FLOOR_Y + support - bottom) * weight);
   }
   return lift;

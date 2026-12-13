@@ -6,7 +6,7 @@ import { restoreRoomSupports, roomSupportGroup, transformRoomObject } from '@/ut
 import { isDecorationOpen } from '@/constants/item-interactions';
 import { CAT_FURNITURE, isFurniturePerch } from '@/constants/cat-furniture';
 import { catJourneyGait } from '@/utils/native-cat-gaits';
-import { steerCatPath, roundCatPath, catPacedPath, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming, CAT_LANDING_WALK_PHASE } from '@/utils/native-cat-locomotion';
+import { steerCatPath, roundCatPath, catPacedPath, catClimbArc, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming, CAT_LANDING_WALK_PHASE } from '@/utils/native-cat-locomotion';
 import { buildCatTraversalLinks } from '@/utils/native-cat-traversal';
 import { CURTAIN_FABRIC_BOUNDS, isBathroomLightDecorationId, isCurtainDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import { isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/sofa-decorations";
@@ -492,10 +492,19 @@ function nativeJumpArc(start: Vec3, target: Vec3, world: NativeRoomWorld, ignore
   const furniture = world.objects.find(object=>object.instanceId===ignoreId && isFurniturePerch(object.modelId) && !object.opened);
   const kitchenChair = world.objects.find(object=>object.instanceId===ignoreId && isKitchenChairDecorationId(object.modelId));
   if (furniture && Math.hypot(start[0]-target[0],start[2]-target[2])>4*world.catScale) return undefined;
-  for (const rise of furniture || kitchenChair || fromSupportId ? [.35,.5,.7,.9,1.15,1.4] : [.35]) {
-    // Meet the destination while descending, including high seats.
-    const height=Math.max(rise*world.catScale,Math.abs(target[1]-start[1])*.25+.06*world.catScale);
-    if (isNativeJumpAtHeightClear(start,target,world,ignoreId,height,fromSupportId,landingHeading)) return height;
+  const delta = target[1] - start[1];
+  const minimum = Math.max(.35 * world.catScale, Math.abs(delta) * .25 + .06 * world.catScale);
+  const preferred = delta > 0 ? catClimbArc(delta, world.catScale) : minimum;
+  const clear = (height: number) => isNativeJumpAtHeightClear(start, target, world, ignoreId, height, fromSupportId, landingHeading);
+  // Try the arc with a visible descent first. Keep the lower route available
+  // beneath shelves and tabletops, then try taller arcs over obstacles.
+  if (preferred > minimum && clear(preferred)) return preferred;
+  if (clear(minimum)) return minimum;
+  if (furniture || kitchenChair || fromSupportId) {
+    for (const rise of [.5, .7, .9, 1.15, 1.4]) {
+      const height = rise * world.catScale;
+      if (height > minimum && height !== preferred && clear(height)) return height;
+    }
   }
   return undefined;
 }

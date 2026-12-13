@@ -41,6 +41,7 @@ function load(id) {
   return module.exports;
 }
 const { NativeCatActor, useCatModel } = load('@/components/pet/native/NativeCatActor');
+const { CAT_GAITS } = load('@/utils/native-cat-gaits');
 const { FLOOR_Y, pathLength } = load('@/utils/native-room-world');
 const world = { width: 390, height: 420, catScale: .5, radius: .3, home: [0, FLOOR_Y, 0], objects: [] };
 const playback = { kind: 'segment', segment: { assetKey: 'walk', loop: true } };
@@ -180,7 +181,7 @@ check('fresh React snapshots every frame preserve stride phase and one arrival',
     render({ ...props, playback: { ...playback, segment: { ...playback.segment } } }); tick(1 / fps);
     if (animation.name === 'walk') {
       const clipDuration = clips.find(([name]) => name === 'walk')[1];
-      const expected = (position[0] / (.8 * world.catScale) % 1) * clipDuration[0] / clipDuration[1];
+      const expected = (position[0] / (CAT_GAITS.walk.stride * world.catScale) % 1) * clipDuration[0] / clipDuration[1];
       assert.ok(Math.abs(animation.time - expected) < .0001, 'The paw cycle stays locked to the distance actually travelled');
     }
   }

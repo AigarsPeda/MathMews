@@ -565,10 +565,11 @@ assert.ok(eatingNose(.52)[1] > .65, 'The curious glance clears the rim between b
 // Sample the exported paw pivots during stance. Their backward motion must
 // cancel the distance-driven runtime stride instead of sliding on the floor.
 const walkDuration=authored.walk[0]/authored.walk[1];
-for(const [paw,offset] of [['L.rear.paw',0],['L.front.paw',.18],['R.rear.paw',.50],['R.front.paw',.68]]) {
+for(const [index,paw] of ['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'].entries()) {
+  const offset = gaitSpecs.walk.offsets[index];
   const first=posedTail('walk',(offset+.08)*walkDuration,[0,0,0],0,1,[paw])[0];
   const last=posedTail('walk',(offset+.28)*walkDuration,[0,0,0],0,1,[paw])[0];
-  assert.ok(Math.abs(last[2]-first[2]+.8*.20)<.004,`${paw}: planted paw matches travel distance`);
+  assert.ok(Math.abs(last[2]-first[2]+gaitSpecs.walk.stride*.20)<.004,`${paw}: planted paw matches travel distance`);
   assert.ok(Math.abs(last[1]-first[1])<.003,`${paw}: planted paw stays on its support plane`);
 }
 // Almost straight legs must retain their anatomical bend side through the
@@ -690,7 +691,7 @@ for (const fps of [30, 60, 120]) {
   for (let i = 0; i < fps; i++) renderFrame({ timeSinceLastFrame: 1 / fps });
   assert.ok(Math.abs(position[0]) < 1e-5);
   assert.deepEqual(Array.from(scale), [empty.catScale, empty.catScale, empty.catScale]);
-  const last = applies.at(-1);assert.equal(last.name, 'walk');assert.ok(Math.abs(last.time - (1 / (.8 * empty.catScale) % 1)) < .001, 'Paw phase follows actual traveled distance');
+  const last = applies.at(-1);assert.equal(last.name, 'walk');assert.ok(Math.abs(last.time - (1 / (gaitSpecs.walk.stride * empty.catScale) % 1)) < .001, 'Paw phase follows actual traveled distance');
 }
 
 for (const fps of [30, 60, 120]) {
@@ -1422,6 +1423,10 @@ for (const [modelId, itemScale, angle, fps] of [
       assert.ok(minimum >= surface.height - compression - .004, `${modelId}/${clip}/${frame}: resting and Reduce Motion limit toe-pad compression ${JSON.stringify({minimum,height:surface.height,root:catRoot[13],paws:pawJointIds.map(i=>jointWorld(skeleton.nodes[catSkin.joints[i]].name))})}`);
     }
   }
+  const uprightLift = height => groundSupport.rugPawLift(w.FLOOR_Y,
+    [rug.position[0], w.FLOOR_Y + height * room.catScale, rug.position[2]], [surface], room.catScale, true);
+  assert.ok(Math.abs(uprightLift(.103) - uprightLift(.10)) < 1e-7,
+    'The first toe lift must be visible above the pile before the paw swings forward');
   const airborne = [rug.position[0], surface.height + .3, rug.position[2]];
   assert.equal(groundSupport.rugPawLift(airborne[1], airborne, [surface], room.catScale), 0, 'Airborne and perched cats keep their authored height');
 }

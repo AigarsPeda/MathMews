@@ -1,13 +1,15 @@
 /** Check the real cat rig through sofa takeoff, flight, touchdown and rest. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {openSkin,resetCatActor,render,drawCat,actorState,actorBones,point,load,idle,enableActorCrossfade,sampleCatClip} from './check-cat-turning.mjs';
 const w=load('@/utils/native-room-world');
 const {buildRoomActivity}=load('@/utils/room-activities');
 const jumpProfile=load('@/constants/cat-jump.json');
 const angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
-const baseline=process.argv.includes('--baseline'),single=baseline||process.argv.includes('--preview'),capture=single||process.argv.includes('--poses');
+const profile = process.argv.find(arg => arg.startsWith('--profile='))?.slice('--profile='.length);
+const baseline=process.argv.includes('--baseline'),single=baseline||process.argv.includes('--preview')||!!profile,capture=single||process.argv.includes('--poses');
 const poses=[],metrics=[];
 enableActorCrossfade();
 for(const skin of single?['orange']:['orange','grey','white']) {
@@ -37,9 +39,27 @@ for(const skin of single?['orange']:['orange','grey','white']) {
       const props={active:true,world,activityKey:action,playback:{kind:'segment',segment:{assetKey:action,loop:action==='sit',duration:action==='sit'?1200:900}},travel:native,animationTimeValue:clock,onRoomStepComplete:()=>complete++};
       render(props);
       let previous,airYaw=0,maxPawStep=0,elapsed=0;const duration=action==='sit'?2.3:2.5;
+      let checkSilhouette = !baseline && action !== 'sit' && itemScale === 1.3;
       for(let i=0;i<Math.ceil(duration*fps);i++) {
         drawCat(1/fps);const state=actorState(),paws=['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'].map(point);
         const t=state.elapsed/native.duration;
+        if (checkSilhouette && state.jumpPhase >= (action === 'jumpOn' ? .28 : .42)) {
+          // Check the rendered line of the torso and both front pads.
+          // A level body translated along a perfect parabola fails here.
+          const chest = point('chest'), hip = point('pelvis');
+          const incline = Math.atan2(chest[1]-hip[1], Math.hypot(chest[0]-hip[0],chest[2]-hip[2]));
+          const heights = paws.slice(0,2).map(p => (p[1]-state.position[1])/world.catScale);
+          const label = `${skin}/${action}/${fps}/${rotationIndex}`;
+          if (action === 'jumpOn') {
+            assert.ok(incline > .38 && incline < .85, `${label}: chest leads the climb`);
+            assert.ok(Math.min(...heights) > .35, `${label}: forepaws fold on ascent`);
+          } else {
+            assert.ok(incline < -.32 && incline > -.85, `${label}: hips stay high during descent`);
+            assert.ok(Math.max(...heights) < .23, `${label}: front legs reach down instead of tucking again`);
+            assert.ok(Math.abs(heights[0]-heights[1]) > .025, `${label}: one forepaw leads the reach`);
+          }
+          checkSilhouette = false;
+        }
         if(previous) {
           if(action!=='sit'&&t>.22&&t<.98&&state.elapsed<native.duration)airYaw=Math.max(airYaw,Math.abs(angle(state.heading,previous.heading)));
           for(let p=0;p<4;p++)maxPawStep=Math.max(maxPawStep,distance(previous.paws[p],paws[p])/world.catScale);
@@ -56,7 +76,8 @@ for(const skin of single?['orange']:['orange','grey','white']) {
         }
         if(!baseline&&action!=='sit'&&t>.22&&t<1)assert.equal(clock.value.name,action,'Direct furnishing jumps use the requested takeoff/landing clip');
         if(!baseline&&action!=='sit'&&t>.22&&t<1)assert.ok(Math.abs(angle(state.heading,heading+(action==='jumpOff'?Math.PI:0)))<.002,'Flight and landing retain the takeoff heading');
-        if(capture&&skin==='orange'&&fps===60&&rotationIndex===0&&itemScale===1.3&&i%3===0)poses.push({action,time:elapsed,nodes:actorBones(),position:[...state.position],scale:world.catScale,sofa:{modelId:sofa.modelId,position:sofa.position,heading:sofa.heading,scale:sofa.scale}});
+        const record = profile ? action !== 'sit' && state.jumpPhase > 0 && state.jumpPhase < 1 : i%3===0;
+        if(capture&&skin==='orange'&&fps===60&&rotationIndex===0&&itemScale===1.3&&record)poses.push({action,time:elapsed,phase:state.jumpPhase,nodes:actorBones(),position:[...state.position],scale:world.catScale,sofa:{modelId:sofa.modelId,position:sofa.position,heading:sofa.heading,scale:sofa.scale}});
         if(!baseline&&i===Math.floor(fps*.45)) {
           const frozen=actorBones();render({...props,active:false});drawCat(.4);
           for(const[name,m]of Object.entries(frozen))assert.ok(distance(actorBones()[name],m)<1e-6,'Pausing holds the complete jump or supported turn pose');
@@ -64,6 +85,7 @@ for(const skin of single?['orange']:['orange','grey','white']) {
         }
         previous={heading:state.heading,paws};elapsed+=1/fps;
       }
+      assert.ok(!checkSilhouette, 'The recorded jump reached its flight pose');
       if(!baseline){assert.equal(complete,1,`${action}: jump/turn completes once after settling (${actorState().elapsed}/${actorState().routeDuration})`);assert.ok(distance(actorState().position,native.path.at(-1))<1e-6,'Exact supported arrival');assert.ok(maxPawStep<20/fps+.01,`No paw teleport at ${skin}/${fps}/${action}: ${maxPawStep}`);}
       if(skin==='orange'&&fps===60)metrics.push({action,rotationIndex,itemScale,airYaw,maxPawStep});
       from=[...actorState().position];
@@ -112,5 +134,12 @@ if(!baseline) {
   }
   console.log('Verified every sofa finish and both wall orientations, same-seat command replacement, complete-pose pause, and Reduce Motion.');
 }
-if(capture)fs.writeFileSync(`/tmp/brainpet-jump-poses-${baseline?'before':'after'}.json`,JSON.stringify(poses));
-fs.writeFileSync(`/tmp/brainpet-jump-metrics-${baseline?'before':'after'}.json`,JSON.stringify(metrics,null,2));
+if (profile) {
+  // Keep the exact skeleton that produced these matrices for a later comparison.
+  fs.mkdirSync(profile,{recursive:true});
+  fs.copyFileSync('assets/3d/native/cat-orange.glb',path.join(profile,'cat-orange.glb'),fs.constants.COPYFILE_EXCL);
+  fs.writeFileSync(path.join(profile,'poses.json'),JSON.stringify(poses),{flag:'wx'});
+} else {
+  if(capture)fs.writeFileSync(`/tmp/brainpet-jump-poses-${baseline?'before':'after'}.json`,JSON.stringify(poses));
+  fs.writeFileSync(`/tmp/brainpet-jump-metrics-${baseline?'before':'after'}.json`,JSON.stringify(metrics,null,2));
+}

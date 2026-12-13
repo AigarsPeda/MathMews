@@ -1,8 +1,6 @@
-"""Authored trot and run footfalls for the exported cat rig.
+"""Authored walk, trot and run footfalls for the exported cat rig.
 
-The walk's footfalls live in cat_model.pose_cat; this module adds the faster
-gaits on the same controls. Timings come from constants/cat-gaits.json, which
-the runtime shares.
+The native clips and room playback share constants/cat-gaits.json.
 """
 from pathlib import Path
 import json
@@ -12,10 +10,10 @@ ROOT = Path(__file__).resolve().parents[2]
 GAITS = json.loads((ROOT/'constants/cat-gaits.json').read_text())
 
 
-def paw_swing(swing, stride, stance, height, front):
+def paw_swing(swing, stride, stance, height, front, separation=.02):
     blend = swing**3*(10-15*swing+6*swing*swing)
     travel = stride*stance/2+stride*(1-stance)*swing-stride*blend
-    travel += (-.02 if front else .02)*64*swing**3*(1-swing)**3
+    travel += (-separation if front else separation)*64*swing**3*(1-swing)**3
     # Roll onto the toes as the heel leaves the ground. Fit the rotation
     # inside a single arcing lift: adding a second lift just for the heel
     # made the rear pad drop and pop back up before passing the other foot.
@@ -29,7 +27,7 @@ def paw_swing(swing, stride, stance, height, front):
 
 
 def pose_gait(driver, state, t):
-    """Diagonal trot and paired running footfalls, with linear planted travel.
+    """Four-beat walk, diagonal trot and paired running footfalls, with linear planted travel.
 
     Horizontal swing matches backward stance velocity and acceleration.
     Ankle lift and heel-to-toe roll clear the full mitten footprint.
@@ -37,9 +35,11 @@ def pose_gait(driver, state, t):
     spec = GAITS[state]
     stride, stance = spec['stride'], spec['stance']
     phase = t*math.tau
+    heights = {'walk': (.113, .10), 'trot': (.13, .12), 'run': (.19, .155)}[state]
     # Diagonal contacts compress the trot; passing between them releases it.
     bounce = -.014*math.cos(phase*2) if state == 'trot' else .041*math.cos(phase*2+.4)
-    driver['body'].location.z = .59+bounce
+    if state != 'walk':
+        driver['body'].location.z = .59+bounce
     paws = [*driver['feet'], *driver['back_feet']]
     for i, paw in enumerate(paws):
         gait = (t-spec['offsets'][i]) % 1
@@ -47,9 +47,13 @@ def pose_gait(driver, state, t):
             travel, lift, pitch = stride*(gait-stance/2), 0, 0
         else:
             swing = (gait-stance)/(1-stance)
-            travel, lift, pitch = paw_swing(swing, stride, stance, .115 if state == 'trot' else .18 if i < 2 else .145, i < 2)
+            # Clear the matching hind mitten as the forepaw comes through.
+            travel, lift, pitch = paw_swing(swing, stride, stance, heights[i // 2], i < 2, .045)
+        # Diagonal pairs pass one another while both pads are low.
+        travel += spec.get('spread', 0) * (-1 if i < 2 else 1)
         paw.location.y = (-.38 if i<2 else .44)+travel
         height = .12 if i<2 else .105
         paw.location.z = height+lift
         paw.rotation_euler = (pitch, 0, 0)
-    driver['tail'].rotation_euler = ((.07 if state=='trot' else -.43)+.04*math.sin(phase), .04*math.sin(phase), .04*math.sin(phase))
+    if state != 'walk':
+        driver['tail'].rotation_euler = ((.07 if state=='trot' else -.43)+.04*math.sin(phase), .04*math.sin(phase), .04*math.sin(phase))

@@ -87,10 +87,11 @@ for(const skin of process.argv.includes('--orange')?['orange']:['orange','grey',
     assert.ok(alignment(support)>.999,`${skin}/${gait}: support pads stay level`);
     assert.ok(alignment(swing)<(paw<2?.97:.995),`${skin}/${gait}: the airborne paw curls instead of carrying a flat pad through the entire stride`);
   }
-  for(const gait of ['trot','run'])for(let paw=0;paw<4;paw++)for(const contact of [.05,.5,.95]) {
+  for(const gait of ['walk','trot','run'])for(let paw=0;paw<4;paw++)for(const contact of [.05,.5,.95]) {
     const spec=CAT_GAITS[gait],phase=(spec.offsets[paw]+spec.stance*contact)%1;
     const bones=sampleCatClip(gait,phase),p=bones[names[paw]].slice(12,15);
-    const forward=(paw<2?.40:-.43)-spec.stride*(spec.stance*contact-spec.stance/2);
+    const spread=spec.spread ?? 0;
+    const forward=(paw<2?.40+spread:-.43-spread)-spec.stride*(spec.stance*contact-spec.stance/2);
     assert.ok(Math.abs(p[1]-.10)<.004&&Math.abs(p[2]-forward)<.005,`${skin}/${gait}: shipped stance timing and stride match the movement clock: paw=${paw} contact=${contact} position=${p} forward=${forward}`);
   }
   for(const fps of [30,60,120])for(const scale of [.3,.8])for(const gait of ['walk','trot','run']) {

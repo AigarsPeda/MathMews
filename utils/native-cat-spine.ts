@@ -1,3 +1,4 @@
+import { CAT_GAITS } from '@/utils/native-cat-gaits';
 import { pawReachWeight } from '@/utils/native-paw-contact';
 
 /** Gait follows distance; a swat loads the support side before the paw arrives.
@@ -9,11 +10,12 @@ export function catSpinePose(phase: number, speed: number, turn: number, jump?: 
   const run=Math.max(0,Math.min(1,(speed-3)/1.6));
   const wave=phase*Math.PI*2, flex=Math.sin(wave+.35);
   const trot=Math.max(0,Math.min(1,(speed-1.8)/1.2))*(1-run);
-  const walk=amount*(1-run-trot), support=Math.sin(wave-.18*Math.PI*2);
+  const forePhase = wave - CAT_GAITS.walk.offsets[0] * Math.PI * 2;
+  const walk=amount*(1-run-trot), support=Math.sin(forePhase);
   // Each fore contact accepts weight, then rises through passing. The hind
   // contacts lead the fore contacts in walk, and share the diagonal in trot.
   // Advance the load target by the drawing-thread filter's response time.
-  const foreLoad=.5+.5*Math.cos(2*(wave-.18*Math.PI*2)+.35);
+  const foreLoad=.5+.5*Math.cos(2*forePhase+.35);
   const hindLoad=.5+.5*Math.cos(2*wave+.35);
   const diagonal=.5+.5*Math.cos(2*wave+.55);
   const foreRun=.5+.5*Math.cos(wave-.10*Math.PI*2);
@@ -26,15 +28,15 @@ export function catSpinePose(phase: number, speed: number, turn: number, jump?: 
   return {
     arch:(walk*.054+trot*.035)*flex+run*.025*Math.cos(wave-.65*Math.PI*2)+.045*flight+.065*load,
     side:-.040*bend+.026*lean+.026*walk*support,
-    chestPitch:walk*(.045*flex+.035*Math.sin(2*(wave-.18*Math.PI*2)))+trot*.045*Math.sin(2*wave+.4)+.025*flight+.14*load,
+    chestPitch:walk*(.045*flex+.035*Math.sin(2*forePhase))+trot*.045*Math.sin(2*wave+.4)+.025*flight+.14*load,
     hipPitch:-walk*(.035*Math.sin(wave-.2)+.025*Math.sin(2*wave))-trot*.035*Math.sin(2*wave+.4)-.035*flight-.045*load,
     chestYaw:.22*bend+(walk+trot*.30)*.145*support+.065*lean,
-    hipYaw:-.13*bend-(walk+trot*.30)*.11*Math.sin(wave-.18*Math.PI*2-.65)-.025*lean,
+    hipYaw:-.13*bend-(walk+trot*.30)*.11*Math.sin(forePhase-.65)-.025*lean,
     // Alternate the shoulder line with the forepaw cycle. The pelvis follows
     // later, so the back twists through a stride rather than rocking as a block.
     chestRoll:(walk+trot*.35)*.105*support,
-    hipRoll:-(walk+trot*.35)*.070*Math.sin(wave-.18*Math.PI*2-.65),
-    scapula:(walk+trot*.4)*.080*Math.cos(wave-.18*Math.PI*2),
+    hipRoll:-(walk+trot*.35)*.070*Math.sin(forePhase-.65),
+    scapula:(walk+trot*.4)*.080*Math.cos(forePhase),
     // Lowering into each load leaves elbow room; never stretch a planted leg.
     chestLift:-walk*.067*foreLoad-trot*.095*diagonal-run*.070*foreRun-.048*load,
     hipLift:-walk*.034*hindLoad-trot*.075*diagonal-run*.060*hindRun-.014*load,
