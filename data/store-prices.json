@@ -518,7 +518,15 @@
     "livingDuo": 10,
     "livingPouf": 20,
     "chairSling": 26,
-    "livingLowTable": 22
+    "livingLowTable": 22,
+    "bedroomBedLoft": 38,
+    "bedroomLoftPanel": 18,
+    "bedroomLoftStand": 16,
+    "bedroomOakStool": 14,
+    "chairCove": 24,
+    "plantOlive": 22,
+    "lampTableReading": 14,
+    "curtainLoft": 12
   },
   "skin": {
     "orange": 6,
@@ -537,6 +545,7 @@
     "catCorner": 310,
     "seasonal": 30,
     "suiteModern": 240,
+    "suiteModernBedroom": 130,
     "suiteLiving": 235,
     "suiteKitchen": 240,
     "suiteBedroom": 175,

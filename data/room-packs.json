@@ -23,6 +23,21 @@
     {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7},
     {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1}
   ]},
+  "suiteModernBedroom": {"target":"bedroom","wall":"wall31","floor":"floor4","pet":{"x":0.115,"y":0.31},"items":[
+    {"id":"bedroomRug","x":-0.200836,"y":0.636498,"scale":3},
+    {"id":"bedroomLoftPanel","x":0.970173,"y":-0.516783,"scale":1.4},
+    {"id":"windowPlain","x":-0.902543,"y":-0.398268,"scale":2.1,"wallFlipped":true},
+    {"id":"curtainLoft","x":-0.877904,"y":-0.535771,"scale":2.1,"wallFlipped":true,"curtainOpen":true},
+    {"id":"bedroomBedLoft","x":0.41999,"y":0.018212,"scale":2.1},
+    {"id":"bedroomLoftStand","x":0.100107,"y":-0.166272,"scale":1.3},
+    {"id":"bedroomLoftStand","x":0.84886,"y":0.153986,"scale":1.3},
+    {"id":"lampTableReading","x":0.802134,"y":-0.03744,"scale":1,"poweredOn":true,"support":{"parent":6,"position":[0.050321,0.594899,-0.018238],"heading":0}},
+    {"id":"booksBookGreen","x":0.085588,"y":-0.252246,"scale":0.8,"furnitureColor":"ivory","support":{"parent":5,"position":[0.01808,0.585256,-0.013646],"heading":0}},
+    {"id":"chairCove","x":-0.813739,"y":0.124548,"scale":1.5,"rotationDegrees":124},
+    {"id":"plantOlive","x":-0.249435,"y":-0.438962,"scale":1.8},
+    {"id":"bedroomOakStool","x":0.026304,"y":0.335223,"scale":1.1},
+    {"id":"booksBookGreen","x":0.033747,"y":0.447276,"scale":0.8,"rotationDegrees":21,"furnitureColor":"charcoal"}
+  ]},
   "suiteLiving": {"target":"livingRoom","wall":"wall31","floor":"floor8","pet":{"x":0.158,"y":0.26},"items":[
     {"id":"carpetSmall","x":-0.088425,"y":0.485606,"scale":4.4,"rotationDegrees":68},
     {"id":"sofaBlueClassic","x":-0.621241,"y":-0.123145,"scale":1.3,"rotationDegrees":90},

@@ -404,5 +404,13 @@ export const ROOM_DEPTH_ANCHORS: Record<string, number> = {
   "livingLowTable": 0.2676,
   "sofaLoft": 0.3223,
   "winterTree": 0.373,
-  "winterGarland": 0.1582
+  "winterGarland": 0.1582,
+  "bedroomBedLoft": 0.3223,
+  "bedroomLoftPanel": 0.4082,
+  "bedroomLoftStand": 0.4043,
+  "bedroomOakStool": 0.3457,
+  "chairCove": 0.3145,
+  "plantOlive": 0.377,
+  "lampTableReading": 0.377,
+  "curtainLoft": 0.4043
 };

@@ -51,6 +51,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   ...BATHROOM_LIGHT_DECORATION_IDS,
   ...MODERN_KITCHEN_DECORATION_IDS,
   "kitchenWallCabinetSage", "kitchenWallCabinetOak", "kitchenWallCabinetGlass", "kitchenIsland", "kitchenBarStoolOak", "kitchenBarStoolMetal", "kitchenBarStoolVelvet", "kitchenMixerStand", "kitchenMixerHand", "kitchenChairWindsor", "kitchenChairMint", "kitchenChairUpholstered", "kitchenChairBistro", "chairRockingOak", "livingFireplaceCream",
+  "bedroomBedLoft", "bedroomLoftPanel", "curtainLoft", "bedroomLoftStand", "chairCove", "lampTableReading",
   "sofaLoft", "livingDuo", "livingPouf", "chairSling", "livingLowTable",
   "kidsMoonPoster", "winterGarland", "kidsCottageBed",
   "doorOakPanel", "doorMintGlass", "doorBarnSliding", "curtainRoseTieback", "curtainBlueDrape", "curtainCreamLinen", "lampFloorArc", "lampFloorTripod", "lampFloorPaper", "lampTableMushroom", "lampTableCeramic", "lampTableBanker", "sofaCornerSage",
@@ -101,7 +102,7 @@ export const RUG_SCALE_MAX = 4.4;
 export const DECORATION_SCALE_STEP = 0.1;
 
 export function supportsWallFit(id: string) {
-  return isWindowFrame(id) || isCurtainDecorationId(id) || id === 'winterGarland';
+  return isWindowFrame(id) || isCurtainDecorationId(id) || id === 'winterGarland' || id === 'bedroomLoftPanel';
 }
 
 function decorationScaleMax(decorationId?: string): number {

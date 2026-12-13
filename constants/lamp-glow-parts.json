@@ -116,6 +116,12 @@
       ]
     }
   ],
+  "lampTableReading": [
+    {
+      "node": "Reading diffuser",
+      "emission": [0.8, 0.5, 0.25, 1]
+    }
+  ],
   "lampTableBanker": [
     {
       "node": "Green glass shade",

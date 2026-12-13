@@ -819,7 +819,15 @@
       "livingDuo": "Divdaļīgs velveta pufs",
       "livingPouf": "Stepēts kāju soliņš",
       "chairSling": "Atpūtas krēsls ar metāla rāmi",
-      "livingLowTable": "Zems akmens galdiņš"
+      "livingLowTable": "Zems akmens galdiņš",
+      "bedroomBedLoft": "Divguļamā gulta ar lina gultasveļu",
+      "bedroomLoftPanel": "Riekstkoka sienas paneļi",
+      "bedroomLoftStand": "Naktsgaldiņš ar atvilktni",
+      "bedroomOakStool": "Vīts ozolkoka soliņš",
+      "chairCove": "Apaļš buklē krēsls",
+      "plantOlive": "Olīvkoks podā",
+      "lampTableReading": "Lasāmlampa",
+      "curtainLoft": "Garais lina aizkars"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -1436,7 +1444,8 @@
       "suiteBath": "Vannasistaba",
       "suiteOffice": "Kabinets",
       "suiteKids": "Bērnistaba",
-      "suiteChristmas": "Ziemassvētki"
+      "suiteChristmas": "Ziemassvētki",
+      "suiteModernBedroom": "Moderna guļamistaba"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
     "packNeedCoins": "Šim komplektam vajag vairāk monētu.",

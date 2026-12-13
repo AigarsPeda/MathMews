@@ -17,19 +17,20 @@ newBathroomIds.push(...bathroomLights);
 const feederIds = Array.from(load('@/constants/cat-supplies-decorations').CAT_FEEDER_DECORATION_IDS);
 const collections = {
   catItems: feederIds,
-  chairs: ['chairSling', 'kitchenBarStoolOak', 'kitchenBarStoolMetal', 'kitchenBarStoolVelvet', 'kitchenChairWindsor', 'kitchenChairMint', 'kitchenChairUpholstered', 'kitchenChairBistro', 'chairRockingOak'],
+  plants: ['plantOlive'],
+  chairs: ['chairCove', 'chairSling', 'kitchenBarStoolOak', 'kitchenBarStoolMetal', 'kitchenBarStoolVelvet', 'kitchenChairWindsor', 'kitchenChairMint', 'kitchenChairUpholstered', 'kitchenChairBistro', 'chairRockingOak'],
   living: ['livingDuo', 'livingPouf', 'livingLowTable', 'chairRockingOak', 'livingFireplaceCream', 'winterTree', 'winterGarland'],
   sofas: sofaIds, bathroom: newBathroomIds,
   carpets: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.carpets).filter(id => id.startsWith('rug')),
   windows: ['windowWhiteClassic', 'windowOakWide', 'windowArched', 'windowRoundPorthole'],
   doors: ['doorOakPanel', 'doorMintGlass', 'doorBarnSliding'],
-  lamps: ['lampFloorArc', 'lampFloorTripod', 'lampFloorPaper', 'lampTableMushroom', 'lampTableCeramic', 'lampTableBanker', ...bathroomLights],
+  lamps: ['lampTableReading', 'lampFloorArc', 'lampFloorTripod', 'lampFloorPaper', 'lampTableMushroom', 'lampTableCeramic', 'lampTableBanker', ...bathroomLights],
   curtains: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.curtains),
   kitchen: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.kitchen).filter(id => id.startsWith('kitchen')),
   bedroom: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.bedroom).filter(id => id.startsWith('bedroom') || id.startsWith('kids')),
   halloween: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.halloween) };
 const ids = Array.from(new Set(Object.values(collections).flat()));
-assert.equal(ids.length, 126);
+assert.equal(ids.length, 134);
 const { tryPurchaseDecoration, getDecorationStorePrice } = load('@/utils/decoration-store');
 const { appendPlacedDecoration } = load('@/utils/room-placement');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
@@ -300,7 +301,7 @@ for (const width of [320,390,414,768]) {
   const sofas = sections.DECORATION_IDS_BY_STORE_TAB.sofas.map(at);
   const widest = Math.max(...sofas.map(o => o.width));
   const lowest = Math.min(...sofas.map(o => o.seat));
-  for (const id of ['bedroomDoubleBed','bedroomBedRose','bedroomBedLilac',...beds.HUMAN_BED_IDS.map(key => `bed/${key}`)]) {
+  for (const id of ['bedroomBedLoft', 'bedroomDoubleBed','bedroomBedRose','bedroomBedLilac',...beds.HUMAN_BED_IDS.map(key => `bed/${key}`)]) {
     const bed = at(id);
     assert.ok(bed.depth > widest && bed.depth < roomSpan * .65, `${id}: longer than a sofa, room for an aisle at ${width}`);
     assert.ok(bed.width >= at('sofaBlueClassic').width * .90 && bed.width < bed.depth, `${id}: full sleeping surface`);
@@ -412,7 +413,7 @@ for (const id of ['doorOakPanel','doorMintGlass','doorBarnSliding','japaneseDoor
 for (const id of ['lampFloorTripod','lampFloorPaper','bedroomFloorLamp']) {
   assert.ok(dimensions(id)[1]>dimensions('kitchenModernFridgeWhite')[1],`${id}: floor lamps rise above base furniture`);
 }
-for (const id of ['lampTableMushroom','lampTableCeramic','lampTableBanker','lavaLampAni']) {
+for (const id of ['lampTableReading','lampTableMushroom','lampTableCeramic','lampTableBanker','lavaLampAni']) {
   assert.ok(dimensions(id)[0]<dimensions('tablePurple')[0] && dimensions(id)[2]<dimensions('tablePurple')[2],`${id}: table lamps fit a small table`);
 }
 for (const id of sections.DECORATION_IDS_BY_STORE_TAB.consoles) {

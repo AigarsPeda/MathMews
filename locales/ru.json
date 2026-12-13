@@ -820,7 +820,15 @@
       "livingDuo": "Двойной вельветовый пуф",
       "livingPouf": "Стёганый пуф на ножках",
       "chairSling": "Кресло на металлическом каркасе",
-      "livingLowTable": "Низкий каменный столик"
+      "livingLowTable": "Низкий каменный столик",
+      "bedroomBedLoft": "Двуспальная кровать с льняным бельём",
+      "bedroomLoftPanel": "Ореховые стеновые панели",
+      "bedroomLoftStand": "Прикроватная тумба с ящиком",
+      "bedroomOakStool": "Витой дубовый табурет",
+      "chairCove": "Округлое кресло букле",
+      "plantOlive": "Оливковое дерево в горшке",
+      "lampTableReading": "Лампа для чтения",
+      "curtainLoft": "Длинная льняная штора"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -1440,7 +1448,8 @@
       "suiteBath": "Ванная",
       "suiteOffice": "Кабинет",
       "suiteKids": "Детская",
-      "suiteChristmas": "Рождество"
+      "suiteChristmas": "Рождество",
+      "suiteModernBedroom": "Современная спальня"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
     "packNeedCoins": "Для этого набора нужно больше монет.",

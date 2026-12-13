@@ -166,4 +166,9 @@ export const FLOOR_PLAN_MODELS: Record<string, { source: number; span: number }>
   "livingLowTable": { source: require("@/assets/3d/plan/livingLowTable.webp"), span: 2.25631 },
   "sofaLoft": { source: require("@/assets/3d/plan/sofaLoft.webp"), span: 4.20615 },
   "winterTree": { source: require("@/assets/3d/plan/winterTree.webp"), span: 3.04444 },
+  "bedroomBedLoft": { source: require("@/assets/3d/plan/bedroomBedLoft.webp"), span: 3.60192 },
+  "bedroomLoftStand": { source: require("@/assets/3d/plan/bedroomLoftStand.webp"), span: 1.21666 },
+  "bedroomOakStool": { source: require("@/assets/3d/plan/bedroomOakStool.webp"), span: 0.8761 },
+  "chairCove": { source: require("@/assets/3d/plan/chairCove.webp"), span: 2.03116 },
+  "plantOlive": { source: require("@/assets/3d/plan/plantOlive.webp"), span: 2.0662 },
 };

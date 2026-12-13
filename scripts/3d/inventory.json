@@ -2434,6 +2434,54 @@
       "animated": false
     },
     {
+      "id": "bedroomBedLoft",
+      "kind": "decoration",
+      "displaySize": 88,
+      "animated": false
+    },
+    {
+      "id": "bedroomLoftPanel",
+      "kind": "decoration",
+      "displaySize": 120,
+      "animated": false
+    },
+    {
+      "id": "bedroomLoftStand",
+      "kind": "decoration",
+      "displaySize": 40,
+      "animated": false
+    },
+    {
+      "id": "bedroomOakStool",
+      "kind": "decoration",
+      "displaySize": 30,
+      "animated": false
+    },
+    {
+      "id": "chairCove",
+      "kind": "decoration",
+      "displaySize": 47,
+      "animated": false
+    },
+    {
+      "id": "plantOlive",
+      "kind": "decoration",
+      "displaySize": 58,
+      "animated": false
+    },
+    {
+      "id": "lampTableReading",
+      "kind": "decoration",
+      "displaySize": 36,
+      "animated": false
+    },
+    {
+      "id": "curtainLoft",
+      "kind": "decoration",
+      "displaySize": 76,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false

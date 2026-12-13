@@ -222,13 +222,21 @@ def items():
    metadata[id]['bed']={'surface':[0,height+.08,.08], 'covered':[0,height-.07,-.27]}
   if id in PLAYABLE_PLANTS:
    metadata[id]['leaves']=[{'node':o.parent.name,'contact':o.name,'point':yup(list(o.matrix_world.translation))} for o in sorted(objects,key=lambda o:o.name) if o.name.startswith('Leaf contact ')]
-  if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id=='lampFloorArc':
+  if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id in ('lampFloorArc','chairCove'):
    # Keep the open space above the seat. One enclosing box fills that space.
    metadata[id]['collisionBoxes']=[]
    for obj in objects:
     if obj.type not in ('MESH','CURVE'):continue
     if id in PLAYABLE_PLANTS and obj.name not in ('Ceramic planter','Pot rim','Soil') and not obj.name.startswith('Plant stand'):continue
     if obj.name in ('Dangling toy','Hanging toy string') or obj.name.startswith('Rope ring'):continue
+    if obj.get('sweep_ring_size'):
+     ring=obj['sweep_ring_size']
+     vertices=[obj.matrix_world@v.co for v in obj.data.vertices]
+     for offset in range(0,len(vertices)-ring,3*ring):
+      points=vertices[offset:offset+4*ring]
+      low=[min(v[i] for v in points) for i in range(3)];high=[max(v[i] for v in points) for i in range(3)]
+      metadata[id]['collisionBoxes'].append({'min':[low[0],low[2],-high[1]],'max':[high[0],high[2],-low[1]]})
+     continue
     if id=='lampFloorArc' and obj.name=='Brass arch stem':
      # One box around the curved stem fills the air below its arch. Short
      # height bands preserve the upright and leave the sofa cushion accessible.

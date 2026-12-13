@@ -29,6 +29,8 @@ export const STORE_PLACEMENT_SCALES = {
   catTreeTan: 1.6, catTreeBlue: 1.6, catTreePink: 1.6,
 
   // Tall furniture follows the fridge and human-bed proportions.
+  bedroomBedLoft: 1.9, bedroomLoftPanel: 1.4, bedroomLoftStand: 1.4, bedroomOakStool: 1.1,
+  chairCove: 1.4, plantOlive: 1.7, lampTableReading: 1,
   bedroomDoubleBed: 1.9, bedroomBedRose: 1.9, bedroomBedLilac: 1.9,
   bedroomWardrobe: 1.6, bedroomNightstand: 1.4, bedroomQuiltChest: 1.2,
   bedroomVanity: 1.4, bedroomRug: 2.3, bedroomBench: 1.2, bedroomDresser: 1.2, japaneseSeat: 2.1,
@@ -55,7 +57,7 @@ export const STORE_PLACEMENT_SCALES = {
   window8A: 1.5, window8B: 1.5, window8C: 1.5,
   window11A: 1.5, window11B: 1.5, window11C: 1.5,
   windowJapaneseL: 1.5, windowJapaneseR: 1.5,
-  curtainRoseTieback: 1.5, curtainBlueDrape: 1.5, curtainCreamLinen: 1.5,
+  curtainLoft: 1.6, curtainRoseTieback: 1.5, curtainBlueDrape: 1.5, curtainCreamLinen: 1.5,
   japaneseToriGate: 2.2,
 
   // Floor lights have standing height; table lights fit the small tables.

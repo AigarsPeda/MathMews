@@ -6,10 +6,11 @@ import windowMounts from '@/constants/window-mount-bounds.json';
 export type CurtainProgress = Record<string, number>;
 export type CurtainCoverage = { instanceId: string; coverage: number; open: number; transmission: number };
 
-/** Closed panels meet in the middle; open panels gather beneath the rod ends. */
-export function curtainPanelPose(open: number, side: number) {
+/** The long single curtain draws to one side. Paired panels meet in the middle. */
+export function curtainPanelPose(open: number, side: number, single = false) {
   'worklet';
   const eased = open * open * (3 - 2 * open);
+  if (single) return { x: .594 * eased, width: 1 - .66 * eased, tieback: 0 };
   return { x: side * (.45 + .35 * eased), width: 1 - .72 * eased, tieback: eased };
 }
 
@@ -56,7 +57,9 @@ export function curtainWindowCoverage(window: NativeRoomObject, curtain: NativeR
   const bottom = window.position[1] + model.min[1] * window.scale;
   const top = window.position[1] + model.max[1] * window.scale;
   const overlapX = Math.max(0, Math.min(right, across + .90 * curtain.scale) - Math.max(left, across - .90 * curtain.scale));
-  const overlapY = Math.max(0, Math.min(top, curtain.position[1] + 1.3528 * curtain.scale) - Math.max(bottom, curtain.position[1] + .0988 * curtain.scale));
+  const [hem, header] = curtain.modelId === 'curtainLoft' ? [-.666, 1.874] : [.13, 1.78];
+  const heightScale = CURTAIN_HEIGHT_SCALE * curtain.scale;
+  const overlapY = Math.max(0, Math.min(top, curtain.position[1] + header * heightScale) - Math.max(bottom, curtain.position[1] + hem * heightScale));
   return Math.min(1, overlapX * overlapY / Math.max(.001, (right - left) * (top - bottom)));
 }
 
@@ -64,7 +67,7 @@ export function windowCurtains(window: NativeRoomObject, objects: NativeRoomObje
   return objects.filter(object => isCurtainDecorationId(object.modelId)).flatMap(object => {
     const coverage = curtainWindowCoverage(window, object);
     return coverage > 0 ? [{ instanceId: object.instanceId, coverage, open: object.curtainOpen === false ? 0 : 1,
-      transmission: object.modelId === 'curtainCreamLinen' ? .28 : .12 }] : [];
+      transmission: object.modelId === 'curtainCreamLinen' || object.modelId === 'curtainLoft' ? .28 : .12 }] : [];
   });
 }
 

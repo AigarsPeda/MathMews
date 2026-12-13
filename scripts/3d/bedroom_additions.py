@@ -125,6 +125,11 @@ def reading_chair(h):
             turned(h,'Oak foot',(x,y,0),(x*.927,y*.927,.231),.044,.067,'B97745')
     box('Seat base',(0,0,.269),(1.02,.923,.278),'EAD7BD',.122)
     box('Down cushion',(0,-.083,.444),(.94,.809,.242),'FFF3D9',.118)
+    wrap_back(h, 'Barrel back', 'F8EBD6', .209)
+    scatter(h,(.079,.165,.757),.477,'BAC577',.195,-.11)
+
+
+def wrap_back(h, name, shade, base):
     # A continuous U-shaped sweep, with rounded ends and a higher centre.
     path = [(-.502,y) for y in (-.44,-.414,-.36,-.21,0)]
     path += [(-.502*math.cos(i*math.pi/28), .415*math.sin(i*math.pi/28)) for i in range(1,29)]
@@ -139,7 +144,7 @@ def reading_chair(h):
         radius = .100 * (.54,.88,1)[min(2,tip)]
         cap = .065 if tip==0 else .015 if tip==1 else 0
         top = .926 + .25*math.sin(y*3) - cap
-        low = .209+cap
+        low = base+cap
         for j in range(24):
             a = math.tau*j/24
             def signed(v):
@@ -157,8 +162,7 @@ def reading_chair(h):
     bpy.context.collection.objects.link(obj)
     for face in mesh.polygons:
         face.use_smooth = True
-    h['finish'](obj,'Barrel back','F8EBD6')
-    scatter(h,(.079,.165,.757),.477,'BAC577',.195,-.11)
+    return h['finish'](obj,name,shade)
 
 
 def build_bedroom_addition(id, h):

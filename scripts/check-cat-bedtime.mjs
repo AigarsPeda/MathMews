@@ -35,7 +35,7 @@ const pet = { type: 'cat', homeRoomId: 'livingRoom', catHomeRoomId: 'kitchen', h
 assert.equal(roomSleepTarget(pet), 'bed');
 assert.equal(roomSleepTarget({ ...pet, homeRooms: { kitchen: { bedId: 'brown' } } }), undefined);
 assert.equal(roomSleepTarget({ ...pet, homeRooms: undefined, bedId: 'houseA' }), undefined, 'A bed in another room does not move the cat');
-for (const id of ['bedroomDoubleBed', 'bedroomBedRose', 'bedroomBedLilac']) {
+for (const id of ['bedroomBedLoft', 'bedroomDoubleBed', 'bedroomBedRose', 'bedroomBedLilac']) {
   assert.equal(roomSleepTarget({ ...pet, homeRooms: { kitchen: { placedDecorations: [{ decorationId: id, instanceId: id }] } } }), id);
   assert.equal(roomSleepTarget({ ...pet, homeRoomId: 'kitchen', placedDecorations: [{ decorationId: id, instanceId: 'current-kitchen' }] }), 'current-kitchen', 'Current kitchen edits take priority over a stale saved layout');
 }

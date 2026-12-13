@@ -818,7 +818,15 @@
       "livingDuo": "Twin corduroy ottoman",
       "livingPouf": "Quilted footstool",
       "chairSling": "Sling chair",
-      "livingLowTable": "Low stone table"
+      "livingLowTable": "Low stone table",
+      "bedroomBedLoft": "Linen double bed",
+      "bedroomLoftPanel": "Walnut wall panels",
+      "bedroomLoftStand": "Floating nightstand",
+      "bedroomOakStool": "Twisted oak stool",
+      "chairCove": "Curved bouclé chair",
+      "plantOlive": "Potted olive tree",
+      "lampTableReading": "Reading lamp",
+      "curtainLoft": "Floor-length linen curtain"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -1432,7 +1440,8 @@
       "suiteBath": "Bathroom",
       "suiteOffice": "Home office",
       "suiteKids": "Kids’ room",
-      "suiteChristmas": "Christmas"
+      "suiteChristmas": "Christmas",
+      "suiteModernBedroom": "Modern bedroom"
     },
     "packPurchased": "The {{name}} pack is yours!",
     "packNeedCoins": "You need more coins for this pack.",

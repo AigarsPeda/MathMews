@@ -246,7 +246,7 @@ console.log('Verified every window switches walls with a reflected anchor, retai
 {
   const { wallScaleLimit } = load('@/utils/window-sizing');
   const { WALL_PLACEMENT_BOTTOM, WALL_PLACEMENT_TOP, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX } = load('@/constants/room-geometry');
-  const ids = [...WINDOW_DECORATION_IDS, 'bathroomBathWindow', 'curtainCreamLinen', 'curtainBlueDrape', 'curtainRoseTieback'];
+  const ids = [...WINDOW_DECORATION_IDS, 'bathroomBathWindow', 'curtainLoft', 'curtainCreamLinen', 'curtainBlueDrape', 'curtainRoseTieback'];
   for (const [width, height, sizeScale] of [[320, 185, 1.1], [390, 420, 1.15], [768, 720, 1.55]]) {
     for (const decorationId of ids) for (const wallFlipped of [false, true]) {
       const source = { decorationId, instanceId: 'fit', offset: { x: wallFlipped ? -.92 : .92, y: -.71 }, scale: 1, wallFlipped };

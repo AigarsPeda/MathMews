@@ -8,7 +8,8 @@ const { houseFurnitureInventory } = load('@/utils/room-edit');
 const { PACK_FRAME, createPackLayout, furnishRoom, suggestedRoom } = load('@/utils/room-pack');
 const { roomSurfaces } = load('@/utils/room-finishes');
 const { createRoomPlacementResolver } = load('@/utils/room-item-placement');
-const { buildNativeRoomWorld } = load('@/utils/native-room-world');
+const { buildNativeRoomWorld, findFurniturePerch } = load('@/utils/native-room-world');
+const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
 const { applyWalletOrder } = load('@/services/wallet/orders');
 const { switchHomeRoom } = load('@/utils/home-rooms');
@@ -37,6 +38,23 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(spec.items.some(item => item.id === model));
       assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose');
       assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
+    }
+  }
+  if (id === 'suiteModernBedroom') {
+    assert.equal(target, 'bedroom');
+    assert.equal(pack.coinPrice, 130);
+    assert.equal(pack.singlesTotal, 219);
+    for (const key of ['bedroomLoftStand', 'booksBookGreen'])
+      assert.equal(pack.items.find(i => i.itemId === key).count, 2);
+    const { normalizeFurnitureColor } = load('@/utils/furniture-color');
+    const { index } = load('@/constants/furniture-masks.json');
+    for (const model of ['bedroomBedLoft', 'bedroomLoftPanel', 'bedroomLoftStand', 'bedroomOakStool',
+      'chairCove', 'plantOlive', 'lampTableReading', 'curtainLoft']) {
+      assert.ok(spec.items.some(item => item.id === model));
+      assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose');
+      assert.ok(Number.isInteger(index[model]), model);
+      if (!['curtainLoft', 'bedroomLoftPanel', 'lampTableReading'].includes(model))
+        assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
   const receipt = { id, request_payload: { kind: 'pack', item_id: id } };
@@ -68,10 +86,25 @@ for (const id of ROOM_PACK_IDS) {
     assert.deepEqual(Array.from(items, item => item.decorationId ?? item.toyId).sort(),
       Array.from(spec.items, item => item.id).sort(), id);
     assert.equal(new Set(items.map(item => item.instanceId)).size, items.length);
-    const world = buildNativeRoomWorld({ ...frame, petSize: 48, decorations: saved.placedDecorations,
+    const petSize = ROOM_CAT_SIZE * frame.sizeScale / ROOM_OBJECT_SCALE;
+    const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);
-    const shown = buildNativeRoomWorld({ ...frame, petSize: 48, decorations: preview.placedDecorations,
+    if (id === 'suiteModernBedroom') {
+      const piece = model => world.objects.find(item => item.modelId === model);
+      const stands = world.objects.filter(o => o.modelId === 'bedroomLoftStand').sort((a,b) => a.position[0] - b.position[0]);
+      const lamp = piece('lampTableReading');
+      assert.equal(lamp.poweredOn, true);
+      assert.equal(lamp.supportId, stands[1].instanceId);
+      assert.equal(piece('booksBookGreen').supportId, stands[0].instanceId);
+      assert.ok(stands[0].position[0] < piece('bedroomBedLoft').min[0]);
+      assert.ok(stands[1].position[0] > piece('bedroomBedLoft').max[0]);
+      for (const model of ['chairCove', 'bedroomOakStool'])
+        assert.ok(findFurniturePerch(world.home, piece(model), world), model + ' is reachable at ' + frame.width);
+      const { curtainWindowCoverage } = load('@/utils/native-curtains');
+      assert.ok(curtainWindowCoverage(piece('windowPlain'), piece('curtainLoft')) > .9);
+    }
+    const shown = buildNativeRoomWorld({ ...frame, petSize, decorations: preview.placedDecorations,
       toys: preview.placedToys, layerOrder: preview.roomLayerOrder, homeOffset: preview.roomPetOffset });
     const poses = scene => Array.from(scene.objects, o =>
       [o.modelId, o.position, o.heading, o.scale, o.furnitureColor, o.poweredOn, !!o.supportId]);

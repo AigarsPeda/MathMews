@@ -200,5 +200,13 @@
   "livingDuo": [{"tint":[0.81722,0.23691,0.03668],"slots":["Tufted bench cushion","Tufted bench cushion.001"]}],
   "livingPouf": [{"tint":[0.13768,0.46515,0.62722],"slots":["Seat","Upholstered base","Velvet button"]}],
   "livingLowTable": [{"tint":[0.68658,0.67234,0.63749],"slots":["Rounded tabletop"]}],
-  "sofaLoft": [{"tint":[0.76438,0.7195,0.65514],"slots":["Arm panel","Arm panel.001","Back cushion","Back cushion.001","Back panel","Floating base","Seat cushion","Seat cushion.001"]}]
+  "sofaLoft": [{"tint":[0.76438,0.7195,0.65514],"slots":["Arm panel","Arm panel.001","Back cushion","Back cushion.001","Back panel","Floating base","Seat cushion","Seat cushion.001"]}],
+  "bedroomBedLoft": [{"tint":[0.66161,0.54888,0.45948],"slots":["Soft quilt cloth","Duvet corner","Duvet corner.001","Quilt padded hem","Rounded duvet foot","Soft quilt cloth drop","Soft quilt cloth drop.001"]},{"tint":[0.46515,0.37418,0.31225],"slots":["Turned cuff","Turned cuff drop","Turned cuff drop.001"]}],
+  "bedroomLoftPanel": [{"tint":[0.49713,0.30514,0.2052],"slots":["Walnut panel","Walnut panel.001","Walnut panel.002","Walnut panel.003"]}],
+  "bedroomLoftStand": [{"tint":[0.309,0.15561,0.08628],"slots":["Walnut drawer"]}],
+  "bedroomOakStool": [{"tint":[0.44229,0.19282,0.07713],"slots":["Carved pedestal","Seat"]}],
+  "chairCove": [{"tint":[0.66161,0.55519,0.46515],"slots":["Backrest","Seat","Seat base"]}],
+  "plantOlive": [{"tint":[1,1,1],"slots":["Planter"]}],
+  "lampTableReading": [{"tint":[1,1,1],"slots":["Lamp foot","Reading shade","Upright"]}],
+  "curtainLoft": [{"tint":[1,1,1],"slots":["Folded curtain fabric"]}]
 }

@@ -69,7 +69,7 @@ export const LAMP_DECORATION_STORE_IDS = storeIds(LAMP_DECORATION_IDS, BATHROOM_
 ]);
 export const CURTAIN_DECORATION_STORE_IDS = storeIds(CURTAIN_DECORATION_IDS);
 export const CARPET_DECORATION_STORE_IDS = storeIds(CARPET_DECORATION_IDS, ["bathroomBathCarpet"]);
-export const CHAIR_DECORATION_STORE_IDS = storeIds(CHAIR_DECORATION_IDS, ["japaneseSeat", "livingDuo", "livingPouf"]);
+export const CHAIR_DECORATION_STORE_IDS = storeIds(CHAIR_DECORATION_IDS, ["japaneseSeat", "bedroomOakStool", "livingDuo", "livingPouf"]);
 export const DESK_DECORATION_STORE_IDS = storeIds(DESK_DECORATION_IDS, ["officeDrawingTable"]);
 export const COMPUTER_DECORATION_STORE_IDS = storeIds(
   COMPUTER_DECORATION_IDS, COMPUTER_ANIMATED_DECORATION_IDS, [
@@ -81,7 +81,7 @@ export const CONSOLE_DECORATION_STORE_IDS = storeIds(CONSOLE_DECORATION_IDS);
 export const TABLE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_COUNTER_IDS, MODERN_KITCHEN_ISLAND_IDS, [
   "tableTan", "tablePink", "tableBlue", "tablePurple",
   "livingLowTable", "livingSmallTable", "livingTable", "japaneseTable", "officeKitchenTable",
-  "kitchenDiningTable", "kitchenIsland", "bedroomNightstand", "officeProjectorStand",
+  "kitchenDiningTable", "kitchenIsland", "bedroomNightstand", "bedroomLoftStand", "officeProjectorStand",
 ]);
 
 // Keep the existing tab ID while giving shelves and cabinets their own category.
@@ -156,7 +156,8 @@ export const KITCHEN_DECORATION_STORE_IDS = storeIds(
   KITCHEN_DECORATION_IDS, ["officeKitchenTable"],
 );
 export const BEDROOM_DECORATION_STORE_IDS = storeIds(
-  ["bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
+  ["bedroomBedLoft", "bedroomLoftPanel", "bedroomLoftStand", "bedroomOakStool",
+   "chairCove", "plantOlive", "curtainLoft", "lampTableReading", "bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
    "bedroomRug", "bedroomSlippers", "windowOakWide", "curtainBlueDrape",
    "livingShelvingB", "shelfWood", "plantB", "officeClockAni", "poster2", "poster4", "wallSpotBellRose"],
   ["kidsCottageBed", "kidsMoonPoster", "kidsTrain"], BEDROOM_DECORATION_IDS, CURTAIN_DECORATION_IDS, CARPET_DECORATION_IDS, [

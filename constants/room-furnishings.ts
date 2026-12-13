@@ -15,6 +15,10 @@ export const KITCHEN_DECORATION_IDS = Object.keys(KITCHEN_DECORATION_CATALOG) as
 
 export const BEDROOM_DECORATION_CATALOG = {
   bedroomBedRose: { source: require("@/assets/3d/decoration/bedroomBedRose.png"), displaySize: 88 },
+  bedroomBedLoft: { source: require("@/assets/3d/decoration/bedroomBedLoft.png"), displaySize: 88 },
+  bedroomLoftPanel: { source: require("@/assets/3d/decoration/bedroomLoftPanel.png"), displaySize: 120 },
+  bedroomLoftStand: { source: require("@/assets/3d/decoration/bedroomLoftStand.png"), displaySize: 40 },
+  bedroomOakStool: { source: require("@/assets/3d/decoration/bedroomOakStool.png"), displaySize: 30 },
   bedroomBedLilac: { source: require("@/assets/3d/decoration/bedroomBedLilac.png"), displaySize: 88 },
   bedroomVanity: { source: require("@/assets/3d/decoration/bedroomVanity.png"), displaySize: 64 },
   bedroomBench: { source: require("@/assets/3d/decoration/bedroomBench.png"), displaySize: 56 },

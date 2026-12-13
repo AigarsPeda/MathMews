@@ -23,7 +23,7 @@ const placement = load('@/utils/room-placement');
 const motion = load('@/utils/native-curtains');
 const { CURTAIN_FABRIC_BOUNDS } = load('@/constants/decoration-motion');
 const { buildNativeRoomWorld } = load('@/utils/native-room-world');
-const curtainIds = ['curtainRoseTieback','curtainBlueDrape','curtainCreamLinen'];
+const curtainIds = ['curtainLoft','curtainRoseTieback','curtainBlueDrape','curtainCreamLinen'];
 const fabricBounds = new Map();
 const mounts=load('@/constants/window-mount-bounds.json');
 for (const id of curtainIds) {
@@ -41,11 +41,12 @@ for (const id of curtainIds) {
   assert.equal(placement.togglePlacedCurtainByInstance(saved,'one')[0].curtainOpen,true);
   const buffer=fs.readFileSync(`assets/3d/native/${id}.glb`);
   const gltf=JSON.parse(buffer.subarray(20,20+buffer.readUInt32LE(12)));
-  for (const side of ['Left','Right']) {
+  const single = id === 'curtainLoft';
+  for (const side of single ? ['Right'] : ['Left','Right']) {
     const panel=gltf.nodes.find(n=>n.name===`${side} curtain panel`);
     assert.ok(panel?.children.length);
-    assert.ok(Math.abs(panel.scale[0]-.28)<1e-7);
-    assert.ok(Math.abs(Math.abs(panel.translation[0])-.8)<1e-7);
+    assert.ok(Math.abs(panel.scale[0]-(single ? .34 : .28))<1e-7);
+    assert.ok(Math.abs(Math.abs(panel.translation[0])-(single ? .594 : .8))<1e-7);
     const fabric=gltf.materials.find(m=>m.name.startsWith(`${side} curtain fabric`));
     assert.ok(fabric && fabric.name !== 'gold','Fabric has its own lit material');
     const cloth=panel.children.map(index=>gltf.nodes[index]).find(n=>n.name.startsWith('Folded curtain fabric'));
@@ -53,7 +54,7 @@ for (const id of curtainIds) {
     assert.ok(Math.abs(bounds.min[2]-CURTAIN_FABRIC_BOUNDS.minZ)<1e-7);
     assert.ok(Math.abs(bounds.max[2]-CURTAIN_FABRIC_BOUNDS.maxZ)<1e-7);
     for (const open of [0,.5,1]) {
-      const pose=motion.curtainPanelPose(open,side==='Left'?-1:1);
+      const pose=motion.curtainPanelPose(open,side==='Left'?-1:1,single);
       assert.ok(pose.x+bounds.min[0]*pose.width>=CURTAIN_FABRIC_BOUNDS.minX-1e-7);
       assert.ok(pose.x+bounds.max[0]*pose.width<=CURTAIN_FABRIC_BOUNDS.maxX+1e-7);
     }
@@ -63,8 +64,11 @@ for (const id of curtainIds) {
     let open=1;
     for(let i=0;i<fps;i++) open=motion.advanceCurtain(open,0,1/fps,false);
     assert.equal(open,0);
-    const left=motion.curtainPanelPose(open,-1),right=motion.curtainPanelPose(open,1);
-    assert.equal(left.x+.45*left.width,right.x-.45*right.width,'Closed panels meet without a gap');
+    const left=motion.curtainPanelPose(open,-1),right=motion.curtainPanelPose(open,1,single);
+    if (single) {
+      assert.equal(right.x, 0);
+      assert.ok(fabricBounds.get(id).max[0] * right.width > .899, 'Closed single panel covers the full window');
+    } else assert.equal(left.x+.45*left.width,right.x-.45*right.width,'Closed panels meet without a gap');
     for(let i=0;i<fps;i++) open=motion.advanceCurtain(open,1,1/fps,false);
     assert.equal(open,1);
   }
@@ -75,8 +79,9 @@ const options={width:400,height:420,petSize:80,sizeScale:1,toys:[],decorations:[
 // Transform the exported cloth bounds with the real panel poses, not the rod/tassel bounds.
 function fabricBack(object,open,normal) {
   const bounds=fabricBounds.get(object.modelId), points=[];
-  for(const side of [-1,1]) {
-    const pose=motion.curtainPanelPose(open,side);
+  const single = object.modelId === 'curtainLoft';
+  for(const side of single ? [1] : [-1,1]) {
+    const pose=motion.curtainPanelPose(open,side,single);
     for(const x of [bounds.min[0],bounds.max[0]]) for(const z of [bounds.min[2],bounds.max[2]]) {
       const px=pose.x+x*pose.width;
       const depth=normal===0?px*Math.cos(object.heading)+z*Math.sin(object.heading):

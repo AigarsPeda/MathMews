@@ -31,6 +31,7 @@ export function NativeCurtain({ asset, object, windows, clock, progress, active,
   }), [asset, nameComponentManager, renderableManager]);
   const exposure = useMemo(() => Math.max(0, ...windows.map(window => curtainWindowCoverage(window, object))), [windows, object]);
   const tilt = useMemo(() => curtainPanelTilt(object, windows), [object, windows]);
+  const single = object.modelId === 'curtainLoft';
   const target = object.curtainOpen === false ? 0 : 1;
   const state = useSharedValue({ open: target, applied: -1, light: -1 });
   useEffect(() => { state.value = { ...state.value, applied: -1, light: -1 }; }, [state, parts, materials, tilt]);
@@ -44,7 +45,7 @@ export function NativeCurtain({ asset, object, windows, clock, progress, active,
     const open = advanceCurtain(previous.open, target, timeSinceLastFrame, reduceMotion);
     if (open !== previous.applied) {
       for (const part of parts) {
-        const pose = curtainPanelPose(open, part.side);
+        const pose = curtainPanelPose(open, part.side, single);
         transformManager.setTransform(part.entity, part.identity.scaling([pose.width, 1, 1])
           .translate([0, -CURTAIN_ROD_HEIGHT, 0]).rotate(-tilt, [1, 0, 0]).translate([pose.x, CURTAIN_ROD_HEIGHT, 0]));
         if (part.tie && part.tieTransform)

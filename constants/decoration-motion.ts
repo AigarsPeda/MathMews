@@ -41,6 +41,7 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   lampFloorPaper: [0, .80, 0],
   lampTableMushroom: [0, .35, 0],
   lampTableCeramic: [0, .44, 0],
+  lampTableReading: [-.196, .56, .055],
   lampTableBanker: [0, .54, .025],
   bedroomFloorLamp: [0, 1.36, 0],
   japaneseLamp: [0, .20, 0],
@@ -58,7 +59,7 @@ export function isPoweredDecorationId(id: string): boolean {
 }
 
 export function isCurtainDecorationId(id: string): boolean {
-  return id === "curtainRoseTieback" || id === "curtainBlueDrape" || id === "curtainCreamLinen";
+  return id === "curtainLoft" || id === "curtainRoseTieback" || id === "curtainBlueDrape" || id === "curtainCreamLinen";
 }
 
 // Exported fabric depth and widest reach across the open/closed panel poses.
