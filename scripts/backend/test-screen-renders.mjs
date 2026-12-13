@@ -386,6 +386,7 @@ test(`Room pack opens a separate preview and requires a single explicit action a
     const purchases = [], applied = [];
     let finished = 0;
     const previewPacks = {
+      homeRoomNames: { bedroom: 'Darba kabinets' },
       purchasePack: async (...args) => { purchases.push(args); return 'queued'; },
       applyRoomPack: (...args) => { applied.push(args); return true; },
       onFurnished: () => { finished++; },
@@ -408,6 +409,7 @@ test(`Room pack opens a separate preview and requires a single explicit action a
     await h.setStage({ previewPacks: { ...previewPacks, owned: ['suiteModern'] } });
     assert.equal(applied.length, 0);
     assert.equal(h.props('pack-target-livingRoom').accessibilityState.checked, true);
+    assert.equal(h.props('pack-target-bedroom').children.props.children, 'Darba kabinets');
     await press('pack-target-bedroom');
     await press('pack-apply');
     assert.equal(applied.length, 1);

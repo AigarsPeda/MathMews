@@ -88,6 +88,7 @@ export type RoomLayerItem =
 export type PetProfile = {
   /** Room currently being viewed. */
   homeRoomId?: import("@/constants/home-rooms").HomeRoomId;
+  homeRoomNames?: import("@/utils/home-room-names").HomeRoomNames;
   /** The cat stays here when the player browses other rooms. */
   catHomeRoomId?: import("@/constants/home-rooms").HomeRoomId;
   homeRooms?: Partial<Record<import("@/constants/home-rooms").HomeRoomId, import("@/utils/home-rooms").HomeRoomState>>;

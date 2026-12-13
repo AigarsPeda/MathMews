@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createGameLoader } from './game-loader.mjs';
 
 const homeSource=ts.createSourceFile('app/index.tsx',fs.readFileSync('app/index.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const stageSource=ts.createSourceFile('use-stage-cat.tsx',fs.readFileSync('hooks/use-stage-cat.tsx','utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
@@ -376,7 +377,9 @@ console.log('Verified direct entry-to-task routing, renderer gait transfer throu
 {
   const node=find(stageSource,n=>ts.isVariableDeclaration(n)&&n.name.getText(stageSource)==='buildRoomItemMenuActions');
   const calls=[],door={instanceId:'passage',decorationId:'japaneseDoorAni',doorDestination:'kitchen'};
+  const homeRoomNames = {};
   const menu=vm.runInNewContext(compile(`(${node.initializer.arguments[0].getText(stageSource)})`),{
+    homeRoomNames, homeRoomName: createGameLoader()('@/utils/home-room-names').homeRoomName,
     decorating:false,catPresent:true,bedId:'basic',onRequestRoomCommand:undefined,onSendCatToRoom:()=>{},canSendCatToRoom:true,viewport:{width:390,height:420},displayWidth:80,
     decorationsById:new Map([[door.instanceId,door]]),roomActivityBlocked:false,HOME_ROOM_ICONS:{kitchen:'cooking-pot'},
     getRoomCommands:()=>[],isRoomDoor:id=>id==='japaneseDoorAni',isOpenableDecorationId:()=>false,
@@ -385,6 +388,8 @@ console.log('Verified direct entry-to-task routing, renderer gait transfer throu
   });
   const actions=menu({kind:'decoration',...door});
   assert.equal(actions[0].label,'Go to home.rooms.kitchen');actions[0].onPress();
+  homeRoomNames.kitchen = 'Studio';
+  assert.equal(menu({kind:'decoration',...door})[0].label,'Go to Studio');
   assert.deepEqual(calls,[['doorTravel','passage']],'The real item menu dispatches physical-door travel');
 }
 console.log('Verified the placed-door menu sends the cat to its assigned room.');

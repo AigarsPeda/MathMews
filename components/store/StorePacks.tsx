@@ -1,3 +1,4 @@
+import { homeRoomName, type HomeRoomNames } from '@/utils/home-room-names';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -86,6 +87,7 @@ function PackCard({ pack, status, onPress }: { pack: StorePack; status?: string;
 
 type Props = {
   group: 'rooms' | 'collections';
+  homeRoomNames?: HomeRoomNames;
   skinId?: string;
   worldClock: WorldClock;
   applyRoomPack: (id: RoomPackId, room: HomeRoomId, frame: PackFrame) => boolean;
@@ -95,7 +97,7 @@ type Props = {
   showFeedback: (icon: AppIconName, message: string) => void;
 };
 
-function FurnishRoom({ id, frame, applyRoomPack, onFurnished }: Pick<Props, 'applyRoomPack' | 'onFurnished'> & { id: RoomPackId; frame: PackFrame }) {
+function FurnishRoom({ id, frame, homeRoomNames, applyRoomPack, onFurnished }: Pick<Props, 'homeRoomNames' | 'applyRoomPack' | 'onFurnished'> & { id: RoomPackId; frame: PackFrame }) {
   const { t } = useTranslation();
   const [room, setRoom] = useState(() => suggestedRoom(id));
   const [failed, setFailed] = useState(false);
@@ -111,11 +113,11 @@ function FurnishRoom({ id, frame, applyRoomPack, onFurnished }: Pick<Props, 'app
       {HOME_ROOM_IDS.map(target => <Pressable key={target} testID={`pack-target-${target}`}
         accessibilityRole="radio" accessibilityState={{ checked: room === target }}
         style={[styles.target, room === target && styles.chosen]} onPress={() => { setRoom(target); setFailed(false); }}>
-        <Text style={[styles.targetText, room === target && styles.selectedText]}>{t(`home.rooms.${target}`)}</Text>
+        <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={.75} style={[styles.targetText, room === target && styles.selectedText]}>{homeRoomName(target, homeRoomNames, t)}</Text>
       </Pressable>)}
     </View>
     <Text accessibilityLiveRegion="polite" style={styles.message}>
-      {failed ? t('store.packInUse') : t('store.packReplace', { room: t(`home.rooms.${room}`) })}
+      {failed ? t('store.packInUse') : t('store.packReplace', { room: homeRoomName(room, homeRoomNames, t) })}
     </Text>
     <Pressable testID="pack-apply" accessibilityRole="button"
       style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={apply}>
@@ -124,7 +126,7 @@ function FurnishRoom({ id, frame, applyRoomPack, onFurnished }: Pick<Props, 'app
   </>;
 }
 
-export function StorePacks({ group, skinId, worldClock, applyRoomPack, onFurnished, coins, ownedOnly, owned, pendingIds, purchasePack, showFeedback }: Props) {
+export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoomPack, onFurnished, coins, ownedOnly, owned, pendingIds, purchasePack, showFeedback }: Props) {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const [selected, setSelected] = useState<StorePack | null>(null);
@@ -226,7 +228,7 @@ export function StorePacks({ group, skinId, worldClock, applyRoomPack, onFurnish
           </View>} />}
         <View style={styles.footer}>
           {selected.roomPack && owned.includes(selected.id)
-            ? <FurnishRoom key={selected.id} id={selected.roomPack} frame={frame} applyRoomPack={applyRoomPack}
+            ? <FurnishRoom key={selected.id} id={selected.roomPack} frame={frame} homeRoomNames={homeRoomNames} applyRoomPack={applyRoomPack}
                 onFurnished={() => { furnished.current = true; close(); }} />
             : status ? <Text style={styles.status}>{status}</Text> : <>
             {roomPack && <Text style={styles.message}>{t('store.packIncludes')}</Text>}

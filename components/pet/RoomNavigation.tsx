@@ -1,3 +1,4 @@
+import { homeRoomName, type HomeRoomNames } from '@/utils/home-room-names';
 import { HomeFloorPlan } from '@/components/pet/HomeFloorPlan';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GameColors } from '@/constants/game';
@@ -12,8 +13,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 // artwork keeps its viewport dimensions and saved placements across the change.
 export const ROOM_NAVIGATION_HEIGHT = 44 + moderateScale(8);
 
-export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, floorPlanRef, disabled, onVisit }: {
+export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, floorPlanRef, homeRoomNames, onRename, disabled, onVisit }: {
   roomId: HomeRoomId;
+  homeRoomNames?: HomeRoomNames;
+  onRename?: (id: HomeRoomId, name: string) => void;
   floorPlanRef?: RefObject<FloorPlanRooms>;
   catRoomId: HomeRoomId;
   catSkinId?: string;
@@ -30,13 +33,13 @@ export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, floorPla
   const visit = (id: HomeRoomId | undefined) => { if (id && !disabled) onVisit(id); };
   return <View style={styles.navigation}>
     <Pressable style={styles.arrow} disabled={disabled || !previous}
-      accessibilityRole="button" accessibilityLabel={previous ? t('home.viewRoom', { room: t(`home.rooms.${previous}`) }) : t('home.previousRoom')}
+      accessibilityRole="button" accessibilityLabel={previous ? t('home.viewRoom', { room: homeRoomName(previous, homeRoomNames, t) }) : t('home.previousRoom')}
       onPress={() => visit(previous)}>
       <AppIcon name="chevron-right" size={16} style={{ transform: [{ rotate: '180deg' }], opacity: disabled || !previous ? .25 : 1 }} />
     </Pressable>
     <Pressable testID="open-home-plan" style={({ pressed }) => [styles.current, pressed && styles.pressed]}
       onPress={openPlan} disabled={disabled} accessibilityRole="adjustable"
-      accessibilityLabel={`${t(`home.rooms.${roomId}`)}, ${t('home.floorPlan')}`}
+      accessibilityLabel={`${homeRoomName(roomId, homeRoomNames, t)}, ${t('home.floorPlan')}`}
       accessibilityValue={{ min: 1, max: HOME_ROOM_IDS.length, now: index + 1, text: t('home.roomPosition', { current: index + 1, total: HOME_ROOM_IDS.length }) }}
       accessibilityState={{ disabled, expanded: !!plan }}
       accessibilityActions={[{ name: 'activate', label: t('home.floorPlan') },
@@ -48,17 +51,18 @@ export function RoomNavigation({ roomId, catRoomId, catSkinId, catName, floorPla
       }}>
       <AppIcon name="home" size={26} />
       <View style={styles.titles}>
-        <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>{t(`home.rooms.${roomId}`)}</Text>
+        <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.75}>{homeRoomName(roomId, homeRoomNames, t)}</Text>
         <Text style={styles.plan} numberOfLines={1} adjustsFontSizeToFit>{t('home.floorPlan')}</Text>
       </View>
       <AppIcon name="chevron-up" size={14} />
     </Pressable>
     <Pressable style={styles.arrow} disabled={disabled || !next}
-      accessibilityRole="button" accessibilityLabel={next ? t('home.viewRoom', { room: t(`home.rooms.${next}`) }) : t('home.nextRoom')}
+      accessibilityRole="button" accessibilityLabel={next ? t('home.viewRoom', { room: homeRoomName(next, homeRoomNames, t) }) : t('home.nextRoom')}
       onPress={() => visit(next)}>
       <AppIcon name="chevron-right" size={16} style={{ opacity: disabled || !next ? .25 : 1 }} />
     </Pressable>
     {plan && !disabled && <HomeFloorPlan roomId={roomId} catRoomId={catRoomId} plan={plan}
+      homeRoomNames={homeRoomNames} onRename={onRename}
       catName={catName} catSkinId={catSkinId} onClose={() => setPlan(undefined)} onSelect={visit} />}
   </View>;
 }

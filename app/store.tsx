@@ -1,3 +1,4 @@
+import { homeRoomName } from '@/utils/home-room-names';
 import { bedStoreRows, furnitureStoreRows, modelCopies, modelStock } from '@/utils/furniture-models';
 import type { FurnitureColor } from '@/utils/furniture-color';
 import { triggerHaptic } from "@/utils/haptics";
@@ -121,7 +122,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const equippedBedId = pet.bedId as CatBedId | undefined;
   const equippedSkinId = pet.catSkinId as CatSkinId | undefined;
   const placedToys = useMemo(() => pet.placedToys ?? [], [pet.placedToys]);
-  const { homeRoomId, homeRooms, placedToys: toys, placedDecorations: decorations, bedId } = pet;
+  const { homeRoomNames, homeRoomId, homeRooms, placedToys: toys, placedDecorations: decorations, bedId } = pet;
   const { bedsUnlocked, toysUnlocked, decorationsUnlocked, toyQuantities, decorationQuantities } = progress;
   const inventory = useMemo(() => houseFurnitureInventory(
     { homeRoomId, homeRooms, placedToys: toys, placedDecorations: decorations, bedId },
@@ -132,11 +133,11 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     if (!entry) return undefined;
     if (entry.count > 0) return t('store.storageCount', { count: entry.count });
     const locations = Array.from(entry.rooms, ([room, count]) => {
-      const name = t(`home.rooms.${room}`);
+      const name = homeRoomName(room, homeRoomNames, t);
       return count > 1 ? `${name} ×${count}` : name;
     });
     return locations.length ? t('store.roomLocation', { rooms: locations.join(', ') }) : undefined;
-  }, [inventory, t]);
+  }, [homeRoomNames, inventory, t]);
   const placedDecorations = useMemo(() => pet.placedDecorations ?? [], [pet.placedDecorations]);
   const [activeTab, setActiveTab] = useState<StoreTab>(() => ({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
   const [packGroup, setPackGroup] = useState<"rooms" | "collections">("rooms");
@@ -352,7 +353,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const storeSubtitle = isDecorationStoreTab(activeTab)
     ? t(DECORATION_STORE_SUBTITLE_KEY[activeTab])
     : activeTab === "rooms"
-      ? t("store.subtitleRooms", { room: t(`home.rooms.${pet.homeRoomId ?? "livingRoom"}`) })
+      ? t("store.subtitleRooms", { room: homeRoomName(pet.homeRoomId ?? "livingRoom", homeRoomNames, t) })
       : activeTab === "colors"
         ? t("store.subtitleColors")
         : activeTab === "beds"
@@ -554,7 +555,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
           {pendingPurchaseCount > 0 ? <Text style={styles.subtitle}>{t("store.pendingPurchases", { count: pendingPurchaseCount })}</Text> : null}
           {activeTab === "packs" ? (
-            <StorePacks group={packGroup} skinId={pet.catSkinId} worldClock={game.worldClock} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
+            <StorePacks group={packGroup} homeRoomNames={homeRoomNames} skinId={pet.catSkinId} worldClock={game.worldClock} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
               ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
               pendingIds={game.pendingPackIds} purchasePack={game.purchasePack} showFeedback={showFeedback} />
           ) : <FlatList<string>

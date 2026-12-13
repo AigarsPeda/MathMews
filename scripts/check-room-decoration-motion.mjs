@@ -44,7 +44,8 @@ const mocks = {
   react: React,
   'react-i18next': { useTranslation: () => ({ t: (key, options) => options?.room ? key + ':' + options.room : key }) },
   'react-native': {
-    Modal: 'Modal', useWindowDimensions: () => ({ width: 390, height: 844 }),
+    Modal: 'Modal', TextInput: 'TextInput', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' },
+    useWindowDimensions: () => ({ width: 390, height: 844 }),
     Keyboard: { dismiss() {} },
     View: 'View', Image: 'Image', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView',
     StyleSheet: { create: styles => styles, absoluteFill: {} },
@@ -694,6 +695,44 @@ for (const [index, roomId] of ids.entries()) {
 }
 states.length = planSlot;
 refs.length = planRef;
+{
+  let names, changes = 0;
+  const planProps = { plan: floorPlanRef.current, roomId: 'livingRoom', catRoomId: 'bedroom', catName: 'Milo',
+    onRename: (id, name) => { changes++; names = { [id]: name }; },
+    onClose: () => assert.fail('Renaming must keep the plan open'),
+    onSelect: () => assert.fail('Renaming must not send anyone to another room') };
+  const drawPlan = () => {
+    stateIndex = planSlot;
+    refIndex = planRef;
+    const nodes = flatten(HomeFloorPlan({ ...planProps, homeRoomNames: names }));
+    const form = nodes.find(({ node }) => node.type?.name === 'RoomNameEditor')?.node;
+    if (form) nodes.push(...flatten(form.type(form.props)));
+    else states.length = stateIndex;
+    return nodes;
+  };
+  const get = id => drawPlan().find(({ node }) => node.props.testID === id).node.props;
+  get('rename-room-bedroom').onPress();
+  get('room-name-input').onChangeText('    ');
+  assert.equal(get('room-name-save').disabled, true);
+  get('room-name-cancel').onPress();
+  assert.equal(changes, 0);
+  get('rename-room-bedroom').onPress();
+  get('room-name-input').onChangeText('   Bērnu  istaba  ');
+  get('room-name-save').onPress();
+  assert.equal(names.bedroom, 'Bērnu istaba');
+  assert.equal(get('home-plan-bedroom').accessibilityLabel, 'home.roomWithCat:Bērnu istaba');
+  get('rename-room-bedroom').onPress();
+  assert.equal(get('room-name-input').value, 'Bērnu istaba');
+  get('room-name-input').onChangeText('Kabinet');
+  drawPlan().find(({ node }) => node.type === 'Modal').node.props.onRequestClose();
+  get('rename-room-bedroom').onPress();
+  assert.equal(get('room-name-input').value, 'Bērnu istaba');
+  get('room-name-restore').onPress();
+  assert.equal(changes, 2);
+  assert.equal(get('home-plan-bedroom').accessibilityLabel, 'home.roomWithCat:home.rooms.bedroom');
+}
+states.length = planSlot;
+refs.length = planRef;
 assert.equal(ROOM_NAVIGATION_HEIGHT, 52, 'The scene reserves precisely the old header and gap, preserving saved positions');
 console.log('Verified room arrows, floor plan navigation and dismissal, cat position, care/edit guards, screen readers, optional door decor and direct toy selection.');
 
@@ -737,6 +776,9 @@ assert.deepEqual(Array.from(groupedCommands, action => action.section), [
 ], 'Cat options keep essentials, destinations, and all toy games in contiguous sections');
 const destinations = catNode(catRoom).props.menuActions.filter(action => action.label.startsWith('home.goToRoom:'));
 assert.deepEqual(Array.from(destinations, action => action.label), ['bedroom', 'kitchen', 'bathroom'].map(id => 'home.goToRoom:home.rooms.' + id));
+const renamed = render([bowl, sofa], { ...travelProps, homeRoomNames: { bedroom: 'Kabinets' } });
+assert.equal(navigation(renamed).props.homeRoomNames.bedroom, 'Kabinets');
+assert.ok(catNode(renamed).props.menuActions.some(action => action.label === 'home.goToRoom:Kabinets'));
 requestedActivity = undefined;
 navigation(catRoom).props.onVisit('bedroom');
 assert.equal(visited, 'bedroom');

@@ -11,6 +11,7 @@ import { HomeRoomStage } from "@/components/home/HomeRoomStage";
 import { HomePuzzleHint } from "@/components/home/HomePuzzleHint";
 import { shouldMountNativeRoom } from "@/utils/native-scene-cache";
 import { getCatHomeRoomId, previewHomeRoom } from "@/utils/home-rooms";
+import { renameHomeRoom } from "@/utils/home-room-names";
 import { HOME_ROOM_IDS, roomTravelDirection, type HomeRoomId, type RoomEntry } from "@/constants/home-rooms";
 import { useRoomTransition } from "@/hooks/use-room-transition";
 import { GameHeaderStats } from "@/components/economy/GameHeaderStats";
@@ -142,6 +143,9 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     return () => cancelIdleCallback(task);
   }, [isReady, hasCompletedOnboarding, router]));
   const roomEditor = useRoomEditor(pet, setPet, progress);
+  const handleRenameRoom = useCallback((roomId: HomeRoomId, name: string) => {
+    setPet(current => renameHomeRoom(current, roomId, name));
+  }, [setPet]);
   const storedItems = useMemo(() => storedRoomItems(pet, progress), [pet, progress]);
   const wisdom = useMemo(() => computePetWisdom(progress.puzzlesSolved, lifetimePuzzleIds(progress)),
     [progress]);
@@ -633,6 +637,8 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onSceneReady={roomSceneReady}
       roomEntry={catEntry && catEntry.roomId === roomPet.homeRoomId ? catEntry.entry : undefined}
       homeRoomId={roomPet.homeRoomId}
+      homeRoomNames={pet.homeRoomNames}
+      onRenameHomeRoom={handleRenameRoom}
       floorPlanRef={floorPlanRef}
       onVisitHomeRoom={handleVisitRoom}
       catHomeRoomId={getCatHomeRoomId(pet)}

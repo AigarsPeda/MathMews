@@ -1,3 +1,4 @@
+import { homeRoomName } from '@/utils/home-room-names';
 import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
 import { isOpenableDecorationId, isDecorationOpen, itemInteraction } from '@/constants/item-interactions';
@@ -208,7 +209,7 @@ export function useStageCommands(props: PetStageProps,
   layout: ReturnType<typeof useStagePlacement>,
   cat: ReturnType<typeof useStageCat>) {
   const {
-    homeRoomId = DEFAULT_HOME_ROOM_ID, onRequestRoomCommand, bedId, roomActivityBlocked = false, onRoomInteraction,
+    homeRoomId = DEFAULT_HOME_ROOM_ID, homeRoomNames, onRequestRoomCommand, bedId, roomActivityBlocked = false, onRoomInteraction,
     onFeed, onRoomActivityFailure, onTogglePlacedDecorationPower, onTogglePlacedCurtain, onTogglePlacedFridge,
     onTogglePlacedDecorationOpen, onFlipPlacedFridgeHinge, onAimPlacedSpotlight,
   } = props;
@@ -314,7 +315,7 @@ export function useStageCommands(props: PetStageProps,
       if (!decorating && isRoomDoor(decorationId) && canSendCatToRoom && (catPresent || onRequestRoomCommand) && placed.doorDestination) {
         const room = placed.doorDestination;
         actions.push({
-          label: t('home.goToRoom', { room: t(`home.rooms.${room}`) }), icon: HOME_ROOM_ICONS[room],
+          label: t('home.goToRoom', { room: homeRoomName(room, homeRoomNames, t) }), icon: HOME_ROOM_ICONS[room],
           disabled: roomActivityBlocked, onPress: () => startRoomCommand('doorTravel', instanceId),
         });
       }
@@ -375,7 +376,7 @@ export function useStageCommands(props: PetStageProps,
       }
       return actions;
     },
-    [decorating, describeCommand, catPresent, canSendCatToRoom, onRequestRoomCommand,
+    [decorating, describeCommand, catPresent, homeRoomNames, canSendCatToRoom, onRequestRoomCommand,
       roomActivityBlocked, startRoomCommand, onTogglePlacedDecorationPower, toggleItemOpen,
       onTogglePlacedCurtain, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onFlipPlacedFridgeHinge,
       onAimPlacedSpotlight, spotlightAim, setSpotlightPreview, setRotationPreview, setPlacementFeedback,
@@ -385,10 +386,10 @@ export function useStageCommands(props: PetStageProps,
   const itemLabel = useCallback((item: RoomLayerItem) => {
     if (item.kind === "decoration" && isRoomDoor(item.decorationId)) {
       const door = decorationsById.get(item.instanceId);
-      return door?.doorDestination ? t("home.doorToRoom", { room: t(`home.rooms.${door.doorDestination}`) }) : t("home.chooseDoorDestination");
+      return door?.doorDestination ? t("home.doorToRoom", { room: homeRoomName(door.doorDestination, homeRoomNames, t) }) : t("home.chooseDoorDestination");
     }
     return t(item.kind === "bed" ? `store.bedName.${bedId}` : item.kind === "toy" ? `store.toyName.${item.toyId}` : `store.decorationName.${item.decorationId}`).replace(/\n/g, " ");
-  }, [bedId, decorationsById, t]);
+  }, [bedId, decorationsById, homeRoomNames, t]);
   const blockedItem = blockedActivity?.instanceId ? layerOrder.find(item =>
     roomItemId(item) === blockedActivity.instanceId) : undefined;
   const moveBlockedFurniture = useCallback((item?: RoomLayerItem) => {

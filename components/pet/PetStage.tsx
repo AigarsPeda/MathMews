@@ -1,3 +1,4 @@
+import { homeRoomName } from '@/utils/home-room-names';
 import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import { furnitureSurfaces } from '@/utils/furniture-color';
 import { CatPettingSurface } from '@/components/pet/CatPettingSurface';
@@ -113,7 +114,7 @@ export function PetStage(props: PetStageProps) {
   const editor = useStageEditing(props, stage, layout, actions);
   const {
     placementDraft, onCommitRoomEdit, storedItems = [], onPlaceStoredItem, roomToolbar, worldClock, roomEditor,
-    homeRoomId = DEFAULT_HOME_ROOM_ID, onVisitHomeRoom, catHomeRoomId = homeRoomId, roomVisible = true, roomEntry,
+    homeRoomId = DEFAULT_HOME_ROOM_ID, homeRoomNames, onVisitHomeRoom, catHomeRoomId = homeRoomId, roomVisible = true, roomEntry,
     sceneSlide, onOpenStore, nativeSceneMounted = true, name, petType, catSkinId, stats, wisdom, roomId, floorId,
     roomPetOffset, bedId, roomBedOffset, bedRotationDegrees, placedToys, placedDecorations,
     roomActivityBlocked = false, onFeed, onRoomActivityFailure, onPlay, speechMessage, playback, compact = false,
@@ -322,7 +323,7 @@ export function PetStage(props: PetStageProps) {
     });
     actions.push(...commands.filter(action => action.section === essentials));
     if (canSendCatToRoom) actions.push(...HOME_ROOM_IDS.filter(id => id !== catHomeRoomId).map(id => ({
-      label: t("home.goToRoom", { room: t(`home.rooms.${id}`) }), icon: HOME_ROOM_ICONS[id],
+      label: t("home.goToRoom", { room: homeRoomName(id, homeRoomNames, t) }), icon: HOME_ROOM_ICONS[id],
       section: travel,
       disabled: roomActivityBlocked || roomActivity?.plan.kind === "roomTravel",
       onPress: () => startRoomCommand("roomTravel", id),
@@ -338,7 +339,7 @@ export function PetStage(props: PetStageProps) {
       onPress: () => onPlay(activity),
     })));
     return actions;
-  }, [roomCommands, compact, catPresent, catHomeRoomId, canSendCatToRoom,
+  }, [roomCommands, compact, catPresent, catHomeRoomId, homeRoomNames, canSendCatToRoom,
     decorating, handleCatTap, handleRoomTouch, onFeed, onPetPress, onPlay, roomActivity, roomActivityBlocked,
     describeCommand, startRoomCommand, t, usesNativeCat]);
 
@@ -623,7 +624,7 @@ export function PetStage(props: PetStageProps) {
             {hasRoomNavigation && !petting && !sceneSlide?.outgoing && <RoomControlsTransition visible={!decorating}
               instant={reduceMotion || !roomVisible || (compact && usesNativeCat)} offsetY={8} style={StyleSheet.absoluteFill}>
               <RoomNavigation roomId={homeRoomId} catRoomId={catHomeRoomId} catName={name} catSkinId={catSkinId}
-                floorPlanRef={props.floorPlanRef}
+                floorPlanRef={props.floorPlanRef} homeRoomNames={homeRoomNames} onRename={props.onRenameHomeRoom}
                 disabled={!roomVisible || decorating || !!sceneSlide || !!roomActivityBlocked || roomActivity?.plan.kind === "roomTravel"}
                 onVisit={onVisitHomeRoom!} />
             </RoomControlsTransition>}

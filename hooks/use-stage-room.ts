@@ -1,5 +1,6 @@
 import type { PetAreas, PetStroke } from '@/utils/cat-petting';
 import type { FloorPlanRooms } from '@/utils/home-floor-plan';
+import type { HomeRoomNames } from '@/utils/home-room-names';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import { registerRoomDragLatency } from '@/utils/room-drag-latency';
 import { IDLE_ROOM_DRAG, roomDragAnchor, type RoomDragBase, type RoomDragMotion } from '@/utils/room-drag-motion';
@@ -72,6 +73,8 @@ export type PetStageProps = {
   worldClock?: WorldClock;
   roomEditor?: RoomEditorControls;
   homeRoomId?: HomeRoomId;
+  homeRoomNames?: HomeRoomNames;
+  onRenameHomeRoom?: (roomId: HomeRoomId, name: string) => void;
   floorPlanRef?: RefObject<FloorPlanRooms>;
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;

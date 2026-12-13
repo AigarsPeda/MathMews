@@ -11,6 +11,7 @@ import { isCatFeederDecorationId } from "@/constants/cat-supplies-decorations";
 import { createWorldClock, normalizeWorldClock } from '@/utils/world-clock';
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { DEFAULT_HOME_ROOM_ID, isHomeRoomId, isRoomDoor } from "@/constants/home-rooms";
+import { normalizeHomeRoomNames } from "@/utils/home-room-names";
 import { captureHomeRoom, removeRoomNavigationDoors, type HomeRoomState } from "@/utils/home-rooms";
 import { captureRoomLayout } from "@/utils/room-layout";
 import { getCompletedPuzzleIds, getSolvedCounts } from "@/utils/game-operations";
@@ -138,6 +139,7 @@ function normalizePetProfile(pet: Record<string, unknown>): PetProfile {
   return {
     type,
     homeRoomId: isHomeRoomId(pet.homeRoomId) ? pet.homeRoomId : DEFAULT_HOME_ROOM_ID,
+    homeRoomNames: normalizeHomeRoomNames(pet.homeRoomNames),
     catHomeRoomId: isHomeRoomId(pet.catHomeRoomId) ? pet.catHomeRoomId
       : isHomeRoomId(pet.homeRoomId) ? pet.homeRoomId : DEFAULT_HOME_ROOM_ID,
     homeRooms: normalizeHomeRooms(pet.homeRooms),
