@@ -2,6 +2,7 @@ import { ClockResponseHint } from './ClockResponseHint';
 import { formatPuzzleMoney } from '@/utils/puzzle-money';
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import { BalanceModel } from '@/components/puzzle/BalanceModel';
+import { AdditionBalance } from './AdditionBalance';
 import { BridgeTask } from '@/components/puzzle/BridgeTask';
 import { EverydayDiagram } from '@/components/puzzle/EverydayDiagram';
 import { GridAnswerChoices, GridResponseChoices } from './everyday/GridAnswerChoices';
@@ -20,7 +21,7 @@ import { PlaceValueMat } from '@/components/puzzle/place-value/PlaceValueMat';
 import { DecimalPlaceMat } from '@/components/puzzle/place-value/DecimalPlaceMat';
 import { Ink, PuzzleColors as C } from '@/constants/puzzle-theme';
 import type { Puzzle } from '@/types/puzzle';
-import { isBridgePuzzle } from '@/utils/bridge-models';
+import { isBoxAddition, isBridgePuzzle } from '@/utils/bridge-models';
 import { initialDecimalPlace } from '@/utils/decimal-models';
 import { initialPlaceValue, placeValueCapacity } from '@/utils/place-value';
 import { compactPlaceValue, placeValueWords } from '@/utils/place-value-words';
@@ -31,15 +32,17 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 const ignore = () => {};
 
+function answerLabelProps(name: string, label = '?') {
+  return { testID: 'response-value', accessibilityLiveRegion: 'polite', accessibilityLabel: `${name}: ${label}` } as const;
+}
+
 export function WrittenAnswer({ puzzle, value }: { puzzle: Puzzle; value: ResponseValue }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const unit = storyAnswerUnit(puzzle, locale);
   const written = typeof value === 'string' && value ? value.replace('.', /^(lv|ru)/.test(locale) ? ',' : '.') : '?';
   const label = unit ? `${written} ${unit}` : written;
-  return <UnknownWell label={label} style={styles.inlineWell} labelProps={{
-    testID: 'response-value', accessibilityLiveRegion: 'polite', accessibilityLabel: `${t('activityMix.answer')}: ${label}`,
-  }} />;
+  return <UnknownWell label={label} style={styles.inlineWell} labelProps={answerLabelProps(t('activityMix.answer'), label)} />;
 }
 
 // The outer viewport starts above the equation. Give its picture only the remaining height.
@@ -77,6 +80,7 @@ export function PuzzleResponseModel({ puzzle, value = null, checked = false, sol
   solved?: boolean; onSolutionShown?: () => void;
 }) {
   const viewport = useProofViewport();
+  const { t } = useTranslation();
   if (puzzle.type === 'multiple_choice' || !puzzle.type) {
     const response = puzzle.response;
     const choice = responseContent(response, value);
@@ -102,6 +106,10 @@ export function PuzzleResponseModel({ puzzle, value = null, checked = false, sol
       : undefined;
     // A typed number appears inside the balance's box, so the child sees what they are putting on the scale.
     const typed = puzzle.type === 'equation_board' && response?.kind === 'write' && typeof choice === 'string' && /^\d+$/.test(choice) ? choice : undefined;
+    if (isBoxAddition(puzzle)) return <View testID="play-entry-model" nativeID="play-entry-model">
+      <AdditionBalance equation={puzzle.payload} value={response?.kind === 'choose' ? choice : typed} checked={checked}
+        answerProps={response?.kind === 'write' && !checked ? answerLabelProps(t('activityMix.answer'), typed) : undefined} />
+    </View>;
     return <BridgeTask unknownLabel={typed} onSolutionShown={onSolutionShown} submitted={coordinateAttempt} puzzle={model} value={null} onChange={ignore} answered readOnly solved={solved || coordinateAttempt !== undefined} quietGivens={model !== puzzle} />;
   }
   if (puzzle.type === 'geometry_measure') {
@@ -196,6 +204,8 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
     return text === '1' ? t('geometryModels.oneUnit') : t('geometryModels.manyUnits', { value: text });
   };
   const compactPlace = wordy && fontScale >= 2;
+  const boxAddition = isBoxAddition(puzzle);
+  const wideKeypad = puzzle.type === 'coordinate_map' || (fontScale >= 1.35 && boxAddition);
   const locale = i18n.language?.split('-')[0] ?? 'en';
   const choices = response.kind === 'choose' ? response.options : [];
   const choiceLabels = wordy ? choices.map(text => compactPlace ? compactPlaceValue(text, locale) : claim(text)) : choices;
@@ -232,11 +242,11 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
           </Pressable>)}</View>
         </WellRow> : judgeTask}
       </View> : <WellRow><View style={styles.entry}>
-        {!expression && !storyHostsAnswer && puzzle.type !== 'pattern_next' && <WrittenAnswer puzzle={puzzle} value={value} />}
+        {!expression && !storyHostsAnswer && puzzle.type !== 'pattern_next' && !boxAddition && <WrittenAnswer puzzle={puzzle} value={value} />}
         {signed && separator ? <Pressable accessibilityRole="button" accessibilityLabel={t('activityMix.sign')} testID="response-key-sign"
           onPress={() => change(editResponse(value, 'sign', response.format))} style={styles.sign}><Text style={styles.value}>±</Text></Pressable> : null}
-        <View onLayout={puzzle.type === 'coordinate_map' ? e => setKeypadWidth(e.nativeEvent.layout.width) : undefined}>
-          <CompactKeypad wideRows={puzzle.type === 'coordinate_map' && keypadWidth >= 6 * 44 + 5 * 7} onDigit={digit => change(editResponse(value, String(digit), response.format))}
+        <View onLayout={wideKeypad ? e => setKeypadWidth(e.nativeEvent.layout.width) : undefined}>
+          <CompactKeypad wideRows={wideKeypad && keypadWidth >= 6 * 44 + 5 * 7} onDigit={digit => change(editResponse(value, String(digit), response.format))}
           onErase={() => change(editResponse(value, 'erase', response.format))} disabled={disabled} canErase={!!value}
           digitID={digit => `response-key-${digit}`} eraseID="response-key-erase"
           extraKey={extra ? { text: extra === 'sign' ? '±' : extra, label: extraLabel, testID: `response-key-${extra === ',' ? '.' : extra}`,

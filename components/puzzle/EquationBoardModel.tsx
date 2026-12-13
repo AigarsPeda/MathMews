@@ -170,7 +170,7 @@ export function EquationBoardModel({ equation, readyText, pan, imbalance, lean =
     {driven && fontScale > 1.35 ? null : <View testID="bridge-equation" accessible accessibilityLabel={equationText(shown, unknown === 'x' ? 'x' : '□')} accessibilityLiveRegion="polite">
       <Text style={styles.equation}>{equationText(shown, unknown === 'x' ? 'x' : '□')}</Text>
     </View>}
-    <BalanceScale wide rightWidth={rightWidth || undefined} gap={GAP} tilt={imbalance ? tilt : undefined} proofFocus={driven ? .5 : undefined} leftAction={pan} rightAction={pan} left={left} right={right} leftBump={moving ? null : shown} rightBump={moving ? null : shown} />
+    <BalanceScale rightWidth={rightWidth || undefined} gap={GAP} tilt={imbalance ? tilt : undefined} proofFocus={driven ? .5 : undefined} leftAction={pan} rightAction={pan} left={left} right={right} leftBump={moving ? null : shown} rightBump={moving ? null : shown} />
     {readyText && isolated ? <Animated.View entering={FadeIn.duration(Motion.settle).reduceMotion(ReduceMotion.System)}>
       <Text testID="bridge-equation-ready" accessibilityLiveRegion="polite" style={styles.ready}>{readyText}</Text>
     </Animated.View> : null}

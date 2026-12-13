@@ -90,6 +90,7 @@ function openSkin(skin) {
 }
 const {NativeCatActor,useCatModel}=load('@/components/pet/native/NativeCatActor');
 const {catTurnDuration,catTurnPose,catTurnPaw,catTurnPawOrientation}=load('@/utils/native-cat-turn');
+const { walk: walkSpec } = load('@/constants/cat-gaits.json');
 const {catLaunchStep,catLaunchPaw}=load('@/utils/native-cat-walk-launch');
 const {FLOOR_Y}=load('@/utils/native-room-world');
 const idle={kind:'segment',segment:{assetKey:'idle',loop:true}},walking={kind:'segment',segment:{assetKey:'walk',loop:true}};
@@ -189,8 +190,8 @@ for(const skin of ['orange','grey','white']) {
             const landing=catLaunchPaw(state.launchFeet[i],state.turnNeutral[i],p,atContact,state.heading,scale,state.walkStride,state.launchPhase,step.end-1e-6,i);
             assert.ok(distance(p,landing)<.008*scale,`${skin}/${degrees}/${length}/${fps}: paw ${i} joins the authored stance at touchdown (${distance(p,landing)/scale})`);
           }
-          const offsets=[.18,.68,0,.5],gait=((phase-offsets[i])%1+1)%1,oldGait=((previousPhase-offsets[i])%1+1)%1;
-          if(step.done&&previousProgress>=step.end&&gait<.59&&oldGait<.59&&gait>oldGait) {
+          const {offsets,stance}=walkSpec,gait=((phase-offsets[i])%1+1)%1,oldGait=((previousPhase-offsets[i])%1+1)%1;
+          if(step.done&&previousProgress>=step.end&&gait<stance-.01&&oldGait<stance-.01&&gait>oldGait) {
             assert.ok(distance(p,previousFeet[i])<.004*scale,`${skin}/${degrees}/${length}/${fps} frame=${frame} paw=${i} progress=${progress} stride=${state.walkStride} slip=${distance(p,previousFeet[i])/scale}: The first touchdown joins the distance-driven planted walk without sliding`);
           }
           if(progress<.91)assert.ok(distance(p,previousFeet[i])<8/fps*scale,`${skin}/${degrees}/${length}/${fps} frame=${frame} paw=${i} progress=${progress} before=${previousProgress} step=${step.progress} jump=${distance(p,previousFeet[i])/scale}: no paw snaps at the turn/walk seam`);
@@ -243,7 +244,7 @@ for(const skin of ['orange','grey','white']) {
       draw({timeSinceLastFrame:1/60});
       const state=slots.find(s=>s?.value?.value?.turnLeg!==undefined).value.value;
       if(state.elapsed>.5) {
-        assert.equal(state.walkStride,.8,'Small first steps must not shorten later walking legs after a hop');
+        assert.equal(state.walkStride,walkSpec.stride,'Small first steps must not shorten later walking legs after a hop');
         assert.ok(!state.launchStarted || state.launchFromLanding,'After a hop, only the new landing-to-walk contacts may constrain the first steps');
       }
     }

@@ -4,10 +4,10 @@ import { captureRoomLayout, type RoomLayout } from "@/utils/room-layout";
 import { createPlacementInstanceId } from "@/utils/room-placement";
 import { syncPetLayerOrder } from "@/utils/room-layer-order";
 
-export type HomeRoomState = RoomLayout & Pick<PetProfile, "roomId" | "roomLayouts" | "savedRoomLayouts">;
+export type HomeRoomState = RoomLayout & Pick<PetProfile, "roomId" | "wallId" | "floorId" | "roomLayouts" | "savedRoomLayouts">;
 const EMPTY_HOME_ROOM: HomeRoomState = {
   roomPetOffset: { x: 0, y: .12 }, bedId: undefined, roomBedOffset: undefined,
-  bedFlipped: undefined, bedRotationDegrees: undefined, bedScale: undefined, placedToys: [], placedDecorations: [], roomLayerOrder: [],
+  bedColor: undefined, bedFlipped: undefined, bedRotationDegrees: undefined, bedScale: undefined, placedToys: [], placedDecorations: [], roomLayerOrder: [],
   roomId: 'room1', roomLayouts: undefined, savedRoomLayouts: undefined,
 };
 
@@ -19,7 +19,7 @@ export function previewHomeRoom(pet: PetProfile, destination: HomeRoomId): PetPr
 }
 
 export function captureHomeRoom(pet: HomeRoomState): HomeRoomState {
-  return { ...captureRoomLayout(pet), roomId: pet.roomId ?? "room1",
+  return { ...captureRoomLayout(pet), roomId: pet.roomId ?? "room1", wallId: pet.wallId, floorId: pet.floorId,
     roomLayouts: pet.roomLayouts, savedRoomLayouts: pet.savedRoomLayouts };
 }
 

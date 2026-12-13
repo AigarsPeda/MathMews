@@ -79,10 +79,37 @@ for(const [kind,tab,id] of [['decoration','kitchen','kitchenModernFloorShelfNavy
   assert.deepEqual(events[2],['route','/']);
   setup();purchaseResult='insufficient_funds';await card(tab,id).props.onBuy();
   assert.equal(events.length,1,'Failed purchases remain in the shop');
-  setup();const owned=card(tab,id);owned.props[kind==='bed'?'onEquip':'onPlace']();
+  setup();
+  if(kind==='decoration'){game.progress.decorationsUnlocked=[id];game.progress.decorationQuantities={[id]:2};}
+  const owned=card(tab,id);owned.props[kind==='bed'?'onEquip':'onPlace']();
   assert.equal(events[0][1].item.kind,kind,'Placing owned items enters the editor too');
   assert.deepEqual(events[1],['route','/']);
 }
+// Preview color follows a specific spare, even when the displayed model's
+// original receipt is a different finish. It never issues another purchase.
+setup();
+const oldId = 'kitchenModernFloorShelfWhite';
+game.progress.decorationsUnlocked = [oldId];
+game.progress.decorationQuantities = { [oldId]:1 };
+game.requestRoomDecoration = target => events.push(['entry',target]);
+const shelf = card('kitchen', 'kitchenModernFloorShelfSage');
+assert.equal(shelf.props.storedCount,1);
+assert.ok(shelf.props.isOwned);
+shelf.props.onPreview();
+render().find(node => node.type === 'StorePreviewSheet').props.onPlace('rose');
+assert.deepEqual(events.map(event => event[0]), ['entry','route']);
+assert.equal(events[0][1].id,oldId);
+assert.equal(events[0][1].furnitureColor,'rose');
+
+setup();
+game.requestRoomDecoration = target => events.push(['entry',target]);
+const newTable = card('living','tableBlue');
+newTable.props.onPreview();
+const sheet = render().find(node => node.type === 'StorePreviewSheet').props;
+await sheet.item.onBuy(newTable.props.price.amount,'honey');
+assert.deepEqual(events.map(event => event[0]), ['buy','entry','route']);
+assert.equal(events[1][1].furnitureColor, 'honey');
+assert.equal(events[1][1].id, 'tableBlue');
 for (const [tab, id, type, suffix] of [
   ['rooms', 'room2', 'Room', ''], ['colors', 'grey', 'Skin', 'Skin'], ['beds', 'brown', 'Bed', 'Bed'],
   ['toys', 'orangeBall', 'Toy', 'Toy'], ['kitchen', 'kitchenModernFloorShelfNavy', 'Decoration', 'Decoration'],
@@ -123,7 +150,11 @@ for (const action of categories.actions) {
   action.onPress();
   const updated = render();
   assert.equal(updated.find(n => n.type === 'StoreTabBar').props.active, action.id);
-  assert.deepEqual(Array.from(updated.find(n => n.type === 'FlatList').props.data), Array.from(DECORATION_IDS_BY_STORE_TAB[action.id]));
+  const { modelCopies } = load('@/utils/furniture-models');
+  const model = id => modelCopies(id)[0];
+  const cards = Array.from(updated.find(n => n.type === 'FlatList').props.data);
+  const expected = new Set(Array.from(DECORATION_IDS_BY_STORE_TAB[action.id], model));
+  assert.deepEqual(cards.map(model), [...expected], 'Each model appears once, in category order');
   assert.equal(updated.find(n => n.type === 'AppActionMenu').props.actions.find(a => a.selected).id, action.id);
 }
 setup();render();game.pet={...game.pet,homeRoomId:'bedroom'};render();focusEffect();
@@ -144,7 +175,7 @@ discovery=render();
 assert.equal(discovery.find(n=>n.type==='StoreTabBar').props.active,'rooms');
 assert.ok(discovery.find(n=>n.type==='FlatList').props.data.includes('room2'),'View deals clears Owned so unowned offers are visible');
 assert.equal(events.length,0,'Discovering offers never buys an item');
-setup();catalog.acceptStoreCatalog({server_time:new Date().toISOString(),items:[saleItem('decoration','kitchenModernFloorShelfNavy')]});
+setup();catalog.acceptStoreCatalog({server_time:new Date().toISOString(),items:[{...saleItem('decoration','kitchenModernFloorShelfNavy'),sale_price:1}]});
 discovery=render();discovery.find(n=>n.type==='StoreTabBar').props.onChange('living');
 discovery=render();const decorBanner=discovery.find(n=>n.type==='StoreSaleBanner');
 decorBanner.props.onOpenSale(decorBanner.props.sales[0]);
@@ -175,3 +206,36 @@ ball = card('toys', 'blueBall');
 assert.equal(ball.props.storedCount, 1);
 render().find(node => node.type === 'StorePreviewSheet').props.onPlace();
 assert.deepEqual(events.map(event => event[0]), ['entry', 'route'], 'Placing a spare from an open preview never starts a purchase');
+
+setup();
+game.progress.roomsUnlocked = ['room1', 'room3', 'wall5', 'floor6'];
+game.pet = { ...game.pet, roomId: 'room3', wallId: 'room5', floorId: 'room6' };
+const finishes = load('@/utils/room-finishes');
+const groups = load('@/utils/room-store');
+const styles = load('@/constants/cat-rooms').CAT_ROOM_IDS;
+const swatches = load('@/constants/finish-swatches').FINISH_SWATCHES;
+for (const section of ['wall', 'floor']) {
+  const all = groups.roomStoreItems(section, 'all', game.progress.roomsUnlocked, false);
+  assert.equal(all.length, styles.length);
+  const filtered = Array.from(groups.FINISH_FILTERS[section]).slice(1).flatMap(filter =>
+    Array.from(groups.roomStoreItems(section, filter, game.progress.roomsUnlocked, false)));
+  assert.deepEqual(filtered.sort(), Array.from(all).sort());
+  for (const id of all) assert.ok(fs.existsSync(path.join(root, swatches[id].slice(2))));
+}
+for (const wall of styles) for (const floor of styles) {
+  const previous = finishes.equipRoomProduct(game.pet, finishes.roomProduct('wall', wall));
+  const preview = finishes.roomSurfaces(previous, finishes.roomProduct('floor', floor));
+  assert.equal(preview.wall, wall);
+  assert.equal(preview.floor, floor);
+  assert.equal(previous.floorId, 'room6', 'Preview must not change the saved floor');
+}
+assert.ok(!groups.roomStoreItems('room','all',game.progress.roomsUnlocked,false).includes('room5'));
+assert.equal(card('rooms','wall3').props.isOwned, true);
+assert.equal(card('rooms','wall5').props.isEquipped, true);
+assert.equal(card('rooms','wall6').props.isOwned, false);
+render().find(n=>n.props?.testID==='finish-section-floor').props.onPress();
+assert.equal(card('rooms','floor6').props.isEquipped, true);
+assert.equal(card('rooms','floor5').props.isOwned, false);
+render().find(n=>n.props?.accessibilityRole==='checkbox').props.onPress();
+assert.deepEqual(Array.from(render().find(n=>n.type==='FlatList').props.data).sort(), ['floor1','floor3','floor6']);
+console.log('Verified independent wall and floor filters, previews, swatches, set ownership and equipped states.');

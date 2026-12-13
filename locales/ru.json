@@ -240,6 +240,24 @@
     "dragSelectedHint": "Коснись свободного места, чтобы примерить предмет. Можно также перетащить его и отпустить.",
     "placeHere": "Разместите здесь",
     "turnItem": "Поворот",
+    "itemColor": "Цвет",
+    "resetColor": "Сбросить",
+    "freeColor": "{{color}} · Бесплатно",
+    "furnitureColors": {
+      "original": "Исходный",
+      "ivory": "Слоновая кость",
+      "oak": "Дуб",
+      "walnut": "Орех",
+      "clay": "Терракота",
+      "honey": "Мёд",
+      "sage": "Шалфей",
+      "mist": "Мята",
+      "sky": "Небесный",
+      "navy": "Тёмно-синий",
+      "lilac": "Сиреневый",
+      "rose": "Розовый",
+      "charcoal": "Графит"
+    },
     "itemSize": "Размер",
     "putAway": "Убрать",
     "putAwayHint": "Отложенные вещи остаются вашими. Откройте «Сохранено», чтобы разместить их снова.",
@@ -302,7 +320,13 @@
       "bathroom": "Ванная комната",
       "kitchen": "Кухня"
     },
+    "floorPlan": "План дома",
+    "roomWithCat": "{{room}}. Здесь {{name}}.",
     "chooseRoom": "Выбрать комнату",
+    "roomNameTitle": "Название комнаты",
+    "renameRoom": "Переименовать комнату «{{room}}»",
+    "restoreRoomName": "Вернуть «{{room}}»",
+    "saveRoomName": "Сохранить",
     "viewRoom": "Посмотреть {{room}}",
     "previousRoom": "Предыдущая комната",
     "nextRoom": "Следующая комната",
@@ -341,6 +365,7 @@
     "catExitWarning": "Это может заблокировать кошке выход.",
     "draftHint": "Коснись места и нажми «Поставить здесь». Можно также перетащить предмет и отпустить.",
     "defaultSize": "Исходный размер",
+    "fitWall": "По размеру стены",
     "quickTurn": "Повернуть на 90°",
     "turnPrecisely": "Точный поворот",
     "keepStored": "Оставить в хранилище",
@@ -362,7 +387,7 @@
     "decorateRoom": "Украсить комнату",
     "buyPlaceHint": "Купите предмет и поместите его в свою комнату.",
     "title": "Зоомагазин",
-    "subtitleRooms": "Выберите для этой комнаты обои, отделку стен и деревянный пол.",
+    "subtitleRooms": "{{room}} · Отделку можно использовать во всех комнатах.",
     "subtitleColors": "Купите для своей кошки новые цвета шерсти.",
     "subtitleBeds": "Купите уютные кровати и разместите их в комнате.",
     "subtitleToys": "Выбери игрушки и размести их в комнате.",
@@ -373,7 +398,7 @@
     "subtitleDesks": "Рабочие поверхности для помещения.",
     "subtitleComputers": "Компьютеры, клавиатуры, принтеры и настольные гаджеты.",
     "subtitleConsoles": "Ретро и современные игровые консоли.",
-    "tabRooms": "Комнаты",
+    "tabRooms": "Отделка",
     "tabColors": "Цвета",
     "tabBeds": "Кровати",
     "tabToys": "Игрушки",
@@ -391,15 +416,15 @@
       "white": "Белый"
     },
     "bedName": {
-      "brown": "Коричневая кровать",
-      "green": "Зеленая кровать",
-      "blue": "Синяя кровать",
-      "red": "Красная Кровать",
-      "pink": "Розовая Кровать",
-      "purple": "Фиолетовая кровать",
-      "houseA": "Уютная Кровать",
-      "houseB": "Деревянная Кровать",
-      "houseC": "Широкая кровать",
+      "brown": "Круглая лежанка",
+      "green": "Круглая лежанка",
+      "blue": "Круглая лежанка",
+      "red": "Круглая лежанка",
+      "pink": "Круглая лежанка",
+      "purple": "Круглая лежанка",
+      "houseA": "Кровать-облако",
+      "houseB": "Кровать с деревянными рейками",
+      "houseC": "Кровать с боковинами",
       "houseD": "Кушетка",
       "houseE": "Двухъярусная кровать",
       "houseF": "Кровать с балдахином",
@@ -416,37 +441,37 @@
       "scratchPostRed": "Красный\nЦарапина"
     },
     "decorationName": {
-      "shelfWood": "Деревянная\nПолка",
-      "shelfBlue": "Синяя\nПолка",
-      "shelfGreen": "Зеленый\nПолка",
-      "tableTan": "Тан\nТаблица",
-      "tablePink": "Розовый\nСтол",
-      "tableBlue": "Синий\nСтол",
-      "tablePurple": "Фиолетовый\nСтол",
-      "bowlBlue": "Синяя\nЧаша",
-      "bowlTan": "Тан\nЧаша",
-      "bowlPurple": "Фиолетовая\nЧаша",
-      "bowlPink": "Розовая\nЧаша",
+      "shelfWood": "Стеллаж-лестница",
+      "shelfBlue": "Стеллаж с дугами",
+      "shelfGreen": "Реечный стеллаж",
+      "tableTan": "Столик с ящиком",
+      "tablePink": "Столик на двух колоннах",
+      "tableBlue": "Столик с перекрёстными ножками",
+      "tablePurple": "Столик с полкой для книг",
+      "bowlBlue": "Миска для корма",
+      "bowlTan": "Миска для корма",
+      "bowlPurple": "Миска для корма",
+      "bowlPink": "Миска для корма",
       "feedingTile": "Кормление карточки \n",
       "feedingPebble": "Кормление\nГальки",
       "foodTrailTray": "Еда Тропа\nЛоток",
       "kibbleDispenser": "Диспенсер для корма \n",
       "lickingPad": "Лизать\nподушечку",
-      "plantTallGreen": "Зеленое\nрастение",
-      "plantTallPink": "Розовое\nрастение",
-      "plantTallBlue": "Синий\nзавод",
-      "plantTallPurple": "Фиолетовое\nрастение",
+      "plantTallGreen": "Высокое растение",
+      "plantTallPink": "Высокое растение",
+      "plantTallBlue": "Высокое растение",
+      "plantTallPurple": "Высокое растение",
       "windowPlain": "Простое\nокно",
       "windowBlinds": "Жалюзи\nОкно",
-      "catTreeTan": "Тан\nКошачье дерево",
-      "catTreeBlue": "Голубое\nкошачье дерево",
-      "catTreePink": "Розовое\nкошачье дерево",
+      "catTreeTan": "Кошачья башня",
+      "catTreeBlue": "Кошачья башня",
+      "catTreePink": "Кошачья башня",
       "portraitCat": "Кот\nПортрет",
-      "yarnRed": "Красная\nпряжа",
-      "yarnBlue": "Синяя\nпряжа",
+      "yarnRed": "Клубок пряжи",
+      "yarnBlue": "Клубок пряжи",
       "foodBag": "Еда\nСумка",
       "carpetTile": "Плитка\nКовер",
-      "carpetSmall": "Маленький\nКовер",
+      "carpetSmall": "Ковёр-облако",
       "carpetClassic": "Классический\nКовер",
       "carpetRound": "Круглый\nКовер",
       "carpetRed": "Красный\nковер",
@@ -455,20 +480,20 @@
       "chairClassicA": "Классический стул \n",
       "chairGamingA": "Игровой\nСтул",
       "cleaningRobot": "Уборочный робот \n",
-      "deskWoodA": "Деревянный\nСтол",
-      "deskOffice": "Офис\nСтол",
-      "computerBendedScreen": "Изогнутый монитор \n",
-      "computerNewImacA": "Новый iMac",
-      "computerNewKeyboard": "Новая клавиатура \n",
-      "computerOldImacA": "Старый iMac",
-      "computerOldKeyboard": "Старая клавиатура \n",
-      "computerOldPcA": "Старый ПК",
+      "deskWoodA": "Стол с двумя ящиками",
+      "deskOffice": "Стол с двумя ящиками",
+      "computerBendedScreen": "Монитор",
+      "computerNewImacA": "Монитор",
+      "computerNewKeyboard": "Клавиатура",
+      "computerOldImacA": "Монитор",
+      "computerOldKeyboard": "Клавиатура",
+      "computerOldPcA": "Монитор",
       "computerPcTower": "ПК\nБашня",
-      "computerRotationScreenA": "Вращающийся экран \n",
+      "computerRotationScreenA": "Монитор",
       "computerWacomTablet": "Рисование\nпланшета",
       "computerMacbookClosed": "Макбук\nЗакрыт",
       "computerMacbookOpen": "Макбук\nОткрыть",
-      "computerBendedScreenAni": "Изогнутый монитор\n(анимированный)",
+      "computerBendedScreenAni": "Монитор",
       "computerMacbookAni": "MacBook\n(анимационный)",
       "computerPcTowerAni": "Компьютерная башня\n(анимационный)",
       "consoleAtari": "Атари",
@@ -501,7 +526,7 @@
       "japaneseCanvasLetters": "Каллиграфия\nХолст",
       "japaneseLamp": "Лампа",
       "japanesePlant": "Завод",
-      "japaneseSeat": "Пол\nСиденье",
+      "japaneseSeat": "Кресло для чтения",
       "japaneseShelf": "Полка",
       "japaneseTable": "Низкая таблица \n",
       "japaneseToriGate": "Тори\nВорота",
@@ -524,11 +549,11 @@
       "lavaLampAni": "Лавовая лампа\n(анимированная)",
       "livingAirCon": "Кондиционер \n",
       "livingBook": "Забронировать",
-      "livingSmallTable": "Маленький\nстол",
+      "livingSmallTable": "Круглый дубовый столик",
       "livingSpeaker": "Спикер",
-      "livingTable": "Кофейный\nСтол",
-      "livingShelvingA": "Стеллаж\nА",
-      "livingShelvingB": "Стеллаж\nB",
+      "livingTable": "Столик с полкой",
+      "livingShelvingA": "Полка с плющом",
+      "livingShelvingB": "Полка с вазой",
       "officeAc": "Кондиционер \n",
       "officeBlueprint": "План",
       "officeBoardEmpty": "Пустая\nдоска",
@@ -536,8 +561,8 @@
       "officeCalculator": "Калькулятор",
       "officeCartonBox": "Коробка",
       "officeClockAni": "Настенные часы\n(анимированные)",
-      "officeCopyMachineDarkAni": "Копировальный аппарат\n(анимационный)",
-      "officeCopyMachineWhiteAni": "Копировальный аппарат\nБелый",
+      "officeCopyMachineDarkAni": "Копир",
+      "officeCopyMachineWhiteAni": "Копир",
       "officeCorkboardA": "Пробковая доска А",
       "officeCorkboardB": "Пробковая доска Б",
       "officeDiploma": "Диплом",
@@ -569,16 +594,16 @@
       "officeRolledPapers": "Свернутая\nбумага",
       "officeRuler": "Правитель",
       "officeRumbaRobot": "Робот\nПылесос",
-      "officeStickyNote1": "Заметка",
-      "officeStickyNote2": "Заметка Б",
-      "officeStickyNote3": "Записка C",
-      "officeStickyNote4": "Записка D",
-      "officeStickyNote5": "Записка E",
-      "officeStickyNote6": "Записка F",
-      "officeStickyNoteBlue": "Синий\nстикер",
-      "officeStickyNoteGreen": "Зелёная заметка \n",
-      "officeStickyNotePink": "Розовый\nЗаписка",
-      "officeStickyNoteRed": "Красная\nзаметка",
+      "officeStickyNote1": "Стикер",
+      "officeStickyNote2": "Стикер",
+      "officeStickyNote3": "Стикер",
+      "officeStickyNote4": "Стикер",
+      "officeStickyNote5": "Стикер",
+      "officeStickyNote6": "Стикер",
+      "officeStickyNoteBlue": "Стикер",
+      "officeStickyNoteGreen": "Стикер",
+      "officeStickyNotePink": "Стикер",
+      "officeStickyNoteRed": "Стикер",
       "officeTelephone": "Телефон",
       "officeTrashEmpty": "Пустой мусорный бак \n",
       "officeTrashFull": "Полный\nмусорный бак",
@@ -588,49 +613,49 @@
       "officeWhiteBox": "Ящик для хранения \n",
       "officeWhiteboardEraser": "Доска\nЛастик",
       "officeWoodClosetAni": "Деревянный шкаф\n(анимационный)",
-      "bathroomBathCarpet": "Коврик для ванной \n",
-      "bathroomBathWindow": "Ванная\nОкно",
+      "bathroomBathCarpet": "Коврик для ванной",
+      "bathroomBathWindow": "Дубовое окошко",
       "bathroomDuck": "Резина\nУтка",
       "bathroomHanger": "Вешалка",
-      "bathroomHangingTowel": "Подвесное\nПолотенце",
+      "bathroomHangingTowel": "Полотенце на крючке",
       "bathroomLongShelf": "Длинная\nПолка",
-      "bathroomMirror": "Зеркало",
-      "bathroomShowerBin": "Душ\nМусорное ведро",
+      "bathroomMirror": "Зеркало в дубовой раме",
+      "bathroomShowerBin": "Стиральная машина с порошком",
       "bathroomShowerFloor": "Душ\nЭтаж",
       "bathroomShowerTap": "Душ\nНажмите",
       "bathroomShowerTray": "Душ\nПоднос",
-      "bathroomSmallShelf": "Маленькая\nПолка",
-      "bathroomSoapGreen": "Зеленое\nмыло",
-      "bathroomSoapRed": "Красное\nмыло",
-      "bathroomSoapYellow": "Желтое\nмыло",
+      "bathroomSmallShelf": "Полка с мылом",
+      "bathroomSoapGreen": "Кусок мыла",
+      "bathroomSoapRed": "Кусок мыла",
+      "bathroomSoapYellow": "Кусок мыла",
       "bathroomTapShower": "Душ\nГоловка",
       "bathroomTapWall": "Стена\nНажмите",
       "bathroomTissues": "Ткани",
       "bathroomToiletPaper": "Туалетная\nбумага",
-      "bathroomTowelBlue": "Синее\nПолотенце",
-      "bathroomTowelGreen": "Зеленое\nПолотенце",
-      "bathroomTowelRed": "Красное\nПолотенце",
-      "bathroomWcFurniture": "тщеславие",
-      "bathroomBathAni": "Ванна\n(анимационный)",
+      "bathroomTowelBlue": "Сложенное полотенце",
+      "bathroomTowelGreen": "Сложенное полотенце",
+      "bathroomTowelRed": "Сложенное полотенце",
+      "bathroomWcFurniture": "Дубовая тумба с раковиной",
+      "bathroomBathAni": "Прямоугольная ванна",
       "bathroomWcAni": "Туалет\n(анимационный)",
       "bathroomWcTapAni": "Смеситель для раковины\n(анимационный)",
-      "booksBookGreen": "Зеленая\nКнига",
+      "booksBookGreen": "Книга в твёрдом переплёте",
       "booksPile": "Книга\nСтопка",
       "booksNotebooks": "Ноутбуки",
-      "booksRingBinderBlue": "Синяя папка \n",
-      "booksRingBinderDark": "Темная\nпапка",
-      "booksRingBinderGreen": "Зеленая папка \n",
-      "booksRingBinderOrange": "Оранжевая папка \n",
-      "booksRingBinderRed": "Красная папка \n",
-      "booksRingBinderYellow": "Желтая папка \n",
-      "plantSmall": "Малый\nзавод",
-      "plantA": "Горшечное\nРастение А",
-      "plantB": "Горшечное\nРастение Б",
-      "plantE": "Горшечное\nРастение E",
-      "plantCactusA": "Кактус\nА",
-      "plantCactusB": "Кактус\nБ",
+      "booksRingBinderBlue": "Папка на кольцах",
+      "booksRingBinderDark": "Папка на кольцах",
+      "booksRingBinderGreen": "Папка на кольцах",
+      "booksRingBinderOrange": "Папка на кольцах",
+      "booksRingBinderRed": "Папка на кольцах",
+      "booksRingBinderYellow": "Папка на кольцах",
+      "plantSmall": "Растение в горшке",
+      "plantA": "Растение в горшке",
+      "plantB": "Растение в горшке",
+      "plantE": "Растение в горшке",
+      "plantCactusA": "Кактус",
+      "plantCactusB": "Кактус",
       "plantSunflower": "Подсолнух",
-      "plantPotted": "Горшечное\nрастение",
+      "plantPotted": "Растение в горшке",
       "poster1": "Плакат\n#1",
       "poster2": "Плакат\n#2",
       "poster3": "Плакат\n#3",
@@ -641,8 +666,8 @@
       "posterMap": "Карта\nПлакат",
       "posterFire": "Плакат о пожарной безопасности \n",
       "posterMedical": "Медицинский\nПлакат",
-      "sofaA": "Диван",
-      "sofaPillow": "бросить\nподушку",
+      "sofaA": "Диван для отдыха",
+      "sofaPillow": "Круглая подушка",
       "tvBigOff": "Большой телевизор\n(Выкл.)",
       "tvBigAniA": "Большой телевизор A\n(анимационный)",
       "tvBigAniB": "Big TV B\n(анимационный)",
@@ -651,34 +676,34 @@
       "window8A": "Окно 8",
       "window11A": "Окно 11",
       "windowJapaneseL": "Японское\nокно",
-      "sofaBlueClassic": "Синий классический диван",
-      "sofaRoseTufted": "Диван с тафтингом роз",
-      "sofaTanLeather": "Светло-коричневый кожаный диван",
-      "sofaCreamCloud": "Кремовый диван-облако",
-      "kitchenFridge": "Мятный холодильник",
+      "sofaBlueClassic": "Диван с подушками",
+      "sofaRoseTufted": "Диван с каретной стяжкой",
+      "sofaTanLeather": "Кожаный диван",
+      "sofaCreamCloud": "Диван-облако",
+      "kitchenFridge": "Ретрохолодильник",
       "kitchenRange": "Плита и духовка",
       "kitchenSinkCabinet": "Кухонная мойка",
       "kitchenDiningTable": "Круглый обеденный стол",
       "kitchenMicrowave": "Микроволновая печь",
       "kitchenBreadBasket": "Корзина для хлеба",
-      "bedroomDoubleBed": "Уютная двуспальная кровать",
-      "bedroomDresser": "Комод с тремя ящиками",
-      "bedroomNightstand": "Тумбочка прикроватная",
-      "bedroomWardrobe": "Дубовый шкаф",
+      "bedroomDoubleBed": "Двуспальная кровать с синим одеялом",
+      "bedroomDresser": "Комод",
+      "bedroomNightstand": "Прикроватная тумба",
+      "bedroomWardrobe": "Шкаф с филёнками",
       "bedroomFloorLamp": "Прикроватный торшер",
       "bathroomDoubleVanity": "Двойной туалетный столик",
       "bathroomShowerCabin": "Душевая кабина",
-      "bathroomLaundryHamper": "Корзина для белья",
-      "bathroomTowelStand": "Подставка для полотенец",
+      "bathroomLaundryHamper": "Плетёная корзина для белья",
+      "bathroomTowelStand": "Дубовая скамья с полотенцами",
       "halloweenPumpkin": "Джек-о-фонарь",
       "halloweenGhostLantern": "Дружелюбный фонарь-призрак",
       "halloweenBatGarland": "Гирлянда из летучих мышей",
       "halloweenWitchHat": "Шляпа ведьмы",
       "halloweenCauldron": "Кипящий котел",
-      "rugBraidedRound": "Круглый плетеный ковер",
+      "rugBraidedRound": "Круглый плетёный ковёр",
       "rugGeometricTeal": "Бирюзовый ковер с геометрическим рисунком",
       "rugStripedRunner": "Полосатый бегун",
-      "rugFlowerPink": "Розовый цветочный ковер",
+      "rugFlowerPink": "Ковёр-цветок",
       "windowWhiteClassic": "Окно с белой створкой",
       "windowOakWide": "Широкое дубовое окно",
       "windowArched": "Арочное окно",
@@ -692,82 +717,188 @@
       "lampTableMushroom": "Настольная лампа в виде гриба",
       "lampTableCeramic": "Керамическая настольная лампа",
       "lampTableBanker": "Зеленая настольная лампа",
-      "wallSpotCylinderBlack": "Черный цилиндрический прожектор",
-      "wallSpotCylinderWhite": "Белый цилиндрический прожектор",
-      "wallSpotBellBrass": "Прожектор-колокольчик из латуни",
-      "wallSpotBellRose": "Прожектор в виде розового колокольчика",
-      "wallSpotBarOak": "Дубовый точечный светильник",
-      "wallSpotBarChrome": "Хромированный прожектор для фотографий",
-      "curtainRoseTieback": "Розовые шторы на подхвате",
-      "curtainBlueDrape": "Синие драпированные шторы",
-      "curtainCreamLinen": "Льняные шторы кремового цвета",
-      "sofaCornerSage": "Угловой диван Шалфей",
-      "kitchenWallCabinetSage": "Навесные шкафы шалфея",
+      "wallSpotCylinderBlack": "Цилиндрический светильник",
+      "wallSpotCylinderWhite": "Цилиндрический светильник",
+      "wallSpotBellBrass": "Светильник-колокольчик",
+      "wallSpotBellRose": "Светильник-колокольчик",
+      "wallSpotBarOak": "Светильник на штанге",
+      "wallSpotBarChrome": "Светильник на штанге",
+      "curtainRoseTieback": "Шторы с подхватами",
+      "curtainBlueDrape": "Шторы с подхватами",
+      "curtainCreamLinen": "Льняные шторы",
+      "sofaCornerSage": "Угловой диван",
+      "kitchenWallCabinetSage": "Рифлёный навесной шкаф",
       "kitchenWallCabinetOak": "Дубовые навесные шкафы",
       "kitchenWallCabinetGlass": "Шкаф со стеклянной передней стенкой",
       "kitchenIsland": "Кухонный остров",
-      "kitchenModernSinkWhite": "Теплая стойка из белого камня с раковиной",
-      "kitchenModernSinkSage": "Столешница из шалфея с раковиной",
-      "kitchenModernSinkNavy": "Столешница из темно-синего камня с раковиной",
-      "kitchenModernSinkCharcoal": "Столешница из древесного угля с раковиной",
-      "kitchenModernCounterWhite": "Теплая стойка из белого камня",
-      "kitchenModernCounterSage": "Каменный счетчик шалфея",
-      "kitchenModernCounterNavy": "Столешница из темно-синего камня",
-      "kitchenModernCounterCharcoal": "Столешница из древесного угля",
-      "kitchenModernInductionWhite": "Индукционный кухонный гарнитур теплого белого цвета",
-      "kitchenModernInductionSage": "Индукционный кухонный гарнитур Sage",
-      "kitchenModernInductionNavy": "Индукционный кухонный гарнитур темно-синего цвета",
-      "kitchenModernInductionCharcoal": "Угольный индукционный кухонный гарнитур",
-      "kitchenModernWallCabinetWhite": "Теплый белый навесной шкаф без ручек",
-      "kitchenModernWallCabinetSage": "Навесной шкаф без ручек Sage",
-      "kitchenModernWallCabinetNavy": "Темно-синий навесной шкаф без ручек",
-      "kitchenModernWallCabinetCharcoal": "Угольный навесной шкаф без ручек",
-      "kitchenModernShelfWhite": "Теплые настенные полки из белого камня",
-      "kitchenModernShelfSage": "Настенные полки из камня шалфей",
-      "kitchenModernShelfNavy": "Настенные полки из темно-синего камня",
-      "kitchenModernShelfCharcoal": "Настенные полки из древесного угля и камня",
-      "kitchenModernFridgeWhite": "Теплый белый встроенный холодильник.",
-      "kitchenModernFridgeSage": "Шалфей встроенный холодильник",
-      "kitchenModernFridgeNavy": "Встроенный холодильник темно-синего цвета.",
-      "kitchenModernFridgeCharcoal": "Встроенный угольный холодильник",
-      "kitchenModernIslandWhite": "Теплый белый кухонный остров с водопадом",
-      "kitchenModernIslandSage": "Кухонный остров с водопадом шалфея",
-      "kitchenModernIslandNavy": "Кухонный остров-водопад темно-синего цвета",
-      "kitchenModernIslandCharcoal": "Угольный кухонный остров с водопадом",
-      "kitchenBarStoolOak": "Дубовый барный стул",
+      "kitchenModernSinkWhite": "Тумба с врезной мойкой",
+      "kitchenModernSinkSage": "Двойная латунная мойка",
+      "kitchenModernSinkNavy": "Тумба с врезной мойкой",
+      "kitchenModernSinkCharcoal": "Тумба с врезной мойкой",
+      "kitchenModernCounterWhite": "Рифлёная тумба с ящиками",
+      "kitchenModernCounterSage": "Тумба с латунными ручками",
+      "kitchenModernCounterNavy": "Рифлёная тумба с ящиками",
+      "kitchenModernCounterCharcoal": "Рифлёная тумба с ящиками",
+      "kitchenModernInductionWhite": "Индукционная плита",
+      "kitchenModernInductionSage": "Плита с вытяжкой",
+      "kitchenModernInductionNavy": "Индукционная плита",
+      "kitchenModernInductionCharcoal": "Индукционная плита",
+      "kitchenModernWallCabinetWhite": "Навесной шкаф без ручек",
+      "kitchenModernWallCabinetSage": "Шкаф с подсветкой и кружками",
+      "kitchenModernWallCabinetNavy": "Навесной шкаф без ручек",
+      "kitchenModernWallCabinetCharcoal": "Навесной шкаф без ручек",
+      "kitchenModernShelfWhite": "Каменные настенные полки",
+      "kitchenModernShelfSage": "Каменные настенные полки",
+      "kitchenModernShelfNavy": "Каменные настенные полки",
+      "kitchenModernShelfCharcoal": "Каменные настенные полки",
+      "kitchenModernFridgeWhite": "Встроенный холодильник",
+      "kitchenModernFridgeSage": "Холодильник с диспенсером",
+      "kitchenModernFridgeNavy": "Встроенный холодильник",
+      "kitchenModernFridgeCharcoal": "Встроенный холодильник",
+      "kitchenModernIslandWhite": "Остров с каменными боковинами",
+      "kitchenModernIslandSage": "Остров для выпечки",
+      "kitchenModernIslandNavy": "Остров с каменными боковинами",
+      "kitchenModernIslandCharcoal": "Остров с каменными боковинами",
+      "kitchenBarStoolOak": "Мягкий дубовый барный стул",
       "kitchenBarStoolMetal": "Металлический барный стул",
-      "kitchenBarStoolVelvet": "Роза барный стул",
-      "kitchenMixerStand": "Розовый миксер",
-      "kitchenMixerHand": "Ручной миксер мятного цвета",
+      "kitchenBarStoolVelvet": "Бархатный барный стул",
+      "kitchenMixerStand": "Стационарный миксер",
+      "kitchenMixerHand": "Ручной миксер",
       "kitchenChairWindsor": "Виндзорский кухонный стул",
-      "kitchenChairMint": "Мятный кухонный стул",
+      "kitchenChairMint": "Стул с изогнутой спинкой",
       "kitchenChairUpholstered": "Мягкий кухонный стул",
       "kitchenChairBistro": "Стул для бистро из гнутого дерева",
       "chairRockingOak": "Дубовое кресло-качалка",
-      "livingFireplaceCream": "Кремовый камин",
-      "bathroomBathOvalWhite": "Белая овальная ванна",
-      "bathroomBathOvalSage": "Овальная ванна Шалфей",
-      "bathroomBathOvalRose": "Розовая овальная ванна",
-      "bathroomBathOvalCharcoal": "Угольная овальная ванна",
-      "bathroomBathClawfootCream": "Кремовая ванна на ножках",
-      "bathroomBathClawfootNavy": "Темно-синяя ванна на ножках",
-      "bathroomJacuzziWhite": "Белая ванна-джакузи",
-      "bathroomJacuzziSage": "Шалфейная ванна-джакузи",
-      "kitchenModernFloorShelfWhite": "Квадратная напольная полка теплого белого цвета",
-      "kitchenModernFloorShelfSage": "Квадратная напольная полка Sage",
-      "kitchenModernFloorShelfNavy": "Квадратная напольная полка темно-синего цвета",
-      "kitchenModernFloorShelfCharcoal": "Угольная квадратная напольная полка",
-      "bedroomBedRose": "Розовая стеганая кровать",
-      "bedroomBedLilac": "Сиреневое стеганое одеяло",
+      "livingFireplaceCream": "Камин с аркой",
+      "bathroomBathOvalWhite": "Овальная ванна",
+      "bathroomBathOvalSage": "Овальная ванна",
+      "bathroomBathOvalRose": "Овальная ванна",
+      "bathroomBathOvalCharcoal": "Овальная ванна",
+      "bathroomBathClawfootCream": "Ванна на ножках с душем",
+      "bathroomBathClawfootNavy": "Ванна на ножках",
+      "bathroomJacuzziWhite": "Гидромассажная ванна",
+      "bathroomJacuzziSage": "Гидромассажная ванна",
+      "kitchenModernFloorShelfWhite": "Открытая тумба",
+      "kitchenModernFloorShelfSage": "Открытая тумба",
+      "kitchenModernFloorShelfNavy": "Открытая тумба",
+      "kitchenModernFloorShelfCharcoal": "Открытая тумба",
+      "bedroomBedRose": "Кровать с лоскутным одеялом",
+      "bedroomBedLilac": "Кровать с фигурным изголовьем",
       "bedroomVanity": "Дубовый туалетный столик",
-      "bedroomBench": "Скамейка для спальни шалфея",
+      "bedroomBench": "Мягкая скамья",
       "bedroomQuiltChest": "Одеяло сундук",
-      "bedroomSlippers": "Тапочки с помпонами",
-      "bedroomRug": "Тканый прикроватный коврик",
-      "bathroomLightGlobe": "Матовый бра в форме шара",
+      "bedroomSlippers": "Фисташковые тапочки",
+      "bedroomRug": "Шерстяной ковёр",
+      "bathroomLightGlobe": "Шарообразное латунное бра",
       "bathroomLightVanity": "Хромированная световая панель под туалетным столиком",
       "bathroomMirrorBacklit": "Круглое зеркало с подсветкой",
-      "bathroomLightStrip": "Лента непрямого настенного освещения"
+      "bathroomLightStrip": "Лента непрямого настенного освещения",
+      "kidsCottageBed": "Кровать-домик",
+      "kidsMoonPoster": "Сонная луна",
+      "kidsTrain": "Деревянный поезд",
+      "winterTree": "Новогодняя ёлка",
+      "winterGarland": "Праздничная гирлянда",
+      "chairOfficeB": "Офис\nСтул",
+      "chairClassicB": "Классический стул \n",
+      "chairClassicC": "Классический стул \n",
+      "chairClassicD": "Классический стул \n",
+      "chairGamingB": "Игровой\nСтул",
+      "chairGamingC": "Игровой\nСтул",
+      "chairGamingD": "Игровой\nСтул",
+      "deskWoodB": "Стол с двумя ящиками",
+      "sofaB": "Диван для отдыха",
+      "window7B": "Окно 7",
+      "window7C": "Окно 7",
+      "window8B": "Окно 8",
+      "window8C": "Окно 8",
+      "window11B": "Окно 11",
+      "window11C": "Окно 11",
+      "windowJapaneseR": "Японское\nокно",
+      "computerNewImacB": "Монитор",
+      "computerOldImacB": "Монитор",
+      "computerOldPcB": "Монитор",
+      "computerRotationScreenB": "Монитор",
+      "computerRotationScreenC": "Монитор",
+      "computerVerticalScreen": "Монитор",
+      "sofaLoft": "Диван в стиле лофт",
+      "livingDuo": "Двойной вельветовый пуф",
+      "livingPouf": "Стёганый пуф на ножках",
+      "chairSling": "Кресло на металлическом каркасе",
+      "livingLowTable": "Низкий каменный столик",
+      "bedroomBedLoft": "Двуспальная кровать с льняным бельём",
+      "bedroomLoftPanel": "Ореховые стеновые панели",
+      "bedroomLoftStand": "Прикроватная тумба с ящиком",
+      "bedroomOakStool": "Витой дубовый табурет",
+      "chairCove": "Округлое кресло букле",
+      "plantOlive": "Оливковое дерево в горшке",
+      "lampTableReading": "Лампа для чтения",
+      "curtainLoft": "Длинная льняная штора",
+      "kitchenLoftRange": "Плита с вытяжкой",
+      "kitchenLoftSink": "Мойка с ореховыми шкафчиками",
+      "kitchenLoftPantry": "Высокий ореховый шкаф",
+      "kitchenLoftIsland": "Кухонный остров с кварцевой столешницей",
+      "kitchenBarStoolLoft": "Мягкий барный стул",
+      "kitchenLoftUtensils": "Подставка для кухонных принадлежностей",
+      "kitchenLoftJar": "Баночка для специй",
+      "lampPendantLoft": "Стальной подвесной светильник",
+      "kitchenGraphiteOven": "Колонна со встроенной духовкой",
+      "kitchenGraphiteSink": "Мойка со стальными ящиками",
+      "kitchenGraphiteCounter": "Тумба для кофе с мраморной столешницей",
+      "kitchenGraphitePantry": "Высокий шкаф с медными ручками",
+      "kitchenGraphiteIsland": "Рифлёный остров с индукционной плитой",
+      "kitchenBarStoolWire": "Барный стул на медном каркасе",
+      "kitchenGraphiteHood": "Вытяжка из стали и меди",
+      "kitchenEspresso": "Кофемашина эспрессо",
+      "kitchenCupTray": "Кофейные чашки на подносе",
+      "kitchenCanisters": "Пара медных баночек",
+      "kitchenWireBasket": "Проволочная корзина",
+      "kitchenThermos": "Термос с блюдцем",
+      "bathroomShowerSpa": "Стеклянная душевая с тропическим душем",
+      "bathroomBathSpa": "Отдельно стоящая ванна с дубовой полкой",
+      "bathroomSpaVanity": "Дубовая тумба с каменной столешницей и раковиной",
+      "bathroomMirrorSpa": "Прямоугольное зеркало с подсветкой",
+      "bathroomLightLedge": "Полка с подсветкой и дубовыми рейками",
+      "bathroomBotanicalShelf": "Полка со свечами и ботанической иллюстрацией",
+      "windowSpa": "Окно с каскадом плюща",
+      "bedroomBedCitrus": "Кровать с мандариновыми подушками",
+      "deskCitrus": "Письменный стол на тонких ножках",
+      "computerDual": "Компьютер с двумя мониторами",
+      "chairShell": "Стул с изогнутой спинкой",
+      "chairSwivel": "Вращающееся кресло на колёсиках",
+      "bedroomCitrusDresser": "Комод с тремя ящиками",
+      "bedroomCitrusStand": "Тумбочка-куб",
+      "kidsBookCubby": "Подвесная книжная полка",
+      "kidsDisplayShelf": "Двухъярусная настенная полка",
+      "kidsSunsetPoster": "Постер «Закат в горах»",
+      "lampTableCube": "Лампа с кубическим абажуром",
+      "rugCloud": "Игровой ковёр «Облако»",
+      "sofaPoppy": "Диван со скошенными подлокотниками",
+      "tablePoppy": "Эмалированный журнальный столик",
+      "deskStudio": "Стол с тумбой и ящиком для вещей",
+      "computerStudio": "Компьютер с наушниками",
+      "shelfGrid": "Стеллаж с четырьмя секциями",
+      "kidsLibrary": "Двойная книжная полка с лампой",
+      "kidsLedges": "Четыре настенные полки",
+      "kidsAccentPanel": "Настенная панель с полками",
+      "kidsGalleryPoster": "Три миниатюры",
+      "rugSquare": "Ковёр с ярким квадратом",
+      "kidsSketchbook": "Альбом и кружка какао",
+      "sofaLilac": "Диван с узорчатыми подушками",
+      "chairPebble": "Круглое кресло для чтения",
+      "shelfLibrary": "Высокий книжный шкаф с корзинами",
+      "computerMeadow": "Компьютер с двумя колонками",
+      "kidsDuskPoster": "Четыре картины заката",
+      "kidsNotesPoster": "Пробковая доска для заметок",
+      "kidsPencils": "Блокнот и стакан для карандашей",
+      "kidsCrib": "Кроватка с мобилем со звёздами",
+      "kidsChangingTable": "Пеленальный столик с корзинами",
+      "chairRockingNursery": "Мягкое кресло-качалка",
+      "kidsTeddyShelf": "Книжная полка с медвежатами",
+      "rugJute": "Плетёный джутовый коврик",
+      "lampCloud": "Ночник-облачко",
+      "kidsToyChest": "Ящик с мягкими игрушками",
+      "kidsBearPoster": "Две картины с медвежатами",
+      "kidsWickerBasket": "Плетёная корзина с крышкой"
     },
     "free": "Бесплатно",
     "buyFor": "{{cost}} 🪙",
@@ -929,8 +1060,8 @@
         "description": "Геометрическая бумага · Теплый дуб"
       },
       "room10": {
-        "name": "Мягкий лофт",
-        "description": "Крашеный кирпич · Дуб состаренный"
+        "name": "Тёплый фарфор",
+        "description": "Кремовая плитка · Состаренный дуб"
       },
       "room11": {
         "name": "Сиреневая решетка",
@@ -998,7 +1129,7 @@
       },
       "room27": {
         "name": "Сотовый камень",
-        "description": "Шестигранная бумага · Каменная карточка"
+        "description": "Шестигранная бумага · Известняк в клетку"
       },
       "room28": {
         "name": "Закатные арки",
@@ -1011,6 +1142,330 @@
       "room30": {
         "name": "Морской флот",
         "description": "Полосатая вагонка · Шахматная доска"
+      },
+      "room31": {
+        "name": "Ваниль",
+        "description": "Матовая краска · Светлый ясень"
+      },
+      "room32": {
+        "name": "Нежный шалфей",
+        "description": "Матовая краска · Американский орех"
+      },
+      "room33": {
+        "name": "Пыльная роза",
+        "description": "Матовая краска · Вишня"
+      },
+      "room34": {
+        "name": "Утренний туман",
+        "description": "Матовая краска · Клён ёлочкой"
+      },
+      "room35": {
+        "name": "Тёплая глина",
+        "description": "Матовая краска · Золотистая сосна"
+      },
+      "room36": {
+        "name": "Лесная зелень",
+        "description": "Матовая краска · Орех ёлочкой"
+      },
+      "room37": {
+        "name": "Тёплый травертин",
+        "description": "Плиты травертина · Песочный травертин"
+      },
+      "wall1": {
+        "name": "Розовое белье",
+        "description": "Тканые стены"
+      },
+      "floor1": {
+        "name": "Светлый дуб",
+        "description": "Доски"
+      },
+      "wall2": {
+        "name": "Прибрежные полосы",
+        "description": "Синие полосы"
+      },
+      "floor2": {
+        "name": "Песочный дуб",
+        "description": "Доски"
+      },
+      "wall3": {
+        "name": "Веточки лаванды",
+        "description": "Цветочная бумага"
+      },
+      "floor3": {
+        "name": "Туманный дуб",
+        "description": "Доски"
+      },
+      "wall4": {
+        "name": "Теплый дуб",
+        "description": "Деревянные панели"
+      },
+      "floor4": {
+        "name": "Натуральный дуб",
+        "description": "Доски"
+      },
+      "wall5": {
+        "name": "Ботанический мудрец",
+        "description": "Листовые обои"
+      },
+      "floor5": {
+        "name": "Медовый дуб",
+        "description": "Доски"
+      },
+      "wall6": {
+        "name": "Румяна гребешки",
+        "description": "Бумага-гребешок"
+      },
+      "floor6": {
+        "name": "Миндальный дуб",
+        "description": "Доски"
+      },
+      "wall7": {
+        "name": "Бирюзовый деко",
+        "description": "Веерные обои"
+      },
+      "floor7": {
+        "name": "Золотистый дуб",
+        "description": "Доски"
+      },
+      "wall8": {
+        "name": "Деревенский крем",
+        "description": "Бисероплетение"
+      },
+      "floor8": {
+        "name": "Пшеничный дуб",
+        "description": "Доски"
+      },
+      "wall9": {
+        "name": "Медовые бриллианты",
+        "description": "Геометрическая бумага"
+      },
+      "floor9": {
+        "name": "Карамельный дуб",
+        "description": "Доски"
+      },
+      "wall10": {
+        "name": "Тёплый фарфор",
+        "description": "Кремовая плитка"
+      },
+      "floor10": {
+        "name": "Состаренный дуб",
+        "description": "Доски"
+      },
+      "wall11": {
+        "name": "Сиреневая решетка",
+        "description": "Трельяжная бумага"
+      },
+      "floor11": {
+        "name": "Овсяный дуб",
+        "description": "Доски"
+      },
+      "wall12": {
+        "name": "Синяя карточка",
+        "description": "Глазурованная карточка"
+      },
+      "floor12": {
+        "name": "Жемчужный дуб",
+        "description": "Доски"
+      },
+      "wall13": {
+        "name": "Трава шалфея",
+        "description": "Тканые волокна"
+      },
+      "floor13": {
+        "name": "Янтарный дуб",
+        "description": "Доски"
+      },
+      "wall14": {
+        "name": "Терракота",
+        "description": "Известковая штукатурка"
+      },
+      "floor14": {
+        "name": "Абрикосовый дуб",
+        "description": "Доски"
+      },
+      "wall15": {
+        "name": "Ореховое отступление",
+        "description": "Деревянные панели"
+      },
+      "floor15": {
+        "name": "Обжаренный дуб",
+        "description": "Доски"
+      },
+      "wall16": {
+        "name": "Полуночные звезды",
+        "description": "Золотые звезды"
+      },
+      "floor16": {
+        "name": "Копчёный дуб",
+        "description": "Доски"
+      },
+      "wall17": {
+        "name": "Дачные ромашки",
+        "description": "Бумага-ромашка"
+      },
+      "floor17": {
+        "name": "Шалфейная клетка",
+        "description": "Плитка"
+      },
+      "wall18": {
+        "name": "Тропический навес",
+        "description": "Тропические листья"
+      },
+      "floor18": {
+        "name": "Золотистый бамбук",
+        "description": "Доски"
+      },
+      "wall19": {
+        "name": "Японские волны",
+        "description": "Волнистая бумага"
+      },
+      "floor19": {
+        "name": "Татами",
+        "description": "Плетёные маты"
+      },
+      "wall20": {
+        "name": "Лофт из красного кирпича",
+        "description": "Рустикальный кирпич"
+      },
+      "floor20": {
+        "name": "Шлифованный бетон",
+        "description": "Сплошное покрытие"
+      },
+      "wall21": {
+        "name": "Угольная студия",
+        "description": "Бетонные стены"
+      },
+      "floor21": {
+        "name": "Сланец",
+        "description": "Плитка"
+      },
+      "wall22": {
+        "name": "Ретро арки",
+        "description": "Арки охры"
+      },
+      "floor22": {
+        "name": "Персиковое терраццо",
+        "description": "Сплошное покрытие"
+      },
+      "wall23": {
+        "name": "Румяна терраццо",
+        "description": "Каменная крошка"
+      },
+      "floor23": {
+        "name": "Кремовое терраццо",
+        "description": "Сплошное покрытие"
+      },
+      "wall24": {
+        "name": "Марокканский чирок",
+        "description": "Бумага четырехлистник"
+      },
+      "floor24": {
+        "name": "Глиняная мозаика",
+        "description": "Плитка"
+      },
+      "wall25": {
+        "name": "Роза в клетку",
+        "description": "Бумага в мелкую клетку"
+      },
+      "floor25": {
+        "name": "Белёный дуб",
+        "description": "Доски"
+      },
+      "wall26": {
+        "name": "Наследие синий",
+        "description": "Половина вагонки"
+      },
+      "floor26": {
+        "name": "Дубовый паркет",
+        "description": "Плетёнка"
+      },
+      "wall27": {
+        "name": "Сотовый камень",
+        "description": "Шестигранная бумага"
+      },
+      "floor27": {
+        "name": "Известняк в клетку",
+        "description": "Плитка"
+      },
+      "wall28": {
+        "name": "Закатные арки",
+        "description": "Многослойные арки"
+      },
+      "floor28": {
+        "name": "Натуральная пробка",
+        "description": "Сплошное покрытие"
+      },
+      "wall29": {
+        "name": "Лесной уголок",
+        "description": "Грибная бумага"
+      },
+      "floor29": {
+        "name": "Каштановый паркет",
+        "description": "Плетёнка"
+      },
+      "wall30": {
+        "name": "Морской флот",
+        "description": "Полосатая вагонка"
+      },
+      "floor30": {
+        "name": "Синяя клетка",
+        "description": "Плитка"
+      },
+      "wall31": {
+        "name": "Ваниль",
+        "description": "Матовая краска"
+      },
+      "floor31": {
+        "name": "Светлый ясень",
+        "description": "Доски"
+      },
+      "wall32": {
+        "name": "Нежный шалфей",
+        "description": "Матовая краска"
+      },
+      "floor32": {
+        "name": "Американский орех",
+        "description": "Доски"
+      },
+      "wall33": {
+        "name": "Пыльная роза",
+        "description": "Матовая краска"
+      },
+      "floor33": {
+        "name": "Вишня",
+        "description": "Доски"
+      },
+      "wall34": {
+        "name": "Утренний туман",
+        "description": "Матовая краска"
+      },
+      "floor34": {
+        "name": "Клён ёлочкой",
+        "description": "Ёлочка"
+      },
+      "wall35": {
+        "name": "Тёплая глина",
+        "description": "Матовая краска"
+      },
+      "floor35": {
+        "name": "Золотистая сосна",
+        "description": "Доски"
+      },
+      "wall36": {
+        "name": "Лесная зелень",
+        "description": "Матовая краска"
+      },
+      "floor36": {
+        "name": "Орех ёлочкой",
+        "description": "Ёлочка"
+      },
+      "wall37": {
+        "name": "Тёплый травертин",
+        "description": "Плиты травертина"
+      },
+      "floor37": {
+        "name": "Песочный травертин",
+        "description": "Плитка"
       }
     },
     "sale": "Распродажа",
@@ -1043,7 +1498,7 @@
     "pendingPurchases_few": "{{count}} покупки ожидают синхронизации",
     "pendingPurchases_many": "{{count}} покупок ожидают синхронизации",
     "tabPacks": "Наборы",
-    "packHint": "За монеты, заработанные в игре, можно купить целый набор.",
+    "packHint": "Выбери готовую комнату или коллекцию предметов.",
     "packWorth": "По отдельности {{value}}",
     "packItems_one": "{{count}} предмет",
     "packItems_few": "{{count}} предмета",
@@ -1067,10 +1522,63 @@
       "bedroom": "Спальня",
       "plantsWindows": "Растения и окна",
       "catCorner": "Кошачий уголок",
-      "seasonal": "Хэллоуин"
+      "seasonal": "Хэллоуин",
+      "suiteModern": "Современная гостиная",
+      "suiteLiving": "Гостиная",
+      "suiteKitchen": "Кухня",
+      "suiteBedroom": "Спальня",
+      "suiteBath": "Ванная",
+      "suiteOffice": "Кабинет",
+      "suiteKids": "Детская",
+      "suiteChristmas": "Рождество",
+      "suiteModernBedroom": "Современная спальня",
+      "suiteModernKitchen": "Современная кухня",
+      "suiteGraphiteKitchen": "Графитовая кухня",
+      "suiteModernBath": "Современная ванная",
+      "suiteCitrusKids": "Мандариновая детская",
+      "suitePoppyKids": "Маковая детская",
+      "suiteLilacKids": "Сиреневая детская",
+      "suiteNursery": "Детская с медвежатами"
     },
     "packPurchased": "Набор «{{name}}» теперь у тебя!",
-    "packNeedCoins": "Для этого набора нужно больше монет."
+    "packNeedCoins": "Для этого набора нужно больше монет.",
+    "floorTypes": {
+      "boards": "Доски",
+      "herringbone": "Ёлочка",
+      "parquet": "Плетёнка",
+      "tatami": "Плетёные маты",
+      "tile": "Плитка",
+      "solid": "Сплошное покрытие"
+    },
+    "finishSections": {
+      "wall": "Стены",
+      "floor": "Полы",
+      "room": "Комплекты"
+    },
+    "finishFilters": {
+      "all": "Все стили",
+      "paint": "Краска",
+      "paper": "Обои",
+      "panel": "Панели",
+      "masonry": "Кирпич и плитка",
+      "wood": "Дерево",
+      "parquet": "Паркет",
+      "tile": "Плитка",
+      "other": "Другие покрытия"
+    },
+    "noOwnedFinishes": "У тебя пока нет отделки из этой группы.",
+    "packGroup": {
+      "rooms": "Комнаты",
+      "collections": "Коллекции"
+    },
+    "packIncludes": "В комплекте отделка стен, пол и мебель. После покупки комната останется прежней.",
+    "packChoose": "Какую комнату обставить?",
+    "packApply": "Обставить комнату",
+    "packReplace": "В комнате «{{room}}» сменятся стены, пол и мебель. Старые вещи вернутся в хранилище.",
+    "packInUse": "Часть предметов в другой комнате. Убери их в хранилище или выбери ту комнату.",
+    "packEmpty": "В этом разделе пока нет купленных наборов.",
+    "packView": "Предпросмотр",
+    "packContents": "Состав"
   },
   "onboarding": {
     "title": "Познакомься со своим котиком!",
@@ -2195,7 +2703,13 @@
     "unshadeStrip_one": "Сотри закраску с {{count}} полосы",
     "shadeStrip_one": "Закрась {{count}} полосу",
     "tapPart": "Нажми на часть, чтобы закрасить её.",
-    "inspectColumn": "Рассмотри столбец {{column}}"
+    "inspectColumn": "Рассмотри столбец {{column}}",
+    "shadeStrip_few": "Закрась {{count}} полосы",
+    "shadeStrip_many": "Закрась {{count}} полос",
+    "shadeStrip_other": "Закрась {{count}} полосы",
+    "unshadeStrip_few": "Сотри закраску с {{count}} полос",
+    "unshadeStrip_many": "Сотри закраску с {{count}} полос",
+    "unshadeStrip_other": "Сотри закраску с {{count}} полосы"
   },
   "geometryModels": {
     "squaresCounted": "Посчитано клеток",

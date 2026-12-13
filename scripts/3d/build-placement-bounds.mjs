@@ -22,7 +22,7 @@ export function readModel(id, { triangles: includeTriangles = false } = {}) {
   function visit(index, parent, ancestors = []) {
     const node = gltf.nodes[index], transform = multiply(parent,matrix(node));
     if (node.mesh !== undefined) {
-      const points = [], triangles = [];
+      const points = [], triangles = [], primitiveEnds = [];
       for (const primitive of gltf.meshes[node.mesh].primitives) {
         const start = points.length;
         const accessor = gltf.accessors[primitive.attributes.POSITION], view = gltf.bufferViews[accessor.bufferView];
@@ -39,9 +39,10 @@ export function readModel(id, { triangles: includeTriangles = false } = {}) {
           const [bytes,read] = a ? {5121:[1,'readUInt8'],5123:[2,'readUInt16LE'],5125:[4,'readUInt32LE']}[a.componentType] : [0,''];
           const index = i => a ? binary[read]((v.byteOffset??0)+(a.byteOffset??0)+i*bytes) : i;
           for (let i=0;i<(a?.count??accessor.count);i+=3) triangles.push([0,1,2].map(k=>points[start+index(i+k)]));
+          primitiveEnds.push(triangles.length);
         }
       }
-      meshes.push({name:node.name,points,ancestors,...(includeTriangles?{triangles}:{})});
+      meshes.push({name:node.name,points,ancestors,...(includeTriangles?{triangles,primitiveEnds}:{})});
     }
     for (const child of node.children??[]) visit(child,transform,[...ancestors,node.name]);
   }
@@ -73,12 +74,12 @@ const cushionItems = [
   /^computerMacbook/, /^console(Gameboy.*|Psp|Switch)$/,
 ];
 const hardSurfaceItems = [
-  /^(computer|console)/, /^bowl(Tan|Blue|Purple|Pink)$/,
+  /^kids(Sketchbook|Pencils)$/, /^(computer|console)/, /^bowl(Tan|Blue|Purple|Pink)$/,
   /^japanese(Bonsai|Candle|BaseCup|Cup|Dish|Tea|Vase|Lamp|CartonBox|Plant)$/,
   /^bathroom(Soap.+|Tissues|ToiletPaper)$/,
   /^office(Calculator|PencilHolder|Telephone|Ruler|PrinterAni|ProjectorAni|MedicalKitAni|CartonBox|WhiteBox|TvOff|WhiteboardEraser)$/,
   /^tv(BigOff|BigAniA|BigAniB|DvdAni)$/, /^plant(Small|A|B|E|Potted|Sunflower|CactusA|CactusB)$/,
-  /^kitchen(BreadBasket|Microwave)$/, /^(foodBag|halloweenPumpkin|livingSpeaker)$/,
+  /^kitchen(BreadBasket|Microwave|LoftUtensils|LoftJar|Espresso|CupTray|Canisters|Thermos)$/, /^(foodBag|halloweenPumpkin|livingSpeaker)$/,
 ];
 function portableItem(id) {
   if (/^(livingBook|books(BookGreen|Pile|Notebooks|RingBinder.+))$/.test(id)) return 'book';
@@ -120,6 +121,11 @@ export function itemSupportSurfaces(id, meshes) {
         if (x > left) result.push({ min: [left, box.min[1], box.min[2]], max: [x, box.max[1], box.max[2]], kind: 'top' });
         left = basins[index]?.max[0] ?? x;
       }
+    } else if (id === 'windowOakWide' && name === 'Deep window sill') {
+      // Only the ledge in front of the bottom rail can support a pot.
+      const rail = meshes.find(m => m.name === 'Window crossbar');
+      box.min[2] = bounds(rail.points).max[2];
+      result.push({ ...box, kind: 'top' });
     } else if (boardPart.test(name)) result.push(box);
     else if (/^sofa/.test(id) && seatPart.test(name)) cushions.push(box);
     else if (seatPart.test(name) || topPart.test(name)) {

@@ -19,6 +19,50 @@ function load(id) {
 }
 const w=load('@/utils/native-room-world'), motion=load('@/utils/native-cat-locomotion'), traversal=load('@/utils/native-cat-traversal');
 const floor=w.FLOOR_Y;
+const {catJumpBody}=load('@/utils/native-cat-jump');
+
+// The support path must stop exactly at the contacts. The shoulders and
+// pelvis still carry momentum through both of those instants.
+for (const [rise, arc, length] of [[2.14,.77,3.15],[-2.14,1.15,3.15],[0,.35,1],[-3,1.4,4]]) {
+  const from = [0,0,0], to = [0,rise,length];
+  const duration = motion.catJumpDuration(from,to,arc,1);
+  if (length === 3.15) assert.ok(duration > .72 && duration < 1.02, 'Readable lift and brisk flight on the room sofa');
+  const start = motion.CAT_JUMP_TAKEOFF, end = motion.CAT_JUMP_TOUCHDOWN;
+  const torso = phase => {
+    const root = motion.catJumpPoint(from,to,(phase-start)/(end-start),arc,true);
+    const pose = catJumpBody(phase,from,to,1,arc);
+    return [root[1] + pose.lift, root[2] + pose.forward];
+  };
+  for (const phase of [start,end]) {
+    const dt = 1e-5, a = torso(phase-dt), b = torso(phase), c = torso(phase+dt);
+    for (let k=0;k<2;k++) {
+      const before = (b[k]-a[k])/dt, after = (c[k]-b[k])/dt;
+      assert.ok(Math.abs(after-before)<.02, 'No torso velocity discontinuity at a change of support');
+    }
+  }
+}
+
+// Tall climbs must finish with a visible descent. The airborne pose follows
+// the shifted apex without advancing contact or changing the root's path.
+for (const scale of [.3, .8]) for (const height of [1, 2, 3]) {
+  const rise = scale * height, arc = motion.catClimbArc(rise, scale);
+  const apex = .5 + rise / (8 * arc);
+  const top = motion.catJumpPoint([0,0,0], [0,rise,scale], apex, arc, true);
+  assert.ok(Math.abs((top[1] - rise) / scale - .07) < 1e-6);
+  const mid = (motion.CAT_JUMP_TAKEOFF + motion.CAT_JUMP_TOUCHDOWN) / 2;
+  for (const delta of [rise, 0, -rise]) {
+    let previous = -1;
+    for (let frame = 0; frame <= 240; frame++) {
+      const phase = frame / 240, pose = motion.catJumpPosePhase(phase, delta, arc);
+      assert.ok(pose > previous, 'The jump pose never reverses or stalls');
+      if (phase <= motion.CAT_JUMP_TAKEOFF || phase >= motion.CAT_JUMP_TOUCHDOWN || delta === 0)
+        assert.equal(pose, phase, 'Both supported windows retain their original timing');
+      previous = pose;
+    }
+    const atMid = motion.catJumpPosePhase(mid, delta, arc);
+    assert.ok(delta > 0 ? atMid < mid : delta < 0 ? atMid > mid : atMid === mid);
+  }
+}
 
 const reversal = [[0, floor, 0], [0, floor, -1.6]];
 const detour = motion.steerCatPath(reversal, reversal[0], 0, .4, (a, b) => a[0] <= .001 && b[0] <= .001, true);

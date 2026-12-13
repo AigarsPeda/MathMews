@@ -1,3 +1,6 @@
+import { homeRoomName } from '@/utils/home-room-names';
+import { bedStoreRows, furnitureStoreRows, modelCopies, modelStock } from '@/utils/furniture-models';
+import type { FurnitureColor } from '@/utils/furniture-color';
 import { triggerHaptic } from "@/utils/haptics";
 import { StorePacks } from "@/components/store/StorePacks";
 import { houseFurnitureInventory } from '@/utils/room-edit';
@@ -25,8 +28,9 @@ import { NotificationBanner } from "@/components/ui/NotificationBanner";
 import { SlideInNotificationSlot } from "@/components/ui/SlideInNotificationSlot";
 import type { RoomDecorationTarget } from "@/utils/room-decoration-entry";
 import type { CatDecorationId } from "@/constants/cat-decorations";
-import { CAT_ROOM_IDS, type CatRoomId } from "@/constants/cat-rooms";
-import { CAT_BED_IDS, type CatBedId } from "@/constants/cat-beds";
+import { ownsRoomProduct, roomProduct, roomSection, roomSurfaces, type RoomProductId, type RoomSection } from "@/utils/room-finishes";
+import { FINISH_FILTERS, roomStoreItems, type FinishFilter } from "@/utils/room-store";
+import { type CatBedId } from "@/constants/cat-beds";
 import { CAT_TOY_IDS, type CatToyId } from "@/constants/cat-toys";
 import { CAT_SKIN_IDS, type CatSkinId } from "@/constants/cat-skins";
 import { GameColors } from "@/constants/game";
@@ -40,12 +44,11 @@ import {
   isDecorationStoreTab,
 } from "@/utils/decoration-store-sections";
 import {
-  countPlacedDecorations,
   countPlacedToys,
 } from "@/utils/room-placement";
 import { moderateScale } from "@/utils/scale";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -60,10 +63,10 @@ const FEEDBACK_VISIBLE_MS = 2800;
 const storeItemKey = (id: string) => id;
 
 type Furniture =
-  | { kind: "bed"; id: CatBedId }
+  | { kind: "bed"; id: CatBedId; furnitureColor?: FurnitureColor }
   | { kind: "toy"; id: CatToyId }
-  | { kind: "decoration"; id: CatDecorationId };
-type Product = Furniture | { kind: "room"; id: CatRoomId } | { kind: "skin"; id: CatSkinId };
+  | { kind: "decoration"; id: CatDecorationId; furnitureColor?: FurnitureColor };
+type Product = Furniture | { kind: "room"; id: RoomProductId } | { kind: "skin"; id: CatSkinId };
 const messageSuffix = { room: "", skin: "Skin", toy: "Toy", decoration: "Decoration", bed: "Bed" } as const;
 
 type StoreFeedback = {
@@ -106,33 +109,38 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     requestRoomDecoration,
   } = game;
 
-  const unlockedRooms = progress.roomsUnlocked as CatRoomId[];
+  const unlockedRooms = progress.roomsUnlocked;
   const unlockedBeds = progress.bedsUnlocked as CatBedId[];
   const unlockedToys = progress.toysUnlocked as CatToyId[];
-  const unlockedDecorations = progress.decorationsUnlocked as CatDecorationId[];
+
   const unlockedSkins = progress.skinsUnlocked as CatSkinId[];
-  const equippedRoomId = pet.roomId as CatRoomId | undefined;
+  const [section, setSection] = useState<RoomSection>("wall");
+  const [finishFilter, setFinishFilter] = useState<FinishFilter>("all");
+  const { wall, floor } = roomSurfaces(pet);
+  const equippedRoomId = section === "room" && wall !== floor ? undefined
+    : roomProduct(section, section === "floor" ? floor : wall);
   const equippedBedId = pet.bedId as CatBedId | undefined;
   const equippedSkinId = pet.catSkinId as CatSkinId | undefined;
   const placedToys = useMemo(() => pet.placedToys ?? [], [pet.placedToys]);
-  const { homeRoomId, homeRooms, placedToys: toys, placedDecorations: decorations, bedId } = pet;
+  const { homeRoomNames, homeRoomId, homeRooms, placedToys: toys, placedDecorations: decorations, bedId } = pet;
   const { bedsUnlocked, toysUnlocked, decorationsUnlocked, toyQuantities, decorationQuantities } = progress;
   const inventory = useMemo(() => houseFurnitureInventory(
     { homeRoomId, homeRooms, placedToys: toys, placedDecorations: decorations, bedId },
     { bedsUnlocked, toysUnlocked, decorationsUnlocked, toyQuantities, decorationQuantities },
   ), [homeRoomId, homeRooms, toys, decorations, bedId, bedsUnlocked, toysUnlocked, decorationsUnlocked, toyQuantities, decorationQuantities]);
   const availabilityLabel = useCallback((kind: string, id: string) => {
-    const entry = inventory.get(`${kind}:${id}`);
+    const entry = kind === 'decoration' ? modelStock(id as CatDecorationId, inventory) : inventory.get(`${kind}:${id}`);
     if (!entry) return undefined;
     if (entry.count > 0) return t('store.storageCount', { count: entry.count });
     const locations = Array.from(entry.rooms, ([room, count]) => {
-      const name = t(`home.rooms.${room}`);
+      const name = homeRoomName(room, homeRoomNames, t);
       return count > 1 ? `${name} ×${count}` : name;
     });
     return locations.length ? t('store.roomLocation', { rooms: locations.join(', ') }) : undefined;
-  }, [inventory, t]);
+  }, [homeRoomNames, inventory, t]);
   const placedDecorations = useMemo(() => pet.placedDecorations ?? [], [pet.placedDecorations]);
   const [activeTab, setActiveTab] = useState<StoreTab>(() => ({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
+  const [packGroup, setPackGroup] = useState<"rooms" | "collections">("rooms");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [preview, setPreview] = useState<StorePreviewItem | null>(null);
   const sales = getActiveStoreSales();
@@ -144,12 +152,16 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const [buyingFurniture, setBuyingFurniture] = useState(false);
   const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Choose the starting tab on focus only. A pack can change the viewed room
+  // while its confirmation sheet is still dismissing.
+  const roomOnFocus = useRef(pet.homeRoomId);
+  useLayoutEffect(() => { roomOnFocus.current = pet.homeRoomId; }, [pet.homeRoomId]);
   useFocusEffect(useCallback(() => {
     void refreshStoreCatalog();
     leavingForDecoration.current = false;
     // Prefetch may have happened before the player changed rooms.
-    setActiveTab(({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
-  }, [pet.homeRoomId]));
+    setActiveTab(({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[roomOnFocus.current ?? "livingRoom"]);
+  }, []));
 
   useEffect(() => {
     return () => {
@@ -200,6 +212,10 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
   const handleOpenSale = useCallback((sale: StoreSale) => {
     let tab: StoreTab = STORE_SALE_CATEGORIES[sale.kind].tab;
+    if (sale.kind === 'room') {
+      setSection(roomSection(sale.itemIds[0]));
+      setFinishFilter('all');
+    }
     if (sale.kind === 'decoration') {
       const includesSale = (ids: readonly string[]) => ids.some(id => sale.itemIds.includes(id));
       tab = isDecorationStoreTab(activeTab) && includesSale(DECORATION_IDS_BY_STORE_TAB[activeTab]) ? activeTab
@@ -307,7 +323,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   }, [recordInteraction, removeBedFromRoom, removeDecorationFromRoom, removeToyFromRoom, showFeedback, t]);
 
   const handleEquip = useCallback(
-    (roomId: CatRoomId) => {
+    (roomId: RoomProductId) => {
       recordInteraction();
       triggerHaptic();
       const equipped = equipRoom(roomId);
@@ -337,7 +353,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const storeSubtitle = isDecorationStoreTab(activeTab)
     ? t(DECORATION_STORE_SUBTITLE_KEY[activeTab])
     : activeTab === "rooms"
-      ? t("store.subtitleRooms")
+      ? t("store.subtitleRooms", { room: homeRoomName(pet.homeRoomId ?? "livingRoom", homeRoomNames, t) })
       : activeTab === "colors"
         ? t("store.subtitleColors")
         : activeTab === "beds"
@@ -347,19 +363,22 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
             : "";
 
   const storeItems = useMemo(() => {
-    if (activeTab === "rooms") return CAT_ROOM_IDS.filter(id => !ownedOnly || unlockedRooms.includes(id));
+    if (activeTab === "rooms") return roomStoreItems(section, finishFilter, unlockedRooms, ownedOnly);
     if (activeTab === "colors") return CAT_SKIN_IDS.filter(id => !ownedOnly || unlockedSkins.includes(id));
-    if (activeTab === "beds") return CAT_BED_IDS.filter(id => !ownedOnly || unlockedBeds.includes(id));
+    if (activeTab === "beds") return bedStoreRows(unlockedBeds, equippedBedId, ownedOnly);
     if (activeTab === "toys") return CAT_TOY_IDS.filter(id => !ownedOnly || unlockedToys.includes(id));
     return isDecorationStoreTab(activeTab)
-      ? DECORATION_IDS_BY_STORE_TAB[activeTab].filter(id => !ownedOnly || unlockedDecorations.includes(id)) : [];
-  }, [activeTab, ownedOnly, unlockedRooms, unlockedSkins, unlockedBeds, unlockedToys, unlockedDecorations]);
+      ? furnitureStoreRows(DECORATION_IDS_BY_STORE_TAB[activeTab], inventory, ownedOnly) : [];
+    // Prices live outside React. A refresh can change the cheapest variant of a model.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, section, finishFilter, ownedOnly, unlockedRooms, unlockedSkins, unlockedBeds, unlockedToys, equippedBedId, inventory, catalogRevision]);
 
   const renderStoreCard = useCallback(({ item: id }: { item: string }) => {
     function purchaseProps(item: Product, owned: boolean) {
       const price = getCatalogStorePrice(item.kind, item.id);
       const cost = price.kind === "coins" ? price.amount : 0;
-      const onBuy = (expectedPrice?: number) => buy(item, expectedPrice);
+      const onBuy = (expectedPrice?: number, furnitureColor?: FurnitureColor) =>
+        buy(furnitureColor && (item.kind === 'decoration' || item.kind === 'bed') ? { ...item, furnitureColor } : item, expectedPrice);
       return {
         price,
         isOwned: owned,
@@ -373,10 +392,10 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     }
 
     if (activeTab === "rooms") {
-      const roomId = id as CatRoomId;
+      const roomId = id as RoomProductId;
       return (
         <RoomStoreCard key={id} roomId={roomId}
-          {...purchaseProps({ kind: "room", id: roomId }, unlockedRooms.includes(roomId))}
+          {...purchaseProps({ kind: "room", id: roomId }, ownsRoomProduct(unlockedRooms, roomId))}
           isEquipped={equippedRoomId === roomId}
           onEquip={() => handleEquip(roomId)}
         />
@@ -417,20 +436,24 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
       );
     }
     const decoration: Furniture = { kind: "decoration", id: id as CatDecorationId };
+    const stock = modelStock(decoration.id, inventory);
+    const copies = modelCopies(decoration.id);
+    const placed = placedDecorations.filter(item => copies.includes(item.decorationId as CatDecorationId));
     return (
       <DecorationStoreCard key={id} decorationId={decoration.id}
-        {...purchaseProps(decoration, unlockedDecorations.includes(decoration.id))}
-        placedCount={countPlacedDecorations(decoration.id, placedDecorations)}
-        storedCount={inventory.get(`decoration:${id}`)?.count ?? 0}
+        {...purchaseProps(decoration, stock.owned)}
+        placedCount={placed.length}
+        storedCount={stock.count}
         availabilityLabel={availabilityLabel("decoration", decoration.id)}
-        onPlace={() => place(decoration)}
-        onRemove={() => remove(decoration)}
+        onPlace={() => stock.spare && place({ ...decoration, id: stock.spare })}
+        onRemove={() => placed.length > 0 && remove({ ...decoration, id: placed[0].decorationId as CatDecorationId })}
       />
     );
   }, [activeTab, wallet.coins, unlockedRooms, unlockedSkins, unlockedBeds, unlockedToys,
-    unlockedDecorations, equippedRoomId, equippedSkinId, equippedBedId, placedToys, placedDecorations,
+    equippedRoomId, equippedSkinId, equippedBedId, placedToys, placedDecorations,
     inventory, availabilityLabel, t, buy, place, remove, handleEquip, handleEquipSkin]);
 
+  const previewStock = preview?.kind === 'decoration' ? modelStock(preview.id as CatDecorationId, inventory) : undefined;
   if (!isReady) {
     return (
       <View style={styles.loading}>
@@ -477,7 +500,35 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
         {buyingFurniture && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.subtitle}>{t("store.preparingPurchase")}</Text>}
         {sales.length > 0 ? <StoreSaleBanner sales={sales} activeTab={activeTab} onOpenSale={handleOpenSale} /> : null}
         <StoreTabBar active={activeTab} onChange={handleTabChange} sales={sales} />
+        {activeTab === "packs" && <View style={styles.sections}>
+          {(["rooms", "collections"] as const).map(group => <Pressable key={group}
+            testID={`packs-${group}`} accessibilityRole="tab" accessibilityState={{ selected: packGroup === group }}
+            style={[styles.section, packGroup === group && styles.sectionActive]} onPress={() => setPackGroup(group)}>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.filterText, packGroup === group && styles.selectedText]}>
+              {t(`store.packGroup.${group}`)}
+            </Text>
+          </Pressable>)}
+        </View>}
+        {activeTab === "rooms" && <View style={styles.sections}>
+          {(["wall", "floor", "room"] as const).map(id => <Pressable key={id}
+            testID={`finish-section-${id}`} accessibilityRole="tab" accessibilityState={{ selected: id === section }}
+            style={[styles.section, section === id && styles.sectionActive]}
+            onPress={() => { setSection(id); setFinishFilter("all"); }}>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.filterText, id === section && styles.selectedText]}>
+              {t(`store.finishSections.${id}`)}
+            </Text>
+          </Pressable>)}
+        </View>}
         <View style={styles.filters}>
+          {activeTab === "rooms" && section !== "room" && (
+            <AppActionMenu style={[styles.filter, styles.finishFilter]}
+              label={`${t("store.chooseCategory")}, ${t(`store.finishFilters.${finishFilter}`)}`}
+              actions={FINISH_FILTERS[section].map(id => ({ id, label: t(`store.finishFilters.${id}`),
+                selected: id === finishFilter, onPress: () => setFinishFilter(id) }))}>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.filterText, styles.finishLabel]}>{t(`store.finishFilters.${finishFilter}`)}</Text>
+              <AppIcon name="chevron-down" size={moderateScale(14)} />
+            </AppActionMenu>
+          )}
           {isDecorationStoreTab(activeTab) && (
             <AppActionMenu style={styles.filter} label={`${t("store.chooseCategory")}, ${categoryLabel(activeTab)}`}
               showSectionTitles actions={categoryActions}>
@@ -504,11 +555,13 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
           {pendingPurchaseCount > 0 ? <Text style={styles.subtitle}>{t("store.pendingPurchases", { count: pendingPurchaseCount })}</Text> : null}
           {activeTab === "packs" ? (
-            <StorePacks ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
+            <StorePacks group={packGroup} homeRoomNames={homeRoomNames} skinId={pet.catSkinId} worldClock={game.worldClock} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
+              ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
               pendingIds={game.pendingPackIds} purchasePack={game.purchasePack} showFeedback={showFeedback} />
           ) : <FlatList<string>
-            key={activeTab}
+            key={activeTab === "rooms" ? `${section}-${finishFilter}-${ownedOnly}` : activeTab}
             data={storeItems}
+            ListEmptyComponent={activeTab === "rooms" ? <Text style={styles.subtitle}>{t("store.noOwnedFinishes")}</Text> : null}
             keyExtractor={storeItemKey}
             extraData={catalogRevision}
             renderItem={renderStoreCard}
@@ -523,13 +576,15 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
           />}
         </View>
       </View>
-      <StorePreviewSheet item={preview}
-        owned={preview && ['toy', 'decoration', 'bed'].includes(preview.kind) ? inventory.has(`${preview.kind}:${preview.id}`) : preview?.owned}
+      <StorePreviewSheet key={preview?.id} item={preview}
+        onEquipFinish={preview?.kind === "room" && ownsRoomProduct(unlockedRooms, preview.id as RoomProductId)
+          && equippedRoomId !== preview.id ? () => { handleEquip(preview.id as RoomProductId); setPreview(null); } : undefined}
+        owned={previewStock?.owned ?? (preview && ['toy', 'bed'].includes(preview.kind) ? inventory.has(`${preview.kind}:${preview.id}`) : preview?.owned)}
         availabilityLabel={preview ? availabilityLabel(preview.kind, preview.id) : undefined}
-        onPlace={preview && (inventory.get(`${preview.kind}:${preview.id}`)?.count ?? 0) > 0 ? () => {
+        onPlace={preview && (previewStock?.count ?? inventory.get(`${preview.kind}:${preview.id}`)?.count ?? 0) > 0 ? furnitureColor => {
           if (preview.kind === "toy") place({ kind: "toy", id: preview.id as CatToyId });
-          if (preview.kind === "decoration") place({ kind: "decoration", id: preview.id as CatDecorationId });
-          if (preview.kind === "bed") place({ kind: "bed", id: preview.id as CatBedId });
+          if (previewStock?.spare) place({ kind: "decoration", id: previewStock.spare, furnitureColor });
+          if (preview.kind === "bed") place({ kind: "bed", id: preview.id as CatBedId, furnitureColor });
         } : undefined} pet={pet} coins={wallet.coins} onClose={() => setPreview(null)} onSaveGoal={() => {
         if (!preview) return;
         setProgress(current => ({ ...current, storeGoal: { kind: preview.kind, id: preview.id } }));
@@ -545,6 +600,12 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 });
 
 const styles = StyleSheet.create({
+  sections: { flexDirection: "row", backgroundColor: GameColors.card, borderRadius: 14, padding: 3 },
+  section: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 44, borderRadius: 11 },
+  sectionActive: { backgroundColor: "#23766F" },
+  selectedText: { color: GameColors.card },
+  finishFilter: { flexShrink: 1 },
+  finishLabel: { flexShrink: 1 },
   filters: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
   checkbox: { width: moderateScale(18), height: moderateScale(18), borderWidth: 1.5, borderColor: GameColors.textMuted, borderRadius: 3, alignItems: "center", justifyContent: "center" },
   filter: { flexDirection: "row", alignItems: "center", gap: moderateScale(6), minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderRadius: 12, backgroundColor: GameColors.card },

@@ -5757,9 +5757,9 @@
     },
     "type": "equation_board",
     "question": {
-      "en": "□ + 1 = 3. What number goes in □?",
-      "lv": "□ + 1 = 3. Kāds skaitlis jāieliek □?",
-      "ru": "□ + 1 = 3. Какое число нужно поставить в □?"
+      "en": "□ + 1 = 3. What goes in the box?",
+      "lv": "□ + 1 = 3. Kas jāieraksta rūtiņā?",
+      "ru": "□ + 1 = 3. Какое число пропущено?"
     },
     "hint": {
       "en": "Take the same amount off both sides of the balance until the box is on its own.",
@@ -15216,9 +15216,9 @@
     },
     "type": "equation_board",
     "question": {
-      "en": "□ + 3 = 10. Both sides match. What is □?",
-      "lv": "□ + 3 = 10. Svari ir līdzsvarā. Cik ir □?",
-      "ru": "□ + 3 = 10. Весы стоят ровно. Чему равен □?"
+      "en": "□ + 3 = 10. Both sides match. What number is missing?",
+      "lv": "□ + 3 = 10. Svari ir līdzsvarā. Kura skaitļa trūkst?",
+      "ru": "□ + 3 = 10. Весы в равновесии. Какого числа не хватает?"
     },
     "hint": {
       "en": "Take the same amount off both sides of the balance until the box is on its own.",
@@ -15242,9 +15242,9 @@
       "proposed": "7",
       "isCorrect": true,
       "prompt": {
-        "en": "□ + 3 = 10. Both sides match. What is □?",
-        "lv": "□ + 3 = 10. Svari ir līdzsvarā. Cik ir □?",
-        "ru": "□ + 3 = 10. Весы стоят ровно. Чему равен □?"
+        "en": "□ + 3 = 10. Both sides match. What number is missing?",
+        "lv": "□ + 3 = 10. Svari ir līdzsvarā. Kura skaitļa trūkst?",
+        "ru": "□ + 3 = 10. Весы в равновесии. Какого числа не хватает?"
       }
     }
   },
@@ -15267,9 +15267,9 @@
     },
     "type": "equation_board",
     "question": {
-      "en": "□ + 2 = 7. Balance the cat’s scale. Find □.",
-      "lv": "□ + 2 = 7. Nolīdzsvaro kaķa svarus. Atrodi □.",
-      "ru": "□ + 2 = 7. Уравновесь весы кота. Найди □."
+      "en": "□ + 2 = 7. Which number balances the cat’s scale?",
+      "lv": "□ + 2 = 7. Kurš skaitlis nolīdzsvaro kaķa svarus?",
+      "ru": "□ + 2 = 7. Какое число уравновесит весы кота?"
     },
     "hint": {
       "en": "Take the same amount off both sides of the balance until the box is on its own.",
@@ -15297,9 +15297,9 @@
       ],
       "correctIndex": 1,
       "prompt": {
-        "en": "□ + 2 = 7. Balance the cat’s scale. Find □.",
-        "lv": "□ + 2 = 7. Nolīdzsvaro kaķa svarus. Atrodi □.",
-        "ru": "□ + 2 = 7. Уравновесь весы кота. Найди □."
+        "en": "□ + 2 = 7. Which number balances the cat’s scale?",
+        "lv": "□ + 2 = 7. Kurš skaitlis nolīdzsvaro kaķa svarus?",
+        "ru": "□ + 2 = 7. Какое число уравновесит весы кота?"
       }
     }
   },
@@ -15373,9 +15373,9 @@
     },
     "type": "equation_board",
     "question": {
-      "en": "□ + 3 = 9. Help Anna find the number in □.",
-      "lv": "□ + 3 = 9. Palīdzi Annai atrast skaitli □.",
-      "ru": "□ + 3 = 9. Помоги Анне найти число в □."
+      "en": "□ + 3 = 9. Help Anna find the missing number.",
+      "lv": "□ + 3 = 9. Palīdzi Annai atrast trūkstošo skaitli.",
+      "ru": "□ + 3 = 9. Помоги Анне найти пропущенное число."
     },
     "hint": {
       "en": "Take the same amount off both sides of the balance until the box is on its own.",

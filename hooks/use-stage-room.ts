@@ -1,4 +1,6 @@
 import type { PetAreas, PetStroke } from '@/utils/cat-petting';
+import type { FloorPlanRooms } from '@/utils/home-floor-plan';
+import type { HomeRoomNames } from '@/utils/home-room-names';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import { registerRoomDragLatency } from '@/utils/room-drag-latency';
 import { IDLE_ROOM_DRAG, roomDragAnchor, type RoomDragBase, type RoomDragMotion } from '@/utils/room-drag-motion';
@@ -12,6 +14,7 @@ import { useGraphicsMode } from "@/lib/graphics-mode";
 import { canFeedForEffect } from "@/utils/pet-care";
 import { type CatPlayActivity } from "@/constants/cat-play";
 import { useRoomCamera, type BallHit, type BallSwipe } from "@/hooks/use-room-camera";
+import { measureHomeRoom } from '@/hooks/use-home-room-viewport';
 import { type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
 import { buildNativeRoomWorld, type NativeRoomObject } from "@/utils/native-room-world";
@@ -30,7 +33,7 @@ import type { PetPlaybackState } from "@/pet-display/types";
 import type { PetStats, PetType, PlacedDecoration, PlacedToy, RoomItemOffset, RoomLayerItem } from "@/types/game";
 import { isSameRoomLayerItem, normalizeRoomLayerOrder } from "@/utils/room-layer-order";
 import { moderateScale } from "@/utils/scale";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useDerivedValue, useReducedMotion, useSharedValue } from "react-native-reanimated";
 
@@ -70,6 +73,9 @@ export type PetStageProps = {
   worldClock?: WorldClock;
   roomEditor?: RoomEditorControls;
   homeRoomId?: HomeRoomId;
+  homeRoomNames?: HomeRoomNames;
+  onRenameHomeRoom?: (roomId: HomeRoomId, name: string) => void;
+  floorPlanRef?: RefObject<FloorPlanRooms>;
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;
   roomVisible?: boolean;
@@ -88,10 +94,12 @@ export type PetStageProps = {
   stats: PetStats;
   wisdom: number;
   roomId?: string;
+  floorId?: string;
   roomPetOffset?: { x: number; y: number };
   bedId?: string;
   roomBedOffset?: { x: number; y: number };
   bedFlipped?: boolean;
+  bedColor?: import('@/utils/furniture-color').FurnitureColor;
   bedRotationDegrees?: number;
   bedScale?: number;
   placedToys?: PlacedToy[];
@@ -120,6 +128,7 @@ export type PetStageProps = {
   onPlacedDecorationRemove?: (instanceId: string) => void;
   onRotatePlacedDecoration?: (instanceId: string) => void;
   onRotatePlacedToy?: (instanceId: string) => void;
+  onSetFurnitureColor?: (instanceId: string, color?: import('@/utils/furniture-color').FurnitureColor) => void;
   onSetRoomItemRotation?: (item: RoomLayerItem, degrees: number, offset?: RoomItemOffset) => void;
   onFlipPlacedDecorationWall?: (instanceId: string) => void;
   onAimPlacedSpotlight?: (instanceId: string, angle: number, swivel?: number) => void;
@@ -148,7 +157,7 @@ export function useStageRoom(props: PetStageProps) {
   const {
     placementDraft, roomToolbar, worldClock, homeRoomId = DEFAULT_HOME_ROOM_ID, onVisitHomeRoom,
     catHomeRoomId = homeRoomId, roomVisible = true, sceneSlide, onSceneReady, onSendCatToRoom,
-    nativeSceneMounted = true, petType, stats, roomPetOffset, bedId, roomBedOffset, bedFlipped, bedRotationDegrees,
+    nativeSceneMounted = true, petType, stats, roomPetOffset, bedId, roomBedOffset, bedFlipped, bedColor, bedRotationDegrees,
     bedScale, placedToys, placedDecorations, roomLayerOrder, playback, compact = false,
   } = props;
 
@@ -249,6 +258,9 @@ export function useStageRoom(props: PetStageProps) {
   }
   const displayWidth = avatarWidth;
   const hasRoomNavigation = compact && usesNativeCat && !!onVisitHomeRoom;
+  useLayoutEffect(() => {
+    if (hasRoomNavigation && roomVisible) measureHomeRoom(viewport.width, viewport.height);
+  }, [hasRoomNavigation, roomVisible, viewport.width, viewport.height]);
   const editingDockHeight = Math.min(moderateScale(260), Math.max(160, viewport.height * .55));
   const editingToolbarHeight = moderateScale(roomToolbar ? 66 : 116);
   const editingFrame = decorating && compact && usesNativeCat
@@ -277,10 +289,19 @@ export function useStageRoom(props: PetStageProps) {
   const period = useWorldPeriod(worldClock, (roomVisible || catPresent) && !decorating);
   const nativeWorldOptions = useMemo(() => ({
       width: viewport.width, height: viewport.height, petSize: displayWidth, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
-      homeOffset: roomPetOffset, bedId, bedOffset: roomBedOffset, bedFlipped, bedScale,
+      homeOffset: roomPetOffset, bedId, bedOffset: roomBedOffset, bedColor, bedFlipped, bedScale,
       bedRotationDegrees, decorations: roomPlacedDecorations, toys: roomPlacedToys, livePositions, layerOrder: roomLayerOrder,
-    }), [bedFlipped, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
+    }), [bedFlipped, bedColor, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
   const savedNativeWorld = useMemo(() => buildNativeRoomWorld(nativeWorldOptions), [nativeWorldOptions]);
+  // All four stages already resolve placement, even with their 3D surfaces unmounted.
+  // Share the results without rebuilding navigation or re-rendering sibling rooms.
+  const { floorPlanRef, floorId, roomId } = props;
+  useLayoutEffect(() => {
+    if (!floorPlanRef || !viewport.width || !viewport.height) return;
+    const rooms = floorPlanRef.current;
+    rooms[homeRoomId] = { floorId: floorId ?? roomId, objects: savedNativeWorld.objects, home: savedNativeWorld.home };
+    return () => { delete rooms[homeRoomId]; };
+  }, [floorPlanRef, homeRoomId, floorId, roomId, savedNativeWorld, viewport.width, viewport.height]);
 
   return {
     t, usesNativeCat, graphicsMode, nativeRendering, simpleGraphics, nativeHitPositions, setNativeHitPositions,

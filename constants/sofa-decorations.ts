@@ -5,6 +5,9 @@ type ImageEntry = {
 
 /** Sofa pack — shown in the dedicated store tab. */
 export const SOFA_DECORATION_CATALOG = {
+  sofaLilac: { source: require("@/assets/3d/decoration/sofaLilac.png"), displaySize: 82.259579 },
+  sofaPoppy: { source: require("@/assets/3d/decoration/sofaPoppy.png"), displaySize: 81.84171 },
+  sofaLoft: { source: require("@/assets/3d/decoration/sofaLoft.png"), displaySize: 88 },
   sofaCornerSage: { source: require("@/assets/3d/decoration/sofaCornerSage.png"), displaySize: 100 },
   sofaBlueClassic: { source: require("@/assets/3d/decoration/sofaBlueClassic.png"), displaySize: 88 },
   sofaRoseTufted: { source: require("@/assets/3d/decoration/sofaRoseTufted.png"), displaySize: 88 },
@@ -34,7 +37,12 @@ export function isSeatingSofaDecorationId(id: string): boolean {
   return isSofaDecorationId(id) && id !== "sofaPillow";
 }
 
+export function isRockingChair(id: string | undefined): boolean {
+  'worklet';
+  return id === 'chairRockingOak' || id === 'chairRockingNursery';
+}
+
 /** Furniture with a cushion that supports the cat's sit and sleep activities. */
 export function isCatSeatDecorationId(id: string): boolean {
-  return isSeatingSofaDecorationId(id) || id === "chairRockingOak";
+  return isSeatingSofaDecorationId(id) || isRockingChair(id);
 }

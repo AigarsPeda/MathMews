@@ -1,3 +1,5 @@
+import { FurniturePalette } from './FurniturePalette';
+import type { FurnitureColor } from '@/utils/furniture-color';
 import { RoomToolTransition } from "@/components/pet/RoomToolTransition";
 import { GameColors } from "@/constants/game";
 import type { AppIconName } from "@/constants/app-icons";
@@ -15,12 +17,15 @@ const DIRECTIONS = [
 export type RoomMoveDirection = typeof DIRECTIONS[number][0];
 
 type Props = {
+  color?: FurnitureColor;
+  onColor?: (value?: FurnitureColor) => void;
   draft?: boolean;
   canUseSurface?: boolean;
   sizePercent?: number;
   canGrow?: boolean;
   canShrink?: boolean;
   onDefaultSize?: () => void;
+  onFitWall?: () => void;
   onQuickTurn?: () => void;
   pending?: boolean;
   placementAllowed?: boolean;
@@ -44,9 +49,9 @@ type Props = {
 
 /** Dragging is primary; size and precise movement each get their own small tool. */
 export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDone, onRotate, onFaceWall, feedback, feedbackError,
-  draft, canUseSurface, sizePercent, canGrow, canShrink, onDefaultSize, onQuickTurn, pending, placementAllowed = true, tapToMove, onPlace, onCancel, onTapMove, onReplace, onPlaceAnother }: Props) {
+  color, onColor, draft, canUseSurface, sizePercent, canGrow, canShrink, onDefaultSize, onFitWall, onQuickTurn, pending, placementAllowed = true, tapToMove, onPlace, onCancel, onTapMove, onReplace, onPlaceAnother }: Props) {
   const { t } = useTranslation();
-  const [tool, setTool] = useState<"size" | "move" | null>(null);
+  const [tool, setTool] = useState<"size" | "move" | "color" | null>(null);
   const bigger = actions.find(action => action.id === "size-up");
   const smaller = actions.find(action => action.id === "size-down");
   const putAway = actions.find(action => action.id === "put-away");
@@ -65,7 +70,8 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
   </Pressable>;
   return <RoomToolTransition panelKey={tool ?? "item"} style={styles.content}>
     <View style={styles.heading}>
-      {tool !== "size" && picture && <View style={styles.picture} pointerEvents="none" accessible={false}
+      {tool === "color" && backButton}
+      {tool !== "color" && tool !== "size" && picture && <View style={styles.picture} pointerEvents="none" accessible={false}
         accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{picture}</View>}
       <Text style={styles.title}>{name}</Text>
       {tool === "size" && sizePercent !== undefined && <Text style={styles.placeText}>{sizePercent}%</Text>}
@@ -75,21 +81,16 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
         <AppIcon name="check" size={20} style={{ tintColor: GameColors.card }} /><Text style={[styles.placeText, styles.placeLabel]}>{t(pending ? "home.placeHere" : "common.done")}</Text>
       </Pressable>}
     </View>
-    {tool !== "size" && <Text style={styles.hint}>{t(canUseSurface ? "home.surfaceMoveHint" : tapToMove ? "home.tapMoveHint" : draft ? "home.draftHint" : "home.dragSelectedHint")}</Text>}
+    {tool === "color" && onColor ? <FurniturePalette color={color} onChange={onColor}/> : <>
     {feedback && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.feedback, { color: feedbackError ? GameColors.primaryDark : GameColors.secondaryDark }]}>{feedback}</Text>}
-    <View style={styles.actions}>
+    {((pending || tapToMove) && onCancel || onReplace) && <View style={styles.actions}>
     {(pending || tapToMove) && onCancel && <Pressable accessibilityRole="button" onPress={onCancel} style={styles.back}>
       <AppIcon name="undo" size={20}/><Text style={styles.placeText}>{t(draft ? 'home.keepStored' : 'common.cancel')}</Text>
     </Pressable>}
     {onReplace && <Pressable accessibilityRole="button" onPress={onReplace} style={styles.wall}>
       <AppIcon name="box" size={24}/><Text style={styles.wallText}>{t('home.replaceAction')}</Text>
     </Pressable>}
-    </View>
-    {tool !== "size" && faceWall && <Pressable accessibilityRole="button" accessibilityLabel={t("home.flipWall")}
-      accessibilityState={{ disabled: !!wallAction?.disabled }} disabled={wallAction?.disabled}
-      onPress={faceWall} style={({ pressed }) => [styles.wall, wallAction?.disabled && styles.disabled, pressed && styles.pressed]}>
-      <AppIcon name="rotate" size={24} /><Text style={styles.wallText}>{t("home.flipWall")}</Text>
-    </Pressable>}
+    </View>}
     {tool ? <>
       {tool === "move" && <View style={styles.toolHeading}>
         <Text style={styles.toolTitle}>{t("home.moveALittle")}</Text>
@@ -103,12 +104,19 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
           () => onMove(direction), false, t("home.moveItem" + direction, { name })))}
       </View>
       {tool === "size" && onDefaultSize && sizePercent !== undefined &&
-        <Pressable style={[styles.wall, sizePercent === 100 && styles.disabled]} accessibilityRole="button" disabled={sizePercent === 100} accessibilityState={{ disabled: sizePercent === 100 }} onPress={onDefaultSize}>
-          <Text style={styles.wallText}>{t('home.defaultSize')}</Text>
-        </Pressable>}
+        <View style={styles.actions}>
+          <Pressable style={[styles.wall, styles.sizeOption, sizePercent === 100 && styles.disabled]} accessibilityRole="button" disabled={sizePercent === 100} accessibilityState={{ disabled: sizePercent === 100 }} onPress={onDefaultSize}>
+            <Text style={styles.wallText}>{t('home.defaultSize')}</Text>
+          </Pressable>
+          {onFitWall && <Pressable style={[styles.wall, styles.sizeOption, !canGrow && styles.disabled]} accessibilityRole="button"
+            disabled={!canGrow} accessibilityState={{ disabled: !canGrow }} onPress={onFitWall}>
+            <Text style={styles.wallText}>{t('home.fitWall')}</Text>
+          </Pressable>}
+        </View>}
     </> : <View style={styles.actions}>
       {turn && button(t(onQuickTurn ? "home.quickTurn" : "home.turnItem"), "rotate", onQuickTurn ?? turn)}
       {(bigger || smaller) && button(t("home.itemSize"), "addition", () => setTool("size"))}
+      {onColor && button(t("home.itemColor"), "palette", () => setTool("color"))}
       {!draft && putAway && button(t("home.putAway"), "box", putAway.onPress, putAway.disabled)}
       <RoomActionMenu style={styles.more} label={t("home.itemOptions", { name })}
         actions={[{ label: t("home.moveALittle"), icon: "arrow-right", onPress: () => setTool("move") },
@@ -120,6 +128,13 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
         </View>
       </RoomActionMenu>
     </View>}
+    {tool !== "size" && faceWall && <Pressable accessibilityRole="button" accessibilityLabel={t("home.flipWall")}
+      accessibilityState={{ disabled: !!wallAction?.disabled }} disabled={wallAction?.disabled}
+      onPress={faceWall} style={({ pressed }) => [styles.wall, wallAction?.disabled && styles.disabled, pressed && styles.pressed]}>
+      <AppIcon name="rotate" size={24} /><Text style={styles.wallText}>{t("home.flipWall")}</Text>
+    </Pressable>}
+    {tool !== "size" && <Text style={styles.hint}>{t(canUseSurface ? "home.surfaceMoveHint" : tapToMove ? "home.tapMoveHint" : draft ? "home.draftHint" : "home.dragSelectedHint")}</Text>}
+    </>}
   </RoomToolTransition>;
 }
 
@@ -135,6 +150,7 @@ const styles = StyleSheet.create({
   placePressed: { backgroundColor: "#06645F" },
   placeText: { color: GameColors.text, fontSize: moderateScale(14), fontWeight: "700", flexShrink: 1 },
   actions: { flexDirection: "row", gap: 6 },
+  sizeOption: { flex: 1 },
   wall: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: GameColors.background, borderRadius: 12 },
   wallText: { flexShrink: 1, color: GameColors.text, fontSize: moderateScale(14), fontWeight: "600", textAlign: "center" },
   action: { flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", paddingVertical: 8, paddingHorizontal: 4, gap: 4, backgroundColor: GameColors.background, borderRadius: 12 },

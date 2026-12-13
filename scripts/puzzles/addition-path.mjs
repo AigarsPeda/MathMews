@@ -740,14 +740,14 @@ export function reword(specs, words = {}, id) {
 // The equation board's question, one line per slot. The equation leads; the picture comes from the payload.
 const BOARD = {
   easy: [
-    ['□ + 1 = 3. What number goes in □?', '□ + 1 = 3. Kāds skaitlis jāieliek □?', '□ + 1 = 3. Какое число нужно поставить в □?'],
+    ['□ + 1 = 3. What goes in the box?', '□ + 1 = 3. Kas jāieraksta rūtiņā?', '□ + 1 = 3. Какое число пропущено?'],
     ['□ + 1 = 4. Which number makes both sides equal?', '□ + 1 = 4. Kurš skaitlis padara abas puses vienādas?', '□ + 1 = 4. При каком числе обе стороны равны?'],
     ['□ + 2 = 5. Which number did the cat hide?', '□ + 2 = 5. Kuru skaitli paslēpa kaķis?', '□ + 2 = 5. Какое число спрятал кот?'],
     ['□ + 2 = 6. Which number makes the scale level?', '□ + 2 = 6. Kurš skaitlis nolīdzsvaro svarus?', '□ + 2 = 6. Какое число уравновесит весы?'],
-    ['□ + 2 = 7. Balance the cat’s scale. Find □.', '□ + 2 = 7. Nolīdzsvaro kaķa svarus. Atrodi □.', '□ + 2 = 7. Уравновесь весы кота. Найди □.'],
+    ['□ + 2 = 7. Which number balances the cat’s scale?', '□ + 2 = 7. Kurš skaitlis nolīdzsvaro kaķa svarus?', '□ + 2 = 7. Какое число уравновесит весы кота?'],
     ['□ + 3 = 7. What number sits in the box?', '□ + 3 = 7. Kāds skaitlis sēž rūtiņā?', '□ + 3 = 7. Какое число сидит в квадратике?'],
-    ['□ + 3 = 9. Help Anna find the number in □.', '□ + 3 = 9. Palīdzi Annai atrast skaitli □.', '□ + 3 = 9. Помоги Анне найти число в □.'],
-    ['□ + 3 = 10. Both sides match. What is □?', '□ + 3 = 10. Svari ir līdzsvarā. Cik ir □?', '□ + 3 = 10. Весы стоят ровно. Чему равен □?'],
+    ['□ + 3 = 9. Help Anna find the missing number.', '□ + 3 = 9. Palīdzi Annai atrast trūkstošo skaitli.', '□ + 3 = 9. Помоги Анне найти пропущенное число.'],
+    ['□ + 3 = 10. Both sides match. What number is missing?', '□ + 3 = 10. Svari ir līdzsvarā. Kura skaitļa trūkst?', '□ + 3 = 10. Весы в равновесии. Какого числа не хватает?'],
     ['□ + 1 = 6. What is in Max’s box?', '□ + 1 = 6. Kas slēpjas Maksa rūtiņā?', '□ + 1 = 6. Что прячет квадратик Макса?'],
     ['□ + 2 = 10. Which number hides in the cat’s box?', '□ + 2 = 10. Kurš skaitlis slēpjas kaķa rūtiņā?', '□ + 2 = 10. Какое число прячется в квадратике кота?'],
   ],

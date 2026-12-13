@@ -765,3 +765,72 @@ test('rejected pack releases its coin reserve and leaves existing inventory inta
   assert.deepEqual(h.save.progress, before);
   assert.equal(h.save.walletNotices[0].kind, 'pack');
 });
+
+test('finishes spend coins independently, preserve furniture, and work in each home room after reload', async () => {
+  const h = harness();
+  const { roomSurfaces, equipRoomProduct, ownsRoomProduct } = h.load('@/utils/room-finishes');
+  const { switchHomeRoom } = h.load('@/utils/home-rooms');
+  const { captureRoomLayout } = h.load('@/utils/room-layout');
+  const { parseGameSaveFromValue } = h.load('@/utils/game-storage');
+  const pair = pet => Object.values(roomSurfaces(pet));
+  const owned = ['room1', 'room3'];
+  h.setSave({ ...h.save, progress: { ...h.save.progress, roomsUnlocked: owned }, pet: { ...h.save.pet, roomId: 'room3' } });
+  const inventory = captureRoomLayout(h.save.pet);
+  assert.equal(await h.api.spend('room', 'wall3'), 'already_owned');
+  assert.equal(await h.api.spend('room', 'floor3'), 'already_owned');
+  assert.equal(await h.api.spend('room', 'wall32'), 'purchased');
+  assert.deepEqual(pair(h.save.pet), ['room32', 'room3']);
+  assert.equal(await h.api.spend('room', 'room32'), 'already_owned', 'Cannot charge again for one part through a set');
+  assert.equal(await h.api.spend('room', 'floor36'), 'purchased');
+  assert.equal(await h.api.spend('room', 'floor36'), 'already_owned');
+  assert.equal(h.balance, 500 - 10 - 14);
+  assert.equal(h.orders.length, 2);
+  assert.deepEqual(pair(h.save.pet), ['room32', 'room36']);
+  assert.deepEqual(captureRoomLayout(h.save.pet), inventory);
+  assert.ok(!ownsRoomProduct(h.save.progress.roomsUnlocked, 'floor32'));
+  const kitchen = equipRoomProduct(switchHomeRoom(h.save.pet, 'kitchen'), 'floor3');
+  const reloaded = parseGameSaveFromValue(JSON.stringify({ ...h.save, pet: kitchen })).save;
+  assert.deepEqual(pair(reloaded.pet), ['room1', 'room3']);
+  const living = switchHomeRoom(reloaded.pet, 'livingRoom');
+  assert.deepEqual(pair(living), ['room32', 'room36']);
+  assert.deepEqual(pair(equipRoomProduct(living, 'wall1')), ['room1', 'room36']);
+  assert.deepEqual(pair(equipRoomProduct(living, 'room3')), ['room3', 'room3']);
+  assert.deepEqual(pair(switchHomeRoom(living, 'bathroom')), ['room1', 'room1']);
+  const invalid = parseGameSaveFromValue({ ...reloaded, pet: { ...living, floorId: 'room32', wallId: 'constructor' } }).save;
+  assert.deepEqual(pair(invalid.pet), ['room3', 'room3'], 'Ignore invalid and unowned overrides');
+});
+
+test('rejecting an offline wall purchase restores the old wall without reverting a later floor choice', async () => {
+  const h = harness();
+  const { roomSurfaces, equipRoomProduct } = h.load('@/utils/room-finishes');
+  const { switchHomeRoom } = h.load('@/utils/home-rooms');
+  await h.api.spend('room', 'wall5');
+  await h.api.spend('room', 'floor6');
+  h.setOffline();
+  assert.equal(await h.api.spend('room', 'wall34'), 'queued');
+  const living = equipRoomProduct(h.save.pet, 'floor1');
+  const kitchen = equipRoomProduct(switchHomeRoom(living, 'kitchen'), 'wall34');
+  h.setSave({ ...h.save, pet: kitchen });
+  h.adjust(0); h.setOffline(false);
+  await h.api.refresh();
+  assert.ok(!h.save.progress.roomsUnlocked.includes('wall34'));
+  assert.notEqual(roomSurfaces(h.save.pet).wall, 'room34');
+  assert.deepEqual(Object.values(roomSurfaces(switchHomeRoom(h.save.pet, 'livingRoom'))), ['room5', 'room1']);
+});
+
+test('furnished room receipts grant finishes and all copies once without changing the current room', () => {
+  const h = harness();
+  const { applyWalletOrder } = h.load('@/services/wallet/orders');
+  const before = { ...h.save, progress: { ...h.save.progress, roomsUnlocked: ['room31'],
+    decorationsUnlocked: ['kitchenBarStoolOak'], decorationQuantities: { kitchenBarStoolOak: 1 } } };
+  const order = { id: 'sage-receipt', request_payload: { save_id: 'save-a', kind: 'pack', item_id: 'suiteKitchen' } };
+  const after = applyWalletOrder(before, order);
+  assert.equal(after.pet, before.pet);
+  assert.deepEqual([...after.progress.roomsUnlocked], ['room31', 'wall31', 'floor33']);
+  assert.equal(after.progress.decorationQuantities.kitchenBarStoolOak, 3);
+  assert.equal(after.progress.decorationQuantities.kitchenModernCounterSage, 2);
+  assert.equal(before.progress.decorationQuantities.kitchenBarStoolOak, 1);
+  assert.equal(applyWalletOrder(after, order), after);
+  const duplicate = applyWalletOrder(after, { ...order, id: 'different-receipt' });
+  assert.deepEqual(duplicate.progress, after.progress);
+});

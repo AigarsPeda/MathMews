@@ -19,5 +19,6 @@ function run(command,args) {
 }
 for (const id of ids) run(blender,['--background','--python-exit-code','1','--python','scripts/3d/render_assets.py','--','--only',id,'--refresh']);
 run(blender,['--background','--python-exit-code','1','--python','scripts/3d/export-native.py','--','--items',...ids.map(id => `--id=${id}`)]);
+run(process.execPath,['scripts/catalog/finish-swatches.mjs']);
 run(process.execPath,['scripts/3d/verify.mjs']);
 console.log(`Built ${ids.length} rooms.${result.migration ? ` Apply ${result.migration} to register their initial server prices.` : ''}`);

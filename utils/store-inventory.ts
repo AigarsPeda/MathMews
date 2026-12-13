@@ -20,7 +20,8 @@ export function normalizeQuantities<T extends string>(
   if (saved && typeof saved === "object") {
     for (const [raw, count] of Object.entries(saved)) {
       const id = resolveId(raw);
-      if (id && typeof count === "number" && count > 0) quantities[id] = count;
+      // Old furniture packs listed several orientations of the same item.
+      if (id && typeof count === "number" && count > 0) quantities[id] = (quantities[id] ?? 0) + count;
     }
   }
   for (const id of unlocked) {

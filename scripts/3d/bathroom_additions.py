@@ -1,6 +1,7 @@
 """Hollow freestanding baths and jetted tubs, shared by shop thumbnails and native 3D."""
 import math
 import bpy
+from bathroom_suite import bath_accessories
 
 BATHROOM_ADDITION_IDS = {
     'bathroomBathOvalWhite', 'bathroomBathOvalSage', 'bathroomBathOvalRose',
@@ -22,7 +23,7 @@ def add_bathroom_controls(kind, h, contact, water_z=None, outlet=None):
             drop.hide_render = True
 
 
-def build_bathroom_addition(id, h):
+def build_bathroom_addition(id, h, spa_fittings=None):
     box, sphere, cylinder, torus, curve = (h[k] for k in ('box', 'sphere', 'cylinder', 'torus', 'curve'))
     material, finish = h['material'], h['finish']
     jacuzzi = id.startswith('bathroomJacuzzi')
@@ -39,7 +40,7 @@ def build_bathroom_addition(id, h):
     tint.layer_name = 'Water tint'
     water.node_tree.links.new(tint.outputs['Color'], water.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
     rectangular = id == 'bathroomBathAni'
-    exponent = 6 if rectangular else 3.8 if jacuzzi else 2
+    exponent = 6 if rectangular else 3.8 if jacuzzi else 3.0 if spa_fittings else 2
     width, depth = (1, .53) if rectangular else (1.15, .95) if jacuzzi else (1.23, .61)
     base = .24 if clawfoot else .045
     segments = 64
@@ -149,6 +150,10 @@ def build_bathroom_addition(id, h):
                           ((.15+i*.6)*math.pi, (1.55+i*.6)*math.pi), .006, .42)
         ripple.hide_render = True
 
+    if spa_fittings:
+        spa_fittings(h, top, water_z, ceramic)
+        return
+
     metal = brass if clawfoot else chrome
     faucet_y = depth * .86
     curve('Bath gooseneck faucet', [(0, faucet_y, top), (0, faucet_y, top + .32),
@@ -160,6 +165,8 @@ def build_bathroom_addition(id, h):
     add_bathroom_controls('bath', h, (0, 0, water_z - .32), water_z,
                          (0, faucet_y - .29, top + .20))
 
+    if id == 'bathroomBathClawfootCream':
+        bath_accessories(h, top, water_z, brass)
     if clawfoot:
         for x in (-.79, .79):
             for y in (-.36, .36):

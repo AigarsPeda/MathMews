@@ -5,7 +5,7 @@ import path from 'node:path';
 const inventory = JSON.parse(fs.readFileSync('scripts/3d/inventory.json', 'utf8')).entries;
 const requiredModels = [
   ...inventory.map(entry => entry.id),
-  'cat-orange', 'cat-grey', 'cat-white', 'airflow', 'bowl-food-spill',
+  'cat-orange', 'cat-grey', 'cat-white', 'airflow', 'bowl-food-spill', 'wall-weather',
   ...['feedingTile', 'feedingPebble', 'foodTrailTray', 'kibbleDispenser', 'lickingPad'].map(id => `${id}-eating-effect`),
 ];
 for (const id of requiredModels) {

@@ -238,6 +238,24 @@
     "dragSelectedHint": "Tap an empty spot to try a move. Or drag the item and release to place it.",
     "placeHere": "Place here",
     "turnItem": "Turn",
+    "itemColor": "Color",
+    "resetColor": "Reset",
+    "freeColor": "{{color}} · Free",
+    "furnitureColors": {
+      "original": "Original",
+      "ivory": "Ivory",
+      "oak": "Oak",
+      "walnut": "Walnut",
+      "clay": "Clay",
+      "honey": "Honey",
+      "sage": "Sage",
+      "mist": "Mint",
+      "sky": "Sky",
+      "navy": "Navy",
+      "lilac": "Lilac",
+      "rose": "Rose",
+      "charcoal": "Charcoal"
+    },
     "itemSize": "Size",
     "putAway": "Put away",
     "putAwayHint": "Put-away items stay yours. Open Stored to place them again.",
@@ -300,7 +318,13 @@
       "bathroom": "Bathroom",
       "kitchen": "Kitchen"
     },
+    "floorPlan": "Floor plan",
+    "roomWithCat": "{{room}}. {{name}} is here.",
     "chooseRoom": "Choose a room",
+    "roomNameTitle": "Room name",
+    "renameRoom": "Rename {{room}}",
+    "restoreRoomName": "Use “{{room}}”",
+    "saveRoomName": "Save",
     "viewRoom": "View {{room}}",
     "previousRoom": "Previous room",
     "nextRoom": "Next room",
@@ -339,6 +363,7 @@
     "catExitWarning": "This may block the cat’s way out.",
     "draftHint": "Tap a spot, then Place here. Or drag and release.",
     "defaultSize": "Default size",
+    "fitWall": "Fit to wall",
     "quickTurn": "Turn 90°",
     "turnPrecisely": "Turn precisely",
     "keepStored": "Keep in storage",
@@ -360,7 +385,7 @@
     "decorateRoom": "Decorate room",
     "buyPlaceHint": "Buy an item, then place it in your room.",
     "title": "Pet Store",
-    "subtitleRooms": "Choose wallpaper, wall finishes and wood floors for this room.",
+    "subtitleRooms": "{{room}} · Use your finishes in any room.",
     "subtitleColors": "Buy new fur colors for your cat.",
     "subtitleBeds": "Buy cozy beds and place them in the room.",
     "subtitleToys": "Buy fun toys and scatter them around the room.",
@@ -371,7 +396,7 @@
     "subtitleDesks": "Work surfaces for the room.",
     "subtitleComputers": "Computers, keyboards, printers, and desk gadgets.",
     "subtitleConsoles": "Retro and modern game consoles.",
-    "tabRooms": "Rooms",
+    "tabRooms": "Finishes",
     "tabColors": "Colors",
     "tabBeds": "Beds",
     "tabToys": "Toys",
@@ -389,15 +414,15 @@
       "white": "White"
     },
     "bedName": {
-      "brown": "Brown Bed",
-      "green": "Green Bed",
-      "blue": "Blue Bed",
-      "red": "Red Bed",
-      "pink": "Pink Bed",
-      "purple": "Purple Bed",
-      "houseA": "Cozy Bed",
-      "houseB": "Wooden Bed",
-      "houseC": "Wide Bed",
+      "brown": "Round cat bed",
+      "green": "Round cat bed",
+      "blue": "Round cat bed",
+      "red": "Round cat bed",
+      "pink": "Round cat bed",
+      "purple": "Round cat bed",
+      "houseA": "Cloud bed",
+      "houseB": "Spindle bed",
+      "houseC": "Wingback bed",
       "houseD": "Day Bed",
       "houseE": "Bunk Bed",
       "houseF": "Canopy Bed",
@@ -414,37 +439,37 @@
       "scratchPostRed": "Red\nScratch Post"
     },
     "decorationName": {
-      "shelfWood": "Wood\nShelf",
-      "shelfBlue": "Blue\nShelf",
-      "shelfGreen": "Green\nShelf",
-      "tableTan": "Tan\nTable",
-      "tablePink": "Pink\nTable",
-      "tableBlue": "Blue\nTable",
-      "tablePurple": "Purple\nTable",
-      "bowlBlue": "Blue\nBowl",
-      "bowlTan": "Tan\nBowl",
-      "bowlPurple": "Purple\nBowl",
-      "bowlPink": "Pink\nBowl",
+      "shelfWood": "Oak ladder shelf",
+      "shelfBlue": "Hoop bookcase",
+      "shelfGreen": "Reeded bookcase",
+      "tableTan": "Drawer table",
+      "tablePink": "Twin pedestal table",
+      "tableBlue": "Trestle table",
+      "tablePurple": "Book nook table",
+      "bowlBlue": "Food bowl",
+      "bowlTan": "Food bowl",
+      "bowlPurple": "Food bowl",
+      "bowlPink": "Food bowl",
       "feedingTile": "Feeding\nTile",
       "feedingPebble": "Feeding\nPebble",
       "foodTrailTray": "Food Trail\nTray",
       "kibbleDispenser": "Kibble\nDispenser",
       "lickingPad": "Licking\nPad",
-      "plantTallGreen": "Green\nPlant",
-      "plantTallPink": "Pink\nPlant",
-      "plantTallBlue": "Blue\nPlant",
-      "plantTallPurple": "Purple\nPlant",
+      "plantTallGreen": "Tall potted plant",
+      "plantTallPink": "Tall potted plant",
+      "plantTallBlue": "Tall potted plant",
+      "plantTallPurple": "Tall potted plant",
       "windowPlain": "Plain\nWindow",
       "windowBlinds": "Blinds\nWindow",
-      "catTreeTan": "Tan\nCat Tree",
-      "catTreeBlue": "Blue\nCat Tree",
-      "catTreePink": "Pink\nCat Tree",
+      "catTreeTan": "Cat tower",
+      "catTreeBlue": "Cat tower",
+      "catTreePink": "Cat tower",
       "portraitCat": "Cat\nPortrait",
-      "yarnRed": "Red\nYarn",
-      "yarnBlue": "Blue\nYarn",
+      "yarnRed": "Yarn ball",
+      "yarnBlue": "Yarn ball",
       "foodBag": "Food\nBag",
       "carpetTile": "Tile\nCarpet",
-      "carpetSmall": "Small\nRug",
+      "carpetSmall": "Cloud rug",
       "carpetClassic": "Classic\nCarpet",
       "carpetRound": "Round\nRug",
       "carpetRed": "Red\nCarpet",
@@ -453,20 +478,20 @@
       "chairClassicA": "Classic\nChair",
       "chairGamingA": "Gaming\nChair",
       "cleaningRobot": "Cleaning\nRobot",
-      "deskWoodA": "Wood\nDesk",
-      "deskOffice": "Office\nDesk",
-      "computerBendedScreen": "Curved\nMonitor",
-      "computerNewImacA": "New iMac",
-      "computerNewKeyboard": "New\nKeyboard",
-      "computerOldImacA": "Old iMac",
-      "computerOldKeyboard": "Old\nKeyboard",
-      "computerOldPcA": "Old PC",
+      "deskWoodA": "Two-drawer desk",
+      "deskOffice": "Two-drawer desk",
+      "computerBendedScreen": "Desktop monitor",
+      "computerNewImacA": "Desktop monitor",
+      "computerNewKeyboard": "Keyboard",
+      "computerOldImacA": "Desktop monitor",
+      "computerOldKeyboard": "Keyboard",
+      "computerOldPcA": "Desktop monitor",
       "computerPcTower": "PC\nTower",
-      "computerRotationScreenA": "Rotating\nScreen",
+      "computerRotationScreenA": "Desktop monitor",
       "computerWacomTablet": "Drawing\nTablet",
       "computerMacbookClosed": "MacBook\nClosed",
       "computerMacbookOpen": "MacBook\nOpen",
-      "computerBendedScreenAni": "Curved Monitor\n(Animated)",
+      "computerBendedScreenAni": "Desktop monitor",
       "computerMacbookAni": "MacBook\n(Animated)",
       "computerPcTowerAni": "PC Tower\n(Animated)",
       "consoleAtari": "Atari",
@@ -499,7 +524,7 @@
       "japaneseCanvasLetters": "Calligraphy\nCanvas",
       "japaneseLamp": "Lamp",
       "japanesePlant": "Plant",
-      "japaneseSeat": "Floor\nSeat",
+      "japaneseSeat": "Reading chair",
       "japaneseShelf": "Shelf",
       "japaneseTable": "Low\nTable",
       "japaneseToriGate": "Tori\nGate",
@@ -522,11 +547,11 @@
       "lavaLampAni": "Lava Lamp\n(Animated)",
       "livingAirCon": "Air\nConditioner",
       "livingBook": "Book",
-      "livingSmallTable": "Small\nTable",
+      "livingSmallTable": "Round oak table",
       "livingSpeaker": "Speaker",
-      "livingTable": "Coffee\nTable",
-      "livingShelvingA": "Shelving\nA",
-      "livingShelvingB": "Shelving\nB",
+      "livingTable": "Coffee table with rack",
+      "livingShelvingA": "Ivy bookshelf",
+      "livingShelvingB": "Shelf with vase",
       "officeAc": "Air\nConditioner",
       "officeBlueprint": "Blueprint",
       "officeBoardEmpty": "Empty\nWhiteboard",
@@ -534,8 +559,8 @@
       "officeCalculator": "Calculator",
       "officeCartonBox": "Box",
       "officeClockAni": "Wall Clock\n(Animated)",
-      "officeCopyMachineDarkAni": "Copy Machine\n(Animated)",
-      "officeCopyMachineWhiteAni": "Copy Machine\nWhite",
+      "officeCopyMachineDarkAni": "Copier",
+      "officeCopyMachineWhiteAni": "Copier",
       "officeCorkboardA": "Corkboard A",
       "officeCorkboardB": "Corkboard B",
       "officeDiploma": "Diploma",
@@ -567,16 +592,16 @@
       "officeRolledPapers": "Rolled\nPapers",
       "officeRuler": "Ruler",
       "officeRumbaRobot": "Robot\nVacuum",
-      "officeStickyNote1": "Sticky Note",
-      "officeStickyNote2": "Sticky Note B",
-      "officeStickyNote3": "Sticky Note C",
-      "officeStickyNote4": "Sticky Note D",
-      "officeStickyNote5": "Sticky Note E",
-      "officeStickyNote6": "Sticky Note F",
-      "officeStickyNoteBlue": "Blue\nSticky Note",
-      "officeStickyNoteGreen": "Green\nSticky Note",
-      "officeStickyNotePink": "Pink\nSticky Note",
-      "officeStickyNoteRed": "Red\nSticky Note",
+      "officeStickyNote1": "Sticky note",
+      "officeStickyNote2": "Sticky note",
+      "officeStickyNote3": "Sticky note",
+      "officeStickyNote4": "Sticky note",
+      "officeStickyNote5": "Sticky note",
+      "officeStickyNote6": "Sticky note",
+      "officeStickyNoteBlue": "Sticky note",
+      "officeStickyNoteGreen": "Sticky note",
+      "officeStickyNotePink": "Sticky note",
+      "officeStickyNoteRed": "Sticky note",
       "officeTelephone": "Telephone",
       "officeTrashEmpty": "Empty\nTrash Can",
       "officeTrashFull": "Full\nTrash Can",
@@ -586,49 +611,49 @@
       "officeWhiteBox": "Storage\nBox",
       "officeWhiteboardEraser": "Whiteboard\nEraser",
       "officeWoodClosetAni": "Wood Closet\n(Animated)",
-      "bathroomBathCarpet": "Bath\nMat",
-      "bathroomBathWindow": "Bathroom\nWindow",
+      "bathroomBathCarpet": "Bath mat",
+      "bathroomBathWindow": "High oak window",
       "bathroomDuck": "Rubber\nDuck",
       "bathroomHanger": "Hanger",
-      "bathroomHangingTowel": "Hanging\nTowel",
+      "bathroomHangingTowel": "Hanging towel",
       "bathroomLongShelf": "Long\nShelf",
-      "bathroomMirror": "Mirror",
-      "bathroomShowerBin": "Shower\nBin",
+      "bathroomMirror": "Round oak mirror",
+      "bathroomShowerBin": "Washer & detergent",
       "bathroomShowerFloor": "Shower\nFloor",
       "bathroomShowerTap": "Shower\nTap",
       "bathroomShowerTray": "Shower\nTray",
-      "bathroomSmallShelf": "Small\nShelf",
-      "bathroomSoapGreen": "Green\nSoap",
-      "bathroomSoapRed": "Red\nSoap",
-      "bathroomSoapYellow": "Yellow\nSoap",
+      "bathroomSmallShelf": "Bath shelf with soaps",
+      "bathroomSoapGreen": "Bar of soap",
+      "bathroomSoapRed": "Bar of soap",
+      "bathroomSoapYellow": "Bar of soap",
       "bathroomTapShower": "Shower\nHead",
       "bathroomTapWall": "Wall\nTap",
       "bathroomTissues": "Tissues",
       "bathroomToiletPaper": "Toilet\nPaper",
-      "bathroomTowelBlue": "Blue\nTowel",
-      "bathroomTowelGreen": "Green\nTowel",
-      "bathroomTowelRed": "Red\nTowel",
-      "bathroomWcFurniture": "Vanity",
-      "bathroomBathAni": "Bathtub\n(Animated)",
+      "bathroomTowelBlue": "Folded towel",
+      "bathroomTowelGreen": "Folded towel",
+      "bathroomTowelRed": "Folded towel",
+      "bathroomWcFurniture": "Oak washstand",
+      "bathroomBathAni": "Rectangular bathtub",
       "bathroomWcAni": "Toilet\n(Animated)",
       "bathroomWcTapAni": "Sink Tap\n(Animated)",
-      "booksBookGreen": "Green\nBook",
+      "booksBookGreen": "Hardcover book",
       "booksPile": "Book\nPile",
       "booksNotebooks": "Notebooks",
-      "booksRingBinderBlue": "Blue\nBinder",
-      "booksRingBinderDark": "Dark\nBinder",
-      "booksRingBinderGreen": "Green\nBinder",
-      "booksRingBinderOrange": "Orange\nBinder",
-      "booksRingBinderRed": "Red\nBinder",
-      "booksRingBinderYellow": "Yellow\nBinder",
-      "plantSmall": "Small\nPlant",
-      "plantA": "Potted\nPlant A",
-      "plantB": "Potted\nPlant B",
-      "plantE": "Potted\nPlant E",
-      "plantCactusA": "Cactus\nA",
-      "plantCactusB": "Cactus\nB",
+      "booksRingBinderBlue": "Ring binder",
+      "booksRingBinderDark": "Ring binder",
+      "booksRingBinderGreen": "Ring binder",
+      "booksRingBinderOrange": "Ring binder",
+      "booksRingBinderRed": "Ring binder",
+      "booksRingBinderYellow": "Ring binder",
+      "plantSmall": "Potted plant",
+      "plantA": "Potted plant",
+      "plantB": "Potted plant",
+      "plantE": "Potted plant",
+      "plantCactusA": "Cactus",
+      "plantCactusB": "Cactus",
       "plantSunflower": "Sunflower",
-      "plantPotted": "Potted\nPlant",
+      "plantPotted": "Potted plant",
       "poster1": "Poster\n#1",
       "poster2": "Poster\n#2",
       "poster3": "Poster\n#3",
@@ -639,8 +664,8 @@
       "posterMap": "Map\nPoster",
       "posterFire": "Fire Safety\nPoster",
       "posterMedical": "Medical\nPoster",
-      "sofaA": "Sofa",
-      "sofaPillow": "Throw\nPillow",
+      "sofaA": "Lounge sofa",
+      "sofaPillow": "Round cushion",
       "tvBigOff": "Big TV\n(Off)",
       "tvBigAniA": "Big TV A\n(Animated)",
       "tvBigAniB": "Big TV B\n(Animated)",
@@ -649,34 +674,34 @@
       "window8A": "Window 8",
       "window11A": "Window 11",
       "windowJapaneseL": "Japanese\nWindow",
-      "sofaBlueClassic": "Blue classic sofa",
-      "sofaRoseTufted": "Rose tufted sofa",
-      "sofaTanLeather": "Tan leather sofa",
-      "sofaCreamCloud": "Cream cloud sofa",
-      "kitchenFridge": "Mint fridge",
+      "sofaBlueClassic": "Sofa with cushions",
+      "sofaRoseTufted": "Tufted sofa",
+      "sofaTanLeather": "Leather sofa",
+      "sofaCreamCloud": "Cloud sofa",
+      "kitchenFridge": "Retro fridge",
       "kitchenRange": "Stove and oven",
       "kitchenSinkCabinet": "Kitchen sink",
       "kitchenDiningTable": "Round dining table",
       "kitchenMicrowave": "Microwave",
       "kitchenBreadBasket": "Bread basket",
-      "bedroomDoubleBed": "Cozy double bed",
-      "bedroomDresser": "Three-drawer dresser",
-      "bedroomNightstand": "Bedside table",
-      "bedroomWardrobe": "Oak wardrobe",
+      "bedroomDoubleBed": "Periwinkle double bed",
+      "bedroomDresser": "Chest of drawers",
+      "bedroomNightstand": "Nightstand",
+      "bedroomWardrobe": "Panelled wardrobe",
       "bedroomFloorLamp": "Bedside floor lamp",
       "bathroomDoubleVanity": "Double vanity",
       "bathroomShowerCabin": "Shower cabin",
-      "bathroomLaundryHamper": "Laundry basket",
-      "bathroomTowelStand": "Towel stand",
+      "bathroomLaundryHamper": "Wicker hamper",
+      "bathroomTowelStand": "Oak towel bench",
       "halloweenPumpkin": "Jack-o-lantern",
       "halloweenGhostLantern": "Friendly ghost lantern",
       "halloweenBatGarland": "Bat garland",
       "halloweenWitchHat": "Witch hat",
       "halloweenCauldron": "Bubbling cauldron",
-      "rugBraidedRound": "Round braided rug",
+      "rugBraidedRound": "Round woven rug",
       "rugGeometricTeal": "Teal geometric rug",
       "rugStripedRunner": "Striped runner",
-      "rugFlowerPink": "Pink flower rug",
+      "rugFlowerPink": "Flower rug",
       "windowWhiteClassic": "White sash window",
       "windowOakWide": "Wide oak window",
       "windowArched": "Arched window",
@@ -690,82 +715,188 @@
       "lampTableMushroom": "Mushroom table lamp",
       "lampTableCeramic": "Ceramic table lamp",
       "lampTableBanker": "Green desk lamp",
-      "wallSpotCylinderBlack": "Black cylinder spotlight",
-      "wallSpotCylinderWhite": "White cylinder spotlight",
-      "wallSpotBellBrass": "Brass bell spotlight",
-      "wallSpotBellRose": "Rose bell spotlight",
-      "wallSpotBarOak": "Oak picture spotlight",
-      "wallSpotBarChrome": "Chrome picture spotlight",
-      "curtainRoseTieback": "Rose tieback curtains",
-      "curtainBlueDrape": "Blue draped curtains",
-      "curtainCreamLinen": "Cream linen curtains",
-      "sofaCornerSage": "Sage corner sofa",
-      "kitchenWallCabinetSage": "Sage wall cabinets",
+      "wallSpotCylinderBlack": "Cylinder spotlight",
+      "wallSpotCylinderWhite": "Cylinder spotlight",
+      "wallSpotBellBrass": "Bell spotlight",
+      "wallSpotBellRose": "Bell spotlight",
+      "wallSpotBarOak": "Bar spotlight",
+      "wallSpotBarChrome": "Bar spotlight",
+      "curtainRoseTieback": "Tieback curtains",
+      "curtainBlueDrape": "Tieback curtains",
+      "curtainCreamLinen": "Linen curtains",
+      "sofaCornerSage": "Corner sofa",
+      "kitchenWallCabinetSage": "Grooved wall cabinet",
       "kitchenWallCabinetOak": "Oak wall cabinets",
       "kitchenWallCabinetGlass": "Glass-front wall cabinet",
       "kitchenIsland": "Kitchen island",
-      "kitchenModernSinkWhite": "Warm white stone counter with sink",
-      "kitchenModernSinkSage": "Sage stone counter with sink",
-      "kitchenModernSinkNavy": "Navy stone counter with sink",
-      "kitchenModernSinkCharcoal": "Charcoal stone counter with sink",
-      "kitchenModernCounterWhite": "Warm white stone counter",
-      "kitchenModernCounterSage": "Sage stone counter",
-      "kitchenModernCounterNavy": "Navy stone counter",
-      "kitchenModernCounterCharcoal": "Charcoal stone counter",
-      "kitchenModernInductionWhite": "Warm white induction kitchen unit",
-      "kitchenModernInductionSage": "Sage induction kitchen unit",
-      "kitchenModernInductionNavy": "Navy induction kitchen unit",
-      "kitchenModernInductionCharcoal": "Charcoal induction kitchen unit",
-      "kitchenModernWallCabinetWhite": "Warm white handleless wall cabinet",
-      "kitchenModernWallCabinetSage": "Sage handleless wall cabinet",
-      "kitchenModernWallCabinetNavy": "Navy handleless wall cabinet",
-      "kitchenModernWallCabinetCharcoal": "Charcoal handleless wall cabinet",
-      "kitchenModernShelfWhite": "Warm white stone wall shelves",
-      "kitchenModernShelfSage": "Sage stone wall shelves",
-      "kitchenModernShelfNavy": "Navy stone wall shelves",
-      "kitchenModernShelfCharcoal": "Charcoal stone wall shelves",
-      "kitchenModernFridgeWhite": "Warm white built-in fridge",
-      "kitchenModernFridgeSage": "Sage built-in fridge",
-      "kitchenModernFridgeNavy": "Navy built-in fridge",
-      "kitchenModernFridgeCharcoal": "Charcoal built-in fridge",
-      "kitchenModernIslandWhite": "Warm white waterfall kitchen island",
-      "kitchenModernIslandSage": "Sage waterfall kitchen island",
-      "kitchenModernIslandNavy": "Navy waterfall kitchen island",
-      "kitchenModernIslandCharcoal": "Charcoal waterfall kitchen island",
-      "kitchenBarStoolOak": "Oak bar stool",
+      "kitchenModernSinkWhite": "Inset sink counter",
+      "kitchenModernSinkSage": "Brass double sink",
+      "kitchenModernSinkNavy": "Inset sink counter",
+      "kitchenModernSinkCharcoal": "Inset sink counter",
+      "kitchenModernCounterWhite": "Fluted drawer unit",
+      "kitchenModernCounterSage": "Brass pull counter",
+      "kitchenModernCounterNavy": "Fluted drawer unit",
+      "kitchenModernCounterCharcoal": "Fluted drawer unit",
+      "kitchenModernInductionWhite": "Induction range",
+      "kitchenModernInductionSage": "Range with hood",
+      "kitchenModernInductionNavy": "Induction range",
+      "kitchenModernInductionCharcoal": "Induction range",
+      "kitchenModernWallCabinetWhite": "Handleless wall cabinet",
+      "kitchenModernWallCabinetSage": "Lit mug cabinet",
+      "kitchenModernWallCabinetNavy": "Handleless wall cabinet",
+      "kitchenModernWallCabinetCharcoal": "Handleless wall cabinet",
+      "kitchenModernShelfWhite": "Stone wall shelves",
+      "kitchenModernShelfSage": "Stone wall shelves",
+      "kitchenModernShelfNavy": "Stone wall shelves",
+      "kitchenModernShelfCharcoal": "Stone wall shelves",
+      "kitchenModernFridgeWhite": "Built-in fridge",
+      "kitchenModernFridgeSage": "Fridge with dispenser",
+      "kitchenModernFridgeNavy": "Built-in fridge",
+      "kitchenModernFridgeCharcoal": "Built-in fridge",
+      "kitchenModernIslandWhite": "Waterfall island",
+      "kitchenModernIslandSage": "Baking island",
+      "kitchenModernIslandNavy": "Waterfall island",
+      "kitchenModernIslandCharcoal": "Waterfall island",
+      "kitchenBarStoolOak": "Padded oak bar stool",
       "kitchenBarStoolMetal": "Metal bar stool",
-      "kitchenBarStoolVelvet": "Rose bar stool",
-      "kitchenMixerStand": "Pink stand mixer",
-      "kitchenMixerHand": "Mint hand mixer",
+      "kitchenBarStoolVelvet": "Velvet bar stool",
+      "kitchenMixerStand": "Stand mixer",
+      "kitchenMixerHand": "Hand mixer",
       "kitchenChairWindsor": "Windsor kitchen chair",
-      "kitchenChairMint": "Mint kitchen chair",
+      "kitchenChairMint": "Curved chair",
       "kitchenChairUpholstered": "Padded kitchen chair",
       "kitchenChairBistro": "Bentwood bistro chair",
       "chairRockingOak": "Oak rocking chair",
-      "livingFireplaceCream": "Cream fireplace",
-      "bathroomBathOvalWhite": "White oval bathtub",
-      "bathroomBathOvalSage": "Sage oval bathtub",
-      "bathroomBathOvalRose": "Rose oval bathtub",
-      "bathroomBathOvalCharcoal": "Charcoal oval bathtub",
-      "bathroomBathClawfootCream": "Cream clawfoot bathtub",
-      "bathroomBathClawfootNavy": "Navy clawfoot bathtub",
-      "bathroomJacuzziWhite": "White Jacuzzi tub",
-      "bathroomJacuzziSage": "Sage Jacuzzi tub",
-      "kitchenModernFloorShelfWhite": "Warm white square floor shelf",
-      "kitchenModernFloorShelfSage": "Sage square floor shelf",
-      "kitchenModernFloorShelfNavy": "Navy square floor shelf",
-      "kitchenModernFloorShelfCharcoal": "Charcoal square floor shelf",
-      "bedroomBedRose": "Rose quilt bed",
-      "bedroomBedLilac": "Lilac quilt bed",
+      "livingFireplaceCream": "Arched fireplace",
+      "bathroomBathOvalWhite": "Oval bathtub",
+      "bathroomBathOvalSage": "Oval bathtub",
+      "bathroomBathOvalRose": "Oval bathtub",
+      "bathroomBathOvalCharcoal": "Oval bathtub",
+      "bathroomBathClawfootCream": "Clawfoot tub with shower",
+      "bathroomBathClawfootNavy": "Clawfoot bathtub",
+      "bathroomJacuzziWhite": "Whirlpool bath",
+      "bathroomJacuzziSage": "Whirlpool bath",
+      "kitchenModernFloorShelfWhite": "Open base cabinet",
+      "kitchenModernFloorShelfSage": "Open base cabinet",
+      "kitchenModernFloorShelfNavy": "Open base cabinet",
+      "kitchenModernFloorShelfCharcoal": "Open base cabinet",
+      "bedroomBedRose": "Quilted bed",
+      "bedroomBedLilac": "Scalloped bed",
       "bedroomVanity": "Oak dressing table",
-      "bedroomBench": "Sage bedroom bench",
+      "bedroomBench": "Upholstered bench",
       "bedroomQuiltChest": "Blanket chest",
-      "bedroomSlippers": "Pom-pom slippers",
-      "bedroomRug": "Woven bedside rug",
-      "bathroomLightGlobe": "Frosted globe sconce",
+      "bedroomSlippers": "Pistachio slippers",
+      "bedroomRug": "Wool rug",
+      "bathroomLightGlobe": "Brass globe sconce",
       "bathroomLightVanity": "Chrome vanity light bar",
       "bathroomMirrorBacklit": "Backlit round mirror",
-      "bathroomLightStrip": "Indirect wall light strip"
+      "bathroomLightStrip": "Indirect wall light strip",
+      "kidsCottageBed": "Cottage bed",
+      "kidsMoonPoster": "Sleepy moon",
+      "kidsTrain": "Wooden train",
+      "winterTree": "Christmas tree",
+      "winterGarland": "Festive lights",
+      "chairOfficeB": "Office\nChair",
+      "chairClassicB": "Classic\nChair",
+      "chairClassicC": "Classic\nChair",
+      "chairClassicD": "Classic\nChair",
+      "chairGamingB": "Gaming\nChair",
+      "chairGamingC": "Gaming\nChair",
+      "chairGamingD": "Gaming\nChair",
+      "deskWoodB": "Two-drawer desk",
+      "sofaB": "Lounge sofa",
+      "window7B": "Window 7",
+      "window7C": "Window 7",
+      "window8B": "Window 8",
+      "window8C": "Window 8",
+      "window11B": "Window 11",
+      "window11C": "Window 11",
+      "windowJapaneseR": "Japanese\nWindow",
+      "computerNewImacB": "Desktop monitor",
+      "computerOldImacB": "Desktop monitor",
+      "computerOldPcB": "Desktop monitor",
+      "computerRotationScreenB": "Desktop monitor",
+      "computerRotationScreenC": "Desktop monitor",
+      "computerVerticalScreen": "Desktop monitor",
+      "sofaLoft": "Loft sofa",
+      "livingDuo": "Twin corduroy ottoman",
+      "livingPouf": "Quilted footstool",
+      "chairSling": "Sling chair",
+      "livingLowTable": "Low stone table",
+      "bedroomBedLoft": "Linen double bed",
+      "bedroomLoftPanel": "Walnut wall panels",
+      "bedroomLoftStand": "Floating nightstand",
+      "bedroomOakStool": "Twisted oak stool",
+      "chairCove": "Curved bouclé chair",
+      "plantOlive": "Potted olive tree",
+      "lampTableReading": "Reading lamp",
+      "curtainLoft": "Floor-length linen curtain",
+      "kitchenLoftRange": "Range with extractor hood",
+      "kitchenLoftSink": "Sink with walnut cabinets",
+      "kitchenLoftPantry": "Tall walnut cabinet",
+      "kitchenLoftIsland": "Quartz kitchen island",
+      "kitchenBarStoolLoft": "Padded bar stool",
+      "kitchenLoftUtensils": "Utensil holder",
+      "kitchenLoftJar": "Spice jar",
+      "lampPendantLoft": "Steel pendant light",
+      "kitchenGraphiteOven": "Built-in oven tower",
+      "kitchenGraphiteSink": "Inset sink with steel drawers",
+      "kitchenGraphiteCounter": "Marble coffee counter",
+      "kitchenGraphitePantry": "Tall pantry with copper knobs",
+      "kitchenGraphiteIsland": "Fluted island with induction hob",
+      "kitchenBarStoolWire": "Copper frame bar stool",
+      "kitchenGraphiteHood": "Steel and copper range hood",
+      "kitchenEspresso": "Espresso machine",
+      "kitchenCupTray": "Coffee cups on a tray",
+      "kitchenCanisters": "Pair of copper tins",
+      "kitchenWireBasket": "Wire basket",
+      "kitchenThermos": "Thermos with saucer",
+      "bathroomShowerSpa": "Walk-in rain shower",
+      "bathroomBathSpa": "Soaking tub with oak tray",
+      "bathroomSpaVanity": "Oak vanity with stone top",
+      "bathroomMirrorSpa": "Soft-lit rectangular mirror",
+      "bathroomLightLedge": "Illuminated slatted oak shelf",
+      "bathroomBotanicalShelf": "Botanical print and candle shelf",
+      "windowSpa": "Garden window with trailing ivy",
+      "bedroomBedCitrus": "Tangerine platform bed",
+      "deskCitrus": "Tapered-leg writing desk",
+      "computerDual": "Dual-screen computer",
+      "chairShell": "Curved study chair",
+      "chairSwivel": "Swivel chair on wheels",
+      "bedroomCitrusDresser": "Three-drawer chest",
+      "bedroomCitrusStand": "Cube nightstand",
+      "kidsBookCubby": "Floating book cubby",
+      "kidsDisplayShelf": "Two-tier display shelf",
+      "kidsSunsetPoster": "Mountain sunset print",
+      "lampTableCube": "Cube bedside lamp",
+      "rugCloud": "Cloud play rug",
+      "sofaPoppy": "Sloped-arm loveseat",
+      "tablePoppy": "Enamel coffee table",
+      "deskStudio": "Study desk with storage",
+      "computerStudio": "Computer with headphones",
+      "shelfGrid": "Four-cube bookcase",
+      "kidsLibrary": "Double bookshelf with lamp",
+      "kidsLedges": "Four floating shelves",
+      "kidsAccentPanel": "Accent panel with shelves",
+      "kidsGalleryPoster": "Trio of miniature prints",
+      "rugSquare": "Colour block rug",
+      "kidsSketchbook": "Sketchbook and cocoa",
+      "sofaLilac": "Loveseat with patterned cushions",
+      "chairPebble": "Round reading chair",
+      "shelfLibrary": "Tall bookcase with baskets",
+      "computerMeadow": "Desktop with twin speakers",
+      "kidsDuskPoster": "Four sunset prints",
+      "kidsNotesPoster": "Cork memo board",
+      "kidsPencils": "Notebook and pencil cup",
+      "kidsCrib": "Cot with star mobile",
+      "kidsChangingTable": "Changing table with baskets",
+      "chairRockingNursery": "Upholstered rocking chair",
+      "kidsTeddyShelf": "Teddy bear bookshelf",
+      "rugJute": "Braided jute rug",
+      "lampCloud": "Cloud night light",
+      "kidsToyChest": "Toy box with plush friends",
+      "kidsBearPoster": "Pair of teddy bear prints",
+      "kidsWickerBasket": "Lidded wicker basket"
     },
     "free": "Free",
     "buyFor": "{{cost}} 🪙",
@@ -927,8 +1058,8 @@
         "description": "Geometric paper · Warm oak"
       },
       "room10": {
-        "name": "Soft loft",
-        "description": "Painted brick · Weathered oak"
+        "name": "Warm ivory",
+        "description": "Ivory subway tiles · Weathered oak"
       },
       "room11": {
         "name": "Lilac trellis",
@@ -996,7 +1127,7 @@
       },
       "room27": {
         "name": "Honeycomb stone",
-        "description": "Hexagon paper · Stone tile"
+        "description": "Hexagon paper · Limestone checks"
       },
       "room28": {
         "name": "Sunset arches",
@@ -1009,6 +1140,330 @@
       "room30": {
         "name": "Nautical navy",
         "description": "Striped paneling · Checkerboard"
+      },
+      "room31": {
+        "name": "Vanilla",
+        "description": "Matte paint · Pale ash"
+      },
+      "room32": {
+        "name": "Soft sage",
+        "description": "Matte paint · American walnut"
+      },
+      "room33": {
+        "name": "Dusty rose",
+        "description": "Matte paint · Cherrywood"
+      },
+      "room34": {
+        "name": "Morning mist",
+        "description": "Matte paint · Maple chevrons"
+      },
+      "room35": {
+        "name": "Warm clay",
+        "description": "Matte paint · Golden pine"
+      },
+      "room36": {
+        "name": "Forest green",
+        "description": "Matte paint · Walnut chevrons"
+      },
+      "room37": {
+        "name": "Warm travertine",
+        "description": "Travertine slabs · Sand travertine"
+      },
+      "wall1": {
+        "name": "Rose linen",
+        "description": "Woven walls"
+      },
+      "floor1": {
+        "name": "Pale oak",
+        "description": "Wood planks"
+      },
+      "wall2": {
+        "name": "Coastal stripes",
+        "description": "Blue stripes"
+      },
+      "floor2": {
+        "name": "Sand oak",
+        "description": "Wood planks"
+      },
+      "wall3": {
+        "name": "Lavender sprigs",
+        "description": "Floral paper"
+      },
+      "floor3": {
+        "name": "Mist oak",
+        "description": "Wood planks"
+      },
+      "wall4": {
+        "name": "Warm oak",
+        "description": "Wood panels"
+      },
+      "floor4": {
+        "name": "Natural oak",
+        "description": "Wood planks"
+      },
+      "wall5": {
+        "name": "Botanical sage",
+        "description": "Leaf wallpaper"
+      },
+      "floor5": {
+        "name": "Honey oak",
+        "description": "Wood planks"
+      },
+      "wall6": {
+        "name": "Blush scallops",
+        "description": "Scallop paper"
+      },
+      "floor6": {
+        "name": "Almond oak",
+        "description": "Wood planks"
+      },
+      "wall7": {
+        "name": "Teal deco",
+        "description": "Fan wallpaper"
+      },
+      "floor7": {
+        "name": "Golden oak",
+        "description": "Wood planks"
+      },
+      "wall8": {
+        "name": "Country cream",
+        "description": "Beadboard"
+      },
+      "floor8": {
+        "name": "Wheat oak",
+        "description": "Wood planks"
+      },
+      "wall9": {
+        "name": "Honey diamonds",
+        "description": "Geometric paper"
+      },
+      "floor9": {
+        "name": "Caramel oak",
+        "description": "Wood planks"
+      },
+      "wall10": {
+        "name": "Warm ivory",
+        "description": "Ivory subway tiles"
+      },
+      "floor10": {
+        "name": "Weathered oak",
+        "description": "Wood planks"
+      },
+      "wall11": {
+        "name": "Lilac trellis",
+        "description": "Trellis paper"
+      },
+      "floor11": {
+        "name": "Oat oak",
+        "description": "Wood planks"
+      },
+      "wall12": {
+        "name": "Blue tile",
+        "description": "Glazed tile"
+      },
+      "floor12": {
+        "name": "Pearl oak",
+        "description": "Wood planks"
+      },
+      "wall13": {
+        "name": "Sage grasscloth",
+        "description": "Woven fibers"
+      },
+      "floor13": {
+        "name": "Amber oak",
+        "description": "Wood planks"
+      },
+      "wall14": {
+        "name": "Terracotta",
+        "description": "Limewash plaster"
+      },
+      "floor14": {
+        "name": "Apricot oak",
+        "description": "Wood planks"
+      },
+      "wall15": {
+        "name": "Walnut retreat",
+        "description": "Wood panels"
+      },
+      "floor15": {
+        "name": "Toasted oak",
+        "description": "Wood planks"
+      },
+      "wall16": {
+        "name": "Midnight stars",
+        "description": "Gold stars"
+      },
+      "floor16": {
+        "name": "Smoked oak",
+        "description": "Wood planks"
+      },
+      "wall17": {
+        "name": "Cottage daisies",
+        "description": "Daisy paper"
+      },
+      "floor17": {
+        "name": "Sage checks",
+        "description": "Tiles"
+      },
+      "wall18": {
+        "name": "Tropical canopy",
+        "description": "Tropical leaves"
+      },
+      "floor18": {
+        "name": "Golden bamboo",
+        "description": "Wood planks"
+      },
+      "wall19": {
+        "name": "Japanese waves",
+        "description": "Wave paper"
+      },
+      "floor19": {
+        "name": "Tatami",
+        "description": "Woven mats"
+      },
+      "wall20": {
+        "name": "Red brick loft",
+        "description": "Rustic brick"
+      },
+      "floor20": {
+        "name": "Polished concrete",
+        "description": "Seamless flooring"
+      },
+      "wall21": {
+        "name": "Charcoal studio",
+        "description": "Concrete walls"
+      },
+      "floor21": {
+        "name": "Slate",
+        "description": "Tiles"
+      },
+      "wall22": {
+        "name": "Retro arches",
+        "description": "Ochre arches"
+      },
+      "floor22": {
+        "name": "Peach terrazzo",
+        "description": "Seamless flooring"
+      },
+      "wall23": {
+        "name": "Blush terrazzo",
+        "description": "Stone chips"
+      },
+      "floor23": {
+        "name": "Cream terrazzo",
+        "description": "Seamless flooring"
+      },
+      "wall24": {
+        "name": "Moroccan teal",
+        "description": "Quatrefoil paper"
+      },
+      "floor24": {
+        "name": "Clay mosaic",
+        "description": "Tiles"
+      },
+      "wall25": {
+        "name": "Rose gingham",
+        "description": "Gingham paper"
+      },
+      "floor25": {
+        "name": "Whitewashed oak",
+        "description": "Wood planks"
+      },
+      "wall26": {
+        "name": "Heritage blue",
+        "description": "Half paneling"
+      },
+      "floor26": {
+        "name": "Oak parquet",
+        "description": "Basket weave"
+      },
+      "wall27": {
+        "name": "Honeycomb stone",
+        "description": "Hexagon paper"
+      },
+      "floor27": {
+        "name": "Limestone checks",
+        "description": "Tiles"
+      },
+      "wall28": {
+        "name": "Sunset arches",
+        "description": "Layered arches"
+      },
+      "floor28": {
+        "name": "Natural cork",
+        "description": "Seamless flooring"
+      },
+      "wall29": {
+        "name": "Woodland nook",
+        "description": "Mushroom paper"
+      },
+      "floor29": {
+        "name": "Chestnut parquet",
+        "description": "Basket weave"
+      },
+      "wall30": {
+        "name": "Nautical navy",
+        "description": "Striped paneling"
+      },
+      "floor30": {
+        "name": "Navy checks",
+        "description": "Tiles"
+      },
+      "wall31": {
+        "name": "Vanilla",
+        "description": "Matte paint"
+      },
+      "floor31": {
+        "name": "Pale ash",
+        "description": "Wood planks"
+      },
+      "wall32": {
+        "name": "Soft sage",
+        "description": "Matte paint"
+      },
+      "floor32": {
+        "name": "American walnut",
+        "description": "Wood planks"
+      },
+      "wall33": {
+        "name": "Dusty rose",
+        "description": "Matte paint"
+      },
+      "floor33": {
+        "name": "Cherrywood",
+        "description": "Wood planks"
+      },
+      "wall34": {
+        "name": "Morning mist",
+        "description": "Matte paint"
+      },
+      "floor34": {
+        "name": "Maple chevrons",
+        "description": "Herringbone"
+      },
+      "wall35": {
+        "name": "Warm clay",
+        "description": "Matte paint"
+      },
+      "floor35": {
+        "name": "Golden pine",
+        "description": "Wood planks"
+      },
+      "wall36": {
+        "name": "Forest green",
+        "description": "Matte paint"
+      },
+      "floor36": {
+        "name": "Walnut chevrons",
+        "description": "Herringbone"
+      },
+      "wall37": {
+        "name": "Warm travertine",
+        "description": "Travertine slabs"
+      },
+      "floor37": {
+        "name": "Sand travertine",
+        "description": "Tiles"
       }
     },
     "sale": "Sale",
@@ -1039,7 +1494,7 @@
     "viewDeals": "View deals",
     "preparingPurchase": "Getting your item ready…",
     "tabPacks": "Packs",
-    "packHint": "Get a whole set with coins you earn by playing.",
+    "packHint": "Choose a furnished room or a collection of items.",
     "packWorth": "Worth {{value}}",
     "packItems_one": "{{count}} item",
     "packItems_other": "{{count}} items",
@@ -1059,10 +1514,63 @@
       "bedroom": "Bedroom",
       "plantsWindows": "Plants and windows",
       "catCorner": "Cat corner",
-      "seasonal": "Halloween"
+      "seasonal": "Halloween",
+      "suiteModern": "Modern living room",
+      "suiteLiving": "Living room",
+      "suiteKitchen": "Kitchen",
+      "suiteBedroom": "Bedroom",
+      "suiteBath": "Bathroom",
+      "suiteOffice": "Home office",
+      "suiteKids": "Kids’ room",
+      "suiteChristmas": "Christmas",
+      "suiteModernBedroom": "Modern bedroom",
+      "suiteModernKitchen": "Modern kitchen",
+      "suiteGraphiteKitchen": "Graphite kitchen",
+      "suiteModernBath": "Modern bathroom",
+      "suiteCitrusKids": "Tangerine kids’ room",
+      "suitePoppyKids": "Poppy kids’ room",
+      "suiteLilacKids": "Lilac kids’ room",
+      "suiteNursery": "Teddy bear nursery"
     },
     "packPurchased": "The {{name}} pack is yours!",
-    "packNeedCoins": "You need more coins for this pack."
+    "packNeedCoins": "You need more coins for this pack.",
+    "floorTypes": {
+      "boards": "Wood planks",
+      "herringbone": "Herringbone",
+      "parquet": "Basket weave",
+      "tatami": "Woven mats",
+      "tile": "Tiles",
+      "solid": "Seamless flooring"
+    },
+    "finishSections": {
+      "wall": "Walls",
+      "floor": "Floors",
+      "room": "Sets"
+    },
+    "finishFilters": {
+      "all": "All styles",
+      "paint": "Paint",
+      "paper": "Wallpaper",
+      "panel": "Panels",
+      "masonry": "Brick & tile",
+      "wood": "Wood",
+      "parquet": "Parquet",
+      "tile": "Tiles",
+      "other": "Other floors"
+    },
+    "noOwnedFinishes": "You don’t own any finishes in this group yet.",
+    "packGroup": {
+      "rooms": "Room sets",
+      "collections": "Collections"
+    },
+    "packIncludes": "Includes walls, flooring and furniture. Buying the set leaves your room as it is.",
+    "packChoose": "Which room would you like to furnish?",
+    "packApply": "Furnish room",
+    "packReplace": "Replaces the furniture, walls and floor in {{room}}. Your old items go into storage.",
+    "packInUse": "Some pieces are in another room. Put them in storage or choose that room.",
+    "packEmpty": "You don’t own any sets in this section yet.",
+    "packView": "Preview",
+    "packContents": "Contents"
   },
   "onboarding": {
     "title": "Meet your cat!",
@@ -2105,7 +2613,9 @@
     "unshadeStrip_one": "Unshade {{count}} strip",
     "shadeStrip_one": "Shade {{count}} strip",
     "tapPart": "Tap a part to shade it.",
-    "inspectColumn": "Inspect column {{column}}"
+    "inspectColumn": "Inspect column {{column}}",
+    "shadeStrip_other": "Shade {{count}} strips",
+    "unshadeStrip_other": "Unshade {{count}} strips"
   },
   "geometryModels": {
     "squaresCounted": "Squares counted",

@@ -42,7 +42,11 @@ export function plantPerchCandidates(plant: NativeRoomObject, world: NativeRoomW
     for (const box of NATIVE_MODEL_CATALOG[modelId].collisionBoxes ?? []) {
       const y = position[1] + box.max[1]*scale;
       const cushion = Math.abs(y-support.seat[1]) < .03*scale;
-      const arm = box.max[1] > .89 && box.max[1] < .95 && box.max[2-along]-box.min[2-along] > .8;
+      // The solid wooden and padded arms rise by different amounts. Identify
+      // the long, narrow support beside the cushion and use its actual top.
+      const rise = (y - support.seat[1]) / scale;
+      const arm = modelId !== 'sofaCreamCloud' && rise > .1 && rise < .45
+        && box.max[along]-box.min[along] < .45 && box.max[2-along]-box.min[2-along] > .8;
       if ((!arm && !cushion) || y-FLOOR_Y > 3*c) continue;
       const stance = arm ? .55 : 1, width = arm ? .68 : 1;
       // A circle enclosing the four pads also supports the pivot after landing.

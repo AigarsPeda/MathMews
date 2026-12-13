@@ -58,6 +58,7 @@ import {
   getPuzzleType,
 } from "@/utils/puzzle-type";
 import { moderateScale } from "@/utils/scale";
+import { equationText, isBoxAddition } from "@/utils/bridge-models";
 import { getTimedRunReward, isChallengeOpen } from "@/utils/timed-challenge";
 import * as Haptics from "expo-haptics";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
@@ -441,6 +442,9 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   // Judge puzzles keep their one entry question in every state (signed_line wave 9, coordinate translate wave 13):
   // the claim sits in the dock and the verdict chip, never in the question, so the stage never reflows after Check.
   const checkedQuestion = displayQuestion;
+  // The balance shows the leading equation throughout play and replay. Keep the full prompt for Read again.
+  const prefix = isBoxAddition(puzzle) ? `${equationText(puzzle.payload, '□')}. ` : '';
+  const headingQuestion = prefix && checkedQuestion.startsWith(prefix) ? checkedQuestion.slice(prefix.length) : checkedQuestion;
   const kind = getPuzzleType(puzzle);
   const scalarBridge = puzzle.type === 'ratio_table' || (puzzle.type === 'coordinate_map' && puzzle.payload.mode === 'distance');
   const nativeClaim = puzzle.type === 'true_false' && !puzzle.response;
@@ -453,7 +457,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const keypadOpen = !playback && (puzzle.response?.kind === 'write' || scalarBridge ||
     (puzzle.type === 'geometry_measure' && puzzle.payload.mode !== 'compare'));
   const compactPrompt = compactQuestion && puzzle.type === 'multiple_choice' && puzzle.topic === 'patterns' && !puzzle.taskVisual && !puzzle.everyday
-    ? splitNumberSequence(checkedQuestion)?.question ?? checkedQuestion : checkedQuestion;
+    ? splitNumberSequence(checkedQuestion)?.question ?? checkedQuestion : headingQuestion;
   // Keep the model in view while the full question remains one tap away.
   const quantityScene = puzzle.type === 'compare' || puzzle.type === 'fair_share' || (puzzle.type === 'multiple_choice' && !!puzzle.taskVisual);
   const checkedQuantityBoard = !!playback && quantityScene;
@@ -953,7 +957,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             } : undefined}>
             <PuzzleCard showIdleCue={!playback && !editingRetry && input.choice == null && responseValue == null} stageLayout={pictureInCard ? stageLayout : undefined} checked={!!playback}
               submittedStoryValue={playback && !playback.correct && playback.answer.kind === 'response' ? String(playback.answer.value) : undefined}
-              writtenAnswer={storyHostsAnswer ? <WrittenAnswer puzzle={puzzle} value={responseValue} /> : undefined} onPromptLayout={setPromptBottom} hideQuestion={compactQuestion} solved={story} showObjects={(!checkedExample && !playback?.correct) || story || !!inlineModel} checkedIndex={playback?.answer.kind === 'choice' ? playback.answer.index : null} onSolutionShown={story || limitMiss ? markSolutionShown : undefined} puzzle={checkedQuestion === puzzle.question ? puzzle : { ...puzzle, question: checkedQuestion }} />
+              writtenAnswer={storyHostsAnswer ? <WrittenAnswer puzzle={puzzle} value={responseValue} /> : undefined} onPromptLayout={setPromptBottom} hideQuestion={compactQuestion} solved={story} showObjects={(!checkedExample && !playback?.correct) || story || !!inlineModel} checkedIndex={playback?.answer.kind === 'choice' ? playback.answer.index : null} onSolutionShown={story || limitMiss ? markSolutionShown : undefined} puzzle={headingQuestion === puzzle.question ? puzzle : { ...puzzle, question: headingQuestion }} />
           </View>}
 
           <View collapsable={false} testID={pictureInCard ? undefined : 'play-proof-area'} style={[styles.taskArea, scrollQuestion && focusModel && { minHeight: scrollHeight }]} onLayout={event => {

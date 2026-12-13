@@ -1,11 +1,22 @@
 import { isPlayablePlant } from '@/constants/plant-play';
-import { FLOOR_Y, type CollisionBox, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-world';
+import { SOFA_DECORATION_IDS } from '@/constants/sofa-decorations';
+import { FLOOR_Y, NATIVE_MODEL_CATALOG, type CollisionBox, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-geometry';
 
 /** Angle is the total extra bend, shared by the first three joints. Axis is world-space. */
 export type TailContact = { angle: number; axis: Vec3; blocked: boolean };
 export type TailBody = { pelvis: Vec3; chest: Vec3; radius: number };
 const REST: TailContact = { angle: 0, axis: [0, 1, 0], blocked: false };
 const MAX_BEND = 125 * Math.PI / 180;
+
+// Capture only the dimensions needed for sofa contact in the worklet.
+const sofaHalfExtents = Object.fromEntries(SOFA_DECORATION_IDS.map(id => [
+  id, NATIVE_MODEL_CATALOG[id].collisionBoxes?.map(({ min, max }) => [
+    (max[0] - min[0]) / 2, (max[2] - min[2]) / 2,
+  ]),
+]));
+type TailBox = CollisionBox & {
+  oriented?: { cx: number; cz: number; cos: number; sin: number; halfX: number; halfZ: number };
+};
 
 /** Root <= 35 degrees, middle joints <= 45 degrees each. */
 export function tailJointAngle(angle: number, joint: number): number {
@@ -45,17 +56,25 @@ function bodyDistance(point: Vec3, body: TailBody): number {
   return Math.hypot(x - dx*t, y - dy*t, z - dz*t);
 }
 
-function boxDistance(point: Vec3, box: CollisionBox): number {
+function boxDistance(point: Vec3, box: TailBox): number {
   'worklet';
-  const x = Math.max(box.min[0] - point[0], point[0] - box.max[0]);
+  const frame = box.oriented;
+  let x, z;
+  if (frame) {
+    const dx = point[0] - frame.cx, dz = point[2] - frame.cz;
+    x = Math.abs(dx * frame.cos - dz * frame.sin) - frame.halfX;
+    z = Math.abs(dx * frame.sin + dz * frame.cos) - frame.halfZ;
+  } else {
+    x = Math.max(box.min[0] - point[0], point[0] - box.max[0]);
+    z = Math.max(box.min[2] - point[2], point[2] - box.max[2]);
+  }
   const y = Math.max(box.min[1] - point[1], point[1] - box.max[1]);
-  const z = Math.max(box.min[2] - point[2], point[2] - box.max[2]);
   // Negative inside, positive outside. Avoid temporary arrays per sample.
   if (x <= 0 && y <= 0 && z <= 0) return Math.max(x, y, z);
   return Math.hypot(Math.max(0,x), Math.max(0,y), Math.max(0,z));
 }
 
-function evaluate(points: Vec3[], boxes: CollisionBox[], radius: number, contact: TailContact, body?: TailBody): { depth: number; safe: boolean; lift: number } {
+function evaluate(points: Vec3[], boxes: TailBox[], radius: number, contact: TailContact, body?: TailBody): { depth: number; safe: boolean; lift: number } {
   'worklet';
   const bent = contact.angle === 0 ? points : bendTailPoints(points, contact);
   let depth = 0, count = 0, safe = true;
@@ -114,7 +133,7 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
   // outside its original bounding sphere.
   let reach = radius;
   for (let i = 1; i < points.length; i++) reach += Math.hypot(...points[i].map((v, k) => v - points[i - 1][k]));
-  const boxes: CollisionBox[] = [];
+  const boxes: TailBox[] = [];
   for (const object of world.objects) {
     if (!(object.collidable ?? object.solid) || object.movable) continue;
     // Plant collision boxes describe the pot/trunk. The whole bounds include
@@ -123,9 +142,20 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
     if (boxDistance(points[0], object) > reach) continue;
     // A turn next to a backrest can try many tail bends in a single frame.
     // Read the shared bounds once, before sampling those bends.
-    for (const box of object.collisionBoxes?.length ? object.collisionBoxes : [object]) {
-      const min = box.min, max = box.max;
-      const bounds: CollisionBox = { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+    const parts = object.collisionBoxes?.length ? object.collisionBoxes : [object];
+    const extents = sofaHalfExtents[object.modelId];
+    const cos = extents ? Math.cos(object.heading) : 1, sin = extents ? Math.sin(object.heading) : 0;
+    const rotated = extents?.length === parts.length && Math.abs(sin * cos) > 1e-6;
+    const scale = rotated ? object.scale : 1;
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i], min = part.min, max = part.max;
+      const bounds: TailBox = { min: [min[0], min[1], min[2]], max: [max[0], max[1], max[2]] };
+      // A rotated pillow and its world bounds share a center. Test in its
+      // own axes so the empty corners of the bounds cannot pin the tail.
+      if (rotated) bounds.oriented = {
+        cx: (bounds.min[0] + bounds.max[0]) / 2, cz: (bounds.min[2] + bounds.max[2]) / 2, cos, sin,
+        halfX: extents[i][0] * scale, halfZ: extents[i][1] * scale,
+      };
       if (boxDistance(points[0], bounds) <= reach + .008) boxes.push(bounds);
     }
   }

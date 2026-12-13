@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const wallPatterns = new Set(['linen','stripe','sprig','panel','botanical','scallop','deco','beadboard','diamond','brick','trellis','tile','grasscloth','plaster','stars','daisy','tropical','waves','redbrick','concrete','arches','terrazzo','quatrefoil','gingham','wainscot','honeycomb','rainbow','mushroom','nautical']);
-const floorPatterns = new Set(['classicOak','oak','checker','bamboo','tatami','concrete','slate','terrazzo','mosaic','parquet','stone','cork']);
+const wallPatterns = new Set(['paint','linen','stripe','sprig','panel','botanical','scallop','deco','beadboard','diamond','brick','trellis','tile','grasscloth','plaster','stars','daisy','tropical','waves','redbrick','concrete','arches','terrazzo','quatrefoil','gingham','wainscot','honeycomb','rainbow','mushroom','nautical','travertine']);
+const floorPatterns = new Set(['ash','pine','walnut','cherry','herringbone','classicOak','oak','checker','bamboo','tatami','concrete','slate','terrazzo','mosaic','parquet','stone','cork','travertine']);
 const json = value => JSON.stringify(value, null, 2) + '\n';
 
 export function planCatalog(root) {
@@ -27,13 +27,27 @@ export function planCatalog(root) {
     }
   }
   if (!ids.has('room1')) throw new Error('Keep the default room1 catalog entry');
-  for (const id of Object.keys(prices.room)) if (!ids.has(id)) throw new Error(`Keep saved room ID ${id}; room removal needs a save migration`);
-  prices.room = Object.fromEntries(rooms.map(room => [room.id,room.initialPrice]));
+  // A complete set and its two finishes have independent, permanent wallet IDs.
+  const products = rooms.flatMap(room => {
+    const suffix = room.id.slice(4);
+    const wallPrice = Math.floor(room.initialPrice / 2);
+    return [[room.id, room.initialPrice], ['wall' + suffix, wallPrice], ['floor' + suffix, room.initialPrice - wallPrice]];
+  });
+  const roomPrices = Object.fromEntries(products);
+  for (const id of Object.keys(prices.room)) if (!Object.hasOwn(roomPrices, id)) throw new Error(`Keep saved room ID ${id}; room removal needs a save migration`);
+  prices.room = roomPrices;
   const packModule = { exports: {} };
   const compiled = ts.transpileModule(read('constants/store-packs.ts'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   });
-  vm.runInNewContext(compiled.outputText, { module: packModule, exports: packModule.exports });
+  vm.runInNewContext(compiled.outputText, {
+    module: packModule, exports: packModule.exports,
+    require(id) {
+      if (id === '@/data/store-prices.json') return prices;
+      if (id === '@/data/room-packs.json') return JSON.parse(read('data/room-packs.json'));
+      throw new Error('Unsupported catalog dependency ' + id);
+    },
+  });
   prices.pack = Object.fromEntries(packModule.exports.STORE_PACKS.map(pack => [pack.id, pack.coinPrice]));
   const outputs = new Map([['data/store-prices.json',json(prices)]]);
   const sources = rooms.map(room => `  ${room.id}: require("@/assets/3d/rooms/${room.id}.png"),`).join('\n');
@@ -42,6 +56,18 @@ export function planCatalog(root) {
   for (const locale of ['en','lv','ru']) {
     const file = `locales/${locale}.json`, data = JSON.parse(read(file));
     data.store.roomStyles = Object.fromEntries(rooms.map(room => [room.id,room[locale]]));
+    for (const room of rooms) {
+      const suffix = room.id.slice(4);
+      const { name, description } = room[locale];
+      const floorName = room.floor.names?.[locale];
+      if (!floorName?.trim()) throw new Error(`Missing ${locale} floor name: ${room.id}`);
+      data.store.roomStyles['wall' + suffix] = { name, description: description.split(' · ')[0] };
+      const pattern = room.floor.pattern;
+      const group = ['classicOak','oak','pine','walnut','cherry','ash','bamboo'].includes(pattern) ? 'boards'
+        : ['herringbone','parquet','tatami'].includes(pattern) ? pattern
+        : ['slate','mosaic','checker','stone','travertine'].includes(pattern) ? 'tile' : 'solid';
+      data.store.roomStyles['floor' + suffix] = { name: floorName, description: data.store.floorTypes[group] };
+    }
     outputs.set(file,json(data));
   }
   const inventory = JSON.parse(read('scripts/3d/inventory.json'));

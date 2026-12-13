@@ -1,3 +1,4 @@
+import { isRoomProduct, ownedOverrides, ownsRoomProduct, type RoomFinishState } from '@/utils/room-finishes';
 import type { CatToyId } from '@/constants/cat-toys';
 import type { CatDecorationId } from '@/constants/cat-decorations';
 import type { CoinTransaction } from '@/types/coin-transaction';
@@ -16,7 +17,7 @@ export type PendingWalletPurchase = {
   kind: PurchaseKind; itemId: string; expectedPrice: number; at: number;
   status: 'pending' | 'confirmed' | 'rejected'; receiptId?: string; rejection?: PurchaseRejection;
   confirmedWallet?: { user_id:string;environment:string;balance:number;revision:number };
-  undo: { wasOwned: boolean; previousSelection?: string; addedInstances: string[] };
+  undo: { wasOwned: boolean; previousSelection?: string; previousFinishes?: RoomFinishState; addedInstances: string[] };
 };
 export type WalletNotice = { id: string; kind: PurchaseKind; itemId: string; reason: PurchaseRejection };
 export const rejectedReceiptId = (id: string) => `rejected:${id}`;
@@ -33,6 +34,8 @@ export function normalizePendingWalletPurchases(value: unknown): PendingWalletPu
         !Number.isSafeInteger(e.expectedPrice) || e.expectedPrice < 0 || !Number.isFinite(e.at) ||
         !['pending','confirmed','rejected'].includes(e.status) || !e.undo || typeof e.undo.wasOwned !== 'boolean' ||
         !Array.isArray(e.undo.addedInstances) || e.undo.addedInstances.some(id => typeof id !== 'string') ||
+        (e.undo.previousFinishes !== undefined && (!e.undo.previousFinishes || typeof e.undo.previousFinishes !== 'object' ||
+          Object.values(e.undo.previousFinishes).some(id => id !== undefined && typeof id !== 'string'))) ||
         (e.undo.previousSelection !== undefined && typeof e.undo.previousSelection !== 'string') ||
         (e.status === 'confirmed' && (typeof e.receiptId !== 'string' || !e.confirmedWallet || !Number.isFinite(e.confirmedWallet.balance) || !Number.isFinite(e.confirmedWallet.revision) || e.confirmedWallet.user_id !== e.userId || e.confirmedWallet.environment !== e.environment)) ||
         (e.status === 'rejected' && !['insufficient_funds','price_changed','already_owned','not_for_sale'].includes(e.rejection!)) || seen.has(e.id)) return false;
@@ -55,7 +58,10 @@ export function createPendingPurchase(save: GameSave, input: Omit<PendingWalletP
   const selection = input.kind === 'room' ? save.pet.roomId : input.kind === 'bed' ? save.pet.bedId : input.kind === 'skin' ? save.pet.catSkinId : undefined;
   const owned = input.kind === 'room' ? save.progress.roomsUnlocked : input.kind === 'bed' ? save.progress.bedsUnlocked : input.kind === 'skin' ? save.progress.skinsUnlocked
     : input.kind === 'toy' ? save.progress.toysUnlocked : input.kind === 'decoration' ? save.progress.decorationsUnlocked : [];
-  return { ...input,status:'pending',undo:{wasOwned:owned.includes(input.itemId),previousSelection:selection,addedInstances:[]} };
+  const previousFinishes = input.kind === 'room' ? { wallId: save.pet.wallId, floorId: save.pet.floorId } : undefined;
+  const wasOwned = input.kind === 'room' && isRoomProduct(input.itemId)
+    ? ownsRoomProduct(owned, input.itemId) : owned.includes(input.itemId);
+  return { ...input,status:'pending',undo:{wasOwned,previousSelection:selection,previousFinishes,addedInstances:[]} };
 }
 
 /** Grant once locally. The durable marker is replaced by the actual receipt. */
@@ -83,8 +89,8 @@ export function applyProvisionalPurchase(save: GameSave, purchase: PendingWallet
   return next;
 }
 
-function cleanRooms(pet: PetProfile, clean: (layout: RoomLayout & { roomId?: string }) => RoomLayout & { roomId?: string }): PetProfile {
-  const normalized = (layout: RoomLayout & { roomId?: string }) => {
+function cleanRooms(pet: PetProfile, clean: (layout: RoomLayout & RoomFinishState) => RoomLayout & RoomFinishState): PetProfile {
+  const normalized = (layout: RoomLayout & RoomFinishState) => {
     const next = clean(layout);
     return {...next,roomLayerOrder:normalizeRoomLayerOrder(next)};
   };
@@ -109,7 +115,16 @@ export function rejectProvisionalPurchase(save: GameSave, purchase: PendingWalle
       const fallback = purchase.undo.previousSelection && progress[key].includes(purchase.undo.previousSelection) ? purchase.undo.previousSelection
         : purchase.kind === 'room' ? 'room1' : purchase.kind === 'skin' ? progress.skinsUnlocked[0] ?? 'orange' : undefined;
       if (reason !== 'already_owned' && !purchase.undo.wasOwned) {
-        if (purchase.kind === 'room') pet = cleanRooms(pet,layout => layout.roomId === id ? {...layout,roomId:fallback} : layout);
+        if (purchase.kind === 'room') {
+          const previous = ownedOverrides(purchase.undo.previousFinishes ?? {}, progress.roomsUnlocked);
+          pet = cleanRooms(pet, layout => {
+            const keep = ownedOverrides(layout, progress.roomsUnlocked);
+            const reset = layout.roomId === id;
+            return { ...layout, roomId: reset ? fallback : layout.roomId,
+              wallId: keep.wallId ?? (reset || layout.wallId ? previous.wallId : undefined),
+              floorId: keep.floorId ?? (reset || layout.floorId ? previous.floorId : undefined) };
+          });
+        }
         if (purchase.kind === 'bed') pet = cleanRooms(pet,layout => layout.bedId === id ? {...layout,bedId:fallback,bedScale:undefined,bedFlipped:undefined,bedRotationDegrees:undefined} : layout);
         if (purchase.kind === 'skin' && pet.catSkinId === id) pet = {...pet,catSkinId:fallback};
       }

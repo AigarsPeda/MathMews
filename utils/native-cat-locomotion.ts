@@ -13,13 +13,34 @@ export const CAT_JUMP_PREPARE = .08;
 export const CAT_JUMP_TOUCHDOWN = jumpProfile.touchdown;
 export const CAT_JUMP_HIND_TOUCHDOWN = jumpProfile.hindTouchdown;
 
+/** For a climb, reserve a short descent onto the support. Solving the
+ * parabola for its apex avoids an almost flat arrival on tall furniture. */
+export function catClimbArc(rise: number, scale: number) {
+  const clearance = .07 * scale;
+  return (Math.sqrt(Math.max(0, rise) + clearance) + Math.sqrt(clearance)) ** 2 / 4;
+}
+
+/** Shift the tuck toward the apex of a direct jump. The flight clock,
+ * takeoff, both touchdowns and the contact velocities stay unchanged. */
+export function catJumpPosePhase(phase: number, rise: number, arc: number) {
+  'worklet';
+  if (phase <= CAT_JUMP_TAKEOFF || phase >= CAT_JUMP_TOUCHDOWN || arc <= 0) return phase;
+  const span = CAT_JUMP_TOUCHDOWN - CAT_JUMP_TAKEOFF;
+  const t = (phase - CAT_JUMP_TAKEOFF) / span;
+  const apexOffset = Math.max(-.5, Math.min(.5, rise / (8 * arc)));
+  // Follow part of the offset so the wrists still have time to unfold.
+  return phase - span * .24 * apexOffset * 16 * t * t * (1 - t) ** 2;
+}
+
 /** A planned, small landing adjustment starts after takeoff. The head leads
  * the body; ordinary jumps retain their fixed heading throughout. */
 export function catJumpAim(from: Vec3, to: Vec3, progress: number, landingHeading?: number) {
   'worklet';
   const heading=Math.atan2(to[0]-from[0],to[2]-from[2]);
   const delta=landingHeading===undefined ? 0 : Math.atan2(Math.sin(landingHeading-heading),Math.cos(landingHeading-heading));
-  const t=Math.max(0,Math.min(1,progress)),blend=Math.max(0,Math.min(1,(t-.25)/.65));
+  // Spread the planned yaw across the flight so a short jump can still
+  // align with a narrow seat without a last-second swivel.
+  const t=Math.max(0,Math.min(1,progress)),blend=Math.max(0,Math.min(1,(t-.14)/.80));
   return { heading:heading+delta*blend*blend*(3-2*blend),headTurn:Math.max(-.12,Math.min(.12,delta*.25))*Math.sin(Math.PI*t) };
 }
 
@@ -36,7 +57,7 @@ export function catJumpEffort(from: Vec3, to: Vec3, scale: number, height = .35*
  * every jump for the same time. Units are relative to the cat's own size. */
 export function catJumpDuration(from: Vec3, to: Vec3, height: number, scale: number): number {
   const flight = Math.max(Math.sqrt(8 * height / (jumpProfile.gravity * scale)),
-    Math.hypot(to[0] - from[0], to[2] - from[2]) / (7 * scale));
+    Math.hypot(to[0] - from[0], to[2] - from[2]) / (jumpProfile.horizontalSpeed * scale));
   return Math.max(jumpProfile.minDuration, Math.min(jumpProfile.maxDuration,
     flight / (CAT_JUMP_TOUCHDOWN - CAT_JUMP_TAKEOFF) * (catJumpEffort(from,to,scale,height)<.8 ? .9 : 1)));
 }
@@ -334,5 +355,5 @@ export function catCurveStride(path: readonly Vec3[], position: Vec3, scale: num
     const angle=Math.acos(Math.max(-1,Math.min(1,((b[0]-a[0])*(c[0]-b[0])+(b[2]-a[2])*(c[2]-b[2]))/(before*after))));
     curvature=Math.max(curvature,angle*scale/((before+after)/2));
   }
-  return Math.max(.36,.8/Math.max(1,curvature*2));
+  return Math.max(.48, CAT_GAITS.walk.stride / Math.max(1, curvature * 1.8));
 }

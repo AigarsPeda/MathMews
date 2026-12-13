@@ -1,3 +1,4 @@
+import { isRockingChair } from '@/constants/sofa-decorations';
 import type { NativeRoomObject, NativeRoomWorld, Vec3 } from '@/utils/native-room-world';
 import { catJumpPoint, catJumpDuration, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { CAT_FURNITURE } from '@/constants/cat-furniture';
@@ -124,7 +125,7 @@ export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point
       }
     }
     const furniture = CAT_FURNITURE[object.modelId];
-    if (!object.seat || !furniture && !/^(kitchenChair|chairRockingOak|sofa)/.test(object.modelId)
+    if (!object.seat || !furniture && !isRockingChair(object.modelId) && !/^(kitchenChair|sofa)/.test(object.modelId)
       || object.modelId === 'sofaPillow' || object.seat[1] - floor > 1.65 * scale) continue;
     // Reserve room for all four paws on the cushion, excluding narrow miniatures.
     if (Math.min(max[0] - min[0], max[2] - min[2]) < .65 * scale) continue;

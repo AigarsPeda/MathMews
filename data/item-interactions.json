@@ -1283,5 +1283,279 @@
   },
   "bathroomLightStrip": {
     "cat": "investigate"
+  },
+  "kitchenLoftRange": {
+    "open": "oven",
+    "power": "heat",
+    "cat": "investigate"
+  },
+  "kitchenLoftSink": {
+    "open": "doors",
+    "power": "water",
+    "cat": "investigate"
+  },
+  "kitchenLoftPantry": {
+    "open": "drawers",
+    "cat": "investigate"
+  },
+  "kidsCottageBed": {
+    "cat": "investigate"
+  },
+  "kidsMoonPoster": {
+    "cat": "investigate"
+  },
+  "kidsTrain": {
+    "cat": "investigate"
+  },
+  "winterTree": {
+    "cat": "investigate"
+  },
+  "winterGarland": {
+    "cat": "investigate"
+  },
+  "sofaLoft": {
+    "cat": "investigate"
+  },
+  "livingDuo": {
+    "cat": "investigate"
+  },
+  "livingPouf": {
+    "cat": "investigate"
+  },
+  "chairSling": {
+    "cat": "investigate"
+  },
+  "livingLowTable": {
+    "cat": "investigate"
+  },
+  "bedroomBedLoft": {
+    "cat": "investigate"
+  },
+  "bedroomLoftPanel": {
+    "cat": "investigate"
+  },
+  "bedroomLoftStand": {
+    "cat": "investigate"
+  },
+  "bedroomOakStool": {
+    "cat": "investigate"
+  },
+  "chairCove": {
+    "cat": "investigate"
+  },
+  "plantOlive": {
+    "cat": "investigate"
+  },
+  "lampTableReading": {
+    "cat": "investigate"
+  },
+  "curtainLoft": {
+    "cat": "investigate"
+  },
+  "kitchenLoftIsland": {
+    "cat": "investigate"
+  },
+  "kitchenBarStoolLoft": {
+    "cat": "investigate"
+  },
+  "kitchenLoftUtensils": {
+    "cat": "investigate"
+  },
+  "kitchenLoftJar": {
+    "cat": "investigate"
+  },
+  "lampPendantLoft": {
+    "cat": "investigate"
+  },
+  "kitchenGraphiteOven": {
+    "cat": "investigate",
+    "open": "oven",
+    "power": "heat"
+  },
+  "kitchenGraphiteSink": {
+    "cat": "investigate",
+    "open": "doors",
+    "power": "water"
+  },
+  "kitchenGraphiteCounter": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "kitchenGraphitePantry": {
+    "cat": "investigate",
+    "open": "doors"
+  },
+  "kitchenGraphiteIsland": {
+    "cat": "investigate",
+    "power": "heat"
+  },
+  "kitchenBarStoolWire": {
+    "cat": "investigate"
+  },
+  "kitchenGraphiteHood": {
+    "cat": "investigate"
+  },
+  "kitchenEspresso": {
+    "cat": "investigate",
+    "power": "machine"
+  },
+  "kitchenCupTray": {
+    "cat": "investigate"
+  },
+  "kitchenCanisters": {
+    "cat": "investigate"
+  },
+  "kitchenWireBasket": {
+    "cat": "investigate"
+  },
+  "kitchenThermos": {
+    "cat": "investigate"
+  },
+  "bathroomShowerSpa": {
+    "cat": "investigate"
+  },
+  "bathroomBathSpa": {
+    "cat": "investigate"
+  },
+  "bathroomSpaVanity": {
+    "cat": "investigate",
+    "open": "doors",
+    "power": "water"
+  },
+  "bathroomMirrorSpa": {
+    "cat": "investigate"
+  },
+  "bathroomLightLedge": {
+    "cat": "investigate"
+  },
+  "bathroomBotanicalShelf": {
+    "cat": "investigate"
+  },
+  "windowSpa": {
+    "cat": "investigate",
+    "open": "window"
+  },
+  "bedroomBedCitrus": {
+    "cat": "investigate"
+  },
+  "deskCitrus": {
+    "cat": "investigate"
+  },
+  "computerDual": {
+    "cat": "investigate",
+    "power": "screen"
+  },
+  "chairShell": {
+    "cat": "investigate"
+  },
+  "chairSwivel": {
+    "cat": "investigate"
+  },
+  "bedroomCitrusDresser": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "bedroomCitrusStand": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "kidsBookCubby": {
+    "cat": "investigate"
+  },
+  "kidsDisplayShelf": {
+    "cat": "investigate"
+  },
+  "kidsSunsetPoster": {
+    "cat": "investigate"
+  },
+  "lampTableCube": {
+    "cat": "investigate"
+  },
+  "rugCloud": {
+    "cat": "investigate"
+  },
+  "sofaPoppy": {
+    "cat": "investigate"
+  },
+  "tablePoppy": {
+    "cat": "investigate"
+  },
+  "deskStudio": {
+    "cat": "investigate",
+    "open": "drawers"
+  },
+  "computerStudio": {
+    "cat": "investigate",
+    "power": "screen"
+  },
+  "shelfGrid": {
+    "cat": "investigate"
+  },
+  "kidsLibrary": {
+    "cat": "investigate"
+  },
+  "kidsLedges": {
+    "cat": "investigate"
+  },
+  "kidsAccentPanel": {
+    "cat": "investigate"
+  },
+  "kidsGalleryPoster": {
+    "cat": "investigate"
+  },
+  "rugSquare": {
+    "cat": "investigate"
+  },
+  "kidsSketchbook": {
+    "cat": "investigate"
+  },
+  "sofaLilac": {
+    "cat": "investigate"
+  },
+  "chairPebble": {
+    "cat": "investigate"
+  },
+  "shelfLibrary": {
+    "cat": "investigate"
+  },
+  "computerMeadow": {
+    "cat": "investigate",
+    "power": "screen"
+  },
+  "kidsDuskPoster": {
+    "cat": "investigate"
+  },
+  "kidsNotesPoster": {
+    "cat": "investigate"
+  },
+  "kidsPencils": {
+    "cat": "investigate"
+  },
+  "kidsCrib": {
+    "cat": "investigate"
+  },
+  "kidsChangingTable": {
+    "cat": "investigate"
+  },
+  "chairRockingNursery": {
+    "cat": "investigate"
+  },
+  "kidsTeddyShelf": {
+    "cat": "investigate"
+  },
+  "rugJute": {
+    "cat": "investigate"
+  },
+  "lampCloud": {
+    "cat": "investigate"
+  },
+  "kidsToyChest": {
+    "cat": "investigate"
+  },
+  "kidsBearPoster": {
+    "cat": "investigate"
+  },
+  "kidsWickerBasket": {
+    "cat": "investigate"
   }
 }

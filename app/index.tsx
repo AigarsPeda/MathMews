@@ -1,3 +1,5 @@
+import { roomSurfaces } from '@/utils/room-finishes';
+import type { FloorPlanRooms } from '@/utils/home-floor-plan';
 import { triggerHaptic } from "@/utils/haptics";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
 import { PuzzleColors } from "@/constants/puzzle-theme";
@@ -9,6 +11,7 @@ import { HomeRoomStage } from "@/components/home/HomeRoomStage";
 import { HomePuzzleHint } from "@/components/home/HomePuzzleHint";
 import { shouldMountNativeRoom } from "@/utils/native-scene-cache";
 import { getCatHomeRoomId, previewHomeRoom } from "@/utils/home-rooms";
+import { renameHomeRoom } from "@/utils/home-room-names";
 import { HOME_ROOM_IDS, roomTravelDirection, type HomeRoomId, type RoomEntry } from "@/constants/home-rooms";
 import { useRoomTransition } from "@/hooks/use-room-transition";
 import { GameHeaderStats } from "@/components/economy/GameHeaderStats";
@@ -111,6 +114,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     removeToyFromRoom,
     scalePlacedToy,
     rotatePlacedToy,
+    setFurnitureColor,
     setRoomItemRotation,
     moveRoomLayerItem,
     rotatePlacedDecoration,
@@ -139,6 +143,9 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     return () => cancelIdleCallback(task);
   }, [isReady, hasCompletedOnboarding, router]));
   const roomEditor = useRoomEditor(pet, setPet, progress);
+  const handleRenameRoom = useCallback((roomId: HomeRoomId, name: string) => {
+    setPet(current => renameHomeRoom(current, roomId, name));
+  }, [setPet]);
   const storedItems = useMemo(() => storedRoomItems(pet, progress), [pet, progress]);
   const wisdom = useMemo(() => computePetWisdom(progress.puzzlesSolved, lifetimePuzzleIds(progress)),
     [progress]);
@@ -150,6 +157,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     setDecoratingRoom(current => active ? roomId : current === roomId ? null : current);
   }, [cancelPlacementDraft]);
   const preloadedRooms = useMemo(() => HOME_ROOM_IDS.map(id => previewHomeRoom(pet, id)), [pet]);
+  const floorPlanRef = useRef<FloorPlanRooms>({});
   const stagedRooms = useMemo(() => new Map(preloadedRooms.map(room => [room, withRoomPlacementDraft(room,
     placementDraft && placementDraft.roomId === room.homeRoomId ? placementDraft.draft : undefined)])), [preloadedRooms, placementDraft]);
   const { transition, progress: roomSlideProgress, visit: slideToRoom, ready: roomSceneReady } = useRoomTransition(pet, visitHomeRoom);
@@ -617,9 +625,10 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   const renderStage = (savedRoomPet: PetProfile, visible: boolean) => {
     const draft = placementDraft && placementDraft.roomId === savedRoomPet.homeRoomId ? placementDraft.draft : undefined;
     const roomPet = stagedRooms.get(savedRoomPet) ?? savedRoomPet;
+    const finishes = roomSurfaces(roomPet);
     return (
     <HomeRoomStage
-      key={`${roomPet.homeRoomId ?? "livingRoom"}:${roomPet.roomId ?? "room1"}`}
+      key={`${roomPet.homeRoomId ?? "livingRoom"}:${finishes.wall}:${finishes.floor}`}
       worldClock={worldClock}
       nativeSceneMounted={shouldMountNativeRoom(roomPet.homeRoomId ?? "livingRoom")}
       roomVisible={visible && !transition}
@@ -628,6 +637,9 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onSceneReady={roomSceneReady}
       roomEntry={catEntry && catEntry.roomId === roomPet.homeRoomId ? catEntry.entry : undefined}
       homeRoomId={roomPet.homeRoomId}
+      homeRoomNames={pet.homeRoomNames}
+      onRenameHomeRoom={handleRenameRoom}
+      floorPlanRef={floorPlanRef}
       onVisitHomeRoom={handleVisitRoom}
       catHomeRoomId={getCatHomeRoomId(pet)}
       onSendCatToRoom={handleCatRoomArrival}
@@ -655,11 +667,13 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       catSkinId={pet.catSkinId}
       stats={pet.stats}
       wisdom={wisdom}
-      roomId={roomPet.roomId}
+      roomId={finishes.wall}
+      floorId={finishes.floor}
       roomPetOffset={roomPet.roomPetOffset}
       bedId={roomPet.bedId}
       roomBedOffset={roomPet.roomBedOffset}
       bedFlipped={roomPet.bedFlipped}
+      bedColor={roomPet.bedColor}
       bedRotationDegrees={roomPet.bedRotationDegrees}
       bedScale={roomPet.bedScale}
       placedToys={roomPet.placedToys}
@@ -697,6 +711,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onPlacedToyRemove={handleRemoveToy}
       onScalePlacedToy={handleScalePlacedToy}
       onRotatePlacedToy={handleRotatePlacedToy}
+      onSetFurnitureColor={setFurnitureColor}
       onSetRoomItemRotation={handleSetRoomItemRotation}
       onOpenMathStats={handleOpenMathStats}
       onAnimationComplete={handleAnimationComplete}

@@ -13,23 +13,26 @@ const bathtubIds = ['bathroomBathOvalWhite', 'bathroomBathOvalSage', 'bathroomBa
   'bathroomJacuzziWhite', 'bathroomJacuzziSage'];
 const newBathroomIds = ['bathroomDoubleVanity', 'bathroomShowerCabin', 'bathroomLaundryHamper', 'bathroomTowelStand', ...bathtubIds];
 const bathroomLights = Array.from(load('@/constants/bathroom-decorations').BATHROOM_LIGHT_DECORATION_IDS);
-newBathroomIds.push(...bathroomLights);
+newBathroomIds.push('bathroomShowerSpa', 'bathroomBathSpa', 'bathroomSpaVanity', 'bathroomBotanicalShelf', ...bathroomLights);
 const feederIds = Array.from(load('@/constants/cat-supplies-decorations').CAT_FEEDER_DECORATION_IDS);
 const collections = {
   catItems: feederIds,
-  chairs: ['kitchenBarStoolOak', 'kitchenBarStoolMetal', 'kitchenBarStoolVelvet', 'kitchenChairWindsor', 'kitchenChairMint', 'kitchenChairUpholstered', 'kitchenChairBistro', 'chairRockingOak'],
-  living: ['chairRockingOak', 'livingFireplaceCream'],
+  plants: ['plantOlive'],
+  desks: ['deskStudio', 'deskCitrus'], computers: ['computerMeadow', 'computerStudio', 'computerDual'],
+  tables: ['tablePoppy'], furniture: ['shelfLibrary', 'shelfGrid'],
+  chairs: ['chairRockingNursery', 'chairPebble', 'chairShell', 'chairSwivel', 'kitchenBarStoolWire', 'kitchenBarStoolLoft', 'chairCove', 'chairSling', 'kitchenBarStoolOak', 'kitchenBarStoolMetal', 'kitchenBarStoolVelvet', 'kitchenChairWindsor', 'kitchenChairMint', 'kitchenChairUpholstered', 'kitchenChairBistro', 'chairRockingOak'],
+  living: ['livingDuo', 'livingPouf', 'livingLowTable', 'chairRockingOak', 'livingFireplaceCream', 'winterTree', 'winterGarland'],
   sofas: sofaIds, bathroom: newBathroomIds,
   carpets: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.carpets).filter(id => id.startsWith('rug')),
-  windows: ['windowWhiteClassic', 'windowOakWide', 'windowArched', 'windowRoundPorthole'],
+  windows: ['windowSpa', 'windowWhiteClassic', 'windowOakWide', 'windowArched', 'windowRoundPorthole'],
   doors: ['doorOakPanel', 'doorMintGlass', 'doorBarnSliding'],
-  lamps: ['lampFloorArc', 'lampFloorTripod', 'lampFloorPaper', 'lampTableMushroom', 'lampTableCeramic', 'lampTableBanker', ...bathroomLights],
+  lamps: ['lampCloud', 'lampTableCube', 'lampPendantLoft', 'lampTableReading', 'lampFloorArc', 'lampFloorTripod', 'lampFloorPaper', 'lampTableMushroom', 'lampTableCeramic', 'lampTableBanker', ...bathroomLights],
   curtains: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.curtains),
   kitchen: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.kitchen).filter(id => id.startsWith('kitchen')),
-  bedroom: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.bedroom).filter(id => id.startsWith('bedroom')),
+  bedroom: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.bedroom).filter(id => id.startsWith('bedroom') || id.startsWith('kids')),
   halloween: Array.from(sections.DECORATION_IDS_BY_STORE_TAB.halloween) };
 const ids = Array.from(new Set(Object.values(collections).flat()));
-assert.equal(ids.length, 116);
+assert.equal(ids.length, 200);
 const { tryPurchaseDecoration, getDecorationStorePrice } = load('@/utils/decoration-store');
 const { appendPlacedDecoration } = load('@/utils/room-placement');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
@@ -63,6 +66,16 @@ for (const [section, items] of Object.entries(collections)) {
     assert.equal(bought.result, 'purchased');
     assert.equal(bought.walletCoins, 100 - price.amount);
     const placed = appendPlacedDecoration([], id);
+    if (id === 'lampPendantLoft' || id === 'kitchenGraphiteHood') {
+      const { WALL_PLACEMENT_TOP } = load('@/constants/room-geometry');
+      const { createRoomPlacementResolver } = load('@/utils/room-item-placement');
+      for (const scale of [.7, placed[0].scale, 2.2]) {
+        const scene = native.buildNativeRoomWorld({ ...base, decorations: [{ ...placed[0], scale }] });
+        const [lamp] = scene.objects;
+        assert.ok(Math.abs(lamp.max[1] - WALL_PLACEMENT_TOP) < .001);
+        assert.equal(createRoomPlacementResolver(scene, [lamp.instanceId]).feedback(lamp).boundaries.length, 0);
+      }
+    }
     placed[0].offset = { x: .15, y: -.2 };
     placed[0].scale = 1.3;
     placed[0].wallFlipped = canFlipWallDecoration(id);
@@ -142,7 +155,7 @@ const compactKitchenIds = collections.kitchen.filter(id => id.startsWith('kitche
     'kitchenSinkCabinet','kitchenRange','kitchenIsland'].includes(id));
 for (const id of compactKitchenIds) {
   const placed = appendPlacedDecoration([], id)[0];
-  assert.equal(placed.scale, .9, `${id}: compact purchase default`);
+  assert.equal(placed.scale, id.startsWith('kitchenModernFridge') ? 1.1 : .9, `${id}: kitchen purchase default`);
   assert.equal(load('@/constants/decoration-variants').getDecorationDefaultPlacementScale(id), placed.scale, 'Store previews use the purchased size');
   for (const scale of [undefined, .7, .9, 1, 1.5, 2.2]) {
     const save = createDefaultGameSave();
@@ -262,6 +275,7 @@ for (const width of [320,390,414,768]) {
   const deviceFactor = (1 + (width + 32) / 390) / 2;
   const options = {width,height:width*1.1,petSize:roomSizes.ROOM_CAT_SIZE*deviceFactor,
     sizeScale:roomSizes.ROOM_OBJECT_SCALE*deviceFactor,decorations:[],toys:[]};
+  const measurements = new Map();
   const measure = (item, label) => {
     const world = native.buildNativeRoomWorld({...options,...item});
     const object = world.objects[0];
@@ -274,6 +288,10 @@ for (const width of [320,390,414,768]) {
     if (object.solid) assert.ok(dimensions[0]*dimensions[2] < roomSpan*roomSpan*.35,`${label}: leaves floor space for the cat`);
     const resolver = createRoomPlacementResolver(world), fitted = resolver.nearestFree(object);
     assert.ok(fitted && resolver.canPlace(fitted),`${label}: default size has a valid placement at ${width}`);
+    if (!measurements.has(label)) {
+      measurements.set(label, { width: dimensions[0], height: dimensions[1], depth: dimensions[2],
+        seat: object.seat?.[1] - native.FLOOR_Y, base: object.min[1] - native.FLOOR_Y });
+    }
     measuredItems++;
     return dimensions;
   };
@@ -289,6 +307,37 @@ for (const width of [320,390,414,768]) {
   }
   for (const id of beds.CAT_BED_IDS) measure({bedId:id,bedScale:beds.getBedPlacementScale(id)},`bed/${id}`);
   for (const id of toys.CAT_TOY_IDS) measure({toys:placements.appendPlacedToy([],id)},`toy/${id}`);
+
+  // Compare actual contacts, ignoring the heights of pillows, books and lamps.
+  const at = id => measurements.get(id);
+  const sofas = sections.DECORATION_IDS_BY_STORE_TAB.sofas.map(at);
+  const widest = Math.max(...sofas.map(o => o.width));
+  const lowest = Math.min(...sofas.map(o => o.seat));
+  for (const id of ['bedroomBedCitrus', 'bedroomBedLoft', 'bedroomDoubleBed','bedroomBedRose','bedroomBedLilac',...beds.HUMAN_BED_IDS.map(key => `bed/${key}`)]) {
+    const bed = at(id);
+    assert.ok(bed.depth > widest && bed.depth < roomSpan * .65, `${id}: longer than a sofa, room for an aisle at ${width}`);
+    assert.ok(bed.width >= at('sofaBlueClassic').width * .90 && bed.width < bed.depth, `${id}: full sleeping surface`);
+    const bedside = at('bedroomNightstand').seat;
+    assert.ok(bed.seat > bedside && bed.seat < bedside * 1.45, `${id}: mattress near the bedside table`);
+  }
+  for (const id of ['tablePoppy','livingSmallTable','livingTable','japaneseTable','tableTan','tablePink','tableBlue','tablePurple']) {
+    assert.ok(at(id).seat < lowest, `${id}: lower than all sofa cushions`);
+  }
+  for (const id of ['chairShell','chairSwivel','chairOfficeA','chairOfficeMain','chairClassicA','chairGamingA']) {
+    for (const desk of ['deskStudio','deskCitrus','deskOffice','deskWoodA','officeDrawingTable','bedroomVanity']) {
+      const ratio = at(id).seat / at(desk).seat;
+      assert.ok(ratio > .51 && ratio < .7, `${id} leaves knee space at ${desk}`);
+    }
+  }
+  for (const id of ['kitchenBarStoolOak','kitchenBarStoolMetal','kitchenBarStoolVelvet']) {
+    assert.ok(at(id).seat > at('kitchenChairMint').seat && at(id).seat < at('kitchenModernIslandSage').seat * .8,
+      `${id}: taller than a dining chair with space under the island`);
+  }
+  for (const id of ['officeGlassWall','officePartition']) {
+    assert.ok(Math.abs(at(id).base) < .02 && at(id).height > at('deskOffice').height * 1.8, `${id}: standing room divider`);
+  }
+  assert.ok(at('officeLongRack').width > at('officeRack').width * 1.2, 'Long rack has wider shelves');
+  assert.ok(at('bathroomToiletPaper').height > at('bathroomToiletPaper').width * .85, 'Paper roll has volume');
 }
 // Compare related items at the baseline room size, rather than sprite framing.
 const dimensions = id => {
@@ -297,6 +346,73 @@ const dimensions = id => {
   return object.max.map((value,axis) => value-object.min[axis]);
 };
 const diningHeight = dimensions('kitchenDiningTable')[1], chairHeight = dimensions('kitchenChairMint')[1];
+const kitchen = sections.DECORATION_IDS_BY_STORE_TAB.kitchen;
+for (const id of ['kitchenModernIslandSage', 'kitchenBarStoolOak', 'kitchenModernSinkSage',
+  'kitchenModernCounterSage', 'kitchenModernInductionSage', 'kitchenModernFridgeSage',
+  'kitchenModernWallCabinetSage', 'kitchenWallCabinetSage', 'kitchenModernFloorShelfSage',
+  'kitchenModernShelfSage', 'kitchenMicrowave', 'kitchenBreadBasket', 'windowPlain', 'plantTallGreen']) {
+  assert.equal(kitchen.filter(item => item === id).length, 1, `${id} is available once in the kitchen`);
+}
+const island = native.buildNativeRoomWorld({ ...base, sizeScale: roomSizes.ROOM_OBJECT_SCALE,
+  decorations: appendPlacedDecoration([], 'kitchenModernIslandSage') }).objects[0];
+const worktop = native.NATIVE_MODEL_CATALOG[island.modelId].supportSurfaces[0];
+assert.ok(worktop.max[1] * island.scale - dimensions('kitchenBarStoolOak')[1] > .14,
+  'The padded stool leaves legroom below the stone surface at shop scale');
+const bathroom = sections.DECORATION_IDS_BY_STORE_TAB.bathroom;
+for (const id of ['bathroomBathClawfootCream', 'bathroomWcFurniture', 'bathroomMirror', 'bathroomLightGlobe',
+  'bathroomShowerBin', 'bathroomLaundryHamper', 'bathroomTowelStand', 'bathroomHangingTowel', 'bathroomBathWindow',
+  'bathroomSmallShelf', 'bathroomWcAni', 'rugBraidedRound', 'bathroomBathCarpet', 'plantB']) {
+  assert.equal(bathroom.filter(item => item === id).length, 1, `${id} is available once in the bathroom`);
+}
+const [washerWidth, washerHeight] = dimensions('bathroomShowerBin');
+assert.ok(dimensions('bathroomLaundryHamper')[1] < washerHeight && washerWidth < dimensions('bathroomWcFurniture')[0],
+  'The hamper fits below the front loader and the washstand is wider');
+const [windowWidth, windowHeight] = dimensions('bathroomBathWindow');
+assert.ok(windowWidth > 2 * windowHeight, 'The high window fits above the bath');
+for (const id of ['bathroomMirror', 'bathroomHangingTowel']) {
+  for (const wallFlipped of [false, true]) {
+    const item = { ...appendPlacedDecoration([], id)[0], wallFlipped };
+    const fixture = native.buildNativeRoomWorld({ ...base, decorations: [item] }).objects[0];
+    assert.ok(Math.abs(fixture.min[wallFlipped ? 0 : 2] - geometry.WALL_MOUNT_PLANE) < .001,
+      `${id} mounts flush without sinking into either wall`);
+  }
+}
+const washstand = native.NATIVE_MODEL_CATALOG.bathroomWcFurniture;
+assert.equal(washstand.interactionParts.filter(part => part.mode === 'open').length, 2);
+const stream = washstand.interactionParts.find(part => part.mode === 'water');
+const [left, right] = washstand.supportSurfaces;
+assert.ok(stream.pivot[0] > left.max[0] && stream.pivot[0] < right.min[0] && stream.pivot[1] > left.max[1],
+  'The tap runs into the raised basin between the dry parts of the counter');
+const bedroom = sections.DECORATION_IDS_BY_STORE_TAB.bedroom;
+for (const id of ['bedroomDoubleBed', 'bedroomNightstand', 'bedroomWardrobe', 'japaneseSeat',
+  'bedroomRug', 'bedroomSlippers', 'windowOakWide', 'curtainBlueDrape', 'livingShelvingB',
+  'shelfWood', 'plantB', 'officeClockAni', 'poster2', 'poster4', 'wallSpotBellRose']) {
+  assert.equal(bedroom.filter(item => item === id).length, 1, `${id} is available once in the bedroom`);
+}
+const [bedWidth, headboardHeight] = dimensions('bedroomDoubleBed');
+const [seatWidth, seatHeight] = dimensions('japaneseSeat');
+const [nightstandWidth, nightstandHeight] = dimensions('bedroomNightstand');
+assert.ok(nightstandWidth < seatWidth && seatWidth < bedWidth && bedWidth < dimensions('bedroomRug')[0],
+  'The bedside table and chair fit beside the double bed, with the rug extending past its foot');
+assert.ok(nightstandHeight < seatHeight && seatHeight < headboardHeight && headboardHeight < dimensions('bedroomWardrobe')[1],
+  'The bedroom pieces have compatible purchase heights');
+const living = sections.DECORATION_IDS_BY_STORE_TAB.living;
+for (const id of ['sofaBlueClassic', 'livingSmallTable', 'carpetSmall', 'sofaPillow', 'livingShelvingA',
+  'livingShelvingB', 'shelfWood', 'plantTallGreen', 'officeClockAni', 'japaneseCup', 'booksPile']) {
+  assert.equal(living.filter(item => item === id).length, 1, `${id} is available once in the living room`);
+}
+const [diameter, coffeeHeight, depth] = dimensions('livingSmallTable');
+const [sofaWidth] = dimensions('sofaBlueClassic');
+const blueSofa = native.buildNativeRoomWorld({ ...base, petSize: roomSizes.ROOM_CAT_SIZE, sizeScale: roomSizes.ROOM_OBJECT_SCALE,
+  decorations: appendPlacedDecoration([], 'sofaBlueClassic') }).objects[0];
+assert.ok(Math.abs(diameter - depth) < .01 && diameter > sofaWidth * .32 && diameter < sofaWidth * .5,
+  'The round table fits in front of one cushion at the default shop sizes');
+assert.ok(coffeeHeight < blueSofa.seat[1] - native.FLOOR_Y && coffeeHeight < diningHeight,
+  'The coffee table stays below seat height');
+assert.ok(dimensions('carpetSmall')[0] > diameter && dimensions('carpetSmall')[0] < sofaWidth,
+  'The cloud rug spans the coffee table without covering the full sofa width');
+assert.ok(dimensions('livingBook')[0] + dimensions('japaneseCup')[0] < diameter,
+  'The journal and cup fit side by side');
 assert.ok(diningHeight > .70 && diningHeight < .82 && chairHeight > diningHeight && chairHeight < .95,
   'Dining surfaces and chair backs use compatible human dimensions in the baseline room');
 const starter = createDefaultGameSave().pet;
@@ -309,7 +425,7 @@ for (const id of ['doorOakPanel','doorMintGlass','doorBarnSliding','japaneseDoor
 for (const id of ['lampFloorTripod','lampFloorPaper','bedroomFloorLamp']) {
   assert.ok(dimensions(id)[1]>dimensions('kitchenModernFridgeWhite')[1],`${id}: floor lamps rise above base furniture`);
 }
-for (const id of ['lampTableMushroom','lampTableCeramic','lampTableBanker','lavaLampAni']) {
+for (const id of ['lampTableCube','lampTableReading','lampTableMushroom','lampTableCeramic','lampTableBanker','lavaLampAni']) {
   assert.ok(dimensions(id)[0]<dimensions('tablePurple')[0] && dimensions(id)[2]<dimensions('tablePurple')[2],`${id}: table lamps fit a small table`);
 }
 for (const id of sections.DECORATION_IDS_BY_STORE_TAB.consoles) {

@@ -63,6 +63,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       if (name === 'PetStage') props.set(`PetStage:${p.homeRoomId}`, p);
       // Strings need no host renderer; keep component children and fragments.
       const children = React.Children.toArray(p.children).filter(React.isValidElement);
+      if (name === 'AppBottomSheet' && p.visible && typeof p.children === 'function') children.push(p.children(620));
       if (name === 'CoinCounter' && p.homeAccessory) children.push(p.homeAccessory(false));
       return React.createElement(React.Fragment, null, ...children);
     });
@@ -71,7 +72,9 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   class FlatList extends React.PureComponent {
     render() {
       props.set('FlatList', this.props); counts.set('FlatList', (counts.get('FlatList') ?? 0) + 1);
-      return this.props.data.slice(0, 2).map((item, index) => this.props.renderItem({ item, index }));
+      return this.props.data.slice(0, 2).map((item, index) =>
+        React.createElement(React.Fragment, { key: this.props.keyExtractor?.(item, index) ?? index },
+          this.props.renderItem({ item, index })));
     }
   }
   const petDisplay = { playback: { mood: 'idle' }, baseMood: 'idle', send() {}, isCareBlocked: false, isCareAnimationPlaying: false };
@@ -90,6 +93,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     clearBlockedActivity() {}, startActivity() {}, returnHome() {}, stopActivity() {} };
   const mocks = {
     '@expo/vector-icons': { Feather: view('Feather') },
+    'expo-image': { Image: view('ExpoImage') },
     'expo-font': { useFonts: () => [true, null] },
     '@shopify/react-native-skia': { Canvas: view('Canvas'), Path: view('Path'), Group: view('Group'), DashPathEffect: view('DashPathEffect'),
       Skia: { Path: { Make() { const points = []; return { points, moveTo(x, y) { points.push([x, y]); }, lineTo(x, y) { points.push([x, y]); }, close() {} }; } } } },
@@ -152,7 +156,9 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     '@react-native-async-storage/async-storage': {},
   };
   const drawFrames = new Map();
-  if (screen === 'contact-shadows' || screen === 'lamp-light') {
+  const nativeEffect = ['contact-shadows', 'lamp-light', 'wall-weather'].includes(screen);
+  const sceneEntities = new Set();
+  if (nativeEffect) {
     const matrix = (pose = {}) => ({ pose,
       scaling: scale => matrix({ ...pose, scale }), rotate: heading => matrix({ ...pose, heading }),
       translate: position => matrix({ ...pose, position }) });
@@ -163,6 +169,21 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       scene: { addEntities: () => calls.push(['addShadow']), removeEntities: () => calls.push(['removeShadow']) },
       lightManager: { shadowMapsSupported: true, setPosition: (_light, position) => calls.push(['lightPosition', position]), setDirection() {} },
     };
+    if (screen === 'wall-weather') {
+      // Read the shipped nodes so a renamed or missing Blender layer fails this test.
+      const bytes = fs.readFileSync('assets/3d/native/wall-weather.glb');
+      const { nodes } = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
+      asset.getFirstEntityByName = name => nodes.find(node => node.name === name);
+      nativeContext.transformManager.getTransform = node => ({ translation: node.translation });
+      nativeContext.transformManager.setTransform = (node, { pose }) => {
+        node.translation = pose.position;
+        calls.push([node.name, pose]);
+      };
+      nativeContext.scene = {
+        addEntities: entries => entries.forEach(node => sceneEntities.add(node.name)),
+        removeEntities: entries => entries.forEach(node => sceneEntities.delete(node.name)),
+      };
+    }
     Object.assign(mocks['react-native-filament'], {
       useFilamentContext: () => nativeContext,
       useModel: () => { counts.set('modelHooks', (counts.get('modelHooks') ?? 0) + 1); return { state: 'loaded', asset, rootEntity: entity }; },
@@ -172,7 +193,13 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
         // eslint-disable-next-line react-hooks/exhaustive-deps
         return React.useMemo(() => ({ config }), [config.intensity, config.castShadows]);
       },
-      useEntityInScene() {},
+      useEntityInScene(scene, node) {
+        React.useEffect(() => {
+          if (!node?.name) return;
+          scene.addEntities([node]);
+          return () => scene.removeEntities([node]);
+        }, [scene, node]);
+      },
       // Match the native worklet hook's mount-only effect.
       // eslint-disable-next-line react-hooks/exhaustive-deps
       useWorkletEffect: fn => React.useEffect(fn, []),
@@ -204,14 +231,14 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     mocks['./use-model-shadows'] = { useModelShadows() {} };
     for (const name of ['NativeFoodSpill', 'NativeAirflow', 'NativeFireplace', 'NativeLampLight', 'NativeSpotlightHead',
       'NativeLampGlow', 'NativeContactShadows', 'NativeCurtain', 'NativeItemInteraction', 'NativeFridge',
-      'NativeLightning', 'NativeWorldLighting', 'NativeWindowPane', 'NativeWindowWeather']) mocks[`./${name}`] = { [name]: view(name) };
+      'NativeLightning', 'NativeWorldLighting', 'NativeWindowPane', 'NativeWindowWeather', 'NativeWallWeather']) mocks[`./${name}`] = { [name]: view(name) };
   }
   if (screen === 'clock-hook' || screen === 'mood' || screen === 'home' || screen === 'stage' || screen === 'home-stage') delete mocks['@/hooks/use-world-clock-now'];
   if (screen === 'home') delete mocks['@/hooks/use-cat-bedtime'];
   if (screen === 'room-editor') delete mocks['@/hooks/use-room-editor'];
   function load(id, base = process.cwd()) {
     if (id in mocks) return mocks[id];
-    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(['contact-shadows', 'lamp-light'].includes(screen) && /\/Native(ContactShadows|LampLight)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
+    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(nativeEffect && /\/Native(ContactShadows|LampLight|WallWeather)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
       const name = id.split('/').at(-1);
       return new Proxy({ [name]: view(name) }, { get: (target, key) => key === 'ROOM_NAVIGATION_HEIGHT' ? 52 : key === 'MEAL_RING_SIZE' ? 28 : target[key] ?? view(key) });
     }
@@ -258,6 +285,18 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   function OverlayProbe() { return React.createElement(load('@/components/pet/RoomPlacementOverlay').RoomPlacementOverlay, stageProps); }
   const playback = { kind: 'segment', mood: 'idle' };
   function StageProbe() {
+    if (stageProps.previewFinish || stageProps.previewDecoration || stageProps.previewPacks) {
+      mocks['./NativeRoomScene'] = { NativeRoomScene: view('NativeRoomScene') };
+      mocks['@/components/pet/native/NativeRoomPreview'] = load('./components/pet/native/NativeRoomPreview');
+      if (stageProps.previewPacks) return React.createElement(load('./components/store/StorePacks').StorePacks, {
+        group: 'rooms', owned: game.progress.packsOwned, coins: game.wallet.coins, pendingIds: [],
+        worldClock: game.worldClock, ...stageProps.previewPacks,
+      });
+      return React.createElement(load('./components/store/StorePreviewSheet').StorePreviewSheet, {
+        pet: game.pet, item: { kind: stageProps.previewDecoration ? 'decoration' : 'room',
+          id: stageProps.previewDecoration ?? stageProps.previewFinish, name: 'Preview', owned: false }, coins: 0,
+      });
+    }
     return React.createElement(load('@/components/pet/PetStage').PetStage, {
       name: game.pet.name, petType: 'cat', compact: true, stats: game.pet.stats, wisdom: 0,
       worldClock: game.worldClock, playback, ...stageProps,
@@ -274,6 +313,8 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     { savedRoom: game.pet, homeRoomId: 'livingRoom', commitRoomEdit: actions.setPet, completeRoomActivity: actions.recordInteraction, ...stageProps }); }
   const emptyNativeWorld = { objects: [] };
   function NativeEffectsProbe() {
+    if (screen === 'wall-weather') return React.createElement(load('@/components/pet/native/NativeWallWeather').NativeWallWeather,
+      { active: true, reduceMotion: false, ...stageProps });
     return screen === 'contact-shadows'
       ? React.createElement(load('@/components/pet/native/NativeContactShadows').NativeContactShadows, { world: emptyNativeWorld, active: true, ...stageProps })
       : stageProps.object ? React.createElement(load('@/components/pet/native/NativeLampLight').NativeLampLight, { active: true, ...stageProps }) : null;
@@ -288,7 +329,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       : load('@/hooks/use-world-clock-now').useWorldClockNow(stageProps.intervalMs ?? 5000, stageProps.enabled);
     props.set('clockReading', value); return null;
   }
-  const Screen = screen === 'period-hook' || screen === 'clock-hook' ? ClockHookProbe : screen === 'native-scene' ? NativeSceneProbe : ['contact-shadows', 'lamp-light'].includes(screen) ? NativeEffectsProbe : screen === 'colliders' ? ColliderProbe : screen === 'puzzles' ? load('@/app/puzzles').default : screen === 'home-adapter' ? HomeAdapterProbe : screen === 'drag-target' ? DragTargetProbe : screen === 'room-editor' ? RoomEditorProbe : screen === 'overlay' ? OverlayProbe : screen === 'stage' ? StageProbe : screen === 'mood' ? MoodProbe : screen === 'store' ? load('@/app/store').default : screen === 'home' || screen === 'home-stage' ? load('@/app/index').default : load('@/components/economy/GameHeaderStats').GameHeaderStats;
+  const Screen = screen === 'period-hook' || screen === 'clock-hook' ? ClockHookProbe : screen === 'native-scene' ? NativeSceneProbe : nativeEffect ? NativeEffectsProbe : screen === 'colliders' ? ColliderProbe : screen === 'puzzles' ? load('@/app/puzzles').default : screen === 'home-adapter' ? HomeAdapterProbe : screen === 'drag-target' ? DragTargetProbe : screen === 'room-editor' ? RoomEditorProbe : screen === 'overlay' ? OverlayProbe : screen === 'stage' ? StageProbe : screen === 'mood' ? MoodProbe : screen === 'store' ? load('@/app/store').default : screen === 'home' || screen === 'home-stage' ? load('@/app/index').default : load('@/components/economy/GameHeaderStats').GameHeaderStats;
   const errors = [], onError = error => errors.push(error);
   const root = renderer.createContainer({}, 1, null, false, null, '', onError, onError, onError, null);
   async function update(fn) { await act(async () => { await fn(); }); if (errors.length) throw errors[0]; }
@@ -303,7 +344,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
             lives: game.progress.lives,
           })))))), root, null, null));
   await render();
-  return { drawFrames, props: name => props.get(name), count: name => counts.get(name) ?? 0, calls, load, update,
+  return { drawFrames, sceneEntities, props: name => props.get(name), count: name => counts.get(name) ?? 0, calls, load, update,
     get now() { return clock; },
     get timerCount() { return timers.size; },
     get frameCount() { return frames.size; },
@@ -336,6 +377,101 @@ test(`Home feeds per bite and speaks only on completion (${mode})`, async () => 
       assert.equal(h.props('PetStage:kitchen').stats.hunger, 40 + bite * 5);
     }
     assert.deepEqual(bites, [false, false, false, false, true]);
+  } finally { await h.close(); }
+});
+
+test(`Room pack opens a separate preview and requires a single explicit action after ownership (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const purchases = [], applied = [];
+    let finished = 0;
+    const previewPacks = {
+      homeRoomNames: { bedroom: 'Darba kabinets' },
+      purchasePack: async (...args) => { purchases.push(args); return 'queued'; },
+      applyRoomPack: (...args) => { applied.push(args); return true; },
+      onFurnished: () => { finished++; },
+    };
+    await h.setGame({ wallet: { coins: 300 } });
+    await h.setStage({ previewPacks });
+    const press = name => h.update(() => h.props(name).onPress());
+    await press('pack-suiteModern');
+    const scene = h.props('NativeRoomScene');
+    assert.equal(scene.roomId, 'room34');
+    assert.equal(scene.floorId, 'room26');
+    assert.equal(scene.world.objects.length, 22);
+    assert.equal(scene.world.objects.filter(o => o.modelId === 'sofaLoft' && o.furnitureColor === 'ivory').length, 2);
+    assert.equal(purchases.length, 0);
+    await press('packContents');
+    assert.equal(h.props('FlatList').data.find(item => item.itemId === 'sofaLoft').count, 2);
+    await press('pack-buy');
+    assert.deepEqual(purchases, [['suiteModern', 240]]);
+    assert.equal(h.props('pack-apply'), undefined);
+    await h.setStage({ previewPacks: { ...previewPacks, owned: ['suiteModern'] } });
+    assert.equal(applied.length, 0);
+    assert.equal(h.props('pack-target-livingRoom').accessibilityState.checked, true);
+    assert.equal(h.props('pack-target-bedroom').children.props.children, 'Darba kabinets');
+    await press('pack-target-bedroom');
+    await press('pack-apply');
+    assert.equal(applied.length, 1);
+    assert.deepEqual(applied[0].slice(0, 2), ['suiteModern', 'bedroom']);
+    assert.equal(applied[0][2].width, scene.world.width);
+    assert.equal(h.props('AppBottomSheet').visible, false);
+    await h.update(() => h.props('AppBottomSheet').onDismissComplete());
+    assert.equal(finished, 1);
+    assert.equal(purchases.length, 1);
+  } finally { await h.close(); }
+});
+
+test(`Wall and floor previews preserve the measured room and all furniture poses (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const layout = h.load('@/scripts/fixtures/crowded-living-room.json');
+    const room = {
+      bedId: layout.bedId, roomBedOffset: layout.bedOffset, bedRotationDegrees: 37, bedScale: .9,
+      placedDecorations: layout.decorations, placedToys: layout.toys, roomPetOffset: { x: .1, y: .2 },
+    };
+    await h.setGame({ pet: { ...h.game.pet, ...room, wallId: 'room3', floorId: 'room36' } });
+    await h.setStage({ ...room, onVisitHomeRoom() {} });
+    const measure = (width, height) => h.update(() => h.props('AnimatedView:onLayout')({ nativeEvent: { layout: { width, height } } }));
+    await measure(358, 398);
+    const original = h.props('NativeRoomScene').world;
+    assert.equal(original.objects.length, layout.decorations.length + layout.toys.length + 1);
+    // A detached screen may report a zero frame while the shop opens.
+    await measure(0, 0);
+    for (const [previewFinish, wall, floor] of [['wall24', 'room24', 'room36'], ['floor2', 'room3', 'room2']]) {
+      await h.setStage({ previewFinish });
+      const scene = h.props('NativeRoomScene');
+      assert.equal(scene.roomId, wall);
+      assert.equal(scene.floorId, floor);
+      assert.deepEqual(scene.world, original);
+    }
+  } finally { await h.close(); }
+});
+
+test(`A rug preview replaces only the main rug and leaves the saved layout intact (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const small = { instanceId: 'runner', decorationId: 'rugStripedRunner', scale: .8, offset: { x: .35, y: .1 } };
+    const main = { instanceId: 'main', decorationId: 'carpetRound', rotationDegrees: 30, scale: 3, offset: { x: 0, y: .2 } };
+    const placedDecorations = [small, main];
+    const saved = JSON.stringify(placedDecorations);
+    await h.setGame({ pet: { ...h.game.pet, placedDecorations } });
+    await h.setStage({ placedDecorations, onVisitHomeRoom() {} });
+    await h.update(() => h.props('AnimatedView:onLayout')({ nativeEvent: { layout: { width: 358, height: 398 } } }));
+    const { roomItemAnchor } = h.load('@/utils/room-item-placement');
+    const previous = h.props('NativeRoomScene').world.objects.find(o => o.instanceId === 'main');
+    const anchor = roomItemAnchor(previous, 358);
+    await h.setStage({ previewDecoration: 'carpetSmall' });
+    assert.equal(h.props('NativeRoomScene').world.width, 358);
+    const rugs = h.props('NativeRoomScene').world.objects.filter(o => /carpet|rug/i.test(o.modelId));
+    assert.equal(rugs.length, 2);
+    assert.equal(rugs.find(o => o.instanceId === 'runner').modelId, 'rugStripedRunner');
+    const sample = rugs.find(o => o.instanceId === 'main');
+    assert.equal(sample.modelId, 'carpetSmall');
+    const point = roomItemAnchor(sample, 358);
+    assert.ok(Math.hypot(anchor.x - point.x, anchor.y - point.y) < .01, 'A differently sized rug stays centred on the original');
+    assert.ok(Math.abs(sample.heading - Math.PI / 6) < 1e-6);
+    assert.equal(JSON.stringify(placedDecorations), saved);
   } finally { await h.close(); }
 });
 
@@ -1244,6 +1380,45 @@ test(`native scene callbacks keep identity and enforce current save guards (${mo
   } finally { await h.close(); }
 });
 
+test(`weather replaces only the top layer and paused rain stops drawing ripples (${mode})`, async () => {
+  const h = await harness('wall-weather', compiled);
+  const setWeather = weather => h.setStage({ clock: { realMs: h.now, worldMs: 0, speed: 1, weather } });
+  const expectLayers = (...layers) => assert.deepEqual(h.sceneEntities, new Set(['Wall trim', ...layers]));
+  const rain = () => {
+    expectLayers('rain', ...Array.from({ length: 5 }, (_, i) => 'Ripple ' + i));
+    assert.equal(h.drawFrames.size, 1);
+    const frame = [...h.drawFrames.values()][0];
+    for (let i = 0; i < 10; i++) frame({ timeSinceLastFrame: .1 });
+    return h.calls.slice(-5).map(([, pose]) => pose.position);
+  };
+  try {
+    expectLayers();
+    await setWeather('rain');
+    const positions = rain();
+    await h.setStage({ reduceMotion: true });
+    expectLayers('rain');
+    assert.equal(h.drawFrames.size, 0);
+    await h.setStage({ reduceMotion: false, active: false });
+    expectLayers('rain');
+    assert.equal(h.drawFrames.size, 0);
+    await h.setStage({ active: true });
+    assert.deepEqual(rain(), positions, 'Repeated rain starts at the same water level');
+    await setWeather('clear');
+    expectLayers();
+    await setWeather('leaves');
+    expectLayers('leaves');
+    await setWeather('snow');
+    expectLayers('snow');
+    await setWeather('auto');
+    expectLayers('rain', ...Array.from({ length: 5 }, (_, i) => 'Ripple ' + i));
+    await h.advance(3 * 3_600_000);
+    await h.tick();
+    expectLayers('snow');
+    assert.equal(h.drawFrames.size, 0);
+  } finally { await h.close(); }
+  assert.equal(h.sceneEntities.size, 0);
+});
+
 test(`shadow models stay mounted across visibility changes and resume live previews (${mode})`, async () => {
   const h = await harness('contact-shadows', compiled);
   try {
@@ -1568,7 +1743,9 @@ test(`static room colliders survive navigation and refresh geometry, removals an
   const h = await harness('colliders', compiled);
   try {
     const object = { instanceId: 'furniture', collisionBoxes: [{ min: [0, 0, 0], max: [2, 4, 6] }] };
-    await h.setStage({ objects: [object] });
+    const rug = { ...object, instanceId: 'rug', modelId: 'carpetRound', collidable: false, solid: false };
+    await h.setStage({ objects: [object, rug] });
+    assert.equal(h.props('body:rug:part:0'), undefined, 'Rug mesh bounds never register static Bullet bodies');
     const before = h.count('rigidBody'), changes = h.calls.length;
     for (const roomVisible of [false, true, false, true]) await h.setStage({ roomVisible });
     assert.equal(h.count('rigidBody'), before, 'Unchanged collision geometry must skip room visibility renders');

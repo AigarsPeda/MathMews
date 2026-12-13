@@ -1,10 +1,11 @@
+import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { isOpenableDecorationId, isDecorationOpen } from '@/constants/item-interactions';
 import nativeCatalog from "@/assets/3d/native/catalog.json";
 import { isModernKitchenWallDecoration } from "@/constants/modern-kitchen";
-import { isWindowDecorationId } from "@/constants/window-decorations";
+import { isWindowDecorationId, isWindowFrame } from "@/constants/window-decorations";
 import { isHomeRoomId, isRoomDoor } from "@/constants/home-rooms";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
-import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
+import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import type { CatDecorationId } from "@/constants/cat-decorations";
 import { getDecorationDisplaySize, resolveCatDecorationId } from "@/constants/cat-decorations";
 import {
@@ -15,6 +16,7 @@ import {
   getPlacedDecorationSpriteId,
   getPlacedDecorationWallFlipped,
   resolveDecorationPlacement,
+  supportsWallFit,
 } from "@/constants/decoration-variants";
 import type { CatToyId } from "@/constants/cat-toys";
 import { getToyPlacementScale, getDefaultToyScale, getPlacedToyRotationIndex, resolveCatToyId } from "@/constants/cat-toys";
@@ -122,7 +124,7 @@ export function normalizePlacedDecorations(value: unknown): PlacedDecoration[] {
         typeof record.rotationIndex === "number" ? record.rotationIndex : 0,
       );
       if (!placement) continue;
-      const offset = normalizeRoomItemOffset(record.offset, !isCurtainDecorationId(placement.decorationId));
+      const offset = normalizeRoomItemOffset(record.offset, !supportsWallFit(placement.decorationId));
       if (!offset) continue;
 
       const scale =
@@ -132,6 +134,7 @@ export function normalizePlacedDecorations(value: unknown): PlacedDecoration[] {
 
       placed.push({
         decorationId: placement.decorationId,
+        furnitureColor: normalizeFurnitureColor(placement.decorationId, record.furnitureColor),
         support: normalizeSupport(record.support),
         doorDestination: isRoomDoor(placement.decorationId) && isHomeRoomId(record.doorDestination) ? record.doorDestination : undefined,
         instanceId: resolvePlacementInstanceId(
@@ -248,13 +251,13 @@ export function appendPlacedDecoration(
 ): PlacedDecoration[] {
   // Start a newly placed pair over an existing window, sized to its aperture.
   const window = isCurtainDecorationId(decorationId)
-    ? placedDecorations?.find(item => isWindowDecorationId(item.decorationId)) : undefined;
+    ? placedDecorations?.find(item => isWindowFrame(item.decorationId)) : undefined;
   const catalog = nativeCatalog as Record<string, { renderScale: number; min: number[]; max: number[] }>;
   const windowModel = window ? catalog[getPlacedDecorationSpriteId(window)] : undefined;
   const curtainModel = catalog[decorationId];
   const curtainScale = window && windowModel && curtainModel
     ? clampDecorationScale(getPlacedDecorationDragSize(window) / windowModel.renderScale *
-      (windowModel.max[0] - windowModel.min[0]) / 1.80 * curtainModel.renderScale / getDecorationDisplaySize(decorationId))
+      (windowModel.max[0] - windowModel.min[0]) / 1.80 * curtainModel.renderScale / getDecorationDisplaySize(decorationId), decorationId)
     : getDecorationDefaultPlacementScale(decorationId);
   return [
     ...(placedDecorations ?? []),
@@ -264,10 +267,10 @@ export function appendPlacedDecoration(
       wallFlipped: window ? getPlacedDecorationWallFlipped(window) : undefined,
       rotationDegrees: window?.rotationDegrees,
       instanceId: createPlacementInstanceId(),
-      offset: window ? { ...window.offset } : isWallSpotlightDecorationId(decorationId) ? { x: .2, y: -.70 } : defaultPlacementOffset(
-        (placedDecorations ?? []).length,
-        "decoration",
-      ),
+      offset: window ? { ...window.offset }
+        : isWallSpotlightDecorationId(decorationId) ? { x: .2, y: -.70 }
+        : isPendantLamp(decorationId) ? { x: 0, y: -.36 }
+        : defaultPlacementOffset((placedDecorations ?? []).length, "decoration"),
     },
   ];
 }

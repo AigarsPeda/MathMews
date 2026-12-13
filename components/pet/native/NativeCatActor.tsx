@@ -5,7 +5,7 @@ import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 import { petReaction, type CatPetting } from '@/utils/cat-petting';
 import { followFeather, type FeatherTouch, type FeatherResponse } from '@/utils/guided-feather';
 import { rockingChairContact, type RockingMotion } from '@/utils/native-rocking-chair';
-import { catPacedPath, catWalkTiming, catCurveStride, catJumpPoint, catJumpAim, catJumpEffort, CAT_JUMP_PREPARE, catMotionSample, CAT_LANDING_WALK_PHASE, CAT_JUMP_TAKEOFF, CAT_JUMP_TOUCHDOWN, CAT_JUMP_HIND_TOUCHDOWN, catPathFromPosition, catPathPoint, catTravelProgress, catWalkExitRate, type CatTravelMotion, type CatMotionLeg } from '@/utils/native-cat-locomotion';
+import { catPacedPath, catWalkTiming, catCurveStride, catJumpPosePhase, catJumpPoint, catJumpAim, catJumpEffort, CAT_JUMP_PREPARE, catMotionSample, CAT_LANDING_WALK_PHASE, CAT_JUMP_TAKEOFF, CAT_JUMP_TOUCHDOWN, CAT_JUMP_HIND_TOUCHDOWN, catPathFromPosition, catPathPoint, catTravelProgress, catWalkExitRate, type CatTravelMotion, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { RenderCallbackContext, useAnimator, useFilamentContext, useModel, type FilamentModel } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
@@ -20,13 +20,15 @@ import { limbAim, reachingElbow } from '@/utils/native-hanging-toy';
 import { buildRugSurfaces, rugPawLift } from '@/utils/native-ground-support';
 import { catTurnDuration, catTurnPaw, catTurnPawOrientation, catTurnPose } from '@/utils/native-cat-turn';
 import { CAT_GAITS, catSpeedGait, matchCatGaitPhase, catGaitContact, catGaitSwing, catWalkSwingOffset, type CatGait } from '@/utils/native-cat-gaits';
-import { catLaunchPaw, catLaunchSpine, catLaunchStep } from '@/utils/native-cat-walk-launch';
+import { catLaunchPaw, catLaunchSpine, catLaunchStep, catRepositionPaw } from '@/utils/native-cat-walk-launch';
 import { catCommandResponse, type CatCommandAttention, catEarReaction, catJumpExpression, catRestExpression, catTravelTail, catTravelGaze } from '@/utils/native-cat-expression';
 import { holdPawSize, localPawPoint, localSoleAxes, placeCatPaw, turnCatPaw, worldPawPoint, worldPawVector, yawPawVector } from '@/utils/native-cat-paw-placement';
 import { seatNapPose, seatNapPaw, type NapFoot } from '@/utils/native-cat-seat-nap';
 import { catPoseCorrection } from '@/utils/native-cat-pose-recovery';
+import { CAT_JUMP_FORE_LIFT, catJumpBody, catJumpPaw } from '@/utils/native-cat-jump';
 import { catSpinePose } from '@/utils/native-cat-spine';
 import { useModelShadows } from './use-model-shadows';
+const WALK_STRIDE = CAT_GAITS.walk.stride;
 /** Ear tips above the head joint in the standing pose, in cat-model units. */
 const CAT_CROWN_HEIGHT = .85;
 const SOURCES = {
@@ -201,7 +203,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     turnInitialSoles: [] as number[][],
     napUpright: [] as NapFoot[], napTucked: [] as NapFoot[], napSeated: false, napSitTime: 0, napReadyToSit: false, napStretch: false,
     turnSpineYaw: [0,0], turnOverlap: 0, launchStarted: false, launchFeet: [] as Vec3[], launchSoles: [] as number[][],
-    landingPending: false, launchFromLanding: false, standingPending: false, launchFromStanding: false, launchDistance: 0, launchStride: .8, launchPhase: 0, launchHeight: 0, walkStride: .8, walkOffset: 0,
+    landingPending: false, launchFromLanding: false, standingPending: false, launchFromStanding: false, launchDistance: 0, launchStride: WALK_STRIDE, launchPhase: 0, launchHeight: 0, walkStride: WALK_STRIDE, walkOffset: 0,
     gait: 'walk' as CatGait, gaitSpeed: 0, gaitContacts: [] as (Vec3 | null)[], gaitPadHeadings: [] as number[],
     pushFeet: [] as Vec3[], pushHeading: 0, pushSoles: [] as number[][], landingFeet: [] as Vec3[],
     pawLifts: [] as number[],
@@ -383,8 +385,10 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           frameState.standingPending = false;frameState.launchFromStanding = false;
           if (journey.jump || !request.segments[0]?.name.startsWith('walk')) frameState.landingPending = false;
           const phase = frameState.distance / (frameState.walkStride * (request.world?.catScale ?? 1)) + frameState.walkOffset;
-          frameState.walkStride = .8;
-          frameState.walkOffset = phase - frameState.distance / (.8 * (request.world?.catScale ?? 1));
+          // A moving redirect can keep the same clip and never enter the
+          // gait-change branch below. Preserve its distance clock as well.
+          frameState.walkStride = request.steering ? CAT_GAITS[frameState.gait].stride : WALK_STRIDE;
+          frameState.walkOffset = phase - frameState.distance / (frameState.walkStride * (request.world?.catScale ?? 1));
           const continuingJump = journey.jump && frameState.sourceJump && frameState.jumpPhase > CAT_JUMP_TAKEOFF && frameState.jumpPhase < 1
             && frameState.sourcePath.length > 1 && journey.path.length > 1
             && Math.hypot(...journey.path[journey.path.length-1].map((v,k)=>v-frameState.sourcePath[frameState.sourcePath.length-1][k])) < .001;
@@ -491,7 +495,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
                   for (let i = 1; i < route.path.length; i++) distance += Math.hypot(...route.path[i].map((v, k) => v - route.path[i - 1][k]));
                   // Small journeys use smaller first steps, rather than a
                   // full stride that would overshoot their destination.
-                  frameState.walkStride = Math.min(.8, distance / ((request.world?.catScale ?? 1) * 1.1));
+                  frameState.walkStride = Math.min(WALK_STRIDE, distance / ((request.world?.catScale ?? 1) * 1.1));
                 }
               }
             }
@@ -698,8 +702,8 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     }
     if (frameState.launchStarted && hopPhase !== undefined) {
       const phase = frameState.distance / (frameState.walkStride * scale) + frameState.walkOffset;
-      frameState.walkStride = .8;
-      frameState.walkOffset = phase - frameState.distance / (.8 * scale);
+      frameState.walkStride = WALK_STRIDE;
+      frameState.walkOffset = phase - frameState.distance / (WALK_STRIDE * scale);
       frameState.launchStarted = false;
       frameState.turnOverlap = 0;
     }
@@ -711,7 +715,8 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     const standingCapture=walking && frameState.standingPending && !crawling && !turning && !steppingTurn && !frameState.launchStarted && !request.reduceMotion;
     const supportCapture=landingCapture || standingCapture;
     const curveStride=walking && !crawling && !request.reduceMotion
-      ? catCurveStride(frameState.routePath,frameState.position,scale) : .8;
+      ? catCurveStride(frameState.routePath,frameState.position,scale) : WALK_STRIDE;
+    const onCurve = curveStride < WALK_STRIDE - .01;
     if (walking && (frameState.turnOverlap > 0 || supportCapture) && !frameState.launchStarted && turningRig) {
       if (supportCapture) {
         frameState.turnFrom = frameState.heading;
@@ -736,20 +741,30 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       // Continue the last turning hind-paw step into the first forward step.
       // On a curved departure, lift the inside forepaw first too. A fixed
       // left lead makes right turns sweep the shoulder across its planted paw.
-      frameState.launchPhase = frameState.turnAngle > 0 || supportCapture && (curveStride<.79 || landingCapture) && turn>0 ? .60 : .10;
+      frameState.launchPhase = frameState.turnAngle > 0 || supportCapture && (onCurve || landingCapture) && turn>0 ? .60 : .10;
       frameState.walkOffset = frameState.launchPhase - frameState.launchDistance / (frameState.walkStride * scale);
     }
     const launchProgress = (frameState.distance - frameState.launchDistance) / (frameState.launchStride * scale);
-    const launching = frameState.launchStarted && walking && launchProgress < .90;
+    // A full cycle would pick up the leading pair twice on a tiny move.
+    // Approach, handoff and pivot steps keep their own alignment rules.
+    const shortMove = walking && frameState.launchStarted && frameState.launchFromStanding && !arrivalAim && !journey?.through
+      && frameState.routePath.length === 2 && frameState.routeCost <= WALK_STRIDE * .5 * scale;
+    // These placements already interpolate from the last displayed pose.
+    // Applying the idle recovery a second time erases the first toe lift.
+    if (shortMove && standingCapture) {
+      frameState.recoveryTime = 1;
+      frameState.recoveryPose = [];
+    }
+    const launching = frameState.launchStarted && walking && (shortMove || launchProgress < .90);
     if(walking && !crawling && !launching && frameState.gait==='walk' && frameState.launchStarted) {
       const phase=frameState.distance/(frameState.walkStride*scale)+frameState.walkOffset;
       const end=frameState.routePath[frameState.routePath.length-1];
       const total=Math.hypot(...end.map((v,k)=>v-frameState.routeStart[k]))/scale;
       const target=Math.min(curveStride,Math.max(.05,total/1.1));
-      frameState.walkStride+=Math.max(-deltaSeconds*.8,Math.min(deltaSeconds*.8,target-frameState.walkStride));
+      frameState.walkStride+=Math.max(-deltaSeconds*1.1,Math.min(deltaSeconds*1.1,target-frameState.walkStride));
       frameState.walkOffset=phase-frameState.distance/(frameState.walkStride*scale);
     }
-    const strideCorrection = frameState.launchStarted && frameState.walkStride < .7999
+    const strideCorrection = frameState.launchStarted && frameState.walkStride < WALK_STRIDE - .0001
       && (walking || arrivedWalk && frameState.elapsed - frameState.routeDuration < .12);
     const posingFeet = steppingTurn || launching || strideCorrection;
     const rawSpeed = (walking || arrivedWalk && journey.through) && deltaSeconds > 0 ? moved / (deltaSeconds * scale) : 0;
@@ -790,7 +805,11 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     const clip = clips[lightJump && (selectedClip==='jumpOn'||selectedClip==='jumpOff') ? selectedClip+'Light' : selectedClip] ?? clips[selectedClip] ?? clips.idle;
     if (!clip)
       return;
-    let time = walking ? ((frameState.distance / (frameState.walkStride * scale) + frameState.walkOffset) % 1 + 1) % 1 * clip.duration : turnPhase !== undefined ? turnPhase * clip.duration : hopPhase !== undefined ? hopPhase * clip.duration : routeAnimation === 'sit' ? frameState.elapsed % clip.duration
+    // The low crawl retains its compact baked stride for under-furniture clearance.
+    const clipStride = crawling ? .8 : frameState.walkStride;
+    const jumpPose = journey?.jump && hopPhase !== undefined && expressionTo && !request.reduceMotion
+      ? catJumpPosePhase(hopPhase, expressionTo[1] - expressionFrom[1], frameState.jumpArcHeight) : hopPhase;
+    let time = walking ? ((frameState.distance / (clipStride * scale) + frameState.walkOffset) % 1 + 1) % 1 * clip.duration : turnPhase !== undefined ? turnPhase * clip.duration : jumpPose !== undefined ? jumpPose * clip.duration : routeAnimation === 'sit' ? frameState.elapsed % clip.duration
       : Math.min(segment.duration, segment.loop ? frameState.elapsed % segment.duration : frameState.elapsed) / segment.duration * clip.duration;
     // Retain the departure-ready contacts while JS dispatches the queued walk,
     // rather than standing up and stretching the planted hind legs first.
@@ -940,7 +959,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       const gentleLaunch = selectedClip === 'eating' || interruptingStretch || frameState.recoveringAction || (launching && frameState.launchFromStanding)
         || (cushionTurn && frameState.previous === clips.sit?.index);
       frameState.blendEased = !reversing && (arriving || gentleLaunch || !journey?.path.length);
-      frameState.blendSeconds = stroke || arriving ? .20 : gentleLaunch ? .22 : clip.index === clips.wakeStretch?.index || frameState.previous === clips.wakeStretch?.index ? .22 : walking && [clips.walk?.index,clips.trot?.index,clips.run?.index].includes(frameState.previous) ? .22 : .12;
+      frameState.blendSeconds = stroke || arriving ? .20 : gentleLaunch ? .22 : clip.index === clips.wakeStretch?.index || frameState.previous === clips.wakeStretch?.index ? .22 : walking && [clips.walk?.index,clips.trot?.index,clips.run?.index].includes(frameState.previous) ? .16 : .12;
     }
     const nap = napPose && frameState.napUpright?.length
       ? seatNapPose(time/clip.duration,wakingNap,frameState.napSeated,seatedStretch ? time : undefined) : undefined;
@@ -1136,8 +1155,8 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         if (!walking) return p;
         const c = Math.cos(frameState.heading), s = Math.sin(frameState.heading);
         const forward = ((p[0] - frameState.position[0]) * s + (p[2] - frameState.position[2]) * c) / scale;
-        const delta = ((forward - frameState.turnNeutral[i][2]) * (strideCorrection ? frameState.walkStride / .8 - 1 : 0)
-          + (frameState.turnOverlap>0 ? catWalkSwingOffset(frameState.distance/(frameState.walkStride*scale)+frameState.walkOffset,i)*frameState.walkStride/.8 : 0)) * scale;
+        const delta = ((forward - frameState.turnNeutral[i][2]) * (strideCorrection ? frameState.walkStride / WALK_STRIDE - 1 : 0)
+          + (frameState.turnOverlap>0 ? catWalkSwingOffset(frameState.distance/(frameState.walkStride*scale)+frameState.walkOffset,i)*frameState.walkStride/WALK_STRIDE : 0)) * scale;
         const ground=frameState.position[1]+.10*scale;
         const liftScale=strideCorrection ? Math.min(1,frameState.walkStride/.4) : 1;
         return [p[0] + s * delta, ground+(p[1]-ground)*liftScale, p[2] + c * delta] as Vec3;
@@ -1147,9 +1166,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       const spineLocal = transformManager.getTransform(turningRig.spine);
       const walkHeight = (transformManager.getWorldTransform(turningRig.spine).translation[1] - frameState.position[1]) / scale;
       const spineShift = launching ? catLaunchSpine(frameState.launchHeight, walkHeight, launchProgress, frameState.walkStride, frameState.launchFromLanding || frameState.launchFromStanding)
-        : walking ? -.018*(1-curveStride/.8) : pivotFromBow ? 0 : -turnPose.crouch;
+        : walking ? -.018*(1-curveStride/WALK_STRIDE) : pivotFromBow ? 0 : -turnPose.crouch;
       transformManager.setTransform(turningRig.spine, spineLocal.translate([0, spineShift, 0]));
-      if(launching && (frameState.launchFromLanding || frameState.launchFromStanding)) {
+      if(launching && !shortMove && (frameState.launchFromLanding || frameState.launchFromStanding)) {
         // Keep the shoulders and hips within reach of the first-step feet.
         // For a standing start, follow the lifting targets too so the
         // support adjustment releases smoothly through lift-off.
@@ -1168,6 +1187,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         }
         if(drop>0)transformManager.setTransform(turningRig.spine,transformManager.getTransform(turningRig.spine).translate([0,-Math.min(frameState.launchFromStanding?.10:.01,drop/scale),0]));
       }
+      const destination = frameState.routePath[1];
+      const finalHeading = shortMove ? Math.atan2(destination[0] - frameState.routeStart[0],
+        destination[2] - frameState.routeStart[2]) : frameState.heading;
       const headRecovery=Math.max(0,Math.min(1,launchProgress/.55));
       const headAngle = launching && (frameState.launchFromLanding || frameState.launchFromStanding)
         ? frameState.turnHead*(1-headRecovery*headRecovery*(3-2*headRecovery)) : turnPose.head;
@@ -1178,7 +1200,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         const leg = turningRig.legs[i];
         const target = catTurnPaw(frameState.turnNeutral[i], frameState.turnFeet[i], frameState.turnAngle, turnPhase ?? 1, i, cushionTurn);
         const yaw = frameState.turnFrom-frameState.heading;
-        const reach: Vec3 = launching ? catLaunchPaw(frameState.launchFeet[i], frameState.turnNeutral[i], walkPaws[i], frameState.position,
+        const placement = shortMove ? catRepositionPaw(frameState.launchFeet[i], frameState.turnNeutral[i],
+          destination, finalHeading, scale, frameState.elapsed / frameState.routeDuration, i) : undefined;
+        const reach: Vec3 = placement ? placement.point : launching ? catLaunchPaw(frameState.launchFeet[i], frameState.turnNeutral[i], walkPaws[i], frameState.position,
           frameState.heading, scale, frameState.walkStride, frameState.launchPhase, launchProgress, i) : walking || strideCorrection ? walkPaws[i]
           : cushionRoot ? worldPawPoint(cushionRoot, yawPawVector(target,yaw))
           : yawPawVector(target,frameState.turnFrom).map((v,k)=>frameState.position[k]+v*scale) as Vec3;
@@ -1188,7 +1212,11 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           const start = column === 0 ? 0 : 3;
           const axes = frameState.turnSoles[i];
           const neutral: Vec3 = [axes[start],axes[start+1],axes[start+2]];
-          if (!walking && !strideCorrection) {
+          if (placement) {
+            const axis = yawPawVector(neutral, finalHeading);
+            const initial = frameState.launchSoles[i];
+            for (let k=0;k<3;k++) sole[column+k] = initial[column+k] + (axis[k]-initial[column+k])*placement.blend;
+          } else if (!walking && !strideCorrection) {
             const c = Math.cos(orientation.pitch), s = Math.sin(orientation.pitch);
             const tilted: Vec3 = [neutral[0], neutral[1]*c+neutral[2]*s, neutral[2]*c-neutral[1]*s];
             const axis = yawPawVector(tilted,orientation.heading);
@@ -1207,7 +1235,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
             }
           }
         }
-        placeCatPaw(transformManager,leg,reach,sole,frameState.heading,scale,cushionTurn);
+        placeCatPaw(transformManager,leg,reach,sole,frameState.heading,scale,cushionTurn || steppingTurn || shortMove);
         if (cushionTurn) holdPawSize(transformManager,leg,Math.hypot(sole[0],sole[1],sole[2]));
       }
     }
@@ -1234,24 +1262,27 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         const previousAnchor = journey?.gait ? frameState.gaitContacts[i] ?? undefined : undefined;
         let anchor = journey?.gait ? catGaitContact(animated, previousAnchor, ground, scale) : undefined;
         const lastPad = blendingGaitPads?.[i];
+        let swing = frameState.gaitSwings[i];
         if (lastPad && animated[1] <= ground+.008*scale && lastPad[1]-previousLift(i) <= ground+.008*scale
           && (previousAnchor || animated[1] <= lastPad[1]-previousLift(i)+.0005*scale)) {
+          // A crossfade can lower the pad before its release offset has
+          // faded. Keep the visible touchdown instead of dragging it to the
+          // incoming clip on the last frame of the swing.
+          if (swing?.release) swing = null;
           anchor = previousAnchor ?? [lastPad[0],ground,lastPad[2]];
         }
-        let swing = frameState.gaitSwings[i];
-        const releaseGap = frameState.gait === 'walk' && frameState.blend >= 1 && curveStride >= .79 ? .045 : .012;
+        const releaseGap = frameState.gait === 'walk' && frameState.blend >= 1 && !onCurve ? .045 : .012;
         // A planted paw has more room outside its shoulder than between the two legs.
-        const across = previousAnchor && curveStride < .79 ? ((previousAnchor[0]-shoulder[0])*Math.cos(frameState.heading) -
+        const across = previousAnchor && onCurve ? ((previousAnchor[0]-shoulder[0])*Math.cos(frameState.heading) -
           (previousAnchor[2]-shoulder[2])*Math.sin(frameState.heading)) * (i % 2 ? 1 : -1) / scale : 0;
         if (!swing && previousAnchor && (anchor && !launching && !frameState.preparation && (Math.hypot(...previousAnchor.map((v,k)=>v-shoulder[k])) > maximum-.004*scale
           || frameState.blend<1 && Math.hypot(animated[0]-previousAnchor[0],animated[2]-previousAnchor[2])>(leg.rear?.075:.04)*scale
-          || curveStride<.79 && (across < -.12 || across > .18))
+          || onCurve && (across < -.12 || across > .18))
           || !anchor && Math.hypot(animated[0]-previousAnchor[0],animated[2]-previousAnchor[2]) > releaseGap*scale)) {
           const spec=CAT_GAITS[frameState.gait];
           const phase=((frameState.distance/(frameState.walkStride*scale)+frameState.walkOffset-spec.offsets[i])%1+1)%1;
           const remaining=(1-phase)*frameState.walkStride/Math.max(.1,frameState.gaitSpeed);
-          const earlyLift = !!anchor && frameState.gait === 'walk' && curveStride < .79 && frameState.blend >= 1
-            && phase >= spec.stance / 2 && phase < spec.stance + .04;
+          const earlyLift = !!anchor && phase >= spec.stance / 2 && phase < spec.stance + .04;
           swing = {
             from: previousAnchor, elapsed: 0, earlyLift,
             release: !anchor ? {
@@ -1276,7 +1307,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           let clearance: number | undefined;
           if (swing.earlyLift) {
             const t = Math.max(0, Math.min(1, (phase - spec.stance) / ((1 - spec.stance) / 2)));
-            clearance = frameState.gait === 'walk' && phase >= spec.stance / 2 ? 1 - t * t * (3 - 2 * t) : 0;
+            clearance = phase >= spec.stance / 2 ? 1 - t * t * (3 - 2 * t) : 0;
           }
           reach = catGaitSwing(swing.from,swing.landing ?? animated,swing.elapsed,scale,swing.release,clearance);
           // A braking stride can end mid-swing. Bring that pad down with the
@@ -1376,7 +1407,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       const enabled=!request.reduceMotion && !crawling && !journey?.bed && !journey?.bathroom;
       const bend=enabled ? steppingTurn ? catTurnPose(frameState.turnAngle,turnPhase??1).head : walking ? Math.max(-.22,Math.min(.22,turn)) : 0 : 0;
       const target=catSpinePose(frameState.distance/(frameState.walkStride*scale)+frameState.walkOffset,
-        enabled && walking ? frameState.gaitSpeed : 0,bend,enabled ? hopPhase : undefined,
+        enabled && walking ? frameState.gaitSpeed : 0,bend,enabled ? jumpPose : undefined,
         enabled && segment.name==='batToy' && !posingFeet && turnPhase===undefined ? time/clip.duration : undefined);
       if(enabled && steppingTurn) {
         const pivot=catTurnPose(frameState.turnAngle,turnPhase??1,0,0,cushionTurn);
@@ -1428,14 +1459,24 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       if (!floorLanding && !cushionLanding && frameState.landingFeet?.length) frameState.landingFeet = [];
       const pushRoot = enabled && hopPhase !== undefined && frameState.pushFeet?.length
         ? transformManager.getWorldTransform(entity).data : undefined;
-      if(pushRoot || landingRoot || Object.values(flex).some(value=>Math.abs(value)>1e-6)) {
+      const leap = enabled && hopPhase !== undefined && expressionTo && hopPhase > CAT_JUMP_PREPARE && hopPhase < CAT_JUMP_HIND_TOUCHDOWN
+        ? catJumpBody(hopPhase, expressionFrom, expressionTo, scale, journey?.jump ? frameState.jumpArcHeight : undefined) : undefined;
+      if(leap || pushRoot || landingRoot || Object.values(flex).some(value=>Math.abs(value)>1e-6)) {
         // Keep the authored paw trajectories and soles while the weighted
         // middle back, shoulders and hips bend independently above them.
-        const neckTarget=transformManager.getWorldTransform(turningRig.neck).translation;
         const feet=turningRig.legs.map(leg=>transformManager.getWorldTransform(leg.paw).data);
         const side:Vec3=[Math.cos(frameState.heading),0,-Math.sin(frameState.heading)];
         const forward:Vec3=[Math.sin(frameState.heading),0,Math.cos(frameState.heading)];
-        const spine=transformManager.getTransform(turningRig.spine);
+        // Pitch about the middle of the back, leaving the four saved paw
+        // targets in world space. IK below keeps loaded toes on the support.
+        let spine=transformManager.getTransform(turningRig.spine);
+        if (leap) {
+          const pivot = spine.translation;
+          spine = spine.translate(pivot.map(v => -v) as Vec3).rotate(leap.pitch, [1,0,0])
+            .translate([pivot[0], pivot[1] + leap.lift, pivot[2] + leap.forward]);
+          transformManager.setTransform(turningRig.spine, spine);
+        }
+        const neckTarget=transformManager.getWorldTransform(turningRig.neck).translation;
         const shift:Vec3=[flex.side,flex.arch,0];
         transformManager.setTransform(turningRig.spine,spine.translate(shift));
         const parent=transformManager.getWorldTransform(turningRig.spine).data;
@@ -1467,7 +1508,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           .rotate(-flex.chestRoll,tailParentAxis(forward,neckParent))
           .rotate(-flex.chestYaw,tailParentAxis([0,1,0],neckParent))
           .rotate(-flex.chestPitch,tailParentAxis(side,neckParent))
-          .rotate(flex.headPitch,tailParentAxis(side,neckParent))
+          .rotate(flex.headPitch + (leap?.neck ?? 0),tailParentAxis(side,neckParent))
           .rotate(flex.headYaw,tailParentAxis([0,1,0],neckParent))
           .rotate(flex.headRoll,tailParentAxis(forward,neckParent)).translate(neckOrigin).translate(neckCorrection));
         for(let i=0;i<turningRig.legs.length;i++) {
@@ -1480,7 +1521,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           }
           let pushSize: number | undefined;
           if (pushRoot) {
-            const liftOff = leg.rear ? CAT_JUMP_TAKEOFF : .09;
+            const liftOff = leg.rear ? CAT_JUMP_TAKEOFF : CAT_JUMP_FORE_LIFT;
             const u = Math.max(0,Math.min(1,(hopPhase!-liftOff)/.18));
             const weight = 1-u*u*(3-2*u);
             const axes = frameState.pushSoles[i];
@@ -1497,6 +1538,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
             }
             for (let k=0;k<3;k++) reach[k] += (planted[k]-reach[k])*weight;
           }
+          if (leap) catJumpPaw(reach, i, hopPhase!, leap, frameState.position, frameState.heading, scale);
           if (landingRoot && (!leg.rear || hopPhase! >= CAT_JUMP_HIND_TOUCHDOWN)) {
             const height = localPawPoint(landingRoot, reach)[1];
             for (let k=0;k<3;k++) reach[k] += landingRoot[4+k]*(.10-height);
@@ -1586,7 +1628,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     if(request.reduceMotion){frameState.restExpressionWeight=0;frameState.attentionYaw=0;frameState.attentionPitch=0;frameState.earYaw=0;frameState.earPitch=[0,0];frameState.travelHead=0;frameState.tailTurnRate=0;frameState.tailYaw=[0,0,0,0];frameState.tailPitch=[0,0,0,0];}
     if(!request.reduceMotion && turningRig) {
       const travelBlend=1-Math.exp(-deltaSeconds*10);
-      const travelGaze=walking&&!posingFeet&&!crawling&&gazeAhead
+      const travelGaze=walking&&!steppingTurn&&!crawling&&gazeAhead
         ? catTravelGaze(frameState.position,frameState.heading,gazeAhead,scale) : 0;
       frameState.travelHead+=(travelGaze-frameState.travelHead)*travelBlend;
       const headingRate=deltaSeconds>0?Math.atan2(Math.sin(frameState.heading-previousHeading),Math.cos(frameState.heading-previousHeading))/deltaSeconds:frameState.tailTurnRate;
@@ -1640,11 +1682,11 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       const blend=1-Math.exp(-deltaSeconds*(stroke ? 9 : journey?.watchToy ? 7 : watchedLeaf ? 3.5 : noticeHead&&frameState.noticeTime<1.6?8:resting?7:35));
       frameState.attentionYaw+=(yaw-frameState.attentionYaw)*blend;
       frameState.attentionPitch+=(pitch-frameState.attentionPitch)*blend;
-      const jump=hopPhase!==undefined&&expressionTo?catJumpExpression(hopPhase,expressionFrom,expressionTo,scale):undefined;
+      const jump=jumpPose!==undefined&&expressionTo?catJumpExpression(jumpPose,expressionFrom,expressionTo,scale):undefined;
       const side:Vec3=[Math.cos(frameState.heading),0,-Math.sin(frameState.heading)];
       // Supported turns already capture the rendered head's initial yaw.
       // Applying the attention yaw again would double that first pose.
-      for(const [angle,axis]of [[posingFeet?0:frameState.attentionYaw+frameState.travelHead,[0,1,0]],
+      for(const [angle,axis]of [[steppingTurn ? 0 : frameState.travelHead + (posingFeet ? 0 : frameState.attentionYaw),[0,1,0]],
         [frameState.attentionPitch+(jump?.headPitch??0),side],
         [rest.tilt*idleExpressionWeight,[Math.sin(frameState.heading),0,Math.cos(frameState.heading)]]] as [number,Vec3][]) {
         if(Math.abs(angle)<1e-5)continue;
@@ -1653,7 +1695,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           .rotate(angle,tailParentAxis(axis,transformManager.getWorldTransform(turningRig.neck).data)).translate(origin));
       }
       const reaction=catEarReaction(frameState.expressionTime,target?Math.atan2(Math.sin(angle),Math.cos(angle)):0,
-        steppingTurn?Math.max(-.22,Math.min(.22,frameState.turnAngle))*(1-(turnPhase??1)):0,
+        steppingTurn?Math.max(-.22,Math.min(.22,frameState.turnAngle))*(1-(turnPhase??1)):travelGaze*.45,
         walking?frameState.gaitSpeed:0,resting || !!food);
       const earBlend=1-Math.exp(-deltaSeconds*14);
       frameState.earYaw+=(Math.max(-.35,Math.min(.35,reaction.yaw+notice.earYaw+(watchedLeaf ? .35*gazeYaw : 0)))-frameState.earYaw)*earBlend;

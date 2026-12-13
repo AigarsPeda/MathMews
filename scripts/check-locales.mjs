@@ -50,20 +50,68 @@ const config = read('app.json').expo.plugins.find(plugin => Array.isArray(plugin
 assert.deepEqual(config[1].supportedLocales, Array.from(APP_LOCALES));
 
 const placeholders = text => (text.match(/\{\{[^}]+\}\}/g) ?? []).sort();
-function checkMessages(en, ru, location) {
+function checkMessages(en, translated, location) {
   if (typeof en === 'string') {
-    assert.ok(typeof ru === 'string' && ru.trim(), `${location}: missing Russian text`);
-    assert.deepEqual(placeholders(ru), placeholders(en), `${location}: interpolation changed`);
-    assert.ok(!/__N\d+__|__BR__/.test(ru), `${location}: unresolved authoring token`);
+    assert.ok(typeof translated === 'string' && translated.trim(), `${location}: missing text`);
+    assert.deepEqual(placeholders(translated), placeholders(en), `${location}: interpolation changed`);
+    assert.ok(!/__N\d+__|__BR__/.test(translated), `${location}: unresolved authoring token`);
   } else {
-    for (const [key, value] of Object.entries(en)) checkMessages(value, ru?.[key], `${location}.${key}`);
+    for (const [key, value] of Object.entries(en)) checkMessages(value, translated?.[key], `${location}.${key}`);
   }
 }
 const en = read('locales/en.json'), ru = read('locales/ru.json');
-checkMessages(en, ru, 'UI');
 const helpEn = load('@/locales/visual-help/en').visualHelpEn;
 const helpRu = load('@/locales/visual-help/ru').visualHelpRu;
-checkMessages(helpEn, helpRu, 'picture help');
+const prices = read('data/store-prices.json');
+const keys = new Set();
+// Check literal UI calls as well as IDs assembled at runtime. Reading the
+// requested language directly prevents the English fallback masking a gap.
+for (const dir of ['app','components','hooks','constants','contexts','services','utils','pet-display']) {
+  for (const file of fs.readdirSync(dir, { recursive: true }).filter(name => /\.tsx?$/.test(name))) {
+    const source = fs.readFileSync(path.join(dir, file), 'utf8');
+    if (!source.includes('t(')) continue;
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+    function collect(expr) {
+      if (ts.isStringLiteralLike(expr) && expr.text.includes('.')) keys.add(expr.text);
+      else if (ts.isConditionalExpression(expr)) { collect(expr.whenTrue); collect(expr.whenFalse); }
+    }
+    function visit(node) {
+      if (ts.isCallExpression(node) && node.arguments.length && /(^|\.)t$/.test(node.expression.getText(tree))) collect(node.arguments[0]);
+      ts.forEachChild(node, visit);
+    }
+    visit(tree);
+  }
+}
+for (const [kind, items] of Object.entries(prices)) {
+  for (const id of Object.keys(items)) {
+    if (kind === 'room') {
+      keys.add(`store.roomStyles.${id}.name`);
+      keys.add(`store.roomStyles.${id}.description`);
+    } else keys.add(`store.${kind}Name.${id}`);
+  }
+}
+for (const locale of APP_LOCALES) {
+  const bundle = language.getResourceBundle(locale, 'translation');
+  checkMessages(en, bundle, locale);
+  checkMessages(helpEn, bundle.visualHelp, locale + '.visualHelp');
+  for (const key of keys) {
+    const value = language.getResource(locale, 'translation', key) ?? language.getResource(locale, 'translation', key + '_other');
+    assert.ok(typeof value === 'string' && value.trim() && value !== key, locale + ': ' + key);
+  }
+  function checkPlurals(group, prefix) {
+    for (const [key, value] of Object.entries(group)) {
+      if (typeof value === 'object') checkPlurals(value, prefix + key + '.');
+      else if (key.endsWith('_one') && group[key.slice(0, -4) + '_other']) {
+        for (const form of new Intl.PluralRules(locale).resolvedOptions().pluralCategories) {
+          const field = key.slice(0, -3) + form;
+          checkMessages(value, group[field], prefix + field);
+        }
+      }
+    }
+  }
+  checkPlurals(bundle, locale + '.');
+}
+console.log(`Verified ${keys.size} UI and catalog keys in every locale, including all room sets, orientations and finishes.`);
 await language.changeLanguage('ru');
 assert.equal(language.t('locale.ru'), 'Русский');
 assert.equal(language.t('settings.title'), 'Настройки');

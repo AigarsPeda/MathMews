@@ -1,6 +1,7 @@
 """Authored room furniture and friendly Halloween props, shared by PNG and GLB exports."""
 import math
-from bedroom_additions import BEDROOM_ADDITION_IDS, build_bedroom_addition, add_bed_quilt
+import living_room
+from bedroom_additions import BEDROOM_IDS, build_bedroom_addition
 from fridge_interior import add_fridge_interior
 import bpy
 from home_details import HOME_DETAIL_IDS, build_home_detail
@@ -8,23 +9,24 @@ from wall_spotlights import WALL_SPOTLIGHT_IDS, build_wall_spotlight
 from kitchen_additions import KITCHEN_ADDITION_IDS, build_kitchen_addition
 from modern_kitchen import MODERN_KITCHEN_IDS, build_modern_kitchen
 from bathroom_additions import BATHROOM_ADDITION_IDS, build_bathroom_addition, add_bathroom_controls
+from bathroom_suite import FITTINGS, build_fitting
 from bathroom_lights import BATHROOM_LIGHT_IDS, build_bathroom_light
 
 STORE_FURNITURE_IDS = {
     'sofaBlueClassic', 'sofaRoseTufted', 'sofaTanLeather', 'sofaCreamCloud',
     'kitchenFridge', 'kitchenRange', 'kitchenSinkCabinet', 'kitchenDiningTable',
     'kitchenMicrowave', 'kitchenBreadBasket',
-    'bedroomDoubleBed', 'bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe',
     'bedroomFloorLamp', 'bathroomDoubleVanity', 'bathroomShowerCabin',
-    'bathroomLaundryHamper', 'bathroomTowelStand', 'halloweenPumpkin',
+    'halloweenPumpkin',
     'halloweenGhostLantern', 'halloweenBatGarland', 'halloweenWitchHat',
     'halloweenCauldron',
 }
-STORE_FURNITURE_IDS.update(BEDROOM_ADDITION_IDS)
+STORE_FURNITURE_IDS.update(BEDROOM_IDS)
 STORE_FURNITURE_IDS.update(HOME_DETAIL_IDS)
 STORE_FURNITURE_IDS.update(WALL_SPOTLIGHT_IDS)
 STORE_FURNITURE_IDS.update(KITCHEN_ADDITION_IDS)
 STORE_FURNITURE_IDS.update(MODERN_KITCHEN_IDS)
+STORE_FURNITURE_IDS.update(FITTINGS)
 STORE_FURNITURE_IDS.update(BATHROOM_ADDITION_IDS)
 STORE_FURNITURE_IDS.update(BATHROOM_LIGHT_IDS)
 
@@ -80,9 +82,11 @@ def build_store_furniture(id, h):
         curve('Gooseneck faucet', [(x, y + .26, z), (x, y + .26, z + .32), (x, y + .08, z + .32), (x, y + .07, z + .23)], .022, 'silver')
         sphere('Tap handle', (x + .09, y + .25, z + .06), (.055, .035, .025), 'gold')
 
-    if id in BATHROOM_LIGHT_IDS:
+    if id in FITTINGS:
+        build_fitting(id, h)
+    elif id in BATHROOM_LIGHT_IDS:
         build_bathroom_light(id, h)
-    elif id in BEDROOM_ADDITION_IDS:
+    elif id in BEDROOM_IDS:
         build_bedroom_addition(id, h)
     elif id in MODERN_KITCHEN_IDS:
         build_modern_kitchen(id, h)
@@ -97,31 +101,46 @@ def build_store_furniture(id, h):
     elif id.startswith('sofa'):
         color = {'sofaBlueClassic': 'blue', 'sofaRoseTufted': 'pink', 'sofaTanLeather': 'brown', 'sofaCreamCloud': 'cream'}[id]
         cloud = id == 'sofaCreamCloud'
-        feet(2.4, 1.08, .20, 'gold' if id == 'sofaRoseTufted' else 'wood')
-        box('Upholstered base', (0, 0, .37), (2.4, 1.12, .32), color, .15)
+        # Recessed plinth and deeper skirt on the low blue loveseat.
+        blue = id == 'sofaBlueClassic'
+        for side in (-1, 1):
+            for end in (-1, 1):
+                living_room.turned(h, 'Turned foot', (side*1.03, end*.423, .004),
+                                   (side*.994, end*.38, .235), .052, .075,
+                                   'D39A55' if id == 'sofaRoseTufted' else 'AC7047')
+        box('Upholstered base', (0, 0, .295 if blue else .335), (2.4, 1.12, .417 if blue else .355), color, .15)
         # Every variant retains the open .70-high resting surface used by the cat.
-        box('Sofa back', (0, .43, .97), (2.4, .28, .88), color, .13)
+        box('Sofa back', (0, .475, .84), (2.36, .19, .75), color, .13)
         for x in (-1.09, 1.09):
             if cloud:
-                sphere('Cloud arm', (x, -.02, .63), (.19, .60, .29), color)
+                sphere('Cloud arm', (x, -.02, .63), (.19, .60, .37), color)
             else:
-                box('Rolled arm', (x, -.02, .64), (.30, 1.10, .57), color, .13)
+                if blue:
+                    box('Tailored arm', (x, -.02, .55), (.30, 1.10, .89), color, .128)
+                else:
+                    box('Rolled arm', (x, -.02, .64), (.30, 1.10, .65), color, .13)
                 if id == 'sofaTanLeather':
-                    box('Wooden arm trim', (x, -.02, .83), (.31, 1.08, .065), 'wood', .03)
-        count = 3 if cloud else 2
-        for i in range(count):
-            x = (i - (count - 1) / 2) * (1.86 / count)
-            box('Seat cushion', (x, -.10, .59), (1.86 / count - .035, .86, .22), color, .10)
-            box('Back cushion', (x, .235, 1.02), (1.86 / count - .035, .20, .59), color, .09)
+                    box('Wooden arm trim', (x, -.02, .96), (.29, .94, .065), 'wood', .03)
+        for x in (-.465, .465):
+            box('Seat cushion', (x, -.10, .56), (.918, .89, .28), color, .10)
+            back = box('Back cushion', (x, .322, 1.054), (.96, .332, .765), color, .09)
+            back.rotation_euler.x = -.134
         if id == 'sofaRoseTufted':
             for x in (-.73, -.24, .24, .73):
-                for z in (.94, 1.16):
-                    sphere('Tuft button', (x, .12, z), (.025, .014, .025), 'rose')
-        if id == 'sofaBlueClassic':
-            pillow = box('Striped accent pillow', (.78, .03, .90), (.24, .15, .32), 'cream', .07)
-            pillow.rotation_euler.y = -.18
-            for z in (.82, .91, 1.0):
-                box('Pillow stripe', (.78, -.052, z), (.23, .009, .021), 'coral', .004)
+                for z in (.964, 1.159):
+                    sphere('Tuft button', (x, .148 if z < 1 else .166, z), (.032, .036, .032), 'rose')
+        if blue:
+            living_room.scatter(h, (-.754, .106, .912), .404, 'EE8B8A', -.26, .21)
+            living_room.scatter(h, (.762, .106, .943), .453, 'E87889', .155, -.12)
+            living_room.scatter(h, (-.431, .128, .866), .323, 'FFBF4C', -.21, .03)
+            living_room.rosette(h, (.448, .111, .88), .187, 'FFCCBC', True)
+        elif cloud:
+            living_room.scatter(h, (-.738, .113, .915), .42, 'FFCD60', -.24, .12)
+            living_room.scatter(h, (.738, .113, .915), .42, 'F59955', .18, -.07)
+        elif id == 'sofaRoseTufted':
+            living_room.rosette(h, (.721, .088, .903), .224, 'FFE5C8', True)
+        else:
+            living_room.scatter(h, (.735, .107, .919), .407, '829A89', .19, -.11)
 
     elif id == 'kitchenFridge':
         for x in (-.525, .525):
@@ -193,30 +212,6 @@ def build_store_furniture(id, h):
             for y in (-.10, 0, .10):
                 curve('Bread scoring', [(x - .08, y, .465), (x, y + .018, .485), (x + .08, y, .465)], .012, 'cream')
 
-    elif id == 'bedroomDoubleBed':
-        feet(1.78, 2.22, .18)
-        box('Oak bed frame', (0, 0, .30), (1.78, 2.22, .27), 'wood', .07)
-        box('Upholstered headboard', (0, .99, .79), (1.84, .15, 1.25), 'rose', .09)
-        box('Mattress', (0, -.02, .49), (1.65, 2.06, .27), 'cream', .10)
-        for x in (-.42, .42):
-            box('Bed pillow', (x, .66, .68), (.67, .40, .18), 'white', .08)
-        add_bed_quilt(h, 'sage')
-
-    elif id in ('bedroomDresser', 'bedroomNightstand', 'bedroomWardrobe'):
-        wardrobe = id == 'bedroomWardrobe'
-        width, depth, height = (1.50, .75, 1.94) if wardrobe else ((1.48, .73, .97) if id == 'bedroomDresser' else (.70, .58, .53))
-        cabinet(width, depth, height, 'wood', drawers=not wardrobe)
-        box('Rounded cabinet top', (0, 0, .19 + height), (width + .06, depth + .05, .065), 'wood', .025)
-        if wardrobe:
-            for x in (-.39, .39):
-                box('Inset oak panel', (x, -.425, 1.12), (.55, .02, 1.60), 'paper', .035)
-                box('Wardrobe door handle', (x / 3, -.46, 1.13), (.04, .05, .28), 'gold', .012)
-        else:
-            box('Bedside book', (-.10, -.06, height + .24), (.32, .30, .045), 'blue', .01)
-            cylinder('Small ceramic vase', (.18, .10, height + .31), .09, .20, 'pink')
-            curve('Flower stem', [(.18, .10, height + .39), (.17, .10, height + .56)], .012, 'green')
-            sphere('Little flower', (.17, .10, height + .58), (.09, .04, .09), 'gold')
-
     elif id == 'bedroomFloorLamp':
         cylinder('Lamp base', (0, 0, .07), .31, .13, 'wood')
         cylinder('Brass lamp stem', (0, 0, .85), .035, 1.55, 'gold')
@@ -244,27 +239,6 @@ def build_store_furniture(id, h):
         box('Soap ledge', (-.38, .39, .94), (.25, .24, .05), 'white', .02)
         box('Shampoo bottle', (-.38, .40, 1.07), (.09, .09, .20), 'pink', .025)
         add_bathroom_controls('shower', h, (0, -.08, .22), outlet=(0, .19, 1.94))
-
-    elif id == 'bathroomLaundryHamper':
-        cylinder('Woven hamper', (0, 0, .39), .34, .76, 'wood')
-        torus('Basket rim', (0, 0, .78), .33, .035, 'gold')
-        for z in (.13, .23, .33, .43, .53, .63, .73):
-            torus('Woven band', (0, 0, z), .341, .013, 'paper')
-        for i in range(12):
-            a = i * math.tau / 12
-            curve('Basket rib', [(.338 * math.cos(a), .338 * math.sin(a), .08), (.338 * math.cos(a), .338 * math.sin(a), .73)], .008, 'gold')
-        box('Blue folded towel', (-.06, 0, .80), (.43, .40, .11), 'blue', .055)
-        box('Cream folded towel', (.04, .04, .89), (.39, .32, .09), 'cream', .045)
-
-    elif id == 'bathroomTowelStand':
-        for x in (-.40, .40):
-            box('Stand foot', (x, 0, .055), (.10, .50, .11), 'wood', .035)
-            cylinder('Towel upright', (x, 0, .63), .035, 1.22, 'wood')
-        bar = cylinder('Towel rail', (0, 0, 1.23), .035, .86, 'wood')
-        bar.rotation_euler.y = math.pi / 2
-        box('Hanging bath towel', (-.09, -.035, .90), (.48, .065, .66), 'teal', .025)
-        for z in (.62, .68):
-            box('Towel border', (-.09, -.073, z), (.45, .008, .021), 'cream', .004)
 
     elif id == 'halloweenPumpkin':
         for i in range(9):

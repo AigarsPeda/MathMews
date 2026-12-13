@@ -6,6 +6,7 @@ and an authenticated RevenueCat webhook with purchase/refund processing.
 
 Migrations 001 through 011 are deployed to the existing MathMews Supabase project.
 The 2026-10-17 room catalog and store promotion migrations are also deployed.
+On 2026-12-13 the [independent wall and floor catalog](deployments/2026-12-13-room-finishes.json) added 78 prices. All 108 room products were verified through the public catalog RPC.
 The 2026-10-18 bathroom-light catalog migration is deployed with all four coin prices.
 Both 2026-10-19 puzzle reward migrations are deployed. All 201 curriculum puzzles
 have matching first-clear and replay rates. Hosted rollback checks verified all

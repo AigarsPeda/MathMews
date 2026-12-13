@@ -1,4 +1,90 @@
-# Cat movement study, 23 October 2026
+# Cat movement study
+
+## Jump direction and weight transfer, 13 December 2026
+
+The first room pass improved the route through the air. In profile the shoulder and hip line still stayed close to level, the head rode at almost constant height relative to the moving root and a drop repeated the tucked pose of a climb. Revisit this with the same camera and a visible support edge.
+
+| Reference | What to look for | Translation to the room actor |
+| --- | --- | --- |
+| [F. G. A. van der Meché, *Locomotion in the Cat*, figure 4.22](https://repub.eur.nl/pub/26836/760428_Meche%2C%20Fransiscus%20Gerardus%20Antonius%20van%20de.pdf#page=57) | The filmed climb onto a 50 cm platform includes upward drive, hindlimb extension and a brief interval of flexion in all four legs. | Raise the chest over the planted hind pads. Let the hocks trail into extension, then fold up and open the forelegs for contact. |
+| [McKinley et al., jump downs](https://pubmed.ncbi.nlm.nih.gov/6832259/) and the [sequential drawings in figure 2](https://eurekamag.com/research/006/328/006328601.pdf#page=4) | In this drop task one foreleg often led, followed by both extending. Forelimb loading and hindlimb flexion followed. Free flight was brief relative to the entire movement. | Let one forepaw reach over the edge, then bring the other through. Keep the pelvis high, damp the rotation at the neck and preserve both forefoot contacts through compression. |
+| [Daniel Fotheringham, five-step quadruped method](https://danielfotheringham.com/quad-blog-beta/method/five-step-quadruped-method/) and [Animation Mentor's jump blocking lesson](https://www.animationmentor.com/blog/tutorial-animate-a-jump-and-land/) | Track the head and chest first, then inspect the separate paths and timing of the limbs. | Check the torso in profile with the floor fixed. Look for an instant stop at touchdown or identical motion in all four paws. |
+
+These are references for sequence and weight. The game has a short torso, oversized head and wide pads. The angles, timings and acceleration below are artistic settings for this rig. A long jump away from a sofa also needs more flight time than a near-vertical step down.
+
+### Measurements
+
+The orange actor on the standard 1.3× test sofa at 60 FPS gave these inclines. Measure the signed angle of the pelvis-to-chest line above horizontal, sampling the nearest frame by jump phase. The before column is the earlier December version.
+
+| Sample | Before | After |
+| --- | ---: | ---: |
+| Rising, phase 0.30 | +15° | +31° |
+| Descending, phase 0.56 | −11° | −34° |
+
+In the separate iPhone 15 simulator sofa scene, the planned action duration including preparation and recovery fell from 1.012 s to 0.804 s on ascent and from 1.238 s to 0.984 s on descent. Both recordings used the same endpoints and arc heights. The simulator scene and the standard actor fixture have different sizes. Compare each with its own baseline.
+
+### Reproduction
+
+1. Compare the same up and down journey with `scripts/native/capture-real-cat.mjs --only sofa`. Check the preparatory pivot, the reach and the walk away. Compare timings from the jump event separately from time spent on a supported turn.
+2. Run `node scripts/check-cat-jumps.mjs --poses` and inspect the actor's chest, pelvis and front pad positions. The test measures the rendered silhouette on all three coats at 30, 60 and 120 FPS. Check that the rear paws stay on the support during loading and the forepaws stay still after contact.
+3. Use `node scripts/check-cat-locomotion.mjs` to check the torso travel through the two changes of support. The test combines the ballistic root with the body offset and compares the velocities on either side of contact. The clip still supplies the squash and recovery.
+4. Run `node scripts/check-close-furniture-jumps.mjs` and `node scripts/check-cat-landing-walk.mjs` to cover turning during a transfer and first steps after impact.
+
+For a closer look, use a fresh temporary directory for each version. The profile recorder saves the actual orange GLB with its 60 FPS pose samples. The renderer outputs every second frame. Play the two sequences separately at 30 FPS or at 12 FPS for 0.4× speed. Use `--baseline` on the recorder for a pre-change capture. This mode isolates the two jumps and omits the supported pivot between them.
+
+```sh
+dir=$(mktemp -d)
+node scripts/check-cat-jumps.mjs --profile="$dir"
+blender --background --python-exit-code 1 --python scripts/3d/render-cat-jumps.py -- --profile="$dir"
+```
+
+## Room gait and jump review, 13 December 2026
+
+The complaint was a flurry of tentative steps on ordinary journeys. Compare the same trip at game speed and count how often **one** paw returns to the floor. A four-beat feline walk naturally has several contacts per cycle. Useful diagnostics are the time and distance between successive contacts of the same paw, any additional short lifts during blends, and whether each loaded pad stays still relative to its support.
+
+### References to use at the animation desk
+
+| What to inspect | Example or documentation | Application to this cat |
+| --- | --- | --- |
+| Walking rhythm | [Head movement during walking in the cat](https://pmc.ncbi.nlm.nih.gov/articles/PMC4986613/), [abstract](https://pubmed.ncbi.nlm.nih.gov/27339731/) | The three cats had stance near 60% of a cycle, with different rhythms for head roll and pitch. Use a longer supported passage, a small two-beat nod and a slower lateral weight shift. The study is a point of comparison. The game's speeds and scale are artistic choices. |
+| Blocking the walk | [Steve Cady’s illustrated quadruped walk](https://www.animationmentor.com/blog/how-to-animate-quadruped-walk-cycles-with-a-jurassic-world-animator/) and [Don Kim’s contact and passing tutorial](https://www.animationmentor.com/blog/tutorial-how-to-animate-a-quadruped-walk-cycle/) | Compare the extended and passing poses, then shoulder and hip extremes separately. The forepaw must leave room for the following hind paw. Let the shoulder slide with reach so the elbow retains bend. Kim demonstrates with a dog. Use feline timing for the cat. |
+| Fast travel | [Muybridge’s 24 photographs of a running cat, plate 720](https://www.loc.gov/pictures/item/98514094/) and [Animation Mentor’s creature locomotion examples](https://www.animationmentor.com/blog/5-tips-to-make-the-perfect-creature-animation-locomotion-recipe/) | Freeze a side view at collection and extension. The back, legs and tail should make the two poses distinguishable at room size. Give diagonal trot pairs enough fore–aft separation and show a longer reach per running bound. |
+| Character and transitions | [Micah Breitweiser on animating Little Kitty, Big City](https://www.gamedeveloper.com/art/deep-dive-how-little-kitty-big-city-rejects-realism-to-achieve-authenticity) and [BlueTwelve on iterating movement in Stray](https://www.unrealengine.com/developer-interviews/28-people-and-two-cats-inside-the-making-of-stray) | Review the continuous curve through the body between poses. Let gaze and ears lead the corner, then let the tail finish. Watch an actual turn, chase, change of mind and arrival at normal speed before judging individual poses. |
+| Foot placement in games | [Epic’s distance matching](https://dev.epicgames.com/documentation/en-us/unreal-engine/distance-matching-in-unreal-engine) and [stride warping](https://dev.epicgames.com/documentation/en-us/unreal-engine/pose-warping-in-unreal-engine) | Drive the cycle with traveled distance. Keep the matching limb travel, contact timing and phase through speed changes. BrainPet implements this in its Blender exporter and Filament actor. |
+| Leaving and meeting a support | [Zajac et al. on hindlimb propulsion](https://pubmed.ncbi.nlm.nih.gov/7241037/) and [Xu et al. on landing from different heights](https://www.frontiersin.org/journals/veterinary-science/articles/10.3389/fvets.2022.836043/full) | Separate preparation from push. Let the torso move forward as the hind pads drive. Gather during flight, extend the forelegs, load the shoulders and let the hips settle later. Use deeper shoulder flexion for a downward jump. Neither experimental setup sets a universal timing for a sofa hop. |
+
+### What changed and how to reproduce it
+
+At each gait's existing cruise speed, the following values are for a straight path. One rig unit in the room equals `world.catScale` world units. The walk cycle now takes about 0.59 seconds and each pad stays loaded for 57% of that cycle.
+
+| Gait | Speed in rig units/s | Old → new distance per cycle | Old → new seconds per cycle | Fewer cycles at equal distance |
+| --- | ---: | ---: | ---: | ---: |
+| Walk | 1.8 | 0.80 → 1.06 | 0.444 → 0.589 | 24.5% |
+| Trot | 3.0 | 0.86 → 1.10 | 0.287 → 0.367 | 21.8% |
+| Run | 4.6 | 1.20 → 1.50 | 0.261 → 0.326 | 20.0% |
+
+Longer strides alone crowded the mittens. The native walk now has earlier fore contacts, longer recovery, and a shoulder and hip glide in the direction of each reaching paw. The trot separates the tracks along the body. The running pairs spend less of each bound in support. The actor matches the new positions when changing gait, blends over 160 ms, and can merge a late correction into the scheduled swing. Tight bends can shorten the walk to 0.48 rig units. A tiny reposition can still use a smaller first step. The low crawl keeps its own compact path.
+
+For a direct move from standing within half a stride, each diagonal pair steps once to the final stance. The hind paw follows the forepaw slightly later. This already blends from the last rendered pose, so a second recovery blend would suppress the first lift at 30 FPS. On a rug, preserving the standing support plane through lift-off keeps the first part of the swing visible.
+
+The jump parabola has height `rise * t + 4 * arc * t * (1 - t)` above launch. Its apex occurs at `0.5 + rise / (8 * arc)`. A high upward jump used to reach its destination almost at the apex. The planner tries a collision-checked arc with a short visible descent, retaining the lower option under obstacles. The direct jump's pose clock follows part of the apex shift so a climb gathers later and a drop unfolds earlier. Its correction and slope vanish at lift-off and first contact. The physical clock still controls collisions, completion, contact and room handoff.
+
+### Observations from the room
+
+The before and after iPhone 15 simulator captures cover locomotion and sofa commands. Replaying the same three recorded paths independently in the orange actor at 60 FPS, from rest at 45° each time, gave the following cycle counts. These integrate the distance moved each frame divided by the current stride in world units. Fractional cycles describe progress through the gait. Extra lifts are measured separately from the paw positions.
+
+| Route | Before | After |
+| --- | ---: | ---: |
+| Investigate the plant | 9.25 | 6.63 |
+| Approach the bowl | 11.67 | 8.82 |
+| Return home | 12.05 | 8.66 |
+
+On the plant route the four paws lifted 10, 10, 9 and 10 times before the change and 7 times each afterward. On the bowl route the cat switched from walk to trot to run and back. Some additional placements remain during these transitions for reach and clearance. The straight walking test checks for zero corrections at cruise. Short direct moves of 0.12, 0.35 and 0.49 rig units gave one lift per paw through arrival on all three coats at 30, 60 and 120 FPS.
+
+Run `node scripts/check-cat-stepping.mjs --all-skins` for actual landings, spacing, cadence and pad clearance. Run `node scripts/check-cat-locomotion.mjs` for apex and contact-window invariants and `node scripts/check-cat-gaits.mjs --poses` for blended motion. For a visual reference, record `locomotion,sofa` with `scripts/native/capture-real-cat.mjs` in a development simulator. See the [animation guide](../cat-animations.md#contextual-walking-trotting-and-running) for the GLB comparison. Keep disposable captures outside the repository.
+
+## Earlier review, 23 October 2026
+
 
 This review covers room pathfinding, walking/trotting/running, moving turns, jumps between supports, crawling, planted paws, secondary motion, interruptions and room handoffs. The game already implements much of the relevant animation practice. The changes from this study address predictive speed control and gaze, plus the acceleration discontinuities at the beginning and end of a walk.
 

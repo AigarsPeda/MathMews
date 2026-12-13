@@ -1,6 +1,7 @@
 """Kitchen storage, counter seating, mixers, dining chairs and cozy living-room pieces."""
 import math
 import bpy
+from modern_kitchen import MODERN_KITCHEN_FINISHES
 
 KITCHEN_ADDITION_IDS = {
     'kitchenWallCabinetSage', 'kitchenWallCabinetOak', 'kitchenWallCabinetGlass',
@@ -24,7 +25,8 @@ def build_kitchen_addition(id, h):
 
     if id.startswith('kitchenWallCabinet'):
         glass = id == 'kitchenWallCabinetGlass'
-        color = 'sage' if id == 'kitchenWallCabinetSage' else 'wood'
+        sage = id == 'kitchenWallCabinetSage'
+        color = h['material']('Modern Sage matte cabinetry', MODERN_KITCHEN_FINISHES['Sage'][0], .64) if sage else 'wood'
         width, depth, height = 1.72, .47, 1.00
         box('Cabinet back', (0, .19, .54), (width, .10, height), color, .04)
         for x in (-width / 2, width / 2):
@@ -54,7 +56,10 @@ def build_kitchen_addition(id, h):
                 if id == 'kitchenWallCabinetOak':
                     box('Oak door panel border', (x, -.297, .55), (.66, .026, .75), 'paper', .02)
                     box('Inset oak door panel', (x, -.315, .55), (.56, .015, .64), 'wood', .015)
-                handle(x / 3, -.312 if color == 'sage' else -.341, .40, .12)
+                if sage:
+                    box('Cabinet handle', (x / 4, -.319, .295), (.04, .065, .22), 'gold', .016)
+                else:
+                    handle(x / 3, -.341, .40, .12)
 
     elif id == 'kitchenIsland':
         box('Island recessed plinth', (0, 0, .075), (1.78, .88, .15), 'wood', .035)
@@ -72,25 +77,39 @@ def build_kitchen_addition(id, h):
         sphere('Green apple', (-.61, .10, 1.39), (.08, .08, .085), 'green')
 
     elif id.startswith('kitchenBarStool'):
-        if id == 'kitchenBarStoolMetal':
+        if id == 'kitchenBarStoolOak':
+            oak = h['material']('Smoked oak', '815135', roughness=.49)
+            leather = h['material']('Espresso leather', '49352B', roughness=.55)
+            for side in (-1, 1):
+                for edge in (-1, 1):
+                    leg = box('Tapered oak leg', (side*.238, edge*.238, .43), (.067, .067, .85), oak, .016)
+                    leg.rotation_euler = (edge*.119, -side*.119, 0)
+                    for vertex in leg.data.vertices:
+                        if vertex.co.z < 0:
+                            vertex.co.x *= .75
+                            vertex.co.y *= .75
+                box('Oak foot rest', (0, side*.253, .31), (.51, .044, .053), oak, .012)
+                box('Oak cross rail', (side*.253, 0, .31), (.044, .51, .053), oak, .012)
+            box('Seat apron', (0, 0, .81), (.534, .534, .09), oak, .034)
+            box('Rounded bar stool seat', (0, 0, .91), (.64, .62, .144), leather, .062)
+        elif id == 'kitchenBarStoolMetal':
             cylinder('Wide stool base', (0, 0, .055), .31, .11, 'silver')
             cylinder('Pedestal stool stem', (0, 0, .47), .047, .78, 'silver')
             torus('Circular footrest', (0, 0, .29), .24, .020, 'silver')
-            cylinder('Mint bar stool seat', (0, 0, .91), .32, .14, 'teal')
-            box('Low mint stool back', (0, .25, 1.09), (.56, .11, .28), 'teal', .09)
+            cylinder('Mint bar stool seat', (0, 0, .91), .32, .14, '80B8AD')
+            torus('Mint piping', (0, 0, .924), .318, .009, 'DDE9CD')
+            box('Low mint stool back', (0, .25, 1.09), (.56, .11, .28), '80B8AD', .09)
         else:
-            upholstered = id == 'kitchenBarStoolVelvet'
-            color = 'pink' if upholstered else 'wood'
-            splayed_legs(.87, 'gold' if upholstered else 'wood', .29)
+            splayed_legs(.87, 'gold', .29)
             for x in (-.245, .245):
-                box('Bar stool foot rail', (x, 0, .30), (.035, .51, .035), 'gold' if upholstered else 'wood', .010)
+                box('Bar stool foot rail', (x, 0, .30), (.035, .51, .035), 'gold', .010)
             for y in (-.245, .245):
-                box('Bar stool cross rail', (0, y, .31), (.51, .035, .035), 'gold' if upholstered else 'wood', .010)
-            cylinder('Rounded bar stool seat', (0, 0, .91), .32, .12, color)
-            if upholstered:
-                box('Velvet bar stool back', (0, .255, 1.13), (.57, .15, .39), 'pink', .10)
-                for x in (-.19, .19):
-                    cylinder('Back support', (x, .255, .96), .018, .33, 'gold')
+                box('Bar stool cross rail', (0, y, .31), (.51, .035, .035), 'gold', .010)
+            cylinder('Rounded bar stool seat', (0, 0, .91), .32, .12, 'DB8997')
+            torus('Velvet piping', (0, 0, .937), .317, .009, 'F9CFB4')
+            box('Velvet bar stool back', (0, .255, 1.13), (.57, .15, .39), 'DB8997', .10)
+            for x in (-.19, .19):
+                cylinder('Back support', (x, .255, .96), .018, .33, 'gold')
 
     elif id == 'kitchenMixerStand':
         box('Mixer rounded base', (0, 0, .07), (.78, .51, .13), 'pink', .09)
@@ -136,24 +155,30 @@ def build_kitchen_addition(id, h):
         else:
             for x in (-.25, .25):
                 cylinder('Dining chair back support', (x, .27, .91), .022, .68, 'silver' if metal else 'wood')
-            back = box('Rounded dining chair back', (0, .28, 1.05), (.67, .14 if padded else .085, .55), color, .10)
+            back = box('Rounded dining chair back', (0, .28, 1.05), (.67, .19 if padded else .12, .59), color, .10)
             back.rotation_euler.x = -.08
             if padded:
                 for x in (-.13, .13):
-                    sphere('Upholstery button', (x, .197, 1.05), (.018, .009, .018), 'paper')
+                    sphere('Upholstery button', (x, .190, 1.05), (.020, .014, .020), 'paper')
 
     elif id == 'chairRockingOak':
         for x in (-.34, .34):
             curve('Curved rocking runner', [(x, -.72, .16), (x, -.38, .065), (x, 0, .04), (x, .43, .08), (x, .76, .19)], .045, 'wood')
             for y in (-.24, .25):
                 cylinder('Rocker seat support', (x, y, .30), .032, .48, 'wood')
-            box('Rocking chair armrest', (x, -.045, .83), (.10, .73, .09), 'wood', .035)
+            box('Rocking chair armrest', (x, -.045, .83), (.105, .73, .094), 'D69F65', .035)
             cylinder('Armrest post', (x, -.27, .68), .026, .29, 'wood')
             curve('Rocker back side', [(x, .27, .53), (x, .33, 1.30)], .038, 'wood')
         box('Oak rocker seat', (0, 0, .55), (.72, .71, .11), 'wood', .055)
-        box('Soft sage seat pad', (0, -.035, .64), (.61, .61, .10), 'sage', .08)
+        box('Soft sage seat pad', (0, -.035, .625), (.64, .64, .13), 'A0BCA7', .08)
+        for x in (-.123, .123):
+            sphere('Honey tuft', (x, .258, .972), (.027,.012,.027), 'E5AD61')
+        # Follow the spindle slope, leaving the full pad available for landing.
+        pillow = box('Rocker back pillow', (0, .323, .95), (.56, .128, .53), 'cream', .08)
+        pillow.rotation_euler.x = -.075
         for x in (-.22, -.11, 0, .11, .22):
-            curve('Rocker back spindle', [(x, .28, .61), (x, .33, 1.28)], .017, 'wood')
+            curve('Rocker back spindle', [(x, .28, .61), (x, .36, .70), (x, .407, .96),
+                                          (x, .39, 1.18), (x, .33, 1.28)], .017, 'wood')
         curve('Rocker crest', [(-.35, .33, 1.27), (0, .35, 1.38), (.35, .33, 1.27)], .045, 'wood')
 
     elif id == 'livingFireplaceCream':
@@ -162,10 +187,16 @@ def build_kitchen_addition(id, h):
         box('Dark firebox recess', (0, .087, .53), (.99, .025, .80), 'dark', .035)
         for x in (-.64, .64):
             box('Cream stone pillar', (x, -.025, .70), (.26, .41, 1.22), 'cream', .035)
-            for z in (.37, .62, .87, 1.12):
-                box('Stonework joint', (x, -.234, z), (.23, .010, .013), 'paper', .003)
+            for i in (-1, 0, 1):
+                box('Fluted column', (x+i*.066,-.228,.648), (.048,.029,.892), 'F7E7C8', .014)
+            box('Limestone foot', (x,-.039,.176), (.304,.46,.107), 'F5DEC0', .024)
         box('Fireplace arch lintel', (0, -.025, 1.16), (1.52, .41, .21), 'cream', .035)
-        box('Broad fireplace mantel', (0, -.045, 1.37), (1.79, .59, .13), 'white', .04)
+        box('Broad fireplace mantel', (0, -.045, 1.37), (1.79, .59, .13), 'DCAC73', .055)
+        for i in range(13):
+            a = math.pi*i/12
+            key = box('Arched fire surround', (.49*math.cos(a),-.061,.774+.307*math.sin(a)),
+                      (.157,.33,.15), 'F9E8C8' if i != 6 else 'EDC593', .019)
+            key.rotation_euler.y = math.pi/2-a
         box('Mantel trim', (0, -.065, 1.27), (1.63, .49, .08), 'paper', .025)
         for y, a in ((-.16, .10), (-.035, -.12)):
             log = cylinder('Firewood log', (0, y, .22), .07, .75, 'brown', rotation=(0, math.pi / 2, a))

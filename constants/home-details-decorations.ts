@@ -26,6 +26,10 @@ export const LAMP_DECORATION_CATALOG = {
   lampFloorPaper: { source: require("@/assets/3d/decoration/lampFloorPaper.png"), displaySize: 64 },
   lampTableMushroom: { source: require("@/assets/3d/decoration/lampTableMushroom.png"), displaySize: 32 },
   lampTableCeramic: { source: require("@/assets/3d/decoration/lampTableCeramic.png"), displaySize: 36 },
+  lampCloud: { source: require("@/assets/3d/decoration/lampCloud.png"), displaySize: 33.692286 },
+  lampTableCube: { source: require("@/assets/3d/decoration/lampTableCube.png"), displaySize: 36.474996 },
+  lampTableReading: { source: require("@/assets/3d/decoration/lampTableReading.png"), displaySize: 36 },
+  lampPendantLoft: { source: require("@/assets/3d/decoration/lampPendantLoft.png"), displaySize: 35.40437 },
   lampTableBanker: { source: require("@/assets/3d/decoration/lampTableBanker.png"), displaySize: 36 },
 } as const satisfies Record<string, ImageEntry>;
 
@@ -34,6 +38,7 @@ export const LAMP_DECORATION_IDS = Object.keys(LAMP_DECORATION_CATALOG) as (keyo
 export const CURTAIN_DECORATION_CATALOG = {
   curtainRoseTieback: { source: require("@/assets/3d/decoration/curtainRoseTieback.png"), displaySize: 76 },
   curtainBlueDrape: { source: require("@/assets/3d/decoration/curtainBlueDrape.png"), displaySize: 76 },
+  curtainLoft: { source: require("@/assets/3d/decoration/curtainLoft.png"), displaySize: 76 },
   curtainCreamLinen: { source: require("@/assets/3d/decoration/curtainCreamLinen.png"), displaySize: 76 },
 } as const satisfies Record<string, ImageEntry>;
 

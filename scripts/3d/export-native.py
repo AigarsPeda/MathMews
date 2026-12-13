@@ -1,5 +1,5 @@
 """Export the game's original models and all cat actions for native Filament.
-Blender --background --python scripts/3d/export-native.py -- [--items|--cats|--food-spill|--feeding-effects]
+Blender --background --python scripts/3d/export-native.py -- [--items|--cats|--food-spill|--feeding-effects|--wall-weather]
 Use --items --id=catTreePink to rebuild selected items without exporting cats.
 The saved catalog IDs and the original raster framing are retained in metadata.
 """
@@ -132,12 +132,20 @@ def animate_meal_bowl(objects,root):
 
 def items():
  selected=[a.split('=',1)[1] for a in ARGS if a.startswith('--id=')]
+ if '--packs' in ARGS:selected.extend(scope['PACK_MODELS'])
+ if '--furnishings' in ARGS:selected.extend(scope['FURNISHING_IDS'])
+ if '--bath-suite' in ARGS:selected.extend(scope['BATH_SUITE_IDS'])
+ if '--sage-kitchen' in ARGS:selected.extend(scope['SAGE_KITCHEN_IDS'])
+ if '--bedroom' in ARGS:selected.extend(scope['BEDROOM_IDS'])
+ if '--living' in ARGS:selected.extend(scope['LIVING_IDS'])
+ if '--soft' in ARGS:selected.extend(scope['SOFT_IDS'])
+ if '--interiors' in ARGS:selected.extend(scope['DETAIL_IDS'])
  existing_metadata=json.loads((OUT/'catalog.json').read_text()) if (OUT/'catalog.json').exists() else {}
  metadata=dict(existing_metadata) if selected else {}
  for entry in json.loads((ROOT/'scripts/3d/inventory.json').read_text())['entries']:
   if selected and entry['id'] not in selected:continue
   clear();scene=scope['setup'](256);id=entry['id'];kind=entry['kind']
-  prior_framing=existing_metadata.get(id) if id=='bedroomDoubleBed' or id.startswith('bed-house') or id=='kitchenFridge' or id.startswith('kitchenModernFridge') or existing_metadata.get(id,{}).get('bathroom',{}).get('kind')=='bath' else None
+  prior_framing=existing_metadata.get(id) if id in scope['DETAIL_IDS'] or id=='bedroomDoubleBed' or id.startswith('bed-house') or id=='kitchenFridge' or id.startswith('kitchenModernFridge') or existing_metadata.get(id,{}).get('bathroom',{}).get('kind')=='bath' else None
   if kind=='room':
    # Reuse the original room builder without producing another raster or .blend.
    previous=scope['render'];scope['render']=lambda path:None
@@ -207,17 +215,28 @@ def items():
    metadata[id]['bathroom']={'kind':contact['bathroom_kind'],'contact':yup(list(contact.location))}
    outlet=next((o for o in objects if o.name=='Bathroom water outlet'),None)
    if outlet:metadata[id]['bathroom']['sprayHeight']=max(.01,outlet.location.z-contact.location.z)
-  if any(o.name=='Bed cover lift' for o in objects):
-   metadata[id]['bed']={'surface':[0,.78,.08], 'covered':[0,.63,-.27]}
+  cover=next((o for o in objects if o.name=='Bed cover lift'),None)
+  if cover:
+   # The sleep contacts follow the flat quilt, including on the lower bunk.
+   height=cover.location.z
+   metadata[id]['bed']={'surface':[0,height+.08,.08], 'covered':[0,height-.07,-.27]}
   if id in PLAYABLE_PLANTS:
    metadata[id]['leaves']=[{'node':o.parent.name,'contact':o.name,'point':yup(list(o.matrix_world.translation))} for o in sorted(objects,key=lambda o:o.name) if o.name.startswith('Leaf contact ')]
-  if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id=='lampFloorArc':
+  if (id.startswith('sofa') and id!='sofaPillow') or 'catTree' in id or 'scratchPost' in id or id in PLAYABLE_PLANTS or id in ('lampFloorArc','chairCove','chairRockingNursery','chairPebble','kitchenGraphiteIsland'):
    # Keep the open space above the seat. One enclosing box fills that space.
    metadata[id]['collisionBoxes']=[]
    for obj in objects:
     if obj.type not in ('MESH','CURVE'):continue
-    if id in PLAYABLE_PLANTS and obj.name not in ('Ceramic planter','Pot rim','Soil'):continue
+    if id in PLAYABLE_PLANTS and obj.name not in ('Ceramic planter','Pot rim','Soil') and not obj.name.startswith('Plant stand'):continue
     if obj.name in ('Dangling toy','Hanging toy string') or obj.name.startswith('Rope ring'):continue
+    if obj.get('sweep_ring_size'):
+     ring=obj['sweep_ring_size']
+     vertices=[obj.matrix_world@v.co for v in obj.data.vertices]
+     for offset in range(0,len(vertices)-ring,3*ring):
+      points=vertices[offset:offset+4*ring]
+      low=[min(v[i] for v in points) for i in range(3)];high=[max(v[i] for v in points) for i in range(3)]
+      metadata[id]['collisionBoxes'].append({'min':[low[0],low[2],-high[1]],'max':[high[0],high[2],-low[1]]})
+     continue
     if id=='lampFloorArc' and obj.name=='Brass arch stem':
      # One box around the curved stem fills the air below its arch. Short
      # height bands preserve the upright and leave the sofa cushion accessible.
@@ -235,6 +254,11 @@ def items():
      evaluated.to_mesh_clear();continue
     low,high=bounds([obj])
     metadata[id]['collisionBoxes'].append({'min':[low[0],low[2],-high[1]],'max':[high[0],high[2],-low[1]]})
+   # Blender object set order can change even when all physical parts still match.
+   previous=existing_metadata.get(id,{}).get('collisionBoxes',[])
+   def box_key(box):return box['min'],box['max']
+   if sorted(previous,key=box_key)==sorted(metadata[id]['collisionBoxes'],key=box_key):
+    metadata[id]['collisionBoxes']=previous
   print('NATIVE_ITEM',id,flush=True)
  if not selected:
   airflow()
@@ -247,6 +271,8 @@ def items():
  sources='// Generated by scripts/3d/export-native.py; IDs match existing saves.\nexport const NATIVE_MODEL_SOURCES: Record<string, number> = {\n'+''.join(f'  "{id}": require("@/assets/3d/native/{id}.glb"),\n' for id in metadata)+'};\n'
  (ROOT/'constants/native-model-sources.ts').write_text(sources)
  subprocess.run(['node',str(ROOT/'scripts/3d/build-placement-bounds.mjs')],cwd=ROOT,check=True)
+ subprocess.run(['node',str(ROOT/'scripts/3d/build-cat-furniture.mjs')],cwd=ROOT,check=True)
+ subprocess.run(['node',str(ROOT/'scripts/3d/build-furniture-colors.mjs')],cwd=ROOT,check=True)
 def airflow():
  clear();scene=scope['setup'](256)
  material=scope['material']('Soft mint airflow','A9D5DF')
@@ -321,7 +347,18 @@ def cats():
  import runpy
  renderer=runpy.run_path(str(ROOT/'scripts/3d/render-native-branding.py'))
  renderer['regenerate'](renderer['selected_skins'](ARGS))
-if '--guided-feather' in ARGS:
+
+def wall_weather_model():
+ from types import SimpleNamespace
+ import wall_weather
+ clear()
+ art=SimpleNamespace(**scope)
+ export(OUT/'wall-weather.glb',wall_weather.build(art))
+ wall_weather.render_overlays(art,OUT.parent/'wall-weather')
+
+if '--wall-weather' in ARGS:
+ wall_weather_model()
+elif '--guided-feather' in ARGS:
  guided_feather()
 else:
  if '--food-spill' in ARGS:food_spill()
@@ -329,3 +366,4 @@ else:
  if '--cats' not in ARGS and '--food-spill' not in ARGS and '--feeding-effects' not in ARGS:items()
  if '--items' not in ARGS and '--food-spill' not in ARGS and '--feeding-effects' not in ARGS:
   cats()
+ if not ARGS:wall_weather_model()

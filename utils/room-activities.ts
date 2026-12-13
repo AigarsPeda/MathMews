@@ -9,7 +9,7 @@ import { isFurniturePerch } from '@/constants/cat-furniture';
 import { isSleepingBed, type BedPhase } from '@/constants/bedroom-activities';
 import { getBedDisplaySize, isCatPetBedId } from '@/constants/cat-beds';
 import type { RoomCommandKind } from "@/constants/room-commands";
-import { isCatSeatDecorationId } from "@/constants/sofa-decorations";
+import { isRockingChair, isCatSeatDecorationId } from "@/constants/sofa-decorations";
 import { isKitchenChairDecorationId, isKitchenIslandDecorationId } from "@/constants/kitchen-activities";
 import { isWindowDecorationId } from "@/constants/window-decorations";
 import { isFridgeDecorationId } from "@/constants/decoration-motion";
@@ -553,10 +553,10 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     if ((!chair || !command || command === 'sofaSit') && (!room.asleep || command === "sofaSit" || command === "islandSit")) candidates.push({ kind: island ? "islandSit" : "sofaSit", targetInstanceId: sofa.instanceId, sofaApproach: approach, steps: [
       ...arrive, { position: seat, mood: "idle" as const, animation: "sit" as const, durationMs: 12_000, sofaApproach: approach, hold: Boolean(command) }, ...leave,
     ].map(step => chair ? { ...step, kitchenNavigation: true } : step) });
-    const sleepPose = chair || sprite === 'chairRockingOak' ? 'Loaf' : CAT_SLEEP_POSES[(room.napTurn ?? turn) % CAT_SLEEP_POSES.length];
+    const sleepPose = chair || isRockingChair(sprite) ? 'Loaf' : CAT_SLEEP_POSES[(room.napTurn ?? turn) % CAT_SLEEP_POSES.length];
     if (!island && (chair || isCatSeatDecorationId(sprite))) candidates.push({ kind: chair ? "chairNap" : "sofaSleep", targetInstanceId: sofa.instanceId, sofaApproach: approach, steps: [
       ...arrive,
-      ...(!chair && sprite !== "chairRockingOak" && (room.napTurn ?? turn) % 2 === 1 ? [{ position: seat, mood: "idle" as const, animation: "knead" as const, durationMs: 2500, sofaApproach: approach }] : []),
+      ...(!chair && !isRockingChair(sprite) && (room.napTurn ?? turn) % 2 === 1 ? [{ position: seat, mood: "idle" as const, animation: "knead" as const, durationMs: 2500, sofaApproach: approach }] : []),
       { position: seat, mood: "lyingDown", animation: "curlUp", sleepPose, ...sleepTransitionTiming(sleepPose), sofaApproach: approach },
       { position: seat, mood: "sleeping", animation: "curlSleep", sleepPose, animationFps: 6, durationMs: 25_000, sofaApproach: approach, hold: Boolean(command) },
       { position: seat, mood: "lyingDown", animation: "curlUp", sleepPose, reverse: true, ...sleepTransitionTiming(sleepPose), sofaApproach: approach },

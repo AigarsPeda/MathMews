@@ -53,7 +53,7 @@ export function HelpBalanceProof({ puzzle, onSolutionShown }: { puzzle: Equation
   return <RevealSurface beats={beats}>
     <View style={styles.model} accessible accessibilityLabel={puzzle.question}>
       <View style={{ height: RISE }} />
-      <BalanceScale wide gap={8} loadHeight={rightHeight + 4} left={left} right={right} />
+      <BalanceScale gap={8} loadHeight={rightHeight + 4} left={left} right={right} />
       <ProofLine caption={setCaption || beats.settled ? undefined : caption} equation={beats.settled ? `x = ${answer}` : undefined} />
     </View>
   </RevealSurface>;

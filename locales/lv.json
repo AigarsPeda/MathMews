@@ -239,6 +239,24 @@
     "dragSelectedHint": "Pieskaries brīvai vietai, lai izmēģinātu novietojumu. Vari arī vilkt priekšmetu un atlaist.",
     "placeHere": "Novietot šeit",
     "turnItem": "Pagriezt",
+    "itemColor": "Krāsa",
+    "resetColor": "Atiestatīt",
+    "freeColor": "{{color}} · Bez maksas",
+    "furnitureColors": {
+      "original": "Sākotnējā",
+      "ivory": "Ziloņkaula",
+      "oak": "Ozols",
+      "walnut": "Valrieksts",
+      "clay": "Māls",
+      "honey": "Medus",
+      "sage": "Salvija",
+      "mist": "Piparmētra",
+      "sky": "Debeszila",
+      "navy": "Tumši zila",
+      "lilac": "Ceriņkrāsa",
+      "rose": "Rozā",
+      "charcoal": "Grafīts"
+    },
     "itemSize": "Izmērs",
     "putAway": "Nolikt malā",
     "putAwayHint": "Noliktie priekšmeti paliek tavi. Atver Glabātavā, lai tos novietotu atkal.",
@@ -301,7 +319,13 @@
       "bathroom": "Vannasistaba",
       "kitchen": "Virtuve"
     },
+    "floorPlan": "Mājas plāns",
+    "roomWithCat": "{{room}}. Te ir {{name}}.",
     "chooseRoom": "Izvēlies istabu",
+    "roomNameTitle": "Istabas nosaukums",
+    "renameRoom": "Pārsaukt istabu “{{room}}”",
+    "restoreRoomName": "Atjaunot “{{room}}”",
+    "saveRoomName": "Saglabāt",
     "viewRoom": "Apskatīt istabu: {{room}}",
     "previousRoom": "Iepriekšējā istaba",
     "nextRoom": "Nākamā istaba",
@@ -340,6 +364,7 @@
     "catExitWarning": "Tas var aizšķērsot kaķim izeju.",
     "draftHint": "Pieskaries vietai, tad spied “Novietot šeit”. Vari arī vilkt un atlaist.",
     "defaultSize": "Sākotnējais izmērs",
+    "fitWall": "Pielāgot sienai",
     "quickTurn": "Pagriezt par 90°",
     "turnPrecisely": "Precīza pagriešana",
     "keepStored": "Atstāt krājumā",
@@ -361,7 +386,7 @@
     "decorateRoom": "Iekārtot istabu",
     "buyPlaceHint": "Iegādājies priekšmetu un novieto to savā istabā.",
     "title": "Mājdzīvnieku veikals",
-    "subtitleRooms": "Izvēlies šai istabai tapetes, sienu apdari un koka grīdu.",
+    "subtitleRooms": "{{room}} · Apdari vari izmantot visās istabās.",
     "subtitleColors": "Pērc jaunas kaķa kažokāda krāsas.",
     "subtitleBeds": "Pērc mīkstas gultas un novieto tās istabā.",
     "subtitleToys": "Pērc jautras rotaļlietas un izvieto tās istabā.",
@@ -372,7 +397,7 @@
     "subtitleDesks": "Darba virsmas istabai.",
     "subtitleComputers": "Datori, tastatūras, printeri un galda ierīces.",
     "subtitleConsoles": "Retro un mūsdienu spēļu konsoles.",
-    "tabRooms": "Istabas",
+    "tabRooms": "Apdare",
     "tabColors": "Krāsas",
     "tabBeds": "Gultas",
     "tabToys": "Rotaļlietas",
@@ -390,15 +415,15 @@
       "white": "Balts"
     },
     "bedName": {
-      "brown": "Brūna gulta",
-      "green": "Zaļa gulta",
-      "blue": "Zila gulta",
-      "red": "Sarkana gulta",
-      "pink": "Rozā gulta",
-      "purple": "Violeta gulta",
-      "houseA": "Mājīga gulta",
-      "houseB": "Koka gulta",
-      "houseC": "Plata gulta",
+      "brown": "Apaļa kaķa guļvieta",
+      "green": "Apaļa kaķa guļvieta",
+      "blue": "Apaļa kaķa guļvieta",
+      "red": "Apaļa kaķa guļvieta",
+      "pink": "Apaļa kaķa guļvieta",
+      "purple": "Apaļa kaķa guļvieta",
+      "houseA": "Mākoņu gulta",
+      "houseB": "Gulta ar koka spraišļiem",
+      "houseC": "Gulta ar sānu balstiem",
       "houseD": "Dienas gulta",
       "houseE": "Divstāvu gulta",
       "houseF": "Baldahīna gulta",
@@ -415,37 +440,37 @@
       "scratchPostRed": "Sarkans\nskrāpēšanas stabs"
     },
     "decorationName": {
-      "shelfWood": "Koka\nplaukts",
-      "shelfBlue": "Zils\nplaukts",
-      "shelfGreen": "Zaļš\nplaukts",
-      "tableTan": "Dzeltena\ngaldiņš",
-      "tablePink": "Rozā\ngaldiņš",
-      "tableBlue": "Zils\ngaldiņš",
-      "tablePurple": "Violets\ngaldiņš",
-      "bowlBlue": "Zila\nbļoda",
-      "bowlTan": "Dzeltena\nbļoda",
-      "bowlPurple": "Violeta\nbļoda",
-      "bowlPink": "Rozā\nbļoda",
+      "shelfWood": "Ozolkoka kāpņu plaukts",
+      "shelfBlue": "Plaukts ar lokiem",
+      "shelfGreen": "Plaukts ar līstēm",
+      "tableTan": "Galdiņš ar atvilktni",
+      "tablePink": "Galdiņš ar rievotām kājām",
+      "tableBlue": "Galdiņš ar krusteniskām kājām",
+      "tablePurple": "Galdiņš ar grāmatu plauktu",
+      "bowlBlue": "Barības bļodiņa",
+      "bowlTan": "Barības bļodiņa",
+      "bowlPurple": "Barības bļodiņa",
+      "bowlPink": "Barības bļodiņa",
       "feedingTile": "Barošanas\nflīze",
       "feedingPebble": "Barošanas\nakmentiņš",
       "foodTrailTray": "Barības taku\npaplāte",
       "kibbleDispenser": "Sausās barības\ndozators",
       "lickingPad": "Laizīšanas\npaklājiņš",
-      "plantTallGreen": "Zaļš\naugs",
-      "plantTallPink": "Rozā\naugs",
-      "plantTallBlue": "Zils\naugs",
-      "plantTallPurple": "Violets\naugs",
+      "plantTallGreen": "Augsts telpaugs",
+      "plantTallPink": "Augsts telpaugs",
+      "plantTallBlue": "Augsts telpaugs",
+      "plantTallPurple": "Augsts telpaugs",
       "windowPlain": "Vienkāršs\nlogs",
       "windowBlinds": "Žalūziju\nlogs",
-      "catTreeTan": "Dzeltena\nkoka māja",
-      "catTreeBlue": "Zila\nkoka māja",
-      "catTreePink": "Rozā\nkoka māja",
+      "catTreeTan": "Kaķu tornis",
+      "catTreeBlue": "Kaķu tornis",
+      "catTreePink": "Kaķu tornis",
       "portraitCat": "Kaķa\nportrets",
-      "yarnRed": "Sarkana\ndzija",
-      "yarnBlue": "Zila\ndzija",
+      "yarnRed": "Dzijas kamols",
+      "yarnBlue": "Dzijas kamols",
       "foodBag": "Barības\nmaiss",
       "carpetTile": "Flīžu\npaklājs",
-      "carpetSmall": "Mazs\npaklājs",
+      "carpetSmall": "Mākoņa paklājs",
       "carpetClassic": "Klasiskais\npaklājs",
       "carpetRound": "Apaļš\npaklājs",
       "carpetRed": "Sarkanais\npaklājs",
@@ -454,20 +479,20 @@
       "chairClassicA": "Klasiskais\nkrēsls",
       "chairGamingA": "Spēļu\nkrēsls",
       "cleaningRobot": "Uzkopšanas\nrobots",
-      "deskWoodA": "Koka\ngalds",
-      "deskOffice": "Biroja\ngalds",
-      "computerBendedScreen": "Izliekts\nmonitors",
-      "computerNewImacA": "Jaunais\niMac",
-      "computerNewKeyboard": "Jauna\nklaviatūra",
-      "computerOldImacA": "Vecais\niMac",
-      "computerOldKeyboard": "Vecā\nklaviatūra",
-      "computerOldPcA": "Vecais\nPC",
+      "deskWoodA": "Rakstāmgalds ar divām atvilktnēm",
+      "deskOffice": "Rakstāmgalds ar divām atvilktnēm",
+      "computerBendedScreen": "Datora monitors",
+      "computerNewImacA": "Datora monitors",
+      "computerNewKeyboard": "Tastatūra",
+      "computerOldImacA": "Datora monitors",
+      "computerOldKeyboard": "Tastatūra",
+      "computerOldPcA": "Datora monitors",
       "computerPcTower": "PC\ntornis",
-      "computerRotationScreenA": "Grozošs\nekrāns",
+      "computerRotationScreenA": "Datora monitors",
       "computerWacomTablet": "Zīmēšanas\ntablete",
       "computerMacbookClosed": "MacBook\naizvērts",
       "computerMacbookOpen": "MacBook\natvērts",
-      "computerBendedScreenAni": "Izliekts monitors\n(animēts)",
+      "computerBendedScreenAni": "Datora monitors",
       "computerMacbookAni": "MacBook\n(animēts)",
       "computerPcTowerAni": "PC tornis\n(animēts)",
       "consoleAtari": "Atari",
@@ -500,7 +525,7 @@
       "japaneseCanvasLetters": "Kaligrāfijas\naudekls",
       "japaneseLamp": "Lampa",
       "japanesePlant": "Augs",
-      "japaneseSeat": "Grīdas\nsēdeklis",
+      "japaneseSeat": "Lasīšanas krēsls",
       "japaneseShelf": "Plaukts",
       "japaneseTable": "Zems\ngalds",
       "japaneseToriGate": "Torii\nvārti",
@@ -523,11 +548,11 @@
       "lavaLampAni": "Lavas lampa\n(animēta)",
       "livingAirCon": "Gaisa\nkondicionieris",
       "livingBook": "Grāmata",
-      "livingSmallTable": "Mazs\ngalds",
+      "livingSmallTable": "Apaļais ozolkoka galdiņš",
       "livingSpeaker": "Skaļrunis",
-      "livingTable": "Kafijas\ngalds",
-      "livingShelvingA": "Plaukts\nA",
-      "livingShelvingB": "Plaukts\nB",
+      "livingTable": "Žurnālgaldiņš ar plauktu",
+      "livingShelvingA": "Plaukts ar efeju",
+      "livingShelvingB": "Plaukts ar vāzi",
       "officeAc": "Gaisa\nkondicionieris",
       "officeBlueprint": "Plānojums",
       "officeBoardEmpty": "Tukša\ntāfele",
@@ -535,8 +560,8 @@
       "officeCalculator": "Kalkulators",
       "officeCartonBox": "Kaste",
       "officeClockAni": "Sienas pulkstenis\n(animēts)",
-      "officeCopyMachineDarkAni": "Kopētājs\n(animēts)",
-      "officeCopyMachineWhiteAni": "Kopētājs\nbalts",
+      "officeCopyMachineDarkAni": "Kopētājs",
+      "officeCopyMachineWhiteAni": "Kopētājs",
       "officeCorkboardA": "Dēlis A",
       "officeCorkboardB": "Dēlis B",
       "officeDiploma": "Diploms",
@@ -568,16 +593,16 @@
       "officeRolledPapers": "Rullēti\npapīri",
       "officeRuler": "Lineāls",
       "officeRumbaRobot": "Robotu\nputekļsūcējs",
-      "officeStickyNote1": "Lapiņa",
-      "officeStickyNote2": "Lapiņa B",
-      "officeStickyNote3": "Lapiņa C",
-      "officeStickyNote4": "Lapiņa D",
-      "officeStickyNote5": "Lapiņa E",
-      "officeStickyNote6": "Lapiņa F",
-      "officeStickyNoteBlue": "Zila\nlapiņa",
-      "officeStickyNoteGreen": "Zaļa\nlapiņa",
-      "officeStickyNotePink": "Rozā\nlapiņa",
-      "officeStickyNoteRed": "Sarkana\nlapiņa",
+      "officeStickyNote1": "Līmlapiņa",
+      "officeStickyNote2": "Līmlapiņa",
+      "officeStickyNote3": "Līmlapiņa",
+      "officeStickyNote4": "Līmlapiņa",
+      "officeStickyNote5": "Līmlapiņa",
+      "officeStickyNote6": "Līmlapiņa",
+      "officeStickyNoteBlue": "Līmlapiņa",
+      "officeStickyNoteGreen": "Līmlapiņa",
+      "officeStickyNotePink": "Līmlapiņa",
+      "officeStickyNoteRed": "Līmlapiņa",
       "officeTelephone": "Telefons",
       "officeTrashEmpty": "Tukša\nmiskaste",
       "officeTrashFull": "Pilna\nmiskaste",
@@ -587,49 +612,49 @@
       "officeWhiteBox": "Kaste",
       "officeWhiteboardEraser": "Tāfeles\ndzēšgumija",
       "officeWoodClosetAni": "Koka skapis\n(animēts)",
-      "bathroomBathCarpet": "Vannas\npaklājiņš",
-      "bathroomBathWindow": "Vannasistabas\nlogs",
+      "bathroomBathCarpet": "Vannas paklājiņš",
+      "bathroomBathWindow": "Ozolkoka lodziņš",
       "bathroomDuck": "Gumijas\npīle",
       "bathroomHanger": "Pakaramais",
-      "bathroomHangingTowel": "Karāta\ndvielis",
+      "bathroomHangingTowel": "Piekārts dvielis",
       "bathroomLongShelf": "Garš\nplaukts",
-      "bathroomMirror": "Spogulis",
-      "bathroomShowerBin": "Dušas\nkaste",
+      "bathroomMirror": "Apaļš spogulis ozolkoka rāmī",
+      "bathroomShowerBin": "Veļasmašīna ar pulvera trauku",
       "bathroomShowerFloor": "Dušas\ngrīda",
       "bathroomShowerTap": "Dušas\nkrāns",
       "bathroomShowerTray": "Dušas\npaliktnis",
-      "bathroomSmallShelf": "Mazs\nplaukts",
-      "bathroomSoapGreen": "Zaļas\nziepes",
-      "bathroomSoapRed": "Sarkanas\nziepes",
-      "bathroomSoapYellow": "Dzeltenas\nziepes",
+      "bathroomSmallShelf": "Plaukts ar ziepēm",
+      "bathroomSoapGreen": "Ziepes",
+      "bathroomSoapRed": "Ziepes",
+      "bathroomSoapYellow": "Ziepes",
       "bathroomTapShower": "Dušas\ngalva",
       "bathroomTapWall": "Sienas\nkrāns",
       "bathroomTissues": "Salvetes",
       "bathroomToiletPaper": "Tualetes\npapīrs",
-      "bathroomTowelBlue": "Zils\ndvielis",
-      "bathroomTowelGreen": "Zaļš\ndvielis",
-      "bathroomTowelRed": "Sarkans\ndvielis",
-      "bathroomWcFurniture": "Vannas\nskapītis",
-      "bathroomBathAni": "Vanna\n(animēta)",
+      "bathroomTowelBlue": "Salocīts dvielis",
+      "bathroomTowelGreen": "Salocīts dvielis",
+      "bathroomTowelRed": "Salocīts dvielis",
+      "bathroomWcFurniture": "Ozolkoka izlietnes skapītis",
+      "bathroomBathAni": "Taisnstūra vanna",
       "bathroomWcAni": "Tualete\n(animēta)",
       "bathroomWcTapAni": "Izlietnes krāns\n(animēts)",
-      "booksBookGreen": "Zaļa\ngrāmata",
+      "booksBookGreen": "Grāmata cietos vākos",
       "booksPile": "Grāmatu\nkaudze",
       "booksNotebooks": "Klades",
-      "booksRingBinderBlue": "Zils\nmapiņš",
-      "booksRingBinderDark": "Tumšs\nmapiņš",
-      "booksRingBinderGreen": "Zaļš\nmapiņš",
-      "booksRingBinderOrange": "Oranžs\nmapiņš",
-      "booksRingBinderRed": "Sarkans\nmapiņš",
-      "booksRingBinderYellow": "Dzeltens\nmapiņš",
-      "plantSmall": "Maza\naugs",
-      "plantA": "Augs\npodā A",
-      "plantB": "Augs\npodā B",
-      "plantE": "Augs\npodā E",
-      "plantCactusA": "Kaktuss\nA",
-      "plantCactusB": "Kaktuss\nB",
+      "booksRingBinderBlue": "Gredzenu mape",
+      "booksRingBinderDark": "Gredzenu mape",
+      "booksRingBinderGreen": "Gredzenu mape",
+      "booksRingBinderOrange": "Gredzenu mape",
+      "booksRingBinderRed": "Gredzenu mape",
+      "booksRingBinderYellow": "Gredzenu mape",
+      "plantSmall": "Telpaugs podā",
+      "plantA": "Telpaugs podā",
+      "plantB": "Telpaugs podā",
+      "plantE": "Telpaugs podā",
+      "plantCactusA": "Kaktuss",
+      "plantCactusB": "Kaktuss",
       "plantSunflower": "Saulespuķe",
-      "plantPotted": "Augs\npodā",
+      "plantPotted": "Telpaugs podā",
       "poster1": "Plakāts\n#1",
       "poster2": "Plakāts\n#2",
       "poster3": "Plakāts\n#3",
@@ -640,8 +665,8 @@
       "posterMap": "Kartes\nplakāts",
       "posterFire": "Ugunsdrošības\nplakāts",
       "posterMedical": "Medicīnas\nplakāts",
-      "sofaA": "Dīvāns",
-      "sofaPillow": "Dekoratīvais\nspilvens",
+      "sofaA": "Atpūtas dīvāns",
+      "sofaPillow": "Apaļais spilvens",
       "tvBigOff": "Liels TV\n(izslēgts)",
       "tvBigAniA": "Liels TV A\n(animēts)",
       "tvBigAniB": "Liels TV B\n(animēts)",
@@ -650,34 +675,34 @@
       "window8A": "Logs 8",
       "window11A": "Logs 11",
       "windowJapaneseL": "Japāņu\nlogs",
-      "sofaBlueClassic": "Zils klasisks dīvāns",
-      "sofaRoseTufted": "Rozā dīvāns ar pogām",
-      "sofaTanLeather": "Brūns ādas dīvāns",
-      "sofaCreamCloud": "Krēmkrāsas mākoņa dīvāns",
-      "kitchenFridge": "Piparmētru ledusskapis",
+      "sofaBlueClassic": "Dīvāns ar spilveniem",
+      "sofaRoseTufted": "Dīvāns ar pogām",
+      "sofaTanLeather": "Ādas dīvāns",
+      "sofaCreamCloud": "Mākoņu dīvāns",
+      "kitchenFridge": "Retro ledusskapis",
       "kitchenRange": "Plīts un cepeškrāsns",
       "kitchenSinkCabinet": "Virtuves izlietne",
       "kitchenDiningTable": "Apaļš ēdamgalds",
       "kitchenMicrowave": "Mikroviļņu krāsns",
       "kitchenBreadBasket": "Maizes grozs",
-      "bedroomDoubleBed": "Mājīga divguļamā gulta",
-      "bedroomDresser": "Kumode ar trim atvilktnēm",
-      "bedroomNightstand": "Naktsgaldiņš",
-      "bedroomWardrobe": "Ozolkoka skapis",
+      "bedroomDoubleBed": "Divguļamā gulta ar zilu segu",
+      "bedroomDresser": "Kumode",
+      "bedroomNightstand": "Naktsskapītis",
+      "bedroomWardrobe": "Skapis ar pildiņiem",
       "bedroomFloorLamp": "Guļamistabas stāvlampa",
       "bathroomDoubleVanity": "Dubultā izlietne",
       "bathroomShowerCabin": "Dušas kabīne",
-      "bathroomLaundryHamper": "Veļas grozs",
-      "bathroomTowelStand": "Dvieļu statīvs",
+      "bathroomLaundryHamper": "Pīts veļas grozs",
+      "bathroomTowelStand": "Ozolkoka soliņš ar dvieļiem",
       "halloweenPumpkin": "Helovīna ķirbis",
       "halloweenGhostLantern": "Draudzīga spoka laterna",
       "halloweenBatGarland": "Sikspārņu virtene",
       "halloweenWitchHat": "Raganas cepure",
       "halloweenCauldron": "Burbuļojošs katls",
-      "rugBraidedRound": "Apaļš pīts paklājs",
+      "rugBraidedRound": "Apaļš austs paklājs",
       "rugGeometricTeal": "Tirkīza ģeometrisks paklājs",
       "rugStripedRunner": "Svītrains celiņš",
-      "rugFlowerPink": "Rozā puķes paklājs",
+      "rugFlowerPink": "Puķes formas paklājs",
       "windowWhiteClassic": "Balts logs ar rūtiņām",
       "windowOakWide": "Plats ozolkoka logs",
       "windowArched": "Arkveida logs",
@@ -691,82 +716,188 @@
       "lampTableMushroom": "Sēnes galda lampa",
       "lampTableCeramic": "Keramikas galda lampa",
       "lampTableBanker": "Zaļa rakstāmgalda lampa",
-      "wallSpotCylinderBlack": "Melns cilindrisks prožektors",
-      "wallSpotCylinderWhite": "Balts cilindrisks prožektors",
-      "wallSpotBellBrass": "Misiņa zvana prožektors",
-      "wallSpotBellRose": "Rozā zvana prožektors",
-      "wallSpotBarOak": "Ozolkoka gleznas prožektors",
-      "wallSpotBarChrome": "Hromēts gleznas prožektors",
-      "curtainRoseTieback": "Rozā aizkari ar atsaitēm",
-      "curtainBlueDrape": "Zili drapēti aizkari",
-      "curtainCreamLinen": "Krēmkrāsas lina aizkari",
-      "sofaCornerSage": "Salvijas krāsas stūra dīvāns",
-      "kitchenWallCabinetSage": "Salvijas krāsas sienas skapīši",
+      "wallSpotCylinderBlack": "Cilindrisks prožektors",
+      "wallSpotCylinderWhite": "Cilindrisks prožektors",
+      "wallSpotBellBrass": "Zvana formas prožektors",
+      "wallSpotBellRose": "Zvana formas prožektors",
+      "wallSpotBarOak": "Stieņa prožektors",
+      "wallSpotBarChrome": "Stieņa prožektors",
+      "curtainRoseTieback": "Atsietie aizkari",
+      "curtainBlueDrape": "Atsietie aizkari",
+      "curtainCreamLinen": "Lina aizkari",
+      "sofaCornerSage": "Stūra dīvāns",
+      "kitchenWallCabinetSage": "Rievots sienas skapītis",
       "kitchenWallCabinetOak": "Ozolkoka sienas skapīši",
       "kitchenWallCabinetGlass": "Sienas skapītis ar stikla durvīm",
       "kitchenIsland": "Virtuves sala",
-      "kitchenModernSinkWhite": "Silti balta akmens darba virsma ar izlietni",
-      "kitchenModernSinkSage": "Salvijas krāsas akmens darba virsma ar izlietni",
-      "kitchenModernSinkNavy": "Tumši zila akmens darba virsma ar izlietni",
-      "kitchenModernSinkCharcoal": "Antracīta akmens darba virsma ar izlietni",
-      "kitchenModernCounterWhite": "Silti balta akmens darba virsma",
-      "kitchenModernCounterSage": "Salvijas krāsas akmens darba virsma",
-      "kitchenModernCounterNavy": "Tumši zila akmens darba virsma",
-      "kitchenModernCounterCharcoal": "Antracīta akmens darba virsma",
-      "kitchenModernInductionWhite": "Silti balts virtuves modulis ar indukcijas plīti",
-      "kitchenModernInductionSage": "Salvijas krāsas virtuves modulis ar indukcijas plīti",
-      "kitchenModernInductionNavy": "Tumši zils virtuves modulis ar indukcijas plīti",
-      "kitchenModernInductionCharcoal": "Antracīta virtuves modulis ar indukcijas plīti",
-      "kitchenModernWallCabinetWhite": "Silti balts sienas skapītis bez rokturiem",
-      "kitchenModernWallCabinetSage": "Salvijas krāsas sienas skapītis bez rokturiem",
-      "kitchenModernWallCabinetNavy": "Tumši zils sienas skapītis bez rokturiem",
-      "kitchenModernWallCabinetCharcoal": "Antracīta sienas skapītis bez rokturiem",
-      "kitchenModernShelfWhite": "Silti balti akmens sienas plaukti",
-      "kitchenModernShelfSage": "Salvijas krāsas akmens sienas plaukti",
-      "kitchenModernShelfNavy": "Tumši zili akmens sienas plaukti",
-      "kitchenModernShelfCharcoal": "Antracīta akmens sienas plaukti",
-      "kitchenModernFridgeWhite": "Silti balts iebūvēts ledusskapis",
-      "kitchenModernFridgeSage": "Salvijas krāsas iebūvēts ledusskapis",
-      "kitchenModernFridgeNavy": "Tumši zils iebūvēts ledusskapis",
-      "kitchenModernFridgeCharcoal": "Antracīta iebūvēts ledusskapis",
-      "kitchenModernIslandWhite": "Silti balta virtuves sala ar akmens sāniem",
-      "kitchenModernIslandSage": "Salvijas krāsas virtuves sala ar akmens sāniem",
-      "kitchenModernIslandNavy": "Tumši zila virtuves sala ar akmens sāniem",
-      "kitchenModernIslandCharcoal": "Antracīta virtuves sala ar akmens sāniem",
-      "kitchenBarStoolOak": "Ozolkoka bāra krēsls",
+      "kitchenModernSinkWhite": "Skapītis ar iebūvētu izlietni",
+      "kitchenModernSinkSage": "Dubultā misiņa izlietne",
+      "kitchenModernSinkNavy": "Skapītis ar iebūvētu izlietni",
+      "kitchenModernSinkCharcoal": "Skapītis ar iebūvētu izlietni",
+      "kitchenModernCounterWhite": "Rievots atvilktņu bloks",
+      "kitchenModernCounterSage": "Skapītis ar misiņa rokturiem",
+      "kitchenModernCounterNavy": "Rievots atvilktņu bloks",
+      "kitchenModernCounterCharcoal": "Rievots atvilktņu bloks",
+      "kitchenModernInductionWhite": "Indukcijas plīts",
+      "kitchenModernInductionSage": "Plīts ar nosūcēju",
+      "kitchenModernInductionNavy": "Indukcijas plīts",
+      "kitchenModernInductionCharcoal": "Indukcijas plīts",
+      "kitchenModernWallCabinetWhite": "Sienas skapītis bez rokturiem",
+      "kitchenModernWallCabinetSage": "Izgaismots krūzīšu skapītis",
+      "kitchenModernWallCabinetNavy": "Sienas skapītis bez rokturiem",
+      "kitchenModernWallCabinetCharcoal": "Sienas skapītis bez rokturiem",
+      "kitchenModernShelfWhite": "Akmens sienas plaukti",
+      "kitchenModernShelfSage": "Akmens sienas plaukti",
+      "kitchenModernShelfNavy": "Akmens sienas plaukti",
+      "kitchenModernShelfCharcoal": "Akmens sienas plaukti",
+      "kitchenModernFridgeWhite": "Iebūvēts ledusskapis",
+      "kitchenModernFridgeSage": "Ledusskapis ar ūdens dozatoru",
+      "kitchenModernFridgeNavy": "Iebūvēts ledusskapis",
+      "kitchenModernFridgeCharcoal": "Iebūvēts ledusskapis",
+      "kitchenModernIslandWhite": "Sala ar akmens sāniem",
+      "kitchenModernIslandSage": "Sala cepšanai",
+      "kitchenModernIslandNavy": "Sala ar akmens sāniem",
+      "kitchenModernIslandCharcoal": "Sala ar akmens sāniem",
+      "kitchenBarStoolOak": "Polsterēts ozolkoka bāra krēsls",
       "kitchenBarStoolMetal": "Metāla bāra krēsls",
-      "kitchenBarStoolVelvet": "Rozā bāra krēsls",
-      "kitchenMixerStand": "Rozā galda mikseris",
-      "kitchenMixerHand": "Piparmētru rokas mikseris",
+      "kitchenBarStoolVelvet": "Samta bāra krēsls",
+      "kitchenMixerStand": "Stacionārais mikseris",
+      "kitchenMixerHand": "Rokas mikseris",
       "kitchenChairWindsor": "Vindzoras virtuves krēsls",
-      "kitchenChairMint": "Piparmētru virtuves krēsls",
+      "kitchenChairMint": "Krēsls ar liektu atzveltni",
       "kitchenChairUpholstered": "Polsterēts virtuves krēsls",
       "kitchenChairBistro": "Liektā koka bistro krēsls",
       "chairRockingOak": "Ozolkoka šūpuļkrēsls",
-      "livingFireplaceCream": "Krēmkrāsas kamīns",
-      "bathroomBathOvalWhite": "Balta ovāla vanna",
-      "bathroomBathOvalSage": "Salvijas zaļa ovāla vanna",
-      "bathroomBathOvalRose": "Rozā ovāla vanna",
-      "bathroomBathOvalCharcoal": "Tumši pelēka ovāla vanna",
-      "bathroomBathClawfootCream": "Krēmkrāsas vanna ar kājiņām",
-      "bathroomBathClawfootNavy": "Tumši zila vanna ar kājiņām",
-      "bathroomJacuzziWhite": "Balta džakuzi vanna",
-      "bathroomJacuzziSage": "Salvijas zaļa džakuzi vanna",
-      "kitchenModernFloorShelfWhite": "Silti balts kvadrātveida grīdas plaukts",
-      "kitchenModernFloorShelfSage": "Salvijas krāsas kvadrātveida grīdas plaukts",
-      "kitchenModernFloorShelfNavy": "Tumši zils kvadrātveida grīdas plaukts",
-      "kitchenModernFloorShelfCharcoal": "Antracīta kvadrātveida grīdas plaukts",
-      "bedroomBedRose": "Gulta ar rozā segu",
-      "bedroomBedLilac": "Gulta ar ceriņkrāsas segu",
+      "livingFireplaceCream": "Kamīns ar arku",
+      "bathroomBathOvalWhite": "Ovāla vanna",
+      "bathroomBathOvalSage": "Ovāla vanna",
+      "bathroomBathOvalRose": "Ovāla vanna",
+      "bathroomBathOvalCharcoal": "Ovāla vanna",
+      "bathroomBathClawfootCream": "Vanna uz kājiņām ar dušu",
+      "bathroomBathClawfootNavy": "Vanna uz kājiņām",
+      "bathroomJacuzziWhite": "Burbuļvanna",
+      "bathroomJacuzziSage": "Burbuļvanna",
+      "kitchenModernFloorShelfWhite": "Vaļējs virtuves skapītis",
+      "kitchenModernFloorShelfSage": "Vaļējs virtuves skapītis",
+      "kitchenModernFloorShelfNavy": "Vaļējs virtuves skapītis",
+      "kitchenModernFloorShelfCharcoal": "Vaļējs virtuves skapītis",
+      "bedroomBedRose": "Gulta ar raibu segu",
+      "bedroomBedLilac": "Gulta ar viļņotu galvgali",
       "bedroomVanity": "Ozolkoka tualetes galdiņš",
-      "bedroomBench": "Salvijzaļš guļamistabas sols",
+      "bedroomBench": "Polsterēts sols",
       "bedroomQuiltChest": "Segu lāde",
-      "bedroomSlippers": "Čības ar bumbuļiem",
-      "bedroomRug": "Austs paklājs pie gultas",
-      "bathroomLightGlobe": "Matēta stikla sienas lampa",
+      "bedroomSlippers": "Pistāciju krāsas čības",
+      "bedroomRug": "Vilnas paklājs",
+      "bathroomLightGlobe": "Apaļš misiņa sienas gaismeklis",
       "bathroomLightVanity": "Hromēta spoguļa gaismas josla",
       "bathroomMirrorBacklit": "Apaļš spogulis ar apgaismojumu",
-      "bathroomLightStrip": "Netiešā sienas gaismas josla"
+      "bathroomLightStrip": "Netiešā sienas gaismas josla",
+      "kidsCottageBed": "Mājiņgulta",
+      "kidsMoonPoster": "Miegainais mēness",
+      "kidsTrain": "Koka vilcieniņš",
+      "winterTree": "Ziemassvētku eglīte",
+      "winterGarland": "Svētku virtene",
+      "chairOfficeB": "Biroja\nkrēsls",
+      "chairClassicB": "Klasiskais\nkrēsls",
+      "chairClassicC": "Klasiskais\nkrēsls",
+      "chairClassicD": "Klasiskais\nkrēsls",
+      "chairGamingB": "Spēļu\nkrēsls",
+      "chairGamingC": "Spēļu\nkrēsls",
+      "chairGamingD": "Spēļu\nkrēsls",
+      "deskWoodB": "Rakstāmgalds ar divām atvilktnēm",
+      "sofaB": "Atpūtas dīvāns",
+      "window7B": "Logs 7",
+      "window7C": "Logs 7",
+      "window8B": "Logs 8",
+      "window8C": "Logs 8",
+      "window11B": "Logs 11",
+      "window11C": "Logs 11",
+      "windowJapaneseR": "Japāņu\nlogs",
+      "computerNewImacB": "Datora monitors",
+      "computerOldImacB": "Datora monitors",
+      "computerOldPcB": "Datora monitors",
+      "computerRotationScreenB": "Datora monitors",
+      "computerRotationScreenC": "Datora monitors",
+      "computerVerticalScreen": "Datora monitors",
+      "sofaLoft": "Lofta dīvāns",
+      "livingDuo": "Divdaļīgs velveta pufs",
+      "livingPouf": "Stepēts kāju soliņš",
+      "chairSling": "Atpūtas krēsls ar metāla rāmi",
+      "livingLowTable": "Zems akmens galdiņš",
+      "bedroomBedLoft": "Divguļamā gulta ar lina gultasveļu",
+      "bedroomLoftPanel": "Riekstkoka sienas paneļi",
+      "bedroomLoftStand": "Naktsgaldiņš ar atvilktni",
+      "bedroomOakStool": "Vīts ozolkoka soliņš",
+      "chairCove": "Apaļš buklē krēsls",
+      "plantOlive": "Olīvkoks podā",
+      "lampTableReading": "Lasāmlampa",
+      "curtainLoft": "Garais lina aizkars",
+      "kitchenLoftRange": "Plīts ar tvaika nosūcēju",
+      "kitchenLoftSink": "Izlietne ar riekstkoka skapīšiem",
+      "kitchenLoftPantry": "Augstais riekstkoka skapis",
+      "kitchenLoftIsland": "Virtuves sala ar kvarca virsmu",
+      "kitchenBarStoolLoft": "Polsterēts bāra krēsls",
+      "kitchenLoftUtensils": "Virtuves piederumu trauks",
+      "kitchenLoftJar": "Garšvielu trauciņš",
+      "lampPendantLoft": "Metāla piekaramā lampa",
+      "kitchenGraphiteOven": "Skapis ar iebūvētu cepeškrāsni",
+      "kitchenGraphiteSink": "Izlietne ar tērauda atvilktnēm",
+      "kitchenGraphiteCounter": "Kafijas skapītis ar marmora virsmu",
+      "kitchenGraphitePantry": "Augstais skapis ar vara rokturiem",
+      "kitchenGraphiteIsland": "Rievota sala ar indukcijas plīti",
+      "kitchenBarStoolWire": "Bāra krēsls ar vara rāmi",
+      "kitchenGraphiteHood": "Tērauda un vara tvaika nosūcējs",
+      "kitchenEspresso": "Espreso kafijas automāts",
+      "kitchenCupTray": "Kafijas tasītes uz paplātes",
+      "kitchenCanisters": "Divi vara trauciņi",
+      "kitchenWireBasket": "Stiepļu grozs",
+      "kitchenThermos": "Termoss ar apakštasīti",
+      "bathroomShowerSpa": "Lietus duša ar stikla sienu",
+      "bathroomBathSpa": "Brīvstāvoša vanna ar ozola paplāti",
+      "bathroomSpaVanity": "Ozola skapītis ar akmens virsmu un izlietni",
+      "bathroomMirrorSpa": "Taisnstūra spogulis ar fona gaismu",
+      "bathroomLightLedge": "Izgaismots plaukts ar ozola līstēm",
+      "bathroomBotanicalShelf": "Plaukts ar svecēm un auga ilustrāciju",
+      "windowSpa": "Logs ar nokarenu efeju",
+      "bedroomBedCitrus": "Gulta ar mandarīnkrāsas spilveniem",
+      "deskCitrus": "Rakstāmgalds ar slaidām kājām",
+      "computerDual": "Dators ar diviem ekrāniem",
+      "chairShell": "Mācību krēsls ar liektu atzveltni",
+      "chairSwivel": "Grozāms krēsls uz ritentiņiem",
+      "bedroomCitrusDresser": "Kumode ar trim atvilktnēm",
+      "bedroomCitrusStand": "Kubveida naktsgaldiņš",
+      "kidsBookCubby": "Sienas grāmatplaukts",
+      "kidsDisplayShelf": "Divstāvu sienas plaukts",
+      "kidsSunsetPoster": "Plakāts “Saulriets kalnos”",
+      "lampTableCube": "Naktslampa ar kubveida abažūru",
+      "rugCloud": "Rotaļu paklājs “Mākonis”",
+      "sofaPoppy": "Divvietīgs dīvāns ar slīpiem roku balstiem",
+      "tablePoppy": "Emaljēts kafijas galdiņš",
+      "deskStudio": "Rakstāmgalds ar atvilktnēm un mantu kasti",
+      "computerStudio": "Dators ar austiņām",
+      "shelfGrid": "Plaukts ar četriem nodalījumiem",
+      "kidsLibrary": "Divstāvu grāmatplaukts ar lampu",
+      "kidsLedges": "Četri sienas plaukti",
+      "kidsAccentPanel": "Sienas panelis ar plauktiem",
+      "kidsGalleryPoster": "Trīs glezniņas",
+      "rugSquare": "Paklājs ar krāsainu kvadrātu",
+      "kidsSketchbook": "Skiču burtnīca un kakao krūze",
+      "sofaLilac": "Dīvāns ar rakstainiem spilveniem",
+      "chairPebble": "Apaļais atpūtas krēsls",
+      "shelfLibrary": "Augstais grāmatplaukts ar groziem",
+      "computerMeadow": "Dators ar diviem skaļruņiem",
+      "kidsDuskPoster": "Četras saulrieta gleznas",
+      "kidsNotesPoster": "Korķa piezīmju dēlis",
+      "kidsPencils": "Piezīmju blociņš un zīmuļu trauks",
+      "kidsCrib": "Gultiņa ar zvaigžņu karuseli",
+      "kidsChangingTable": "Pārtinamais galds ar groziem",
+      "chairRockingNursery": "Polsterētais šūpuļkrēsls",
+      "kidsTeddyShelf": "Grāmatplaukts ar lācīšiem",
+      "rugJute": "Pītais džutas paklājs",
+      "lampCloud": "Mākoņa naktslampiņa",
+      "kidsToyChest": "Rotaļlietu kaste ar mīkstajām mantiņām",
+      "kidsBearPoster": "Divas lācīšu gleznas",
+      "kidsWickerBasket": "Pīts grozs ar vāku"
     },
     "free": "Bezmaksas",
     "buyFor": "{{cost}} 🪙",
@@ -928,8 +1059,8 @@
         "description": "Ģeometrisks raksts · Silts ozols"
       },
       "room10": {
-        "name": "Gaišais lofts",
-        "description": "Krāsoti ķieģeļi · Vecināts ozols"
+        "name": "Siltais ziloņkauls",
+        "description": "Krēmkrāsas sienas flīzes · Vecināts ozols"
       },
       "room11": {
         "name": "Ceriņu režģis",
@@ -997,7 +1128,7 @@
       },
       "room27": {
         "name": "Medus šūnas",
-        "description": "Sešstūru raksts · Akmens flīzes"
+        "description": "Sešstūru raksts · Kaļķakmens rūtiņas"
       },
       "room28": {
         "name": "Saulrieta arkas",
@@ -1010,6 +1141,330 @@
       "room30": {
         "name": "Jūras zilais",
         "description": "Svītraini paneļi · Rūtainas flīzes"
+      },
+      "room31": {
+        "name": "Vaniļa",
+        "description": "Matēta krāsa · Gaišs osis"
+      },
+      "room32": {
+        "name": "Maiga salvija",
+        "description": "Matēta krāsa · Amerikas riekstkoks"
+      },
+      "room33": {
+        "name": "Vecrozā",
+        "description": "Matēta krāsa · Ķirškoks"
+      },
+      "room34": {
+        "name": "Rīta migla",
+        "description": "Matēta krāsa · Kļava skujiņā"
+      },
+      "room35": {
+        "name": "Silts māls",
+        "description": "Matēta krāsa · Zeltaina priede"
+      },
+      "room36": {
+        "name": "Meža zaļais",
+        "description": "Matēta krāsa · Riekstkoks skujiņā"
+      },
+      "room37": {
+        "name": "Siltais travertīns",
+        "description": "Travertīna plāksnes · Smilškrāsas travertīns"
+      },
+      "wall1": {
+        "name": "Rozā lins",
+        "description": "Austas sienas"
+      },
+      "floor1": {
+        "name": "Gaišs ozols",
+        "description": "Koka dēļi"
+      },
+      "wall2": {
+        "name": "Piekrastes svītras",
+        "description": "Zilas svītras"
+      },
+      "floor2": {
+        "name": "Smilšu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall3": {
+        "name": "Lavandas zariņi",
+        "description": "Ziedu tapetes"
+      },
+      "floor3": {
+        "name": "Dūmakains ozols",
+        "description": "Koka dēļi"
+      },
+      "wall4": {
+        "name": "Siltais ozols",
+        "description": "Koka paneļi"
+      },
+      "floor4": {
+        "name": "Dabīgs ozols",
+        "description": "Koka dēļi"
+      },
+      "wall5": {
+        "name": "Salvijas lapas",
+        "description": "Lapu tapetes"
+      },
+      "floor5": {
+        "name": "Medus ozols",
+        "description": "Koka dēļi"
+      },
+      "wall6": {
+        "name": "Rozā zvīņas",
+        "description": "Zvīņu raksts"
+      },
+      "floor6": {
+        "name": "Mandeļu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall7": {
+        "name": "Tirkīza art deco",
+        "description": "Vēdekļu raksts"
+      },
+      "floor7": {
+        "name": "Zeltains ozols",
+        "description": "Koka dēļi"
+      },
+      "wall8": {
+        "name": "Lauku krēms",
+        "description": "Dēļu apdare"
+      },
+      "floor8": {
+        "name": "Kviešu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall9": {
+        "name": "Medus rombi",
+        "description": "Ģeometrisks raksts"
+      },
+      "floor9": {
+        "name": "Karameļu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall10": {
+        "name": "Siltais ziloņkauls",
+        "description": "Krēmkrāsas sienas flīzes"
+      },
+      "floor10": {
+        "name": "Vecināts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall11": {
+        "name": "Ceriņu režģis",
+        "description": "Režģa raksts"
+      },
+      "floor11": {
+        "name": "Auzu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall12": {
+        "name": "Zilās flīzes",
+        "description": "Glazētas flīzes"
+      },
+      "floor12": {
+        "name": "Pērļu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall13": {
+        "name": "Salvijas pinums",
+        "description": "Austas šķiedras"
+      },
+      "floor13": {
+        "name": "Dzintara ozols",
+        "description": "Koka dēļi"
+      },
+      "wall14": {
+        "name": "Terakota",
+        "description": "Kaļķa apmetums"
+      },
+      "floor14": {
+        "name": "Aprikožu ozols",
+        "description": "Koka dēļi"
+      },
+      "wall15": {
+        "name": "Riekstkoka miers",
+        "description": "Koka paneļi"
+      },
+      "floor15": {
+        "name": "Grauzdēts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall16": {
+        "name": "Pusnakts zvaigznes",
+        "description": "Zelta zvaigznes"
+      },
+      "floor16": {
+        "name": "Kūpināts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall17": {
+        "name": "Lauku margrietiņas",
+        "description": "Ziedu tapetes"
+      },
+      "floor17": {
+        "name": "Salvijas rūtiņas",
+        "description": "Flīzes"
+      },
+      "wall18": {
+        "name": "Tropu lapotne",
+        "description": "Tropu lapas"
+      },
+      "floor18": {
+        "name": "Zeltains bambuss",
+        "description": "Koka dēļi"
+      },
+      "wall19": {
+        "name": "Japāņu viļņi",
+        "description": "Viļņu raksts"
+      },
+      "floor19": {
+        "name": "Tatami",
+        "description": "Austi paklāji"
+      },
+      "wall20": {
+        "name": "Ķieģeļu lofts",
+        "description": "Sarkani ķieģeļi"
+      },
+      "floor20": {
+        "name": "Slīpēts betons",
+        "description": "Vienlaidu segums"
+      },
+      "wall21": {
+        "name": "Ogļu studija",
+        "description": "Betona sienas"
+      },
+      "floor21": {
+        "name": "Šīferis",
+        "description": "Flīzes"
+      },
+      "wall22": {
+        "name": "Retro arkas",
+        "description": "Okera arkas"
+      },
+      "floor22": {
+        "name": "Persiku teraco",
+        "description": "Vienlaidu segums"
+      },
+      "wall23": {
+        "name": "Rozā teraco",
+        "description": "Akmens šķembas"
+      },
+      "floor23": {
+        "name": "Krēmkrāsas teraco",
+        "description": "Vienlaidu segums"
+      },
+      "wall24": {
+        "name": "Marokas tirkīzs",
+        "description": "Četrlapju raksts"
+      },
+      "floor24": {
+        "name": "Māla mozaīka",
+        "description": "Flīzes"
+      },
+      "wall25": {
+        "name": "Rozā rūtiņas",
+        "description": "Rūtainas tapetes"
+      },
+      "floor25": {
+        "name": "Balināts ozols",
+        "description": "Koka dēļi"
+      },
+      "wall26": {
+        "name": "Klasiskais zilais",
+        "description": "Puspaneļi"
+      },
+      "floor26": {
+        "name": "Ozola parkets",
+        "description": "Groza pinums"
+      },
+      "wall27": {
+        "name": "Medus šūnas",
+        "description": "Sešstūru raksts"
+      },
+      "floor27": {
+        "name": "Kaļķakmens rūtiņas",
+        "description": "Flīzes"
+      },
+      "wall28": {
+        "name": "Saulrieta arkas",
+        "description": "Arku raksts"
+      },
+      "floor28": {
+        "name": "Dabīgs korķis",
+        "description": "Vienlaidu segums"
+      },
+      "wall29": {
+        "name": "Meža stūrītis",
+        "description": "Sēņu tapetes"
+      },
+      "floor29": {
+        "name": "Kastaņbrūns parkets",
+        "description": "Groza pinums"
+      },
+      "wall30": {
+        "name": "Jūras zilais",
+        "description": "Svītraini paneļi"
+      },
+      "floor30": {
+        "name": "Zilas rūtiņas",
+        "description": "Flīzes"
+      },
+      "wall31": {
+        "name": "Vaniļa",
+        "description": "Matēta krāsa"
+      },
+      "floor31": {
+        "name": "Gaišs osis",
+        "description": "Koka dēļi"
+      },
+      "wall32": {
+        "name": "Maiga salvija",
+        "description": "Matēta krāsa"
+      },
+      "floor32": {
+        "name": "Amerikas riekstkoks",
+        "description": "Koka dēļi"
+      },
+      "wall33": {
+        "name": "Vecrozā",
+        "description": "Matēta krāsa"
+      },
+      "floor33": {
+        "name": "Ķirškoks",
+        "description": "Koka dēļi"
+      },
+      "wall34": {
+        "name": "Rīta migla",
+        "description": "Matēta krāsa"
+      },
+      "floor34": {
+        "name": "Kļava skujiņā",
+        "description": "Skujiņu raksts"
+      },
+      "wall35": {
+        "name": "Silts māls",
+        "description": "Matēta krāsa"
+      },
+      "floor35": {
+        "name": "Zeltaina priede",
+        "description": "Koka dēļi"
+      },
+      "wall36": {
+        "name": "Meža zaļais",
+        "description": "Matēta krāsa"
+      },
+      "floor36": {
+        "name": "Riekstkoks skujiņā",
+        "description": "Skujiņu raksts"
+      },
+      "wall37": {
+        "name": "Siltais travertīns",
+        "description": "Travertīna plāksnes"
+      },
+      "floor37": {
+        "name": "Smilškrāsas travertīns",
+        "description": "Flīzes"
       }
     },
     "sale": "Atlaide",
@@ -1041,7 +1496,7 @@
     "viewDeals": "Skatīt atlaides",
     "preparingPurchase": "Sagatavojam tavu priekšmetu…",
     "tabPacks": "Komplekti",
-    "packHint": "Par spēlē nopelnītajām monētām vari iegādāties veselu komplektu.",
+    "packHint": "Izvēlies iekārtotu istabu vai priekšmetu kolekciju.",
     "packWorth": "Atsevišķi {{value}}",
     "packItems_one": "{{count}} priekšmets",
     "packItems_other": "{{count}} priekšmeti",
@@ -1063,10 +1518,63 @@
       "bedroom": "Guļamistaba",
       "plantsWindows": "Augi un logi",
       "catCorner": "Kaķa stūrītis",
-      "seasonal": "Helovīns"
+      "seasonal": "Helovīns",
+      "suiteModern": "Moderna viesistaba",
+      "suiteLiving": "Viesistaba",
+      "suiteKitchen": "Virtuve",
+      "suiteBedroom": "Guļamistaba",
+      "suiteBath": "Vannasistaba",
+      "suiteOffice": "Kabinets",
+      "suiteKids": "Bērnistaba",
+      "suiteChristmas": "Ziemassvētki",
+      "suiteModernBedroom": "Moderna guļamistaba",
+      "suiteModernKitchen": "Moderna virtuve",
+      "suiteGraphiteKitchen": "Grafīta virtuve",
+      "suiteModernBath": "Moderna vannasistaba",
+      "suiteCitrusKids": "Mandarīnu bērnistaba",
+      "suitePoppyKids": "Magoņu bērnistaba",
+      "suiteLilacKids": "Ceriņu bērnistaba",
+      "suiteNursery": "Lācēnu istaba"
     },
     "packPurchased": "Komplekts “{{name}}” tagad pieder tev!",
-    "packNeedCoins": "Šim komplektam vajag vairāk monētu."
+    "packNeedCoins": "Šim komplektam vajag vairāk monētu.",
+    "floorTypes": {
+      "boards": "Koka dēļi",
+      "herringbone": "Skujiņu raksts",
+      "parquet": "Groza pinums",
+      "tatami": "Austi paklāji",
+      "tile": "Flīzes",
+      "solid": "Vienlaidu segums"
+    },
+    "finishSections": {
+      "wall": "Sienas",
+      "floor": "Grīdas",
+      "room": "Komplekti"
+    },
+    "finishFilters": {
+      "all": "Visi stili",
+      "paint": "Krāsas",
+      "paper": "Tapetes",
+      "panel": "Paneļi",
+      "masonry": "Mūris un flīzes",
+      "wood": "Koks",
+      "parquet": "Parkets",
+      "tile": "Flīzes",
+      "other": "Citi segumi"
+    },
+    "noOwnedFinishes": "Šajā grupā tev vēl nav apdares.",
+    "packGroup": {
+      "rooms": "Istabas",
+      "collections": "Kolekcijas"
+    },
+    "packIncludes": "Komplektā ir sienu apdare, grīda un mēbeles. Iegāde pati par sevi istabu nemaina.",
+    "packChoose": "Kuru istabu vēlies iekārtot?",
+    "packApply": "Iekārtot istabu",
+    "packReplace": "Mainīsies telpas “{{room}}” sienas, grīda un mēbeles. Vecās mantas paliks krājumā.",
+    "packInUse": "Dažas mantas ir citā istabā. Noliec tās krājumā vai izvēlies šo istabu.",
+    "packEmpty": "Šajā sadaļā vēl nav iegādātu komplektu.",
+    "packView": "Priekšskatījums",
+    "packContents": "Komplektā"
   },
   "onboarding": {
     "title": "Iepazīsties ar savu kaķi!",
@@ -1273,8 +1781,8 @@
     "take_awayReady": "Papīra zvaigžņu skaits: {{left}}. Atņem {{right}} sarkanās zvaigznes.",
     "take_awayDone": "Sarkanās zvaigznes ir pārvietotas prom. Saskaiti atlikušās.",
     "arrayReady": "Skaiti pa rindām: rindu skaits — {{rows}}, katrā rindā — {{columns}} ({{objects}}).",
-    "arrayBuilt": "Izveidotas {{rows}} rindas, katrā pa {{columns}} priekšmetiem. Cik kopā?",
-    "shareDescription": "Kopējā kaudzītē: {{remaining}}. Grupu skaits: {{groups}}. Katrā pa {{each}}.",
+    "arrayBuilt": "Izveidotas {{rows}} rindas. Katrā rindā ir {{columns}} {{objects}}. Cik pavisam?",
+    "shareDescription": "Kaudzītē vēl ir {{remaining}} {{objects}}. Grupu skaits ir {{groups}}, katrā pa {{each}}.",
     "joinAction": "Apvienot lentes"
   },
   "pictograph": {
@@ -1491,7 +1999,8 @@
     "tapGapThenSign": "Pieskaries tukšajai vietai, tad izvēlies zīmi.",
     "ruleThen": "{{first}}, tad {{next}}",
     "hopEach": "Katrā lēcienā {{hop}}",
-    "eachHop": "Katrā lēcienā"
+    "eachHop": "Katrā lēcienā",
+    "fractionMatchPairsLeft_zero": "Vēl jāsavieno {{count}} pāru."
   },
   "puzzlePath": {
     "title": "Uzdevumu taka",
@@ -2149,7 +2658,11 @@
     "unshadeStrip_one": "Notīri {{count}} joslu",
     "shadeStrip_one": "Iekrāso {{count}} joslu",
     "tapPart": "Pieskaries daļai, lai to iekrāsotu.",
-    "inspectColumn": "Apskati {{column}}. kolonnu"
+    "inspectColumn": "Apskati {{column}}. kolonnu",
+    "shadeStrip_other": "Iekrāso {{count}} joslas",
+    "shadeStrip_zero": "Iekrāso {{count}} joslu",
+    "unshadeStrip_other": "Notīri {{count}} joslas",
+    "unshadeStrip_zero": "Notīri {{count}} joslu"
   },
   "geometryModels": {
     "squaresCounted": "Saskaitītās rūtiņas",

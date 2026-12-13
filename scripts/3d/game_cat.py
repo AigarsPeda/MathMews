@@ -63,16 +63,16 @@ def jump_pose(state, t, effort=1):
               if t <= .775 else keyed(t, [(.775, 1), (1, 0)]))
     # Negative pitch raises the nose in Blender's -Y forward convention.
     # A long, nose-up line through the push; nose-down into the reach.
-    pitch = keyed(t, [(0, 0), (.12, .02 if off else -.035),
-                      (.24, -.05 if off else -.35), (.42, .12 if off else -.10),
-                      (.62, .18 if off else .09), (.80, .055), (1, 0)])
-    fore_lift = keyed(t, [(0, 0), (.09, 0), (takeoff, .19 if off else .29),
-                          (.40, .30), (.58, -.035 if off else .045), (contact, 0), (1, 0)])
+    pitch = keyed(t, [(0, 0), (.12, .065 if off else -.035),
+                      (.24, -.025 if off else -.39), (.42, .16 if off else -.15),
+                      (.62, .245 if off else .09), (.80, .055), (1, 0)])
+    fore_lift = keyed(t, [(0, 0), (JUMP['foreLift'], 0), (takeoff, .19 if off else .29),
+                          (.40, .34), (.59, -.035 if off else .055), (contact, 0), (1, 0)])
     fore_reach = keyed(t, [(0, 0), (.10, 0), (.25, -.07), (.44, .065),
-                           (.58, -.13 if off else -.17), (contact, 0), (1, 0)])
-    rear_lift = keyed(t, [(0, 0), (takeoff, 0), (.28, .065), (.43, .34),
+                           (.60, -.16 if off else -.20), (contact, 0), (1, 0)])
+    rear_lift = keyed(t, [(0, 0), (takeoff, 0), (.28, .055), (.43, .37),
                           (.62, .18), (hind_contact, 0), (1, 0)])
-    rear_reach = keyed(t, [(0, 0), (takeoff, 0), (.28, .12 if off else .16), (.46, -.21),
+    rear_reach = keyed(t, [(0, 0), (takeoff, 0), (.28, .155 if off else .19), (.46, -.21),
                            (.63, -.09), (hind_contact, 0), (1, 0)])
     gather = keyed(t, [(0, 0), (.27, 0), (.44, 1), (.67, 0), (1, 0)])
     return tuple(value*effort for value in (crouch, impact, pitch, fore_lift, fore_reach, rear_lift, rear_reach, gather))
@@ -468,8 +468,9 @@ def pose(arm, driver, state, t, idle_controls):
     reaction = pose_reaction(driver, state, t, idle_controls) if state in PUZZLE_REACTIONS else None
     # Whole-body acting for the emotional clips; see cat_acting.performance.
     acting = playful[state](t) if state in playful else None if reaction else performance(state, t)
-    if state in ('trot', 'run'):
-        pose_gait(driver, state, t)
+    gait = 'walk' if state in ('rubLeft', 'rubRight') else state
+    if gait in GAITS:
+        pose_gait(driver, gait, t)
     driver['root'].rotation_euler = (0, 0, 0)
     driver_standing = driver['torso'].data.shape_keys.key_blocks['Standing feline waist'].value
     sleeping = state in ('curlUp', 'curlSleep', 'layDown', 'sleep', 'sleepy', 'restSleep', 'lieDown')
@@ -496,7 +497,10 @@ def pose(arm, driver, state, t, idle_controls):
     if jumping:
         # Wind up: sink and rock back onto the haunches before the push.
         shift.z += -(.09 if state == 'jumpOff' else .20)*crouch
-        shift.y += .05*crouch
+        # Rock back to load, drive the chest forward over planted hind
+        # pads, and carry the torso past forepaw contact before it settles.
+        drive = keyed(t, [(0, 0), (.115, 0), (.22, 1), (.41, 0), (1, 0)])
+        shift.y += .065*crouch - (.090 if state == 'jumpOff' else .060)*drive*effort
     if state.startswith('walk') or state in ('crawl', 'turn', 'trot', 'run', 'rubLeft', 'rubRight'):
         shift.z -= .045 if state.startswith('walk') or state in ('trot', 'run') else .07
     if state in ('trot','run'):
@@ -522,7 +526,7 @@ def pose(arm, driver, state, t, idle_controls):
     if state == 'walk':
         # The shoulder girdle yields over each loaded forepaw. Keep the
         # counter-motion above the planted feet so stride length is unchanged.
-        weight = math.sin((t-.18)*math.tau)
+        weight = math.sin((t-GAITS['walk']['offsets'][0])*math.tau)
         fore_body = Matrix.Translation((.014*weight, 0, -.014*weight**2)) @ body
         hind_body = Matrix.Translation((-.009*weight, 0, 0)) @ body
     if state == 'scratchPost':
@@ -556,7 +560,7 @@ def pose(arm, driver, state, t, idle_controls):
         hip_push = (0 if state == 'jumpOff' else .155)*extension*effort
         # The back rounds into a ball at the top of the flight, then the
         # forequarters take the landing well before the hips settle.
-        fore_body = Matrix.Translation((0, -.045*landing, -.225*landing)) @ bend_jump('chest', .14*gather+.045*landing)
+        fore_body = Matrix.Translation((0, -.082*landing, -(.245 if state == 'jumpOff' else .195)*landing)) @ bend_jump('chest', .14*gather+.045*landing)
         hind_body = Matrix.Translation((0, 0, hip_push-.12*crouch-.02*landing-.12*hind_impact*effort)) @ bend_jump('pelvis', -.17*gather-.04*crouch)
         # Blend the spine through the shoulder/hip absorption, keeping the
         # contact legs independent and the head quieter than the torso.
@@ -612,7 +616,7 @@ def pose(arm, driver, state, t, idle_controls):
         # Nod just after forepaw contact. The two walking beats merge
         # into one reaching arc per bound when the forepaws land together.
         walk, running = state.startswith('walk'), state == 'run'
-        phase = (t-(.18 if walk else 0))*math.tau
+        phase = (t-(GAITS['walk']['offsets'][0] if walk else 0))*math.tau
         load = phase-.85 if running else 2*phase-.73
         dip = math.cos(load)
         reach = math.cos(load+1.18)
@@ -669,6 +673,14 @@ def pose(arm, driver, state, t, idle_controls):
         for rear, key, label, paw in ((False, 'feet', 'foreleg', 'front.paw'), (True, 'back_feet', 'hindleg', 'rear.paw')):
             names = (side+'.'+label+'joint0', side+'.'+label+'joint1', side+'.'+paw)
             shoulder = (hind_body if rear else fore_body) @ bones[names[0]].head_local
+            if gait in GAITS:
+                # The shoulder blade follows the reaching paw. This leaves
+                # room for elbow flexion at both ends of a long stance.
+                spec = GAITS[gait]
+                local_phase = t-spec['offsets'][i + (2 if rear else 0)]
+                swing = math.sin(math.tau*(local_phase-spec['stance']/2))
+                shoulder.y += (.070 if rear else .068)*swing
+                shoulder.y += spec.get('spread', 0)*(1 if rear else -1)
             toe = bones[names[2]].head_local.copy()
             if seated:
                 # Hind paws rest forward of the folded haunch, not hidden under
@@ -724,7 +736,7 @@ def pose(arm, driver, state, t, idle_controls):
     # The upright hooked tail follows the pelvis.
     # Let the tail trail the launch, then recover after the shoulders. Its
     # distal curl follows later, avoiding a rigid upright silhouette in flight.
-    tail_trail = keyed(t, [(0, 0), (.12, -.08), (.35, -.52), (.62, -.38), (.82, -.17), (1, 0)]) if jumping else 0
+    tail_trail = keyed(t, [(0, 0), (.12, -.08), (.35, -.56), (.62, -.43), (.82, -.10), (.93, .045), (1, 0)]) if jumping else 0
     tail_rotation = Matrix.Rotation(tail_trail*effort, 3, 'X') if jumping else driver['tail'].rotation_euler.to_matrix()
     if resting:
         # The travelling wave carries the sway; keep only a hint of the twist.

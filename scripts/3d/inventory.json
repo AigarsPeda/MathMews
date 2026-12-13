@@ -2374,6 +2374,510 @@
       "animated": false
     },
     {
+      "id": "kidsCottageBed",
+      "kind": "decoration",
+      "displaySize": 94,
+      "animated": false
+    },
+    {
+      "id": "kidsMoonPoster",
+      "kind": "decoration",
+      "displaySize": 78,
+      "animated": false
+    },
+    {
+      "id": "kidsTrain",
+      "kind": "decoration",
+      "displaySize": 40,
+      "animated": false
+    },
+    {
+      "id": "chairSling",
+      "kind": "decoration",
+      "displaySize": 46,
+      "animated": false
+    },
+    {
+      "id": "livingDuo",
+      "kind": "decoration",
+      "displaySize": 62,
+      "animated": false
+    },
+    {
+      "id": "livingPouf",
+      "kind": "decoration",
+      "displaySize": 38,
+      "animated": false
+    },
+    {
+      "id": "livingLowTable",
+      "kind": "decoration",
+      "displaySize": 58,
+      "animated": false
+    },
+    {
+      "id": "sofaLoft",
+      "kind": "decoration",
+      "displaySize": 88,
+      "animated": false
+    },
+    {
+      "id": "winterTree",
+      "kind": "decoration",
+      "displaySize": 87,
+      "animated": false
+    },
+    {
+      "id": "winterGarland",
+      "kind": "decoration",
+      "displaySize": 94,
+      "animated": false
+    },
+    {
+      "id": "bedroomBedLoft",
+      "kind": "decoration",
+      "displaySize": 88,
+      "animated": false
+    },
+    {
+      "id": "bedroomLoftPanel",
+      "kind": "decoration",
+      "displaySize": 120,
+      "animated": false
+    },
+    {
+      "id": "bedroomLoftStand",
+      "kind": "decoration",
+      "displaySize": 40,
+      "animated": false
+    },
+    {
+      "id": "bedroomOakStool",
+      "kind": "decoration",
+      "displaySize": 30,
+      "animated": false
+    },
+    {
+      "id": "chairCove",
+      "kind": "decoration",
+      "displaySize": 47,
+      "animated": false
+    },
+    {
+      "id": "plantOlive",
+      "kind": "decoration",
+      "displaySize": 58,
+      "animated": false
+    },
+    {
+      "id": "lampTableReading",
+      "kind": "decoration",
+      "displaySize": 36,
+      "animated": false
+    },
+    {
+      "id": "curtainLoft",
+      "kind": "decoration",
+      "displaySize": 76,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftRange",
+      "kind": "decoration",
+      "displaySize": 78.261291,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftSink",
+      "kind": "decoration",
+      "displaySize": 79.32126,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftPantry",
+      "kind": "decoration",
+      "displaySize": 79.472685,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftIsland",
+      "kind": "decoration",
+      "displaySize": 68.280431,
+      "animated": false
+    },
+    {
+      "id": "kitchenBarStoolLoft",
+      "kind": "decoration",
+      "displaySize": 38.965123,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftUtensils",
+      "kind": "decoration",
+      "displaySize": 28.931583,
+      "animated": false
+    },
+    {
+      "id": "kitchenLoftJar",
+      "kind": "decoration",
+      "displaySize": 14.515388,
+      "animated": false
+    },
+    {
+      "id": "lampPendantLoft",
+      "kind": "decoration",
+      "displaySize": 35.40437,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteOven",
+      "kind": "decoration",
+      "displaySize": 76.707461,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteSink",
+      "kind": "decoration",
+      "displaySize": 57.222118,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteCounter",
+      "kind": "decoration",
+      "displaySize": 76.503486,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphitePantry",
+      "kind": "decoration",
+      "displaySize": 76.707461,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteIsland",
+      "kind": "decoration",
+      "displaySize": 65.152367,
+      "animated": false
+    },
+    {
+      "id": "kitchenBarStoolWire",
+      "kind": "decoration",
+      "displaySize": 33.449022,
+      "animated": false
+    },
+    {
+      "id": "kitchenGraphiteHood",
+      "kind": "decoration",
+      "displaySize": 39.202886,
+      "animated": false
+    },
+    {
+      "id": "kitchenEspresso",
+      "kind": "decoration",
+      "displaySize": 43.023077,
+      "animated": false
+    },
+    {
+      "id": "kitchenCupTray",
+      "kind": "decoration",
+      "displaySize": 38.422827,
+      "animated": false
+    },
+    {
+      "id": "kitchenCanisters",
+      "kind": "decoration",
+      "displaySize": 20.644309,
+      "animated": false
+    },
+    {
+      "id": "kitchenWireBasket",
+      "kind": "decoration",
+      "displaySize": 36.668604,
+      "animated": false
+    },
+    {
+      "id": "kitchenThermos",
+      "kind": "decoration",
+      "displaySize": 33.711937,
+      "animated": false
+    },
+    {
+      "id": "bathroomShowerSpa",
+      "kind": "decoration",
+      "displaySize": 82.826051,
+      "animated": false
+    },
+    {
+      "id": "bathroomBathSpa",
+      "kind": "decoration",
+      "displaySize": 66.13985,
+      "animated": false
+    },
+    {
+      "id": "bathroomSpaVanity",
+      "kind": "decoration",
+      "displaySize": 65.759801,
+      "animated": false
+    },
+    {
+      "id": "bathroomMirrorSpa",
+      "kind": "decoration",
+      "displaySize": 46.260513,
+      "animated": false
+    },
+    {
+      "id": "bathroomLightLedge",
+      "kind": "decoration",
+      "displaySize": 64.970936,
+      "animated": false
+    },
+    {
+      "id": "bathroomBotanicalShelf",
+      "kind": "decoration",
+      "displaySize": 51.082482,
+      "animated": false
+    },
+    {
+      "id": "windowSpa",
+      "kind": "decoration",
+      "displaySize": 61.208416,
+      "animated": false
+    },
+    {
+      "id": "bedroomBedCitrus",
+      "kind": "decoration",
+      "displaySize": 87.523366,
+      "animated": false
+    },
+    {
+      "id": "deskCitrus",
+      "kind": "decoration",
+      "displaySize": 71.322711,
+      "animated": false
+    },
+    {
+      "id": "computerDual",
+      "kind": "decoration",
+      "displaySize": 51.244302,
+      "animated": false
+    },
+    {
+      "id": "chairShell",
+      "kind": "decoration",
+      "displaySize": 52.736618,
+      "animated": false
+    },
+    {
+      "id": "chairSwivel",
+      "kind": "decoration",
+      "displaySize": 53.61459,
+      "animated": false
+    },
+    {
+      "id": "bedroomCitrusDresser",
+      "kind": "decoration",
+      "displaySize": 56.182032,
+      "animated": false
+    },
+    {
+      "id": "bedroomCitrusStand",
+      "kind": "decoration",
+      "displaySize": 36.259977,
+      "animated": false
+    },
+    {
+      "id": "kidsBookCubby",
+      "kind": "decoration",
+      "displaySize": 55.641146,
+      "animated": false
+    },
+    {
+      "id": "kidsDisplayShelf",
+      "kind": "decoration",
+      "displaySize": 43.995383,
+      "animated": false
+    },
+    {
+      "id": "kidsSunsetPoster",
+      "kind": "decoration",
+      "displaySize": 54.511923,
+      "animated": false
+    },
+    {
+      "id": "lampTableCube",
+      "kind": "decoration",
+      "displaySize": 36.474996,
+      "animated": false
+    },
+    {
+      "id": "rugCloud",
+      "kind": "decoration",
+      "displaySize": 88.401042,
+      "animated": false
+    },
+    {
+      "id": "sofaPoppy",
+      "kind": "decoration",
+      "displaySize": 81.84171,
+      "animated": false
+    },
+    {
+      "id": "tablePoppy",
+      "kind": "decoration",
+      "displaySize": 50.405973,
+      "animated": false
+    },
+    {
+      "id": "deskStudio",
+      "kind": "decoration",
+      "displaySize": 83.146321,
+      "animated": false
+    },
+    {
+      "id": "computerStudio",
+      "kind": "decoration",
+      "displaySize": 46.046395,
+      "animated": false
+    },
+    {
+      "id": "shelfGrid",
+      "kind": "decoration",
+      "displaySize": 55.390962,
+      "animated": false
+    },
+    {
+      "id": "kidsLibrary",
+      "kind": "decoration",
+      "displaySize": 59.552523,
+      "animated": false
+    },
+    {
+      "id": "kidsLedges",
+      "kind": "decoration",
+      "displaySize": 60.376396,
+      "animated": false
+    },
+    {
+      "id": "kidsAccentPanel",
+      "kind": "decoration",
+      "displaySize": 81.269816,
+      "animated": false
+    },
+    {
+      "id": "kidsGalleryPoster",
+      "kind": "decoration",
+      "displaySize": 54.451479,
+      "animated": false
+    },
+    {
+      "id": "rugSquare",
+      "kind": "decoration",
+      "displaySize": 87.071496,
+      "animated": false
+    },
+    {
+      "id": "kidsSketchbook",
+      "kind": "decoration",
+      "displaySize": 22.975726,
+      "animated": false
+    },
+    {
+      "id": "sofaLilac",
+      "kind": "decoration",
+      "displaySize": 82.259579,
+      "animated": false
+    },
+    {
+      "id": "chairPebble",
+      "kind": "decoration",
+      "displaySize": 54.989028,
+      "animated": false
+    },
+    {
+      "id": "shelfLibrary",
+      "kind": "decoration",
+      "displaySize": 78.030369,
+      "animated": false
+    },
+    {
+      "id": "computerMeadow",
+      "kind": "decoration",
+      "displaySize": 51.462768,
+      "animated": false
+    },
+    {
+      "id": "kidsDuskPoster",
+      "kind": "decoration",
+      "displaySize": 52.139791,
+      "animated": false
+    },
+    {
+      "id": "kidsNotesPoster",
+      "kind": "decoration",
+      "displaySize": 32.350913,
+      "animated": false
+    },
+    {
+      "id": "kidsPencils",
+      "kind": "decoration",
+      "displaySize": 27.214004,
+      "animated": false
+    },
+    {
+      "id": "kidsCrib",
+      "kind": "decoration",
+      "displaySize": 79.871265,
+      "animated": false
+    },
+    {
+      "id": "kidsChangingTable",
+      "kind": "decoration",
+      "displaySize": 63.265942,
+      "animated": false
+    },
+    {
+      "id": "chairRockingNursery",
+      "kind": "decoration",
+      "displaySize": 78.764897,
+      "animated": false
+    },
+    {
+      "id": "kidsTeddyShelf",
+      "kind": "decoration",
+      "displaySize": 67.901495,
+      "animated": false
+    },
+    {
+      "id": "rugJute",
+      "kind": "decoration",
+      "displaySize": 71.390334,
+      "animated": false
+    },
+    {
+      "id": "lampCloud",
+      "kind": "decoration",
+      "displaySize": 33.692286,
+      "animated": false
+    },
+    {
+      "id": "kidsToyChest",
+      "kind": "decoration",
+      "displaySize": 52.415915,
+      "animated": false
+    },
+    {
+      "id": "kidsBearPoster",
+      "kind": "decoration",
+      "displaySize": 42.528871,
+      "animated": false
+    },
+    {
+      "id": "kidsWickerBasket",
+      "kind": "decoration",
+      "displaySize": 52.353675,
+      "animated": false
+    },
+    {
       "id": "room1",
       "kind": "room",
       "animated": false
@@ -2520,6 +3024,41 @@
     },
     {
       "id": "room30",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room31",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room32",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room33",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room34",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room35",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room36",
+      "kind": "room",
+      "animated": false
+    },
+    {
+      "id": "room37",
       "kind": "room",
       "animated": false
     }

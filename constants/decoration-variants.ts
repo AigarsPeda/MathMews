@@ -1,3 +1,5 @@
+import { isCurtainDecorationId } from "@/constants/decoration-motion";
+import { isWindowFrame } from "@/constants/window-decorations";
 import { MODERN_KITCHEN_DECORATION_IDS } from "@/constants/modern-kitchen";
 import { STORE_PLACEMENT_SCALES } from "@/constants/store-placement-scales";
 import { WALL_SPOTLIGHT_DECORATION_IDS } from "@/constants/home-details-decorations";
@@ -38,7 +40,6 @@ export const DECORATION_ROTATION_GROUPS: readonly (readonly CatDecorationId[])[]
   ];
 
 const VARIANT_TO_GROUP = new Map<CatDecorationId, readonly CatDecorationId[]>();
-const ROTATION_VARIANT_ONLY_IDS = new Set<CatDecorationId>();
 
 /** Wall mounts and furniture with a visible front can face either room wall.
  * Keep this independent of catalog category: portraitCat is sold in cat supplies.
@@ -48,7 +49,19 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   ...WALL_SPOTLIGHT_DECORATION_IDS,
   ...BATHROOM_LIGHT_DECORATION_IDS,
   ...MODERN_KITCHEN_DECORATION_IDS,
+  "kitchenGraphiteOven", "kitchenGraphiteSink", "kitchenGraphiteCounter", "kitchenGraphitePantry",
+  "kitchenGraphiteIsland", "kitchenGraphiteHood", "kitchenBarStoolWire", "kitchenEspresso", "kitchenCupTray",
+  "kitchenLoftRange", "kitchenLoftSink", "kitchenLoftPantry", "kitchenLoftIsland", "kitchenBarStoolLoft",
   "kitchenWallCabinetSage", "kitchenWallCabinetOak", "kitchenWallCabinetGlass", "kitchenIsland", "kitchenBarStoolOak", "kitchenBarStoolMetal", "kitchenBarStoolVelvet", "kitchenMixerStand", "kitchenMixerHand", "kitchenChairWindsor", "kitchenChairMint", "kitchenChairUpholstered", "kitchenChairBistro", "chairRockingOak", "livingFireplaceCream",
+  "bedroomBedLoft", "bedroomLoftPanel", "curtainLoft", "bedroomLoftStand", "chairCove", "lampTableReading",
+  "sofaLoft", "livingDuo", "livingPouf", "chairSling", "livingLowTable",
+  "kidsCrib", "kidsChangingTable", "chairRockingNursery", "kidsTeddyShelf", "lampCloud", "kidsToyChest", "kidsBearPoster", "kidsWickerBasket",
+  "sofaLilac", "chairPebble", "shelfLibrary", "computerMeadow", "kidsDuskPoster", "kidsNotesPoster", "kidsPencils",
+  "sofaPoppy", "tablePoppy", "deskStudio", "computerStudio", "shelfGrid", "kidsSketchbook",
+  "kidsLibrary", "kidsLedges", "kidsAccentPanel", "kidsGalleryPoster",
+  "bedroomBedCitrus", "bedroomCitrusDresser", "bedroomCitrusStand", "chairShell", "chairSwivel",
+  "deskCitrus", "computerDual", "kidsDisplayShelf", "kidsBookCubby", "kidsSunsetPoster",
+  "kidsMoonPoster", "winterGarland", "kidsCottageBed",
   "doorOakPanel", "doorMintGlass", "doorBarnSliding", "curtainRoseTieback", "curtainBlueDrape", "curtainCreamLinen", "lampFloorArc", "lampFloorTripod", "lampFloorPaper", "lampTableMushroom", "lampTableCeramic", "lampTableBanker", "sofaCornerSage",
   "sofaBlueClassic", "sofaRoseTufted", "sofaTanLeather", "sofaCreamCloud", "kitchenFridge", "kitchenRange", "kitchenSinkCabinet", "kitchenMicrowave", "bedroomDoubleBed", "bedroomBedRose", "bedroomBedLilac", "bedroomVanity", "bedroomBench", "bedroomQuiltChest", "bedroomDresser", "bedroomNightstand", "bedroomWardrobe", "bathroomDoubleVanity", "bathroomShowerCabin", "halloweenBatGarland",
   "portraitCat", "japaneseCanvas", "japaneseCanvasLetters",
@@ -58,6 +71,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "officeGlassWall", "officePartition", "officeProjectorScreenAni",
   "officeTvOff", "japaneseDoorAni", "japaneseSlidingDoorAni",
   "livingShelvingA", "livingShelvingB", "japaneseShelf",
+  "bathroomBathSpa", "bathroomShowerSpa", "bathroomSpaVanity", "bathroomBotanicalShelf",
   "bathroomLongShelf", "bathroomSmallShelf", "bathroomMirror",
   "bathroomBathWindow", "bathroomHanger", "bathroomHangingTowel",
   "bathroomShowerTap", "bathroomTapShower", "bathroomTapWall",
@@ -67,7 +81,7 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
   "japaneseClosetDoor1Closed", "japaneseClosetDoor1Open",
   "japaneseClosetDoor2Closed", "japaneseClosetDoor2Open",
   "officeMetallicClosetAni", "officeWoodClosetAni", "bathroomWcFurniture",
-  "bathroomBathAni", "bathroomWcAni", "bathroomWcTapAni",
+  "bathroomBathAni", "bathroomWcAni", "bathroomWcTapAni", "bathroomShowerBin", "bathroomTowelStand",
   "bathroomBathOvalWhite", "bathroomBathOvalSage", "bathroomBathOvalRose", "bathroomBathOvalCharcoal",
   "bathroomBathClawfootCream", "bathroomBathClawfootNavy", "bathroomJacuzziWhite", "bathroomJacuzziSage",
   "chairOfficeMain", "deskOffice", "japaneseSeat", "officeDrawingTable",
@@ -82,9 +96,6 @@ export const WALL_FACING_DECORATION_IDS: readonly CatDecorationId[] = [
 const WALL_FACING_IDS = new Set(WALL_FACING_DECORATION_IDS);
 
 for (const group of DECORATION_ROTATION_GROUPS) {
-  for (let index = 1; index < group.length; index += 1) {
-    ROTATION_VARIANT_ONLY_IDS.add(group[index]);
-  }
   for (const id of group) {
     VARIANT_TO_GROUP.set(id, group);
   }
@@ -92,10 +103,16 @@ for (const group of DECORATION_ROTATION_GROUPS) {
 
 export const DECORATION_SCALE_MIN = 0.7;
 export const DECORATION_SCALE_MAX = 2.2;
+export const WINDOW_SCALE_MAX = 6;
 export const RUG_SCALE_MAX = 4.4;
 export const DECORATION_SCALE_STEP = 0.1;
 
+export function supportsWallFit(id: string) {
+  return isWindowFrame(id) || isCurtainDecorationId(id) || id === 'winterGarland' || id === 'bedroomLoftPanel' || id === 'kidsAccentPanel';
+}
+
 function decorationScaleMax(decorationId?: string): number {
+  if (decorationId && supportsWallFit(decorationId)) return WINDOW_SCALE_MAX;
   return decorationId && /carpet|rug/i.test(decorationId) ? RUG_SCALE_MAX : DECORATION_SCALE_MAX;
 }
 
@@ -105,7 +122,12 @@ export const POSTER_WALL_ORIENTATION_COUNT = 2;
 export function isCanonicalDecorationStoreId(
   decorationId: CatDecorationId,
 ): boolean {
-  return !ROTATION_VARIANT_ONLY_IDS.has(decorationId);
+  return decorationInventoryId(decorationId) === decorationId;
+}
+
+/** A rotated sprite represents one copy of its base item, including in old packs. */
+export function decorationInventoryId(id: CatDecorationId): CatDecorationId {
+  return VARIANT_TO_GROUP.get(id)?.[0] ?? id;
 }
 
 export function getDecorationRotationGroup(
@@ -277,6 +299,7 @@ export function getDecorationDefaultScale(id: CatDecorationId): number {
 export function getDecorationDefaultPlacementScale(id: CatDecorationId): number | undefined {
   const measured = (STORE_PLACEMENT_SCALES as Partial<Record<CatDecorationId, number>>)[id];
   if (measured !== undefined) return measured;
+  if (id.startsWith("kitchenModernFridge")) return 1.1;
   // Leave a wider cat aisle while keeping matching worktops at one height.
   if (id.startsWith("kitchenModern") ||
       id === "kitchenWallCabinetSage" || id === "kitchenWallCabinetOak" ||

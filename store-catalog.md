@@ -89,18 +89,25 @@ snapshots from bringing cancelled items back. The expected-price check rejects
 expired promotions rather than silently charging more. Confirmed purchases are
 never cancelled merely because a later queued purchase fails.
 
+## Wall and floor purchases
+
+The Finishes tab offers Walls, Floors and Sets. A set receipt such as `room3` grants both `wall3` and `floor3` in every room. These products all use the existing wallet kind `room`. The app stores the actual receipts in `roomsUnlocked` and derives ownership of the individual parts when reading them. Buying one part hides the corresponding full-price set. Owning both parts unlocks the set.
+
+Each single finish changes only the viewed room and preserves its furniture layout. Earlier sets keep their layout keys. The preview combines the proposed finish with the other surface already worn. Prices for new singles start at half the set price, with any odd coin allocated to the floor. All three live prices and promotions can be managed separately.
+
 ## Add a room
 
 Add one entry to `data/room-catalog.json`. Copy an existing entry and choose a new,
-permanent ID such as `room31`. Define its English and Latvian name/description,
-wall and floor patterns/colors, and `initialPrice`.
+permanent ID such as `room37`. Supply the set name, the description in the form
+`Wall description · Floor name`, and `floor.names` in English, Latvian and Russian.
+Define the colors, patterns and `initialPrice`.
 
 ```sh
-npm run catalog:build -- room31
+npm run catalog:build -- room37
 ```
 
 This command validates the definition, generates app registrations, translations,
-bundled display defaults and Blender inventory, builds its PNG and GLB, verifies
+bundled display defaults and Blender inventory, builds its PNG and GLB, extracts the packed texture swatches, verifies
 the assets, and creates a new Supabase migration for the item if needed. Apply
 that printed migration using the project's normal migration runner or SQL Editor.
 Changing only metadata can use `npm run catalog:sync` without Blender.

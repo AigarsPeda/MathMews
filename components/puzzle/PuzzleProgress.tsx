@@ -1,4 +1,5 @@
 import { PuzzleColors } from "@/constants/puzzle-theme";
+import { PawMark } from "./kit/PawMark";
 import { moderateScale } from "@/utils/scale";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -41,18 +42,7 @@ export function PuzzleProgress({ steps, label, total = steps.length, size = "reg
       {width > 0 && total > 1 ? Array.from({ length: total - 1 }, (_, index) =>
         <View key={index} style={[styles.tick, slim && styles.slimTick, { left: inset + travel * (index + 1) / total - 1 }]} />) : null}
     </View>
-    {!slim && width > 0 ? <Animated.View pointerEvents="none" style={[styles.badge, badgeStyle]}><PawMark size={moderateScale(15)} /></Animated.View> : null}
-  </View>;
-}
-
-/** A flat paw print built from ellipses on a 24-unit grid so it stays crisp at any scale. */
-function PawMark({ size }: { size: number }) {
-  const u = size / 24;
-  const blob = (cx: number, cy: number, rx: number, ry: number) =>
-    ({ left: (cx - rx) * u, top: (cy - ry) * u, width: rx * 2 * u, height: ry * 2 * u, borderRadius: Math.max(rx, ry) * u });
-  return <View style={{ width: size, height: size }}>
-    {[blob(12, 16, 6.2, 5.2), blob(5, 9.5, 2.3, 2.9), blob(9.3, 5.4, 2.3, 3), blob(14.7, 5.4, 2.3, 3), blob(19, 9.5, 2.3, 2.9)]
-      .map((shape, index) => <View key={index} style={[styles.pawPart, shape]} />)}
+    {!slim && width > 0 ? <Animated.View pointerEvents="none" style={[styles.badge, badgeStyle]}><PawMark size={moderateScale(15)} color={PuzzleColors.progress} /></Animated.View> : null}
   </View>;
 }
 
@@ -66,5 +56,4 @@ const styles = StyleSheet.create({
   slimTick: { top: moderateScale(2), bottom: moderateScale(2) },
   badge: { position: "absolute", left: 0, width: BADGE, height: BADGE, borderRadius: BADGE / 2, borderWidth: moderateScale(2.5),
     borderColor: PuzzleColors.progress, backgroundColor: PuzzleColors.background, alignItems: "center", justifyContent: "center" },
-  pawPart: { position: "absolute", backgroundColor: PuzzleColors.progress },
 });

@@ -4,6 +4,7 @@ The live iOS/Android game uses Filament models for rooms, furniture, cats, toys 
 
 ## Retained assets
 
+- `plan/` contains the shared hall, door and overhead furniture views. Rebuild them with `scripts/3d/render-floor-plan.py` as described in the [floor plan notes](../../docs/native-room-engine.md#home-floor-plan).
 - `native/`: 292 GLBs (288 catalog entries, three cat coats, and airflow), plus catalog metadata with compound sofa collision boxes derived from the source meshes. The native models have a checked 60 MiB budget.
 - `decoration/`, `room/`, `scratcher/`, `sleep/`, `toy/`: transparent store/editor thumbnails. The two Japanese doors use their closed-pose thumbnail aliases.
 - `atlases/`: 26 eight-frame furniture/toy thumbnail strips. These are UI assets; live room objects use their GLB animations.
@@ -28,6 +29,8 @@ npm run assets:native
 npm run assets:3d -- --only sofaA --refresh
 npm run assets:verify
 ```
+
+Run `npm run assets:native -- -- --wall-weather` to rebuild only the shared wall trim, snow, puddles and leaves. The first separator is for npm and the second is for Blender. The command writes `native/wall-weather.glb` and four transparent `wall-weather/*.webp` overlays for simple graphics. Both use the geometry in `scripts/3d/wall_weather.py`.
 
 The native command writes intermediate catalog blends under `/tmp/brainpet-native-blends`. To rebuild just cats, run:
 

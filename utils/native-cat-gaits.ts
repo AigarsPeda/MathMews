@@ -28,6 +28,7 @@ export function catSpeedGait(speed: number, previous: CatGait, maximum: CatGait)
 export function matchCatGaitPhase(gait: CatGait, previousPhase: number, paws: { forward: number; grounded: boolean }[]) {
   'worklet';
   const spec = CAT_GAITS[gait];
+  const spread = gait === 'trot' ? CAT_GAITS.trot.spread : 0;
   let best = previousPhase, lowest = Infinity;
   for (let frame = 0; frame < 24; frame++) {
     const phase = previousPhase + frame / 24;
@@ -36,7 +37,9 @@ export function matchCatGaitPhase(gait: CatGait, previousPhase: number, paws: { 
       const step = ((phase - spec.offsets[i]) % 1 + 1) % 1;
       const swing = Math.max(0, (step - spec.stance) / (1 - spec.stance));
       const advance = swing ** 3 * (10 - 15 * swing + 6 * swing * swing);
-      const forward = spec.stride * (spec.stance / 2 - step + advance);
+      // Mirror the airborne mitten separation in cat_gaits.paw_swing.
+      const forward = spec.stride * (spec.stance / 2 - step + advance)
+        + (i < 2 ? 1 : -1) * (spread + .045 * 64 * swing ** 3 * (1 - swing) ** 3);
       const lift = 16 * swing * swing * (1 - swing) ** 2;
       error += (forward - paws[i].forward) ** 2 * (paws[i].grounded ? 3 : 1)
         + (paws[i].grounded ? .055 * lift : 0);
@@ -78,7 +81,8 @@ export function catGaitSwing(from: Vec3, to: Vec3, elapsed: number, scale: numbe
 export function catWalkSwingOffset(phase: number, paw: number) {
   'worklet';
   const gait=((phase-CAT_GAITS.walk.offsets[paw])%1+1)%1;
-  if(gait<=.6)return 0;
-  const t=(gait-.6)/.4,quintic=t*t*t*(10-15*t+6*t*t),cubic=t*t*(3-2*t);
-  return .8*.4*(cubic-quintic);
+  const { stance, stride } = CAT_GAITS.walk;
+  if (gait <= stance) return 0;
+  const t=(gait-stance)/(1-stance),quintic=t*t*t*(10-15*t+6*t*t),cubic=t*t*(3-2*t);
+  return stride*.4*(cubic-quintic);
 }

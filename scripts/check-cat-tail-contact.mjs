@@ -38,6 +38,7 @@ assert.deepEqual(resolveTailContact(points,detailed,rest,1/60),clearable);
 assert.equal(boundReads,2,'Read each shared bound once per tail solve');
 
 const fixture=JSON.parse(fs.readFileSync('scripts/fixtures/rocking-chair-navigation.json'));
+const {STORE_PLACEMENT_SCALES}=load('@/constants/store-placement-scales');
 const names=['tailjoint0','tailjoint1','tailjoint2','tailjoint3','tailTip'];
 enableActorCrossfade();
 function pose(world,position,heading,clip,fps) {
@@ -46,15 +47,35 @@ function pose(world,position,heading,clip,fps) {
   const props={active:true,world,activityKey:clip,playback:{kind:'segment',segment:{assetKey:clip,loop:clip==='curlSleep'}},
     travel:{path:[position],heading,duration:5,distance:0,jump:false}};
   render(props);
-  for(let frame=0;frame<fps*2;frame++)drawCat(1/fps);
+  let blockedFrames=0;
+  for(let frame=0;frame<fps*2;frame++) {
+    drawCat(1/fps);
+    if(actorState().tailContact.blocked)blockedFrames++;
+  }
   const before=names.map(point);
   render({...props,active:false});drawCat(.5);
   names.forEach((name,i)=>assert.ok(w.pathLength([point(name),before[i]])<1e-6,'Pause preserves every tail joint'));
   const anchor=before[0];
-  return {state:actorState(),relative:before.map(p=>p.map((v,k)=>(v-anchor[k])/world.catScale))};
+  return {state:actorState(),blockedFrames,relative:before.map(p=>p.map((v,k)=>(v-anchor[k])/world.catScale))};
 }
 for(const coat of ['orange','grey','white']) {
   openSkin(coat);
+  // The white throw used to pin the tail root as the cat curled up at purchase size.
+  for(const wallFlipped of [false,true])for(const rotationDegrees of [0,30]) {
+    const world=w.buildNativeRoomWorld({width:390,height:420,petSize:96,sizeScale:1,toys:[],
+      decorations:[{instanceId:'sofa',decorationId:'sofaPoppy',offset:{x:0,y:0},
+        scale:STORE_PLACEMENT_SCALES.sofaPoppy,wallFlipped,rotationDegrees}]});
+    const sofa=world.objects[0];
+    const label=`sofaPoppy/${coat}/${wallFlipped}/${rotationDegrees}`;
+    for(const {min,max} of sofa.collisionBoxes) {
+      const center=min.map((v,i)=>(v+max[i])/2);
+      assert.ok(resolveTailContact([center,sofa.seat],world,rest,1/60).blocked,`${label}: sofa parts remain solid`);
+    }
+    for(const clip of ['curlUp','curlSleep']) {
+      const seated=pose(world,sofa.seat,sofa.seatHeading,clip,60);
+      assert.equal(seated.blockedFrames,0,`${label}/${clip}: tail clears the pillows throughout rest`);
+    }
+  }
   for(const fps of [30,60,120])for(const [width,height]of [[351,390],[366,390]])for(const clip of ['curlUp','curlSleep']) {
     const world=w.buildNativeRoomWorld({width,height,petSize:80,sizeScale:1.15,homeOffset:fixture.roomPetOffset,
       decorations:fixture.placedDecorations,toys:fixture.placedToys});
@@ -67,7 +88,7 @@ for(const coat of ['orange','grey','white']) {
       `${coat}/${fps}/${width}/${clip}: the rendered tail retains its authored curve and attachment`));
   }
 }
-console.log('Verified pinned tail roots, smooth recovery, normal free-tail correction and real chair-rest poses in all coats at 30/60/120 FPS.');
+console.log('Verified tail clearance on straight and rotated Poppy sofas, pinned tail roots, smooth recovery and chair-rest poses in all coats.');
 
 // Contact uses FK through the same three joints that the actor rotates.
 const {bendTailPoints,tailJointAngle}=load('@/utils/native-cat-contact');

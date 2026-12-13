@@ -10,6 +10,7 @@ type SheetEntry = {
 
 /** Plants pack — shown in the dedicated store tab. */
 export const PLANT_DECORATION_CATALOG = {
+  plantOlive: { source: require("@/assets/3d/decoration/plantOlive.png"), displaySize: 58 },
   plantSmall: { source: require("@/assets/3d/decoration/plantSmall.png"), displaySize: 28 },
   plantA: { source: require("@/assets/3d/decoration/plantA.png"), displaySize: 28 },
   plantB: { source: require("@/assets/3d/decoration/plantB.png"), displaySize: 44 },

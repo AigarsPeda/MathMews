@@ -44,11 +44,14 @@ const mocks = {
   react: React,
   'react-i18next': { useTranslation: () => ({ t: (key, options) => options?.room ? key + ':' + options.room : key }) },
   'react-native': {
+    Modal: 'Modal', TextInput: 'TextInput', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'ios' },
+    useWindowDimensions: () => ({ width: 390, height: 844 }),
     Keyboard: { dismiss() {} },
     View: 'View', Image: 'Image', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView',
     StyleSheet: { create: styles => styles, absoluteFill: {} },
     PanResponder: { create: handlers => ({ panHandlers: handlers }) },
   },
+  'react-native-safe-area-context': { useSafeAreaInsets: () => ({ left: 0, right: 0, top: 44, bottom: 34 }) },
   'react-native-reanimated': {
     default: { View: 'AnimatedView' }, useReducedMotion: () => false,
     withTiming: value => value,
@@ -138,7 +141,7 @@ for (const modelId of Object.keys(LAMP_LIGHT_ORIGINS)) {
   assert.ok(Math.abs(light.position[1] - (.1 + origin[1] * 2)) < 1e-8);
   assert.ok(Math.abs(light.position[2] - (3 - origin[0] * 2)) < 1e-8);
   assert.deepEqual(Array.from(light.direction), [0, -1, 0]);
-  if (modelId.startsWith('lavaLamp') || modelId === 'halloweenGhostLantern' || modelId.startsWith('bathroom')) {
+  if (modelId.startsWith('lavaLamp') || modelId === 'halloweenGhostLantern' || modelId === 'lampCloud' || modelId.startsWith('bathroom')) {
     assert.equal(light.type,'point','Lanterns and bathroom lights illuminate surrounding surfaces in every direction');
     if (modelId.startsWith('lavaLamp')) assert.ok(light.colorKelvin<2700,'Lava casts warm amber light');
   } else {
@@ -212,7 +215,18 @@ for (const decorationId of Object.keys(LAMP_LIGHT_ORIGINS)) {
   assert.deepEqual(Array.from(actions, action => action.label), ['home.turnOffDecoration'], `${decorationId}: normal play offers only power`);
   assert.ok(!normal.some(({node}) => ['RoomRotationControls','RoomSpotlightControls'].includes(node.type)));
 }
-console.log('Verified every lamp offers only On/Off in normal play, including all wall spotlights.');
+// The cabinet has two independent controls. Lighting must not move its doors.
+const cabinet = { decorationId: 'kitchenModernWallCabinetSage', instanceId: 'task-light', offset: { x: 0, y: -.4 } };
+let openedCabinet;
+const cabinetMenu = decorationNode(render([cabinet], {
+  onTogglePlacedDecorationOpen: id => { openedCabinet = id; },
+}), cabinet.instanceId).node.props.menuActions;
+cabinetMenu.find(action => action.label === 'home.turnOnDecoration').onPress();
+assert.equal(toggled, cabinet.instanceId);
+assert.equal(openedCabinet, undefined);
+cabinetMenu.find(action => action.label === 'home.openItem').onPress();
+assert.equal(openedCabinet, cabinet.instanceId);
+console.log('Verified lamp power controls and independent kitchen cabinet doors and lighting.');
 let toggledCurtain;
 const curtain = { decorationId:'curtainRoseTieback', instanceId:'curtain', offset:{x:.3,y:-.3} };
 const curtainProps = { onTogglePlacedCurtain:id => { toggledCurtain=id; } };
@@ -577,6 +591,8 @@ assert.equal(doorway.props.menuActions?.length ?? 0, 0, 'A door no longer consum
 assert.equal(house.some(({ node }) => node.props.label === 'home.chooseRoom'), false, 'The large room-selector header is removed');
 const navigation = nodes => nodes.find(({ node }) => node.type === 'RoomNavigation').node;
 assert.equal(navigation(house).props.roomId, 'livingRoom');
+assert.equal(navigation(render([], { ...houseProps, catHomeRoomId: 'kitchen' })).props.catRoomId, 'kitchen');
+assert.equal(navigation(render([], { ...houseProps, roomVisible: false })).props.disabled, true);
 navigation(house).props.onVisit('bedroom');
 assert.equal(visited, 'bedroom');
 assert.equal(navigation(render([], { ...houseProps, roomActivityBlocked: true })).props.disabled, true, 'Care blocks room navigation');
@@ -596,10 +612,25 @@ assert.equal(hiddenNavigation.node.props.disabled, true, 'Room arrows cannot swi
 assert.equal(hiddenNavigation.ancestors.at(-1).props.visible, false, 'Room arrows fade out while editing');
 render([homeDoor], houseProps).find(({ node }) => node.props.accessibilityLabel === 'home.finishDecorating').node.props.onPress();
 const { RoomNavigation, ROOM_NAVIGATION_HEIGHT } = load(path.join(root, 'components/pet/RoomNavigation.tsx'));
+const { HomeFloorPlan } = load(path.join(root, 'components/pet/HomeFloorPlan.tsx'));
 const ids = ['bedroom', 'livingRoom', 'kitchen', 'bathroom'];
+const floorPlanRef = { current: {} };
+for (const [index, homeRoomId] of ids.entries()) {
+  const stageNodes = render([{ ...sofa, instanceId: 'seat-' + homeRoomId }],
+    { ...houseProps, homeRoomId, floorPlanRef, floorId: 'room' + (index + 2), roomVisible: index === 1, nativeSceneMounted: index === 1 });
+  assert.equal(navigation(stageNodes).props.floorPlanRef, floorPlanRef);
+  assert.equal(floorPlanRef.current[homeRoomId].objects[0].instanceId, 'seat-' + homeRoomId);
+}
+const planSlot = states.length;
+const planRef = refs.length;
 for (const [index, roomId] of ids.entries()) {
-  const nav = flatten(RoomNavigation({ roomId, disabled: false, onVisit: id => { visited = id; } }));
-  const arrows = nav.filter(({ node }) => node.type === 'Pressable').map(({ node }) => node);
+  const renderNavigation = (disabled = false) => {
+    stateIndex = planSlot;
+    return flatten(RoomNavigation({ roomId, catRoomId: 'kitchen', catName: 'Milo', floorPlanRef, disabled, onVisit: id => { visited = id; } }));
+  };
+  const nav = renderNavigation();
+  const arrows = nav.filter(({ node }) => node.type === 'Pressable' && node.props.accessibilityRole === 'button').map(({ node }) => node);
+  assert.equal(arrows.length, 2);
   assert.equal(arrows[0].props.disabled, index === 0);
   assert.equal(arrows[1].props.disabled, index === ids.length - 1);
   for (const [direction, arrow] of arrows.entries()) {
@@ -610,12 +641,100 @@ for (const [index, roomId] of ids.entries()) {
   const current = nav.find(({ node }) => node.props.accessibilityRole === 'adjustable').node;
   visited = undefined; current.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
   assert.equal(visited, ids[index + 1], 'Screen readers can change rooms without a swipe');
-  const blocked = flatten(RoomNavigation({ roomId, disabled: true, onVisit: id => { visited = id; } }));
+  const plan = () => renderNavigation().find(({ node }) => node.type === 'HomeFloorPlan')?.node;
+  assert.equal(plan(), undefined);
+  for (const destination of ids) {
+    visited = undefined;
+    current.props.onAccessibilityAction({ nativeEvent: { actionName: 'activate' } });
+    refIndex = planRef;
+    refs.length = planRef;
+    for (const id of ids) assert.equal(plan().props.plan[id], floorPlanRef.current[id], 'Include the latest layout of ' + id);
+    const map = flatten(HomeFloorPlan(plan().props));
+    const drawings = map.filter(({ node }) => node.type?.name === 'HallWall').map(({ node }) => node.props.room);
+    assert.equal(drawings.length, 4);
+    for (const drawing of drawings) {
+      assert.equal(drawing.items.length, floorPlanRef.current[drawing.id].objects.length);
+      assert.ok(drawing.door, 'Each furnished room has a clear opening onto the hall');
+    }
+    const targets = map.filter(({ node }) => node.props.testID?.startsWith('home-plan-')).map(({ node }) => node);
+    assert.equal(targets.length, 4);
+    assert.equal(targets.find(n => n.props.accessibilityState.selected).props.testID, 'home-plan-' + roomId);
+    assert.equal(targets.find(n => n.props.accessibilityLabel.startsWith('home.roomWithCat')).props.testID, 'home-plan-kitchen');
+    targets.find(n => n.props.testID === 'home-plan-' + destination).props.onPress();
+    targets.find(n => n.props.testID !== 'home-plan-' + destination).props.onPress();
+    assert.equal(visited, destination === roomId ? undefined : destination, 'Only the first tap switches rooms');
+    assert.equal(plan(), undefined);
+    if (roomId === 'bedroom' && destination === 'bedroom') {
+      const old = floorPlanRef.current.livingRoom.objects[0];
+      render([{ ...sofa, scale: 1.6, rotationDegrees: 45, offset: { x: -.18, y: .16 } }],
+        { ...houseProps, floorPlanRef, floorId: 'room35' });
+      const updated = floorPlanRef.current.livingRoom;
+      assert.equal(updated.floorId, 'room35');
+      assert.ok(updated.objects[0].scale > old.scale);
+      assert.notDeepEqual(updated.objects[0].position, old.position);
+      assert.equal(updated.objects[0].heading, Math.PI / 4);
+      render([], { ...houseProps, floorPlanRef, homeRoomId: 'bathroom' });
+      assert.equal(floorPlanRef.current.bathroom.objects.length, 0, 'Removing a piece leaves its room empty');
+      assert.equal(floorPlanRef.current.livingRoom, updated, 'Edits are isolated to the correct room');
+    }
+  }
+  visited = undefined;
+  current.props.onPress();
+  refIndex = planRef;
+  refs.length = planRef;
+  flatten(HomeFloorPlan(plan().props)).find(({ node }) => node.type === 'Modal').node.props.onRequestClose();
+  assert.equal(plan(), undefined, 'System back closes the floor plan');
+  assert.equal(visited, undefined, 'Dismissing the plan keeps the same room');
+  current.props.onPress();
+  assert.ok(plan());
+  const blocked = renderNavigation(true);
+  assert.equal(plan(), undefined, 'Care and editing close the plan even in a cached room');
   visited = undefined; blocked.filter(({ node }) => node.type === 'Pressable').forEach(({ node }) => node.props.onPress());
   assert.equal(visited, undefined, 'Disabled arrows never dispatch room changes');
+  assert.equal(plan(), undefined, 'A blocked tap never opens the plan');
 }
+states.length = planSlot;
+refs.length = planRef;
+{
+  let names, changes = 0;
+  const planProps = { plan: floorPlanRef.current, roomId: 'livingRoom', catRoomId: 'bedroom', catName: 'Milo',
+    onRename: (id, name) => { changes++; names = { [id]: name }; },
+    onClose: () => assert.fail('Renaming must keep the plan open'),
+    onSelect: () => assert.fail('Renaming must not send anyone to another room') };
+  const drawPlan = () => {
+    stateIndex = planSlot;
+    refIndex = planRef;
+    const nodes = flatten(HomeFloorPlan({ ...planProps, homeRoomNames: names }));
+    const form = nodes.find(({ node }) => node.type?.name === 'RoomNameEditor')?.node;
+    if (form) nodes.push(...flatten(form.type(form.props)));
+    else states.length = stateIndex;
+    return nodes;
+  };
+  const get = id => drawPlan().find(({ node }) => node.props.testID === id).node.props;
+  get('rename-room-bedroom').onPress();
+  get('room-name-input').onChangeText('    ');
+  assert.equal(get('room-name-save').disabled, true);
+  get('room-name-cancel').onPress();
+  assert.equal(changes, 0);
+  get('rename-room-bedroom').onPress();
+  get('room-name-input').onChangeText('   Bērnu  istaba  ');
+  get('room-name-save').onPress();
+  assert.equal(names.bedroom, 'Bērnu istaba');
+  assert.equal(get('home-plan-bedroom').accessibilityLabel, 'home.roomWithCat:Bērnu istaba');
+  get('rename-room-bedroom').onPress();
+  assert.equal(get('room-name-input').value, 'Bērnu istaba');
+  get('room-name-input').onChangeText('Kabinet');
+  drawPlan().find(({ node }) => node.type === 'Modal').node.props.onRequestClose();
+  get('rename-room-bedroom').onPress();
+  assert.equal(get('room-name-input').value, 'Bērnu istaba');
+  get('room-name-restore').onPress();
+  assert.equal(changes, 2);
+  assert.equal(get('home-plan-bedroom').accessibilityLabel, 'home.roomWithCat:home.rooms.bedroom');
+}
+states.length = planSlot;
+refs.length = planRef;
 assert.equal(ROOM_NAVIGATION_HEIGHT, 52, 'The scene reserves precisely the old header and gap, preserving saved positions');
-console.log('Verified compact room arrows, all four destinations, boundary and care/edit guards, screen-reader navigation, optional door decor, and direct toy selection.');
+console.log('Verified room arrows, floor plan navigation and dismissal, cat position, care/edit guards, screen readers, optional door decor and direct toy selection.');
 
 let meals = 0, played;
 const bowl = { decorationId: 'bowlBlue', instanceId: 'bowl', offset: { x: .5, y: .15 } };
@@ -657,6 +776,9 @@ assert.deepEqual(Array.from(groupedCommands, action => action.section), [
 ], 'Cat options keep essentials, destinations, and all toy games in contiguous sections');
 const destinations = catNode(catRoom).props.menuActions.filter(action => action.label.startsWith('home.goToRoom:'));
 assert.deepEqual(Array.from(destinations, action => action.label), ['bedroom', 'kitchen', 'bathroom'].map(id => 'home.goToRoom:home.rooms.' + id));
+const renamed = render([bowl, sofa], { ...travelProps, homeRoomNames: { bedroom: 'Kabinets' } });
+assert.equal(navigation(renamed).props.homeRoomNames.bedroom, 'Kabinets');
+assert.ok(catNode(renamed).props.menuActions.some(action => action.label === 'home.goToRoom:Kabinets'));
 requestedActivity = undefined;
 navigation(catRoom).props.onVisit('bedroom');
 assert.equal(visited, 'bedroom');
@@ -738,7 +860,7 @@ for (const zoom of [1.73, 2.6, 3]) {
 }
 console.log('Verified decoration mode preserves fractional zoom and enables ball dragging with the correct scale.');
 
-for (const [decorationId, kind] of [['bathroomBathAni','bathWash'],['bathroomShowerCabin','showerWash'],['bathroomWcAni','toiletUse'],['bathroomJacuzziSage','bathWash']]) {
+for (const [decorationId, kind] of [['bathroomBathSpa','bathWash'],['bathroomShowerSpa','showerWash'],['bathroomBathAni','bathWash'],['bathroomShowerCabin','showerWash'],['bathroomWcAni','toiletUse'],['bathroomJacuzziSage','bathWash']]) {
   const fixture={decorationId,instanceId:'fixture',offset:{x:0,y:0}};
   cameraZoom=1;
   const nodes=render([fixture]);
@@ -1125,6 +1247,33 @@ const rugAtNewLimit=editControls([{...rugAtOldLimit,scale:4.4}],rugResizeProps,'
 assert.equal(rugAtNewLimit.find(a=>a.icon==='zoom-in').disabled,true);
 assert.equal(rugAtNewLimit.find(a=>a.icon==='zoom-out').disabled,false,'A maximum-size rug can still be shrunk');
 console.log('Verified the actual rug Bigger action passes the old limit, saves its fitted anchor and stops at the new maximum.');
+
+for (const wallFlipped of [false, true]) {
+  states.length=0;drawingValues.length=0;refs.length=0;roomActivityForTest=null;
+  measureWindowRoom({nativeEvent:{layout:{width:390,height:420}}});
+  let items=[{decorationId:'windowOakWide',instanceId:'panorama',offset:{x:wallFlipped?-.8:.8,y:-.88},scale:2.2,wallFlipped}];
+  const saves=[];
+  const props={onScalePlacedDecoration:()=>assert.fail('The anchor and size must commit together'),
+    onCommitRoomEdit:edits=>{assert.equal(edits.length,1);saves.push(edits[0]);return true;}};
+  render(items,props).find(({node})=>node.props.accessibilityLabel==='home.decorateRoom').node.props.onPress();
+  const controls=editControls(items,props,'panorama');
+  assert.equal(controls.canGrow,true);
+  controls.onFitWall();
+  assert.equal(saves.length,1);
+  assert.ok(saves[0].scale>2.2);
+  items=placement.normalizePlacedDecorations([{...items[0],...saves[0]}]);
+  const world=roomWorld(render(items,props));
+  const frame=world.objects.find(item=>item.instanceId==='panorama');
+  const along=wallFlipped?2:0;
+  assert.ok(frame.max[along]-frame.min[along]>4,'The wide frame spans more than four fifths of a wall');
+  assert.ok(frame.min[1]>=.18-1e-6 && frame.max[1]<=2.745+1e-6);
+  assert.equal(placementApi.createRoomPlacementResolver(world).canPlace(frame),true);
+  const fitted=editControls(items,props,'panorama');
+  assert.equal(fitted.canGrow,false);
+  fitted.actions.find(action=>action.icon==='zoom-out').onPress();
+  assert.ok(Math.abs(saves[0].scale-saves[1].scale-.1)<1e-6);
+}
+console.log('Verified one-tap panoramic windows, save/reload, maximum size and shrinking on both walls.');
 
 // Drawers open the selected copy before the cat approaches. Closing waits for exit.
 states.length=0;drawingValues.length=0;refs.length=0;roomActivityForTest=null;

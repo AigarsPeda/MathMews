@@ -114,6 +114,26 @@ const savedObjects = JSON.stringify(previewWorld.objects.filter(o => o.instanceI
 w.placeNativePreview(previewWorld, 'preview-decoration');
 assert.equal(JSON.stringify(previewWorld.objects.filter(o => o.instanceId !== 'preview-decoration')), savedObjects, 'Preview placement never moves the saved furnishings');
 assert.ok(w.isFree(previewWorld.home, previewWorld), 'The preview cat remains outside solid furniture');
+{
+  const furnished = JSON.parse(fs.readFileSync('scripts/fixtures/crowded-living-room.json'));
+  const preview = { ...sofa, instanceId: 'preview-decoration', decorationId: 'sofaBlueClassic', scale: 1.6 };
+  const input = { ...furnished, width: 358, height: 398, petSize: 48, sizeScale: 1.15,
+    decorations: [...furnished.decorations, preview] };
+  const original = JSON.stringify(input);
+  const room = w.buildNativeRoomWorld(input);
+  const previous = room.objects.find(o => o.modelId === 'sofaB');
+  const others = room.objects.filter(o => !o.modelId.startsWith('sofa'));
+  w.placeNativePreview(room, preview.instanceId);
+  const replacement = room.objects.find(o => o.instanceId === preview.instanceId);
+  assert.ok(!room.objects.includes(previous), 'A second sofa cannot fit the crowded room');
+  assert.ok(Math.cos(replacement.heading - previous.heading - Math.PI / 2) > .999, 'Match the rotated sofa front');
+  for (const axis of [0, 2]) {
+    assert.ok(replacement.min[axis] >= previous.min[axis] - 1e-5 && replacement.max[axis] <= previous.max[axis] + 1e-5);
+  }
+  assert.deepEqual(room.objects.filter(o => o !== replacement), others);
+  assert.equal(JSON.stringify(input), original, 'Trying a different sofa leaves the saved layout untouched');
+  assert.ok(w.isFree(room.home, room));
+}
 for (const o of world.objects) {
   const meta = catalog[o.modelId];const cos = Math.cos(o.heading), sin = Math.sin(o.heading);
   const center = [o.position[0] + (cos * meta.center[0] + sin * meta.center[2]) * o.scale, o.position[1] + meta.center[1] * o.scale, o.position[2] + (-sin * meta.center[0] + cos * meta.center[2]) * o.scale];
@@ -545,10 +565,11 @@ assert.ok(eatingNose(.52)[1] > .65, 'The curious glance clears the rim between b
 // Sample the exported paw pivots during stance. Their backward motion must
 // cancel the distance-driven runtime stride instead of sliding on the floor.
 const walkDuration=authored.walk[0]/authored.walk[1];
-for(const [paw,offset] of [['L.rear.paw',0],['L.front.paw',.18],['R.rear.paw',.50],['R.front.paw',.68]]) {
+for(const [index,paw] of ['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'].entries()) {
+  const offset = gaitSpecs.walk.offsets[index];
   const first=posedTail('walk',(offset+.08)*walkDuration,[0,0,0],0,1,[paw])[0];
   const last=posedTail('walk',(offset+.28)*walkDuration,[0,0,0],0,1,[paw])[0];
-  assert.ok(Math.abs(last[2]-first[2]+.8*.20)<.004,`${paw}: planted paw matches travel distance`);
+  assert.ok(Math.abs(last[2]-first[2]+gaitSpecs.walk.stride*.20)<.004,`${paw}: planted paw matches travel distance`);
   assert.ok(Math.abs(last[1]-first[1])<.003,`${paw}: planted paw stays on its support plane`);
 }
 // Almost straight legs must retain their anatomical bend side through the
@@ -627,6 +648,7 @@ console.log('Consecutive tail frames:', contactFrames, 'blocked:', blockedFrames
 
 // Shadow bindings are exercised separately by check-native-shadows.
 mocks['./use-model-shadows'] = { useModelShadows() {} };
+mocks['./use-furniture-color'] = { useFurnitureColor() {} };
 // Execute NativeCatActor's actual render worklet, with only engine handles mocked.
 let slots = [], cursor = 0, effects = [], renderFrame, applies = [], scale, position, rigMatrices;
 let exposeFoodProps = false;
@@ -670,7 +692,7 @@ for (const fps of [30, 60, 120]) {
   for (let i = 0; i < fps; i++) renderFrame({ timeSinceLastFrame: 1 / fps });
   assert.ok(Math.abs(position[0]) < 1e-5);
   assert.deepEqual(Array.from(scale), [empty.catScale, empty.catScale, empty.catScale]);
-  const last = applies.at(-1);assert.equal(last.name, 'walk');assert.ok(Math.abs(last.time - (1 / (.8 * empty.catScale) % 1)) < .001, 'Paw phase follows actual traveled distance');
+  const last = applies.at(-1);assert.equal(last.name, 'walk');assert.ok(Math.abs(last.time - (1 / (gaitSpecs.walk.stride * empty.catScale) % 1)) < .001, 'Paw phase follows actual traveled distance');
 }
 
 for (const fps of [30, 60, 120]) {
@@ -860,9 +882,10 @@ assert.equal(complete, 1, 'Reduced multi-step care completes in its semantic dur
 // The real renderer must apply contact after animation and before uploading skin matrices.
 const contactRoom=w.buildNativeRoomWorld({...base,decorations:[{...sofa,scale:2.2,offset:{x:0,y:0}}]});
 const contactSofa=contactRoom.objects[0];
-// Pose the cat near the front edge so a tail segment actually meets the sofa.
-const edgeSeat=[contactSofa.position[0]+Math.sin(contactSofa.heading)*.27*contactSofa.scale,contactSofa.seat[1],
-  contactSofa.position[2]+Math.cos(contactSofa.heading)*.27*contactSofa.scale];
+// Pose the cat near the front edge so a segment meets the plumper back
+// cushion while the tail root remains free to bend.
+const edgeSeat=[contactSofa.position[0]+Math.sin(contactSofa.heading)*.42*contactSofa.scale,contactSofa.seat[1],
+  contactSofa.position[2]+Math.cos(contactSofa.heading)*.42*contactSofa.scale];
 const contactPoints=posedTail('sit',0,edgeSeat,0,contactRoom.catScale);
 rigMatrices=new Map(contactPoints.map((p,i)=>[i===4?'tailTip':'tailjoint'+i,matrix(p)]));rigMatrices.set('spine',matrix());
 slots=[];contactCalls.length=0;
@@ -1016,6 +1039,7 @@ mocks['react-native'] = { View: 'View', ActivityIndicator: 'ActivityIndicator', 
 mocks['react-native-reanimated'] = { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(next) { this.value = next; } }), []) };
 mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
+mocks['./NativeWallWeather'] = { NativeWallWeather: 'WallWeather' };
 mocks['./NativeFireplace'] = { NativeFireplace: 'Fireplace' };
 mocks['./NativeLampLight'] = { NativeLampLight: 'LampLight' };
 mocks['./NativeSpotlightHead'] = { NativeSpotlightHead: 'SpotlightHead' };
@@ -1401,6 +1425,10 @@ for (const [modelId, itemScale, angle, fps] of [
       assert.ok(minimum >= surface.height - compression - .004, `${modelId}/${clip}/${frame}: resting and Reduce Motion limit toe-pad compression ${JSON.stringify({minimum,height:surface.height,root:catRoot[13],paws:pawJointIds.map(i=>jointWorld(skeleton.nodes[catSkin.joints[i]].name))})}`);
     }
   }
+  const uprightLift = height => groundSupport.rugPawLift(w.FLOOR_Y,
+    [rug.position[0], w.FLOOR_Y + height * room.catScale, rug.position[2]], [surface], room.catScale, true);
+  assert.ok(Math.abs(uprightLift(.103) - uprightLift(.10)) < 1e-7,
+    'The first toe lift must be visible above the pile before the paw swings forward');
   const airborne = [rug.position[0], surface.height + .3, rug.position[2]];
   assert.equal(groundSupport.rugPawLift(airborne[1], airborne, [surface], room.catScale), 0, 'Airborne and perched cats keep their authored height');
 }
@@ -2153,7 +2181,7 @@ console.log('Verified hidden-room isolation, display-only viewport corrections, 
 
 // Bathroom journeys use authored basin/tray/seat anchors, retain their entry
 // side through washing, and leave safely when another command interrupts.
-const bathroomIds = ['bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni',
+const bathroomIds = ['bathroomBathSpa', 'bathroomShowerSpa', 'bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni',
   'bathroomBathOvalWhite', 'bathroomBathOvalSage', 'bathroomBathOvalRose', 'bathroomBathOvalCharcoal',
   'bathroomBathClawfootCream', 'bathroomBathClawfootNavy', 'bathroomJacuzziWhite', 'bathroomJacuzziSage'];
 for (const id of bathroomIds) for (const wallFlipped of [false, true]) for (const size of [id === 'bathroomWcAni' ? 1.3 : id === 'bathroomShowerCabin' ? 1 : 1.8, 2.2]) {
@@ -2209,7 +2237,7 @@ context.renderableManager = { getMaterialInstanceAt: entity => {
   });
   return bathMaterials.get(entity.name);
 } };
-for (const id of ['bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni', 'bathroomJacuzziWhite']) for (const fps of [30,60,120]) {
+for (const id of ['bathroomBathSpa', 'bathroomShowerSpa', 'bathroomBathAni', 'bathroomShowerCabin', 'bathroomWcAni', 'bathroomJacuzziWhite']) for (const fps of [30,60,120]) {
   const room = w.buildNativeRoomWorld({ ...base, petSize:80, decorations:[{decorationId:id,instanceId:'fixture',scale:1.8,offset:{x:0,y:0}}] });
   const model=glb(id), fixture=room.objects[0], fixtureKind=fixture.bathroom.kind;
   toyRoot=matrix();toyNodes=new Map(model.nodes.map(n=>[n.name,n]));

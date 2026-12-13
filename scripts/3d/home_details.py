@@ -1,5 +1,6 @@
 """Original rugs, wall fixtures, lighting and an L-shaped sofa."""
 import math
+import living_room
 import bpy
 
 HOME_DETAIL_IDS = {
@@ -8,7 +9,7 @@ HOME_DETAIL_IDS = {
     'doorOakPanel', 'doorMintGlass', 'doorBarnSliding',
     'lampFloorArc', 'lampFloorTripod', 'lampFloorPaper',
     'lampTableMushroom', 'lampTableCeramic', 'lampTableBanker',
-    'curtainRoseTieback', 'curtainBlueDrape', 'curtainCreamLinen', 'sofaCornerSage',
+    'curtainRoseTieback', 'curtainBlueDrape', 'curtainCreamLinen', 'curtainLoft', 'sofaCornerSage',
 }
 
 
@@ -35,7 +36,9 @@ def build_home_detail(id, h):
         box('Deep window sill', (0, -.13, .055), (width + .24, .30, .10), color, .025)
 
     def curtain_panel(side, color, tied):
-        columns, rows, width, height = 24, 12, .90, 1.65
+        single = id == 'curtainLoft'
+        columns, rows, width, height = (64, 12, 1.80, 2.54) if single else (24, 12, .90, 1.65)
+        folds = 9 if single else 4
         verts = []
         for surface in (0, 1):
             for row in range(rows + 1):
@@ -43,8 +46,9 @@ def build_home_detail(id, h):
                 for col in range(columns + 1):
                     u = col / columns
                     xx = (u - .5) * width
-                    yy = -.045 + math.cos(u * math.tau * 4) * .033 + surface * .025
-                    zz = .13 + v * height + (1 - v) ** 9 * .025 * math.cos(u * math.tau * 4)
+                    wave = math.cos(u * math.tau * folds)
+                    yy = -.045 + wave * .033 + surface * .025
+                    zz = (-.666 if single else .13) + v * height + (1 - v) ** 9 * .025 * wave
                     verts.append((xx, yy, zz))
         stride = columns + 1
         count = stride * (rows + 1)
@@ -68,12 +72,14 @@ def build_home_detail(id, h):
         obj = bpy.data.objects.new('Folded curtain fabric', mesh)
         bpy.context.collection.objects.link(obj)
         h['finish'](obj, obj.name, color)
-        # Separate fabric from the valance and metal hardware for transmitted light.
+        # Separate fabric from the metal hardware for transmitted light.
         obj.data.materials[0] = obj.data.materials[0].copy()
         obj.data.materials[0].name = side + ' curtain fabric'
         panel = h['empty'](side + ' curtain panel', (
             -.80 if side == 'Left' else .80, 0, 0))
-        panel.scale.x = .28
+        if single:
+            panel.location.x = .594
+        panel.scale.x = .34 if single else .28
         obj.parent = panel
         for face in mesh.polygons:
             face.use_smooth = True
@@ -81,36 +87,22 @@ def build_home_detail(id, h):
             tie = h['empty'](side + ' curtain tieback', parent=panel)
             box('Curtain tieback', (0, -.085, .13 + height * .47), (.90, .11, .065), 'gold', .022).parent = tie
             curve('Tieback tassel', [(.12, -.12, .91), (.15, -.13, .78), (.13, -.13, .68)], .014, 'gold').parent = tie
+        if single:
+            return  # The single panel hangs from a sewn rod pocket.
         for dx in (-.40, -.20, 0, .20, .40):
             torus('Curtain hanging ring', (dx, 0, 1.87), .045, .009, 'gold', rotation=(0, math.pi / 2, 0)).parent = panel
 
     if id == 'rugBraidedRound':
-        cylinder('Braided rug backing', (0, 0, .025), .95, .05, 'paper')
-        for i in range(11):
-            torus('Braided rug ring', (0, 0, .052), .045 + i * .084, .038, ['paper', 'wood', 'cream'][i % 3])
-        # Small radial stitches make this read as woven, rather than a target.
-        for i in range(24):
-            a = i * math.tau / 24
-            stitch = box('Rug outer stitch', (.88 * math.cos(a), .88 * math.sin(a), .08), (.055, .018, .013), 'cream', .005)
-            stitch.rotation_euler.z = a
-
+        cylinder('Round rug', (0, 0, .04), .95, .08, 'B698C0')
+        torus('Braided rug binding', (0, 0, .055), .927, .024, 'AF8AB0')
     elif id == 'rugGeometricTeal':
-        box('Woven rectangle rug', (0, 0, .026), (2.20, 1.55, .05), 'teal', .055)
-        box('Cream rug border', (0, 0, .055), (2.02, 1.37, .018), 'cream', .035)
-        box('Teal patterned field', (0, 0, .068), (1.84, 1.19, .013), 'teal', .025)
-        for x in (-.59, 0, .59):
-            diamond = box('Woven diamond', (x, 0, .080), (.34, .34, .010), 'cream', .012)
-            diamond.rotation_euler.z = math.pi / 4
-            center = box('Diamond center', (x, 0, .087), (.14, .14, .006), 'gold', .01)
-            center.rotation_euler.z = math.pi / 4
+        box('Woven rectangle rug', (0, 0, .041), (2.20, 1.55, .08), 'teal', .034)
         for side in (-1, 1):
             for y in (-.60, -.45, -.30, -.15, 0, .15, .30, .45, .60):
                 box('Rug fringe', (side * 1.15, y, .03), (.15, .03, .018), 'cream', .006)
 
     elif id == 'rugStripedRunner':
-        box('Runner backing', (0, 0, .025), (.85, 2.50, .05), 'cream', .065)
-        for i in range(11):
-            box('Woven runner stripe', (0, -1.10 + i * .22, .057), (.82, .11, .015), ['sage', 'pink', 'gold'][i % 3], .015)
+        box('Runner backing', (0, 0, .032), (.85, 2.50, .064), 'cream', .028)
         for side in (-1, 1):
             for x in (-.32, -.16, 0, .16, .32):
                 box('Runner fringe', (x, side * 1.30, .03), (.03, .15, .018), 'paper', .006)
@@ -118,10 +110,10 @@ def build_home_detail(id, h):
     elif id == 'rugFlowerPink':
         for i in range(8):
             a = i * math.tau / 8
-            petal = cylinder('Flower rug petal', (.49 * math.cos(a), .49 * math.sin(a), .030), .35, .06, 'pink')
+            petal = cylinder('Flower rug petal', (.49 * math.cos(a), .49 * math.sin(a), .030), .35, .06, 'E899A6')
             petal.scale.x = 1.08
             petal.rotation_euler.z = a
-        cylinder('Flower rug center', (0, 0, .07), .35, .035, 'gold')
+        cylinder('Flower rug center', (0, 0, .07), .35, .035, 'EBAF58')
         torus('Flower center seam', (0, 0, .09), .30, .012, 'cream')
 
     elif id in ('windowWhiteClassic', 'windowOakWide'):
@@ -200,16 +192,20 @@ def build_home_detail(id, h):
 
     elif id.startswith('curtain'):
         curtain_objects_before = set(bpy.context.scene.objects)
-        color = {'curtainRoseTieback': 'pink', 'curtainBlueDrape': 'blue', 'curtainCreamLinen': 'cream'}[id]
-        tied = id != 'curtainCreamLinen'
-        rod = cylinder('Curtain rod', (0, .005, 1.91), .027, 1.94, 'gold')
-        rod.rotation_euler.y = math.pi / 2
-        for x in (-.99, .99):
-            sphere('Rod finial', (x, .005, 1.91), (.06, .055, .055), 'gold')
-        for side in ('Left', 'Right'):
-            curtain_panel(side, color, tied)
-        if id == 'curtainBlueDrape':
-            curve('Soft draped valance', [(-.85, -.07, 1.82), (-.42, -.08, 1.59), (0, -.07, 1.78), (.42, -.08, 1.59), (.85, -.07, 1.82)], .095, 'blue')
+        if id == 'curtainLoft':
+            cylinder('Curtain rod', (0, .005, 1.87), .016, 2.04, '39312F', rotation=(0, math.pi / 2, 0))
+            for x in (-.984, .984):
+                cylinder('Wall bracket', (x, .026, 1.87), .022, .081, '39312F', rotation=(math.pi / 2, 0, 0))
+            curtain_panel('Right', 'F3E9DC', False)
+        else:
+            color = {'curtainRoseTieback': 'pink', 'curtainBlueDrape': '7DA5C4', 'curtainCreamLinen': 'cream'}[id]
+            tied = id != 'curtainCreamLinen'
+            rod = cylinder('Curtain rod', (0, .005, 1.91), .027, 1.94, 'gold')
+            rod.rotation_euler.y = math.pi / 2
+            for x in (-.99, .99):
+                sphere('Rod finial', (x, .005, 1.91), (.06, .055, .055), 'gold')
+            for side in ('Left', 'Right'):
+                curtain_panel(side, color, tied)
         # Match wide room windows while leaving a soft hem beneath the sill.
         parts = set(bpy.context.scene.objects) - curtain_objects_before
         height = h['empty']('Curtain height')
@@ -286,15 +282,17 @@ def build_home_detail(id, h):
             cylinder('Corner sofa oak foot', (x, y, .10), .055, .20, 'wood')
         box('Corner sofa main base', (0, 0, .37), (2.40, 1.12, .32), 'sage', .13)
         box('Extended chaise base', (.76, -.88, .37), (.88, 1.22, .32), 'sage', .13)
-        box('Corner sofa back', (0, .43, .97), (2.40, .28, .88), 'sage', .13)
-        box('Left sofa arm', (-1.09, -.02, .64), (.30, 1.10, .57), 'sage', .12)
-        box('Corner side back', (1.09, .03, .94), (.26, .89, .82), 'sage', .12)
-        box('Long chaise arm', (1.09, -.90, .64), (.26, 1.08, .57), 'sage', .11)
+        box('Corner sofa back', (0, .43, .90), (2.40, .28, .84), 'sage', .13)
+        box('Left sofa arm', (-1.09, -.02, .64), (.30, 1.10, .68), 'sage', .12)
+        side = box('Corner side back', (1.09, .03, .94), (.89, .26, .82), 'sage', .12)
+        side.rotation_euler.z = -math.pi / 2
+        box('Long chaise arm', (1.09, -.90, .64), (.26, 1.08, .68), 'sage', .11)
         for x in (-.62, .0):
-            box('Corner sofa seat cushion', (x, -.10, .59), (.58, .86, .22), 'sage', .09)
-            box('Corner sofa back cushion', (x, .235, 1.02), (.58, .20, .59), 'sage', .08)
-        box('Long chaise cushion', (.74, -.51, .59), (.62, 1.68, .22), 'sage', .10)
-        box('Chaise back cushion', (.67, .23, 1.02), (.64, .20, .59), 'sage', .08)
-        box('Cream corner pillow', (.87, -.91, .87), (.16, .30, .28), 'cream', .065)
+            box('Corner sofa seat cushion', (x, -.10, .56), (.61, .89, .28), 'sage', .09)
+            box('Corner sofa back cushion', (x, .235, 1.05), (.62, .31, .70), 'sage', .08)
+        box('Long chaise cushion', (.67, -.56, .56), (.70, 1.82, .28), 'sage', .10)
+        box('Chaise back cushion', (.66, .235, 1.05), (.69, .31, .70), 'sage', .08)
+        living_room.scatter(h, (.82, -.28, .922), .46, 'F5BC61', -.22, -1.32)
+        living_room.scatter(h, (.82, -.65, .872), .36, 'FDF0D8', -.16, -1.34)
     else:
         raise ValueError('Missing home detail builder: ' + id)

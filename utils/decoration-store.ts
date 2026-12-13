@@ -15,8 +15,8 @@ import {
   type CatDecorationId,
 } from "@/constants/cat-decorations";
 import {
+  decorationInventoryId,
   isCanonicalDecorationStoreId,
-  resolveDecorationPlacement,
 } from "@/constants/decoration-variants";
 import {
   JAPANESE_DECORATION_IDS,
@@ -69,7 +69,7 @@ export const LAMP_DECORATION_STORE_IDS = storeIds(LAMP_DECORATION_IDS, BATHROOM_
 ]);
 export const CURTAIN_DECORATION_STORE_IDS = storeIds(CURTAIN_DECORATION_IDS);
 export const CARPET_DECORATION_STORE_IDS = storeIds(CARPET_DECORATION_IDS, ["bathroomBathCarpet"]);
-export const CHAIR_DECORATION_STORE_IDS = storeIds(CHAIR_DECORATION_IDS, ["japaneseSeat"]);
+export const CHAIR_DECORATION_STORE_IDS = storeIds(CHAIR_DECORATION_IDS, ["japaneseSeat", "bedroomOakStool", "livingDuo", "livingPouf"]);
 export const DESK_DECORATION_STORE_IDS = storeIds(DESK_DECORATION_IDS, ["officeDrawingTable"]);
 export const COMPUTER_DECORATION_STORE_IDS = storeIds(
   COMPUTER_DECORATION_IDS, COMPUTER_ANIMATED_DECORATION_IDS, [
@@ -79,13 +79,16 @@ export const COMPUTER_DECORATION_STORE_IDS = storeIds(
 export const CONSOLE_DECORATION_STORE_IDS = storeIds(CONSOLE_DECORATION_IDS);
 
 export const TABLE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_COUNTER_IDS, MODERN_KITCHEN_ISLAND_IDS, [
-  "tableTan", "tablePink", "tableBlue", "tablePurple",
-  "livingSmallTable", "livingTable", "japaneseTable", "officeKitchenTable",
-  "kitchenDiningTable", "kitchenIsland", "bedroomNightstand", "officeProjectorStand",
+  "tablePoppy", "tableTan", "tablePink", "tableBlue", "tablePurple",
+  "livingLowTable", "livingSmallTable", "livingTable", "japaneseTable", "officeKitchenTable",
+  "kitchenGraphiteIsland", "kitchenGraphiteCounter", "kitchenDiningTable", "kitchenLoftIsland", "kitchenIsland", "bedroomNightstand", "bedroomCitrusStand", "bedroomLoftStand", "officeProjectorStand",
 ]);
 
 // Keep the existing tab ID while giving shelves and cabinets their own category.
 export const FURNITURE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_STORAGE_IDS, MODERN_KITCHEN_FLOOR_SHELF_IDS, MODERN_KITCHEN_SINK_IDS, [
+  "kidsCrib", "kidsTeddyShelf", "kidsChangingTable",
+  "shelfLibrary", "shelfGrid", "kidsLibrary", "kidsLedges", "kidsAccentPanel",
+  "kidsBookCubby", "kidsDisplayShelf", "bedroomCitrusDresser",
   "shelfWood", "shelfBlue", "shelfGreen", "livingShelvingA", "livingShelvingB",
   "japaneseShelf", "japaneseClothesCase", "japaneseCloset", "japaneseClosetBase",
   "japaneseClosetDrawerClosed", "japaneseClosetDrawerOpen",
@@ -93,23 +96,28 @@ export const FURNITURE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_STORAGE_ID
   "japaneseClosetDoor2Closed", "japaneseClosetDoor2Open", "japaneseCartonBox",
   "officeRack", "officeLongRack", "officeMetallicClosetAni", "officeWoodClosetAni",
   "officeCartonBox", "officeWhiteBox", "bathroomLongShelf", "bathroomSmallShelf",
-  "bathroomLaundryHamper", "kitchenWallCabinetSage", "kitchenWallCabinetOak",
-  "kitchenWallCabinetGlass", "kitchenSinkCabinet", "bedroomDresser", "bedroomWardrobe",
+  "bathroomSpaVanity", "bathroomBotanicalShelf", "bathroomLaundryHamper", "kitchenWallCabinetSage", "kitchenWallCabinetOak",
+  "kitchenGraphitePantry", "kitchenGraphiteSink",
+  "kitchenWallCabinetGlass", "kitchenLoftPantry", "kitchenLoftSink", "kitchenSinkCabinet", "bedroomDresser", "bedroomWardrobe",
 ]);
 
 export const APPLIANCE_DECORATION_STORE_IDS = storeIds(MODERN_KITCHEN_INDUCTION_IDS, MODERN_KITCHEN_FRIDGE_IDS, [
-  "kitchenFridge", "kitchenRange", "kitchenMicrowave", "kitchenMixerStand", "kitchenMixerHand",
+  "kitchenGraphiteOven", "kitchenGraphiteHood", "kitchenGraphiteIsland", "kitchenEspresso",
+  "kitchenFridge", "kitchenLoftRange", "kitchenRange", "kitchenMicrowave", "kitchenMixerStand", "kitchenMixerHand",
   "cleaningRobot", "officeRumbaRobot", "livingAirCon", "officeAc", "livingFireplaceCream",
   "officeWaterDispenserAni", "officeCopyMachineDarkAni", "officeCopyMachineWhiteAni",
   "officeDocumentShredderAni",
 ]);
 export const ACCESSORY_DECORATION_STORE_IDS = storeIds([
+  "kidsToyChest", "kidsWickerBasket",
+  "kitchenCupTray", "kitchenCanisters", "kitchenWireBasket", "kitchenThermos",
   "sofaPillow", "japaneseCandle", "japaneseBaseCup", "japaneseCup", "japaneseDish",
-  "japaneseTea", "japaneseVase", "kitchenBreadBasket", "bathroomDuck",
-  "halloweenPumpkin", "halloweenWitchHat", "halloweenCauldron",
+  "japaneseTea", "japaneseVase", "kitchenBreadBasket", "kitchenLoftUtensils", "kitchenLoftJar", "bathroomDuck",
+  "kidsTrain", "winterTree", "halloweenPumpkin", "halloweenWitchHat", "halloweenCauldron",
 ]);
 
 export const BOOKS_DECORATION_STORE_IDS = storeIds(BOOKS_DECORATION_IDS, [
+  "kidsPencils", "kidsSketchbook",
   "livingBook", "officeBlueprint", "officePencilHolder", "officeRolledPapers", "officeRuler",
   "officeWhiteboardEraser", "officePaper1", "officePaper2", "officePaper3", "officePaper4",
   "officePaper5", "officePaper6", "officeStickyNote1", "officeStickyNote2", "officeStickyNote3",
@@ -119,7 +127,7 @@ export const BOOKS_DECORATION_STORE_IDS = storeIds(BOOKS_DECORATION_IDS, [
 export const CAT_SUPPLIES_DECORATION_STORE_IDS = storeIds(CAT_SUPPLIES_DECORATION_IDS);
 export const PLANT_DECORATION_STORE_IDS = storeIds(PLANT_DECORATION_IDS, ["japaneseBonsai", "japanesePlant"]);
 export const POSTER_DECORATION_STORE_IDS = storeIds(POSTER_DECORATION_IDS, [
-  "portraitCat", "japaneseCanvas", "japaneseCanvasLetters", "officeDiploma",
+  "winterGarland", "kidsBearPoster", "kidsDuskPoster", "kidsNotesPoster", "kidsGalleryPoster", "kidsSunsetPoster", "kidsMoonPoster", "portraitCat", "japaneseCanvas", "japaneseCanvasLetters", "officeDiploma",
   "officePhotosA", "officePhotosB", "officePictureFrame", "officeBoardEmpty", "officeBoardFull",
   "officeCorkboardA", "officeCorkboardB", "officeClockAni", "bathroomMirror", "halloweenBatGarland",
 ]);
@@ -132,6 +140,12 @@ export const WINDOW_DECORATION_STORE_IDS = storeIds(WINDOW_DECORATION_IDS, ["bat
 /** Room and theme collections intentionally share items with type categories. */
 export const JAPANESE_DECORATION_STORE_IDS = storeIds(JAPANESE_DECORATION_IDS, ["windowJapaneseL"]);
 export const LIVING_ROOM_DECORATION_STORE_IDS = storeIds(
+  // Group the matching furnishings and accessories before the other room styles.
+  ["sofaLilac", "chairPebble", "shelfLibrary", "sofaPoppy", "tablePoppy", "shelfGrid", "sofaLoft", "chairSling", "livingDuo", "livingPouf", "livingLowTable",
+   "winterTree", "winterGarland", "sofaBlueClassic", "livingSmallTable", "carpetSmall", "sofaPillow",
+   "livingShelvingA", "livingShelvingB", "shelfWood", "plantTallGreen",
+   "windowOakWide", "curtainCreamLinen", "officeClockAni", "booksPile",
+   "japaneseCup", "plantSmall", "poster1", "lampTableCeramic"],
   LIVING_ROOM_DECORATION_IDS, SOFA_DECORATION_STORE_IDS, TV_DECORATION_STORE_IDS,
   CARPET_DECORATION_IDS, LAMP_DECORATION_IDS, CURTAIN_DECORATION_IDS, [
     "chairClassicA", "tableTan", "tablePink", "tableBlue", "tablePurple",
@@ -140,16 +154,44 @@ export const LIVING_ROOM_DECORATION_STORE_IDS = storeIds(
 );
 export const OFFICE_DECORATION_STORE_IDS = storeIds(
   OFFICE_DECORATION_IDS, DESK_DECORATION_STORE_IDS, COMPUTER_DECORATION_STORE_IDS,
-  BOOKS_DECORATION_IDS, ["chairOfficeA", "chairOfficeMain", "chairGamingA", "lampTableBanker"],
+  BOOKS_DECORATION_IDS, ["chairShell", "chairSwivel", "kidsBookCubby", "chairOfficeA", "chairOfficeMain", "chairGamingA", "lampTableBanker"],
 );
-export const KITCHEN_DECORATION_STORE_IDS = storeIds(KITCHEN_DECORATION_IDS, ["officeKitchenTable"]);
+export const KITCHEN_DECORATION_STORE_IDS = storeIds(
+  ["kitchenGraphiteIsland", "kitchenBarStoolWire", "kitchenGraphiteOven", "kitchenGraphiteSink",
+   "kitchenGraphitePantry", "kitchenGraphiteCounter", "kitchenGraphiteHood", "kitchenEspresso",
+   "kitchenCupTray", "kitchenCanisters", "kitchenThermos", "kitchenWireBasket",
+   "kitchenLoftIsland", "kitchenBarStoolLoft", "kitchenLoftRange", "kitchenLoftSink", "kitchenLoftPantry",
+   "lampPendantLoft", "kitchenLoftUtensils", "kitchenLoftJar", "kitchenModernIslandSage", "kitchenBarStoolOak", "kitchenModernSinkSage", "kitchenModernCounterSage",
+   "kitchenModernInductionSage", "kitchenModernFridgeSage", "kitchenModernWallCabinetSage", "kitchenWallCabinetSage",
+   "kitchenModernFloorShelfSage", "kitchenModernShelfSage", "kitchenMicrowave", "kitchenBreadBasket",
+   "windowPlain", "plantTallGreen"],
+  KITCHEN_DECORATION_IDS, ["officeKitchenTable"],
+);
 export const BEDROOM_DECORATION_STORE_IDS = storeIds(
-  BEDROOM_DECORATION_IDS, CURTAIN_DECORATION_IDS, CARPET_DECORATION_IDS, [
+  ["bedroomBedLoft", "bedroomLoftPanel", "bedroomLoftStand", "bedroomOakStool",
+   "chairCove", "plantOlive", "curtainLoft", "lampTableReading", "bedroomDoubleBed", "bedroomNightstand", "bedroomWardrobe", "japaneseSeat",
+   "bedroomRug", "bedroomSlippers", "windowOakWide", "curtainBlueDrape",
+   "livingShelvingB", "shelfWood", "plantB", "officeClockAni", "poster2", "poster4", "wallSpotBellRose"],
+  ["kidsCrib", "kidsChangingTable", "chairRockingNursery", "kidsTeddyShelf", "rugJute",
+   "lampCloud", "kidsToyChest", "kidsBearPoster", "kidsWickerBasket"],
+  ["sofaLilac", "chairPebble", "shelfLibrary", "computerMeadow", "kidsDuskPoster", "kidsNotesPoster", "kidsPencils"],
+  ["sofaPoppy", "deskStudio", "computerStudio", "shelfGrid", "tablePoppy", "kidsLibrary",
+   "kidsLedges", "kidsAccentPanel", "kidsGalleryPoster", "rugSquare", "kidsSketchbook"],
+  ["bedroomBedCitrus", "bedroomCitrusStand", "lampTableCube", "deskCitrus", "computerDual",
+   "chairShell", "chairSwivel", "bedroomCitrusDresser", "kidsBookCubby", "kidsDisplayShelf", "kidsSunsetPoster", "rugCloud"],
+  ["kidsCottageBed", "kidsMoonPoster", "kidsTrain"], BEDROOM_DECORATION_IDS, CURTAIN_DECORATION_IDS, CARPET_DECORATION_IDS, [
     "lampTableMushroom", "lampTableCeramic", "sofaPillow",
   ],
 );
 export const HALLOWEEN_DECORATION_STORE_IDS = storeIds(HALLOWEEN_DECORATION_IDS);
-export const BATHROOM_DECORATION_STORE_IDS = storeIds(BATHROOM_DECORATION_IDS);
+export const BATHROOM_DECORATION_STORE_IDS = storeIds(
+  ["bathroomBathSpa", "bathroomShowerSpa", "bathroomSpaVanity", "bathroomMirrorSpa",
+   "bathroomLightLedge", "bathroomBotanicalShelf", "windowSpa"],
+  ["bathroomBathClawfootCream", "bathroomWcFurniture", "bathroomMirror", "bathroomLightGlobe",
+   "bathroomShowerBin", "bathroomLaundryHamper", "bathroomTowelStand", "bathroomHangingTowel",
+   "bathroomBathWindow", "bathroomSmallShelf", "bathroomWcAni", "rugBraidedRound", "bathroomBathCarpet", "plantB"],
+  BATHROOM_DECORATION_IDS,
+);
 
 /** Current server price, with bundled display defaults while offline. */
 export function getDecorationStorePrice(
@@ -165,19 +207,14 @@ export function normalizeDecorationsUnlocked(
   const unlocked = new Set<CatDecorationId>();
 
   for (const id of placedDecorationIds) {
-    unlocked.add(id);
+    unlocked.add(decorationInventoryId(id));
   }
 
   if (Array.isArray(value)) {
     for (const id of value) {
       if (typeof id === "string") {
         const resolved = resolveCatDecorationId(id);
-        if (resolved) {
-          const placement = resolveDecorationPlacement(resolved);
-          if (placement) {
-            unlocked.add(placement.decorationId);
-          }
-        }
+        if (resolved) unlocked.add(decorationInventoryId(resolved));
       }
     }
   }
@@ -202,8 +239,10 @@ export function normalizeDecorationQuantities(
   decorationsUnlocked: CatDecorationId[],
   placedDecorations: PlacedDecoration[] = [],
 ): Record<string, number> {
-  return normalizeQuantities(value, decorationsUnlocked, resolveCatDecorationId,
-    id => countPlacedDecorations(id, placedDecorations));
+  return normalizeQuantities(value, decorationsUnlocked, raw => {
+    const id = resolveCatDecorationId(raw);
+    return id && decorationInventoryId(id);
+  }, id => countPlacedDecorations(id, placedDecorations));
 }
 
 export function tryPurchaseDecoration(params: {

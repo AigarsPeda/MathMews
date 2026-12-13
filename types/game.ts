@@ -46,6 +46,8 @@ export type PlacedToy = {
 };
 
 export type PlacedDecoration = {
+  /** A finish belongs to this copy, independently of the purchased product. */
+  furnitureColor?: import("@/utils/furniture-color").FurnitureColor;
   support?: RoomItemSupport;
   /** A doorway connects named spaces, independently of their background. */
   doorDestination?: import("@/constants/home-rooms").HomeRoomId;
@@ -86,6 +88,7 @@ export type RoomLayerItem =
 export type PetProfile = {
   /** Room currently being viewed. */
   homeRoomId?: import("@/constants/home-rooms").HomeRoomId;
+  homeRoomNames?: import("@/utils/home-room-names").HomeRoomNames;
   /** The cat stays here when the player browses other rooms. */
   catHomeRoomId?: import("@/constants/home-rooms").HomeRoomId;
   homeRooms?: Partial<Record<import("@/constants/home-rooms").HomeRoomId, import("@/utils/home-rooms").HomeRoomState>>;
@@ -100,8 +103,10 @@ export type PetProfile = {
   lastInteractionAt?: number;
   /** Persisted asleep loop — cleared when the player feeds or pets. */
   isAsleep?: boolean;
-  /** Owned room background for cat pets (`room1` default). */
+  /** Full set and legacy furniture layout key. Overrides reference the source room model. */
   roomId?: string;
+  wallId?: string;
+  floorId?: string;
   /** Normalized offset from room center (-1..1). */
   roomPetOffset?: { x: number; y: number };
   /** Equipped bed in the cat room (`brown`, `green`, …). */
@@ -110,6 +115,7 @@ export type PetProfile = {
   roomBedOffset?: { x: number; y: number };
   /** Mirror human beds horizontally in the room. */
   bedFlipped?: boolean;
+  bedColor?: import("@/utils/furniture-color").FurnitureColor;
   bedRotationDegrees?: number;
   /** Display scale multiplier for the equipped bed (default 1.3). */
   bedScale?: number;
@@ -207,10 +213,12 @@ export type Progress = {
   lives: LivesState;
   /** Puzzle ids with a permanently unlocked visual help. */
   visualHelpsUnlocked: string[];
-  /** Cat room backgrounds the player owns (`room1` is always included). */
+  /** Room sets, wall finishes and flooring receipts. The starter set is always owned. */
   roomsUnlocked: string[];
   /** Themed packs delivered to this save. */
   packsOwned: string[];
+  /** Includes both new purchases and the one-time update to the original kitchen. */
+  graphiteKitchenLightingGranted?: boolean;
   /** Cat beds the player owns. */
   bedsUnlocked: string[];
   /** Cat toys the player owns. */

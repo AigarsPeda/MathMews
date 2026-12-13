@@ -1,3 +1,4 @@
+import { isRockingChair } from '@/constants/sofa-decorations';
 import type { NativeRoomObject, Vec3 } from '@/utils/native-room-geometry';
 
 export type SeatPressure = { id: string; depths: number[]; age: number; loaded: boolean };
@@ -5,7 +6,7 @@ export type SeatPressure = { id: string; depths: number[]; age: number; loaded: 
 // GLB node order follows the seat from local -X to +X, including the chaise.
 export function cushionNames(model: string) {
   'worklet';
-  if (model === 'chairRockingOak') return ['Soft sage seat pad'];
+  if (isRockingChair(model)) return [model === 'chairRockingNursery' ? 'Nursery seat pad' : 'Soft sage seat pad'];
   if (model === 'sofaCornerSage') return ['Corner sofa seat cushion', 'Corner sofa seat cushion.001', 'Long chaise cushion'];
   if (model === 'sofaCreamCloud') return ['Seat cushion', 'Seat cushion.001', 'Seat cushion.002'];
   return model.startsWith('sofa') && model !== 'sofaPillow' ? ['Seat cushion', 'Seat cushion.001'] : [];
@@ -23,7 +24,7 @@ export function seatIndex(sofa: NativeRoomObject, point: Vec3, count: number) {
 export function seatPressure(previous: SeatPressure | undefined, objects: NativeRoomObject[], position: Vec3,
   paws: Vec3[], dt: number, rearLoad = 1) {
   'worklet';
-  const support = objects.find(o => o.seat && (o.modelId === 'chairRockingOak' || o.modelId.startsWith('sofa') && o.modelId !== 'sofaPillow')
+  const support = objects.find(o => o.seat && (isRockingChair(o.modelId) || o.modelId.startsWith('sofa') && o.modelId !== 'sofaPillow')
     && Math.abs(position[1] - o.seat[1]) < .018 * o.scale
     && position[0] >= o.min[0] && position[0] <= o.max[0] && position[2] >= o.min[2] && position[2] <= o.max[2]);
   const sofa = support ?? (previous && objects.find(o => o.instanceId === previous.id));

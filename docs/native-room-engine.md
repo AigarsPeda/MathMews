@@ -10,11 +10,46 @@ Room items retain their saved anchors in React Native layout; animated transform
 
 See [Adding cat animations and room interactions](cat-animations.md) for clip registration, shared command menus, rebuilding and validation.
 
+## Home floor plan
+
+Tap the room name between the arrows to open the plan. Each quadrant visits a room through the same navigation handler as the arrows. The checkmark follows the viewed room. The cat marker follows `catHomeRoomId` and the selected coat. Browsing leaves the cat and furnishings in place.
+
+The four mounted stages expose their resolved objects, home point and floor finish to a ref scoped to Home. Opening the plan takes a snapshot. It uses the same native positions, model variants, scale and yaw even for rooms whose Filament surface is unmounted. The plan leaves off small accessories, supported items, loose toys and wall decor. A room with no furnishings shows its own bare floor. The cat marker favours the resting spot and avoids furniture and door swings.
+
+`utils/home-floor-plan.ts` projects the rooms onto opposite sides of a common hall. Whole-room quarter turns favour exterior walls facing out. Each opening needs a clear strip for its jambs, swing and approach. Rugs are walkable. If all four sides are obstructed even at the narrower door width, the room remains tappable without an opening. These choices only affect the diagram. They never alter saved layouts, collision bodies or cat travel.
+
+`scripts/3d/render-floor-plan.py` renders the frame, door and individual overhead views in `assets/3d/plan/`. It generates `constants/floor-plan-models.ts` with each model's framing span in world units. Rebuild after changing models or adding large items to the script's furniture list. Use `-- --frame-only` for changes to the hall and entry alone. Keep the 10.5 by 11.7 frame and 1.2-wide hall in sync with the projection constants.
+
+The furniture and shop previews share finishes from `scripts/3d/interior_details.py`. To rebuild them along with all room finishes and the plan, run these commands from the project root in zsh or bash.
+
+```bash
+export BRAINPET_BLENDER_ASSET_DIR=/tmp/brainpet-native-blends
+blender=/Applications/Blender.app/Contents/MacOS/Blender
+"$blender" --background --python-exit-code 1 --python scripts/3d/export-native.py -- --items --interiors --id=room{1..36}
+"$blender" --background --python-exit-code 1 --python scripts/3d/render_assets.py -- --only rooms --refresh
+npm run assets:3d -- --only interiors --refresh
+"$blender" --background --python-exit-code 1 --python scripts/3d/render-floor-plan.py
+node scripts/check-room-decoration-motion.mjs
+node scripts/check-placement-bounds.mjs
+```
+
+For just the rounded furniture in `SOFT_IDS`, run the native export with `-- --items --soft`, then the plan script with `-- --soft` and `npm run assets:3d -- --only soft --refresh`. The furniture keeps its original camera framing and seat heights. The mesh generator rounds the outline separately from the edge profile so a thin tabletop can have broad corners.
+
+## Large windows
+
+Select a window or curtain under Decorate → Size → Fit to wall. The editor tries larger sizes in descending 0.1 steps. It starts at the centre of the current wall and checks alternate positions along the edges of obstacles. The existing collision checks include the sill and frame. Curtains can overlap glass. The editor commits only the selected item's size and anchor, or updates its pending placement preview. The smaller and larger buttons keep the existing centre where possible.
+
+`utils/window-sizing.ts` derives a display limit from the model bounds, viewport and wall dimensions. It also applies when loading a room on a narrower screen. Large windows can have saved screen offsets outside ±1 because the square preview extends beyond the visible frame. The actual frame stays within the wall.
+
 ## Assets and saved rooms
 
 `assets/3d/native/` contains the inventory models, three cat coats, and room effects. `catalog.json` records original camera scale, mesh bounds, and animation flags. `constants/native-model-sources.ts` provides Metro's static asset references. The exporter shares identical GLB buffer data without changing geometry or animations.
 
-All 30 room IDs have distinct wall finishes and coordinated floors defined in `data/room-catalog.json` and authored by `scripts/3d/room_finishes.py`. Linen, stripes, floral paper, paneling, botanical paper, scallops, Art Deco fans, beadboard, diamonds, brick, trellis, tile, grasscloth and limewash share the existing room geometry. The additional collection adds stars, daisies, tropical leaves, Japanese waves, red brick, concrete, retro arches, terrazzo, quatrefoils, gingham, half paneling, honeycomb, sunset arches, mushrooms and nautical stripes. Its floors include bamboo, tatami, checkerboard, concrete, slate, terrazzo, mosaic, parquet, stone and cork. New IDs `room16` through `room30` use migration `202610170001_room_finishes.sql` to register authoritative server prices. Deterministic packed color and tangent-space normal maps give walls and floors texture in both Filament and PNG previews without runtime generation. Both walls share one material and consistent physical UV scale. Existing room IDs, ownership, prices, wall planes and floor height stay intact. Shop names, finish descriptions, accessibility labels and saved shopping goals use `store.roomStyles` in both locales. `npm run catalog:sync` generates these from the room manifest. Prices and scheduled sales are read from Supabase; manifest prices are initial seeds and offline display defaults. See [catalog workflow](../store-catalog.md). Rebuild thumbnails with `render_assets.py -- --only rooms --refresh`; rebuild a native room with `export-native.py -- --items --id=room1`, repeating `--id` for more rooms. Use `BRAINPET_BLENDER_ASSET_DIR` to place intermediate blends outside the repository.
+Each named room may override the legacy set with `wallId` and `floorId`. Each field stores the corresponding source model ID. `roomSurfaces` resolves those IDs for Home and for shop previews. Matching sets still load one model. Mixed sets keep the wall model's trim and foundation and substitute the second model's `Cream floor` mesh before attaching the scene. The simple renderer clips the same floor diamond from its PNG. Retain the common camera, slab name, dimensions and UV coordinates when adding finishes. See [store catalog](../store-catalog.md) for purchase IDs and rebuild steps.
+
+The 11 rug models retain their editor bounds. `staticCollisionBoxes` excludes parts marked non-collidable from Bullet. `rollingToyPosition` uses the oriented rug footprints to lift loose toys smoothly over the pile, including their paw targets and screen positions. Only the underlying physics position is persisted so a reload cannot add the rug height twice.
+
+All 36 room IDs have distinct wall finishes and coordinated floors defined in `data/room-catalog.json` and authored by `scripts/3d/room_finishes.py`. Linen, stripes, floral paper, paneling, botanical paper, scallops, Art Deco fans, beadboard, diamonds, brick, trellis, tile, grasscloth and limewash share the existing room geometry. The additional collection adds stars, daisies, tropical leaves, Japanese waves, red brick, concrete, retro arches, terrazzo, quatrefoils, gingham, half paneling, honeycomb, sunset arches, mushrooms and nautical stripes. Its floors include bamboo, tatami, checkerboard, concrete, slate, terrazzo, mosaic, parquet, stone and cork. Models 31–36 add matte paints, ash, walnut, cherry, pine and two herringbone patterns. New IDs `room16` through `room30` use migration `202610170001_room_finishes.sql` to register authoritative server prices. Deterministic packed color and tangent-space normal maps give walls and floors texture in both Filament and PNG previews without runtime generation. Both walls share one material and consistent physical UV scale. Existing room IDs, ownership, prices, wall planes and floor height stay intact. Shop names, finish descriptions, accessibility labels and saved shopping goals use `store.roomStyles` in both locales. `npm run catalog:sync` generates these from the room manifest. Prices and scheduled sales are read from Supabase; manifest prices are initial seeds and offline display defaults. See [catalog workflow](../store-catalog.md). Rebuild thumbnails with `render_assets.py -- --only rooms --refresh`; rebuild a native room with `export-native.py -- --items --id=room1`, repeating `--id` for more rooms. Use `BRAINPET_BLENDER_ASSET_DIR` to place intermediate blends outside the repository.
 
 `scripts/3d/export-native.py` reuses the catalog generators and builds an original cat through `original_cat.py` and `game_cat.py`. The body, head, legs, ears and tail form one sealed main surface, with separate sealed ear inserts. Mesh proportions and anatomical pivots share a rest pose; smooth regional weights keep belly vertices separate from leg bending. Every coat has 36 clips: the existing 35 actions plus a separate sofa `sit` pose. Expressions and care/play props remain independently animated. Walking uses two-segment authoring IK and a distance-matched stance. Doors export closed and stationary. Foliage and appliance power/wind rules remain intact.
 

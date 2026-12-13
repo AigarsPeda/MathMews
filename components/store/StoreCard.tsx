@@ -1,3 +1,4 @@
+import { FurnitureColorBadge } from '@/components/store/FurnitureColorBadge';
 import { StorePromotion } from '@/components/store/StorePromotion';
 import { IconText as Text } from '@/components/ui/IconText';
 import { GameColors } from '@/constants/game';
@@ -128,6 +129,7 @@ export function EquipCard(item: EquipItem) {
           <Image source={source} style={styles.preview} contentFit={kind === 'Room' ? 'cover' : 'contain'}
             cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
         ) : null}
+        {kind === 'Bed' && <FurnitureColorBadge/>}
         {isEquipped && <View style={styles.equippedBadge}>
           <Text style={styles.equippedBadgeText}>{t('store.equipped')}</Text>
         </View>}

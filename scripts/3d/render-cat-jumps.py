@@ -3,6 +3,7 @@ from pathlib import Path
 import bpy, math, json, struct, sys
 from mathutils import Vector, Matrix, Quaternion
 ROOT=Path(__file__).resolve().parents[2]
+profile=next((Path(a.split('=',1)[1]) for a in sys.argv if a.startswith('--profile=')),None)
 refinement='--refinement' in sys.argv
 exploration=next((a.split('=',1)[1] for a in sys.argv if a.startswith('--exploration=')),None)
 expression='--expression' in sys.argv
@@ -16,9 +17,12 @@ if refinement:
     OUT=Path('/tmp/brainpet-movement-refinement/jump-renders');OUT.mkdir(exist_ok=True)
 if exploration:
     OUT=Path('/tmp/brainpet-exploration-'+exploration+'-review');OUT.mkdir(exist_ok=True)
+if profile:
+    OUT=profile/'frames';OUT.mkdir(exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 cat_asset=Path('/tmp/brainpet-expression-baseline/cat-orange.glb' if expression else '/tmp/brainpet-jump-baseline/cat-orange.glb') if '--before' in sys.argv else ROOT/'assets/3d/native/cat-orange.glb'
 if refinement and '--before' in sys.argv:cat_asset=Path('/tmp/brainpet-movement-refinement/before/cat-orange.glb')
+if profile:cat_asset=profile/'cat-orange.glb'
 bpy.ops.import_scene.gltf(filepath=str(cat_asset))
 arm=next(o for o in bpy.context.scene.objects if o.type=='ARMATURE')
 for obj in bpy.context.scene.objects:
@@ -56,7 +60,8 @@ for i,n in enumerate(model['nodes']):
         corrections[n['name']]=bind_world(i).inverted()@inverse@arm.matrix_world@arm.data.bones[n['name']].matrix_local
 
 version='before' if '--before' in sys.argv else 'after'
-poses=json.loads(Path('/tmp/brainpet-narrow-furniture.json' if narrow else '/tmp/brainpet-nearby-furniture.json' if nearby else '/tmp/brainpet-furniture-transfers.json' if transfer else ('/tmp/brainpet-landing-walk-' if '--landing-walk' in sys.argv else '/tmp/brainpet-jump-poses-')+version+'.json').read_text())
+pose_file=profile/'poses.json' if profile else Path('/tmp/brainpet-narrow-furniture.json' if narrow else '/tmp/brainpet-nearby-furniture.json' if nearby else '/tmp/brainpet-furniture-transfers.json' if transfer else ('/tmp/brainpet-landing-walk-' if '--landing-walk' in sys.argv else '/tmp/brainpet-jump-poses-')+version+'.json')
+poses=json.loads(pose_file.read_text())
 if expression and version=='before':poses=json.loads(Path('/tmp/brainpet-expression-baseline/sofa-before.json').read_text())
 if rest:poses=json.loads(Path('/tmp/brainpet-cat-waking.json' if wake else '/tmp/brainpet-expression-rest.json').read_text())
 if refinement and version=='before':poses=json.loads(Path('/tmp/brainpet-movement-refinement/before/sofa.json').read_text())
@@ -84,6 +89,12 @@ if exploration:camera.data.ortho_scale=3.6
 if refinement:
     camera.location=focus+Vector((4.8,-.3,1.6));camera.data.ortho_scale=2.6
 camera.rotation_euler=(focus+Vector((0,0,.35))-camera.location).to_track_quat('-Z','Y').to_euler()
+if profile:
+    # Keep the ground and the cushion fixed in frame throughout both actions.
+    focus=conversion@Vector((p[0],p[1]+.65,p[2]+.57))
+    camera.location=focus+Vector((5.8,-1.15,.65))
+    camera.data.ortho_scale=2.3
+    camera.rotation_euler=(focus-camera.location).to_track_quat('-Z','Y').to_euler()
 counts={}
 for pose in poses:
     if refinement and (pose['action']!='jumpOn' or pose['time']>1):continue
@@ -96,5 +107,6 @@ for pose in poses:
         parent_rest=bone.parent.bone.matrix_local if bone.parent else Matrix.Identity(4)
         parent_pose=desired[bone.parent.name] if bone.parent else Matrix.Identity(4)
         bone.matrix_basis=bone.bone.matrix_local.inverted()@parent_rest@parent_pose.inverted()@desired[bone.name]
-    bpy.context.view_layer.update();scene.render.filepath=str(OUT/f"{version}-{pose['action']}-{index//2:02d}.png")
+    prefix='' if profile else version+'-'
+    bpy.context.view_layer.update();scene.render.filepath=str(OUT/f"{prefix}{pose['action']}-{index//2:02d}.png")
     bpy.ops.render.render(write_still=True)

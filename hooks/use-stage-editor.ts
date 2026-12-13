@@ -7,6 +7,7 @@ import { markDecorationTiming } from '@/utils/decoration-timing';
 import { setRoomPreview } from '@/utils/native-room-preview';
 import { setSpotlightAim } from '@/utils/native-spotlight-aim';
 import { curtainAtWindow } from '@/utils/native-curtains';
+import { fitToViewport, wallScaleLimit } from '@/utils/window-sizing';
 import { isWindowLightSource } from '@/utils/native-window-light';
 import type { RoomPlacementDraft } from '@/utils/room-edit';
 import { transformRoomObject, moveRoomSupportGroup, roomSupport, roomSupportGroup } from '@/utils/room-support';
@@ -19,7 +20,7 @@ import { isWindowDecorationId } from "@/constants/window-decorations";
 import type { CatDecorationId } from "@/constants/cat-decorations";
 import { isPosterDecorationId } from "@/constants/cat-decorations";
 import { getToyPlacementScale, getPlacedToyScale } from "@/constants/cat-toys";
-import { canFlipWallDecoration, canRotateDecoration, canScaleDecorationDown, canScaleDecorationUp, getDecorationDefaultPlacementScale, getDecorationDefaultScale, getPlacedDecorationScale, scaleDecorationBy, usesStyleVariantMenu } from "@/constants/decoration-variants";
+import { canFlipWallDecoration, canRotateDecoration, canScaleDecorationDown, canScaleDecorationUp, getDecorationDefaultPlacementScale, getDecorationDefaultScale, getPlacedDecorationScale, scaleDecorationBy, supportsWallFit, usesStyleVariantMenu } from "@/constants/decoration-variants";
 import type { RoomLayerItem } from "@/types/game";
 import { canMoveRoomLayerItem, isSameRoomLayerItem } from "@/utils/room-layer-order";
 import { isRoomBackgroundDecoration } from "@/utils/room-depth";
@@ -155,7 +156,7 @@ export function useStagePlacement(props: PetStageProps,
   const placement = useMemo(() => resolvePlacement(nativeWorld, editingIds), [resolvePlacement, nativeWorld, editingIds]);
   const suggestionStarted = useRef<RoomPlacementDraft | undefined>(undefined);
   useEffect(() => {
-    if (!placementDraft || !movingItem || !roomVisible || viewport.width <= 0 || suggestionStarted.current === placementDraft) return;
+    if (!placementDraft || !movingItem || !roomVisible || viewport.width <= 0 || suggestionStarted.current?.item === placementDraft.item) return;
     suggestionStarted.current = placementDraft;
     markDecorationTiming('roomMounted');
     const id = placementDraft.item.kind === 'bed' ? 'bed' : placementDraft.item.instanceId;
@@ -208,8 +209,8 @@ export function useStagePlacement(props: PetStageProps,
   const itemScale = useCallback((item: RoomLayerItem) => {
     if (item.kind === 'bed') return getEquippedBedScale(bedScale);
     if (item.kind === 'toy') return getPlacedToyScale(toysById.get(item.instanceId)!);
-    return getPlacedDecorationScale(decorationsById.get(item.instanceId)!);
-  }, [bedScale, toysById, decorationsById]);
+    return getPlacedDecorationScale(fitToViewport(decorationsById.get(item.instanceId)!, viewport.width, nativeWorldOptions.sizeScale));
+  }, [bedScale, toysById, decorationsById, viewport.width, nativeWorldOptions.sizeScale]);
 
   const commitObjects = useCallback((objects: NativeRoomObject[], remove: string[] = [], motion?: RoomDragMotion) => {
     if (!onCommitRoomEdit) return false;
@@ -265,17 +266,26 @@ export function useStagePlacement(props: PetStageProps,
       blockers: [...new Map(details.flatMap(detail => detail.blockers).map(blocker => [blocker.instanceId, blocker])).values()] };
     return { ...preview, objects, feedback, accepted: !feedback.boundaries.length && !feedback.blockers.length && !feedback.unsupportedSurfaceId };
   }, [placement, nativeWorld, groupIds, zoom, editingObject]);
-  const resizeSelection = useCallback((item: RoomLayerItem, direction: 'up' | 'down' | 'default') => {
+  const resizeSelection = useCallback((item: RoomLayerItem, direction: 'up' | 'down' | 'default' | 'fit') => {
     const id = roomItemId(item);
     const original = nativeWorld.objects.find(object => object.instanceId === id);
     if (!original) return;
     const before = editingObject.value?.instanceId === id ? editingObject.value : original;
     suggestionAbort.current?.abort();
     const currentScale = itemScale(item);
-    const scale = direction === 'default' ? defaultRoomItemScale(item, bedId)
-      : scaleDecorationBy(currentScale * before.scale / original.scale, direction, item.kind === 'decoration' ? item.decorationId as CatDecorationId : undefined);
-    const next = transformRoomObject(before, before.position, before.heading, original.scale * scale / currentScale);
-    const adjusted = placement.resize(before, next);
+    const previewScale = currentScale * before.scale / original.scale;
+    const limit = supportsWallFit(before.modelId) ? wallScaleLimit(before.modelId, nativeWorld.width, nativeWorldOptions.sizeScale) : Infinity;
+    let adjusted: NativeRoomObject | undefined;
+    if (direction === 'fit') {
+      adjusted = placement.fitWall(before, previewScale, limit);
+    } else {
+      const scale = direction === 'default' ? defaultRoomItemScale(item, bedId)
+        : scaleDecorationBy(previewScale, direction, item.kind === 'decoration' ? item.decorationId : undefined);
+      if (scale <= limit + .001) {
+        const next = transformRoomObject(before, before.position, before.heading, original.scale * scale / currentScale);
+        adjusted = placement.resize(before, next);
+      }
+    }
     if (!adjusted) { setEditNotice(t('home.resizeBlocked')); return; }
     const objects = moveRoomSupportGroup(nativeWorld.objects, original, adjusted);
     const arrangement = [...nativeWorld.objects.filter(entry => !editingIds.includes(entry.instanceId)), ...objects];
@@ -287,7 +297,7 @@ export function useStagePlacement(props: PetStageProps,
       setRoomPreview(editingObject, { ...adjusted, editingChildren: objects.slice(1) });
       setPendingMove(true); setPlacementFeedback(placement.feedback(adjusted));
     } else commitObjects(objects);
-  }, [nativeWorld, editingObject, itemScale, bedId, placement, editingIds, pendingMove, placementDraft, commitObjects, t, setEditNotice, setPendingMove, setPlacementFeedback]);
+  }, [nativeWorld, nativeWorldOptions.sizeScale, editingObject, itemScale, bedId, placement, editingIds, pendingMove, placementDraft, commitObjects, t, setEditNotice, setPendingMove, setPlacementFeedback]);
   const livePosition = useCallback((id: string, point: { x: number; y: number }, motion?: RoomDragMotion) => {
     if (id === 'cat') { setLivePositions(current => ({ ...current, [id]: point })); return point; }
     suggestionAbort.current?.abort();
@@ -603,6 +613,8 @@ export function useStageEditing(props: PetStageProps,
     ? storedItems.find(({ target }) => target.kind === movingItem.kind && target.id === selectedType)?.target : undefined;
   const selectedScale = movingItem && selectedObject ? itemScale(movingItem) *
     ((activeFeedback?.candidate.scale ?? selectedObject.scale) / selectedObject.scale) : undefined;
+  const wallLimit = selectedObject && supportsWallFit(selectedObject.modelId)
+    ? wallScaleLimit(selectedObject.modelId, nativeWorld.width, stage.nativeWorldOptions.sizeScale) : undefined;
   function editingActions() {
     const item = movingItem;
     if (!item) return [];
@@ -648,8 +660,8 @@ export function useStageEditing(props: PetStageProps,
         });
       }
       if (onScalePlacedDecoration) {
-        const scale = getPlacedDecorationScale(placed);
-        addSizeActions(canScaleDecorationUp(scale, decorationId), canScaleDecorationDown(scale));
+        const scale = selectedScale ?? getPlacedDecorationScale(placed);
+        addSizeActions(canScaleDecorationUp(scale, decorationId) && (wallLimit === undefined || scale < wallLimit - .001), canScaleDecorationDown(scale));
       }
     }
     if (item.kind === "toy" && onRotatePlacedToy && !onSetRoomItemRotation) {
@@ -680,6 +692,6 @@ export function useStageEditing(props: PetStageProps,
   return {
     selectedObject, canUseSurface, roomItemDragProps, pickEditingItem, nativeDragAnchor, panOrigin,
     selectNativeItem, tapDestination, placePreview, replaceBlockers, activeFeedback, overlayFeedback,
-    placementMessage, quickTurn, spare, selectedScale, selectedItemActions,
+    placementMessage, quickTurn, spare, selectedScale, wallLimit, selectedItemActions,
   };
 }

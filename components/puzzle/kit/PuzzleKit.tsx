@@ -28,7 +28,7 @@ export function ValueChip({ label, size = 'md', tone, style, textStyle }: {
 /** The outlined answer space can also announce the learner's typed value. */
 export function UnknownWell({ label = '?', active = false, filled = false, size = 'md', style, labelProps }: {
   label?: string; active?: boolean; filled?: boolean; size?: 'sm' | 'md' | 'lg'; style?: StyleProp<ViewStyle>;
-  labelProps?: Pick<TextProps, 'testID' | 'accessibilityLabel' | 'accessibilityLiveRegion'>;
+  labelProps?: Pick<TextProps, 'testID' | 'accessibilityLabel' | 'accessibilityLiveRegion' | 'maxFontSizeMultiplier' | 'numberOfLines' | 'adjustsFontSizeToFit'>;
 }) {
   return <View style={[styles.chip, styles[`chip_${size}`], filled ? styles.wellFilled : styles.well, active && styles.wellActive, style]}>
     <Text {...labelProps} style={[styles.chipText, styles[`chipText_${size}`], !filled && styles.wellText, active && styles.wellActiveText]}>{label}</Text>

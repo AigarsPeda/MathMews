@@ -8,7 +8,7 @@ export function isWallSpotlightDecorationId(id: string): boolean {
 }
 
 export function isBathroomLightDecorationId(id: string): boolean {
-  return /^bathroomLight(Globe|Vanity|Strip)$/.test(id) || id === 'bathroomMirrorBacklit';
+  return /^bathroom(Light(Globe|Vanity|Strip|Ledge)|Mirror(Backlit|Spa))$/.test(id);
 }
 
 export const DEFAULT_SPOTLIGHT_ANGLE = -25;
@@ -25,6 +25,8 @@ export function normalizeSpotlightSwivel(value: unknown): number {
 export const SPOTLIGHT_PIVOT: [number, number, number] = [0, .30, .40];
 
 export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
+  bathroomLightLedge: [0, .04, .31],
+  bathroomMirrorSpa: [0, .64, .035],
   bathroomLightGlobe: [0, .39, .44],
   bathroomLightVanity: [0, .22, .25],
   bathroomMirrorBacklit: [0, .60, .20],
@@ -35,11 +37,17 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   wallSpotBellRose: [0, .14, .40],
   wallSpotBarOak: [0, .14, .40],
   wallSpotBarChrome: [0, .14, .40],
+  kitchenModernWallCabinetSage: [0, .003, .169],
+  kitchenGraphiteHood: [0, .005, .311],
+  lampPendantLoft: [0, .016, 0],
   lampFloorArc: [.72, 1.33, 0],
   lampFloorTripod: [0, 1.30, 0],
   lampFloorPaper: [0, .80, 0],
   lampTableMushroom: [0, .35, 0],
   lampTableCeramic: [0, .44, 0],
+  lampCloud: [0, .23, .139],
+  lampTableCube: [0, .51, 0],
+  lampTableReading: [-.196, .56, .055],
   lampTableBanker: [0, .54, .025],
   bedroomFloorLamp: [0, 1.36, 0],
   japaneseLamp: [0, .20, 0],
@@ -47,6 +55,10 @@ export const LAMP_LIGHT_ORIGINS: Record<string, [number, number, number]> = {
   lavaLampAni: [0, .70, 0],
   halloweenGhostLantern: [0, .43, 0],
 };
+
+export function isPendantLamp(id: string): boolean {
+  return id === 'lampPendantLoft' || id === 'kitchenGraphiteHood';
+}
 
 export function isLampDecorationId(id: string): boolean {
   return Object.hasOwn(LAMP_LIGHT_ORIGINS, id);
@@ -57,7 +69,7 @@ export function isPoweredDecorationId(id: string): boolean {
 }
 
 export function isCurtainDecorationId(id: string): boolean {
-  return id === "curtainRoseTieback" || id === "curtainBlueDrape" || id === "curtainCreamLinen";
+  return id === "curtainLoft" || id === "curtainRoseTieback" || id === "curtainBlueDrape" || id === "curtainCreamLinen";
 }
 
 // Exported fabric depth and widest reach across the open/closed panel poses.

@@ -30,6 +30,13 @@ export const CAT_ROOM_SOURCES = {
   room28: require("@/assets/3d/rooms/room28.png"),
   room29: require("@/assets/3d/rooms/room29.png"),
   room30: require("@/assets/3d/rooms/room30.png"),
+  room31: require("@/assets/3d/rooms/room31.png"),
+  room32: require("@/assets/3d/rooms/room32.png"),
+  room33: require("@/assets/3d/rooms/room33.png"),
+  room34: require("@/assets/3d/rooms/room34.png"),
+  room35: require("@/assets/3d/rooms/room35.png"),
+  room36: require("@/assets/3d/rooms/room36.png"),
+  room37: require("@/assets/3d/rooms/room37.png"),
 } as const;
 
 export type CatRoomId = keyof typeof CAT_ROOM_SOURCES;
@@ -39,7 +46,7 @@ export const CAT_ROOM_IDS = Object.keys(CAT_ROOM_SOURCES) as CatRoomId[];
 export const DEFAULT_CAT_ROOM_ID: CatRoomId = "room1";
 
 export function resolveCatRoomId(roomId: string | undefined): CatRoomId {
-  if (roomId && roomId in CAT_ROOM_SOURCES) {
+  if (roomId && Object.hasOwn(CAT_ROOM_SOURCES, roomId)) {
     return roomId as CatRoomId;
   }
   return DEFAULT_CAT_ROOM_ID;
@@ -50,5 +57,5 @@ export function getCatRoomSource(roomId: string | undefined): number {
 }
 
 export function isCatRoomId(value: string): value is CatRoomId {
-  return value in CAT_ROOM_SOURCES;
+  return Object.hasOwn(CAT_ROOM_SOURCES, value);
 }

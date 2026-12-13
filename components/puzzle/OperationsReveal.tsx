@@ -22,6 +22,8 @@ import { useProofCanvasPaint } from './ProofCanvas';
 import { PlayProofCaption, useProofViewport } from './PlayProofCaption';
 import { ProofFrame, proofFrameStyle, useProof } from './OperationProofFrame';
 import { BalanceGroups, BalanceWeight } from './BalanceModel';
+import { AdditionBalance } from './AdditionBalance';
+import { isBoxAddition } from '@/utils/bridge-models';
 import { balanceTilt, BalanceScale } from '@/components/puzzle/BalanceScale';
 import { EquationBoardModel } from '@/components/puzzle/EquationBoardModel';
 import { DiagramIcon } from '@/components/puzzle/kit/DiagramIcon';
@@ -240,7 +242,7 @@ function BalanceProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'bal
   const right = <BalanceWeight value={plan.right} />;
   return <ProofFrame finalOnly beats={beats} plan={plan} label={`${puzzle.payload.leftDisplay} = ${plan.right}`}>
     {/* Rows mode: a narrow right tray for the single weight, so the 44 pt rows fit the left tray (same as BalanceModel). */}
-    <BalanceScale wide={rowsMode} rightWidth={rowsMode ? 96 : undefined} proofFocus={focus} tilt={tilt} left={left} right={right} />
+    <BalanceScale rightWidth={rowsMode ? 96 : undefined} proofFocus={focus} tilt={tilt} left={left} right={right} />
   </ProofFrame>;
 }
 
@@ -266,6 +268,12 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'eq
   const shown = plan.states[plan.stepState[at]];
   const progress = useDerivedValue(() => Math.min(1, Math.max(0, beats.position.value - inFlight)));
   const move = moveIndex >= 0 ? plan.moves[moveIndex] : null;
+  if (isBoxAddition(puzzle) && plan.ok) {
+    // The equation already has a permanent place above these pans, including the final answer.
+    return <ProofFrame finalOnly final="" beats={beats} plan={plan} label={equationLabel(shown, box)}>
+      <AdditionBalance equation={puzzle.payload} progress={move ? progress : undefined} solved={shown.b === 0} />
+    </ProofFrame>;
+  }
   if (!plan.tiles) {
     return <RevealSurface beats={beats} style={proofFrameStyle}>
       <Text nativeID="play-proof-equation" testID="play-proof-equation" style={styles.eqLine}>{equationLabel(shown, box)}</Text>
@@ -285,7 +293,7 @@ function EquationProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'eq
   const xLabel = settled && plan.ok && shown.a === 1 && shown.b === 0 ? String(shown.c) : tile;
   const side = (units: number) => <UnitRow count={units} leaving={leaving ? { n: leaving, progress } : null} arriving={arriving ? { n: arriving, progress } : null} />;
   return <ProofFrame finalOnly beats={beats} plan={plan} label={equationLabel(plan.states[0], box)}>
-    <BalanceScale wide proofFocus={move ? 1 : .5} loadHeight={loadHeight}
+    <BalanceScale proofFocus={move ? 1 : .5} loadHeight={loadHeight}
       left={<View style={styles.eqPan}>
         <ProofLanding landed={landed > 0 && plan.stepMove[at] >= 0}><View style={styles.wrapRow}>{Array.from({ length: shown.a }, (_, i) => <XTile key={i} label={xLabel} fading={sharing && i > 0 ? progress : null} />)}</View></ProofLanding>
         {side(shown.b)}
