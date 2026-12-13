@@ -247,10 +247,11 @@ export function buildNativeRoomWorld(options: {
       // Sofa variants already contain their quarter turn in the exported model.
       const variant = modelId === 'sofaB' ? Math.PI / 2 : 0;
       const at = (p: Vec3) => rotate(rotate(p, variant), heading).map((v, i) => position[i] + v * scale) as Vec3;
-      // These sofas have deep throw pillows at both ends. Keep the tail
-      // clear of them while leaving cushion in front of the landing paws.
-      const deepPillows = modelId === 'sofaLoft' || modelId === 'sofaPoppy' || modelId === 'sofaLilac';
-      object.seat = at([0, .70, deepPillows ? .28 : .16]);
+      // Poppy's white pillow projects farther forward than the other throws.
+      // Leave space for the tail root to curl up and the paws to land on the seat.
+      const seatDepth = modelId === 'sofaPoppy' ? .32
+        : modelId === 'sofaLoft' || modelId === 'sofaLilac' ? .28 : .16;
+      object.seat = at([0, .70, seatDepth]);
       // Rest along the cushions, choosing the end that faces the camera at
       // positive X/Z. This keeps the face visible on either sofa orientation.
       const alongSeat = heading + variant + Math.PI / 2;
