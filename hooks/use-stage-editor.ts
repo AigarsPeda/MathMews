@@ -1,3 +1,4 @@
+import { isWindowFixture } from '@/utils/apartment-windows';
 import { sameRoomDragFeedback } from '@/utils/room-drag-feedback';
 import { createRoomDragPlacement } from '@/utils/room-drag-placement';
 import { roomDragAnchor, snapshotRoomDragObject, type RoomDragMotion, type RoomDragPreview } from '@/utils/room-drag-motion';
@@ -209,8 +210,8 @@ export function useStagePlacement(props: PetStageProps,
   const itemScale = useCallback((item: RoomLayerItem) => {
     if (item.kind === 'bed') return getEquippedBedScale(bedScale);
     if (item.kind === 'toy') return getPlacedToyScale(toysById.get(item.instanceId)!);
-    return getPlacedDecorationScale(fitToViewport(decorationsById.get(item.instanceId)!, viewport.width, nativeWorldOptions.sizeScale));
-  }, [bedScale, toysById, decorationsById, viewport.width, nativeWorldOptions.sizeScale]);
+    return getPlacedDecorationScale(fitToViewport(decorationsById.get(item.instanceId)!, viewport.width, nativeWorldOptions.sizeScale, nativeWorldOptions.backWallEnd, nativeWorldOptions.leftWindowEnd));
+  }, [bedScale, toysById, decorationsById, viewport.width, nativeWorldOptions.sizeScale, nativeWorldOptions.backWallEnd, nativeWorldOptions.leftWindowEnd]);
 
   const commitObjects = useCallback((objects: NativeRoomObject[], remove: string[] = [], motion?: RoomDragMotion) => {
     if (!onCommitRoomEdit) return false;
@@ -274,7 +275,7 @@ export function useStagePlacement(props: PetStageProps,
     suggestionAbort.current?.abort();
     const currentScale = itemScale(item);
     const previewScale = currentScale * before.scale / original.scale;
-    const limit = supportsWallFit(before.modelId) ? wallScaleLimit(before.modelId, nativeWorld.width, nativeWorldOptions.sizeScale) : Infinity;
+    const limit = supportsWallFit(before.modelId) ? wallScaleLimit(before.modelId, nativeWorld.width, nativeWorldOptions.sizeScale, before.wallEnd) : Infinity;
     let adjusted: NativeRoomObject | undefined;
     if (direction === 'fit') {
       adjusted = placement.fitWall(before, previewScale, limit);
@@ -614,7 +615,7 @@ export function useStageEditing(props: PetStageProps,
   const selectedScale = movingItem && selectedObject ? itemScale(movingItem) *
     ((activeFeedback?.candidate.scale ?? selectedObject.scale) / selectedObject.scale) : undefined;
   const wallLimit = selectedObject && supportsWallFit(selectedObject.modelId)
-    ? wallScaleLimit(selectedObject.modelId, nativeWorld.width, stage.nativeWorldOptions.sizeScale) : undefined;
+    ? wallScaleLimit(selectedObject.modelId, nativeWorld.width, stage.nativeWorldOptions.sizeScale, selectedObject.wallEnd) : undefined;
   function editingActions() {
     const item = movingItem;
     if (!item) return [];
@@ -642,7 +643,8 @@ export function useStageEditing(props: PetStageProps,
       if (!placed) return actions;
       const decorationId = item.decorationId as CatDecorationId;
       const isPoster = isPosterDecorationId(decorationId);
-      if (onFlipPlacedDecorationWall && canFlipWallDecoration(decorationId) && !isPoster) {
+      const canSwitchWall = !isWindowFixture(decorationId) || (stage.nativeWorldOptions.windowSides?.length ?? 2) === 2;
+      if (canSwitchWall && stage.nativeWorldOptions.onlyWall === undefined && onFlipPlacedDecorationWall && canFlipWallDecoration(decorationId) && !isPoster) {
         actions.push({
           id: "face-wall", label: t("home.flipWall"),
           icon: "rotate",
@@ -650,7 +652,7 @@ export function useStageEditing(props: PetStageProps,
         });
       }
       const styleVariant = usesStyleVariantMenu(decorationId);
-      if (onRotatePlacedDecoration && !isWindowDecorationId(decorationId) && canRotateDecoration(decorationId)
+      if ((!isPoster || stage.nativeWorldOptions.onlyWall === undefined) && onRotatePlacedDecoration && !isWindowDecorationId(decorationId) && canRotateDecoration(decorationId)
         && (!onSetRoomItemRotation || isPoster || styleVariant)) {
         actions.push({
           id: isPoster ? "face-wall" : undefined,

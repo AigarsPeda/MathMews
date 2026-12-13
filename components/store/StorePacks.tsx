@@ -102,9 +102,8 @@ type Props = {
   showFeedback: (icon: AppIconName, message: string) => void;
 };
 
-function FurnishRoom({ id, frame, homeRoomNames, applyRoomPack, onFurnished }: Pick<Props, 'homeRoomNames' | 'applyRoomPack' | 'onFurnished'> & { id: RoomPackId; frame: PackFrame }) {
+function FurnishRoom({ id, frame, homeRoomNames, applyRoomPack, onFurnished, room, setRoom }: Pick<Props, 'homeRoomNames' | 'applyRoomPack' | 'onFurnished'> & { id: RoomPackId; frame: PackFrame; room: HomeRoomId; setRoom: (room: HomeRoomId) => void }) {
   const { t } = useTranslation();
-  const [room, setRoom] = useState(() => suggestedRoom(id));
   const [failed, setFailed] = useState(false);
   const applied = useRef(false);
   const apply = () => {
@@ -140,8 +139,11 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
   const viewport = useHomeRoomViewport();
   const frame = useMemo(() => viewport
     ? { ...viewport, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE } : PACK_FRAME, [viewport]);
+  const [room, setRoom] = useState<HomeRoomId>("livingRoom");
   const roomPack = selected?.roomPack;
-  const layout = useMemo(() => roomPack && createPackLayout(roomPack, frame), [roomPack, frame]);
+  const layout = useMemo(() => roomPack && createPackLayout(roomPack, frame, room), [roomPack, frame, room]);
+  const extras = !!layout && !!selected && selected.items.some(item =>
+    item.kind === 'decoration' && !layout.placedDecorations?.some(piece => piece.decorationId === item.itemId));
   const [visible, setVisible] = useState(false);
   const [getCoins, setGetCoins] = useState(false);
   const furnished = useRef(false);
@@ -191,7 +193,7 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
       ListEmptyComponent={<Text style={styles.message}>{t('store.packEmpty')}</Text>}
       keyExtractor={p => p.id} numColumns={2} columnWrapperStyle={styles.cardsRow}
       contentContainerStyle={styles.grid} renderItem={({ item }) =>
-        <PackCard pack={item} status={statusOf(item)} onPress={() => { setSelected(item); setContents(false); setVisible(true); }} />} />
+        <PackCard pack={item} status={statusOf(item)} onPress={() => { if (item.roomPack) setRoom(suggestedRoom(item.roomPack)); setSelected(item); setContents(false); setVisible(true); }} />} />
     {selected && <AppBottomSheet expanded visible={visible} onClose={close} onDismissComplete={() => {
       setSelected(null);
       if (furnished.current) { furnished.current = false; onFurnished(); return; }
@@ -232,8 +234,9 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
             {item.count && <Text style={styles.status}>×{item.count}</Text>}
           </View>} />}
         <View style={styles.footer}>
+          {extras && <Text style={styles.message}>{t('store.packWindowStorage')}</Text>}
           {selected.roomPack && owned.includes(selected.id)
-            ? <FurnishRoom key={selected.id} id={selected.roomPack} frame={frame} homeRoomNames={homeRoomNames} applyRoomPack={applyRoomPack}
+            ? <FurnishRoom key={selected.id} room={room} setRoom={setRoom} id={selected.roomPack} frame={frame} homeRoomNames={homeRoomNames} applyRoomPack={applyRoomPack}
                 onFurnished={() => { furnished.current = true; close(); }} />
             : status ? <Text style={styles.status}>{status}</Text> : <>
             {roomPack && <Text style={styles.message}>{t('store.packIncludes')}</Text>}

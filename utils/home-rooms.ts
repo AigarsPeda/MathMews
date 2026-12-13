@@ -1,3 +1,4 @@
+import { fitApartmentLayout } from '@/utils/apartment-windows';
 import { DEFAULT_HOME_ROOM_ID, isHomeRoomId, isRoomDoor, type HomeRoomId } from "@/constants/home-rooms";
 import type { PetProfile, PlacedDecoration } from "@/types/game";
 import { captureRoomLayout, type RoomLayout } from "@/utils/room-layout";
@@ -23,28 +24,23 @@ export function captureHomeRoom(pet: HomeRoomState): HomeRoomState {
     roomLayouts: pet.roomLayouts, savedRoomLayouts: pet.savedRoomLayouts };
 }
 
-/** Retire travel doors without touching owned furniture or its saved placement. */
-export function removeRoomNavigationDoors(pet: PetProfile): PetProfile {
-  const cleanLayout = <T extends RoomLayout>(layout: T): T => {
-    const doors = layout.placedDecorations?.filter(item => isRoomDoor(item.decorationId) && item.doorDestination);
-    if (!doors?.length) return layout;
-    const ids = new Set(doors.map(item => item.instanceId));
-    return { ...layout, placedDecorations: layout.placedDecorations?.filter(item => !ids.has(item.instanceId)),
-      roomLayerOrder: layout.roomLayerOrder?.filter(item => item.kind !== 'decoration' || !ids.has(item.instanceId)) };
-  };
-  const cleanLayouts = (layouts: PetProfile['roomLayouts']) => {
+/** Migrate active rooms, previous finishes and user-saved arrangements alike. */
+export function normalizeApartmentLayouts(pet: PetProfile): PetProfile {
+  const cleanLayouts = (layouts: PetProfile['roomLayouts'], roomId: HomeRoomId) => {
     if (!layouts) return layouts;
-    const entries = Object.entries(layouts).map(([id, layout]) => [id, cleanLayout(layout)] as const);
+    const entries = Object.entries(layouts).map(([id, layout]) => [id, fitApartmentLayout(layout, roomId)] as const);
     return entries.some(([id, layout]) => layout !== layouts[id]) ? Object.fromEntries(entries) : layouts;
   };
-  const cleanRoom = <T extends HomeRoomState>(room: T): T => {
-    const layout = cleanLayout(room), roomLayouts = cleanLayouts(room.roomLayouts), savedRoomLayouts = cleanLayouts(room.savedRoomLayouts);
+  const cleanRoom = <T extends HomeRoomState>(room: T, roomId: HomeRoomId): T => {
+    const layout = fitApartmentLayout(room, roomId);
+    const roomLayouts = cleanLayouts(room.roomLayouts, roomId);
+    const savedRoomLayouts = cleanLayouts(room.savedRoomLayouts, roomId);
     return layout !== room || roomLayouts !== room.roomLayouts || savedRoomLayouts !== room.savedRoomLayouts
       ? { ...layout, roomLayouts, savedRoomLayouts } : room;
   };
-  const current = cleanRoom(pet);
+  const current = cleanRoom(pet, pet.homeRoomId ?? DEFAULT_HOME_ROOM_ID);
   if (!pet.homeRooms) return current;
-  const entries = Object.entries(pet.homeRooms).map(([id, room]) => [id, cleanRoom(room)] as const);
+  const entries = Object.entries(pet.homeRooms).map(([id, room]) => [id, cleanRoom(room, id as HomeRoomId)] as const);
   return entries.some(([id, room]) => room !== pet.homeRooms?.[id as HomeRoomId])
     ? { ...current, homeRooms: Object.fromEntries(entries) } : current;
 }

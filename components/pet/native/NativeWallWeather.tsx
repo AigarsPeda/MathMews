@@ -1,5 +1,8 @@
 /* Filament's rendering thread owns the ripple clock. */
 /* eslint-disable react-hooks/immutability */
+import { FURNISHED } from '@/constants/apartment-layout';
+import { corniceScale } from '@/utils/apartment-walls';
+import type { WallMotion } from './use-apartment-walls';
 import { memo, useMemo } from 'react';
 import { RenderCallbackContext, useEntityInScene, useFilamentContext, useModel, useWorkletEffect, type Entity, type Float3 } from 'react-native-filament';
 import { useSharedValue } from 'react-native-worklets-core';
@@ -11,7 +14,8 @@ import { useModelShadows } from './use-model-shadows';
 
 // The same shell fits every wall/floor combination. Mount only the active
 // weather layer, even in rooms without a window. Store previews stay dry.
-export const NativeWallWeather = memo(function NativeWallWeather({ clock, active, reduceMotion }: {
+export const NativeWallWeather = memo(function NativeWallWeather({ clock, active, reduceMotion, motion }: {
+  motion?: WallMotion;
   clock?: WorldClock; active: boolean; reduceMotion: boolean;
 }) {
   const { scene, transformManager } = useFilamentContext();
@@ -26,6 +30,20 @@ export const NativeWallWeather = memo(function NativeWallWeather({ clock, active
   const rings = useMemo(() => Array.from({ length: 5 }, (_, i) => asset?.getFirstEntityByName('Ripple ' + i))
     .flatMap(entity => entity ? [{ entity, origin: transformManager.getTransform(entity).translation }] : []),
   [asset, transformManager]);
+  // The trim and its weather form one L. Unroll both legs from the corner.
+  const prior = useSharedValue({ x: 1, z: 1, id: -1 });
+  RenderCallbackContext.useRenderCallback(() => {
+    'worklet';
+    if (!asset?.isValid) return;
+    const extent = motion && (motion.left || motion.back) ? corniceScale(motion.progress.value) : 1;
+    const x = motion?.onlyWall === 0 ? .045 : extent * (motion?.backWidth ?? FURNISHED) / FURNISHED;
+    const z = motion?.onlyWall === 2 ? .045 : extent;
+    const root = asset.getRoot(), last = prior.value;
+    if (last.x === x && last.z === z && last.id === root.id) return;
+    prior.value = { x, z, id: root.id };
+    transformManager.setTransform(root, transformManager.createIdentityMatrix()
+      .scaling([x, 1, z]).translate([-2.46 * (1 - x), 0, -2.46 * (1 - z)]));
+  }, [asset, motion, prior, transformManager]);
   useEntityInScene(scene, trim);
   useEntityInScene(scene, layer);
   return rings.length > 0 && weather === 'rain' && active && !reduceMotion ? <RainRipples rings={rings}/> : null;

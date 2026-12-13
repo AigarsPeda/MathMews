@@ -372,7 +372,7 @@ test('loading a legacy game retains its owner before a different session clears 
   const saveRef={current:{...h.save,worldClock:clock}};
   const setSave=load({saveRef,walletAuthorityRef:{current:null},accountRef:{current:'account-b'},
     reuseShallowEqual:h.load('@/utils/reuse-shallow-equal').reuseShallowEqual,
-    removeRoomNavigationDoors:pet=>pet,currentPuzzleStreak:()=>0,getWalletEnvironment:()=> 'sandbox',
+    normalizeApartmentLayouts:pet=>pet,currentPuzzleStreak:()=>0,getWalletEnvironment:()=> 'sandbox',
     setSaveState:value=>{next=value;}});
   setSave({worldClock:clock,pet:{name:'Account A'},progress:{streak:0},wallet:{coins:3200},
     walletAuthority:{user_id:'account-a',environment:'sandbox',balance:3200,revision:8}});

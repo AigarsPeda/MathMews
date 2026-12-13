@@ -23,7 +23,7 @@
     {"id":"livingShelvingB","x":0.903557,"y":-0.170427,"scale":0.7},
     {"id":"poster16","x":0.908871,"y":-0.3351,"scale":1}
   ]},
-  "suiteCitrusKids": {"target":"bedroom","wall":"wall31","floor":"floor14","pet":{"x":0.18,"y":0.35},"items":[
+  "suiteCitrusKids": {"target":"kidsRoom","wall":"wall31","floor":"floor14","pet":{"x":0.18,"y":0.35},"items":[
     {"id":"rugCloud","x":-0.552259,"y":0.667753,"scale":2.4},
     {"id":"windowPlain","x":-0.772873,"y":-0.412946,"scale":1.7,"wallFlipped":true},
     {"id":"kidsBookCubby","x":-0.187696,"y":-0.717937,"scale":1.4,"wallFlipped":true},
@@ -45,7 +45,7 @@
     {"id":"chairSwivel","x":-0.30301,"y":0.392989,"scale":1.2,"rotationDegrees":6},
     {"id":"plantB","x":-0.003676,"y":0.414805,"scale":1.1,"rotationDegrees":26}
   ]},
-  "suitePoppyKids": {"target":"bedroom","wall":"wall31","floor":"floor14","pet":{"x":-0.027,"y":0.314},"items":[
+  "suitePoppyKids": {"target":"kidsRoom","wall":"wall31","floor":"floor14","pet":{"x":-0.027,"y":0.314},"items":[
     {"id":"rugSquare","x":-0.102311,"y":0.733481,"scale":2.4},
     {"id":"windowPlain","x":0.562479,"y":-0.606617,"scale":1.8},
     {"id":"kidsAccentPanel","x":1.317542,"y":-0.427068,"scale":1.7},
@@ -62,7 +62,7 @@
     {"id":"chairOfficeMain","x":-0.016521,"y":-0.006886,"scale":1.3,"rotationDegrees":168,"furnitureColor":"ivory"},
     {"id":"chairShell","x":0.464512,"y":0.280449,"scale":1.4,"rotationDegrees":348,"furnitureColor":"ivory"}
   ]},
-  "suiteLilacKids": {"target":"bedroom","wall":"wall33","floor":"floor12","pet":{"x":-0.027,"y":0.314},"items":[
+  "suiteLilacKids": {"target":"kidsRoom","wall":"wall33","floor":"floor12","pet":{"x":-0.027,"y":0.314},"items":[
     {"id":"rugBraidedRound","x":-0.028261,"y":0.465894,"scale":1.9,"furnitureColor":"ivory"},
     {"id":"windowOakWide","x":-0.699212,"y":-0.453509,"scale":1.2,"wallFlipped":true,"furnitureColor":"walnut"},
     {"id":"curtainLoft","x":-0.660134,"y":-0.552759,"scale":1.7,"wallFlipped":true,"curtainOpen":true},
@@ -83,7 +83,7 @@
     {"id":"chairPebble","x":-0.600239,"y":0.174963,"scale":1.3,"rotationDegrees":67},
     {"id":"bedroomSlippers","x":-0.358396,"y":0.367324,"scale":1.1,"rotationDegrees":202,"furnitureColor":"ivory"}
   ]},
-  "suiteNursery": {"target":"bedroom","wall":"wall32","floor":"floor2","pet":{"x":-0.027,"y":0.314},"items":[
+  "suiteNursery": {"target":"kidsRoom","wall":"wall32","floor":"floor2","pet":{"x":-0.027,"y":0.314},"items":[
     {"id":"rugJute","x":-0.020299,"y":0.548766,"scale":2.3},
     {"id":"windowOakWide","x":0.88216,"y":-0.440278,"scale":1.6},
     {"id":"curtainRoseTieback","x":0.982964,"y":-0.487999,"scale":1.8,"curtainOpen":true,"furnitureColor":"ivory"},
@@ -235,7 +235,7 @@
     {"id":"bathroomLightGlobe","x":0.4529,"y":-0.514656,"scale":0.9,"poweredOn":true},
     {"id":"bathroomLightGlobe","x":0.801934,"y":-0.364158,"scale":0.9,"poweredOn":true}
   ]},
-  "suiteOffice": {"target":"livingRoom","wall":"wall36","floor":"floor35","pet":{"x":0.158,"y":0.26},"items":[
+  "suiteOffice": {"target":"office","wall":"wall36","floor":"floor35","pet":{"x":0.158,"y":0.26},"items":[
     {"id":"bedroomRug","x":-0.147798,"y":0.412041,"scale":2.4},
     {"id":"deskOffice","x":0.599101,"y":-0.026999,"scale":1.4},
     {"id":"computerBendedScreenAni","x":0.481528,"y":-0.324857,"scale":1.2,"support":{"parent":1,"position":[0.041863,1.049025,-0.250488],"heading":0}},
@@ -254,7 +254,7 @@
     {"id":"tableTan","x":-0.348077,"y":0.327369,"scale":1},
     {"id":"lampTableBanker","x":-0.330234,"y":0.216624,"scale":0.7,"poweredOn":true,"support":{"parent":15,"position":[-0.040582,1.07018,-0.059749],"heading":0}}
   ]},
-  "suiteKids": {"target":"bedroom","wall":"wall34","floor":"floor8","pet":{"x":0.158,"y":0.26},"items":[
+  "suiteKids": {"target":"kidsRoom","wall":"wall34","floor":"floor8","pet":{"x":0.158,"y":0.26},"items":[
     {"id":"bedroomRug","x":-0.371513,"y":0.492405,"scale":2.6},
     {"id":"kidsCottageBed","x":0.077885,"y":-0.397615,"scale":2.2},
     {"id":"kidsMoonPoster","x":0.406062,"y":-0.590177,"scale":0.8},

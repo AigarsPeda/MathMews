@@ -202,6 +202,7 @@ const h=hookHarness();const {SceneLoadGuard}=execute('components/recovery/SceneL
 },{setTimeout:fn=>{timeout=fn;return 1;},clearTimeout(){}});
 h.render(()=>SceneLoadGuard({ready:false,children:'loading'}));h.mount();timeout();
 assert.throws(()=>h.render(()=>SceneLoadGuard({ready:false,children:'loading'})),/20 seconds/);
+assert.equal(h.render(()=>SceneLoadGuard({ready:false,stage:1,children:'furnishing'})),'furnishing','A loaded shell gives the other six rooms a fresh deadline');
 assert.equal(h.render(()=>SceneLoadGuard({ready:true,children:'ready'})),'ready');h.unmount();
 sceneActive = false;
 assert.equal(h.render(()=>SceneLoadGuard({ready:false,children:'covered'})),'covered','Covered scenes must not trigger recovery');

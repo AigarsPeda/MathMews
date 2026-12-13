@@ -14,6 +14,9 @@ import { Image, StyleSheet, View } from "react-native";
 
 const MIN_SPLASH_MS = 1_200;
 const DATA_MAX_WAIT_MS = 12_000;
+// A home can prepare seven scenes at once. Keep the cover until their first
+// frames are painted, with an independent fallback if a renderer stalls.
+const VISUAL_STALL_MS = 25_000;
 const APP_NAME = Constants.expoConfig?.name ?? "Math Mews";
 
 export function SplashGate({ children }: { children: ReactNode }) {
@@ -67,10 +70,10 @@ export function SplashGate({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!mountGame) return;
-    const deadline = setTimeout(() => setVisualWaitElapsed(true), DATA_MAX_WAIT_MS);
+    if (!mountGame || !showOverlay || !pendingVisuals) return;
+    const deadline = setTimeout(() => setVisualWaitElapsed(true), VISUAL_STALL_MS);
     return () => clearTimeout(deadline);
-  }, [mountGame]);
+  }, [mountGame, showOverlay, pendingVisuals]);
 
   useEffect(() => {
     if (!logoReady || !catReady || !layoutReady || nativeSplashHiddenRef.current) return;

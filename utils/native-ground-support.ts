@@ -13,7 +13,7 @@ type RugSurface = {
 };
 
 /** Cache rug footprints once per layout. Rugs remain traversable navigation surfaces. */
-export function buildRugSurfaces(world?: NativeRoomWorld): RugSurface[] {
+export function buildRugSurfaces(world?: Pick<NativeRoomWorld, 'objects'>): RugSurface[] {
   return (world?.objects ?? []).flatMap(object => {
     if (!/carpet|rug/i.test(object.modelId)) return [];
     const meta = NATIVE_MODEL_CATALOG[object.modelId];

@@ -335,7 +335,7 @@ for (const layout of [freeReopened, freeReopened.roomLayouts.room2, freeReopened
 }
 console.log('Verified arbitrary angles, instance isolation, legacy orientations, Undo snapshots, and every saved room layout.');
 
-const { addRoomDoor, setDoorDestination, switchHomeRoom, removeRoomNavigationDoors, sendCatToRoom, getCatHomeRoomId, previewHomeRoom } = load('@/utils/home-rooms');
+const { addRoomDoor, setDoorDestination, switchHomeRoom, normalizeApartmentLayouts, sendCatToRoom, getCatHomeRoomId, previewHomeRoom } = load('@/utils/home-rooms');
 const { normalizePlacedDecorations } = load('@/utils/room-placement');
 const withDoor = addRoomDoor(start.pet, 'bathroom');
 const bathDoor = withDoor.placedDecorations.at(-1);
@@ -419,19 +419,20 @@ const { CAT_DECORATION_CATALOG, isImageDecorationEntry } = load('@/constants/cat
   for (const slot of PLAN_ROOMS) {
     const empty = projectPlanRoom(slot, undefined, 32, false);
     assert.equal(empty.items.length, 0);
-    assert.equal(empty.angle, slot.turns * Math.PI / 2);
+    assert.equal(empty.depth, slot.depth * 32);
     assert.equal(empty.cat, false);
     const plan = projectPlanRoom(slot, { ...room, floorId: 'room34' }, 32, true);
-    assert.ok(plan.cat && plan.door);
+    assert.ok(plan.cat);
+    assert.equal(!!plan.door, !slot.social);
     assert.ok(plan.floor.endsWith('floor34.webp'));
     assert.deepEqual(Array.from(plan.items, item => item.id), ['mat', 'bed', 'seat']);
     const seat = room.objects.find(o => o.instanceId === 'seat'), item = plan.items[2];
     assert.ok(item.source.endsWith('/sofaB.webp'), 'Use the actual rotated model variant');
     assert.equal(item.size, FLOOR_PLAN_MODELS.sofaB.span * seat.scale * 32);
-    assert.equal(item.rotation, plan.angle - seat.heading);
-    const [x, , z] = seat.position, c = Math.cos(plan.angle), s = Math.sin(plan.angle);
-    assert.ok(Math.abs(item.left + item.size / 2 - (x * c - z * s + 2.5) * 32) < 1e-6);
-    assert.ok(Math.abs(item.top + item.size / 2 - (x * s + z * c + 2.5) * 32) < 1e-6);
+    assert.equal(item.rotation, -seat.heading);
+    const [x, , z] = seat.position;
+    assert.ok(Math.abs(item.left + item.size / 2 - (x + slot.x - slot.left) * 32) < 1e-6);
+    assert.ok(Math.abs(item.top + item.size / 2 - (z + slot.z - slot.top) * 32) < 1e-6);
   }
   assert.equal(JSON.stringify(room), before, 'Projecting the floor plan must not move or reorder real objects');
   const obstacle = (left, top, right, bottom) => ({
@@ -439,13 +440,16 @@ const { CAT_DECORATION_CATALOG, isImageDecorationEntry } = load('@/constants/cat
   });
   const entrance = (...objects) => projectPlanRoom(PLAN_ROOMS[0], { ...room, objects }, 1, false);
   const atDoor = obstacle(-1.3, 1.2, .5, 2.5);
-  const shifted = entrance(atDoor);
-  assert.equal(shifted.angle, 0);
-  assert.ok(shifted.door.center - shifted.door.width / 2 > 3, 'Entire doorway clears a sofa on the approach');
-  assert.equal(entrance({ ...atDoor, modelId: 'bedroomRug' }).door.center, 2.5, 'Rugs stay walkable');
-  const turned = entrance(obstacle(-2.5, 1.4, 2.5, 2.5));
-  assert.ok(turned.door && turned.angle === Math.PI / 2, 'Turn the room when a whole wall is blocked');
-  assert.equal(entrance(obstacle(-2.5, -2.5, 2.5, 2.5)).door, undefined, 'Never invent a door behind furniture');
+  const clear = entrance();
+  for (const blocker of [atDoor, { ...atDoor, modelId: 'bedroomRug' },
+    obstacle(-2.5, 1.4, 2.5, 2.5), obstacle(-2.5, -2.5, 2.5, 2.5)]) {
+    const filled = entrance(blocker);
+    assert.deepEqual(filled.door, clear.door, 'A saved layout cannot rotate the apartment or move a shared door');
+    assert.ok(filled.door.x - filled.left - filled.door.width / 2 > 5, 'Door lies outside even a fully occupied furnishing area');
+    assert.ok(filled.door.x - filled.left + filled.door.width / 2 < PLAN_ROOMS[0].width, 'The entire door fits the shared wall');
+    assert.equal(filled.left, clear.left);
+    assert.equal(filled.top, clear.top);
+  }
   console.log('Verified the live floor plan, floor finishes, scales, rotations, clear doorways and overfilled layouts.');
 }
 {
@@ -501,7 +505,7 @@ const legacyLayout = { placedDecorations: [bathDoor, optionalDoor], roomLayerOrd
   { kind: 'decoration', decorationId: optionalDoor.decorationId, instanceId: optionalDoor.instanceId }] };
 const legacyHouse = { ...start.pet, ...legacyLayout, roomLayouts: { room1: legacyLayout }, savedRoomLayouts: { room1: legacyLayout },
   homeRooms: { bedroom: { ...legacyLayout, roomId: 'room1', roomLayouts: { room2: legacyLayout }, savedRoomLayouts: { room1: legacyLayout } } } };
-const legacySnapshot = JSON.stringify(legacyHouse), cleanedHouse = removeRoomNavigationDoors(legacyHouse);
+const legacySnapshot = JSON.stringify(legacyHouse), cleanedHouse = normalizeApartmentLayouts(legacyHouse);
 for (const layout of [cleanedHouse, cleanedHouse.roomLayouts.room1, cleanedHouse.savedRoomLayouts.room1, cleanedHouse.homeRooms.bedroom,
   cleanedHouse.homeRooms.bedroom.roomLayouts.room2, cleanedHouse.homeRooms.bedroom.savedRoomLayouts.room1]) {
   assert.equal(layout.placedDecorations.length, 1);
@@ -509,7 +513,7 @@ for (const layout of [cleanedHouse, cleanedHouse.roomLayouts.room1, cleanedHouse
   assert.equal(layout.roomLayerOrder.length, 1, 'Navigation doors also leave the draw order');
 }
 assert.equal(JSON.stringify(legacyHouse), legacySnapshot, 'Migration leaves the original save intact');
-assert.equal(removeRoomNavigationDoors(cleanedHouse), cleanedHouse, 'Door migration is idempotent and keeps reference identity');
+assert.equal(normalizeApartmentLayouts(cleanedHouse), cleanedHouse, 'Door migration is idempotent and keeps reference identity');
 console.log('Verified named rooms, independent furniture/backgrounds, door-free new rooms, legacy door cleanup across saved layouts, owned decor, and persistence.');
 
 assert.deepEqual(JSON.parse(JSON.stringify(getSolvedCounts([puzzle.id]))), { easy: 1, medium: 0, hard: 0 });

@@ -8,14 +8,19 @@ import { useEffect } from 'react';
 import type { NativeRoomObject } from '@/utils/native-room-world';
 import { windowLightColor, windowLightConfig, windowLightIntensity } from '@/utils/native-window-light';
 
-export function NativeWindowLight({ object, daylight, active, editingObject, curtains = [], curtainProgress, lightning }: {
+type Source = Pick<ReturnType<typeof windowLightConfig>, 'position' | 'direction' | 'area'>;
+type Props = {
   lightning?: ISharedValue<number>;
   curtains?: CurtainCoverage[]; curtainProgress?: ISharedValue<CurtainProgress>;
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
-  object: NativeRoomObject; daylight: ISharedValue<{ daylight: number; transmission?: number }>; active: boolean;
-}) {
+  daylight: ISharedValue<{ daylight: number; transmission?: number }>; active: boolean;
+} & ({ object: NativeRoomObject; bay?: never } | { object?: never; bay: Source });
+
+export function NativeWindowLight({ object, bay, daylight, active, editingObject, curtains = [], curtainProgress, lightning }: Props) {
   const { lightManager, scene } = useFilamentContext();
-  const source = windowLightConfig(object);
+  const source = bay ?? windowLightConfig(object);
+  const instanceId = object?.instanceId;
+  const original = object?.position ?? source.position;
   const light = useLightEntity(lightManager, { type: 'spot',
     intensity: 0, falloffRadius: 7, spotLightCone: [.55, 1], castShadows: false });
   useEntityInScene(scene, light);
@@ -29,9 +34,9 @@ export function NativeWindowLight({ object, daylight, active, editingObject, cur
     const flash = lightning?.value ?? 0;
     const transmission = (daylight.value.transmission ?? 1) * curtainLightTransmission(curtains, curtainProgress?.value ?? {});
     const key = next + 2 * transmission + 4 * flash;
-    const preview = nativeRoomPreview(editingObject?.value, object.instanceId);
+    const preview = instanceId ? nativeRoomPreview(editingObject?.value, instanceId) : undefined;
     const position: Float3 = preview
-      ? source.position.map((v, i) => v + preview.position[i] - object.position[i]) as Float3 : source.position;
+      ? source.position.map((v, i) => v + preview.position[i] - original[i]) as Float3 : source.position;
     if (Math.abs(key - applied.value.key) < .001 && position.every((v, i) => v === applied.value.position[i])) return;
     applied.value = { key, position };
     // The native setters accept one flat vector; Filament's TS declarations
@@ -41,6 +46,6 @@ export function NativeWindowLight({ object, daylight, active, editingObject, cur
     lightManager.setIntensity(light, windowLightIntensity(source.area, next, flash) * transmission);
     const color = windowLightColor(next, flash);
     lightManager.setColor(light, color);
-  }, [active, daylight, lightning, curtains, curtainProgress, applied, editingObject, object.instanceId, object.position, light, lightManager, source.area, x, y, z, dx, dy, dz]);
+  }, [active, daylight, lightning, curtains, curtainProgress, applied, editingObject, instanceId, original, light, lightManager, source.area, x, y, z, dx, dy, dz]);
   return null;
 }

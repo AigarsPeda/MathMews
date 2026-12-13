@@ -63,7 +63,7 @@ export function curtainWindowCoverage(window: NativeRoomObject, curtain: NativeR
   return Math.min(1, overlapX * overlapY / Math.max(.001, (right - left) * (top - bottom)));
 }
 
-export function windowCurtains(window: NativeRoomObject, objects: NativeRoomObject[]): CurtainCoverage[] {
+export function windowCurtains(window: NativeRoomObject, objects: readonly NativeRoomObject[]): CurtainCoverage[] {
   return objects.filter(object => isCurtainDecorationId(object.modelId)).flatMap(object => {
     const coverage = curtainWindowCoverage(window, object);
     return coverage > 0 ? [{ instanceId: object.instanceId, coverage, open: object.curtainOpen === false ? 0 : 1,

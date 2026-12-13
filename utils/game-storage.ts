@@ -12,7 +12,7 @@ import { createWorldClock, normalizeWorldClock } from '@/utils/world-clock';
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { DEFAULT_HOME_ROOM_ID, isHomeRoomId, isRoomDoor } from "@/constants/home-rooms";
 import { normalizeHomeRoomNames } from "@/utils/home-room-names";
-import { captureHomeRoom, removeRoomNavigationDoors, type HomeRoomState } from "@/utils/home-rooms";
+import { captureHomeRoom, normalizeApartmentLayouts, type HomeRoomState } from "@/utils/home-rooms";
 import { captureRoomLayout } from "@/utils/room-layout";
 import { getCompletedPuzzleIds, getSolvedCounts } from "@/utils/game-operations";
 import { normalizeChallengeAttempt, settleChallengeTimeout } from "@/utils/timed-challenge";
@@ -340,7 +340,7 @@ function parseGameSave(
         ...(parsed as GameSave),
         accountOwnerId: typeof parsed.accountOwnerId === 'string' ? parsed.accountOwnerId : undefined,
         worldClock: normalizeWorldClock(parsed.worldClock),
-        pet: removeRoomNavigationDoors({ ...pet, stats: { ...pet.stats, level: 1 + Math.floor(lifetimePuzzleIds({ ...parsed.progress as Progress, completedPuzzleIds, lifetimeCompletedPuzzleIds }).length / 10) } }),
+        pet: normalizeApartmentLayouts({ ...pet, stats: { ...pet.stats, level: 1 + Math.floor(lifetimePuzzleIds({ ...parsed.progress as Progress, completedPuzzleIds, lifetimeCompletedPuzzleIds }).length / 10) } }),
         wallet: { coins: Math.max(0, Math.floor(parsed.wallet.coins)) },
         pendingWalletPurchases: normalizePendingWalletPurchases(parsed.pendingWalletPurchases),
         walletNotices: Array.isArray(parsed.walletNotices) ? parsed.walletNotices.filter(n => isRecord(n) && typeof n.id==='string' && typeof n.itemId==='string' && ['room','bed','toy','decoration','skin','life','pack'].includes(String(n.kind)) && ['insufficient_funds','price_changed','already_owned','not_for_sale'].includes(String(n.reason))) as GameSave['walletNotices'] : [],

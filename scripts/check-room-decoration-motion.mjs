@@ -613,11 +613,17 @@ assert.equal(hiddenNavigation.ancestors.at(-1).props.visible, false, 'Room arrow
 render([homeDoor], houseProps).find(({ node }) => node.props.accessibilityLabel === 'home.finishDecorating').node.props.onPress();
 const { RoomNavigation, ROOM_NAVIGATION_HEIGHT } = load(path.join(root, 'components/pet/RoomNavigation.tsx'));
 const { HomeFloorPlan } = load(path.join(root, 'components/pet/HomeFloorPlan.tsx'));
-const ids = ['bedroom', 'livingRoom', 'kitchen', 'bathroom'];
+const ids = ['bedroom', 'livingRoom', 'kitchen', 'bathroom', 'kidsRoom', 'office', 'diningRoom'];
 const floorPlanRef = { current: {} };
 for (const [index, homeRoomId] of ids.entries()) {
   const stageNodes = render([{ ...sofa, instanceId: 'seat-' + homeRoomId }],
-    { ...houseProps, homeRoomId, floorPlanRef, floorId: 'room' + (index + 2), roomVisible: index === 1, nativeSceneMounted: index === 1 });
+    { ...houseProps, homeRoomId, floorPlanRef, floorId: 'room' + (index + 2), roomVisible: index === 1, nativeSceneMounted: true });
+  const scene = stageNodes.find(({ node }) => node.type === 'NativeRoomScene').node;
+  assert.equal(scene.props.paused, index !== 1);
+  const backdrop = scene.props.surroundings(() => {});
+  assert.equal(backdrop.type, 'ApartmentSurroundings', 'All hidden rooms prewarm their complete surroundings');
+  assert.equal(backdrop.props.id, homeRoomId);
+  assert.equal(backdrop.props.hidden, false);
   assert.equal(navigation(stageNodes).props.floorPlanRef, floorPlanRef);
   assert.equal(floorPlanRef.current[homeRoomId].objects[0].instanceId, 'seat-' + homeRoomId);
 }
@@ -650,14 +656,18 @@ for (const [index, roomId] of ids.entries()) {
     refs.length = planRef;
     for (const id of ids) assert.equal(plan().props.plan[id], floorPlanRef.current[id], 'Include the latest layout of ' + id);
     const map = flatten(HomeFloorPlan(plan().props));
-    const drawings = map.filter(({ node }) => node.type?.name === 'HallWall').map(({ node }) => node.props.room);
-    assert.equal(drawings.length, 4);
+    const drawings = map.find(({ node }) => node.type?.name === 'PlanWalls').node.props.rooms;
+    assert.equal(drawings.length, ids.length);
     for (const drawing of drawings) {
       assert.equal(drawing.items.length, floorPlanRef.current[drawing.id].objects.length);
-      assert.ok(drawing.door, 'Each furnished room has a clear opening onto the hall');
+      const open = ['kitchen', 'livingRoom', 'diningRoom'].includes(drawing.id);
+      assert.equal(!!drawing.door, !open, 'Only private rooms have door jambs');
+      if (open) continue;
+      const { x, z, vertical } = drawing.door;
+      assert.ok(Math.abs(vertical ? x - drawing.left - drawing.width : z - drawing.top - drawing.depth) < 1e-6);
     }
     const targets = map.filter(({ node }) => node.props.testID?.startsWith('home-plan-')).map(({ node }) => node);
-    assert.equal(targets.length, 4);
+    assert.equal(targets.length, ids.length);
     assert.equal(targets.find(n => n.props.accessibilityState.selected).props.testID, 'home-plan-' + roomId);
     assert.equal(targets.find(n => n.props.accessibilityLabel.startsWith('home.roomWithCat')).props.testID, 'home-plan-kitchen');
     targets.find(n => n.props.testID === 'home-plan-' + destination).props.onPress();
@@ -733,6 +743,23 @@ refs.length = planRef;
 }
 states.length = planSlot;
 refs.length = planRef;
+{
+  const openApartment = () => {
+    stateIndex = planSlot;
+    refIndex = planRef;
+    return flatten(HomeFloorPlan({ plan: floorPlanRef.current, roomId: 'livingRoom', enableApartment: true,
+      catRoomId: 'bedroom', catName: 'Milo', onClose: () => {}, onSelect: id => { visited = id; } }));
+  };
+  const scene = () => openApartment().find(({ node }) => node.type === 'ApartmentView')?.node;
+  assert.equal(scene().props.plan, floorPlanRef.current);
+  scene().props.onPlan();
+  assert.equal(scene(), undefined);
+  openApartment().find(({ node }) => node.props.testID === 'apartment-3d').node.props.onPress();
+  scene().props.onVisit('kitchen');
+  assert.equal(visited, 'kitchen');
+}
+states.length = planSlot;
+refs.length = planRef;
 assert.equal(ROOM_NAVIGATION_HEIGHT, 52, 'The scene reserves precisely the old header and gap, preserving saved positions');
 console.log('Verified room arrows, floor plan navigation and dismissal, cat position, care/edit guards, screen readers, optional door decor and direct toy selection.');
 
@@ -771,11 +798,11 @@ const catRoom = render([bowl, sofa], travelProps);
 const groupedCommands = catNode(render([bowl, sofa], { ...travelProps, ...mealProps, ...extra })).props.menuActions;
 assert.deepEqual(Array.from(groupedCommands, action => action.section), [
   ...Array(4).fill('essentials'),
-  ...Array(3).fill('travel'),
+  ...Array(ids.length - 1).fill('travel'),
   ...Array(6).fill('play'),
 ], 'Cat options keep essentials, destinations, and all toy games in contiguous sections');
 const destinations = catNode(catRoom).props.menuActions.filter(action => action.label.startsWith('home.goToRoom:'));
-assert.deepEqual(Array.from(destinations, action => action.label), ['bedroom', 'kitchen', 'bathroom'].map(id => 'home.goToRoom:home.rooms.' + id));
+assert.deepEqual(Array.from(destinations, action => action.label), ids.filter(id => id !== 'livingRoom').map(id => 'home.goToRoom:home.rooms.' + id));
 const renamed = render([bowl, sofa], { ...travelProps, homeRoomNames: { bedroom: 'Kabinets' } });
 assert.equal(navigation(renamed).props.homeRoomNames.bedroom, 'Kabinets');
 assert.ok(catNode(renamed).props.menuActions.some(action => action.label === 'home.goToRoom:Kabinets'));

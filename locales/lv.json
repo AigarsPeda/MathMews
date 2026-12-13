@@ -315,10 +315,18 @@
     "moveItemdown": "Pārvietot {{name}} uz leju",
     "rooms": {
       "livingRoom": "Viesistaba",
+      "diningRoom": "Ēdamzona",
+      "kidsRoom": "Bērnistaba",
+      "office": "Kabinets",
       "bedroom": "Guļamistaba",
       "bathroom": "Vannasistaba",
       "kitchen": "Virtuve"
     },
+    "apartment": "Dzīvoklis",
+    "apartmentLeft": "Pagriezt pa kreisi",
+    "apartmentRight": "Pagriezt pa labi",
+    "apartmentZoom": "Tuvināt dzīvokli",
+    "apartmentFit": "Parādīt visu dzīvokli",
     "floorPlan": "Mājas plāns",
     "roomWithCat": "{{room}}. Te ir {{name}}.",
     "chooseRoom": "Izvēlies istabu",
@@ -1567,6 +1575,8 @@
       "rooms": "Istabas",
       "collections": "Kolekcijas"
     },
+    "packWindowStorage": "Šajā zonā logi un to piederumi paliks krājumā.",
+    "windowExteriorOnly": "Logu vai aizkarus vari novietot citā istabā pie ārsienas.",
     "packIncludes": "Komplektā ir sienu apdare, grīda un mēbeles. Iegāde pati par sevi istabu nemaina.",
     "packChoose": "Kuru istabu vēlies iekārtot?",
     "packApply": "Iekārtot istabu",

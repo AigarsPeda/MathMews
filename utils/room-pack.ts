@@ -1,3 +1,4 @@
+import { fitApartmentLayout } from '@/utils/apartment-windows';
 import { isPendantLamp } from '@/constants/decoration-motion';
 import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { getPlacedToyDisplaySize, getPlacedToyScale } from '@/constants/cat-toys';
@@ -64,7 +65,7 @@ function adapt(item: PlacedDecoration | PlacedToy, { width, height, sizeScale }:
   };
 }
 
-export function createPackLayout(id: RoomPackId, frame: PackFrame) {
+export function createPackLayout(id: RoomPackId, frame: PackFrame, target = suggestedRoom(id)) {
   const { items, pet, wall, floor } = layouts[id];
   const ids = items.map(() => createPlacementInstanceId());
   const placedToys: PlacedToy[] = [], placedDecorations: PlacedDecoration[] = [];
@@ -80,11 +81,11 @@ export function createPackLayout(id: RoomPackId, frame: PackFrame) {
     else placedDecorations.push(item);
   });
   const roomLayerOrder = normalizeRoomLayerOrder({ placedDecorations, placedToys });
-  return {
+  return fitApartmentLayout({
     ...captureRoomLayout({ placedDecorations, placedToys, roomPetOffset: { ...pet }, roomLayerOrder }),
     wallId: roomSurfaces({}, wall).wall,
     floorId: roomSurfaces({}, floor).floor,
-  };
+  }, target);
 }
 
 // Applying is separate from delivery. Never move a copy out of another room
@@ -95,7 +96,7 @@ export function furnishRoom(pet: PetProfile, progress: Progress, id: RoomPackId,
       !isRoomProduct(wall) || !isRoomProduct(floor) ||
       !ownsRoomProduct(progress.roomsUnlocked, wall) || !ownsRoomProduct(progress.roomsUnlocked, floor)) return null;
   const room = switchHomeRoom(pet, target);
-  const layout = createPackLayout(id, frame);
+  const layout = createPackLayout(id, frame, target);
   const next = restoreOwnedRoomLayout(room, layout, progress);
   if (next.placedDecorations?.length !== layout.placedDecorations?.length ||
       next.placedToys?.length !== layout.placedToys?.length) return null;

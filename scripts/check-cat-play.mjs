@@ -240,19 +240,19 @@ game.sendCatToRoom = (destination, follow) => { game.pet = sendCatToRoom(game.pe
 function renderHome() { stateIndex = 0; return nodes(Home()); }
 const visibleStage = tree => tree.find(node => node.type === 'PetStage' && node.props.roomVisible);
 let house = renderHome();
-assert.equal(house.filter(node => node.type === 'PetStage').length, 4, 'All rooms mount before the first navigation');
+assert.equal(house.filter(node => node.type === 'PetStage').length, 7, 'All rooms mount before the first navigation');
 assert.deepEqual(house.filter(node => node.type === 'PetStage').map(node => node.props.homeRoomId ?? 'livingRoom'),
-  ['bedroom', 'livingRoom', 'kitchen', 'bathroom']);
-for (const destination of ['kitchen', 'bathroom', 'kitchen', 'livingRoom', 'bedroom', 'livingRoom']) {
+  ['bedroom', 'livingRoom', 'kitchen', 'bathroom', 'kidsRoom', 'office', 'diningRoom']);
+for (const destination of ['kitchen', 'bathroom', 'kidsRoom', 'office', 'diningRoom', 'kitchen', 'livingRoom', 'bedroom', 'livingRoom']) {
   visibleStage(house).props.onVisitHomeRoom(destination);
   house = renderHome();
   const stages = house.filter(node => node.type === 'PetStage');
   assert.equal(visibleStage(house).props.homeRoomId, destination);
   assert.equal(getCatHomeRoomId(game.pet), 'livingRoom', 'Arrow navigation does not carry the cat');
   assert.equal(new Set(stages.map(node => node.props.homeRoomId)).size, stages.length, 'Each room has only one native scene host');
-  assert.equal(stages.length, 4, 'First visits reuse the four preloaded scene hosts');
+  assert.equal(stages.length, 7, 'First visits reuse the seven preloaded scene hosts');
 }
-assert.equal(house.filter(node => node.type === 'PetStage').length, 4, 'Returning to a room keeps the other visited scenes mounted');
+assert.equal(house.filter(node => node.type === 'PetStage').length, 7, 'Returning to a room keeps the other visited scenes mounted');
 assert.equal(house.filter(node => node.type === 'HeaderChip').length, 1, 'Room browsing retains one settings control');
 assert.equal(house.filter(node => node.type === 'RoomActionMenu').length, 1, 'One shared Decorate dropdown stays outside the retained room scenes');
 assert.equal(house.filter(node => node.type === 'WorldClockControl').length, 1, 'One shared clock/weather toolbar stays mounted while browsing');
@@ -284,7 +284,7 @@ assert.equal(getCatHomeRoomId(game.pet), 'bedroom');
 assert.equal(visibleStage(house).props.roomEntry.direction, -1);
 visibleStage(house).props.onSendCatToRoom('livingRoom'); house = renderHome();
 assert.equal(visibleStage(house).props.roomEntry.direction, 1);
-console.log('Verified retained scene hosts, preloading of all four rooms, stable header controls, independent browsing and explicit travel with opposite-side entries.');
+console.log('Verified retained scene hosts, preloading of all seven rooms, stable header controls, independent browsing and explicit travel with opposite-side entries.');
 
 const stageIn = (tree, id) => tree.find(node => node.type === 'PetStage' && node.props.homeRoomId === id).props;
 visibleStage(house).props.onVisitHomeRoom('bathroom'); house = renderHome();

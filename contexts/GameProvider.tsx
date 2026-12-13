@@ -1,3 +1,4 @@
+import { canPlaceInRoom, windowSides, isWindowFixture } from '@/utils/apartment-windows';
 import { normalizeFurnitureColor, paintDecoration, type FurnitureColor } from '@/utils/furniture-color';
 import { furnishRoom, type PackFrame } from '@/utils/room-pack';
 import type { RoomPackId, StorePackId } from '@/constants/store-packs';
@@ -11,7 +12,7 @@ import { getWalletEnvironment } from "@/services/wallet/environment";
 import { DEFAULT_HOME_ROOM_ID, type HomeRoomId } from "@/constants/home-rooms";
 import { roomDecorationEntry, type RoomDecorationEntry, type RoomDecorationTarget } from '@/utils/room-decoration-entry';
 import { changeWorldClock, createWorldClock, normalizeWorldClock, normalizeWeather, worldClockReading, type WorldClock, type WeatherMode } from '@/utils/world-clock';
-import { removeRoomNavigationDoors, restCatInViewedRoom, sendCatToRoom as moveCatToRoom, switchHomeRoom } from "@/utils/home-rooms";
+import { normalizeApartmentLayouts, restCatInViewedRoom, sendCatToRoom as moveCatToRoom, switchHomeRoom } from "@/utils/home-rooms";
 import { canPurchaseRoomProduct, equipRoomProduct, isRoomProduct, ownsRoomProduct, type RoomProductId } from "@/utils/room-finishes";
 import { setRoomItemRotation } from "@/utils/room-rotation";
 import { applyPuzzleAnswer, applyFeed, applyFeedBite, currentPuzzleStreak } from "@/utils/game-operations";
@@ -259,8 +260,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const requestRoomDecoration = useCallback((target?: RoomDecorationTarget) => {
     const { pet, progress } = saveRef.current;
     const roomId = pet.homeRoomId ?? 'livingRoom';
+    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, roomId)) return;
     if (target && storedRoomItems(pet, progress).some(item => item.target.kind === target.kind && item.target.id === target.id)) {
       const draft = createRoomPlacementDraft(target, pet);
+      if (draft.initial && 'decorationId' in draft.initial && isWindowFixture(draft.initial.decorationId)
+          && windowSides(roomId) === 'W') {
+        draft.initial.wallFlipped = true;
+        draft.initial.offset.x = -Math.abs(draft.initial.offset.x);
+      }
       setPlacementDraft({ roomId, draft });
       setDecorationEntry({ roomId, item: draft.item });
     } else {
@@ -273,7 +280,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const setSave = useCallback((update: GameSave | ((current: GameSave) => GameSave)) => {
     const current = saveRef.current;
     const candidate = typeof update === "function" ? update(current) : update;
-    const normalizedPet = removeRoomNavigationDoors(candidate.pet);
+    const normalizedPet = normalizeApartmentLayouts(candidate.pet);
     const stats = reuseShallowEqual(current.pet.stats, normalizedPet.stats);
     const pet = reuseShallowEqual(current.pet, stats === normalizedPet.stats ? normalizedPet : { ...normalizedPet, stats });
     const clock = candidate.worldClock && candidate.worldClock === current.worldClock

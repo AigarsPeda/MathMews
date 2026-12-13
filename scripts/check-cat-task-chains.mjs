@@ -50,7 +50,8 @@ function harness({reduced=false,native=true,cold=false,targets={},doors=false,fu
   const {previewHomeRoom,getCatHomeRoomId,sendCatToRoom,switchHomeRoom}=load('@/utils/home-rooms');
   const {roomActivityStepKey}=load('@/utils/room-activities');
   const {HOME_ROOM_IDS,roomTravelDirection}=load('@/constants/home-rooms');
-  const fixtures={bedroom:['bedroomDoubleBed','bedSnuggle'],livingRoom:['sofaA','sofaSit'],kitchen:['bowlBlue','bowlEat'],bathroom:['bathroomBathAni','bathWash'],...targets};
+  const fixtures={bedroom:['bedroomDoubleBed','bedSnuggle'],livingRoom:['sofaA','sofaSit'],kitchen:['bowlBlue','bowlEat'],bathroom:['bathroomBathAni','bathWash'],
+    office:['sofaA','sofaSit'],kidsRoom:['bedroomDoubleBed','bedSnuggle'],diningRoom:['bowlBlue','bowlEat'],...targets};
   const saved=Object.fromEntries(HOME_ROOM_IDS.map(id=>[id,{roomId:'room1',placedDecorations:[{decorationId:fixtures[id][0],instanceId:id+'-target',offset:{x:0,y:-.25},
     ...(/Hide$/.test(fixtures[id][1])?{opened:true}:{}),...fixtures[id][2]}],placedToys:[],roomPetOffset:{x:.5,y:.6}}]));
   if(doors)saved.livingRoom.placedDecorations.push({decorationId:'japaneseDoorAni',instanceId:'passage',doorDestination:'kitchen',offset:{x:-.6,y:-.3}});
@@ -134,7 +135,7 @@ function harness({reduced=false,native=true,cold=false,targets={},doors=false,fu
   function atTask(roomId,kind=fixtures[roomId][1]){const room=current(),state=room.api.activity;return room.id===roomId&&state?.plan.kind===kind&&!state.plan.steps[state.stepIndex].enteringRoom;}
   function atInteraction(roomId){if(!atTask(roomId))return false;const state=current().api.activity,step=state.plan.steps[state.stepIndex];
     if(/Hide$/.test(fixtures[roomId][1]))return step.hold;
-    return roomId==='bedroom'?step.bedPhase==='covered':roomId==='livingRoom'?step.hold:roomId==='kitchen'?step.mood==='eating':step.bathroomPhase==='wash';}
+    return state.plan.kind==='bedSnuggle'?step.bedPhase==='covered':state.plan.kind==='sofaSit'?step.hold:state.plan.kind==='bowlEat'?step.mood==='eating':step.bathroomPhase==='wash';}
   function partial(fraction=.45){const room=current(),state=room.api.activity,step=state.plan.steps[state.stepIndex],travel=step.native;
     const elapsed=travel.duration*fraction,point=travel.legs?.length?motion.catMotionSample(travel.legs,elapsed).position:
       travel.jump?motion.catJumpPoint(travel.path[0],travel.path.at(-1),Math.max(0,Math.min(1,(fraction-.2)/.5)),.35*room.options.nativeWorld.catScale):motion.catPathPoint(travel.path,motion.catTravelProgress(elapsed,travel.duration),travel.paces);
@@ -155,16 +156,17 @@ function harness({reduced=false,native=true,cold=false,targets={},doors=false,fu
 // A room action must survive a complete departure, arrival, entry and immediate next task.
 for(const reduced of [false,true])for(const native of [true,false]){
   const h=harness({reduced,native}),before=h.furnishings();
-  for(const destination of ['bedroom','kitchen','bathroom','bedroom','livingRoom','kitchen','bedroom','bathroom','kitchen','livingRoom','bathroom','livingRoom']){
+  for(const destination of ['bedroom','kitchen','bathroom','bedroom','livingRoom','kitchen','bedroom','bathroom','kitchen','livingRoom','bathroom','livingRoom',
+    'diningRoom','kitchen','office','kidsRoom','livingRoom']){
     h.request(destination);
     try{h.until(()=>h.atInteraction(destination));}catch(error){console.error({native,reduced,destination,cat:h.env.pet.catHomeRoomId,queued:h.env.requestedRoomCommand,state:h.state(),arrivals:h.arrivals,completions:h.completions});throw error;}
     assert.equal(h.state().plan.targetInstanceId,destination+'-target');
     assert.ok(!h.state().plan.steps.some(step=>step.native?.blocked));h.assertSingleCat();
   }
   assert.equal(h.furnishings(),before,'Task chains cannot move, remove or duplicate room furniture');
-  assert.equal(new Set(h.arrivals.map(a=>`${a.from}->${a.destination}`)).size,12,'Exercise every directed journey between the four rooms');
+  assert.equal(new Set(h.arrivals.map(a=>`${a.from}->${a.destination}`)).size,17,'Exercise the original routes and reach all three new zones');
 }
-console.log('Verified four-room action chains, exact targets, one cat, unchanged furnishings, native/timer completion and Reduce Motion.');
+console.log('Verified seven-room action chains, exact targets, one cat, unchanged furnishings, native/timer completion and Reduce Motion.');
 
 for(const reduced of [false,true]){
   const h=harness({reduced,fullness:30});

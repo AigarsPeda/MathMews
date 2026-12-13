@@ -16,7 +16,8 @@ export function configureRoomCamera(camera: {
   const zoom = focus?.scale ?? 1;
   const fov = 2 * Math.atan(ROOM_SPAN / (2 * aspect * distance * zoom)) * 180 / Math.PI;
   // The native binding needs its fifth argument, despite the four-argument TS declaration.
-  camera.setProjection(fov, aspect, distance - 8, distance + 8, 'vertical');
+  const range = zoom <= 1.1 && (focus?.x || focus?.y) ? 16 : 8;
+  camera.setProjection(fov, aspect, distance - range, distance + range, 'vertical');
   if (!focus || zoom === 1 && !focus.x && !focus.y) {
     camera.lookAt(ROOM_CAMERA_EYE, ROOM_CAMERA_TARGET, [0, 1, 0]);
     return;

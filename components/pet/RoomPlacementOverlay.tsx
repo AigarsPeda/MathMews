@@ -33,7 +33,7 @@ export function RoomPlacementOverlay({ world, feedback, visible = true, dragMoti
       for (let i = 0; i < 4; i++) line(blockers, [corners[i], corners[i + 4]], world.width, world.height);
     }
     const floor = feedback.candidate.wallAxis === undefined;
-    const lo = floor ? ROOM_PLACEMENT_MIN : WALL_PLACEMENT_MIN, hi = floor ? ROOM_PLACEMENT_MAX : WALL_PLACEMENT_MAX;
+    const lo = floor ? ROOM_PLACEMENT_MIN : WALL_PLACEMENT_MIN, hi = floor ? ROOM_PLACEMENT_MAX : feedback.candidate.wallEnd ?? WALL_PLACEMENT_MAX;
     for (const edge of feedback.boundaries) {
       if (edge==='leftWall') edgeLine([[lo,FLOOR_Y,lo],[lo,FLOOR_Y,hi]]);
       else if (edge==='backWall') edgeLine([[lo,FLOOR_Y,lo],[hi,FLOOR_Y,lo]]);
