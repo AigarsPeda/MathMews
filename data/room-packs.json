@@ -36,7 +36,7 @@
     {"id":"bathroomHangingTowel","x":0.917138,"y":-0.188966,"scale":0.8,"furnitureColor":"sage"},
     {"id":"windowSpa","x":-0.873215,"y":-0.326765,"scale":1.2,"wallFlipped":true}
   ]},
-  "suiteGraphiteKitchen": {"target":"kitchen","wall":"wall31","floor":"floor20","pet":{"x":0.229,"y":0.36},"items":[
+  "suiteGraphiteKitchen": {"target":"kitchen","coinPrice":205,"wall":"wall31","floor":"floor20","pet":{"x":0.229,"y":0.36},"items":[
     {"id":"kitchenGraphiteOven","x":-0.874268,"y":-0.227473,"floorPivot":[-2.302,-2.302],"scale":1.8,"rotationDegrees":90},
     {"id":"kitchenGraphiteSink","x":-0.38962,"y":-0.205513,"floorPivot":[-2.302,-2.302],"scale":1.8,"rotationDegrees":90},
     {"id":"kitchenGraphiteCounter","x":0.403668,"y":-0.179862,"floorPivot":[-2.302,-2.302],"scale":1.8},
@@ -50,7 +50,9 @@
     {"id":"kitchenLoftUtensils","x":0.051311,"y":-0.416487,"scale":1,"furnitureColor":"charcoal","support":{"parent":2,"position":[-0.922078,1.232597,0.106494],"heading":0}},
     {"id":"kitchenEspresso","x":0.131914,"y":-0.345197,"scale":1,"support":{"parent":2,"position":[-0.290909,1.232597,0.012987],"heading":0}},
     {"id":"kitchenCupTray","x":0.318741,"y":-0.23424,"scale":1,"support":{"parent":2,"position":[0.781818,1.232597,0.201299],"heading":0}},
-    {"id":"kitchenWireBasket","x":-0.57151,"y":0.266847,"scale":1}
+    {"id":"kitchenWireBasket","x":-0.57151,"y":0.266847,"scale":1},
+    {"id":"windowOakWide","x":-0.451466,"y":-0.659118,"scale":1.3,"wallFlipped":true,"furnitureColor":"charcoal"},
+    {"id":"bathroomLightLedge","x":0.422153,"y":-0.790765,"scale":1.5,"poweredOn":true,"furnitureColor":"charcoal"}
   ]},
   "suiteModernKitchen": {"target":"kitchen","wall":"wall34","floor":"floor20","pet":{"x":-0.27,"y":0.29},"items":[
     {"id":"kitchenLoftRange","x":-0.94972,"y":-0.197954,"floorPivot":[-2.3026,-0.218],"scale":1.8,"rotationDegrees":90},

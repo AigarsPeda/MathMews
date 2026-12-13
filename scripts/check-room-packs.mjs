@@ -91,7 +91,8 @@ for (const id of ROOM_PACK_IDS) {
   if (id === 'suiteGraphiteKitchen') {
     assert.equal(target, 'kitchen');
     assert.equal(pack.coinPrice, 205);
-    assert.equal(pack.singlesTotal, 338);
+    assert.equal(pack.singlesTotal, 382);
+    assert.equal(spec.items.length, 16);
     assert.equal(pack.items.find(i => i.itemId === 'kitchenBarStoolWire').count, 2);
     const { normalizeFurnitureColor } = load('@/utils/furniture-color');
     for (const { id: model } of spec.items) {
@@ -107,6 +108,29 @@ for (const id of ROOM_PACK_IDS) {
   assert.equal(pack.items.reduce((sum, item) => sum + (item.count ?? 1), 0), spec.items.length + 2);
   const initial = reload(bought);
   const { pet, progress } = initial;
+  if (id === 'suiteGraphiteKitchen') {
+    const additions = ['windowOakWide', 'bathroomLightLedge'];
+    for (const model of additions) assert.equal(progress.decorationQuantities[model], 1, 'No duplicate on a new purchase');
+    // Simulate the original receipt with a separately owned window already used in the living room.
+    const old = JSON.parse(JSON.stringify(bought));
+    delete old.progress.graphiteKitchenLightingGranted;
+    for (const model of additions) delete old.progress.decorationQuantities[model];
+    old.progress.decorationsUnlocked = old.progress.decorationsUnlocked.filter(model => !additions.includes(model));
+    const both = applyWalletOrder(old, { id: 'living', request_payload: { kind: 'pack', item_id: 'suiteModern' } });
+    const living = furnishRoom(both.pet, both.progress, 'suiteModern', 'livingRoom', PACK_FRAME);
+    const upgraded = reload({ ...both, pet: living });
+    assert.equal(upgraded.progress.decorationQuantities.windowOakWide, 2);
+    assert.equal(upgraded.progress.decorationQuantities.bathroomLightLedge, 1);
+    assert.equal(upgraded.progress.decorationQuantities.kitchenBarStoolWire, 2);
+    assert.equal(upgraded.wallet.coins, both.wallet.coins);
+    assert.deepEqual([...upgraded.appliedWalletOrderIds], [...both.appliedWalletOrderIds]);
+    assert.deepEqual({ ...reload(upgraded).progress.decorationQuantities }, { ...upgraded.progress.decorationQuantities });
+    const kitchen = furnishRoom(upgraded.pet, upgraded.progress, id, target, PACK_FRAME);
+    assert.ok(kitchen);
+    const windowId = room => room.placedDecorations.find(d => d.decorationId === 'windowOakWide').instanceId;
+    assert.equal(windowId(switchHomeRoom(kitchen, 'livingRoom')), windowId(living));
+    assert.notEqual(windowId(kitchen), windowId(living));
+  }
   for (const frame of frames) {
     const preview = createPackLayout(id, frame);
     const before = JSON.stringify(initial);
@@ -216,6 +240,18 @@ for (const id of ROOM_PACK_IDS) {
       const counter = piece('kitchenGraphiteCounter'), sink = piece('kitchenGraphiteSink');
       const oven = piece('kitchenGraphiteOven'), pantry = piece('kitchenGraphitePantry');
       const island = piece('kitchenGraphiteIsland'), hood = piece('kitchenGraphiteHood');
+      const window = piece('windowOakWide'), ledge = piece('bathroomLightLedge');
+      const { isWindowLightSource, windowLightConfig, windowLightIntensity } = load('@/utils/native-window-light');
+      const { lampLightConfig } = load('@/utils/native-lamp-light');
+      assert.equal(window.furnitureColor, 'charcoal');
+      assert.ok(isWindowLightSource(window.modelId));
+      const light = windowLightConfig(window);
+      assert.ok(light.direction[0] > 0 && light.width > 1.8, 'Wide left window lights the kitchen');
+      assert.ok(window.min[1] > sink.max[1] && window.min[2] < sink.position[2] && window.max[2] > sink.position[2],
+        'The sill clears the tap and spans the sink');
+      assert.ok(windowLightIntensity(light.area, 1) > windowLightIntensity(light.area, 0));
+      assert.ok(ledge.min[1] > piece('kitchenEspresso').max[1] && lampLightConfig(ledge)?.intensity > 0,
+        'Coffee station has independent lighting at night');
       assert.ok(Math.abs(oven.min[2] - sink.max[2]) < .005, 'Sink meets oven');
       assert.ok(Math.abs(sink.min[2] - (counter.position[2] + .565 * counter.scale)) < .005, 'Corner fits');
       assert.ok(Math.abs(pantry.min[0] - counter.max[0]) < .005, 'Pantry meets counter');

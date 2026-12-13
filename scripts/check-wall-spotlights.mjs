@@ -444,11 +444,11 @@ mocks['react-native-filament'].useLightEntity = (_manager, config) => {
 };
 mocks['react-native-filament'].useFilamentContext = () => ({ scene: {}, lightManager: {
   setPosition: (light, position) => emitterWrites.push({ light, position: Array.from(position) }),
-  setDirection: () => assert.fail('Diffuse bathroom lights do not need aiming writes'),
+  setDirection: () => assert.fail('Fixed diffusers do not need aiming writes'),
 } });
 mocks['react-native-filament'].RenderCallbackContext.useRenderCallback = fn => { emitterState.frame = fn; };
-for (const [id, count] of [['bathroomLightStrip', 7], ['bathroomLightVanity', 5]]) {
-  const diffuser = readModel(id).find(mesh => /opal diffuser|strip diffuser/i.test(mesh.name));
+for (const [id, count] of [['bathroomLightStrip', 7], ['bathroomLightVanity', 5], ['bathroomLightLedge', 5], ['kitchenGraphiteHood', 3]]) {
+  const diffuser = readModel(id).find(mesh => /(?:opal|strip|shelf|hood) diffuser/i.test(mesh.name));
   const width = Math.max(...diffuser.points.map(p => p[0])) - Math.min(...diffuser.points.map(p => p[0]));
   for (const wallFlipped of [false, true]) for (const scale of [.7, 1, 1.8]) {
     const fixture = buildNativeRoomWorld({ width: 390, height: 430, petSize: 90, sizeScale: 1, toys: [],
@@ -458,7 +458,7 @@ for (const [id, count] of [['bathroomLightStrip', 7], ['bathroomLightVanity', 5]
     const drag = { value: undefined }, states = Array.from({ length: count }, () => ({ applied: { value: [] } }));
     const paint = (object, active = true) => {
       emitterState = parentState;
-      const node = NativeLampLight({ object, active, editingObject: drag });
+      const node = NativeLampLight({ object, active, editingObject: drag, castShadows: true });
       const children = node.props.children.flat();
       assert.equal(children.length, count);
       children.forEach((child, index) => { emitterState = states[index]; child.type(child.props); });
@@ -467,8 +467,9 @@ for (const [id, count] of [['bathroomLightStrip', 7], ['bathroomLightVanity', 5]
     const emitters = paint(fixture), center = originalConfig(fixture);
     assert.ok(Math.abs(emitters.reduce((sum, emitter) => sum + emitter.config.intensity, 0) - center.intensity) < 1e-6,
       'Distributed emitters retain the total lamp power');
-    emitters.forEach(({ config, offsetX }, index) => {
-      assert.equal(config.type, 'point');
+    emitters.forEach(({ config, offsetX, castShadows }, index) => {
+      assert.equal(config.type, id === 'kitchenGraphiteHood' ? 'spot' : 'point');
+      assert.equal(castShadows, id === 'kitchenGraphiteHood' && index === 1, 'Only the central hood light casts shadows');
       assert.ok(Math.abs(offsetX - ((index + .5) / count - .5) * width) < .002,
         'Each emitter covers an equal segment of the actual exported diffuser');
       assert.ok(config.position[wallFlipped ? 0 : 2] > fixture.min[wallFlipped ? 0 : 2], 'All emitters remain in front of the mounting wall');
@@ -496,4 +497,4 @@ for (const [id, count] of [['bathroomLightStrip', 7], ['bathroomLightVanity', 5]
     assert.equal(NativeLampLight({ object: { ...fixture, poweredOn: false }, active: true }), null, 'Power off removes all emitters');
   }
 }
-console.log('Verified full-width strip and vanity illumination, conserved power, both walls, resizing, live rotated drags, retained light entities, idle work, hidden pauses and power off.');
+console.log('Verified strip, vanity, shelf and hood illumination, conserved power, both walls, resizing, live rotated drags, retained light entities, idle work, hidden pauses and power off.');

@@ -4,17 +4,12 @@ import type { SpotlightAim } from '@/utils/native-spotlight-aim';
 import { memo, useEffect, useMemo } from 'react';
 import { RenderCallbackContext, useEntityInScene, useFilamentContext, useLightEntity, type Float3 } from 'react-native-filament';
 import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
-import { lampLightConfig, lampLightPose } from '@/utils/native-lamp-light';
+import { lampLightConfig, lampLightPose, LINEAR_LAMP_DIFFUSERS } from '@/utils/native-lamp-light';
 import { nativeRoomPreview } from '@/utils/native-room-preview';
 import type { NativeRoomObject } from '@/utils/native-room-world';
 
 type Props = { castShadows?: boolean; spotlightPose?: ISharedValue<SpotlightAim | undefined>; object: NativeRoomObject; active: boolean; editingObject?: ISharedValue<NativeRoomObject | undefined> };
-// Equal segments cover the authored opal diffusers, including both ends.
-const LINEAR_LAMP_DIFFUSERS: Record<string, { width: number; count: number }> = {
-  bathroomLightStrip: { width: 1.80, count: 7 },
-  kitchenModernWallCabinetSage: { width: 1.55, count: 3 },
-  bathroomLightVanity: { width: 1.01, count: 5 },
-};
+
 export function NativeLampLight({ object, active, editingObject, spotlightPose, castShadows }: Props) {
   // Numeric properties avoid sending native light handles through shared-value listeners.
   const light = useMemo(() => lampLightConfig(object), [object]);
@@ -31,8 +26,10 @@ export function NativeLampLight({ object, active, editingObject, spotlightPose, 
     });
   }, [light, object]);
   if (segments) {
+    // Keep a single shadow map per fixture even when the beam is split.
     return <>{segments.map(({ offsetX, config }, index) => {
       return <MovingLampLight key={index} object={object} active={drawing} editingObject={editingObject}
+        castShadows={castShadows && config.type === 'spot' && index === Math.floor(segments.length / 2)}
         config={config} offsetX={offsetX}/>;
     })}</>;
   }

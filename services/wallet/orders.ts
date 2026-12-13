@@ -12,6 +12,22 @@ export type WalletOrder = {
   request_payload: { save_id: string; kind: string; item_id: string };
 };
 
+function grantDecoration(progress: GameSave['progress'], id: CatDecorationId) {
+  progress.decorationQuantities = { ...progress.decorationQuantities, [id]: getDecorationOwnedCount(id, progress) + 1 };
+  if (!progress.decorationsUnlocked.includes(id)) progress.decorationsUnlocked = [...progress.decorationsUnlocked, id];
+  if (progress.storeGoal?.kind === 'decoration' && progress.storeGoal.id === id) progress.storeGoal = undefined;
+}
+
+// Original receipts have already been applied. Give those owners just the two
+// additions, even when a separately purchased copy is in use in another room.
+export function grantGraphiteKitchenLighting(save: GameSave): GameSave {
+  if (!save.progress.packsOwned.includes('suiteGraphiteKitchen') || save.progress.graphiteKitchenLightingGranted) return save;
+  const progress = { ...save.progress, graphiteKitchenLightingGranted: true };
+  grantDecoration(progress, 'windowOakWide');
+  grantDecoration(progress, 'bathroomLightLedge');
+  return { ...save, progress };
+}
+
 // Delivery is replayed from immutable server receipts after a crash or restore.
 // Keep every applied receipt ID, independently of the bounded history UI.
 export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
@@ -33,10 +49,7 @@ export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
         progress.toyQuantities = { ...progress.toyQuantities, [id]: getToyOwnedCount(id as CatToyId, progress) + 1 };
         progress.toysUnlocked = add(progress.toysUnlocked);
         break;
-      case 'decoration':
-        progress.decorationQuantities = { ...progress.decorationQuantities, [id]: getDecorationOwnedCount(id as CatDecorationId, progress) + 1 };
-        progress.decorationsUnlocked = add(progress.decorationsUnlocked);
-        break;
+      case 'decoration': return grantDecoration(progress, id as CatDecorationId);
     }
     if (progress.storeGoal?.kind === kind && progress.storeGoal.id === id) progress.storeGoal = undefined;
   }
@@ -57,6 +70,7 @@ export function applyWalletOrder(save: GameSave, order: WalletOrder): GameSave {
           for (let i = 0; i < count; i++) grantFurniture(kind, itemId);
         }
         progress.packsOwned = [...(progress.packsOwned ?? []), id];
+        if (id === 'suiteGraphiteKitchen') progress.graphiteKitchenLightingGranted = true;
       }
       break;
     }

@@ -216,6 +216,8 @@ export type Progress = {
   roomsUnlocked: string[];
   /** Themed packs delivered to this save. */
   packsOwned: string[];
+  /** Includes both new purchases and the one-time update to the original kitchen. */
+  graphiteKitchenLightingGranted?: boolean;
   /** Cat beds the player owns. */
   bedsUnlocked: string[];
   /** Cat toys the player owns. */

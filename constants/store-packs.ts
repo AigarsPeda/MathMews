@@ -31,7 +31,9 @@ function roomPack(id: RoomPackId): StorePack {
   const items = [...contents.values()];
   const singlesTotal = items.reduce((total, { kind, itemId, count = 1 }) =>
     total + (prices[kind] as Record<string, number>)[itemId] * count, 0);
-  return { id, roomPack: id, coinPrice: Math.round(singlesTotal * .6 / 5) * 5, singlesTotal, items };
+  // An existing bundle can gain items while keeping its published price.
+  const coinPrice = 'coinPrice' in layout ? layout.coinPrice : Math.round(singlesTotal * .6 / 5) * 5;
+  return { id, roomPack: id, coinPrice, singlesTotal, items };
 }
 
 export const STORE_PACKS: readonly StorePack[] = [

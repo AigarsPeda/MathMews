@@ -70,7 +70,7 @@ for o in objs:
         if model == 'windowPlain' and part.name == 'Window muntin':
             part.location.y -= .0006
         if part.name.startswith(('Frosted globe diffuser','Indirect strip diffuser','Window glass','Reading diffuser','Mirror halo','Oak shelf diffuser','Votive flame','Pendant diffuser','Hood diffuser','Undercabinet light')) or (
-                name in ('suiteModern','suiteModernKitchen') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
+                name in ('suiteModern','suiteModernKitchen','suiteGraphiteKitchen') and part.name.startswith(('Sky blue glass','Paper lantern shade'))):
             glow(part)
     if model.startswith('window'):lit('Window',(-1,-y,1.66) if x < -2 else (x,.99,1.66),53,.85)
     if model=='winterTree':lit('Christmas',(x+.44,-y-.44,z+1.5),12,.51)
