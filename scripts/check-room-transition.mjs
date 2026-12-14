@@ -33,7 +33,7 @@ function load(id) {
 }
 const { useRoomTransition } = load('@/hooks/use-room-transition');
 const { HOME_ROOM_IDS, roomTravelDirection } = load('@/constants/home-rooms');
-assert.deepEqual(Array.from(HOME_ROOM_IDS), ['bedroom', 'livingRoom', 'kitchen', 'bathroom']);
+assert.deepEqual(Array.from(HOME_ROOM_IDS), ['bedroom', 'livingRoom', 'kitchen', 'bathroom', 'kidsRoom', 'office', 'diningRoom']);
 assert.equal(roomTravelDirection('livingRoom', 'bedroom'), -1);
 assert.equal(roomTravelDirection('livingRoom', 'kitchen'), 1);
 let pet = { type: 'cat', homeRoomId: 'livingRoom', catHomeRoomId: 'livingRoom' };
@@ -62,7 +62,7 @@ assert.equal(animations.length, 0, 'Room changes never wait for a slide animatio
 current.visit('livingRoom'); current = render();
 assert.equal(pet.homeRoomId, 'livingRoom');
 assert.equal(current.transition, null, 'A preloaded destination switches in the same update');
-current.ready('kitchen'); current.ready('bathroom');
+for (const room of HOME_ROOM_IDS) current.ready(room);
 for (const room of HOME_ROOM_IDS) {
   current.visit(room); current = render();
   assert.equal(pet.homeRoomId, room);

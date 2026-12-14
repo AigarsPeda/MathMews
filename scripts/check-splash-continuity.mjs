@@ -222,10 +222,13 @@ function finishGameHandoff() {
   game.props.onLayout();
   renderGate(); paint(); paint();
   assert.ok(flatten(renderGate()).some(node => node.props.accessibilityViewIsModal), 'Undecoded first cat texture must retain the loading cover');
+  const visualTimer = [...timers.values()].find(timer => timer.delay === 25_000);
+  assert.ok(visualTimer, 'Visual loading has its own stall deadline independent of cloud setup');
   const waitingProgress = flatten(renderGate()).find(node => node.type === 'ProgressBar').props.progress;
   assert.ok(waitingProgress < .95, 'Pending room frames must not fill the progress bar');
   release(); release();
   const partialProgress = flatten(renderGate()).find(node => node.type === 'ProgressBar').props.progress;
+  assert.ok(![...timers.values()].includes(visualTimer), 'Finishing one room renews the remaining scenes’ deadline');
   assert.ok(partialProgress > waitingProgress && partialProgress < .95, 'Each painted scene advances actual startup progress');
   paint(); paint();
   assert.ok(flatten(renderGate()).some(node => node.props.accessibilityViewIsModal), 'Another unfinished room must keep gameplay covered');

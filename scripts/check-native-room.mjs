@@ -1037,6 +1037,8 @@ React.useState = value => [memo(() => value, []), () => {}];
 mocks['react/jsx-runtime'] = { jsx: (type, props, key) => ({ type, props, key }), jsxs: (type, props, key) => ({ type, props, key }) };
 mocks['react-native'] = { View: 'View', ActivityIndicator: 'ActivityIndicator', StyleSheet: { absoluteFill: {}, flatten: v => v, create: v => v } };
 mocks['react-native-reanimated'] = { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(next) { this.value = next; } }), []) };
+mocks['./use-apartment-walls'] = { CutawayContext: { Provider: 'Cutaways' }, useCutaways: () => [] };
+mocks['./use-apartment-floor'] = { OpenFloor: 'OpenFloor' };
 mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
 mocks['./NativeWallWeather'] = { NativeWallWeather: 'WallWeather' };
@@ -1074,7 +1076,7 @@ assert.equal(startupVisualReadiness.at(-1), false, 'An unmeasured room must rese
 function sceneChildren(props) {
   slots = []; cursor = 0;
   const scene = NativeRoomScene(props).props.children.props.children;
-  return scene.type(scene.props).props.children.flat(Infinity).filter(Boolean);
+  return scene.type(scene.props).props.children.props.children.flat(Infinity).filter(Boolean);
 }
 const featherPlayback = { kind: 'segment', segment: registry.getSegment('playFeather') };
 const pointer = { value: undefined };
@@ -1154,7 +1156,7 @@ function renderCachedScene(props) {
   const root = NativeRoomScene(props).props.children.props.children;
   const surface = root.type(root.props);
   sceneRender = surface.props.renderCallback;
-  const children = surface.props.children.flat(Infinity).filter(Boolean);
+  const children = surface.props.children.props.children.flat(Infinity).filter(Boolean);
   effects.forEach(fn => fn()); return children;
 }
 function paintFrame() { sceneRender({ timeSinceLastFrame: 1 / 60 }); }

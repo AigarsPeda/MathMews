@@ -1,4 +1,4 @@
-// Device shadows with a deterministic fallback for Metal's iOS simulator.
+// DPCF shadows on devices and the Metal simulator. Migrate earlier patched installs too.
 import { readFileSync, writeFileSync } from 'node:fs';
 const root = new URL('../../node_modules/react-native-filament/', import.meta.url);
 if (JSON.parse(readFileSync(new URL('package.json', root))).version !== '1.11.0')
@@ -11,22 +11,19 @@ function patch(path, marker, before, after) {
 }
 patch('cpp/core/RNFLightManagerWrapper.h', 'bool getShadowMapsSupported()',
   'private: // JS API:', 'private: // JS API:\n  bool getShadowMapsSupported();');
-patch('cpp/core/RNFLightManagerWrapper.cpp', '#include <TargetConditionals.h>',
-  '#include <utils/Entity.h>', '#if defined(__APPLE__)\n#include <TargetConditionals.h>\n#endif\n#include <utils/Entity.h>');
 patch('cpp/core/RNFLightManagerWrapper.cpp', 'registerHybridGetter("shadowMapsSupported"',
   'void LightManagerWrapper::loadHybridMethods() {',
   'void LightManagerWrapper::loadHybridMethods() {\n  registerHybridGetter("shadowMapsSupported", &LightManagerWrapper::getShadowMapsSupported, this);');
 patch('cpp/core/RNFLightManagerWrapper.cpp', 'bool LightManagerWrapper::getShadowMapsSupported()',
   'void LightManagerWrapper::destroy(', `bool LightManagerWrapper::getShadowMapsSupported() {
-#if defined(__APPLE__) && TARGET_OS_SIMULATOR
-  return false;
-#else
   return true;
-#endif
 }
 
 void LightManagerWrapper::destroy(`);
-patch('cpp/core/RNFLightManagerWrapper.cpp', 'shadowOptions.mapSize = 1024',
+patch('cpp/core/RNFLightManagerWrapper.cpp', 'getShadowMapsSupported() {\n  return true;',
+  '#if defined(__APPLE__) && TARGET_OS_SIMULATOR\n  return false;\n#else\n  return true;\n#endif',
+  '  return true;');
+patch('cpp/core/RNFLightManagerWrapper.cpp', 'builder.shadowOptions(shadowOptions);',
   '    builder.castShadows(castShadows.value());', `    const bool enabled = castShadows.value() && getShadowMapsSupported();
     builder.castShadows(enabled);
     if (enabled) {
@@ -35,9 +32,14 @@ patch('cpp/core/RNFLightManagerWrapper.cpp', 'shadowOptions.mapSize = 1024',
       shadowOptions.stable = true;
       builder.shadowOptions(shadowOptions);
     }`);
+// Six 512x512 aperture maps cover fewer texels than two 1024x1024 maps.
+patch('cpp/core/RNFLightManagerWrapper.cpp', 'shadowOptions.shadowBulbRadius',
+  'shadowOptions.mapSize = 1024;', `const bool spot = lightType == LightManager::Type::SPOT || lightType == LightManager::Type::FOCUSED_SPOT;
+      shadowOptions.mapSize = spot ? 512 : 1024;
+      shadowOptions.shadowBulbRadius = spot ? 0.085f : 0.02f;`);
 for (const path of ['src/types/LightManager.ts', 'lib/typescript/types/LightManager.d.ts'])
   patch(path, 'readonly shadowMapsSupported:', 'export interface LightManager extends PointerHolder {',
-    'export interface LightManager extends PointerHolder {\n  /** False on iOS simulator, where Metal shadow sampling is unreliable. */\n  readonly shadowMapsSupported: boolean;');
+    'export interface LightManager extends PointerHolder {\n  readonly shadowMapsSupported: boolean;');
 patch('cpp/core/RNFViewWrapper.cpp', 'ShadowType::DPCF',
   '  pointee()->setShadowingEnabled(enabled);',
   '  pointee()->setShadowType(View::ShadowType::DPCF);\n  pointee()->setShadowingEnabled(enabled);');

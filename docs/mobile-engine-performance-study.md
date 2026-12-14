@@ -198,3 +198,24 @@ A live Hermes CPU profile of warmed kitchen/living-room switches also showed exp
 Temporary probes measured the interval from the room-switch handler to the destination's first drawing callback in the iPhone 18 Pro / iOS 27 debug simulator: living room 317 ms, kitchen 245 ms, repeated kitchen entry 243 ms. These are three observations, not a physical-device p95 or a GPU presentation measurement. Probes were removed afterward. Cold launch, furnished rendering and repeated room switches were checked in the live simulator.
 
 The circular runtime import between room activities and native room geometry was removed by extracting their shared coordinate projection. The pet-stat ring uses Skia's current PathBuilder API. Filament resource release uses a bounded idle callback followed by a timer instead of deprecated InteractionManager scheduling. Cleanup error reporting also accepts native string errors without replacing them with a secondary TypeError. Tests cover callback updates, stale frames after removal, deferred release and preservation of native error messages.
+
+### Apartment lighting follow-up (2026-12-14)
+
+The apartment now enables DPCF in the iOS simulator as well as device builds. The sun uses a 1024² map. The five fixed window openings, the dining skylight and each player-placed window request a 512² map each. The living room corner fill casts no additional shadow. Furnished rooms were visually checked in daylight, rain and at night on the iPhone 15 simulator. Physical iOS and Android GPU time and thermal impact still need measurement.
+
+Filament projects furniture shadows from the scene geometry. The floor weather atlas stores the glass outlines and closed sash patterns. Each placed window projects its own pattern using the current position, orientation and scale. Curtain coverage changes the brightness. Run `node scripts/3d/build-floor-weather.mjs` after changing a window model, its pane data, the glazed perimeter or the skylight position. Verify the shipped asset with `node scripts/check-native-shadows.mjs`.
+
+### Apartment pan measurements (2026-12-14)
+
+The furnished apartment ran in the iPhone 15 simulator on iOS 27.2 with a development build, rain and 206 registered drawing callbacks. After warm-up, each run started in the kids' room at normal zoom. XCUITest dragged from (343, 462) to (40, 315) and back from (45, 302) to (350, 453) twice at 240 points/s. Each sample covers approximately 11 seconds including settling.
+
+| Run | Filament callbacks/s | p95 interval | Mean time inside callback |
+| --- | ---: | ---: | ---: |
+| Before, first | 45.13 | 29 ms | 20.7 ms |
+| Before, second | 45.41 | 28 ms | 20.7 ms |
+| After, first | 59.64 | 18 ms | 12.6 ms |
+| After, second | 59.64 | 17 ms | 12.5 ms |
+
+The accelerated game clock advanced from night to morning between measurements. An intermediate run at night after the furniture and weather changes reached 59.89 callbacks/s with an 18 ms p95 interval. With the final changes, a stationary full-apartment view averaged 59.92 callbacks/s over 600 samples.
+
+Temporary instrumentation timed starts and elapsed work in Filament's outer render callback and was removed after testing. These measurements do not capture GPU presentation, input latency or sustained device performance. Keep the whole apartment loaded when repeating the test. Check that offscreen window particles resume at the correct phase with `node scripts/check-native-shadows.mjs`.

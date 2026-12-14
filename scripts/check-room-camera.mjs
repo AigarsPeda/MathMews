@@ -12,7 +12,7 @@ for (const name of ['enabled','minDistance','maxPointers','manualActivation','on
   Gesture.prototype[name] = function(value) { this.handlers[name] = value; return this; };
 const mocks = {
   react: { useMemo: memo, useCallback: (fn,deps) => memo(() => fn,deps), useEffect: () => {}, useState: value => { const slot = memo(() => ({ value }), []); return [slot.value, next => { slot.value = next; }]; } },
-  'react-native-reanimated': { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(v) { this.value = v; } }), []), withTiming: value => value, cancelAnimation() {} },
+  'react-native-reanimated': { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(v) { this.value = v; } }), []), withTiming: (value, options, done) => { done?.(true); return value; }, cancelAnimation() {} },
   'react-native-worklets': { scheduleOnRN: (fn,...args) => { rnCalls++; return fn(...args); } },
   'react-native-gesture-handler': { Gesture: { Pinch: () => new Gesture('pinch'), Pan: () => new Gesture('pan'), Simultaneous: (...gestures) => gestures } },
 };
@@ -138,10 +138,86 @@ for (const zoom of [1, 2.4]) {
   assert.equal(view.x.get(),0); assert.equal(view.y.get(),0);
 }
 
+{
+  const { apartmentFrame } = load('@/utils/room-camera');
+  const stops = [
+    { id: 'kitchen', x: 200, y: 95 }, { id: 'livingRoom', x: 0, y: 0 },
+    { id: 'bedroom', x: 400, y: 0 }, { id: 'bathroom', x: 200, y: -95 },
+  ];
+  const rest = apartmentFrame(320, 400);
+  const focus = { value: rest, get() { return this.value; }, set(value) { this.value = value; } };
+  const visits = [], swipes = [];
+  slots = []; index = 0;
+  const cam = renderRoomCamera(320, 400, true, false, true, 1, 0, focus,
+    { get: () => ({ id: 'ball', x: -40, y: 30 }) }, id => swipes.push(id), stops, id => visits.push(id));
+  const drag = cam.gesture[1].handlers;
+  function travel(dx, dy, success = true, finger = { x: 50, y: 85 }) {
+    const end = { x: finger.x + dx, y: finger.y + dy, velocityX: 0, velocityY: 0 };
+    const handler = { fail: () => assert.fail('Apartment drag should activate at 1×'), activate() {} };
+    drag.onTouchesDown({ allTouches: [finger] }, handler);
+    drag.onTouchesMove({ numberOfTouches: 1, allTouches: [end] }, handler);
+    drag.onStart();
+    drag.onUpdate({ translationX: dx, translationY: dy });
+    const moved = focus.get();
+    drag.onFinalize(end, success);
+    return moved;
+  }
+  assert.equal(travel(100, 47.5, false).x, 100, 'The rendered camera follows the finger before release');
+  assert.equal(focus.get().x, 0);
+  travel(12, 4);
+  travel(210, 92, true, { x: 160 - 40 * rest.scale, y: 200 + rest.y + 30 * rest.scale });
+  assert.deepEqual(swipes, ['ball']);
+  assert.deepEqual(visits, [], 'Short movements, cancellation and swatting do not change rooms');
+  travel(204, 92);
+  assert.deepEqual(visits, ['kitchen']);
+  assert.equal(focus.get().scale, rest.scale);
+  focus.set(rest);
+  travel(186, -98);
+  assert.deepEqual(visits, ['kitchen', 'bathroom']);
+  console.log('Verified fixed apartment framing, continuous panning, cancellation, room selection and ball priority.');
+
+  slots = []; index = 0;
+  const fit = { x: 65, y: 0, scale: .3 };
+  focus.set(rest);
+  const wide = renderRoomCamera(320,400,true,false,true,1,0,focus,undefined,undefined,stops,
+    id => visits.push(id),fit);
+  const [shrink, move] = wide.gesture.map(g => g.handlers);
+  const middle = { focalX: 160, focalY: 200 };
+  function pinchBy(factor) {
+    shrink.onStart(middle);
+    shrink.onUpdate({ ...middle, scale: factor });
+    shrink.onFinalize();
+  }
+  pinchBy(.7);
+  assert.equal(wide.scale.get(), 1, 'Keep the native viewport at full size');
+  assert.equal(focus.get().scale, rest.scale * .7);
+  const first = focus.get();
+  move.onStart();
+  move.onUpdate({ translationX: 70, translationY: 20 });
+  move.onFinalize({ velocityX: 0, velocityY: 0 }, true);
+  assert.ok(focus.get().x > first.x);
+  assert.equal(focus.get().scale, first.scale, 'Panning at a wider zoom stays zoomed out');
+  pinchBy(.1);
+  assert.deepEqual(focus.get(), fit);
+  pinchBy(.2);
+  assert.deepEqual(focus.get(), fit);
+  assert.equal(visits.length, 2, 'Zooming out does not select another room');
+  pinchBy(5);
+  assert.equal(focus.get().scale, rest.scale);
+  assert.equal(visits.at(-1), 'kitchen', 'Pinching back in snaps to the nearest room');
+  focus.set(rest);
+  pinchBy(2);
+  assert.equal(wide.scale.get(), 2, 'Room-detail zoom is still available');
+  pinchBy(.1);
+  assert.equal(wide.scale.get(), 1);
+  assert.deepEqual(focus.get(), fit, 'A continuous pinch can cross from detail to full apartment');
+  console.log('Verified apartment zoom-out, intermediate pan, full fit and snap back to a room.');
+}
+
 const { frameCatCare } = load('@/utils/room-camera');
 // Isolate projection math from the furniture registry and collision data.
 const ROOM_SPAN = 8;
-mocks['@/utils/native-room-world'] = { ROOM_SPAN };
+mocks['@/utils/native-room-geometry'] = { ROOM_SPAN };
 const { showCatFur } = load('@/utils/native-room-camera');
 for (const width of [320, 390, 768]) {
   const catScale = .45;

@@ -314,10 +314,18 @@
     "moveItemdown": "Move {{name}} down",
     "rooms": {
       "livingRoom": "Living room",
+      "diningRoom": "Dining area",
+      "kidsRoom": "Kids’ room",
+      "office": "Study",
       "bedroom": "Bedroom",
       "bathroom": "Bathroom",
       "kitchen": "Kitchen"
     },
+    "apartment": "Apartment",
+    "apartmentLeft": "Rotate left",
+    "apartmentRight": "Rotate right",
+    "apartmentZoom": "Zoom in",
+    "apartmentFit": "Show whole apartment",
     "floorPlan": "Floor plan",
     "roomWithCat": "{{room}}. {{name}} is here.",
     "chooseRoom": "Choose a room",
@@ -1563,6 +1571,8 @@
       "rooms": "Room sets",
       "collections": "Collections"
     },
+    "packStorage": "Pack items unused in this layout stay in storage.",
+    "windowExteriorOnly": "Place this window or curtain on an exterior wall in another room.",
     "packIncludes": "Includes walls, flooring and furniture. Buying the set leaves your room as it is.",
     "packChoose": "Which room would you like to furnish?",
     "packApply": "Furnish room",

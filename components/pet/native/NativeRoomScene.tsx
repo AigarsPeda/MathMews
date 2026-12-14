@@ -1,3 +1,7 @@
+import { apartmentMotion, apartmentFrameAt, type ArrivalFrame, type journeyFrame, translated, type ApartmentObjects, type ApartmentTarget } from '@/utils/apartment-world';
+import { PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
+import { cutawayForWall, wallProgressAt, mountedScale } from '@/utils/apartment-walls';
+import { CutawayContext, foregroundMotion, useApartmentWalls, useCutaways, type WallMotion } from './use-apartment-walls';
 import { isRockingChair } from '@/constants/sofa-decorations';
 import { buildRugSurfaces, rollingToyPosition } from '@/utils/native-ground-support';
 import { cushionNames, seatIndex, shadeSwing, STILL_SHADE, type SeatPressure } from '@/utils/native-soft-contact';
@@ -13,10 +17,11 @@ import { itemInteraction } from '@/constants/item-interactions';
 import { NativeItemInteraction } from './NativeItemInteraction';
 import { NativeFireplace } from './NativeFireplace';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
-import type { CareView } from '@/utils/room-camera';
-import { configureRoomCamera, showCatFur } from '@/utils/native-room-camera';
+import { apartmentFrame, APARTMENT_ZOOM, type CareView } from '@/utils/room-camera';
+import { apartmentGroundY, configureRoomCamera, showCatFur, type RoomViewport } from '@/utils/native-room-camera';
 import { registerRoomModelWarmup } from '@/utils/native-model-warmup';
 import type { HomeRoomId } from '@/constants/home-rooms';
+import { OpenFloor, useApartmentFloor } from './use-apartment-floor';
 import { prepareModel, clearPreparedModels } from 'react-native-filament';
 import { useFilamentSharedValue } from '@/hooks/use-filament-shared-value';
 import { advanceSpotlightAim, type SpotlightAim } from '@/utils/native-spotlight-aim';
@@ -66,8 +71,15 @@ import { RecoveryBoundary } from '@/components/recovery/RecoveryBoundary';
 import { SceneLoadGuard } from '@/components/recovery/SceneLoadGuard';
 import { enableSimpleGraphicsForSession } from '@/lib/graphics-mode';
 import type { PetPlaybackState } from '@/pet-display/types';
-export type NativeRoomPicker = { pick: (x: number, y: number) => Promise<string | undefined> };
+export type NativeRoomPicker = { target?: (x: number, y: number) => Promise<ApartmentTarget | undefined>; pick: (x: number, y: number) => Promise<string | undefined> };
 type Props = {
+  onLoadStage?: (stage: number) => void;
+  apartmentObjects?: ApartmentObjects;
+  apartmentFocus?: HomeRoomId;
+  followCat?: boolean;
+  journey?: Parameters<typeof journeyFrame>[0];
+  surroundings?: (onReady: () => void) => React.ReactNode;
+  apartmentArea?: ApartmentFloor;
   careView?: SharedValue<CareView>;
   manualScale?: SharedValue<number>;
   petting?: CatPetting;
@@ -114,25 +126,29 @@ type Props = {
   onAnimationComplete?: () => void;
   onStepComplete?: (index: number) => void;
 };
-function RoomModel({ id, onReady }: { id: string; onReady?: () => void }) {
+function RoomModel({ id, onReady, area, motion }: { motion?: WallMotion; id: string; area?: ApartmentFloor; onReady?: () => void }) {
   const model = useModel(NATIVE_MODEL_SOURCES[id] ?? NATIVE_MODEL_SOURCES.room1);
+  useApartmentWalls(model.state === 'loaded' ? model.asset : undefined, motion);
+  useApartmentFloor(model.state === 'loaded' ? model.asset : undefined, area);
   useModelShadows(model.state === 'loaded' ? model.asset : undefined);
   useEffect(() => { if (model.state === 'loaded') onReady?.(); }, [model.state, onReady]);
-  return null;
+  return area?.social && model.state === 'loaded' ? <OpenFloor area={area} asset={model.asset}/> : null;
 }
 // The floor slab is the only mesh whose finish differs below the skirting.
 // Keep the original one-asset path for matching sets.
-function MixedRoom({ wallId, floorId, onReady }: { wallId: string; floorId: string; onReady: () => void }) {
+function MixedRoom({ wallId, floorId, onReady, area, motion }: { motion?: WallMotion; area?: ApartmentFloor; wallId: string; floorId: string; onReady: () => void }) {
   const { scene } = useFilamentContext();
   const wallModel = useModel(NATIVE_MODEL_SOURCES[wallId], { addToScene: false });
   const floorModel = useModel(NATIVE_MODEL_SOURCES[floorId], { addToScene: false });
   const walls = wallModel.state === 'loaded' ? wallModel.asset : undefined;
   const floor = floorModel.state === 'loaded' ? floorModel.asset : undefined;
+  useApartmentWalls(walls, motion);
+  useApartmentFloor(floor, area);
   useModelShadows(walls);
   useModelShadows(floor);
   useWorkletEffect(() => {
     'worklet';
-    if (!walls || !floor) return;
+    if (!walls?.isValid || !floor?.isValid) return;
     const oldSlab = walls.getFirstEntityByName('Cream floor');
     const newSlab = floor.getFirstEntityByName('Cream floor');
     if (!oldSlab || !newSlab) return;
@@ -142,13 +158,21 @@ function MixedRoom({ wallId, floorId, onReady }: { wallId: string; floorId: stri
     return () => { 'worklet'; scene.removeEntities(parts); };
   });
   useEffect(() => { if (walls && floor) onReady(); }, [walls, floor, onReady]);
-  return null;
+  return area?.social ? <OpenFloor area={area} asset={floor}/> : null;
 }
 // The final eighth of the authored bowl clip resets the portion for reuse.
 const [mealFrames, mealRate] = CAT_ANIMATION_CLIPS.eating;
 const bowlBeforeRefill = .875 * mealFrames / mealRate;
 
-const RoomObject = memo(function RoomObject({ object, rugs, support, castFireShadows, watchTarget, mealClock, careFocus, curtainProgress, lightning, windows, world, worldClock, editingObject, previewReset, spotlightPose, catPosition, pressure, rockingMotion, hangingBall, floorToy, plantLeaf, pawPositions, playingId, playContact, catPresent, active, lightingActive, reduceMotion, roomWidth, catRadius, onPosition, onReleaseBall, travel, activityKey, airflow, onReady, registerPickEntities }: {
+const NO_RUGS: ReturnType<typeof buildRugSurfaces> = [];
+const NO_AIRFLOW: AirflowSource[] = [];
+const NO_WINDOWS: NativeRoomObject[] = [];
+function stationaryFrame() {
+  'worklet';
+}
+
+const RoomObject = memo(function RoomObject({ offset, object, readyKey, wallRise, rugs, support, castFireShadows, watchTarget, mealClock, careFocus, curtainProgress, lightning, windows, viewport, world, worldClock, editingObject, previewReset, spotlightPose, catPosition, pressure, rockingMotion, hangingBall, floorToy, plantLeaf, pawPositions, playingId, playContact, catPresent, active, lightingActive, reduceMotion, roomWidth, catRadius, onPosition, onReleaseBall, travel, activityKey, airflow, onReady, registerPickEntities }: {
+  readyKey?: string;
   registerPickEntities?: (id: string, entities: { id: number }[]) => () => void;
   lightning: ISharedValue<number>;
   spotlightPose?: ISharedValue<SpotlightAim | undefined>;
@@ -157,7 +181,9 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   worldClock?: WorldClock;
   curtainProgress: ISharedValue<CurtainProgress>;
   windows: NativeRoomObject[];
+  viewport?: ISharedValue<RoomViewport>;
   object: NativeRoomObject;
+  wallRise?: ISharedValue<number>;
   rugs: ReturnType<typeof buildRugSurfaces>;
   support?: NativeRoomObject;
   castFireShadows: boolean;
@@ -165,6 +191,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   careFocus?: ISharedValue<CareView>;
   mealClock?: ISharedValue<{ name: string; time: number }>;
   onReady?: (key: string) => void;
+  offset?: Vec3;
   world: DiscreteDynamicWorld;
   catPosition: ISharedValue<Vec3>;
   pressure: ISharedValue<SeatPressure | undefined>;
@@ -195,8 +222,8 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   const modelMetadata = NATIVE_MODEL_CATALOG[object.modelId];
   const model = useModel(NATIVE_MODEL_SOURCES[object.modelId], { shouldReleaseSourceData: false });
   useEffect(() => {
-    if (model.state === 'loaded') onReady?.(`${object.instanceId}:${object.modelId}`);
-  }, [model.state, object.instanceId, object.modelId, onReady]);
+    if (model.state === 'loaded') onReady?.(readyKey ?? `${object.instanceId}:${object.modelId}`);
+  }, [model.state, object.instanceId, object.modelId, onReady, readyKey]);
   const entity = model.state === 'loaded' ? model.rootEntity : undefined;
   const asset = model.state === 'loaded' ? model.asset : undefined;
   useModelShadows(asset);
@@ -253,16 +280,18 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   }, [asset, object.modelId, transformManager]);
   const leafStates = useSharedValue<PlantLeafState[]>([]);
   const leafBends = useSharedValue<number[]>([]);
+  const leavesMoving = useSharedValue(false);
   const leafCooldown = useSharedValue(0);
   const leafTouch = useSharedValue<{ index: number; age: number } | undefined>(undefined);
   const previousLeaves = useSharedValue<{ points: Vec3[]; paws: Vec3[]; edge?: number } | undefined>(undefined);
   useEffect(() => {
     leafStates.value = leaves.map(() => attachedPlantLeaf());
     leafBends.value = leaves.map(() => 0);
+    leavesMoving.value = false;
     leafCooldown.value = 0;
     leafTouch.value = undefined;
     previousLeaves.value = undefined;
-  }, [leaves, leafStates, leafBends, leafCooldown, leafTouch, previousLeaves]);
+  }, [leaves, leafStates, leafBends, leavesMoving, leafCooldown, leafTouch, previousLeaves]);
   const previousContact = useSharedValue<{ ball: Vec3; paws: Vec3[] } | undefined>(undefined);
   const swing = useSharedValue({ x: 0, z: 0, vx: 0, vz: 0, touching: false });
   const animator = useAnimator(model.state === 'loaded' ? model.asset : undefined);
@@ -293,6 +322,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   const previewIdentity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
   const appliedPreview = useSharedValue<number[]>([]);
   const appliedReset = useSharedValue(0);
+  const mountedRise = useSharedValue(1);
   useEffect(() => { appliedPreview.value = []; }, [appliedPreview, entity]);
   useWorkletEffect(() => {
     'worklet';
@@ -306,6 +336,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
         appliedReset.value = reset;
       } else if (reset !== appliedReset.value || !appliedPreview.value.length || nativeRoomPoseMatches(object, appliedPreview.value)) {
         transformManager.setTransform(entity, initialTransform);
+        mountedRise.value = 1;
         appliedPreview.value = [];
         appliedReset.value = reset;
       }
@@ -330,6 +361,25 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
   const motionActive = active;
   const mealBowl = isFoodBowlDecorationId(object.modelId);
   const lastBowlTime = useSharedValue(0);
+  const hasClip = !!animator?.getAnimationCount();
+  const animate = hasClip && !(worldClock && clockHands.length) && !object.bathroom && objectAnimationOn && lampAnimationOn
+    && (!modelMetadata.wind || airflowStrength(center, airflow) > 0);
+  const softSupport = support && cushionNames(support.modelId).length > 0;
+  const compressed = useSharedValue(false);
+  const wallAxis = object.wallAxis;
+  // Most wall decorations only need one transform per change in wall height.
+  // Their independent light, curtain and interaction callbacks stay live.
+  const mount = useCallback(() => {
+    'worklet';
+    if (!entity || !wallRise || wallAxis === undefined) return;
+    const rise = wallRise.value;
+    if (rise === mountedRise.value) return;
+    mountedRise.value = rise;
+    const size = mountedScale(rise, wallAxis, centerY);
+    transformManager.setTransform(entity, rise === 1 ? initialTransform :
+      initialTransform.scaling([size, size, size])
+        .translate([centerX * (1 - size), (centerY - .07) * (1 - size), centerZ * (1 - size)]));
+  }, [entity, wallRise, mountedRise, wallAxis, centerX, centerY, centerZ, initialTransform, transformManager]);
   const render = useCallback(({ timeSinceLastFrame }: {
     timeSinceLastFrame: number;
   }) => {
@@ -350,12 +400,16 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
         }
       } else {
         const load = resetParts ? undefined : pressure.value;
-        for (const part of softParts) {
-          const depth = load?.id === object.instanceId ? load.depths[part.index] ?? 0 : 0;
+        const pressed = load?.id === object.instanceId;
+        if (pressed || compressed.value) {
+          compressed.value = pressed;
           const chair = isRockingChair(object.modelId);
           const base = chair ? .59 : .48, height = chair ? .10 : .22;
-          transformManager.setTransform(part.entity, depth ? part.transform.translate([0, -base, 0])
-            .scaling([1, 1 - depth / height, 1]).translate([0, base, 0]) : part.transform);
+          for (const part of softParts) {
+            const depth = pressed ? load.depths[part.index] ?? 0 : 0;
+            transformManager.setTransform(part.entity, depth ? part.transform.translate([0, -base, 0])
+              .scaling([1, 1 - depth / height, 1]).translate([0, base, 0]) : part.transform);
+          }
         }
       }
     }
@@ -378,25 +432,37 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
     if (appliedPreview.value.length) {
       if (reset === appliedReset.value && !nativeRoomPoseMatches(object, appliedPreview.value)) return;
       transformManager.setTransform(entity, initialTransform);
+      mountedRise.value = 1;
       appliedPreview.value = [];
       appliedReset.value = reset;
     }
+    if (wallRise && object.wallAxis !== undefined) {
+      mount();
+      if (wallRise.value < 1) return;
+    }
     if (bedCover) {
       const target = travel?.bed?.instanceId === object.instanceId && travel.bed.phase !== 'uncover' ? 1 : 0;
-      const lift = reduceMotion ? target : coverLift.value + (target - coverLift.value)
-        * (1 - Math.exp(-Math.min(1 / 15, active ? timeSinceLastFrame : 0) * 4));
-      coverLift.value = lift;
-      const anchor = bedCover.transform.translation;
-      transformManager.setTransform(bedCover.entity, bedCover.transform.translate(anchor.map(v => -v) as Vec3)
-        .scaling([1, 1 + 5.6 * lift, 1]).translate(anchor));
+      const current = coverLift.value;
+      if (target !== current) {
+        const lift = reduceMotion || Math.abs(target - current) < .0001 ? target : current + (target - current)
+          * (1 - Math.exp(-Math.min(1 / 15, active ? timeSinceLastFrame : 0) * 4));
+        coverLift.value = lift;
+        const anchor = bedCover.transform.translation;
+        transformManager.setTransform(bedCover.entity, bedCover.transform.translate(anchor.map(v => -v) as Vec3)
+          .scaling([1, 1 + 5.6 * lift, 1]).translate(anchor));
+      }
     }
     if (bathroomParts.length) {
-      const motion = advanceBathroomMotion(bathroomMotion.value, object.instanceId, travel?.bathroom,
+      const previous = bathroomMotion.value;
+      const motion = advanceBathroomMotion(previous, object.instanceId, travel?.bathroom,
         timeSinceLastFrame, active, reduceMotion);
+      const dry = !previous.runningWater && !motion.runningWater;
       bathroomMotion.value = motion;
       const height = modelMetadata.bathroom?.sprayHeight ?? 0;
       for (let i = 0; i < bathroomParts.length; i++) {
         const part = bathroomParts[i];
+        if (part.name === 'Toilet lid hinge' ? motion.lid === previous.lid
+          : dry && !part.name.startsWith('Bath water glint')) continue;
         const anchor = part.transform.translation;
         let local = part.transform;
         if (part.name === 'Toilet lid hinge') local = local.translate(anchor.map(v => -v) as Vec3)
@@ -448,6 +514,9 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
       }
       return;
     }
+    // Static furniture already has its transform from the mounting effect.
+    if (!object.movable && !softSupport && !hanging && !clockHands.length && !leaves.length
+      && !flight.value && travel?.sofaBallRoll?.ballId !== object.instanceId && !animate) return;
     const s = { ...clock.value };
     s.time += Math.min(1 / 15, timeSinceLastFrame);
     let transform = initialTransform;
@@ -467,7 +536,8 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
       if (activityKey && attemptedSwat.value !== activityKey && index >= 0
         && pawContactImpulse(start, paws[index], prior?.paws[index], timeSinceLastFrame, radius)) {
         attemptedSwat.value = activityKey;
-        sendRelease(activityKey, { ...roll, start });
+        sendRelease(activityKey, offset ? { ...roll, start: translated(start, offset, -1),
+          edge: translated(roll.edge, offset, -1), end: translated(roll.end, offset, -1) } : { ...roll, start });
       }
       previousContact.value = { ball: start, paws };
     }
@@ -535,7 +605,9 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
       let position = transformManager.getTransform(entity).translation;
       // Recover only to the nearest floor boundary, never to the original placement.
       const edge = Math.max(0, 2.4 - radius);
-      const contained: Vec3 = [Math.max(-edge, Math.min(edge, position[0])), Math.max(FLOOR_Y + radius, position[1]), Math.max(-edge, Math.min(edge, position[2]))];
+      const x = offset?.[0] ?? 0, z = offset?.[2] ?? 0;
+      const contained: Vec3 = [Math.max(x-edge, Math.min(x+edge, position[0])),
+        Math.max(FLOOR_Y + radius, position[1]), Math.max(z-edge, Math.min(z+edge, position[2]))];
       if (contained.some((v, i) => Math.abs(v - position[i]) > .001)) {
         body.setPosition(...contained);
         position = contained;
@@ -594,15 +666,15 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
       s.report += timeSinceLastFrame;
       if (s.report > .1 || landed) {
         s.report = 0;
-        const point = projectWorld(position, roomWidth);
+        const point = projectWorld(offset ? translated(position, offset, -1) : position, roomWidth);
         if (landed || Math.hypot(point.x - s.screenX, point.y - s.screenY) > .75) {
           s.screenX = point.x;
           s.screenY = point.y;
-          notify(object.instanceId, point.x, point.y, bodyCenter, landed);
+          notify(object.instanceId, point.x, point.y, offset ? translated(bodyCenter, offset, -1) : bodyCenter, landed);
         }
       }
     }
-    transformManager.setTransform(entity, transform);
+    if (object.movable || softSupport) transformManager.setTransform(entity, transform);
     if (hanging) {
       const anchor = hanging.transform.translation;
       const ball = transformManager.getWorldTransform(hanging.ball).translation;
@@ -631,16 +703,30 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
           .rotate(hand.name === 'Hour hand' ? angles.hour : angles.minute, [0, 0, 1]).translate([0, .6, z]));
       }
     }
-    if (animator && animator.getAnimationCount() > 0 && !(worldClock && clockHands.length) && !object.bathroom && objectAnimationOn && lampAnimationOn && (!modelMetadata.wind || airflowStrength(center, airflow) > 0)) {
+    if (animator && animate) {
       animator.applyAnimation(0, s.time);
       animator.updateBoneMatrices();
     }
     if (leaves.length) {
+      // Distant plants at rest need no per-leaf matrix reads. Keep simulating
+      // a touched plant until the last leaf has settled or grown back.
+      const paws = catPresent ? pawPositions.value : [];
+      const reach = .25 * object.scale + .18 * catRadius;
+      let simulate = leavesMoving.value || airflow.length > 0 || playingId === object.instanceId;
+      for (let i = 0; !simulate && i < paws.length; i++) {
+        const paw = paws[i];
+        simulate = Math.abs(paw[0] - center[0]) <= halfSize[0] + reach &&
+          Math.abs(paw[2] - center[2]) <= halfSize[2] + reach;
+      }
+      if (!simulate) {
+        if (previousLeaves.value) previousLeaves.value = undefined;
+        clock.value = s;
+        return;
+      }
       const dt = Math.max(0, Math.min(1 / 15, timeSinceLastFrame));
       const states = [...leafStates.value];
       const bends = [...leafBends.value];
       leafCooldown.value = Math.max(0, leafCooldown.value - dt);
-      const paws = catPresent ? pawPositions.value : [];
       const contact = leafTouch.value;
       if (contact) leafTouch.value = contact.age > .9 ? undefined : { ...contact, age: contact.age + dt };
       const edge = playingId === object.instanceId ? travel?.plantLeafIndex : undefined;
@@ -694,20 +780,33 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
         // flapping and lets them ease back when the draft stops or moves away.
         const gust = .22 + .14 * Math.sin(s.time * .9) + .06 * Math.sin(s.time * 1.4 + .4);
         const priorBend = i < bends.length ? bends[i] : 0;
-        const bend = falling ? 0 : priorBend + (wind * gust + touch - priorBend) * (1 - Math.exp(-dt * (touch ? 22 : 6)));
+        const eased = priorBend + (wind * gust + touch - priorBend) * (1 - Math.exp(-dt * (touch ? 22 : 6)));
+        const bend = falling || Math.abs(eased) < .000001 ? 0 : eased;
         bends[i] = bend;
+        if (!bend && state.age < 0) {
+          transformManager.setTransform(leaf.entity, leaf.transform);
+          continue;
+        }
         const angle = falling ? state.angle : bend * .07 * Math.sin(s.time * 3 + i * .6);
         transformManager.setTransform(leaf.entity, leaf.transform.translate(anchor.map(v => -v) as Vec3)
           .scaling([state.scale, state.scale, state.scale]).rotate(angle, [1, 0, 0]).rotate(bend, bendAxis).translate(location));
       }
       leafStates.value = states;
       leafBends.value = bends;
+      leavesMoving.value = !!leafTouch.value || states.some(state => state.age >= 0)
+        || bends.some(bend => bend !== 0);
       previousLeaves.value = { points, paws, edge };
       if (playingId === object.instanceId) plantLeaf.value = target;
     }
     clock.value = s;
-  }, [activityKey, attemptedSwat, flight, sendRelease, reportDragFrame, motionActive, mealBowl, mealClock, careFocus, lastBowlTime, modelMetadata, editingObject, previewReset, appliedPreview, appliedReset, previewIdentity, reduceMotion, airflow, animator, lampAnimationOn, objectAnimationOn, bedCover, coverLift, bathroomParts, bathroomMotion, body, catPresent, catPosition, catRadius, center, chase, chaseTime, pushed, pin, clock, worldClock, clockHands, entity, hanging, hangingBall, floorToy, initialTransform, leafStates, leafBends, leafCooldown, leafTouch, leaves, notify, object, pawPositions, plantLeaf, previousLeaves, playContact, playingId, radius, rockingMotion, roomWidth, previousContact, rugs, swing, softParts, shade, pressure, support, transformManager, travel]);
-  RenderCallbackContext.useRenderCallback(render, [render]);
+  }, [halfSize, leavesMoving, offset, wallRise, mount, mountedRise, compressed, softSupport, animate, activityKey, attemptedSwat, flight, sendRelease, reportDragFrame, motionActive, mealBowl, mealClock, careFocus, lastBowlTime, modelMetadata, editingObject, previewReset, appliedPreview, appliedReset, previewIdentity, reduceMotion, airflow, animator, bedCover, coverLift, bathroomParts, bathroomMotion, body, catPresent, catPosition, catRadius, center, chase, chaseTime, pushed, pin, clock, worldClock, clockHands, entity, hanging, hangingBall, floorToy, initialTransform, leafStates, leafBends, leafCooldown, leafTouch, leaves, notify, object, pawPositions, plantLeaf, previousLeaves, playContact, playingId, radius, rockingMotion, roomWidth, previousContact, rugs, swing, softParts, shade, pressure, support, transformManager, travel]);
+  // Select before crossing into Filament. Even entering the animation
+  // worklet unpacks its captures for each object on every frame.
+  const dynamic = entity && (editingObject || object.movable || softSupport || hanging || bedCover ||
+    clockHands.length || leaves.length || softParts.length || bathroomParts.length || mealBowl ||
+    isRockingChair(object.modelId) || travel?.sofaBallRoll || animate);
+  const frame = dynamic ? render : wallRise ? mount : stationaryFrame;
+  RenderCallbackContext.useRenderCallback(frame, [frame]);
   const interaction = asset && (modelMetadata.interactionParts?.length || itemInteraction(object.modelId)?.power)
     ? <NativeItemInteraction asset={asset} object={object} active={lightingActive} reduceMotion={reduceMotion}/> : null;
   if (asset && object.modelId === 'livingFireplaceCream')
@@ -722,7 +821,7 @@ const RoomObject = memo(function RoomObject({ object, rugs, support, castFireSha
     return <>{interaction}<NativeLampGlow asset={asset} modelId={object.modelId} poweredOn={object.poweredOn === true}/></>;
   return asset && (worldClock || watchTarget) && isWindowLightSource(object.modelId)
     ? <>{interaction}{worldClock && <NativeWindowPane asset={asset} clock={worldClock} lightning={lightning} active={lightingActive}/>}
-      <NativeWindowWeather lightning={lightning} watchTarget={watchTarget} object={object} editingObject={editingObject} clock={worldClock} active={lightingActive} reduceMotion={reduceMotion}/></> : interaction;
+      <NativeWindowWeather viewport={viewport} lightning={lightning} watchTarget={watchTarget} object={object} editingObject={editingObject} clock={worldClock} active={lightingActive} reduceMotion={reduceMotion}/></> : interaction;
 });
 
 // Only these model children consume room lighting activity. Static furniture
@@ -744,9 +843,10 @@ function Scene(props: Props) {
   const homeRoomId = props.homeRoomId;
   useEffect(() => {
     if (!homeRoomId) return;
-    const unregister = registerRoomModelWarmup(homeRoomId, source => prepareModel(engine, workletContext, source));
-    return () => { unregister(); clearPreparedModels(engine); };
-  }, [engine, workletContext, homeRoomId]);
+    const ids = props.surroundings ? PLAN_ROOMS.map(r => r.id) : [homeRoomId];
+    const remove = ids.map(id => registerRoomModelWarmup(id, source => prepareModel(engine, workletContext, source)));
+    return () => { remove.forEach(fn => fn()); clearPreparedModels(engine); };
+  }, [engine, workletContext, homeRoomId, props.surroundings]);
   const pickEntities = useRef(new Map<number, string>());
   const registerPickEntities = useCallback((id: string, entities: { id: number }[]) => {
     const registry = pickEntities.current;
@@ -774,13 +874,33 @@ function Scene(props: Props) {
   const manual = useFilamentSharedValue(props.manualScale ?? defaultScale, 1);
   const roomWidth = props.world.width;
   const cameraAspect = useSharedValue(0);
-  const lastFocus = useSharedValue({ x: 0, y: 0, scale: 1, width: 0 });
+  const arrival = useSharedValue<ArrivalFrame | undefined>(undefined);
+  const lastFocus = useSharedValue({ x: 0, y: 0, scale: 1, width: 0, height: 0, room: props.apartmentFocus,
+    reduceMotion: false, settling: false, cutCount: 0 });
   useEffect(() => { cameraAspect.value = 0; }, [camera, cameraAspect]);
-  const rugs = useMemo(() => buildRugSurfaces(props.world), [props.world]);
-  const windows = useMemo(() => props.world.objects.filter(object => isWindowLightSource(object.modelId)), [props.world.objects]);
-  const shadowLights = useMemo(() => shadowCastingLocalLightIds(props.world.objects), [props.world.objects]);
+  const objects = props.apartmentObjects?.objects ?? props.world.objects;
+  // Yield between batches on cold start. All models stay mounted when
+  // changing focus, and startup remains covered until every model is ready.
+  const [limit, setLimit] = useState(16);
+  const batching = !!props.apartmentObjects && limit < objects.length;
+  useEffect(() => {
+    if (!batching) return;
+    const frame = requestAnimationFrame(() => setLimit(count => count + 16));
+    return () => cancelAnimationFrame(frame);
+  }, [batching, limit]);
+  const offset = props.apartmentObjects?.offset;
+  const sceneTravel = useMemo(() => apartmentMotion(props.travel, offset), [props.travel, offset]);
+  const drawWorld = useMemo(() => objects === props.world.objects ? props.world : { ...props.world, objects }, [objects, props.world]);
+  const rugs = useMemo(() => buildRugSurfaces({ objects }), [objects]);
+  const windows = useMemo(() => objects.filter(object => isWindowLightSource(object.modelId)), [objects]);
+  const shadowLights = useMemo(() => shadowCastingLocalLightIds(objects), [objects]);
   const catPresent = props.catPresent !== false;
-  const objectKeys = props.world.objects.map(object => `${object.instanceId}:${object.modelId}`);
+  const targets = props.apartmentObjects?.targets;
+  const objectKey = (object: NativeRoomObject) => {
+    const target = targets?.get(object.instanceId);
+    return (target ? target.room + ':' + target.id : object.instanceId) + ':' + object.modelId;
+  };
+  const objectKeys = objects.map(objectKey);
   const catKey = `${props.roomId ?? 'room1'}:${catPresent ? props.skinId ?? 'orange' : 'empty'}${catPresent && props.entryId !== undefined ? `:${props.entryId}` : ''}`;
   const visualKey = `${catKey}:${objectKeys.join(',')}`;
   const [readyObjects, setReadyObjects] = useState<Record<string, true>>({});
@@ -790,7 +910,7 @@ function Scene(props: Props) {
   const [catReadyFor, setCatReadyFor] = useState<string | null>(null);
   // Home publishes arrival before the scheduler publishes its first path.
   // Keep the prepared model hidden until that path can pose its first frame.
-  const renderCat = catPresent && (props.entryId === undefined || !!props.travel || catReadyFor === catKey);
+  const renderCat = catPresent && (!!props.apartmentObjects || props.entryId === undefined || !!props.travel || catReadyFor === catKey);
   const catModel = useCatModel(props.skinId, renderCat);
   const catAsset = renderCat && catModel.state === 'loaded' ? catModel.asset : undefined;
   const fur = useMemo(() => catAsset?.getFirstEntityByName?.('Short plush fur'), [catAsset]);
@@ -802,21 +922,32 @@ function Scene(props: Props) {
     if (fur) furState.value = undefined;
   });
   const [paintedFor, setPaintedFor] = useState<string | null>(null);
-  const ready = roomReady && catModel.state === 'loaded' && objectKeys.every(key => readyObjects[key]) && (!catPresent || catReadyFor === catKey);
+  const [surroundingsReady, setSurroundingsReady] = useState(false);
+  const markSurroundingsReady = useCallback(() => setSurroundingsReady(true), []);
+  const hasSurroundings = !!props.surroundings;
+  const ready = (hasSurroundings ? surroundingsReady : roomReady) && catModel.state === 'loaded' && objectKeys.every(key => readyObjects[key]) && (!catPresent || catReadyFor === catKey);
   const painted = paintedFor === visualKey;
+  const { onLoadStage } = props;
+  const stage = Object.keys(readyObjects).length + Number(surroundingsReady) + Number(catModel.state === 'loaded') + Number(ready);
+  useEffect(() => {
+    if (hasSurroundings && !painted) onLoadStage?.(stage);
+  }, [hasSurroundings, painted, onLoadStage, stage]);
   const handleRoomReady = useCallback(() => setRoomReady(true), []);
   useStartupVisualReady(painted);
   const warmup = useSharedValue({ key: '', frames: 0 });
   const finishWarmup = useCallback((key: string) => setPaintedFor(key), [setPaintedFor]);
   const reportPainted = useMemo(() => Worklets.createRunOnJS(finishWarmup), [finishWarmup]);
   const { onSceneReady } = props;
-  useEffect(() => { if (painted) onSceneReady?.(); }, [painted, onSceneReady]);
+  // An already painted apartment can acknowledge a new focus immediately.
+  const apartmentTransition = !!props.apartmentObjects && props.transitioning;
+  useEffect(() => { if (painted) onSceneReady?.(); }, [painted, onSceneReady, apartmentTransition]);
   const { active, reduceMotion } = useAnimationActivity();
   const lightning = useSharedValue(0);
   const world = useWorld(0, -9.81, 0);
   const floorShape = useStaticPlaneShape(0, 1, 0, 0);
   useRigidBody({ id: 'floor', mass: 0, shape: floorShape, origin: [0, FLOOR_Y, 0], world, friction: .7 });
-  const catPosition = useSharedValue<Vec3>(props.initialCatPosition ?? props.world.home);
+  const initial = props.initialCatPosition ?? props.world.home;
+  const catPosition = useSharedValue<Vec3>(offset ? translated(initial, offset) : initial);
   const catAnimationTime = useSharedValue({ name: 'idle', time: 0 });
   const pressure = useSharedValue<SeatPressure | undefined>(undefined);
   const rockingMotion = useSharedValue<RockingMotion>(STILL_ROCKING_MOTION);
@@ -829,24 +960,36 @@ function Scene(props: Props) {
   // Navigation includes head/tail clearance. Only the torso belongs in the
   // physics body; that larger navigation box pushed toys away before a swat.
   const catShape = useSphereShape(.40 * props.world.catScale);
-  const catBody = useRigidBody({ id: 'cat', mass: 0, shape: catShape, origin: props.world.home, world: catPresent ? world : undefined });
+  const catBody = useRigidBody({ id: 'cat', mass: 0, shape: catShape, origin: offset ? translated(props.world.home, offset) : props.world.home, world: catPresent ? world : undefined });
   useEffect(() => { catBody?.setKinematic(true); }, [catBody]);
-  const airflow = useMemo(() => roomAirflowSources(props.world.objects), [props.world.objects]);
+  const airflow = useMemo(() => roomAirflowSources(objects), [objects]);
   const visible = active && !props.paused;
   // Keep lighting current while preparing/sliding rooms, with motion paused.
   const lightingActive = active && (!props.paused || props.transitioning === true || !painted);
   const editing = props.editing === true;
   const objectMotion = useSharedValue(visible && !reduceMotion && !editing);
   useEffect(() => { objectMotion.value = visible && !reduceMotion && !editing; }, [objectMotion, visible, reduceMotion, editing]);
-  const drawing = useSharedValue({ ready, visualKey, visible, reduceMotion, editing, chair: props.travel?.rockingChair });
-  useEffect(() => { drawing.value = { ready, visualKey, visible, reduceMotion, editing, chair: props.travel?.rockingChair }; }, [drawing, ready, visualKey, visible, reduceMotion, editing, props.travel?.rockingChair]);
+  const apartment = hasSurroundings || props.apartmentArea !== undefined;
+  const slot = PLAN_ROOMS.find(room => room.id === props.homeRoomId);
+  const cuts = useCutaways(hasSurroundings ? slot : undefined);
+  const motion = useMemo<WallMotion | undefined>(() => {
+    if (!hasSurroundings || !slot) return;
+    return foregroundMotion(cuts, slot);
+  }, [hasSurroundings, slot, cuts]);
+  const { apartmentFocus } = props;
+  const drawing = useSharedValue({ apartment, apartmentFocus, ready, visualKey, visible, reduceMotion, editing, journey: props.journey, chair: sceneTravel?.rockingChair });
+  useEffect(() => { drawing.value = { apartment, apartmentFocus, ready, visualKey, visible, reduceMotion, editing, journey: props.journey, chair: sceneTravel?.rockingChair }; }, [apartment, apartmentFocus, drawing, ready, visualKey, visible, reduceMotion, editing, props.journey, sceneTravel?.rockingChair]);
   useEffect(() => {
-    if (!painted || lightingActive) choreographer.start();
-    else choreographer.stop();
-  }, [choreographer, painted, lightingActive]);
+    if (!painted || lightingActive) { choreographer.start(); return; }
+    if (!hasSurroundings || !active) { choreographer.stop(); return; }
+    // A drag leaves the outgoing camera over its neighbor. Give the hidden
+    // surface time to paint its parked camera before freezing the GPU clock.
+    const park = setTimeout(() => choreographer.stop(), 160);
+    return () => clearTimeout(park);
+  }, [choreographer, painted, lightingActive, hasSurroundings, active]);
   const eatingFeeder = catPresent && props.travel?.hideEatingProps && props.playback.kind === 'segment'
     && props.playback.segment.assetKey === 'eating'
-    ? props.world.objects.find(object => object.instanceId === props.playingId && isCatFeederDecorationId(object.modelId))
+    ? objects.find(object => object.instanceId === props.playingId && isCatFeederDecorationId(object.modelId))
     : undefined;
   const catScale = props.world.catScale;
   const render = useCallback(({ timeSinceLastFrame }: { timeSinceLastFrame: number }) => {
@@ -876,7 +1019,37 @@ function Scene(props: Props) {
         }
       }
       const aspect = Math.max(.1, view.getAspectRatio());
-      const frame = focus.value, previous = lastFocus.value;
+      const previous = lastFocus.value;
+      const target = apartmentFrameAt(focus.value, roomWidth, catPosition.value,
+        current.reduceMotion ? undefined : current.journey, arrival.value);
+      if (target.held && current.journey) arrival.value = target.held;
+      else if (!target.held && arrival.value) arrival.value = undefined;
+      const frame = target.frame;
+      const browsing = current.apartment && frame.scale <= APARTMENT_ZOOM + .001;
+      const cameraChanged = cameraAspect.value !== aspect || previous.width !== roomWidth
+        || previous.scale !== frame.scale || previous.x !== frame.x || previous.y !== frame.y;
+      if (cameraChanged || previous.settling || previous.room !== current.apartmentFocus
+          || previous.reduceMotion !== current.reduceMotion || previous.cutCount !== cuts.length) {
+        const ratio = APARTMENT_ZOOM / frame.scale;
+        const dx = frame.x * ratio / Math.max(1, roomWidth);
+        const dy = frame.y * ratio / Math.max(1, roomWidth) - apartmentFrame(1, 1 / aspect).y;
+        // As the apartment comes into view, expose the rooms behind the
+        // same movable partitions used by the close-up camera.
+        const overview = browsing ? Math.min(1, Math.max(0, (1 - frame.scale / APARTMENT_ZOOM) * 2)) : 0;
+        let settling = false;
+        for (const cut of cuts) {
+          const prior = cut.progress.value;
+          const goal = (1 - overview) * wallProgressAt(cut, dx, dy, current.apartmentFocus, current.reduceMotion, browsing);
+          if (goal === prior) continue;
+          // A shared wall can start moving on snap, when the camera is already still.
+          const step = cut.span && !current.reduceMotion ? Math.max(0, timeSinceLastFrame) / .2 : 1;
+          const height = Math.max(prior - step, Math.min(prior + step, goal));
+          if (height !== goal) settling = true;
+          cut.progress.value = height;
+        }
+        lastFocus.value = { ...frame, width: roomWidth, height: roomWidth / aspect, room: current.apartmentFocus,
+          reduceMotion: current.reduceMotion, settling, cutCount: cuts.length };
+      }
       // A prepared asset is added with all its renderables, including fur.
       // Detach only that primitive in the wide shot. The animated skin,
       // shadow settings, picker and skeleton stay on the same live model.
@@ -890,10 +1063,9 @@ function Scene(props: Props) {
           furState.value = { id: fur.id, visible: detailed };
         }
       } else if (furState.value) furState.value = undefined;
-      if (cameraAspect.value !== aspect || previous.width !== roomWidth || previous.scale !== frame.scale
-        || previous.x !== frame.x || previous.y !== frame.y) {
-        configureRoomCamera(camera, aspect, frame, roomWidth);
-        lastFocus.value = { ...frame, width: roomWidth };
+      if (cameraChanged) {
+        const groundY = browsing ? apartmentGroundY(roomWidth, roomWidth / aspect, frame.scale) : undefined;
+        configureRoomCamera(camera, aspect, frame, roomWidth, groundY);
         cameraAspect.value = aspect;
       }
       if (current.reduceMotion || current.editing || !catPresent) pressure.value = undefined;
@@ -905,23 +1077,43 @@ function Scene(props: Props) {
         world.stepSimulation(Math.min(1 / 15, Math.max(0, timeSinceLastFrame)), 4, 1 / 60);
       }
 
-  }, [scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, camera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, cameraAspect, focus, lastFocus, roomWidth]);
+  }, [arrival, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, camera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, cameraAspect, focus, lastFocus, roomWidth]);
   return <FilamentView style={StyleSheet.flatten(StyleSheet.absoluteFill)} enableTransparentRendering renderCallback={render}>
-  {props.worldClock && <NativeLightning clock={props.worldClock} flash={lightning} active={visible && windows.length > 0} reduceMotion={reduceMotion}/>}
-  {props.worldClock ? <NativeWorldLighting lightning={lightning} curtainProgress={curtainProgress} clock={props.worldClock} objects={props.world.objects} editingObject={props.editingObject} active={lightingActive}/> : <DefaultLight/>}
-  {props.world.objects.filter(object => isLampDecorationId(object.modelId)).map(object =>
-    <NativeLampLight key={`lamp:${object.instanceId}`} castShadows={shadowLights.has(object.instanceId)} object={object} editingObject={props.editingObject} spotlightPose={spotlightPose} active={lightingActive}/>)}
-  {props.floorId && props.floorId !== (props.roomId ?? 'room1')
-    ? <MixedRoom wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
-    : <RoomModel id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
-  <NativeWallWeather clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
-  <NativeContactShadows playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={props.world} editingObject={props.editingObject} active={visible}/>
-  <NativeRoomColliders world={world} objects={props.world.objects}/>
-  {props.world.objects.map(object => <RoomObject rugs={rugs} support={object.supportId ? props.world.objects.find(o => o.instanceId === object.supportId) : undefined} castFireShadows={object.modelId === 'livingFireplaceCream' && shadowLights.has(object.instanceId)} key={object.instanceId + ':' + object.modelId} watchTarget={props.travel?.watchingWindow === object.instanceId ? windowLeaf : undefined} careFocus={focus} mealClock={eatingFeeder === object ? catAnimationTime : undefined} curtainProgress={curtainProgress} lightning={lightning} windows={windows} worldClock={props.worldClock} editingObject={props.editingObject} previewReset={props.previewReset} spotlightPose={spotlightPose} object={object} onReady={handleObjectReady} registerPickEntities={registerPickEntities} world={world} catPresent={catPresent} catPosition={catPosition} pressure={pressure} rockingMotion={rockingMotion} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} playingId={props.playingId} playContact={props.playContact} active={objectMotion} lightingActive={lightingActive && hasLightingUpdates(object)} reduceMotion={reduceMotion} airflow={airflow} travel={props.travel} activityKey={props.activityKey} roomWidth={props.world.width} catRadius={props.world.radius} onPosition={props.onObjectPosition} onReleaseBall={props.onReleaseBall}/>)}
-  {props.world.objects.filter(o => isAirConditionerDecorationId(o.modelId) && o.poweredOn).map(o => <NativeAirflow key={o.instanceId} object={o} editingObject={props.editingObject} active={visible && !reduceMotion}/>)}
+  <CutawayContext.Provider value={cuts}>
+  {props.worldClock && <NativeLightning clock={props.worldClock} flash={lightning} active={visible && (hasSurroundings || windows.length > 0)} reduceMotion={reduceMotion}/>}
+  {props.worldClock ? <NativeWorldLighting origin={hasSurroundings ? slot : undefined} rugs={rugs} reduceMotion={reduceMotion}
+    lightning={lightning} curtainProgress={curtainProgress} clock={props.worldClock} objects={objects} editingObject={props.editingObject} active={lightingActive}/> : <DefaultLight/>}
+  {objects.filter(object => isLampDecorationId(object.modelId)).map(object =>
+    <NativeLampLight key={`lamp:${objectKey(object)}`} castShadows={!apartment && shadowLights.has(object.instanceId)} object={object} editingObject={props.editingObject} spotlightPose={spotlightPose} active={lightingActive}/>)}
+  {props.surroundings ? props.surroundings(markSurroundingsReady) : props.floorId && props.floorId !== (props.roomId ?? 'room1')
+    ? <MixedRoom motion={motion} area={props.apartmentArea} wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
+    : <RoomModel motion={motion} area={props.apartmentArea} id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
+  <NativeWallWeather origin={hasSurroundings ? slot : undefined} showNeighbors={apartment} clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
+  <NativeContactShadows targets={targets} playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={drawWorld} editingObject={props.editingObject} active={visible}/>
+  <NativeRoomColliders offset={offset} world={world} objects={objects}/>
+  {(batching ? objects.slice(0, limit) : objects).map(object => {
+    // A crossing path can contain hundreds of samples. Only send activity
+    // data to the prop it actually animates, never to the entire apartment.
+    const playing = props.playingId === object.instanceId;
+    const involved = playing || sceneTravel?.bed?.instanceId === object.instanceId
+      || sceneTravel?.bathroom?.instanceId === object.instanceId || sceneTravel?.sofaBallRoll?.ballId === object.instanceId;
+    const canMove = object.movable || involved;
+    const window = isWindowLightSource(object.modelId) || isCurtainDecorationId(object.modelId);
+    return <RoomObject offset={canMove ? offset : undefined}
+    viewport={window && hasSurroundings ? lastFocus : undefined}
+    wallRise={object.wallAxis === undefined ? undefined : cutawayForWall(cuts,
+      targets?.get(object.instanceId)?.room ?? homeRoomId, object.wallAxis === 0 ? 'W' : 'N')?.progress}
+    rugs={object.movable ? rugs : NO_RUGS} support={object.supportId ? objects.find(o => o.instanceId === object.supportId) : undefined} castFireShadows={!apartment && object.modelId === 'livingFireplaceCream' && shadowLights.has(object.instanceId)} key={objectKey(object)} readyKey={objectKey(object)} watchTarget={props.travel?.watchingWindow === object.instanceId ? windowLeaf : undefined} careFocus={focus} mealClock={eatingFeeder === object ? catAnimationTime : undefined} curtainProgress={curtainProgress} lightning={lightning} windows={window ? windows : NO_WINDOWS} worldClock={window || object.modelId === 'officeClockAni' ? props.worldClock : undefined}
+    editingObject={props.editingObject} previewReset={props.previewReset} spotlightPose={spotlightPose} object={object} onReady={handleObjectReady} registerPickEntities={registerPickEntities} world={world} catPresent={catPresent} catPosition={catPosition} pressure={pressure} rockingMotion={rockingMotion} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} playingId={playing ? props.playingId : undefined} playContact={playing && props.playContact} active={objectMotion} lightingActive={lightingActive && hasLightingUpdates(object)} reduceMotion={reduceMotion} airflow={NATIVE_MODEL_CATALOG[object.modelId].wind || NATIVE_MODEL_CATALOG[object.modelId].leaves?.length ? airflow : NO_AIRFLOW}
+    travel={involved ? sceneTravel : undefined} activityKey={involved ? props.activityKey : undefined}
+    roomWidth={props.world.width} catRadius={props.world.radius}
+    onPosition={canMove ? props.onObjectPosition : undefined} onReleaseBall={canMove ? props.onReleaseBall : undefined}/>;
+  })}
+  {objects.filter(o => isAirConditionerDecorationId(o.modelId) && o.poweredOn).map(o => <NativeAirflow key={objectKey(o)} object={o} editingObject={props.editingObject} active={visible && !reduceMotion}/>)}
   {eatingFeeder && !reduceMotion && <NativeFoodSpill key={`${props.activityKey}:${eatingFeeder.instanceId}:${eatingFeeder.modelId}`} object={eatingFeeder} active={visible} animationTime={catAnimationTime}/>}
   {renderCat && props.featherTouch && <NativeGuidedFeather position={guidedFeatherPosition} scale={props.world.catScale}/>}
-  {renderCat && <NativeCatActor petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={catKey} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}
+  {renderCat && <NativeCatActor apartmentOffset={offset} petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={catKey} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}
+  </CutawayContext.Provider>
  </FilamentView>;
 }
 export const NativeRoomSurface = memo(function NativeRoomSurface(props: Props) {
@@ -939,9 +1131,10 @@ export const NativeRoomSurface = memo(function NativeRoomSurface(props: Props) {
 });
 function GuardedRoomSurface(props: Props) {
   const [ready, setReady] = useState(false);
+  const [stage, setStage] = useState(0);
   const notifyReady = props.onSceneReady;
   const onReady = useCallback(() => { setReady(true); notifyReady?.(); }, [notifyReady]);
-  return <SceneLoadGuard ready={ready}><NativeRoomSurface {...props} onSceneReady={onReady}/></SceneLoadGuard>;
+  return <SceneLoadGuard ready={ready} stage={stage}><NativeRoomSurface {...props} onLoadStage={ready ? undefined : setStage} onSceneReady={onReady}/></SceneLoadGuard>;
 }
 export const NativeRoomScene = memo(function NativeRoomScene(props: Props) {
   return <RecoveryBoundary scope={`room:${props.roomId ?? 'room1'}`} onError={enableSimpleGraphicsForSession}

@@ -1,10 +1,11 @@
 import type { CatTravelMotion } from '@/utils/native-cat-locomotion';
 import type { AppIconName } from "@/constants/app-icons";
 
-export const HOME_ROOM_IDS = ["bedroom", "livingRoom", "kitchen", "bathroom"] as const;
+export const HOME_ROOM_IDS = ["bedroom", "livingRoom", "kitchen", "bathroom", "kidsRoom", "office", "diningRoom"] as const;
 export type HomeRoomId = typeof HOME_ROOM_IDS[number];
 export const HOME_ROOM_ICONS = {
   bedroom: "bedroom-bed", livingRoom: "sofa", kitchen: "cooking-pot", bathroom: "bathtub",
+  kidsRoom: "puzzles", office: "book", diningRoom: "chair",
 } as const satisfies Record<HomeRoomId, AppIconName>;
 export const DEFAULT_HOME_ROOM_ID: HomeRoomId = "livingRoom";
 

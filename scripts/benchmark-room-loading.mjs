@@ -25,7 +25,7 @@ function load(id) {
 }
 const { buildNativeRoomWorld } = load('@/utils/native-room-world');
 const { createRoomPlacementResolver } = load('@/utils/room-item-placement');
-const { switchHomeRoom, previewHomeRoom, removeRoomNavigationDoors } = load('@/utils/home-rooms');
+const { switchHomeRoom, previewHomeRoom, normalizeApartmentLayouts } = load('@/utils/home-rooms');
 const { appendPlacedDecoration } = load('@/utils/room-placement');
 const { syncPetLayerOrder } = load('@/utils/room-layer-order');
 const { tryPurchaseDecoration, getDecorationOwnedCount } = load('@/utils/decoration-store');
@@ -62,7 +62,7 @@ function purchase(current) {
     pet: syncPetLayerOrder({ ...current.pet, placedDecorations: appendPlacedDecoration(current.pet.placedDecorations, id) }) };
   const funded = withCoinDelta(next, attempt.walletCoins - current.wallet.coins, { kind: 'store_decoration', itemId: id });
   assert.ok(funded);
-  return { ...funded, pet: removeRoomNavigationDoors(funded.pet) };
+  return { ...funded, pet: normalizeApartmentLayouts(funded.pet) };
 }
 const cases = [];
 for (const count of [10, 30, 60]) {

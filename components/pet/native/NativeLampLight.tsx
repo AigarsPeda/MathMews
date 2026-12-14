@@ -43,26 +43,28 @@ const MovingLampLight = memo(function MovingLampLight({ object, active, editingO
   const light = useLightEntity(lightManager, { ...config, castShadows: castShadows && lightManager.shadowMapsSupported === true,
     position: [0, 0, 0], direction: [0, -1, 0] });
   useEntityInScene(scene, light);
-  const applied = useSharedValue<number[]>([]);
-  // Refresh and light recreation replace the native entity, even at the same pose.
-  useEffect(() => { applied.value = []; }, [applied, light]);
+  const applied = useSharedValue<number[] | undefined>(undefined);
   // Capture numbers, not JS array iterators, across the native runtime boundary.
   const px = config.position[0], py = config.position[1], pz = config.position[2];
   const dx = config.direction[0], dy = config.direction[1], dz = config.direction[2];
+  // An empty array records the saved pose. Invalidate on a move or a new light.
+  useEffect(() => { applied.value = undefined; }, [applied, light, px, py, pz, dx, dy, dz]);
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
     if (!active.value) return;
     const preview = nativeRoomPreview(editingObject?.value, object.instanceId);
     const aim = spotlightPose?.value;
     const aimed = aim?.instanceId === object.instanceId;
+    const prior = applied.value;
+    if (!preview && !aimed && prior?.length === 0) return;
     const { position, direction } = preview || aimed ? lampLightPose({ ...object, ...preview,
       spotlightAngle: aimed ? aim.angle : object.spotlightAngle, spotlightSwivel: aimed ? aim.swivel : object.spotlightSwivel }, offsetX)
       : { position: [px, py, pz], direction: [dx, dy, dz] };
-    const values = [position[0], position[1], position[2], direction[0], direction[1], direction[2]];
-    let changed = false;
-    for (let i = 0; i < 6; i++) if (values[i] !== applied.value[i]) changed = true;
-    if (!changed) return;
-    applied.value = values;
+    if (preview || aimed) {
+      const values = [...position, ...direction];
+      if (prior?.length && values.every((v, i) => v === prior[i])) return;
+      applied.value = values;
+    } else applied.value = [];
     lightManager.setPosition(light, position as unknown as Float3[]);
     if (object.modelId.startsWith('wallSpot')) lightManager.setDirection(light, direction as unknown as Float3[]);
   }, [active, px, py, pz, dx, dy, dz, offsetX, editingObject, spotlightPose, object, applied, lightManager, light]);

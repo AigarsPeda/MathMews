@@ -119,12 +119,14 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
         }, [body.id, body.world, body.shape, ...body.origin]);
       } },
     'react-native-worklets-core': { useSharedValue: value => React.useState(() => shared(value))[0] },
+    'react-native-worklets': { scheduleOnRN: (fn, ...args) => fn(...args) },
     '@/hooks/use-filament-shared-value': { useFilamentSharedValue: value => value },
     'react-native-reanimated': { __esModule: true, default: { View: view('AnimatedView'), Text: view('AnimatedText'), ScrollView: view('AnimatedScrollView') }, useReducedMotion: () => React.useContext(activityContext).reduceMotion,
       cancelAnimation() {}, withTiming: value => value, Easing: { linear: value => value },
       useSharedValue: value => React.useState(() => shared(value))[0],
       useAnimatedScrollHandler: handler => handler,
       useAnimatedStyle: useWorkletValue,
+      useAnimatedReaction: (read, update) => React.useLayoutEffect(() => { update(read()); }),
       useDerivedValue: useWorkletValue },
     'react-native-gesture-handler': { GestureDetector: view('GestureDetector') },
     '@/contexts/IAPProvider': { useIAP: () => iap },
@@ -238,7 +240,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
   if (screen === 'room-editor') delete mocks['@/hooks/use-room-editor'];
   function load(id, base = process.cwd()) {
     if (id in mocks) return mocks[id];
-    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(nativeEffect && /\/Native(ContactShadows|LampLight|WallWeather)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
+    if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !id.endsWith('/ApartmentViewport') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(nativeEffect && /\/Native(ContactShadows|LampLight|WallWeather)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
       const name = id.split('/').at(-1);
       return new Proxy({ [name]: view(name) }, { get: (target, key) => key === 'ROOM_NAVIGATION_HEIGHT' ? 52 : key === 'MEAL_RING_SIZE' ? 28 : target[key] ?? view(key) });
     }
@@ -398,7 +400,7 @@ test(`Room pack opens a separate preview and requires a single explicit action a
     const scene = h.props('NativeRoomScene');
     assert.equal(scene.roomId, 'room34');
     assert.equal(scene.floorId, 'room26');
-    assert.equal(scene.world.objects.length, 22);
+    assert.equal(scene.world.objects.length, 21, 'The open living room omits an interior window');
     assert.equal(scene.world.objects.filter(o => o.modelId === 'sofaLoft' && o.furnitureColor === 'ivory').length, 2);
     assert.equal(purchases.length, 0);
     await press('packContents');
@@ -1383,7 +1385,8 @@ test(`native scene callbacks keep identity and enforce current save guards (${mo
 test(`weather replaces only the top layer and paused rain stops drawing ripples (${mode})`, async () => {
   const h = await harness('wall-weather', compiled);
   const setWeather = weather => h.setStage({ clock: { realMs: h.now, worldMs: 0, speed: 1, weather } });
-  const expectLayers = (...layers) => assert.deepEqual(h.sceneEntities, new Set(['Wall trim', ...layers]));
+  const expectLayers = (...layers) => assert.deepEqual(h.sceneEntities, new Set(['Wall trim', ...layers]
+    .flatMap(layer => layer.startsWith('Ripple ') ? [layer] : [layer + ' N', layer + ' W'])));
   const rain = () => {
     expectLayers('rain', ...Array.from({ length: 5 }, (_, i) => 'Ripple ' + i));
     assert.equal(h.drawFrames.size, 1);
@@ -1834,7 +1837,7 @@ test(`Home header ignores unrelated pet updates while wallet, lives, and local s
 test(`Home computes wisdom once across its preloaded rooms and reuses it for pet changes (${mode})`, async () => {
   const h = await harness('home', compiled);
   try {
-    assert.equal(h.count('PetStage'), 4, 'Keep all existing preloaded rooms');
+    assert.equal(h.count('PetStage'), h.load('@/constants/home-rooms').HOME_ROOM_IDS.length, 'Keep all existing preloaded rooms');
     assert.equal(h.count('wisdom'), 1);
     const wisdom = h.props('PetStage').wisdom;
     await h.setGame({ pet: { ...h.game.pet, name: 'New pet name' } });

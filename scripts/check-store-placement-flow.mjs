@@ -239,3 +239,18 @@ assert.equal(card('rooms','floor5').props.isOwned, false);
 render().find(n=>n.props?.accessibilityRole==='checkbox').props.onPress();
 assert.deepEqual(Array.from(render().find(n=>n.type==='FlatList').props.data).sort(), ['floor1','floor3','floor6']);
 console.log('Verified independent wall and floor filters, previews, swatches, set ownership and equipped states.');
+
+for (const room of ['livingRoom', 'diningRoom', 'kitchen']) {
+  setup();
+  game.pet.homeRoomId = room;
+  await card('windows', 'windowPlain').props.onBuy();
+  assert.ok(game.progress.decorationsUnlocked.includes('windowPlain'));
+  assert.deepEqual(events, [['buy', 'decoration']], 'Keep the purchased window in storage for ' + room);
+  card('windows', 'windowPlain').props.onPlace();
+  assert.equal(events.length, 1, 'No placement draft on a partition');
+}
+setup();
+game.pet.homeRoomId = 'office';
+await card('windows', 'windowPlain').props.onBuy();
+assert.equal(events[1][1].item.decorationId, 'windowPlain');
+console.log('Verified window purchases and placement stay separate in the open living area.');

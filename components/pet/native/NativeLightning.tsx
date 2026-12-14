@@ -1,7 +1,7 @@
 /* One drawing-thread storm clock synchronizes every window in the room. */
 /* eslint-disable react-hooks/immutability */
 import { RenderCallbackContext } from 'react-native-filament';
-import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import type { ISharedValue } from 'react-native-worklets-core';
 import { useWorldClockNow } from '@/hooks/use-world-clock-now';
 import { weatherLightning, worldWeather } from '@/utils/world-weather';
 import type { WorldClock } from '@/utils/world-clock';
@@ -11,14 +11,13 @@ export function NativeLightning({ clock, active, reduceMotion, flash }: {
 }) {
   const now = useWorldClockNow(5000, active);
   const weather = worldWeather(clock, Math.max(now, clock.realMs));
-  const seconds = useSharedValue(0);
-  RenderCallbackContext.useRenderCallback(({ timeSinceLastFrame }) => {
+  RenderCallbackContext.useRenderCallback(() => {
     'worklet';
     if (!active) return;
-    const time = weather === 'rain' && !reduceMotion ? seconds.value + Math.max(0, Math.min(.1, timeSinceLastFrame)) : 0;
-    if (time !== seconds.value) seconds.value = time;
-    const next = weatherLightning(weather, time, reduceMotion);
+    // Room stages sleep independently. Align flashes to one real-time
+    // timeline so a freshly focused room cannot restart or miss a storm.
+    const next = weather === 'rain' && !reduceMotion ? weatherLightning(weather, Date.now() / 1000) : 0;
     if (next !== flash.value) flash.value = next;
-  }, [active, reduceMotion, weather, seconds, flash]);
+  }, [active, reduceMotion, weather, flash]);
   return null;
 }

@@ -61,10 +61,11 @@ def oak():
 
 
 def build_trim(art):
-    parts = []
+    layers = []
     wood = oak()
     paint = art.material('Ivory painted edges', 'F7EAD6', .55)
     for side in range(2):
+        parts = []
         # The added thickness is on the outside of the original 0.17 wall.
         # A continuous end face conceals the joint with the wallpaper mesh.
         for t, depth, width, length in [(0, -.098, .115, 5), (2.49, -.029, .274, .055)]:
@@ -83,7 +84,8 @@ def build_trim(art):
         bevel.width, bevel.segments = .034, 4
         board.modifiers.new('Stable highlights', 'WEIGHTED_NORMAL')
         parts.append(board)
-    return combine('Wall trim', parts)
+        layers.append(combine('Wall trim ' + 'NW'[side], parts))
+    return layers
 
 
 def loft(side, rings, material):
@@ -108,7 +110,7 @@ def bead(side, t, u, h, size, material):
 
 def snow(art):
     powder = art.material('Fresh snow', 'F8FCFF', .93)
-    parts = []
+    layers = []
     # Vary the scalloped outline and depth independently. The larger drifts
     # curl over the edge rather than hovering above the flat board.
     banks = [
@@ -116,6 +118,7 @@ def snow(art):
         [(-1.65,.56,.165), (-.75,.16,.07), (-.03,.43,.115), (.98,.32,.13), (1.91,.49,.155)],
     ]
     for side, runs in enumerate(banks):
+        parts = []
         for t, length, height in runs:
             width = min(.19, .053 + length*.29)
             rings = []
@@ -135,16 +138,18 @@ def snow(art):
             for sign in (-1, 1):
                 size = .025 + height*.15
                 parts.append(bead(side,t+sign*(length+.043),.069*sign,TOP,(size,size*.72),powder))
-    return combine('snow', parts)
+        layers.append(combine('snow ' + 'NW'[side], parts))
+    return layers
 
 
 def rain(art):
     water = art.material('Reflected sky', '8ECCE0', .14, .22)
     glint = art.material('Silver ripple', 'D5F6FF', .21)
-    parts, ripples = [], []
+    layers, ripples = [], []
     pools = [[(-2.01,.26),(-.83,.54),(.22,.18),(1.45,.58)],
              [(-2.12,.21),(-1.21,.41),(.02,.53),(.99,.16),(1.82,.42)]]
     for side, runs in enumerate(pools):
+        parts = []
         for t,length in runs:
             rings = []
             for radius, depth in [(.98,-.004),(1,.009),(.93,.021),(.78,.023)]:
@@ -165,17 +170,19 @@ def rain(art):
                 ripple.name = 'Ripple ' + str(len(ripples))
                 ripple.data.materials.append(glint)
                 ripples.append(ripple)
-    return [combine('rain',parts), *ripples]
+        layers.append(combine('rain ' + 'NW'[side], parts))
+    return layers + ripples
 
 
 def leaves(art):
     colors = [art.material('Maple '+color, color) for color in ('DC5428','FFC332','EF8520','B9401B','B2A334')]
     stem = art.material('Autumn veins','FFCA63')
-    parts = []
+    layers = []
     # Clusters of folded maple and slender birch leaves, with little open gaps.
     runs = [[-2.22,-1.94,-1.78,-1.22,-.7,-.42,-.19,.03,.68,1.08,1.35,1.54,2.1,2.28],
             [-1.98,-1.72,-1.15,-.95,-.71,-.19,.31,.52,.78,1.29,1.79,1.94,2.17]]
     for side, positions in enumerate(runs):
+        parts = []
         for i,t in enumerate(positions):
             angle = i*2.39 + 1.1 + side
             length = .169 + .045*cos(i*4.3)
@@ -197,11 +204,23 @@ def leaves(art):
                                   for y in (-.044,.044)], [(i,i+1,i+3,i+2) for i in (0,2,4)], stem, False)
             vein.modifiers.new('Stem thickness', 'SOLIDIFY').thickness = .004
             parts.append(vein)
-    return combine('leaves',parts)
+        layers.append(combine('leaves ' + 'NW'[side], parts))
+    return layers
 
 
 def build(art):
-    return [build_trim(art), snow(art), leaves(art), *rain(art)]
+    # Move the board, its painted backing and its weather as a single unit.
+    layers = build_trim(art) + snow(art) + leaves(art) + rain(art)
+    for side in 'NW':
+        root = bpy.data.objects.new('Cornice ' + side, None)
+        bpy.context.collection.objects.link(root)
+        for obj in layers:
+            if obj.name.endswith(' ' + side):
+                obj.parent = root
+            elif obj.name.startswith('Ripple ') and (abs(obj.location.x - CENTRE) < .001) == (side == 'W'):
+                obj.parent = root
+        layers.append(root)
+    return layers
 
 
 def render_overlays(art, directory):
@@ -220,5 +239,5 @@ def render_overlays(art, directory):
     layers = build(art)
     for weather in ('clear', 'rain', 'snow', 'leaves'):
         for obj in layers:
-            obj.hide_render = obj.name not in ('Wall trim', weather)
+            obj.hide_render = obj.name[:-2] not in ('Wall trim', weather)
         art.render(directory / (weather + '.webp'))

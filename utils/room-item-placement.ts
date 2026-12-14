@@ -54,7 +54,7 @@ function wallSnapCandidates(object: NativeRoomObject, world: NativeRoomWorld, zo
     const axis = object.wallAxis === 0 ? 2 : 0;
     const bounds = nativeWallPlacementBounds(object);
     const start = WALL_PLACEMENT_MIN - object.min[axis];
-    const end = WALL_PLACEMENT_MAX - bounds.max[axis];
+    const end = (object.wallEnd ?? WALL_PLACEMENT_MAX) - bounds.max[axis];
     const shift = (distance: number): Vec3 => axis === 0 ? [distance, 0, 0] : [0, 0, distance];
     return [{ distance: start, gap: -start }, { distance: end, gap: end }]
       .filter(({ distance, gap }) => near(shift(distance), gap))
@@ -452,7 +452,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
   }
   const boundaryExcess = (object: NativeRoomObject): { edge: RoomPlacementEdge; depth: number }[] => {
     // Curtains may extend beyond the wall edges or cover other wall fixtures.
-    if (isCurtainDecorationId(object.modelId)) return [];
+    if (isCurtainDecorationId(object.modelId) && object.wallEnd === undefined) return [];
     const floor = object.wallAxis === undefined;
     // Raised objects clear the floor skirting and can sit at the back of a shelf.
     const roomMin = object.supportId && object.min[1] > WALL_PLACEMENT_BOTTOM ? WALL_MOUNT_PLANE : ROOM_PLACEMENT_MIN;
@@ -465,7 +465,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       const lo = floor ? Math.min(...footprint.map(p => p[axis])) : object.min[axis];
       const hi = floor ? Math.max(...floorContact.map(p => p[axis])) : wallBounds!.max[axis];
       result.push({ edge: floor ? axis === 0 ? 'leftWall' : 'backWall' : 'wallStart', depth: Math.max(0, (floor ? roomMin : WALL_PLACEMENT_MIN) - lo) },
-        { edge: floor ? axis === 0 ? 'rightEdge' : 'frontEdge' : 'wallEnd', depth: Math.max(0, hi - (floor ? ROOM_PLACEMENT_MAX : WALL_PLACEMENT_MAX)) });
+        { edge: floor ? axis === 0 ? 'rightEdge' : 'frontEdge' : 'wallEnd', depth: Math.max(0, hi - (floor ? ROOM_PLACEMENT_MAX : object.wallEnd ?? WALL_PLACEMENT_MAX)) });
     }
     if (!floor) result.push({ edge: 'wallBottom', depth: Math.max(0, WALL_PLACEMENT_BOTTOM-object.min[1]) },
       { edge: 'wallTop', depth: Math.max(0, object.max[1]-WALL_PLACEMENT_TOP) });
@@ -696,7 +696,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       }
       return [...candidates].sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
     };
-    const horizontal = shifts(along, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX);
+    const horizontal = shifts(along, WALL_PLACEMENT_MIN, before.wallEnd ?? WALL_PLACEMENT_MAX);
     const vertical = shifts(1, WALL_PLACEMENT_BOTTOM, WALL_PLACEMENT_TOP);
     for (const dx of horizontal) for (const dy of vertical) {
       delta[along] = dx;

@@ -9,19 +9,42 @@ import { worldDaylight, type WorldClock } from '@/utils/world-clock';
 import { weatherTransmission, worldWeather } from '@/utils/world-weather';
 import { isWindowLightSource } from '@/utils/native-window-light';
 import type { NativeRoomObject } from '@/utils/native-room-world';
+import type { RugSurface } from '@/utils/native-ground-support';
+import type { ApartmentFloor } from '@/constants/apartment-layout';
+import { DINING_SKYLIGHT, GLASS_BAYS, relativePoint } from '@/utils/apartment-lighting';
+import { NativeFloorWeather } from './NativeFloorWeather';
 import { NativeWindowLight } from './NativeWindowLight';
 
 const ENVIRONMENT = { uri: 'RNF_default_env_ibl.ktx' };
 
-export function NativeWorldLighting({ clock, active, objects = [], editingObject, curtainProgress, lightning }: { clock: WorldClock; active: boolean; lightning?: ISharedValue<number>; curtainProgress?: ISharedValue<CurtainProgress>; objects?: NativeRoomObject[]; editingObject?: ISharedValue<NativeRoomObject | undefined> }) {
+export type Daylight = ISharedValue<{ daylight: number; transmission?: number }>;
+type Props = {
+  clock: WorldClock; active: boolean; lightning?: ISharedValue<number>;
+  curtainProgress?: ISharedValue<CurtainProgress>; objects?: NativeRoomObject[];
+  editingObject?: ISharedValue<NativeRoomObject | undefined>;
+  origin?: ApartmentFloor; reduceMotion?: boolean; rugs?: RugSurface[];
+  renderSurroundings?: (level: Daylight) => React.ReactNode;
+};
+
+export function NativeWorldLighting({ clock, active, objects = [], editingObject, curtainProgress, lightning, origin, rugs, reduceMotion = false, renderSurroundings }: Props) {
+  const bays = useMemo(() => origin ? [...GLASS_BAYS, DINING_SKYLIGHT].map(bay => ({
+    ...bay, position: relativePoint(bay.position, origin),
+  })) : [], [origin]);
   const windows = useMemo(() => objects.filter(object => isWindowLightSource(object.modelId)).map(object => ({ object, curtains: windowCurtains(object, objects) })), [objects]);
   const now = useWorldClockNow(5000, active);
   const target = worldDaylight(clock, Math.max(now, clock.realMs));
-  const transmission = weatherTransmission(worldWeather(clock, Math.max(now, clock.realMs)));
+  const weather = worldWeather(clock, Math.max(now, clock.realMs));
+  const transmission = weatherTransmission(weather);
   const level = useSharedValue({ daylight: target, transmission, applied: -1, appliedTransmission: -1 });
   const { lightManager, scene } = useFilamentContext();
-  const sun = useLightEntity(lightManager, { type: 'directional', intensity: 1000, direction: [-1, -1, -1], castShadows: lightManager.shadowMapsSupported === true });
-  const fill = useLightEntity(lightManager, { type: 'point', intensity: 10_000, position: [3.5, 4, 3.5], falloffRadius: 14, castShadows: false });
+  const sun = useLightEntity(lightManager, { type: 'directional', intensity: 1000,
+    direction: origin ? [-.22, -1, -.92] : [-1, -1, -1], castShadows: lightManager.shadowMapsSupported === true });
+  // One broad skylight in a fixed position above the plan. A room-local
+  // fill would follow the player and brighten the floor after every snap.
+  const fillScale = origin ? 6 : 1;
+  const fill = useLightEntity(lightManager, { type: 'point', intensity: 10_000,
+    position: origin ? relativePoint([7, 14, 8], origin) : [3.5, 4, 3.5],
+    falloffRadius: origin ? 34 : 14, castShadows: false });
   useEntityInScene(scene, sun);
   useEntityInScene(scene, fill);
   useEffect(() => { level.value = { ...level.value, applied: -1 }; }, [level, sun, fill, active]);
@@ -42,15 +65,25 @@ export function NativeWorldLighting({ clock, active, objects = [], editingObject
     if (!changed) return;
     const warmth = Math.max(0, 1 - Math.abs(next - .35) / .35);
     const color: [number, number, number] = [.48 + .52 * next + .1 * warmth, .58 + .38 * next - .12 * warmth, 1 - .1 * next - .38 * warmth];
-    lightManager.setIntensity(sun, (1000 + 99_000 * next) * clouds);
-    lightManager.setIntensity(fill, (10_000 + 5_000_000 * next) * clouds);
+    // Clouds scatter direct sunlight. Keep the furniture legible under
+    // overcast skies while reducing the contrast of directional shadows.
+    const diffuse = origin ? 1 - clouds : 0;
+    lightManager.setIntensity(sun, (1000 + 99_000 * next) * clouds * (1 - 1.38 * diffuse));
+    lightManager.setIntensity(fill, (10_000 + 5_000_000 * next) * clouds * fillScale * (1 + 1.6 * diffuse));
     lightManager.setColor(sun, color);
     lightManager.setColor(fill, color);
-  }, [active, target, transmission, level, lightManager, sun, fill]);
+  }, [active, target, transmission, level, lightManager, sun, fill, fillScale, origin]);
   // Load the environment once. Changing its intensity would reload native textures.
   return <>
     <EnvironmentalLight source={ENVIRONMENT} intensity={2200}/>
+    {origin && <NativeFloorWeather origin={origin} weather={weather} daylight={level} lightning={lightning}
+      windows={windows} rugs={rugs} editingObject={editingObject} curtainProgress={curtainProgress}
+      active={active} reduceMotion={reduceMotion}/>}
+    {/* One map per fixed opening. The corner fill shares its two adjacent windows. */}
+    {bays.map(bay => <NativeWindowLight key={bay.id} bay={bay} daylight={level} active={active} lightning={lightning}
+      castShadows={bay.id !== 'livingRoom-SE'}/>)}
+    {renderSurroundings?.(level)}
     {windows.map(({ object, curtains }) =>
-      <NativeWindowLight key={object.instanceId} object={object} curtains={curtains} curtainProgress={curtainProgress} lightning={lightning} editingObject={editingObject} daylight={level} active={active}/>)}
+      <NativeWindowLight key={object.instanceId} object={object} castShadows={!!origin} curtains={curtains} curtainProgress={curtainProgress} lightning={lightning} editingObject={editingObject} daylight={level} active={active}/>)}
   </>;
 }

@@ -122,23 +122,37 @@ export function searchRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorl
   const limit = 2.32 - Math.min(world.radius, .5 * world.catScale) - .001;
   const coordinates = [-limit, ...Array.from({ length: 45 }, (_, i) => -2.2 + i * .1)
     .filter(v => Math.abs(v) < limit), limit];
-  const count = coordinates.length;
-  const points: Vec3[] = Array.from({ length: count * count }, (_, i) =>
-    [coordinates[i % count], FLOOR_Y, coordinates[Math.floor(i / count)]]);
+  return searchFloor(start, end, coordinates, coordinates, world.catScale,
+    p => isFree(p, world), (a, b) => clearLine(a, b, world), links);
+}
+
+export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: number[], scale: number,
+  availableAt: (p: Vec3) => boolean, clear: (a: Vec3, b: Vec3) => boolean, links: CatTraversalLink[] = []): CatRoute {
+  const count = columns.length;
+  const points: Vec3[] = Array.from({ length: count * rows.length }, (_, i) =>
+    [columns[i % count], FLOOR_Y, rows[Math.floor(i / count)]]);
   const point = (i: number) => points[i];
-  const free = points.map(p => isFree(p, world));
+  const free = points.map(availableAt);
   const available = points.map((_, i) => i).filter(i => free[i]);
   // Rounded endpoints can fall inside furniture even though the actual
   // endpoint is free. Connect each exact endpoint to a visible free grid node.
-  const connection = (p: Vec3) => available.map(id => ({ id,
-    distance: (p[0] - points[id][0]) ** 2 + (p[2] - points[id][2]) ** 2 }))
-    .sort((a, b) => a.distance - b.distance).find(node => clearLine(p, points[node.id], world))?.id;
+  const connection = (p: Vec3) => {
+    const distance = (id: number) => (p[0] - points[id][0]) ** 2 + (p[2] - points[id][2]) ** 2;
+    let closest: number | undefined, best = Infinity;
+    for (const id of available) {
+      const d = distance(id);
+      if (d < best) { closest = id; best = d; }
+    }
+    if (closest === undefined || clear(p, points[closest])) return closest;
+    return available.map(id => ({ id, distance: distance(id) }))
+      .sort((a, b) => a.distance - b.distance).find(node => clear(p, points[node.id]))?.id;
+  };
   const first = connection(start), last = connection(end);
   if (first === undefined || last === undefined) return { path: [start] };
   const extra = new Map<number, { to: number; leg?: CatMotionLeg; cost: number }[]>();
   const addEdge = (from: number, to: number, leg?: CatMotionLeg) => {
     const distance = pathLength([points[from], points[to]]);
-    const cost = leg ? Math.max(distance, leg.duration * 1.8 * world.catScale + .08 * world.catScale) : distance;
+    const cost = leg ? Math.max(distance, leg.duration * 1.8 * scale + .08 * scale) : distance;
     extra.set(from, [...(extra.get(from) ?? []), { to, leg, cost }]);
   };
   const anchors = new Map<string, number>();
@@ -205,12 +219,12 @@ export function searchRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorl
         let from = 0;
         while (from < floorPath.length - 1) {
           let to = floorPath.length - 1;
-          while (to > from + 1 && !clearLine(floorPath[from], floorPath[to], world)) to--;
+          while (to > from + 1 && !clear(floorPath[from], floorPath[to])) to--;
           smooth.push(floorPath[to]); from = to;
         }
-        const path = links.length ? roundCatPath(smooth, .6 * world.catScale, (a,b) => clearLine(a,b,world)) : smooth;
+        const path = links.length ? roundCatPath(smooth, .6 * scale, clear) : smooth;
         const distance = pathLength(path);
-        if (distance > 1e-6) legs.push({ kind: 'walk', path, ...catWalkTiming(path, world.catScale) });
+        if (distance > 1e-6) legs.push({ kind: 'walk', path, ...catWalkTiming(path, scale) });
       };
       for (let j = 1; j < ids.length; j++) {
         const leg = extra.get(ids[j - 1])?.find(edge => edge.to === ids[j])?.leg;
@@ -242,16 +256,16 @@ export function searchRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorl
       }
     };
     for (const edge of extra.get(current) ?? []) visit(edge.to, edge.cost);
-    if (current >= count * count) continue;
+    if (current >= count * rows.length) continue;
     for (const dx of [-1, 0, 1])
       for (const dz of [-1, 0, 1]) {
         if (!dx && !dz)
           continue;
         const x = current % count + dx, z = Math.floor(current / count) + dz;
-        if (x < 0 || x >= count || z < 0 || z >= count)
+        if (x < 0 || x >= count || z < 0 || z >= rows.length)
           continue;
         const next = x + z * count;
-        if (closed.has(next) || !free[next] || !clearLine(point(current), point(next), world))
+        if (closed.has(next) || !free[next] || !clear(point(current), point(next)))
           continue;
         visit(next, Math.hypot(points[current][0] - points[next][0], points[current][2] - points[next][2]));
       }

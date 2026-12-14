@@ -14,6 +14,12 @@ function packItems(kind: StorePackItem['kind'], ids: readonly string[]): StorePa
   return ids.map(itemId => ({ kind, itemId }));
 }
 
+// Window and solid-wall variants are both owned, wherever the pack is applied.
+export function roomPackWallDecor(id: RoomPackId) {
+  const layout = layouts[id];
+  return 'wallDecor' in layout ? layout.wallDecor : [];
+}
+
 // Derive the receipt contents from the exact layout used for the preview.
 // Keep the original collection IDs and prices stable for receipt replay.
 function roomPack(id: RoomPackId): StorePack {
@@ -28,6 +34,7 @@ function roomPack(id: RoomPackId): StorePack {
   include('room', layout.wall);
   include('room', layout.floor);
   for (const item of layout.items) include('toy' in item && item.toy ? 'toy' : 'decoration', item.id);
+  for (const item of roomPackWallDecor(id)) include('decoration', item.id);
   const items = [...contents.values()];
   const singlesTotal = items.reduce((total, { kind, itemId, count = 1 }) =>
     total + (prices[kind] as Record<string, number>)[itemId] * count, 0);

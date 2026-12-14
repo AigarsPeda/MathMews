@@ -75,6 +75,9 @@ export function buildNativeRoomWorld(options: {
   bedRotationDegrees?: number;
   bedScale?: number;
   decorations: PlacedDecoration[];
+  onlyWall?: 0 | 2;
+  backWallEnd?: number;
+  leftWindowEnd?: number;
   toys: PlacedToy[];
   livePositions?: Record<string, RoomPoint>;
   layerOrder?: RoomLayerItem[];
@@ -83,10 +86,10 @@ export function buildNativeRoomWorld(options: {
   const catScale = options.petSize * .9 / Math.max(1, width) * ROOM_SPAN / 2.7;
   const world: NativeRoomWorld = { width, height, catScale, radius: 1.04 * catScale, home: [0, FLOOR_Y, 0], objects: [] };
   const decorationSize = (item: PlacedDecoration) =>
-    getPlacedDecorationDragSize(fitToViewport(item, width, sizeScale)) * sizeScale;
+    getPlacedDecorationDragSize(fitToViewport(item, width, sizeScale, options.backWallEnd, options.leftWindowEnd)) * sizeScale;
   const curtainMountDepth = (flip: boolean, screen: RoomPoint, curtainSize: number, curtainHeading: number) => {
     const nearby = options.decorations
-      .filter(item => isWindowFrame(item.decorationId) && getPlacedDecorationWallFlipped(item) === flip)
+      .filter(item => isWindowFrame(item.decorationId) && (options.onlyWall !== undefined || getPlacedDecorationWallFlipped(item) === flip))
       .map(item => {
         const meta = NATIVE_MODEL_CATALOG[getPlacedDecorationSpriteId(item)];
         const size = decorationSize(item);
@@ -111,6 +114,9 @@ export function buildNativeRoomWorld(options: {
     if (!meta)
       return;
     const wall = isRoomDoor(modelId) || (isRoomBackgroundDecoration(modelId) && !/carpet|rug/i.test(modelId)) || /longshelf|smallshelf|shelving|japaneseshelf/i.test(modelId);
+    if (wall && options.onlyWall !== undefined) flip = options.onlyWall === 0;
+    const wallEnd = wall && !flip ? options.backWallEnd
+      : flip && (isWindowFrame(modelId) || isCurtainDecorationId(modelId)) ? options.leftWindowEnd : undefined;
     const scale = size / Math.max(1, width) * ROOM_SPAN / meta.renderScale;
     const screen = options.livePositions?.[instanceId] ?? roomOffsetToPoint(offset, width, height, size);
     const modelHeading = wall && !isWallSpotlightDecorationId(modelId) && !isBathroomLightDecorationId(modelId) && meta.max[0] - meta.min[0] < meta.max[2] - meta.min[2] ? Math.PI / 2 : 0;
@@ -124,7 +130,10 @@ export function buildNativeRoomWorld(options: {
     let desired = unprojectFloor(screen, base + center[1] * scale, width);
     if (wall) {
       // Solve on the wall plane, so moving a fixture preserves its screen anchor.
-      const difference = screen.x / (Math.max(1, width) / ROOM_SPAN) / diagonal;
+      // Keep inherited pack positions on the remaining wall, including
+      // curtains. A later manual placement already has the correct sign.
+      const alongScreen = options.onlyWall === undefined ? screen.x : (flip ? -1 : 1) * Math.abs(screen.x);
+      const difference = alongScreen / (Math.max(1, width) / ROOM_SPAN) / diagonal;
       let plane = WALL_MOUNT_PLANE;
       if (isWindowFrame(modelId) || isCurtainDecorationId(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId) || meta.wallMountBounds || meta.supportSurfaces?.length || normalizeRotationDegrees(rotationDegrees)) {
         const normal = flip ? 0 : 2;
@@ -146,7 +155,7 @@ export function buildNativeRoomWorld(options: {
       desired = [x, y, z];
     }
     let placementOffset: RoomItemOffset | undefined;
-    if (isWindowFrame(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId)) {
+    if (wallEnd !== undefined || isWindowFrame(modelId) || isWallSpotlightDecorationId(modelId) || isBathroomLightDecorationId(modelId)) {
       const before = [...desired];
       const along = flip ? 2 : 0;
       const mount = meta.wallMountBounds;
@@ -158,7 +167,7 @@ export function buildNativeRoomWorld(options: {
       const low = Math.min(...horizontalCorners.map(point => (point[along]-center[along])*scale));
       const high = Math.max(...limits.map(point => point[along]));
       const clamp = (value: number, min: number, max: number) => min <= max ? Math.max(min, Math.min(max, value)) : (min + max) / 2;
-      desired[along] = clamp(desired[along], WALL_PLACEMENT_MIN - low, WALL_PLACEMENT_MAX - high);
+      desired[along] = clamp(desired[along], WALL_PLACEMENT_MIN - low, (wallEnd ?? WALL_PLACEMENT_MAX) - high);
       const bottom = (meta.min[1] - meta.center[1]) * scale;
       const top = (meta.max[1] - meta.center[1]) * scale;
       desired[1] = clamp(desired[1], WALL_PLACEMENT_BOTTOM - bottom, WALL_PLACEMENT_TOP - top);
@@ -192,7 +201,7 @@ export function buildNativeRoomWorld(options: {
       && max[1] > FLOOR_Y + (feederObstacle ? .01 : .10);
     const collidable = !isCurtainDecorationId(modelId) && !/carpet|rug/i.test(modelId) && (isSurfacePlaceable(modelId) || max[1] > FLOOR_Y + .01);
     const object: NativeRoomObject = { instanceId, modelId, furnitureColor: instanceId === 'bed' ? options.bedColor : furnitureColor, position, scale, heading, min, max, solid, collidable, movable, poweredOn, opened, curtainOpen, fridgeOpen, fridgeHingeSide, spotlightAngle: isWallSpotlightDecorationId(modelId) ? normalizeSpotlightAngle(spotlightAngle) : undefined, spotlightSwivel: isWallSpotlightDecorationId(modelId) ? normalizeSpotlightSwivel(spotlightSwivel) : undefined, placementOffset,
-      wallAxis: wall ? flip ? 0 : 2 : undefined };
+      wallEnd, wallAxis: wall ? flip ? 0 : 2 : undefined };
     if (opened && meta.interactionBounds) object.interactionBoxes = meta.interactionBounds.flatMap(bounds => {
       const part = meta.interactionParts?.find(part => part.node === bounds.node);
       if (!part) return [];
@@ -1083,7 +1092,7 @@ function resolveStepDestination(plan: RoomActivityPlan, step: RoomActivityStep, 
     world = { ...world, fridgeDoorClearance: sourceObject.instanceId };
   const jump = step.animation === 'jumpOn' || step.animation === 'jumpOff';
   const onSeat = !!step.sofaApproach && (step.animation !== 'jumpOff' || !!step.jumpFromInstanceId);
-  const start = step.enteringRoom && !step.entryFromCurrent ? nativeRoomEdge(world, step.travelDirection === -1 ? 1 : -1) : catFloorPoint(fromScreen, world, fromY);
+  const start = step.enteringRoom && !step.entryFromCurrent ? step.entryPoint ?? nativeRoomEdge(world, step.travelDirection === -1 ? 1 : -1) : catFloorPoint(fromScreen, world, fromY);
   const walking = step.animation?.startsWith('walk');
   const approaching = walking && !step.returnHome;
   const { object, seatPosition, seatApproach, tree, unavailable: seatUnavailable } =

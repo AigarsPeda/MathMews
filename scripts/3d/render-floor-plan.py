@@ -77,42 +77,6 @@ def wall(x, y, width, depth):
     art.box('Painted wall cap', (x, y + .035, .42), (width - .016, depth - .016, .12), 'FFF3DA', .035)
 
 
-def frame():
-    # Two five-unit rooms either side of a 1.2-unit hallway, plus .25 trim.
-    scene = setup(1170, 11.7)
-    scene.render.resolution_x = 1050
-    scene.view_settings.view_transform = 'AgX'
-    scene.view_settings.look = 'AgX - Medium High Contrast'
-    scene.view_settings.exposure = .14
-    bpy.ops.mesh.primitive_plane_add(size=11.7, location=(0, 0, -.025))
-    bpy.context.object.is_shadow_catcher = True
-    bpy.context.object.data.materials.append(art.mat('cream'))
-    # Full-width clear passage. Room entrances and the two long walls are
-    # positioned at runtime, after checking the actual furniture.
-    oak = ['DBAA79', 'E3BA8C', 'EBC594', 'DFAF7E', 'E6B787']
-    for row in range(6):
-        x = -5.05
-        for i in range(6):
-            end = min(5.05, x + (1.05 if i == 0 and row % 2 else 2.12))
-            art.box('Oak hall floor', ((x + end) / 2, -.5 + row * .2, .002),
-                    (end - x, .2, .046), oak[(row * 2 + i * 3) % 5], .008)
-            x = end
-            if x == 5.05:
-                break
-    wall(5.11, 0, .26, 11.62)
-    for side in (-1, 1):
-        wall(-5.11, side * 3.15, .26, 5.32)
-        wall(0, side * 5.69, 9.99, .24)
-        wall(0, side * 3.1, .2, 5)
-    art.box('Entry threshold', (-5.11, 0, 0), (.28, 1, .08), 'A1754E', .01)
-    art.box('Entrance door', (-5.11, 0, .19), (.128, 1, .30), '31716E', .03)
-    art.sphere('Entrance knob', (-5, -.31, .26), (.065, .065, .065), 'gold')
-    art.box('Woven mat', (-4.55, 0, .04), (.60, .85, .042), '4E8980', .02)
-    for x in (-4.78, -4.32):
-        art.box('Mat stripe', (x, 0, .065), (.029, .78, .008), 'EDD8AE', .003)
-    art.render(OUT / 'walls.webp')
-
-
 def entrance():
     # 1.6-square sprite. The one-unit gap is centred .4 from the near edge.
     scene = setup(192, 1.6)
@@ -147,7 +111,6 @@ selected = next((models for flag, models in (('--living', art.LIVING_IDS), ('--b
                                               ('--sage-kitchen', art.SAGE_KITCHEN_IDS), ('--soft', art.SOFT_IDS)) if flag in art.ARGS), None)
 selected = {arg.split('=', 1)[1] for arg in art.ARGS if arg.startswith('--id=')} or selected
 if selected is None:
-    frame()
     contact_shadow(bpy.context.scene)
     entrance()
 if '--frame-only' in art.ARGS:

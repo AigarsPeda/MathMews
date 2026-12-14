@@ -28,8 +28,11 @@ export function fireShadowReach(position: Vec3, fire: ObjectPose) {
 }
 
 /** Contact shadows follow the saved yaw and the same drawing-thread drag preview. */
-export function contactShadowPose(object: ObjectPose, shape: ReturnType<typeof contactShadowShape>, rugs: ReturnType<typeof buildRugSurfaces>, fire?: ObjectPose, cat = false) {
+export function contactShadowPose(object: ObjectPose, shape: ReturnType<typeof contactShadowShape>, rugs: ReturnType<typeof buildRugSurfaces>, fire?: ObjectPose, cat = false, origin?: Vec3) {
   'worklet';
+  // Apartment objects are in world space. Clip to their own room, even
+  // when the camera or the cat is several rooms away.
+  const x0 = origin?.[0] ?? 0, z0 = origin?.[2] ?? 0;
   let heading = object.heading;
   const c = Math.cos(heading), s = Math.sin(heading);
   const position: Vec3 = [object.position[0] + (c * shape.center[0] + s * shape.center[1]) * object.scale,
@@ -43,8 +46,8 @@ export function contactShadowPose(object: ObjectPose, shape: ReturnType<typeof c
     const light = fireplaceLightPosition(fire);
     const angle = Math.atan2(position[0] - light[0], position[2] - light[2]);
     const extension = reach * Math.min(.64 * fire.scale, Math.max(...radius) * 1.4);
-    position[0] = Math.max(-2.455, Math.min(2.455, position[0] + Math.sin(angle) * extension));
-    position[2] = Math.max(-2.455, Math.min(2.455, position[2] + Math.cos(angle) * extension));
+    position[0] = Math.max(x0 - 2.455, Math.min(x0 + 2.455, position[0] + Math.sin(angle) * extension));
+    position[2] = Math.max(z0 - 2.455, Math.min(z0 + 2.455, position[2] + Math.cos(angle) * extension));
     if (cat) {
       heading = angle;
       const fade = Math.min(1, reach * 4);
@@ -57,8 +60,8 @@ export function contactShadowPose(object: ObjectPose, shape: ReturnType<typeof c
   }
   const extentX = Math.abs(Math.cos(heading)) * radius[0] + Math.abs(Math.sin(heading)) * radius[1];
   const extentZ = Math.abs(Math.sin(heading)) * radius[0] + Math.abs(Math.cos(heading)) * radius[1];
-  const fit = Math.max(.001, Math.min(1, (2.46 - Math.abs(position[0])) / Math.max(.001, extentX),
-    (2.46 - Math.abs(position[2])) / Math.max(.001, extentZ)));
+  const fit = Math.max(.001, Math.min(1, (2.46 - Math.abs(position[0] - x0)) / Math.max(.001, extentX),
+    (2.46 - Math.abs(position[2] - z0)) / Math.max(.001, extentZ)));
   radius[0] *= fit; radius[1] *= fit;
   // Lift the shadow onto a rug under its footprint. The tiny height difference
   // keeps a partially covered sofa grounded on both surfaces without z-fighting.

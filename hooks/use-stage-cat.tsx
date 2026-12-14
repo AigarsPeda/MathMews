@@ -1,3 +1,4 @@
+import { apartmentRoute } from '@/utils/apartment-route';
 import { homeRoomName } from '@/utils/home-room-names';
 import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
@@ -44,18 +45,25 @@ export function useStageCat(props: PetStageProps,
     hungry, asleep, period,
   } = stage;
   const { nativeWorld } = layout;
+  const apartment = nativeRendering ? props.apartmentStore : undefined;
 
+  const nextAction = roomCommand?.nextAction;
+  const awaitingEntryCommand = !!roomEntry?.motion?.apartmentEntry && !!roomCommand && !nextAction;
   const activityOptions = useMemo(() => ({
     nativeWorld, nativeStepCompletion: nativeRendering,
-    homeRoomId, entry: roomEntry,
+    homeRoomId, entry: roomEntry, awaitingEntryCommand,
+    apartmentRoute: apartment ? (to: typeof homeRoomId, start: Vec3) => {
+      const { worlds, rooms } = apartment.read();
+      return apartmentRoute(worlds, homeRoomId, to, start, nextAction, rooms[to]?.activity);
+    } : undefined,
     width: viewport.width, height: viewport.height, petSize: displayWidth,
     sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
     homeOffset: roomPetOffset ?? { x: 0, y: 0.12 },
     decorations: roomPlacedDecorations,
     toys: placedToys ?? [], ownedToyIds: ownedToyIds ?? [],
     bedId, bedOffset: roomBedOffset, hungry, asleep, period,
-  }), [bedId, roomBedOffset, nativeRendering, homeRoomId, roomEntry, nativeWorld, displayWidth, ownedToyIds, placedToys, asleep, hungry, period, roomPetOffset, roomPlacedDecorations, viewport.height, viewport.width]);
-  const entryPosition = useMemo(() => roomEntry ? nativeRoomEdge(nativeWorld, roomEntry.direction === 1 ? -1 : 1) : undefined, [nativeWorld, roomEntry]);
+  }), [apartment, nextAction, awaitingEntryCommand, bedId, roomBedOffset, nativeRendering, homeRoomId, roomEntry, nativeWorld, displayWidth, ownedToyIds, placedToys, asleep, hungry, period, roomPetOffset, roomPlacedDecorations, viewport.height, viewport.width]);
+  const entryPosition = useMemo(() => roomEntry ? apartment ? roomEntry.motion?.apartmentEntry ?? nativeWorld.home : nativeRoomEdge(nativeWorld, roomEntry.direction === 1 ? -1 : 1) : undefined, [apartment, nativeWorld, roomEntry]);
   const handleReadyToDecorate = useCallback(() => {
     setWaitingToDecorate(false);
     setDecorating(true);
@@ -80,7 +88,7 @@ export function useStageCat(props: PetStageProps,
         if(onSendCatToRoom)onSendCatToRoom(door.doorDestination,undefined,motion);
         else onVisitHomeRoom?.(door.doorDestination);
       }
-    }, onFeed, onSendCatToRoom, roomVisible, decorating, handleReadyToDecorate, onRoomActivityCompleted,
+    }, onFeed, onSendCatToRoom, roomVisible || (!!apartment && catPresent), decorating, handleReadyToDecorate, onRoomActivityCompleted,
     failure => blockedActivityHandler.current?.(failure), saveReleasedBall);
   // Activity actions capture the current visibility/travel guards. Menus only
   // need their latest implementation when pressed, not a rebuild on navigation.

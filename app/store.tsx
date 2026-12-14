@@ -1,3 +1,4 @@
+import { canPlaceInRoom } from '@/utils/apartment-windows';
 import { homeRoomName } from '@/utils/home-room-names';
 import { bedStoreRows, furnitureStoreRows, modelCopies, modelStock } from '@/utils/furniture-models';
 import type { FurnitureColor } from '@/utils/furniture-color';
@@ -59,6 +60,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+const ROOM_TAB = {
+  livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen",
+  kidsRoom: "packs", office: "office", diningRoom: "tables",
+} as const;
 const FEEDBACK_VISIBLE_MS = 2800;
 const storeItemKey = (id: string) => id;
 
@@ -139,7 +144,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     return locations.length ? t('store.roomLocation', { rooms: locations.join(', ') }) : undefined;
   }, [homeRoomNames, inventory, t]);
   const placedDecorations = useMemo(() => pet.placedDecorations ?? [], [pet.placedDecorations]);
-  const [activeTab, setActiveTab] = useState<StoreTab>(() => ({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[pet.homeRoomId ?? "livingRoom"]);
+  const [activeTab, setActiveTab] = useState<StoreTab>(() => ROOM_TAB[pet.homeRoomId ?? "livingRoom"]);
   const [packGroup, setPackGroup] = useState<"rooms" | "collections">("rooms");
   const [ownedOnly, setOwnedOnly] = useState(false);
   const [preview, setPreview] = useState<StorePreviewItem | null>(null);
@@ -160,7 +165,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     void refreshStoreCatalog();
     leavingForDecoration.current = false;
     // Prefetch may have happened before the player changed rooms.
-    setActiveTab(({ livingRoom: "living", bedroom: "bedroom", bathroom: "bathroom", kitchen: "kitchen" } as const)[roomOnFocus.current ?? "livingRoom"]);
+    setActiveTab(ROOM_TAB[roomOnFocus.current ?? "livingRoom"]);
   }, []));
 
   useEffect(() => {
@@ -228,12 +233,17 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
   const openDecoration = useCallback((target?: RoomDecorationTarget) => {
     if (leavingForDecoration.current) return;
+    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, homeRoomId)) {
+      setPreview(null);
+      showFeedback('home', t('store.windowExteriorOnly'));
+      return;
+    }
     leavingForDecoration.current = true;
     setPreview(null);
     markDecorationTiming('navigationRequested');
     requestRoomDecoration(target);
     router.dismissTo("/");
-  }, [requestRoomDecoration, router]);
+  }, [homeRoomId, requestRoomDecoration, router, showFeedback, t]);
 
   const handleBack = useCallback(() => {
     recordInteraction();

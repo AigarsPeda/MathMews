@@ -4,6 +4,7 @@ import type { Vec3 } from '@/utils/native-room-world';
 
 /** Transient presentation state passed through a doorway, never persisted. */
 export type CatTravelMotion = { speed: number; phase: number; gait: CatGait; tailYaw: number[]; tailPitch: number[];
+  apartmentEntry?: Vec3;
   spinePose?: ReturnType<typeof import('./native-cat-spine').catSpinePose> };
 
 /** All four paws have landed; the remaining recovery can join a first stride. */
@@ -121,24 +122,43 @@ export function catWalkExitRate(duration: number, acceleration = .18, initialRat
   return (1-first*ramp/2)/Math.max(.001,duration-ramp/2);
 }
 
-export function catPathPoint(path: readonly Vec3[], progress: number, paces?: readonly number[]): Vec3 {
+// Accumulate the pace-weighted distances once when accepting a route. The
+// paws, heading and gaze sample different times on that same curve.
+export function catPathCosts(path: readonly Vec3[], paces?: readonly number[]) {
   'worklet';
-  let distance = 0;
-  for (let i = 1; i < path.length; i++) distance += Math.hypot(...path[i].map((v, k) => v - path[i - 1][k])) * ((paces?.[i - 1] ?? 1) + (paces?.[i] ?? 1)) / 2;
-  let remaining = Math.max(0, Math.min(1, progress)) * distance;
+  const costs = [0];
   for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1], b = path[i], physical = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const first = paces?.[i - 1] ?? 1, last = paces?.[i] ?? 1, length = physical * (first + last) / 2;
-    if (remaining < length && length > 0) {
-      // Invert the integral of linearly interpolated time-per-meter weights.
-      const weighted = remaining / physical;
-      const t = 2 * weighted / (first + Math.sqrt(Math.max(0, first * first + 2 * (last - first) * weighted)));
-      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    }
-    remaining -= length;
+    const a = path[i - 1], b = path[i];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    costs.push(costs[i - 1] + length * ((paces?.[i - 1] ?? 1) + (paces?.[i] ?? 1)) / 2);
   }
-  const end = path[path.length - 1];
-  return [end[0], end[1], end[2]];
+  return costs;
+}
+
+export function catPathPoint(path: readonly Vec3[], progress: number, paces?: readonly number[],
+  cachedCosts?: readonly number[]): Vec3 {
+  'worklet';
+  const costs = cachedCosts?.length === path.length ? cachedCosts : catPathCosts(path, paces);
+  const last = path.length - 1;
+  const distance = Math.max(0, Math.min(1, progress)) * costs[last];
+  // First segment ending strictly beyond the sample. This also skips
+  // duplicate points at a doorway or at a freshly rebased start.
+  let lo = 1, hi = last + 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (costs[mid] <= distance) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > last) {
+    const end = path[last];
+    return [end[0], end[1], end[2]];
+  }
+  const a = path[lo - 1], b = path[lo];
+  const first = paces?.[lo - 1] ?? 1, next = paces?.[lo] ?? 1;
+  // Invert the integral of linearly interpolated time-per-meter weights.
+  const weighted = (distance - costs[lo - 1]) / Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const t = 2 * weighted / (first + Math.sqrt(Math.max(0, first * first + 2 * (next - first) * weighted)));
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
 /** Start a revised floor route at the rendered pose, trimming already-passed samples. */
@@ -262,13 +282,14 @@ export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number) 
   const actionDuration = (leg.duration - (leg.turnDuration ?? 0)) / (leg.landingWalk ? CAT_LANDING_WALK_PHASE : 1);
   const actionProgress = Math.max(0, Math.min(1, (remaining - (leg.turnDuration ?? 0)) / actionDuration));
   const flight = Math.max(0, Math.min(1, (actionProgress - CAT_JUMP_TAKEOFF) / (CAT_JUMP_TOUCHDOWN - CAT_JUMP_TAKEOFF)));
+  const costs = leg.kind === 'hop' ? undefined : catPathCosts(leg.path, leg.paces);
   const position = turning ? [...leg.path[0]] as Vec3 : leg.kind === 'hop'
     ? catJumpPoint(leg.path[0], leg.path[leg.path.length - 1], flight, leg.arcHeight ?? .35)
-    : catPathPoint(leg.path, catTravelProgress(remaining, leg.duration, leg.ramp, leg.initialRate??0, leg.through?catWalkExitRate(leg.duration,leg.ramp,leg.initialRate):0), leg.paces);
+    : catPathPoint(leg.path, catTravelProgress(remaining, leg.duration, leg.ramp, leg.initialRate??0, leg.through?catWalkExitRate(leg.duration,leg.ramp,leg.initialRate):0), leg.paces, costs);
   const ahead = leg.kind === 'hop' ? leg.path[leg.path.length - 1]
-    : catPathPoint(leg.path, catTravelProgress(remaining + .10, leg.duration, leg.ramp, leg.initialRate??0, leg.through?catWalkExitRate(leg.duration,leg.ramp,leg.initialRate):0), leg.paces);
+    : catPathPoint(leg.path, catTravelProgress(remaining + .10, leg.duration, leg.ramp, leg.initialRate??0, leg.through?catWalkExitRate(leg.duration,leg.ramp,leg.initialRate):0), leg.paces, costs);
   const gaze = leg.kind === 'hop' ? ahead
-    : catPathPoint(leg.path, catTravelProgress(remaining + .35, leg.duration, leg.ramp, leg.initialRate??0, leg.through?catWalkExitRate(leg.duration,leg.ramp,leg.initialRate):0), leg.paces);
+    : catPathPoint(leg.path, catTravelProgress(remaining + .35, leg.duration, leg.ramp, leg.initialRate??0, leg.through?catWalkExitRate(leg.duration,leg.ramp,leg.initialRate):0), leg.paces, costs);
   return { position, ahead, gaze, kind: turning ? 'turn' as const : leg.kind, progress: turning ? remaining / leg.turnDuration! : actionProgress, index, animation: leg.animation, gait: leg.gait, actionDuration,
     heading: leg.kind === 'hop' ? Math.atan2(leg.path[leg.path.length-1][0]-leg.path[0][0],leg.path[leg.path.length-1][2]-leg.path[0][2]) : undefined };
 }

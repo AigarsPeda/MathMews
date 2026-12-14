@@ -85,6 +85,8 @@ export type NativeRoomObject = {
   spotlightSwivel?: number;
   /** Fixed coordinate of a wall-mounted item's mounting plane. */
   wallAxis?: 0 | 2;
+  /** Optional mounting limit on a wall that ends before the floor edge. */
+  wallEnd?: number;
   /** Surface holding this lamp, reconstructed from its saved screen anchor. */
   supportId?: string;
   /** Carpet clearance along the camera ray, preserving the saved screen anchor. */
@@ -116,6 +118,8 @@ export type NativeRoomWorld = {
 };
 export type CatBrushPass = { from: Vec3; to: Vec3; side: number; instanceId: string };
 export type NativeTravel = {
+  apartmentEntry?: Vec3;
+  apartment?: import('@/constants/home-rooms').HomeRoomId;
   /** Retain the planner's footprint for narrow aisles and open door approaches. */
   navigation?: Pick<NativeRoomWorld, 'radius' | 'kitchenNavigation' | 'fridgeDoorClearance' | 'toyClearance'>;
   sleepPose?: CatSleepPose;

@@ -1,3 +1,7 @@
+import { fitApartmentLayout } from '@/utils/apartment-windows';
+import { hasApartmentWall } from '@/utils/apartment-walls';
+import { PLAN_ROOMS } from '@/constants/apartment-layout';
+import { isWindowFrame } from '@/constants/window-decorations';
 import { isPendantLamp } from '@/constants/decoration-motion';
 import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { getPlacedToyDisplaySize, getPlacedToyScale } from '@/constants/cat-toys';
@@ -21,6 +25,10 @@ export const PACK_FRAME = { width: 361, height: 394, sizeScale: 1.15 };
 export type PackFrame = typeof PACK_FRAME;
 type Piece = Omit<PlacedDecoration, 'instanceId' | 'decorationId' | 'offset' | 'support' | 'furnitureColor'> & {
   id: string; toy?: boolean; furnitureColor?: string; x: number; y: number;
+  /** Rehang on a different wall or leave this piece in storage (null). */
+  inRoom?: Partial<Record<HomeRoomId, {
+    x: number; y: number; scale?: number; wallFlipped?: boolean; rotationIndex?: number; spotlightSwivel?: number;
+  } | null>>;
   /** Shared floor pivot [x, z] for adjacent modules that resize together. */
   floorPivot?: number[];
   support?: { parent: number; position: number[]; heading: number };
@@ -64,11 +72,22 @@ function adapt(item: PlacedDecoration | PlacedToy, { width, height, sizeScale }:
   };
 }
 
-export function createPackLayout(id: RoomPackId, frame: PackFrame) {
-  const { items, pet, wall, floor } = layouts[id];
+export function createPackLayout(id: RoomPackId, frame: PackFrame, target = suggestedRoom(id)) {
+  const layout = layouts[id];
+  const { pet, wall, floor } = layout;
+  const room = PLAN_ROOMS.find(slot => slot.id === target)!;
+  // Append the alternative so the indices of tables and their children stay stable.
+  const items: Piece[] = [...layout.items];
+  if ('wallDecor' in layout && items.some(item => {
+    return isWindowFrame(item.id) && hasApartmentWall(room.onlyWall, item.wallFlipped ? 0 : 2)
+      && !room.windowSides.includes(item.wallFlipped ? 'W' : 'N');
+  })) items.push(...layout.wallDecor);
   const ids = items.map(() => createPlacementInstanceId());
   const placedToys: PlacedToy[] = [], placedDecorations: PlacedDecoration[] = [];
-  items.forEach(({ id, x, y, toy, support, floorPivot, furnitureColor, ...props }: Piece, index) => {
+  items.forEach(({ inRoom, ...piece }, index) => {
+    const position = inRoom?.[target];
+    if (position === null) return;
+    const { id, x, y, toy, support, floorPivot, furnitureColor, ...props } = { ...piece, ...position };
     const anchor: RoomItemSupport | undefined = support && {
       parentId: ids[support.parent], position: [...support.position] as RoomItemSupport['position'], heading: support.heading,
     };
@@ -80,11 +99,11 @@ export function createPackLayout(id: RoomPackId, frame: PackFrame) {
     else placedDecorations.push(item);
   });
   const roomLayerOrder = normalizeRoomLayerOrder({ placedDecorations, placedToys });
-  return {
+  return fitApartmentLayout({
     ...captureRoomLayout({ placedDecorations, placedToys, roomPetOffset: { ...pet }, roomLayerOrder }),
     wallId: roomSurfaces({}, wall).wall,
     floorId: roomSurfaces({}, floor).floor,
-  };
+  }, target);
 }
 
 // Applying is separate from delivery. Never move a copy out of another room
@@ -95,7 +114,7 @@ export function furnishRoom(pet: PetProfile, progress: Progress, id: RoomPackId,
       !isRoomProduct(wall) || !isRoomProduct(floor) ||
       !ownsRoomProduct(progress.roomsUnlocked, wall) || !ownsRoomProduct(progress.roomsUnlocked, floor)) return null;
   const room = switchHomeRoom(pet, target);
-  const layout = createPackLayout(id, frame);
+  const layout = createPackLayout(id, frame, target);
   const next = restoreOwnedRoomLayout(room, layout, progress);
   if (next.placedDecorations?.length !== layout.placedDecorations?.length ||
       next.placedToys?.length !== layout.placedToys?.length) return null;

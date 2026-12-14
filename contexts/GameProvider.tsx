@@ -1,3 +1,4 @@
+import { canPlaceInRoom, windowSides, isWindowFixture } from '@/utils/apartment-windows';
 import { normalizeFurnitureColor, paintDecoration, type FurnitureColor } from '@/utils/furniture-color';
 import { furnishRoom, type PackFrame } from '@/utils/room-pack';
 import type { RoomPackId, StorePackId } from '@/constants/store-packs';
@@ -11,7 +12,7 @@ import { getWalletEnvironment } from "@/services/wallet/environment";
 import { DEFAULT_HOME_ROOM_ID, type HomeRoomId } from "@/constants/home-rooms";
 import { roomDecorationEntry, type RoomDecorationEntry, type RoomDecorationTarget } from '@/utils/room-decoration-entry';
 import { changeWorldClock, createWorldClock, normalizeWorldClock, normalizeWeather, worldClockReading, type WorldClock, type WeatherMode } from '@/utils/world-clock';
-import { removeRoomNavigationDoors, restCatInViewedRoom, sendCatToRoom as moveCatToRoom, switchHomeRoom } from "@/utils/home-rooms";
+import { normalizeApartmentLayouts, restCatInViewedRoom, sendCatToRoom as moveCatToRoom, switchHomeRoom } from "@/utils/home-rooms";
 import { canPurchaseRoomProduct, equipRoomProduct, isRoomProduct, ownsRoomProduct, type RoomProductId } from "@/utils/room-finishes";
 import { setRoomItemRotation } from "@/utils/room-rotation";
 import { applyPuzzleAnswer, applyFeed, applyFeedBite, currentPuzzleStreak } from "@/utils/game-operations";
@@ -188,11 +189,11 @@ type GameContextValue = {
   rotatePlacedDecoration: (instanceId: string) => boolean;
   setFurnitureColor: (instanceId: string, color?: FurnitureColor) => void;
   flipPlacedDecorationWall: (instanceId: string) => boolean;
-  togglePlacedDecorationPower: (instanceId: string) => boolean;
+  togglePlacedDecorationPower: (instanceId: string, roomId?: HomeRoomId) => boolean;
   aimPlacedSpotlight: (instanceId: string, angle: number, swivel?: number) => boolean;
-  togglePlacedCurtain: (instanceId: string) => boolean;
-  togglePlacedDecorationOpen: (instanceId: string) => boolean;
-  togglePlacedFridge: (instanceId: string, opening?: "full" | "ajar") => boolean;
+  togglePlacedCurtain: (instanceId: string, roomId?: HomeRoomId) => boolean;
+  togglePlacedDecorationOpen: (instanceId: string, roomId?: HomeRoomId) => boolean;
+  togglePlacedFridge: (instanceId: string, opening?: "full" | "ajar", roomId?: HomeRoomId) => boolean;
   flipPlacedFridgeHinge: (instanceId: string) => boolean;
   scalePlacedDecoration: (
     instanceId: string,
@@ -259,8 +260,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const requestRoomDecoration = useCallback((target?: RoomDecorationTarget) => {
     const { pet, progress } = saveRef.current;
     const roomId = pet.homeRoomId ?? 'livingRoom';
+    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, roomId)) return;
     if (target && storedRoomItems(pet, progress).some(item => item.target.kind === target.kind && item.target.id === target.id)) {
       const draft = createRoomPlacementDraft(target, pet);
+      if (draft.initial && 'decorationId' in draft.initial && isWindowFixture(draft.initial.decorationId)
+          && windowSides(roomId) === 'W') {
+        draft.initial.wallFlipped = true;
+        draft.initial.offset.x = -Math.abs(draft.initial.offset.x);
+      }
       setPlacementDraft({ roomId, draft });
       setDecorationEntry({ roomId, item: draft.item });
     } else {
@@ -273,7 +280,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const setSave = useCallback((update: GameSave | ((current: GameSave) => GameSave)) => {
     const current = saveRef.current;
     const candidate = typeof update === "function" ? update(current) : update;
-    const normalizedPet = removeRoomNavigationDoors(candidate.pet);
+    const normalizedPet = normalizeApartmentLayouts(candidate.pet);
     const stats = reuseShallowEqual(current.pet.stats, normalizedPet.stats);
     const pet = reuseShallowEqual(current.pet, stats === normalizedPet.stats ? normalizedPet : { ...normalizedPet, stats });
     const clock = candidate.worldClock && candidate.worldClock === current.worldClock
@@ -965,12 +972,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
     instanceId: string,
     supports: (decorationId: string) => boolean,
     update: (items: PlacedDecoration[] | undefined, id: string) => PlacedDecoration[],
+    roomId?: HomeRoomId,
   ) => {
     const current = saveRef.current;
-    const items = current.pet.placedDecorations;
-    const placed = findPlacedDecorationByInstance(items, instanceId);
-    if (!placed || !supports(placed.decorationId)) return false;
-    setSave({ ...current, pet: { ...current.pet, placedDecorations: update(items, instanceId) } });
+    const pet = current.pet;
+    const remote = roomId && roomId !== (pet.homeRoomId ?? DEFAULT_HOME_ROOM_ID);
+    const room = remote ? pet.homeRooms?.[roomId] : pet;
+    const placed = findPlacedDecorationByInstance(room?.placedDecorations, instanceId);
+    if (!room || !placed || !supports(placed.decorationId)) return false;
+    const placedDecorations = update(room.placedDecorations, instanceId);
+    setSave({ ...current, pet: remote ? { ...pet, homeRooms: { ...pet.homeRooms,
+      [roomId]: { ...room, placedDecorations },
+    } } : { ...pet, placedDecorations } });
     return true;
   }, [setSave]);
 
@@ -983,29 +996,30 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const flipPlacedFridgeHinge = useCallback((instanceId: string) =>
     updateDecoration(instanceId, isFridgeDecorationId, flipPlacedFridgeHingeByInstance), [updateDecoration]);
 
-  const togglePlacedFridge = useCallback((instanceId: string, opening?: "full" | "ajar") =>
+  const togglePlacedFridge = useCallback((instanceId: string, opening?: "full" | "ajar", roomId?: HomeRoomId) =>
     updateDecoration(instanceId, isFridgeDecorationId,
-      (items, id) => togglePlacedFridgeByInstance(items, id, opening)), [updateDecoration]);
+      (items, id) => togglePlacedFridgeByInstance(items, id, opening), roomId), [updateDecoration]);
 
-  const togglePlacedDecorationOpen = useCallback((instanceId: string) => {
-    if (updateDecoration(instanceId, isOpenableDecorationId, togglePlacedDecorationOpenByInstance)) return true;
+  const togglePlacedDecorationOpen = useCallback((instanceId: string, roomId?: HomeRoomId) => {
+    const changed = updateDecoration(instanceId, isOpenableDecorationId, togglePlacedDecorationOpenByInstance, roomId);
+    if (roomId || changed) return changed;
     const current = saveRef.current;
     // The cat can finish leaving a drawer after the player visits another room.
     const roomEntry = Object.entries(current.pet.homeRooms ?? {}).find(([roomId, room]) =>
       roomId !== (current.pet.homeRoomId ?? DEFAULT_HOME_ROOM_ID) && room.placedDecorations?.some(item => item.instanceId === instanceId && isOpenableDecorationId(item.decorationId)));
     if (!roomEntry) return false;
-    const [roomId, room] = roomEntry;
+    const [ownerId, room] = roomEntry;
     setSave({ ...current, pet: { ...current.pet, homeRooms: { ...current.pet.homeRooms,
-      [roomId]: { ...room, placedDecorations: togglePlacedDecorationOpenByInstance(room.placedDecorations, instanceId) },
+      [ownerId]: { ...room, placedDecorations: togglePlacedDecorationOpenByInstance(room.placedDecorations, instanceId) },
     } } });
     return true;
   }, [setSave, updateDecoration]);
 
-  const togglePlacedCurtain = useCallback((instanceId: string) =>
-    updateDecoration(instanceId, isCurtainDecorationId, togglePlacedCurtainByInstance), [updateDecoration]);
+  const togglePlacedCurtain = useCallback((instanceId: string, roomId?: HomeRoomId) =>
+    updateDecoration(instanceId, isCurtainDecorationId, togglePlacedCurtainByInstance, roomId), [updateDecoration]);
 
-  const togglePlacedDecorationPower = useCallback((instanceId: string) =>
-    updateDecoration(instanceId, isPoweredDecorationId, togglePlacedDecorationPowerByInstance), [updateDecoration]);
+  const togglePlacedDecorationPower = useCallback((instanceId: string, roomId?: HomeRoomId) =>
+    updateDecoration(instanceId, isPoweredDecorationId, togglePlacedDecorationPowerByInstance, roomId), [updateDecoration]);
 
   const rotatePlacedToy = useCallback((instanceId: string) => {
     const current = saveRef.current;

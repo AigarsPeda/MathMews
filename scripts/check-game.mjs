@@ -11,6 +11,7 @@ const core = [
   "check-room-editing",
   "check-furniture-colors",
   "check-room-packs",
+  "check-apartment",
   "check-room-transition",
   "check-cat-task-chains",
   "check-cat-meals",

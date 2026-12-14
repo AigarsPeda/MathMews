@@ -21,6 +21,16 @@ export function HomeRoomStage({ savedRoom, commitRoomEdit, completeRoomActivity,
     bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder }),
   [bedId, bedColor, roomBedOffset, bedFlipped, bedScale, bedRotationDegrees, placedToys, placedDecorations, roomLayerOrder]);
   const { homeRoomId, placedToys: stagedToys, placedDecorations: stagedDecorations } = props;
+  // A visible object can belong to a room outside the current camera stop.
+  const { onTogglePlacedDecorationPower, onTogglePlacedCurtain, onTogglePlacedDecorationOpen, onTogglePlacedFridge } = props;
+  const toggleDecorationPower = useCallback((instanceId: string) =>
+    onTogglePlacedDecorationPower?.(instanceId, homeRoomId), [homeRoomId, onTogglePlacedDecorationPower]);
+  const toggleCurtain = useCallback((instanceId: string) =>
+    onTogglePlacedCurtain?.(instanceId, homeRoomId), [homeRoomId, onTogglePlacedCurtain]);
+  const toggleDecorationOpen = useCallback((instanceId: string) =>
+    onTogglePlacedDecorationOpen?.(instanceId, homeRoomId), [homeRoomId, onTogglePlacedDecorationOpen]);
+  const toggleFridge = useCallback((instanceId: string, opening?: "full" | "ajar") =>
+    onTogglePlacedFridge?.(instanceId, opening, homeRoomId), [homeRoomId, onTogglePlacedFridge]);
   const decorating = props.roomToolbar?.decorating;
   const onDecoratingChange = props.roomToolbar?.onDecoratingChange;
   const roomToolbar = useMemo(() => onDecoratingChange && decorating !== undefined
@@ -52,6 +62,10 @@ export function HomeRoomStage({ savedRoom, commitRoomEdit, completeRoomActivity,
       ?? stagedDecorations?.find(item => item.instanceId === id)?.decorationId),
   [completeRoomActivity, stagedToys, stagedDecorations]);
   return <MemoPetStage {...props} roomToolbar={roomToolbar} roomEditor={decorating === false ? undefined : props.roomEditor}
+    onTogglePlacedDecorationPower={onTogglePlacedDecorationPower ? toggleDecorationPower : undefined}
+    onTogglePlacedCurtain={onTogglePlacedCurtain ? toggleCurtain : undefined}
+    onTogglePlacedDecorationOpen={onTogglePlacedDecorationOpen ? toggleDecorationOpen : undefined}
+    onTogglePlacedFridge={onTogglePlacedFridge ? toggleFridge : undefined}
     storedItems={decorating === false ? undefined : props.storedItems}
     onVisitHomeRoom={onVisitHomeRoom ? visitRoom : undefined}
     onSendCatToRoom={onSendCatToRoom ? sendCat : undefined}
