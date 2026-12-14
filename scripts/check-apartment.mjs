@@ -380,7 +380,31 @@ for (const focus of PLAN_ROOMS) {
 }
 console.log('Verified fixed exterior bays, lights across all seven focus positions, and window migration in saved layouts.');
 
-const { apartmentObjects, apartmentOffset, translated, followJourney, journeyFrame, apartmentFrameAt, visibleHome, APARTMENT_ORIGIN, roomOffset, fitApartment } = load('@/utils/apartment-world');
+const { apartmentObjects, apartmentOffset, decorationFocus, translated, followJourney, journeyFrame, apartmentFrameAt, visibleHome, APARTMENT_ORIGIN, roomOffset, fitApartment } = load('@/utils/apartment-world');
+const { apartmentPreview } = load('@/utils/native-room-preview');
+const { apartmentFrame } = load('@/utils/room-camera');
+for (const from of PLAN_ROOMS) {
+  const width = 361, height = 394;
+  const rest = apartmentFrame(width,height);
+  const fit = fitApartment(from.id,width,height);
+  assert.equal(decorationFocus(from.id,fit,width,height),from.id);
+  const scene = apartmentObjects(home,from.id);
+  for (const to of PLAN_ROOMS) {
+    for (const scale of [rest.scale,.85]) {
+      const stop = roomOffset(from.id,to.id,width * scale);
+      assert.equal(decorationFocus(from.id,{x:stop.x + 3,y:stop.y + rest.y * scale / rest.scale,scale},width,height),to.id);
+    }
+    const [main,child] = home[to.id].objects;
+    const editor = {offset:apartmentOffset(to.id),prefix:from === to ? '' : to.id + ':'};
+    const preview = apartmentPreview({...main,editingChildren:[child]},editor);
+    for(const obj of [preview,...preview.editingChildren]) {
+      const mesh = scene.objects.find(item => item.instanceId === obj.instanceId);
+      assert.equal(scene.targets.get(obj.instanceId).room,to.id);
+      obj.position.forEach((value,i) => close(value,mesh.position[i]));
+    }
+  }
+}
+console.log('Verified purchase focus and group preview coordinates for all 49 room pairs.');
 const { configureRoomCamera, apartmentGroundY, unprojectApartmentFloor, ROOM_CAMERA_DISTANCE } = load('@/utils/native-room-camera');
 for (const [width, height] of [[320, 340], [361, 394], [768, 620], [840, 360]]) {
   const global = fitApartment(APARTMENT_ORIGIN, width, height);

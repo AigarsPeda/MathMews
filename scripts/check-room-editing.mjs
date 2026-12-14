@@ -192,7 +192,13 @@ assert.equal(roomPlacementAccess(empty,empty,start).blockedExit,false,'Clear roo
 const sealed=buildNativeRoomWorld({...input,decorations:[{decorationId:'kitchenModernFridgeNavy',instanceId:'barrier',scale:2.2,offset:{x:0,y:0}}]});
 const barrier=transformRoomObject(sealed.objects[0],[0,FLOOR_Y,0],0,20);
 assert.equal(roomPlacementAccess(empty,{...empty,objects:[barrier]},start).blockedExit,true,'A layout with no reachable exit is rejected');
-console.log('Verified clear-room acceptance and complete-exit-blockage rejection with the cat route solver.');
+const feedingRoom=buildNativeRoomWorld({...input,decorations:[{decorationId:'bowlBlue',instanceId:'meal',offset:{x:.2,y:.3}}]});
+const blockedMeal={...feedingRoom,objects:[...feedingRoom.objects,barrier]};
+assert.ok(roomPlacementAccess(feedingRoom,blockedMeal,start).unreachable.includes('meal'),
+  'Blocking a reachable bowl still warns the player');
+assert.equal(roomPlacementAccess(blockedMeal,blockedMeal,start).unreachable.length,0,
+  'An existing access issue should not be blamed on the new decoration');
+console.log('Verified cat routes, exit blockage and warnings for newly unreachable items.');
 
 const {ambiguousRoomItems}=load('@/utils/room-selection');
 const tiny=buildNativeRoomWorld({...input,decorations:[],toys:[{toyId:'blueBall',instanceId:'a',offset:{x:0,y:0}},{toyId:'blueBall',instanceId:'b',offset:{x:.03,y:0}}]});

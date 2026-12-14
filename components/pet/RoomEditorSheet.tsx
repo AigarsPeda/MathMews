@@ -20,6 +20,8 @@ export type RoomEditorControls = {
 
 type Props = {
   visible: boolean;
+  tab: 'placed' | 'stored';
+  setTab: (tab: 'placed' | 'stored') => void;
   onOpenStore?: () => void;
   onClose: () => void;
   controls?: RoomEditorControls;
@@ -32,25 +34,17 @@ type Props = {
   onSnap: () => void;
 };
 
-export function RoomEditorSheet({ visible, onClose, controls, items, onSelect, snap, onSnap, onOpenStore, storedItems, onPlaceStoredItem, onSelectGroup }: Props) {
-  const { t } = useTranslation();
-  const [tab, setTab] = useState<'placed' | 'stored'>('placed');
-  const [query, setQuery] = useState('');
-  const [scrollOffsets, setScrollOffsets] = useState({ placed: 0, stored: 0 });
-  return <AppBottomSheet visible={visible} onClose={onClose} expanded>
-    {visible && <RoomPicker scrollOffset={scrollOffsets[tab]} onScrollEnd={y => setScrollOffsets(current => ({ ...current, [tab]: y }))} tab={tab} setTab={setTab} query={query} setQuery={setQuery} controls={controls} items={items} onSelect={onSelect}
-      storedItems={storedItems} onPlaceStoredItem={onPlaceStoredItem} onSelectGroup={onSelectGroup}
-      onClose={onClose} snap={snap} onSnap={onSnap} t={t}
-      onOpenStore={onOpenStore} />}
+export function RoomEditorSheet({ visible, ...props }: Props) {
+  return <AppBottomSheet visible={visible} onClose={props.onClose} expanded>
+    {visible && <RoomPicker {...props}/>}
   </AppBottomSheet>;
 }
 
-function RoomPicker({ scrollOffset, onScrollEnd, tab, setTab, query, setQuery, controls, items, onSelect, onClose, snap, onSnap, t, onOpenStore, storedItems = [], onPlaceStoredItem, onSelectGroup }: Omit<Props, "visible"> & {
-  t: ReturnType<typeof useTranslation>["t"];
-  tab: 'placed' | 'stored'; setTab: (tab: 'placed' | 'stored') => void;
-  scrollOffset: number; onScrollEnd: (y: number) => void;
-  query: string; setQuery: (query: string) => void;
-}) {
+function RoomPicker({ tab, setTab, controls, items, onSelect, onClose, snap, onSnap, onOpenStore, storedItems = [], onPlaceStoredItem, onSelectGroup }: Omit<Props, "visible">) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState('');
+  const [scrollOffsets, setScrollOffsets] = useState({ placed: 0, stored: 0 });
+  const onScrollEnd = (y: number) => setScrollOffsets(current => ({ ...current, [tab]: y }));
   const [moreOptions, setMoreOptions] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selection, setSelection] = useState<RoomLayerItem[]>([]);
@@ -61,7 +55,7 @@ function RoomPicker({ scrollOffset, onScrollEnd, tab, setTab, query, setQuery, c
   const insets = useSafeAreaInsets();
   const maxHeight = height * (Platform.OS === "android" ? 1 : 0.88) - insets.top - insets.bottom - moderateScale(48);
   return <FlatList key={tab}
-    contentOffset={{ x: 0, y: scrollOffset }}
+    contentOffset={{ x: 0, y: scrollOffsets[tab] }}
     onMomentumScrollEnd={event => onScrollEnd(event.nativeEvent.contentOffset.y)}
     onScrollEndDrag={event => onScrollEnd(event.nativeEvent.contentOffset.y)}
     data={rows.filter(row => row.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()))} numColumns={2} keyExtractor={row => row.key}
@@ -71,12 +65,12 @@ function RoomPicker({ scrollOffset, onScrollEnd, tab, setTab, query, setQuery, c
     nestedScrollEnabled={Platform.OS === "android"} keyboardShouldPersistTaps="handled"
     ListEmptyComponent={<Text style={styles.hint}>{t(query ? 'home.noFurnitureMatches' : tab === 'stored' ? 'home.noStoredItems' : 'home.noRoomObjects')}</Text>}
     ListHeaderComponent={<View style={styles.header}>
-    <Text style={styles.title}>{t("home.roomTools")}</Text>
     <Text style={styles.hint}>{t(tab === 'placed' ? "home.chooseItemHint" : "home.storedItemsHint")}</Text>
     <View style={styles.items}>
       {(['placed', 'stored'] as const).map(value => <Pressable key={value} accessibilityRole="tab"
         accessibilityState={{ selected: tab === value }} style={[styles.tab, tab === value && styles.pressed]}
         onPress={() => { setTab(value); setSelecting(false); setSelection([]); }}>
+        <AppIcon name={value === 'placed' ? 'chair' : 'box'} size={22}/>
         <Text style={styles.label}>{t(value === 'placed' ? 'home.placedItems' : 'home.storedItems')}</Text>
       </Pressable>)}
     </View>
@@ -90,13 +84,7 @@ function RoomPicker({ scrollOffset, onScrollEnd, tab, setTab, query, setQuery, c
     {selection.length > 0 && <Pressable style={styles.close} accessibilityRole="button" onPress={() => onSelectGroup?.(selection)}>
       <Text style={styles.label}>{t('home.moveGroup')} ({selection.length})</Text>
     </Pressable>}
-    {controls && <Pressable style={styles.undo} accessibilityRole="button" accessibilityLabel={t("home.undo")}
-      accessibilityState={{ disabled: !controls.canUndo }} disabled={!controls.canUndo}
-      onPress={controls.undo}>
-      <AppIcon name="undo" size={22} style={{ opacity: controls.canUndo ? 1 : 0.4 }} />
-      <Text style={[styles.label, !controls.canUndo && styles.muted]}>{t("home.undo")}</Text>
-    </Pressable>}
-    {onOpenStore && <Pressable style={styles.optionButton} accessibilityRole="button" onPress={onOpenStore}>
+    {tab === 'stored' && onOpenStore && <Pressable style={styles.optionButton} accessibilityRole="button" onPress={onOpenStore}>
       <Text style={styles.label}>{t("home.furnishRoom")}</Text><AppIcon name="store" size={22} />
     </Pressable>}
     </View>}
@@ -151,7 +139,7 @@ function RoomPicker({ scrollOffset, onScrollEnd, tab, setTab, query, setQuery, c
 }
 
 const styles = StyleSheet.create({
-  tab: { flex: 1, minHeight: 48, padding: 12, alignItems: 'center', borderRadius: 12, backgroundColor: GameColors.background },
+  tab: { flex: 1, flexDirection: 'row', justifyContent: 'center', gap: 6, minHeight: 48, padding: 8, alignItems: 'center', borderRadius: 12, backgroundColor: GameColors.background },
   search: { minHeight: 48, borderWidth: 1, borderColor: GameColors.cardBorder, padding: 12, borderRadius: 12, color: GameColors.text, fontSize: 16 },
   scroll: { flex: 1 },
   content: { padding: moderateScale(20), gap: moderateScale(12) },
@@ -159,8 +147,6 @@ const styles = StyleSheet.create({
   title: { fontSize: moderateScale(24), fontWeight: "800", color: GameColors.text },
   label: { fontSize: moderateScale(16), fontWeight: "600", color: GameColors.text, flexShrink: 1 },
   hint: { fontSize: moderateScale(15), lineHeight: moderateScale(21), color: GameColors.textMuted },
-  muted: { color: GameColors.textMuted },
-  undo: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, alignSelf: "flex-start" },
   items: { gap: moderateScale(12), flexDirection: 'row' },
   item: { flexGrow: 1, flexBasis: "45%", maxWidth: "49%", alignItems: "center", justifyContent: "center", padding: moderateScale(12), gap: 8, backgroundColor: GameColors.background, borderRadius: moderateScale(14) },
   picture: { width: moderateScale(72), height: moderateScale(72), alignItems: "center", justifyContent: "center" },

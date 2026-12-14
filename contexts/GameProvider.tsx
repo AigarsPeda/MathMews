@@ -165,7 +165,7 @@ type GameContextValue = {
   cancelPlacementDraft: () => void;
   commitRoomEdit: (roomId: HomeRoomId, edits: RoomObjectEdit[], remove?: string[], expectedVersion?: string) => boolean;
   decorationEntry: RoomDecorationEntry | null;
-  requestRoomDecoration: (target?: RoomDecorationTarget) => void;
+  requestRoomDecoration: (target?: RoomDecorationTarget, destination?: HomeRoomId) => void;
   clearDecorationEntry: () => void;
   applyRoomPack: (id: RoomPackId, roomId: HomeRoomId, frame: PackFrame) => boolean;
   purchasePack: (id: StorePackId, expectedPrice: number) => Promise<StorePurchaseResult>;
@@ -257,24 +257,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [decorationEntry, setDecorationEntry] = useState<RoomDecorationEntry | null>(null);
   const [placementDraft, setPlacementDraft] = useState<{ roomId: HomeRoomId; draft: RoomPlacementDraft } | null>(null);
   const cancelPlacementDraft = useCallback(() => setPlacementDraft(null), []);
-  const requestRoomDecoration = useCallback((target?: RoomDecorationTarget) => {
-    const { pet, progress } = saveRef.current;
-    const roomId = pet.homeRoomId ?? 'livingRoom';
-    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, roomId)) return;
-    if (target && storedRoomItems(pet, progress).some(item => item.target.kind === target.kind && item.target.id === target.id)) {
-      const draft = createRoomPlacementDraft(target, pet);
-      if (draft.initial && 'decorationId' in draft.initial && isWindowFixture(draft.initial.decorationId)
-          && windowSides(roomId) === 'W') {
-        draft.initial.wallFlipped = true;
-        draft.initial.offset.x = -Math.abs(draft.initial.offset.x);
-      }
-      setPlacementDraft({ roomId, draft });
-      setDecorationEntry({ roomId, item: draft.item });
-    } else {
-      setPlacementDraft(null);
-      setDecorationEntry(roomDecorationEntry(pet, target));
-    }
-  }, []);
   const clearDecorationEntry = useCallback(() => setDecorationEntry(null), []);
   // Commands read and commit the latest snapshot before React renders it.
   const setSave = useCallback((update: GameSave | ((current: GameSave) => GameSave)) => {
@@ -301,6 +283,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
     saveRef.current = next;
     setSaveState(next);
   }, [initialWorldClock]);
+  const requestRoomDecoration = useCallback((target?: RoomDecorationTarget, destination?: HomeRoomId) => {
+    // The camera stop belongs to this request. A cat arrival or a delayed
+    // transaction must not move the preview into another room.
+    const current = saveRef.current;
+    const { progress } = current;
+    const pet = destination ? switchHomeRoom(current.pet, destination) : current.pet;
+    const roomId = pet.homeRoomId ?? 'livingRoom';
+    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, roomId)) return;
+    if (pet !== current.pet) setSave({ ...current, pet });
+    if (target && storedRoomItems(pet, progress).some(item => item.target.kind === target.kind && item.target.id === target.id)) {
+      const draft = createRoomPlacementDraft(target, pet);
+      if (draft.initial && 'decorationId' in draft.initial && isWindowFixture(draft.initial.decorationId)
+          && windowSides(roomId) === 'W') {
+        draft.initial.wallFlipped = true;
+        draft.initial.offset.x = -Math.abs(draft.initial.offset.x);
+      }
+      setPlacementDraft({ roomId, draft });
+      setDecorationEntry({ roomId, item: draft.item });
+    } else {
+      setPlacementDraft(null);
+      setDecorationEntry(roomDecorationEntry(pet, target));
+    }
+  }, [setSave]);
   const commitRoomEdit = useCallback((roomId: HomeRoomId, edits: RoomObjectEdit[], remove: string[] = [], expectedVersion?: string) => {
     const current = saveRef.current;
     if ((current.pet.homeRoomId ?? 'livingRoom') !== roomId || (expectedVersion !== undefined && roomFurnitureVersion(current.pet) !== expectedVersion)) return false;

@@ -12,6 +12,7 @@ LAMP_GLOW_PARTS=json.loads((ROOT/'constants/lamp-glow-parts.json').read_text())
 sys.path.insert(0,str(ROOT/'scripts/3d'))
 from item_interactions import rig_item_interactions, PROFILES as INTERACTION_PROFILES
 from native_gltf import normalize_animation_times, compact_buffer_views
+from furniture_batches import batch_furniture
 from feeding_effects import FEEDING_EFFECT_IDS, build_feeding_effect, pose_feeding_effect
 OUT=ROOT/'assets/3d/native';OUT.mkdir(parents=True,exist_ok=True)
 scope={'__file__':str(ROOT/'scripts/3d/render_assets.py'),'__name__':'__native_assets__'}
@@ -27,6 +28,7 @@ def export(path,objects,animated=False):
  temporary=path.with_name(path.stem+'-export.glb')
  bpy.ops.export_scene.gltf(filepath=str(temporary),export_format='GLB',use_selection=True,export_yup=True,export_extras=True,export_apply=not path.name.startswith('cat-'),export_animations=animated,export_animation_mode='NLA_TRACKS',export_force_sampling=True,export_frame_range=True,export_anim_slide_to_zero=True)
  normalize_animation_times(temporary)
+ batch_furniture(temporary, path.stem)
  compact_buffer_views(temporary)
  temporary.replace(path)
 def bounds(objects):

@@ -16,7 +16,7 @@ function matrix(node) {
     2*(x*y-z*w)*s[1],(1-2*(x*x+z*z))*s[1],2*(y*z+x*w)*s[1],0,
     2*(x*z+y*w)*s[2],2*(y*z-x*w)*s[2],(1-2*(x*x+y*y))*s[2],0,...t,1];
 }
-export function readModel(id, { triangles: includeTriangles = false } = {}) {
+export function readModel(id, { triangles: includeTriangles = false, drawBatches = false } = {}) {
   const data = fs.readFileSync(path.join(native, id+'.glb')), length = data.readUInt32LE(12);
   const gltf = JSON.parse(data.subarray(20,20+length)), binary = data.subarray(28+length), meshes = [];
   function visit(index, parent, ancestors = []) {
@@ -47,7 +47,28 @@ export function readModel(id, { triangles: includeTriangles = false } = {}) {
     for (const child of node.children??[]) visit(child,transform,[...ancestors,node.name]);
   }
   for (const index of gltf.scenes[gltf.scene??0].nodes) visit(index,identity);
-  return meshes;
+  // Drawing can combine disconnected parts. Physics still needs each
+  // original solid, in its authored order, with gaps between the parts.
+  const ranges = gltf.extras?.partRanges;
+  if (!ranges || drawBatches) return meshes;
+  const result = [], singles = [];
+  for (const mesh of meshes) {
+    const parts = ranges[mesh.name];
+    if (!parts) { singles.push(mesh); continue; }
+    let vertex = 0, face = 0;
+    for (const [index, name, vertices, faces] of parts) {
+      result[index] = { name, ancestors: mesh.ancestors, points: mesh.points.slice(vertex, vertex + vertices),
+        ...(includeTriangles ? { triangles: mesh.triangles.slice(face, face + faces), primitiveEnds: [faces] } : {}) };
+      vertex += vertices;
+      face += faces;
+    }
+  }
+  let slot = 0;
+  for (const mesh of singles) {
+    while (result[slot]) slot++;
+    result[slot++] = mesh;
+  }
+  return result;
 }
 /** Spatial cells keep both sides of an arch separate, including at its crown.
  * Group whole triangles so no surface disappears between neighboring cells.

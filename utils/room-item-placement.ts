@@ -12,7 +12,7 @@ export type RoomPlacementEdge = 'leftWall' | 'backWall' | 'rightEdge' | 'frontEd
 export type RoomPlacementFeedback = {
   candidate: NativeRoomObject;
   snapped?: boolean;
-  access?: 'clear' | 'blocked';
+  access?: 'clear' | 'blocked' | 'searching';
   unsupportedSurfaceId?: string;
   blockers: { instanceId: string; boxes: Vec3[][] }[];
   boundaries: RoomPlacementEdge[];

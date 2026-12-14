@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { RenderCallbackContext, useAnimator, useFilamentContext, useModel } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
+import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
 import { householdFloor, residents, type Scene } from '@/utils/household';
 import { nextBeat } from '@/utils/household-routine';
 import { propsAt, pieces, type Appliance } from '@/utils/household-props';
@@ -14,6 +15,7 @@ import { useModelShadows } from './use-model-shadows';
 
 export type HouseholdLine = { key: string; point: Vec3 };
 type Props = {
+  viewport?: ISharedValue<RoomViewport>;
   onLine?: (line: HouseholdLine | undefined) => void;
   objects: NativeRoomObject[];
   appliances: ISharedValue<Appliance | undefined>;
@@ -36,11 +38,12 @@ function useActor(source: number) {
   const root = model.state === 'loaded' ? model.rootEntity : undefined;
   const animator = useAnimator(asset);
   useModelShadows(asset);
-  return useMemo(() => ({ root, animator }), [root, animator]);
+  return useMemo(() => ({ root, animator, hidden: Worklets.createSharedValue(false) }), [root, animator]);
 }
 
 export const NativeHousehold = memo(function NativeHousehold({
   objects,
+  viewport,
   onLine,
   appliances,
   rugs,
@@ -186,11 +189,22 @@ export const NativeHousehold = memo(function NativeHousehold({
         playback.value = frame;
         if (frame.request) request();
       }
+      const view = active && !reduceMotion ? viewport?.value : undefined;
       for (const id of residents) {
-        const { root, animator } = models[id];
+        const { root, animator, hidden } = models[id];
         if (!root || !animator) continue;
         const actor = frame.actors[id];
         const p = reduceMotion ? actor.position : residentPoint(scene.trips[id], actor, id);
+        // Only the visible pose depends on the camera. Errands, navigation
+        // and prop transfers continue on the apartment's common timeline.
+        if (view && !actorInView(p, id === 'maple' ? .8 : 2.1, view)) {
+          if (!hidden.value) {
+            transformManager.setTransform(root, hide);
+            hidden.value = true;
+          }
+          continue;
+        }
+        if (hidden.value) hidden.value = false;
         let y = p[1];
         if (y === FLOOR_Y)
           for (const rug of rugs) {
@@ -284,6 +298,7 @@ export const NativeHousehold = memo(function NativeHousehold({
       rugs,
       still,
       toy,
+      viewport,
       transformManager,
     ]
   );

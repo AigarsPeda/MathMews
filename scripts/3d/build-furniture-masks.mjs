@@ -85,7 +85,7 @@ export async function buildFurnitureMasks(surfaces) {
   for (const id of ids) {
     const entry = inventory.find(item => item.id === id);
     const path = entry.animated ? 'atlases/' + id : entry.kind + '/' + (entry.thumbnailId ?? id);
-    const meshes = readModel(id, { triangles:true });
+    const meshes = readModel(id, { triangles:true, drawBatches:true });
     const selected = new Set(surfaces[id].flatMap(group => group.slots.map(slot =>
       typeof slot === 'string' ? slot + ':0' : slot.join(':'))));
     for (const plan of [false,true]) {

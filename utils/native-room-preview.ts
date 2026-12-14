@@ -31,3 +31,17 @@ export function nativeRoomPoseMatches(object: NativeRoomObject, applied: number[
     && Math.abs(object.heading - applied[1]) < .001
     && Math.hypot(object.position[0] - applied[2], object.position[1] - applied[3], object.position[2] - applied[4]) < .01;
 }
+
+export type ApartmentEditor = { offset: Vec3; prefix: string };
+
+// Keep the gesture, snapping and persistence in room space. Only the drawing
+// thread needs apartment coordinates and the IDs used by the shared scene.
+export function apartmentPreview(value: NativeRoomObject, editor: ApartmentEditor): NativeRoomObject {
+  'worklet';
+  const { offset, prefix } = editor;
+  const move = (item: NativeRoomObject): NativeRoomObject => {
+    const [x, y, z] = item.position;
+    return { ...item, instanceId: prefix + item.instanceId, position: [x + offset[0], y, z + offset[2]] };
+  };
+  return { ...move(value), editingChildren: value.editingChildren?.map(move) };
+}

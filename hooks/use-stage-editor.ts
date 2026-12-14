@@ -167,7 +167,8 @@ export function useStagePlacement(props: PetStageProps,
     const frame = requestAnimationFrame(() => {
       setPendingMove(true);
       setRoomPreview(editingObject, object);
-      setPlacementFeedback(placement.feedback(object));
+      // The starting pose can overlap another item until the search finishes.
+      setPlacementFeedback({ candidate: object, blockers: [], boundaries: [], access: 'searching' });
       markDecorationTiming('initialPreviewReady');
       void (async () => {
       const window = isCurtainDecorationId(object.modelId) && nativeWorld.objects.find(other => isWindowLightSource(other.modelId) && other.wallAxis === object.wallAxis);
@@ -197,16 +198,19 @@ export function useStagePlacement(props: PetStageProps,
   const accessCache = useRef<{ key: string; optional: boolean; result: ReturnType<typeof roomPlacementAccess> } | undefined>(undefined);
   const checkAccess = useCallback((objects: NativeRoomObject[], remove: string[] = [], includeOptional = false) => {
     const start = catFloorPoint({ x: petSceneX.get(), y: petSceneY.get() }, nativeWorld);
-    const key = JSON.stringify([start, nativeWorld.objects.map(object => [object.instanceId, object.position, object.heading, object.scale]),
+    const key = JSON.stringify([start, placementDraft?.item, nativeWorld.objects.map(object => [object.instanceId, object.position, object.heading, object.scale]),
       objects.map(object => [object.instanceId, object.position, object.heading, object.scale]), remove]);
     if (accessCache.current?.key === key && (!includeOptional || accessCache.current.optional)) return accessCache.current.result;
     const changes = byInstance(objects);
     const after = { ...nativeWorld, objects: nativeWorld.objects.filter(object => !remove.includes(object.instanceId))
       .map(object => changes.get(object.instanceId) ?? object) };
-    const result = roomPlacementAccess(nativeWorld, after, start, includeOptional);
+    // A suggested starting pose is not part of the player's saved layout.
+    const before = placementDraft ? { ...nativeWorld,
+      objects: nativeWorld.objects.filter(object => object.instanceId !== roomItemId(placementDraft.item)) } : nativeWorld;
+    const result = roomPlacementAccess(before, after, start, includeOptional);
     accessCache.current = { key, result, optional: includeOptional };
     return result;
-  }, [nativeWorld, petSceneX, petSceneY]);
+  }, [nativeWorld, petSceneX, petSceneY, placementDraft]);
   const itemScale = useCallback((item: RoomLayerItem) => {
     if (item.kind === 'bed') return getEquippedBedScale(bedScale);
     if (item.kind === 'toy') return getPlacedToyScale(toysById.get(item.instanceId)!);

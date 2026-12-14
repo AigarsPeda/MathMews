@@ -12,8 +12,9 @@ import { HomeRoomStage } from "@/components/home/HomeRoomStage";
 import { HomePuzzleHint } from "@/components/home/HomePuzzleHint";
 import { shouldMountNativeRoom } from "@/utils/native-scene-cache";
 import { getCatHomeRoomId, previewHomeRoom } from "@/utils/home-rooms";
-import { renameHomeRoom } from "@/utils/home-room-names";
-import { HOME_ROOM_IDS, roomTravelDirection, type HomeRoomId, type RoomEntry } from "@/constants/home-rooms";
+import { homeRoomName, renameHomeRoom } from "@/utils/home-room-names";
+import { canPlaceInRoom } from '@/utils/apartment-windows';
+import { HOME_ROOM_ICONS, HOME_ROOM_IDS, roomTravelDirection, type HomeRoomId, type RoomEntry } from "@/constants/home-rooms";
 import { useRoomTransition } from "@/hooks/use-room-transition";
 import { GameHeaderStats } from "@/components/economy/GameHeaderStats";
 import { HeaderChip } from "@/components/home/HeaderChip";
@@ -172,9 +173,10 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   const entrySequence = useRef(0);
   const handleCatRoomArrival = useCallback((destination: HomeRoomId, ambientPeriod?: WorldPeriod, motion?: CatTravelMotion) => {
     setCatEntry({ roomId: destination, entry: { id: ++entrySequence.current, direction: roomTravelDirection(getCatHomeRoomId(pet), destination), motion } });
-    if (!ambientPeriod) handleVisitRoom(destination, true);
-    sendCatToRoom(destination, !ambientPeriod);
-  }, [handleVisitRoom, pet, sendCatToRoom]);
+    const follow = !ambientPeriod && homeActive && !decoratingRoom && !decorationEntry && !placementDraft;
+    if (follow) handleVisitRoom(destination, true);
+    sendCatToRoom(destination, follow);
+  }, [handleVisitRoom, pet, sendCatToRoom, homeActive, decoratingRoom, decorationEntry, placementDraft]);
   const careActionPendingRef = useRef(false);
 
   const {
@@ -384,13 +386,16 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     router.push("/settings");
   }, [router]);
 
+  const viewRoom = pet.homeRoomId ?? "livingRoom";
   const handleOpenStore = useCallback(() => {
+    const destination = apartmentStore.decorationRoom(viewRoom);
+    if (destination !== viewRoom) visitHomeRoom(destination);
     cancelPlacementDraft();
     setDecoratingRoom(null);
     setRoomFailure(null);
     triggerHaptic();
     router.push("/store");
-  }, [router, cancelPlacementDraft]);
+  }, [router, cancelPlacementDraft, apartmentStore, viewRoom, visitHomeRoom]);
 
   const handleOpenMathStats = useCallback(() => {
     triggerHaptic();
@@ -722,8 +727,9 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   );
   };
 
-  const viewRoom = pet.homeRoomId ?? "livingRoom";
   const editingCurrentRoom = isNativeCatPet && decoratingRoom === viewRoom;
+  const draftTarget = placementDraft?.roomId === viewRoom ? placementDraft.draft.target : undefined;
+  const roomName = homeRoomName(viewRoom, pet.homeRoomNames, t);
   const stageRooms = Array.from(new Map([
     ...(isNativeCatPet ? preloadedRooms : [pet]), ...(transition ? [transition.outgoing] : []),
   ].map(room => [room.homeRoomId ?? "livingRoom", room])).values());
@@ -749,34 +755,49 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
             </HeaderChip>
           </View>
           {isNativeCatPet && <View style={styles.roomToolbar}>
-            <RoomActionMenu style={styles.decorationMenu} blocked={!!transition}
-              label={t(editingCurrentRoom ? 'home.decoratingNow' : 'home.decorateRoom')} actions={[
-                { label: t('home.decorateRoom'), icon: 'sofa', disabled: editingCurrentRoom,
-                  onPress: () => { triggerHaptic(); requestRoomDecoration(); } },
-                { label: t('home.shop'), icon: 'store', onPress: handleOpenStore },
-              ]}>
-              <View style={styles.modeHeaderContent}>
-                <RoomControlsTransition visible={!editingCurrentRoom} instant={reduceMotion || !homeActive} style={styles.modeHeaderContent}>
-                  <View style={styles.shopButton}>
-                    <AppIcon name="sofa" size={moderateScale(19)}/>
-                    <View style={styles.menuLabel}>
-                      <Text style={styles.shopLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85}>{t('home.decorateRoom')}</Text>
-                      <AppIcon name="chevron-down" size={moderateScale(10)}/>
-                    </View>
+            {editingCurrentRoom ? <>
+              <RoomActionMenu style={styles.roomChoice} label={t('home.chooseRoom') + ', ' + roomName} blocked={!!transition}
+                actions={HOME_ROOM_IDS.map(id => ({
+                  id, icon: HOME_ROOM_ICONS[id], label: homeRoomName(id, pet.homeRoomNames, t), selected: id === viewRoom,
+                  disabled: draftTarget?.kind === 'decoration' && !canPlaceInRoom(draftTarget.id, id),
+                  onPress: () => {
+                    if (id === viewRoom) return;
+                    triggerHaptic();
+                    requestRoomDecoration(draftTarget, id);
+                    setDecoratingRoom(id);
+                  },
+                }))}>
+                <View style={[styles.shopButton, styles.zoneButton]}>
+                  <AppIcon name={HOME_ROOM_ICONS[viewRoom]} size={moderateScale(26)}/>
+                  <View style={styles.zoneName}>
+                    <Text style={styles.zoneCaption}>{t('home.decoratingNow')}</Text>
+                    <Text style={styles.zoneTitle} numberOfLines={1} adjustsFontSizeToFit>{roomName}</Text>
                   </View>
-                </RoomControlsTransition>
-                <RoomControlsTransition visible={editingCurrentRoom} instant={reduceMotion || !homeActive} style={StyleSheet.absoluteFill}>
-                  <View style={[styles.shopButton, styles.doneButton]}>
-                    <AppIcon name="sofa" size={moderateScale(19)}/>
-                    <View style={styles.menuLabel}>
-                      <Text style={styles.shopLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85}>{t('home.decoratingNow')}</Text>
-                      <AppIcon name="chevron-down" size={moderateScale(10)}/>
-                    </View>
+                  <AppIcon name="chevron-down" size={moderateScale(14)}/>
+                </View>
+              </RoomActionMenu>
+              <Pressable style={[styles.shopButton, styles.editorShop]} onPress={handleOpenStore}
+                accessibilityRole="button" accessibilityLabel={t('home.a11yStore')}>
+                <AppIcon name="store" size={moderateScale(20)}/>
+                <Text style={styles.shopLabel}>{t('home.shop')}</Text>
+              </Pressable>
+            </> : <>
+              <RoomActionMenu style={styles.decorationMenu} blocked={!!transition}
+                label={t('home.decorateRoom')} actions={[
+                  { label: t('home.decorateRoom'), icon: 'sofa',
+                    onPress: () => { triggerHaptic(); requestRoomDecoration(undefined, apartmentStore.decorationRoom(viewRoom)); } },
+                  { label: t('home.shop'), icon: 'store', onPress: handleOpenStore },
+                ]}>
+                <View style={styles.shopButton}>
+                  <AppIcon name="sofa" size={moderateScale(19)}/>
+                  <View style={styles.menuLabel}>
+                    <Text style={styles.shopLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85}>{t('home.decorateRoom')}</Text>
+                    <AppIcon name="chevron-down" size={moderateScale(10)}/>
                   </View>
-                </RoomControlsTransition>
-              </View>
-            </RoomActionMenu>
-            <WorldClockControl inline/>
+                </View>
+              </RoomActionMenu>
+              <WorldClockControl inline/>
+            </>}
           </View>}
         </View>
 
@@ -817,15 +838,17 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
             </Pressable>
           </RoomControlsTransition>
           <RoomControlsTransition visible={editingCurrentRoom} instant={reduceMotion || !homeActive} offsetY={6} style={StyleSheet.absoluteFill}>
-            <Pressable style={[styles.primaryBtn, styles.finishDecoratingButton]} disabled={!editingCurrentRoom}
-              onPress={() => { recordInteraction(); triggerHaptic(); setDecoratingRoom(null); }}
+            {draftTarget ? <View style={styles.placementHint} pointerEvents="none">
+              <Text style={styles.placementHintText}>{t('home.draftHint')}</Text>
+            </View> : <Pressable style={[styles.primaryBtn, styles.finishDecoratingButton]} disabled={!editingCurrentRoom}
+              onPress={() => { recordInteraction(); triggerHaptic(); cancelPlacementDraft(); setDecoratingRoom(null); }}
               accessibilityRole="button" accessibilityLabel={t("home.finishDecorating")}>
               <View style={styles.primaryTitle}>
                 <AppIcon name="check" size={moderateScale(28)} style={{ tintColor: GameColors.card }} />
                 <Text style={[styles.primaryBtnText, styles.finishDecoratingText]}>{t("home.finishDecorating")}</Text>
               </View>
               <Text style={[styles.primaryBtnHint, styles.finishDecoratingText]}>{t("home.savedAsYouGo")}</Text>
-            </Pressable>
+            </Pressable>}
           </RoomControlsTransition>
         </View>
       </View>
@@ -882,10 +905,14 @@ const styles = StyleSheet.create({
   settingsButton: { flexShrink: 0, width: 44, height: 44, minHeight: 44, maxHeight: 44, borderWidth: 0, backgroundColor: 'transparent' },
   roomToolbar: { flexDirection: 'row', alignItems: 'stretch', gap: moderateScale(8) },
   decorationMenu: { flex: 1, minWidth: 0, minHeight: 56 },
-  modeHeaderContent: { flex: 1, minHeight: 56 },
+  roomChoice: { flex: 2, minWidth: 0 },
+  zoneButton: { flexDirection: 'row', gap: moderateScale(10), paddingHorizontal: moderateScale(14) },
+  zoneName: { flex: 1, minWidth: 0 },
+  zoneCaption: { color: GameColors.secondaryDark, fontSize: moderateScale(12), fontWeight: '600' },
+  zoneTitle: { color: GameColors.text, fontSize: moderateScale(16), fontWeight: '800' },
+  editorShop: { backgroundColor: GameColors.card, borderColor: GameColors.cardBorder },
   menuLabel: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(4) },
   shopButton: { flex: 1, minWidth: 0, minHeight: 56, justifyContent: 'center', alignItems: 'center', gap: moderateScale(3), paddingHorizontal: moderateScale(8), paddingVertical: moderateScale(8), backgroundColor: '#E8FAF8', borderRadius: moderateScale(12), borderWidth: 1, borderColor: GameColors.secondary },
-  doneButton: { backgroundColor: GameColors.cardBorder, borderColor: GameColors.cardBorder },
   shopLabel: { color: GameColors.text, fontSize: moderateScale(13), fontWeight: '700' },
   roomFailureNotice: { position: 'absolute', top: moderateScale(10), left: moderateScale(22), right: moderateScale(22) },
   stageWrap: {
@@ -917,6 +944,8 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 3,
   },
+  placementHint: { flex: 1, justifyContent: 'center', paddingHorizontal: 18, backgroundColor: '#E8FAF8', borderRadius: moderateScale(16) },
+  placementHintText: { fontWeight: '600', fontSize: moderateScale(15), color: GameColors.secondaryDark, textAlign: 'center' },
   finishDecoratingButton: { flex: 1, justifyContent: "center", backgroundColor: GameColors.secondaryDark, shadowColor: GameColors.text, shadowOpacity: .12 },
   finishDecoratingText: { color: GameColors.card },
   primaryBtnText: {

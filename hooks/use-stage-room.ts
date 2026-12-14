@@ -228,6 +228,7 @@ export function useStageRoom(props: PetStageProps) {
   const petControls = useMemo(() => ({ touch: petTouch, areas: petAreas }), [petTouch, petAreas]);
   const sceneStatus = useRef({ roomVisible, decorating });
   useLayoutEffect(() => { sceneStatus.current = { roomVisible, decorating }; }, [roomVisible, decorating]);
+  const getSceneStatus = useCallback(() => sceneStatus.current, []);
   const handleSceneReady = useCallback(() => { if (placementDraft && sceneStatus.current.roomVisible) markDecorationTiming('scenePainted'); onSceneReady?.(homeRoomId); }, [homeRoomId, onSceneReady, placementDraft]);
   const onDecoratingChange = roomToolbar?.onDecoratingChange;
   const setDecorating = useCallback((active: boolean) => {
@@ -235,7 +236,7 @@ export function useStageRoom(props: PetStageProps) {
     else setLocalDecorating(active);
   }, [homeRoomId, onDecoratingChange]);
   const [waitingToDecorate, setWaitingToDecorate] = useState(false);
-  const [showEditor, setShowEditor] = useState(false);
+  const [editorTab, setEditorTab] = useState<'placed' | 'stored' | null>(null);
   const [snap, setSnap] = useState(false);
   const [selectedMoveItem, setSelectedMoveItem] = useState<RoomLayerItem | null>(null);
   const [placementFeedback, setPlacementFeedback] = useState<RoomPlacementFeedback>();
@@ -332,8 +333,8 @@ export function useStageRoom(props: PetStageProps) {
     dragMotion, dragBase, dragLastAnchor, setReleasedRoomDrag, releasedRoomDrag, measureDrag, dragPosition,
     spotlightAim, nativePicker, pickNativeItem, clearLivePosition, viewport, setViewport, bedSize, bedSource,
     roomPlacedDecorations, decorationsById, toysById, layerOrder, avatarWidth,
-    setAvatarWidth, decorating, guidingFeather, petMode, petControls, sceneStatus, handleSceneReady, setDecorating,
-    setWaitingToDecorate, waitingToDecorate, setShowEditor, showEditor, snap, setSnap, setSelectedMoveItem,
+    setAvatarWidth, decorating, guidingFeather, petMode, petControls, getSceneStatus, handleSceneReady, setDecorating,
+    setWaitingToDecorate, waitingToDecorate, setEditorTab, editorTab, snap, setSnap, setSelectedMoveItem,
     selectedMoveItem, placementFeedback, setPlacementFeedback, setEditNotice, editNotice, setPendingMove,
     pendingMove, setDraggingRoomItem, draggingRoomItem, setTapToMove, tapToMove, groupIds, setGroupIds,
     setOverlapChoices, overlapChoices, setSpotlightPreview, spotlightPreview, rotationPreview, setRotationPreview,

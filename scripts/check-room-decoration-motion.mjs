@@ -297,6 +297,11 @@ assert.equal(sofaNode(editingRoom).props.interactive, true);
 assert.equal(catNode(editingRoom).props.allowDrag, true);
 assert.equal(catNode(editingRoom).props.onPetTap, undefined, 'Arranging the cat must not trigger care');
 assert.equal(editingRoom.filter(({ node }) => node.type === 'PetSpeechBubble').length, 0);
+editingRoom.find(({node}) => node.props.accessibilityLabel === 'home.storedItems').node.props.onPress();
+const storage = render([sofa]).find(({node}) => node.type === 'RoomEditorSheet').node.props;
+assert.equal(storage.visible,true);
+assert.equal(storage.tab,'stored','Storage opens directly even on the first tap');
+storage.onClose();
 editingRoom.find(({ node }) => node.props.accessibilityLabel === 'home.roomTools').node.props.onPress();
 let moved;
 const moveProps = {
@@ -305,6 +310,7 @@ const moveProps = {
 };
 const picker = render([sofa], moveProps).find(({ node }) => node.type === 'RoomEditorSheet').node;
 assert.equal(picker.props.visible, true);
+assert.equal(picker.props.tab, 'placed', 'The room button always opens placed items after using storage');
 assert.ok(picker.props.items.every(item => item.picture), 'Every item must have a recognizable picture');
 picker.props.onSelect(picker.props.items[0].item);
 const selectedRoom = render([sofa], moveProps);

@@ -27,7 +27,7 @@ const react = {
 };
 const mocks = {
   react,
-  '@/components/home/ApartmentViewport': { ApartmentViewport: 'ApartmentViewport', createApartmentViewport: () => ({}) },
+  '@/components/home/ApartmentViewport': { ApartmentViewport: 'ApartmentViewport', createApartmentViewport: () => ({ decorationRoom: id => id }) },
   '@/hooks/use-world-clock-now': { useWorldClockNow: () => TestDate.now() },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
   'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', Platform: { OS: 'web' }, StyleSheet: { create: s => s } },
@@ -241,6 +241,17 @@ game.sendCatToRoom = (destination, follow) => { game.pet = sendCatToRoom(game.pe
 function renderHome() { stateIndex = 0; return nodes(Home()); }
 const visibleStage = tree => tree.find(node => node.type === 'PetStage' && node.props.roomVisible);
 let house = renderHome();
+// The lens can stop over the dining area at wide zoom without updating the
+// last snapped room. The shop must use the visible area and leave the cat.
+const viewport = house.find(node => node.type === 'ApartmentViewport').props.store;
+const originalRoom = viewport.decorationRoom;
+viewport.decorationRoom = () => 'diningRoom';
+visibleStage(house).props.onOpenStore();
+assert.equal(game.pet.homeRoomId, 'diningRoom');
+assert.equal(getCatHomeRoomId(game.pet), 'livingRoom');
+viewport.decorationRoom = originalRoom;
+game.visitHomeRoom('livingRoom');
+house = renderHome();
 assert.equal(house.filter(node => node.type === 'PetStage').length, 7, 'All rooms mount before the first navigation');
 assert.deepEqual(house.filter(node => node.type === 'PetStage').map(node => node.props.homeRoomId ?? 'livingRoom'),
   ['bedroom', 'livingRoom', 'kitchen', 'bathroom', 'kidsRoom', 'office', 'diningRoom']);
@@ -264,13 +275,41 @@ assert.equal(visibleStage(house).props.roomToolbar.decorating, true);
 assert.equal(house.filter(node => node.props.accessibilityLabel === 'home.finishDecorating').length, 1, 'Decorating has one clear finish action');
 assert.equal(house.filter(node => node.type === 'RoomActionMenu').length, 1, 'The header dropdown remains available while editing');
 const editingMenu = house.find(node => node.type === 'RoomActionMenu').props;
-assert.equal(editingMenu.label, 'home.decoratingNow');
+assert.match(editingMenu.label, /^home.chooseRoom/);
+assert.equal(editingMenu.actions.length, 7);
+assert.equal(editingMenu.actions.find(action => action.selected).id, 'livingRoom');
+assert.equal(house.filter(node => node.type === 'WorldClockControl').length, 0);
+const { createRoomPlacementDraft } = load('utils/room-edit.ts');
+const tree = {kind: 'decoration', id: 'winterTree'};
+game.placementDraft = {roomId:'livingRoom', draft:createRoomPlacementDraft(tree,game.pet)};
+house = renderHome();
+assert.ok(!house.some(node => node.props.accessibilityLabel === 'home.finishDecorating'), 'Finish cannot silently discard a new purchase');
+const requests = [];
+const originalRequest = game.requestRoomDecoration;
+game.requestRoomDecoration = (target, id) => {
+  requests.push({target, id});
+  game.visitHomeRoom(id);
+  game.placementDraft = {roomId:id, draft:createRoomPlacementDraft(target,game.pet)};
+};
+renderHome().find(node => node.type === 'RoomActionMenu').props.actions.find(a => a.id === 'diningRoom').onPress();
+house = renderHome();
+assert.deepEqual(requests,[{target:tree,id:'diningRoom'}]);
+assert.equal(visibleStage(house).props.homeRoomId,'diningRoom');
+assert.equal(visibleStage(house).props.roomToolbar.decorating,true);
+visibleStage(house).props.onSendCatToRoom('kitchen');
+assert.equal(game.pet.homeRoomId,'diningRoom','Cat movement cannot redirect a pending placement');
+assert.equal(getCatHomeRoomId(game.pet),'kitchen');
+house.find(node => node.type === 'RoomActionMenu').props.actions.find(a => a.id === 'livingRoom').onPress();
+game.requestRoomDecoration = originalRequest;
+game.placementDraft = null;
+game.sendCatToRoom('livingRoom',false);
+house = renderHome();
 assert.equal(editingMenu.blocked, false, 'Decorating does not disable the dropdown');
-assert.equal(editingMenu.actions[0].disabled, true, 'The current decoration mode does not need to be restarted');
+
 const storeVisitsBefore = routes.length;
-editingMenu.actions.find(action => action.label === 'home.shop').onPress();
+house.find(node => node.props.accessibilityLabel === 'home.a11yStore').props.onPress();
 assert.equal(routes.length, storeVisitsBefore + 1);
-assert.equal(routes.at(-1), '/store', 'The active decoration dropdown opens Shop');
+assert.equal(routes.at(-1), '/store', 'The decoration toolbar opens Shop');
 house = renderHome();
 assert.equal(visibleStage(house).props.roomToolbar.decorating, false, 'Opening Shop exits decoration mode before browsing');
 assert.equal(house.some(node => node.props.accessibilityLabel === 'home.a11ySolve'), true, 'The normal home action returns after editing ends');

@@ -680,6 +680,24 @@ assert.equal(registry.mediaKind, 'model');
 // This test harness invokes a component with mocked React hooks.
 // eslint-disable-next-line react-hooks/rules-of-hooks
 function render(props) { cursor = 0;effects = [];NativeCatActor({model:useCatModel(props.skinId),...props});effects.forEach(fn => fn()); }
+{
+  const viewport = { value: { x: 1200, y: 0, width: 390, height: 390, scale: 1 } };
+  const props = { playback: { kind: 'segment', segment: registry.getSegment('idle') }, active: true, world: empty };
+  const tick = () => renderFrame({ timeSinceLastFrame: 1 / 60 });
+  slots = []; applies = [];
+  render({ ...props, viewport });
+  tick(); tick();
+  assert.equal(applies.length, 1, 'The first pose is immediate, hidden idle updates coalesce');
+  tick(); tick();
+  viewport.value.x = 0;
+  tick();
+  assert.equal(applies.length, 3, 'Panning back renders immediately');
+  const returnTime = applies.at(-1).time;
+  slots = []; applies = [];
+  render(props);
+  for (let i = 0; i < 5; i++) tick();
+  assert.ok(Math.abs(applies.at(-1).time - returnTime) < .00001, 'Idle phase survives leaving the camera');
+}
 for (const fps of [30, 60, 120]) {
   slots = [];applies = [];let complete = 0, steps = [];
   const props = { playback: { kind: 'scenario', steps: [registry.getSegment('excited'), registry.getSegment('eating')] }, active: true, onAnimationComplete: () => complete++, onStepComplete: i => steps.push(i) };
@@ -1244,8 +1262,13 @@ assert.deepEqual(furDraws, [false,true,false,true,false], 'Wide, pinch and care 
 const furnitureDraws = [];
 context.scene.removeAssetEntities = asset => furnitureDraws.push(['hide', asset.id]);
 context.scene.addAssetEntities = asset => furnitureDraws.push(['show', asset.id]);
-const flat = { ...cachedProps, careView: testFocus, apartmentArea: {},
-  apartmentObjects: { objects: cachedProps.world.objects, targets: new Map(), offset: [0,0,0] } };
+const focusItem = cachedProps.world.objects[0].instanceId;
+const flat = { ...cachedProps, careView: testFocus, apartmentArea: {}, apartmentFocus: 'diningRoom',
+  apartmentObjects: { objects: [...cachedProps.world.objects, {...cachedProps.world.objects[0], instanceId: 'livingRoom:other'}],
+    targets: new Map([[focusItem, {room:'diningRoom', id:focusItem}], ['livingRoom:other', {room:'livingRoom', id:'other'}]]),
+    offset: [0,0,0] } };
+for (const child of renderCachedScene(flat).filter(child => child.type.name === 'RoomObject'))
+  child.props.onReady(child.props.readyKey);
 const flatRegistry = renderCachedScene(flat).find(child => child.type.name === 'RoomObject').props.furniture;
 const outside = { id: 8, visible: { value: true }, asset: { id: 8, isValid: true },
   bounds: { left: 1.9, right: 2.1, top: 0, bottom: .1 } };
@@ -1256,9 +1279,18 @@ testFocus.value.x = -2 * flat.world.width;
 paintFrame(); paintFrame();
 testFocus.value.x = 0;
 paintFrame();
-renderCachedScene({ ...flat, editing: true }); paintFrame(); paintFrame();
+const editingFlat = renderCachedScene({ ...flat, editing: true, apartmentEditor: {prefix:'',offset:[0,0,0]}, editingObject: {value: undefined} });
+const editableItems = editingFlat.filter(child => child.type.name === 'RoomObject' && child.props.editingObject);
+assert.deepEqual(Array.from(editableItems, child => child.props.object.instanceId), [focusItem],
+  'Only furniture in the focused zone bypasses static bounds during a drag');
+paintFrame(); paintFrame();
+assert.deepEqual(furnitureDraws, [['hide',8],['show',8],['hide',8]],
+  'Entering the apartment editor must not draw offscreen furniture from other zones');
+testFocus.value.x = -2 * flat.world.width;
+paintFrame(); paintFrame();
+testFocus.value.x = 0;
 assert.deepEqual(furnitureDraws, [['hide',8],['show',8],['hide',8],['show',8]],
-  'Only toggle live furniture on viewport entry, exit or edit mode, without reloading assets');
+  'Visible neighbours return on viewport entry while decorating, without reloading assets');
 flatRegistry.entries.value = [];
 console.log('Verified native first-frame handoff, retained hidden surfaces, paused GPU clocks and new-cat readiness in cached rooms.');
 

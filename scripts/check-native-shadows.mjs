@@ -394,3 +394,66 @@ for (const weather of ['rain', 'snow', 'leaves']) {
   assert.ok(transforms.has('leaves 0'), 'A watched leaf keeps moving for the cat off screen');
 }
 console.log('Verified offscreen rain, leaf and snow work, camera re-entry and cat tracking.');
+
+// Opening a cabinet while it is off camera must not put its contents back
+// in the scene until the whole model re-enters. A wide shot also hides trim.
+{
+  const { drawInterior, drawDetail, fridgeContents, storageContents, fineDetail } = load('@/utils/native-furniture-detail');
+  const live = new Set([1, 2, 3]);
+  const changes = [];
+  const scene = {
+    addEntities(items) { for (const id of items) { changes.push(id); live.add(id); } },
+    removeEntities(items) { for (const id of items) { changes.push(-id); live.delete(id); } },
+  };
+  const detail = { visible: { value: true }, inside: [2], fine: [3], open: { value: false }, hidden: { value: 0 } };
+  drawDetail(scene, detail, false, false);
+  drawDetail(scene, detail, false, false);
+  drawInterior(scene, detail, true);
+  drawDetail(scene, detail, true, false);
+  drawInterior(scene, detail, false);
+  assert.deepEqual(changes, [-2, 2, -3, -2]);
+  assert.deepEqual([...live], [1]);
+  detail.visible.value = false;
+  live.clear();
+  drawInterior(scene, detail, true);
+  assert.equal(live.size, 0);
+  detail.visible.value = true;
+  for (const id of [1, 2, 3]) live.add(id);
+  drawDetail(scene, detail, true, true);
+  assert.deepEqual([...live], [1, 2]);
+  drawDetail(scene, detail, false, false);
+  assert.deepEqual([...live], [1, 2, 3]);
+  assert.ok(fridgeContents('Fridge door rack') && !fridgeContents('Fridge door handle'));
+  assert.ok(storageContents('Drawer tray floor.001') && !storageContents('Storage inner side'));
+  assert.ok(fineDetail('Leaf vein 3-1-1') && !fineDetail('Leaf blade 3'));
+}
+
+{
+  const { actorInView, windowShadowBounds, effectInView, effectBounds } = load('@/utils/native-room-camera');
+  const view = { x: 0, y: 0, width: 390, height: 390, scale: 1.08 };
+  const sky = windowShadowBounds(0, 3.8, 0, .11, -.988, .11);
+  const oldBox = effectBounds({ min: [-2.7, 0, -2.7], max: [2.7, 3.8, 2.7] });
+  assert.ok(sky.left > oldBox.left && sky.right < oldBox.right);
+  assert.ok(effectInView(sky, view));
+  assert.ok(actorInView([0, .068, 0], 2.1, view));
+  assert.ok(actorInView([0, .068, 0], 2.1, { ...view, y: 310 }), 'Keep a partially visible head');
+  assert.ok(!actorInView([0, .068, 0], 2.1, { ...view, x: 490 }));
+  assert.ok(actorInView([0, .068, 0], 2.1, { ...view, x: 490, width: 0 }), 'Wait for layout');
+}
+
+{
+  const { zoomApartmentFrame, zoomApartmentPoint } = load('@/utils/native-room-camera');
+  const base = { x: -94, y: 38, scale: 1.08 };
+  assert.equal(zoomApartmentFrame(base), base);
+  for (const scale of [1, 1.5, 2, 3]) {
+    const manual = { x: 41, y: -67, scale };
+    const camera = zoomApartmentFrame(base, manual);
+    assert.equal(camera.scale, base.scale * scale);
+    // The projected detail and the UI hit target must land on the same pixel.
+    for (const [x, y] of [[37, -23], [84, 11], [90, -44]]) {
+      const touch = zoomApartmentPoint(180 + base.x + base.scale * x, 203 + base.y + base.scale * y, 360, 406, manual);
+      assert.ok(Math.abs(180 + camera.x + camera.scale * x - touch.x) < 1e-6);
+      assert.ok(Math.abs(203 + camera.y + camera.scale * y - touch.y) < 1e-6);
+    }
+  }
+}

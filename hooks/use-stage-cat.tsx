@@ -39,8 +39,9 @@ export function useStageCat(props: PetStageProps,
   } = props;
   const {
     usesNativeCat, graphicsMode, nativeRendering, nativeHitPositions, setNativeHitPositions, catPresent,
-    reduceMotion, viewport, roomPlacedDecorations, decorationsById, toysById, decorating, sceneStatus,
-    setDecorating, setWaitingToDecorate, setShowEditor, setSelectedMoveItem, setPlacementFeedback,
+    reduceMotion, viewport, roomPlacedDecorations, decorationsById, toysById, decorating, getSceneStatus,
+    setDecorating, setWaitingToDecorate, setEditorTab, setSelectedMoveItem, setPlacementFeedback,
+    setGroupIds, setOverlapChoices, setTapToMove, setEditNotice, setRotationOrigin,
     setSpotlightPreview, setRotationPreview, displayWidth, ballHit, bindBallSwipe, careView, petSceneX, petSceneY,
     hungry, asleep, period,
   } = stage;
@@ -66,8 +67,9 @@ export function useStageCat(props: PetStageProps,
   const entryPosition = useMemo(() => roomEntry ? apartment ? roomEntry.motion?.apartmentEntry ?? nativeWorld.home : nativeRoomEdge(nativeWorld, roomEntry.direction === 1 ? -1 : 1) : undefined, [apartment, nativeWorld, roomEntry]);
   const handleReadyToDecorate = useCallback(() => {
     setWaitingToDecorate(false);
-    setDecorating(true);
-  }, [setWaitingToDecorate, setDecorating]);
+    const status = getSceneStatus();
+    if (status.roomVisible) setDecorating(true);
+  }, [setWaitingToDecorate, setDecorating, getSceneStatus]);
   const blockedActivityHandler = useRef<((failure: BlockedRoomActivity) => void) | null>(null);
   const bindBlockedActivity = useCallback((handler: (failure: BlockedRoomActivity) => void) => {
     blockedActivityHandler.current = handler;
@@ -110,8 +112,13 @@ export function useStageCat(props: PetStageProps,
   useEffect(() => {
     if (!decorationEntry || decorationEntry.roomId !== homeRoomId || !roomVisible) return;
     // Consume a one-shot navigation command and synchronize the native activity exit.
+    setGroupIds([]);
+    setOverlapChoices([]);
+    setEditNotice(undefined);
+    setTapToMove(false);
+    setRotationOrigin(undefined);
     setSelectedMoveItem(decorationEntry.item ?? null);
-    setShowEditor(false);
+    setEditorTab(null);
     setPlacementFeedback(undefined);
     setRotationPreview(null);
     setSpotlightPreview(null);
@@ -122,7 +129,8 @@ export function useStageCat(props: PetStageProps,
       setDecorating(true);
     }
     onDecorationEntryConsumed?.();
-  }, [decorationEntry, homeRoomId, roomVisible, roomActivity, stopActivity, onDecorationEntryConsumed, setDecorating, setSelectedMoveItem, setShowEditor, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate]);
+  }, [decorationEntry, homeRoomId, roomVisible, roomActivity, stopActivity, onDecorationEntryConsumed, setDecorating, setSelectedMoveItem, setEditorTab, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate,
+    setGroupIds, setOverlapChoices, setTapToMove, setEditNotice, setRotationOrigin]);
   const sofaGroundY = sofaApproach ? roomPlacedDecorations
     .filter(item => /^sofa[AB]$/.test(getPlacedDecorationSpriteId(item)))
     .map(item => {
@@ -189,7 +197,8 @@ export function useStageCat(props: PetStageProps,
     setNativeHitPositions(current => current[id]?.x === point.x && current[id]?.y === point.y
       ? current : { ...current, [id]: point });
     if (id === playingId) { objectX.set(point.x); objectY.set(point.y); }
-    if (settled && center && sceneStatus.current.roomVisible && !sceneStatus.current.decorating) {
+    const status = getSceneStatus();
+    if (settled && center && status.roomVisible && !status.decorating) {
       const object = nativeWorld.objects.find(entry => entry.instanceId === id);
       const toy = toysById.get(id);
       const decoration = decorationsById.get(id);
@@ -202,7 +211,7 @@ export function useStageCat(props: PetStageProps,
         }
       }
     }
-  }, [updateObjectPosition, setNativeHitPositions, playingId, sceneStatus, objectX, objectY, nativeWorld, toysById, decorationsById, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange]);
+  }, [updateObjectPosition, setNativeHitPositions, playingId, getSceneStatus, objectX, objectY, nativeWorld, toysById, decorationsById, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange]);
 
   return {
     activityOptions, entryPosition, bindBlockedActivity, roomActivity, clearBlockedActivity, blockedActivity,
@@ -223,7 +232,7 @@ export function useStageCommands(props: PetStageProps,
   } = props;
   const {
     t, catPresent, clearRoomPreview, spotlightAim, viewport, roomPlacedDecorations, decorationsById, layerOrder,
-    decorating, setDecorating, setWaitingToDecorate, setShowEditor, setSelectedMoveItem, setPlacementFeedback,
+    decorating, setDecorating, setWaitingToDecorate, setEditorTab, setSelectedMoveItem, setPlacementFeedback,
     setSpotlightPreview, setRotationPreview, displayWidth, canFeed, canSendCatToRoom,
   } = stage;
   const { nativeWorld } = layout;
@@ -403,14 +412,14 @@ export function useStageCommands(props: PetStageProps,
   const moveBlockedFurniture = useCallback((item?: RoomLayerItem) => {
     clearBlockedActivity();
     setSelectedMoveItem(item ?? blockedItem ?? null);
-    setShowEditor(false);
+    setEditorTab(null);
     setPlacementFeedback(undefined);
     setRotationPreview(null);
     setSpotlightPreview(null);
     if (roomActivity) { setWaitingToDecorate(true); stopActivity(); }
     else setDecorating(true);
   }, [blockedItem, clearBlockedActivity, roomActivity, setDecorating, setSelectedMoveItem,
-    setShowEditor, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, stopActivity]);
+    setEditorTab, setPlacementFeedback, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, stopActivity]);
   const notifyBlockedActivity = useCallback((failure: BlockedRoomActivity) => {
     const item = layerOrder.find(item => roomItemId(item) === failure.instanceId);
     onRoomActivityFailure?.({ roomId: homeRoomId, target: item ? itemLabel(item) : undefined,

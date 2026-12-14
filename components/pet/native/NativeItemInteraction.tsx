@@ -3,17 +3,19 @@
 import { useEffect, useMemo } from 'react';
 import { RenderCallbackContext, useFilamentContext, type FilamentAsset } from 'react-native-filament';
 import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import { drawInterior, type FurnitureDetail } from '@/utils/native-furniture-detail';
 import { applianceOn, type Appliance } from '@/utils/household-props';
 import { advanceFridge } from '@/utils/native-fridge';
 import { NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from '@/utils/native-room-world';
 
 /** Only named moving groups and their own materials change; the housing stays fixed. */
-export function NativeItemInteraction({ appliances, asset, object, active, reduceMotion }: {
+export function NativeItemInteraction({ detail, appliances, asset, object, active, reduceMotion }: {
+  detail?: FurnitureDetail;
   appliances?: ISharedValue<Appliance | undefined>;
   asset: FilamentAsset; object: NativeRoomObject; active: boolean; reduceMotion: boolean;
 }) {
   'use no memo';
-  const { transformManager, renderableManager, nameComponentManager } = useFilamentContext();
+  const { transformManager, renderableManager, nameComponentManager, scene } = useFilamentContext();
   const metadata = NATIVE_MODEL_CATALOG[object.modelId];
   const parts = useMemo(() => (metadata.interactionParts ?? []).flatMap(part => {
     const entity = asset.getFirstEntityByName(part.node);
@@ -28,7 +30,7 @@ export function NativeItemInteraction({ appliances, asset, object, active, reduc
   }), [asset, metadata, nameComponentManager, renderableManager]);
   const state = useSharedValue({ open: object.opened ? 1 : 0, power: object.poweredOn ? 1 : 0,
     appliedOpen: -1, appliedPower: -1, time: 0 });
-  useEffect(() => { state.value = { ...state.value, appliedOpen: -1, appliedPower: -1 }; }, [parts, materials, state]);
+  useEffect(() => { state.value = { ...state.value, appliedOpen: -1, appliedPower: -1 }; }, [detail, parts, materials, state]);
   const identity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
   const manualOpen = !!object.opened, manualPower = !!object.poweredOn;
   const position = object.position;
@@ -43,6 +45,7 @@ export function NativeItemInteraction({ appliances, asset, object, active, reduc
     const targetPower = manualPower || (match && auto?.heat) ? 1 : 0;
     if (!spinning && previous.appliedOpen === targetOpen && previous.appliedPower === targetPower) return;
     const open = advanceFridge(previous.open, targetOpen, timeSinceLastFrame, reduceMotion);
+    if (detail) drawInterior(scene, detail, open > 0);
     const power = advanceFridge(previous.power, targetPower, timeSinceLastFrame, reduceMotion);
     const time = previous.time + (spinning ? Math.min(.067, timeSinceLastFrame) : 0);
     for (const part of parts) {
@@ -61,6 +64,6 @@ export function NativeItemInteraction({ appliances, asset, object, active, reduc
     }
     if (open !== previous.appliedOpen || power !== previous.appliedPower || time !== previous.time)
       state.value = { open, power, appliedOpen: open, appliedPower: power, time };
-  }, [active, reduceMotion, manualOpen, manualPower, appliances, position, state, parts, spinning, materials, identity, transformManager]);
+  }, [scene, detail, active, reduceMotion, manualOpen, manualPower, appliances, position, state, parts, spinning, materials, identity, transformManager]);
   return null;
 }

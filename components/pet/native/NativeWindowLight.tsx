@@ -5,7 +5,7 @@ import { nativeRoomPreview } from '@/utils/native-room-preview';
 import { RenderCallbackContext, useEntityInScene, useFilamentContext, useLightEntity, type Float3 } from 'react-native-filament';
 import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
 import { useEffect, useMemo } from 'react';
-import { effectBounds, effectInView, type RoomViewport } from '@/utils/native-room-camera';
+import { windowShadowBounds, effectInView, type RoomViewport } from '@/utils/native-room-camera';
 import type { NativeRoomObject } from '@/utils/native-room-world';
 import { windowLightColor, windowLightConfig, windowLightIntensity } from '@/utils/native-window-light';
 
@@ -32,14 +32,7 @@ export function NativeWindowLight({ viewport, object, bay, daylight, active, edi
   useEntityInScene(scene, light);
   const applied = useSharedValue<{ key: number; preview?: Float3 }>({ key: -1 });
   const [x, y, z] = source.position, [dx, dy, dz] = source.direction;
-  // Project the illuminated floor and the volume between it and the
-  // opening. Test the whole receiving area, not the position of the bulb.
-  const region = useMemo(() => {
-    const roof = dy < -.9;
-    const cx = x + (roof ? 0 : dx * 2.4), cz = z + (roof ? 0 : dz * 2.4);
-    const radius = roof ? 2.7 : 2.05;
-    return effectBounds({ min: [cx - radius, 0, cz - radius], max: [cx + radius, y, cz + radius] });
-  }, [x, y, z, dx, dy, dz]);
+  const region = useMemo(() => windowShadowBounds(x, y, z, dx, dy, dz), [x, y, z, dx, dy, dz]);
   const mapped = useSharedValue(true);
   useEffect(() => { mapped.value = true; }, [light, mapped]);
   useEffect(() => { applied.value = { key: -1 }; }, [applied, light, source.area, x, y, z, dx, dy, dz]);

@@ -41,7 +41,6 @@ import type { BedPurchaseResult, RoomPurchaseResult } from "@/types/store";
 import {
   DECORATION_STORE_CATEGORY_GROUPS,
   DECORATION_IDS_BY_STORE_TAB,
-  DECORATION_STORE_SUBTITLE_KEY,
   isDecorationStoreTab,
 } from "@/utils/decoration-store-sections";
 import {
@@ -241,7 +240,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     leavingForDecoration.current = true;
     setPreview(null);
     markDecorationTiming('navigationRequested');
-    requestRoomDecoration(target);
+    requestRoomDecoration(target, homeRoomId ?? "livingRoom");
     router.dismissTo("/");
   }, [homeRoomId, requestRoomDecoration, router, showFeedback, t]);
 
@@ -360,17 +359,14 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     [equipSkin, recordInteraction, showFeedback, t],
   );
 
-  const storeSubtitle = isDecorationStoreTab(activeTab)
-    ? t(DECORATION_STORE_SUBTITLE_KEY[activeTab])
+  const destinationName = homeRoomName(homeRoomId ?? "livingRoom", homeRoomNames, t);
+  const storeSubtitle = activeTab === "packs"
+    ? t("store.packHint")
     : activeTab === "rooms"
-      ? t("store.subtitleRooms", { room: homeRoomName(pet.homeRoomId ?? "livingRoom", homeRoomNames, t) })
+      ? t("store.subtitleRooms", { room: destinationName })
       : activeTab === "colors"
         ? t("store.subtitleColors")
-        : activeTab === "beds"
-          ? t("store.subtitleBeds")
-          : activeTab === "toys"
-            ? t("store.subtitleToys")
-            : "";
+        : t("store.buyForRoom", { room: destinationName });
 
   const storeItems = useMemo(() => {
     if (activeTab === "rooms") return roomStoreItems(section, finishFilter, unlockedRooms, ownedOnly);
@@ -504,7 +500,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
               <Text style={styles.decorateText}>{t("store.decorateRoom")}</Text>
             </Pressable>
           </View>
-          <Text style={styles.subtitle}>{activeTab === "packs" ? t("store.packHint") : activeTab === "rooms" || activeTab === "colors" ? storeSubtitle : t("store.buyPlaceHint")}</Text>
+          <Text style={styles.subtitle}>{storeSubtitle}</Text>
         </View>
 
         {buyingFurniture && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.subtitle}>{t("store.preparingPurchase")}</Text>}

@@ -20,6 +20,7 @@ type Props = {
   color?: FurnitureColor;
   onColor?: (value?: FurnitureColor) => void;
   draft?: boolean;
+  externalHint?: boolean;
   canUseSurface?: boolean;
   sizePercent?: number;
   canGrow?: boolean;
@@ -49,7 +50,7 @@ type Props = {
 
 /** Dragging is primary; size and precise movement each get their own small tool. */
 export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDone, onRotate, onFaceWall, feedback, feedbackError,
-  color, onColor, draft, canUseSurface, sizePercent, canGrow, canShrink, onDefaultSize, onFitWall, onQuickTurn, pending, placementAllowed = true, tapToMove, onPlace, onCancel, onTapMove, onReplace, onPlaceAnother }: Props) {
+  color, onColor, draft, externalHint, canUseSurface, sizePercent, canGrow, canShrink, onDefaultSize, onFitWall, onQuickTurn, pending, placementAllowed = true, tapToMove, onPlace, onCancel, onTapMove, onReplace, onPlaceAnother }: Props) {
   const { t } = useTranslation();
   const [tool, setTool] = useState<"size" | "move" | "color" | null>(null);
   const bigger = actions.find(action => action.id === "size-up");
@@ -85,7 +86,7 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
     {feedback && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.feedback, { color: feedbackError ? GameColors.primaryDark : GameColors.secondaryDark }]}>{feedback}</Text>}
     {((pending || tapToMove) && onCancel || onReplace) && <View style={styles.actions}>
     {(pending || tapToMove) && onCancel && <Pressable accessibilityRole="button" onPress={onCancel} style={styles.back}>
-      <AppIcon name="undo" size={20}/><Text style={styles.placeText}>{t(draft ? 'home.keepStored' : 'common.cancel')}</Text>
+      <AppIcon name={draft ? "box" : "undo"} size={20}/><Text style={styles.placeText}>{t(draft ? 'home.keepStored' : 'common.cancel')}</Text>
     </Pressable>}
     {onReplace && <Pressable accessibilityRole="button" onPress={onReplace} style={styles.wall}>
       <AppIcon name="box" size={24}/><Text style={styles.wallText}>{t('home.replaceAction')}</Text>
@@ -133,7 +134,7 @@ export function RoomItemMoveControls({ name, picture, actions = [], onMove, onDo
       onPress={faceWall} style={({ pressed }) => [styles.wall, wallAction?.disabled && styles.disabled, pressed && styles.pressed]}>
       <AppIcon name="rotate" size={24} /><Text style={styles.wallText}>{t("home.flipWall")}</Text>
     </Pressable>}
-    {tool !== "size" && <Text style={styles.hint}>{t(canUseSurface ? "home.surfaceMoveHint" : tapToMove ? "home.tapMoveHint" : draft ? "home.draftHint" : "home.dragSelectedHint")}</Text>}
+    {tool !== "size" && !externalHint && <Text style={styles.hint}>{t(canUseSurface ? "home.surfaceMoveHint" : tapToMove ? "home.tapMoveHint" : draft ? "home.draftHint" : "home.dragSelectedHint")}</Text>}
     </>}
   </RoomToolTransition>;
 }

@@ -1,3 +1,4 @@
+import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
 import { translated } from '@/utils/apartment-world';
 import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 /* eslint-disable react-hooks/immutability */
@@ -48,6 +49,7 @@ type Props = {
   playback: PetPlaybackState;
   world?: NativeRoomWorld;
   apartmentOffset?: Vec3;
+  viewport?: ISharedValue<RoomViewport>;
   travel?: NativeTravel;
   activityKey?: string;
   commandAttention?: CatCommandAttention;
@@ -85,7 +87,7 @@ type Props = {
 export function useCatModel(skinId?: string, present = true) {
   return useModel(SOURCES[resolveCatSkinId(skinId)], { shouldReleaseSourceData: false, addToScene: present });
 }
-export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
+export function NativeCatActor({ viewport, apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
   const { transformManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
@@ -268,6 +270,7 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
       result[animator.getAnimationName(i)] = { index: i, duration: animator.getAnimationDuration(i) };
     return result;
   }, [animator]);
+  const deferredIdle = useSharedValue(0);
   const render = useCallback(({ timeSinceLastFrame }: {
     timeSinceLastFrame: number;
   }) => {
@@ -284,6 +287,19 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
     // Keep the loaded feet while the room scheduler dispatches the jump.
     if (state.value.id === request.id && state.value.roomComplete && request.travel?.prepareJump && !request.reduceMotion)
       return;
+    // Only coalesce idle poses. Never defer contact, locomotion, command
+    // handoff or the first visible frame. Carry fractional time across frames.
+    const samePose = state.value.ready && state.value.id === request.id;
+    let elapsed = timeSinceLastFrame;
+    if (viewport && samePose && !request.travel && !request.activityKey && !request.reduceMotion
+        && !petting && !featherTouch && request.segments.length === 1 && request.segments[0].name === 'idle') {
+      elapsed += deferredIdle.value;
+      if (elapsed < 1 / 30 - .00001 && !actorInView(positionValue?.value ?? state.value.position, 1, viewport.value)) {
+        deferredIdle.value = elapsed;
+        return;
+      }
+    }
+    if (deferredIdle.value) deferredIdle.value = 0;
     const frameState = { ...state.value };
     // Undo the presentation transform before reading the previous planted
     // paws. IK, navigation and gesture callbacks all use the local room.
@@ -541,7 +557,7 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
       }
       frameState.homeAnchor = request.homeAnchor;
     }
-    const deltaSeconds = request.active ? Math.min(1 / 15, Math.max(0, timeSinceLastFrame)) : 0;
+    const deltaSeconds = request.active ? Math.min(1 / 15, Math.max(0, elapsed)) : 0;
     frameState.expressionTime+=deltaSeconds;
     if(!Number.isFinite(frameState.noticeTime))frameState.noticeTime=2;
     if(frameState.noticeId!==request.commandAttention?.id) {
@@ -1943,7 +1959,7 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
         } : undefined });
     }
     state.value = frameState;
-  }, [apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+  }, [viewport, deferredIdle, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
   RenderCallbackContext.useRenderCallback(render, [render]);
   return null;
 }

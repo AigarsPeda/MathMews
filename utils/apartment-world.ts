@@ -1,3 +1,4 @@
+import { APARTMENT_ZOOM, apartmentFrame, type CareView } from '@/utils/room-camera';
 import { isFree } from '@/utils/native-room-collisions';
 import { OUTLINE, PLAN_ROOMS } from '@/constants/apartment-layout';
 import type { HomeRoomId } from '@/constants/home-rooms';
@@ -117,6 +118,22 @@ export function roomOffset(origin: HomeRoomId, target: HomeRoomId, width: number
   const a = PLAN_ROOMS.find(r => r.id === origin)!;
   const b = PLAN_ROOMS.find(r => r.id === target)!;
   return projectWorld([a.x - b.x, .9, a.z - b.z], width);
+}
+
+// A pan at a wider zoom need not snap, and a shop tap may beat the
+// end of a snap animation. Read the actual lens once, at the user's tap.
+export function decorationFocus(room: HomeRoomId, frame: CareView, width: number, height: number) {
+  if (!width || !height || frame.scale > APARTMENT_ZOOM + .001
+      || frame.scale <= fitApartment(room, width, height).scale + .001) return room;
+  const resting = apartmentFrame(width, height);
+  const x = frame.x, y = frame.y - resting.y * frame.scale / resting.scale;
+  let distance = Math.hypot(x, y), result = room;
+  for (const { id } of PLAN_ROOMS) {
+    const stop = roomOffset(room, id, width * frame.scale);
+    const delta = Math.hypot(x - stop.x, y - stop.y);
+    if (delta < distance) { distance = delta; result = id; }
+  }
+  return result;
 }
 
 // Do not re-install furniture worklets in the other five rooms when the
