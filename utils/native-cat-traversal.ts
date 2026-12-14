@@ -10,25 +10,39 @@ const length = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]));
 /** Sweep the torso volume, including the crossed furnishing and its open doors. */
 export function catFlightClear(from: Vec3, to: Vec3, height: number, world: NativeRoomWorld): boolean {
   const radius = .32 * world.catScale, bodyHeight = 1.35 * world.catScale;
+  // Discard whole pieces and parts outside the arc once. An island alone
+  // has dozens of drawer/handle colliders, most far below a transfer.
+  const low = Math.min(from[1], to[1]) + .025 * world.catScale;
+  const high = Math.max(from[1], to[1]) + height + bodyHeight;
+  const left = Math.min(from[0], to[0]) - radius, right = Math.max(from[0], to[0]) + radius;
+  const near = Math.min(from[2], to[2]) - radius, far = Math.max(from[2], to[2]) + radius;
+  const boxes = [];
+  let fridge: NativeRoomObject | undefined;
+  for (const object of world.objects) {
+    if (!object.solid && !object.collidable && !object.interactionBoxes?.length) continue;
+    if (object.instanceId === world.fridgeDoorClearance) fridge = object;
+    if (!object.interactionBoxes?.length && (object.max[0] < left || object.min[0] > right
+      || object.max[2] < near || object.min[2] > far || object.max[1] <= low || object.min[1] >= high)) continue;
+    const parts = object.collisionBoxes?.length ? object.collisionBoxes : [object];
+    for (const box of object.interactionBoxes ? parts.concat(object.interactionBoxes) : parts) {
+      if (box.max[1] > low && box.min[1] < high && box.max[0] > left && box.min[0] < right
+        && box.max[2] > near && box.min[2] < far) boxes.push(box);
+    }
+  }
+  const door = fridge && fridgeDoorGeometry(fridge);
   const samples = Math.max(40, Math.ceil((length(from, to) + height * 2) / (.08 * world.catScale)));
   const edge = 2.32 - radius;
   for (let i = 0; i <= samples; i++) {
     const p = catJumpPoint(from, to, i / samples, height);
     if (Math.abs(p[0]) > edge || Math.abs(p[2]) > edge || p[1] < .06) return false;
-    for (const object of world.objects) {
-      if (!object.solid && !object.collidable) continue;
-      if (object.instanceId === world.fridgeDoorClearance) {
-        const door = fridgeDoorGeometry(object);
-        if (p[1] + bodyHeight > object.position[1] + door.bottom * object.scale
-          && p[1] < object.position[1] + door.top * object.scale
-          && fridgeDoorSweepDistance(p, object) < radius) return false;
-      }
-      for (const box of [...(object.collisionBoxes?.length ? object.collisionBoxes : [object]), ...(object.interactionBoxes ?? [])]) {
-        if (box.max[1] <= p[1] + .025 * world.catScale || box.min[1] >= p[1] + bodyHeight) continue;
-        const dx = p[0] - Math.max(box.min[0], Math.min(box.max[0], p[0]));
-        const dz = p[2] - Math.max(box.min[2], Math.min(box.max[2], p[2]));
-        if (dx * dx + dz * dz < radius * radius) return false;
-      }
+    if (fridge && door && p[1] + bodyHeight > fridge.position[1] + door.bottom * fridge.scale
+      && p[1] < fridge.position[1] + door.top * fridge.scale
+      && fridgeDoorSweepDistance(p, fridge) < radius) return false;
+    for (const box of boxes) {
+      if (box.max[1] <= p[1] + .025 * world.catScale || box.min[1] >= p[1] + bodyHeight) continue;
+      const dx = p[0] - Math.max(box.min[0], Math.min(box.max[0], p[0]));
+      const dz = p[2] - Math.max(box.min[2], Math.min(box.max[2], p[2]));
+      if (dx * dx + dz * dz < radius * radius) return false;
     }
   }
   return true;

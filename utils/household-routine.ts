@@ -92,10 +92,21 @@ export function furnishing(floor: Floor, cat?: Vec3) {
     if (f.room === 'livingRoom' && /^shelf(Wood|Green)/.test(f.name))
       assign('Ball', place(f, 0, 0.12, FLOOR_Y + 0.175 * k + 0.079, 0.56));
   }
-  for (const f of kitchen.filter((o) => /Sink/.test(o.name)))
-    assign('Can', place(f, 0.11, 0.61 * f.scale, FLOOR_Y + 1.23 * f.scale + 0.141, 0.57));
   const counters = kitchen.filter((f) => /Counter/.test(f.name));
-  for (const f of counters) assign('Mug', place(f, 0.21, -0.19, f.height, 0.54));
+  for (const f of kitchen.filter((o) => /Sink/.test(o.name))) {
+    // Keep the pickup in front of the sink so two people can use the aisle.
+    // On fitted kitchens the can sits just across the join on the adjacent
+    // counter, leaving the dry strip beside the tap clear for the cat.
+    const can = place(f, .11, .61 * f.scale, FLOOR_Y + 1.23 * f.scale + .141, .57);
+    if (/^kitchenModernSink/.test(f.name)) {
+      const right = facingPoint(f.position, f.front, 0, 1.84 * f.scale);
+      const counter = counters.find(c => Math.hypot(c.position[0] - right[0], c.position[2] - right[2]) < .08
+        && Math.cos(c.front - f.front) > .99);
+      if (counter) can.point = place(counter, .11, -.64 * counter.scale, counter.height + .141).point;
+    }
+    assign('Can', can);
+  }
+  for (const f of counters) assign('Mug', place(f, 0.21, /^kitchenModern/.test(f.name) ? -.06 : -.19, f.height, 0.54));
   const fridge = kitchen.find((f) => f.kind === 'fridge');
   if (fridge) {
     const retro = fridge.name === 'kitchenFridge';

@@ -1184,7 +1184,9 @@ function Scene(props: Props) {
         }
       } else if (furState.value) furState.value = undefined;
       if (cameraChanged) {
-        const groundY = browsing ? (current.editing ? 0 : apartmentGroundY(roomWidth, roomWidth / aspect, frame.scale)) + (lens.manual?.y ?? 0) : undefined;
+        // Care zooms still target apartment coordinates. Switching to a local
+        // camera here clips the cat and bowl in rooms far from the origin.
+        const groundY = current.apartment ? (current.editing ? 0 : apartmentGroundY(roomWidth, roomWidth / aspect, frame.scale)) + (lens.manual?.y ?? 0) : undefined;
         configureRoomCamera(camera, aspect, frame, roomWidth, groundY);
         cameraAspect.value = aspect;
       }

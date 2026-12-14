@@ -71,6 +71,7 @@ const extended = [
   "check-puzzle-progress",
   "check-puzzle-objects",
   "check-cat-locomotion",
+  "check-cat-shortcuts",
   "check-room-activity-notice",
   "check-cat-turning",
   "check-cat-gaits",

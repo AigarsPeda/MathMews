@@ -7,9 +7,10 @@ import type { ApartmentTarget } from '@/utils/apartment-world';
 import { GameColors } from '@/constants/game';
 import { APARTMENT_ORIGIN, apartmentObjects, apartmentOffset, decorationFocus, roomOffset, followJourney } from '@/utils/apartment-world';
 import { apartmentRoomAt } from '@/utils/home-apartment';
+import { behindRoomWall } from '@/utils/apartment-walls';
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
 import { unprojectApartmentFloor, zoomApartmentPoint, type ApartmentLens } from '@/utils/native-room-camera';
-import { APARTMENT_ZOOM, apartmentFrame } from '@/utils/room-camera';
+import { APARTMENT_PAN_DISTANCE, APARTMENT_ZOOM, apartmentFrame } from '@/utils/room-camera';
 import { moderateScale } from '@/utils/scale';
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactElement } from 'react';
 import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
@@ -172,7 +173,7 @@ export function ApartmentTouches({ store, room, onFloor, onVisit, reduceMotion }
     }}
     onTouchMove={({ nativeEvent: e }) => {
       const start = tap.current;
-      if (start && (e.touches.length !== 1 || Math.hypot(e.pageX - start.x, e.pageY - start.y) > 4)) {
+      if (start && (e.touches.length !== 1 || Math.hypot(e.pageX - start.x, e.pageY - start.y) >= APARTMENT_PAN_DISTANCE)) {
         tap.current = null;
       }
     }}
@@ -192,16 +193,21 @@ export function ApartmentTouches({ store, room, onFloor, onVisit, reduceMotion }
         return;
       }
       const view = scene?.careView, frame = view?.get();
-      if (scene && view && frame && onVisit && frame.scale < APARTMENT_ZOOM - .001) {
+      if (scene && view && frame && onVisit && frame.scale <= APARTMENT_ZOOM + .001
+          && (scene.manualScale?.get() ?? 1) <= 1.001) {
+        const overview = frame.scale < APARTMENT_ZOOM - .001;
         const { width, height } = scene.world;
         const origin = PLAN_ROOMS.find(slot => slot.id === room)!;
         const [x, , z] = unprojectApartmentFloor(locationX, locationY, frame, width, height);
-        const destination = apartmentRoomAt(origin.x + x, origin.z + z);
+        // A partial drag may already expose the next room. Let a tap finish
+        // the trip while keeping the current floor available for cat play.
+        const destination = hit?.room ?? apartmentRoomAt(origin.x + x, origin.z + z);
+        if (!overview && (!destination || destination === room || (!hit && behindRoomWall(origin, x, z)))) return onFloor(event);
         if (!destination) return;
         const rest = apartmentFrame(width, height);
         const offset = roomOffset(room, destination, width * rest.scale);
         view.set(withTiming({ x: offset.x, y: rest.y + offset.y, scale: rest.scale },
-          { duration: reduceMotion ? 0 : 300 }, finished => {
+          { duration: reduceMotion ? 0 : overview ? 300 : 180 }, finished => {
             if (finished && destination !== room) scheduleOnRN(onVisit, destination);
           }));
         return;

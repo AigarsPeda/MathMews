@@ -6,8 +6,9 @@ import { restoreRoomSupports, roomSupportGroup, transformRoomObject } from '@/ut
 import { isDecorationOpen } from '@/constants/item-interactions';
 import { CAT_FURNITURE, isFurniturePerch } from '@/constants/cat-furniture';
 import { catJourneyGait } from '@/utils/native-cat-gaits';
-import { steerCatPath, roundCatPath, catPacedPath, catClimbArc, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming, CAT_LANDING_WALK_PHASE } from '@/utils/native-cat-locomotion';
-import { buildCatTraversalLinks } from '@/utils/native-cat-traversal';
+import { steerCatPath, roundCatPath, catPacedPath, catClimbArc, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming } from '@/utils/native-cat-locomotion';
+import { catLandingPoints } from '@/utils/native-cat-shortcuts';
+import { catFlightClear } from '@/utils/native-cat-traversal';
 import { CURTAIN_FABRIC_BOUNDS, isBathroomLightDecorationId, isCurtainDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import { isRockingChair, isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/sofa-decorations";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
@@ -42,7 +43,7 @@ import {
 import { isFree, clearLine, nativeObstacleDistance } from '@/utils/native-room-collisions';
 import {
   findCatCrawlPass, findCatBrushPass, createFloorSearch, nearestFree, nativeRoomEdge,
-  findRoomPath, type CatRoute, findCatRoomRoute, searchRoomRoute, pathLength,
+  findRoomPath, paceCatLegs, catRouteLinks, climbToWorktop, type CatRoute, findCatRoomRoute, searchRoomRoute, pathLength,
 } from '@/utils/native-room-navigation';
 
 export {
@@ -331,7 +332,7 @@ export function buildNativeRoomWorld(options: {
 }
 
 function findTraversalApproach(start: Vec3, points: Vec3[], world: NativeRoomWorld): Vec3[] | undefined {
-  const links = buildCatTraversalLinks(world,point=>isFree(point,world));
+  const links = catRouteLinks(world);
   if (!links.length) return undefined;
   for (const point of points) {
     const path = searchRoomRoute(start,point,world,links).path;
@@ -675,6 +676,21 @@ function kitchenPerchPoints(object: NativeRoomObject, world: NativeRoomWorld): V
   return points;
 }
 
+/** The tap itself is never a landing point. Reserve a separate dismount
+ * into the aisle, including when a new command interrupts the inspection. */
+export function findTapVisit(sink: NativeRoomObject, room: NativeRoomWorld) {
+  const world = kitchenNavigationWorld(room);
+  const route = climbToWorktop(world.home, sink, world);
+  if (!route) return;
+  const seat = route.path.at(-1)!;
+  const approach = findSeatApproach(world.home, { ...sink, seat, approach: [
+    seat[0]+Math.sin(sink.heading)*2.5*world.catScale, FLOOR_Y, seat[2]+Math.cos(sink.heading)*2.5*world.catScale,
+  ] }, world);
+  if (!approach) return;
+  const heading = Math.atan2(sink.position[0]-seat[0], sink.position[2]-seat[2]);
+  return { seat, approach, heading, route };
+}
+
 function findKitchenIslandPerch(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): { seat: Vec3; approach: Vec3 } | undefined {
   for (const seat of kitchenPerchPoints(object, world)) {
     const approach = findSeatApproach(start, { ...object, seat }, world);
@@ -933,7 +949,7 @@ function findKitchenFloorApproach(start: Vec3, object: NativeRoomObject, world: 
   // A free destination may only connect through a low furniture passage.
   // Use the same crawl/step connections as the journey that will execute it.
   if (candidates.length) {
-    const links = buildCatTraversalLinks(world, point => isFree(point, world));
+    const links = catRouteLinks(world);
     if (links.length) for (const point of candidates) {
       const route = searchRoomRoute(start, point, world, links);
       if (hasNativeArrived(route.path.at(-1)!, point)) return point;
@@ -1064,7 +1080,7 @@ function resolveStepSupport(kind: RoomActivityPlan['kind'], step: RoomActivitySt
   const seating = object?.seat && !tree && (step.approachingSeat || step.sofaApproach);
   let seatApproach: Vec3 | undefined;
   if (seating) {
-    const known = step.animation?.startsWith('walk') && !step.bedPhase && !step.plantPerch ? perch?.approach : step.seatApproach ?? recorded('seatApproach');
+    const known = step.animation?.startsWith('walk') && !step.bedPhase && !step.plantPerch && !step.climb ? perch?.approach : step.seatApproach ?? recorded('seatApproach');
     seatApproach = known ?? findSeatApproach(start, object, world);
   }
   const unavailable = (seating && !seatApproach)
@@ -1139,7 +1155,7 @@ function resolveStepDestination(plan: RoomActivityPlan, step: RoomActivityStep, 
   const needsKitchenFloor = approaching && (plan.kind === 'fridgeInvestigate' || plan.kind === 'windowWatch' && !step.approachingSeat);
   const kitchenFloor = needsKitchenFloor && object
     ? findKitchenFloorApproach(start, object, world, plan.kind === 'fridgeInvestigate') : undefined;
-  if (plan.kind === 'investigate' && approaching) target = object ? findInvestigateApproach(start, object, world) ?? start : start;
+  if (plan.kind === 'investigate' && approaching && !step.climb) target = object ? findInvestigateApproach(start, object, world) ?? start : start;
   if (kitchenFloor) target = kitchenFloor;
   if (step.returnHome) target = nearestFree(world.home, world);
   if (step.leavingRoom) target = nativeRoomEdge(world, step.travelDirection ?? 1);
@@ -1209,6 +1225,22 @@ function resolveStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destin
     if (crawlValid && crawl) route = { path, legs: [{ ...crawl.leg, path }] };
   } else if (step.brush) {
     path = brushValid && brush ? [start, brush.to] : [start];
+  } else if (step.climb) {
+    // Verify the live supports as well as the flight. A removed chair
+    // would leave a clear trajectory ending in midair.
+    const valid = object && !object.opened && pathLength([step.climb.path[0], start]) < .001 &&
+      step.climb.legs?.every(leg => {
+        if (leg.kind !== 'hop') return leg.path.every((p, i) => !i || clearLine(leg.path[i - 1], p, world));
+        const landing = leg.path.at(-1)!;
+        if (landing[1] > FLOOR_Y) {
+          const support = world.objects.find(item => item.instanceId === leg.supportId);
+          if (!support || !catLandingPoints(support, world).some(p => pathLength([p, landing]) < .001)) return false;
+        }
+        return catFlightClear(leg.path[0], landing, leg.arcHeight!, world);
+      });
+    route = valid ? step.climb : object && climbToWorktop(start, object, world);
+    if (route && !hasNativeArrived(route.path.at(-1)!, target)) route = undefined;
+    path = route?.path ?? [start];
   } else if (jump || bedCrawl) {
     path = [start, target];
   } else if (walking) {
@@ -1228,7 +1260,7 @@ function resolveStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destin
       if (arrival) path = arrival.reverse();
     }
   }
-  let blocked = !!step.crawl && !crawlValid || !!step.brush && !brushValid || !!walking && path.length === 1 && Math.hypot(start[0] - target[0], start[2] - target[2]) > .05;
+  let blocked = !!step.climb && !route || !!step.crawl && !crawlValid || !!step.brush && !brushValid || !!walking && path.length === 1 && Math.hypot(start[0] - target[0], start[2] - target[2]) > .05;
   if (walking && plan.spark && !step.returnHome && (!pounce || !hasNativeArrived(path.at(-1)!, pounce)))
     blocked = true;
   if (plan.kind === 'bowlEat' && step.animation === 'eating' && object
@@ -1238,7 +1270,7 @@ function resolveStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destin
     blocked = true;
     path = [start];
   }
-  if (onSeat && !jump && !bedCrawl && object?.seat && !hasNativeArrived(start, object.seat)) blocked = true;
+  if (onSeat && !step.climb && !jump && !bedCrawl && object?.seat && !hasNativeArrived(start, object.seat)) blocked = true;
   if (object?.bathroom && ['wash', 'use'].includes(step.bathroomPhase ?? '')
     && !hasNativeArrived(start, object.bathroom.contact)) blocked = true;
   if (walking && (object?.seat || step.bathroomPhase || plan.kind === 'bowlEat' || step.leavingRoom) && Math.hypot(path.at(-1)![0] - target[0], path.at(-1)![2] - target[2]) > .12)
@@ -1273,19 +1305,7 @@ function timeStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destinati
     walkTiming.paces=walkTiming.paces.map(pace=>pace*1.8);
     walkTiming.duration=(walkTiming.duration-walkTiming.ramp)*1.8+walkTiming.ramp;
   }
-  if (legs && !blocked) {
-    legs = legs.map((leg, index, legs) => {
-      if (walking && leg.kind === 'walk' && !leg.animation) {
-        const path = catPacedPath(leg.path, world.catScale);
-        const gait = step.gait ?? catJourneyGait(paceIntent, pathLength(path), world.catScale);
-        return { ...leg, path, ...catWalkTiming(path, world.catScale, gait, roomy, walkingThrough && index === legs.length - 1) };
-      }
-      const next = legs[index + 1];
-      if (leg.kind !== 'hop' || next?.kind !== 'walk' || next.animation) return leg;
-      const turn = leg.turnDuration ?? 0;
-      return { ...leg, landingWalk: true, duration: turn + (leg.duration - turn) * CAT_LANDING_WALK_PHASE };
-    });
-  }
+  if (legs && walking && !blocked) legs = paceCatLegs(legs, world.catScale, paceIntent, walkingThrough, roomy, step.gait);
   // Curling and waking take their full clip time even on the same seat.
   let duration = (step.animation === 'curlUp' ? step.durationMs : step.moveMs ?? step.durationMs) / 1000;
   if (legs && !blocked) duration = legs.reduce((sum, leg) => sum + leg.duration, 0);
@@ -1363,7 +1383,7 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
     }
     if (!lampTouch) step = { ...step, animation: 'lookUp', durationMs: 2500 };
   }
-  if (plan.kind === 'investigate' && (step.animation === 'sniff' || step.animation === 'lookUp') && object) {
+  if (plan.kind === 'investigate' && !onSeat && (step.animation === 'sniff' || step.animation === 'lookUp') && object) {
     // Only lean toward a low edge close to the nose. A wall item or a
     // furnishing behind a blocker can still be inspected from a safe spot.
     const edge: Vec3 = [Math.max(object.min[0], Math.min(start[0], object.max[0])), start[1],

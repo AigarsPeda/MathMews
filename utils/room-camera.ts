@@ -49,50 +49,57 @@ export function frameCatCare(width: number, height: number, size: number, manual
 
 export type ApartmentStop = { id: HomeRoomId; x: number; y: number };
 export const APARTMENT_ZOOM = 1.08;
+export const APARTMENT_PAN_DISTANCE = 2.5;
 
 export function apartmentFrame(width: number, height: number) {
   'worklet';
   return { x: 0, y: -Math.min(.035 * width, .04 * height), scale: APARTMENT_ZOOM };
 }
 
-/** Bound a drag to the convex hull of the projected focus points. The
- * footprint has setbacks, so stops do not form horizontal or diagonal rows.
- * Inside a hull every line through the point has stops on both sides. */
-export function dragApartment(stops: ApartmentStop[], dx: number, dy: number) {
-  'worklet';
-  let x = 0, y = 0, best = Infinity;
-  for (let i = 0; i < stops.length; i++) {
-    const a = stops[i];
-    for (let j = i + 1; j < stops.length; j++) {
-      const vx = stops[j].x - a.x, vy = stops[j].y - a.y;
-      const outside = (dx - a.x) * vy - (dy - a.y) * vx;
-      if (Math.abs(outside) < .001) continue;
-      let boundary = true;
-      for (const b of stops) {
-        if (((b.x - a.x) * vy - (b.y - a.y) * vx) * Math.sign(outside) > .001) {
-          boundary = false;
-          break;
-        }
-      }
-      if (!boundary) continue;
-      const t = Math.max(0, Math.min(1, ((dx - a.x) * vx + (dy - a.y) * vy) / (vx * vx + vy * vy)));
-      const px = a.x + t * vx, py = a.y + t * vy;
-      const distance = (dx - px) ** 2 + (dy - py) ** 2;
-      if (distance < best) { best = distance; x = px; y = py; }
+// The projected room centres form an irregular convex boundary. Find its
+// outward-facing edges once per layout instead of testing every pair per move.
+export function apartmentBoundary(stops: ApartmentStop[]) {
+  const edges = [];
+  for (const a of stops) for (const b of stops) {
+    const vx = b.x - a.x, vy = b.y - a.y;
+    if ((vx || vy) && stops.every(p => (p.x - a.x) * vy - (p.y - a.y) * vx <= .001)) {
+      edges.push({ x: a.x, y: a.y, vx, vy, lengthSquared: vx * vx + vy * vy });
     }
   }
-  return best === Infinity ? { x: dx, y: dy } : { x, y };
+  return edges;
+}
+
+type Boundary = ReturnType<typeof apartmentBoundary>;
+
+export function dragApartment(boundary: Boundary, dx: number, dy: number, padding = 0) {
+  'worklet';
+  let x = dx, y = dy, best = Infinity;
+  for (const edge of boundary) {
+    const px = dx - edge.x, py = dy - edge.y;
+    if (px * edge.vy - py * edge.vx <= .001) continue;
+    const t = Math.max(0, Math.min(1, (px * edge.vx + py * edge.vy) / edge.lengthSquared));
+    const cx = edge.x + t * edge.vx, cy = edge.y + t * edge.vy;
+    const distance = (dx - cx) ** 2 + (dy - cy) ** 2;
+    if (distance < best) { best = distance; x = cx; y = cy; }
+  }
+  // Give an outward pull at a corner some visible travel. Only the live
+  // drag gets this allowance. Release and overview stay inside the hull.
+  if (padding && best < Infinity) {
+    const t = Math.min(1, padding / Math.sqrt(best));
+    return { x: x + (dx - x) * t, y: y + (dy - y) * t };
+  }
+  return { x, y };
 }
 
 // Expand the allowed camera centres from one fitted view to the hull of
 // room centres. At normal zoom this is exactly the existing swipe boundary.
-export function clampApartmentFrame(frame: CareView, fit: CareView, resting: CareView, stops: ApartmentStop[]): CareView {
+export function clampApartmentFrame(frame: CareView, fit: CareView, resting: CareView, boundary: Boundary): CareView {
   'worklet';
   if (frame.scale <= fit.scale) return fit;
   const t = Math.min(1, (frame.scale - fit.scale) / (resting.scale - fit.scale));
   const x = fit.x + (resting.x - fit.x) * t;
   const y = fit.y + (resting.y - fit.y) * t;
-  const offset = dragApartment(stops, (frame.x - x) / t, (frame.y - y) / t);
+  const offset = dragApartment(boundary, (frame.x - x) / t, (frame.y - y) / t);
   return { x: x + offset.x * t, y: y + offset.y * t, scale: Math.min(resting.scale, frame.scale) };
 }
 
@@ -104,4 +111,45 @@ export function nearestApartmentStop(stops: ApartmentStop[], x: number, y: numbe
     if (d < distance) { distance = d; best = stop; }
   }
   return best;
+}
+
+type Point = { x: number; y: number };
+
+/** A lift after a pause can still carry the last nonzero native velocity.
+ * Limit a flick by both viewport size and actual finger travel. */
+export function apartmentCoast(width: number, distance: number, vx: number, vy: number, idleMs: number) {
+  'worklet';
+  const speed = Math.hypot(vx, vy);
+  const freshness = Math.max(0, Math.min(1, (90 - idleMs) / 50));
+  const travel = freshness * Math.min(width * .26, Math.max(0, distance - 10) * 1.15,
+    Math.max(0, speed - width * .5) * .11);
+  const seconds = travel / Math.max(1, speed);
+  return { x: vx * seconds, y: vy * seconds };
+}
+
+export function apartmentRelease(stops: ApartmentStop[], width: number, end: Point, coast: Point, boundary: Boundary) {
+  'worklet';
+  // The selected room stays at the local origin even after several short
+  // drags or a re-grab halfway through a change of rooms.
+  const from = nearestApartmentStop(stops, 0, 0);
+  const here = nearestApartmentStop(stops, end.x, end.y);
+  const distanceTo = (p: Point) => Math.hypot(p.x - end.x, p.y - end.y);
+  // A fast swipe that already landed at another centre should not skip it.
+  const landed = here.id !== from.id && distanceTo(here) < width * .16;
+  const projected = landed ? here : dragApartment(boundary, end.x + coast.x, end.y + coast.y);
+  const { x, y } = projected;
+  const next = nearestApartmentStop(stops, x, y);
+  // Require a slight lead across a midpoint on a slow drag. This also keeps
+  // a few pixels of finger jitter from changing the room on release.
+  const momentum = Math.min(1, Math.hypot(coast.x, coast.y) / Math.max(1, width * .18));
+  const margin = width * .03 * (1 - momentum);
+  const destination = Math.hypot(x - from.x, y - from.y) <= Math.hypot(x - next.x, y - next.y) + margin ? from : next;
+  // Only tidy up small offsets. A deliberate look around the current room
+  // can stop between centres and the next drag can continue from there.
+  const target = destination.id === from.id && Math.hypot(x, y) > width * .06 ? projected : destination;
+  const distance = distanceTo(target);
+  const along = ((target.x - end.x) * coast.x + (target.y - end.y) * coast.y) / Math.max(1, distance);
+  const glide = Math.max(0, Math.min(1, along / Math.max(1, width * .18)));
+  const duration = distance < 1 ? 0 : Math.round(110 + Math.min(1, distance / Math.max(1, width * .5)) * 120 - 40 * glide);
+  return { destination, target, duration, glide };
 }

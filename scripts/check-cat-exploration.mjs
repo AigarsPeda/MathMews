@@ -43,9 +43,12 @@ assert.ok(route.legs.some(leg=>leg.animation==='crawl'));
 const duration=route.legs.reduce((sum,leg)=>sum+leg.duration,0);
 // Audit actual catalog geometry at all cardinal rotations, not only the test bridge.
 for(const id of ['deskWoodA','deskWoodB','deskOffice','kitchenDiningTable','japaneseTable','livingSmallTable','livingTable','officeDrawingTable','officeKitchenTable'])for(const rotationDegrees of [0,90,180,270]) {
-  const real=w.buildNativeRoomWorld({...options,decorations:[{decorationId:id,instanceId:id,scale:2,rotationDegrees,offset:{x:0,y:0}}]});
-  const pass=w.findCatCrawlPass(real,0);
-  assert.ok(pass,`${id}/${rotationDegrees}: a full-size clear opening remains discoverable`);
+  const model = petSize => w.buildNativeRoomWorld({...options,petSize,decorations:[{decorationId:id,instanceId:id,scale:2,rotationDegrees,offset:{x:0,y:0}}]});
+  // The desk's rear rail and the low table's apron are below head height
+  // for the oversized test cat. Neither may be treated as an empty opening.
+  const low = id === 'deskOffice' || id === 'japaneseTable';
+  assert.equal(!!w.findCatCrawlPass(model(options.petSize),0),!low,`${id}/${rotationDegrees}: respect the panel height`);
+  if (low) assert.ok(w.findCatCrawlPass(model(id === 'deskOffice' ? 48 : 32),0),`${id}: a smaller cat can fit`);
 }
 const lowOptions={...options,nativeWorld:crawlWorld};
 const lowPlans=Array.from({length:70},(_,turn)=>buildRoomActivity(lowOptions,turn));

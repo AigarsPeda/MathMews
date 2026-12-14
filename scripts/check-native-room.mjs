@@ -1171,7 +1171,15 @@ context.scene = {
 context.choreographer = { start: () => sceneClock.push('start'), stop: () => sceneClock.push('stop') };
 mocks['react-native-filament'].useFilamentContext = () => context;
 let sceneReady = 0, sceneRender;
-context.camera = { setProjection(...args) { assert.equal(args.length,5); assert.equal(args[4],'vertical'); }, lookAt() {} };
+let cameraNear, cameraFar, cameraEye, cameraAim;
+context.camera = {
+  setProjection(...args) {
+    assert.equal(args.length, 5);
+    assert.equal(args[4], 'vertical');
+    [, , cameraNear, cameraFar] = args;
+  },
+  lookAt(eye, aim) { cameraEye = eye; cameraAim = aim; },
+};
 context.view = { getAspectRatio: () => 1 };
 const onSceneReady = () => sceneReady++;
 slots = []; frameRequests.clear();
@@ -1270,6 +1278,18 @@ const flat = { ...cachedProps, careView: testFocus, apartmentArea: {}, apartment
 for (const child of renderCachedScene(flat).filter(child => child.type.name === 'RoomObject'))
   child.props.onReady(child.props.readyKey);
 const flatRegistry = renderCachedScene(flat).find(child => child.type.name === 'RoomObject').props.furniture;
+// The living-room bowl is well in front of the apartment origin. Follow
+// the actual native camera through the care zoom, including the clip planes.
+const mealPoint = [9.9, w.FLOOR_Y, 4.65];
+for (const scale of [1.08, 1.2, 3, 5.15]) {
+  const centre = w.projectWorld(mealPoint, flat.world.width * scale);
+  testFocus.value = { x: -centre.x, y: -centre.y, scale };
+  paintFrame();
+  const axis = cameraAim.map((v, i) => v - cameraEye[i]);
+  const depth = axis.reduce((sum, v, i) => sum + v * (mealPoint[i] - cameraEye[i]), 0) / Math.hypot(...axis);
+  assert.ok(depth > cameraNear && depth < cameraFar, `Meal at zoom ${scale} clipped at depth ${depth}`);
+}
+testFocus.value = { x: 0, y: 0, scale: 1 };
 const outside = { id: 8, visible: { value: true }, asset: { id: 8, isValid: true },
   bounds: { left: 1.9, right: 2.1, top: 0, bottom: .1 } };
 flatRegistry.entries.value = [outside, { ...outside, id: 9, visible: { value: true }, asset: { id: 9, isValid: false } }];

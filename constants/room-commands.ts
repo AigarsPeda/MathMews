@@ -7,7 +7,7 @@ import { bathroomFixtureKind } from "@/constants/bathroom-activities";
 import { isCatFeederDecorationId } from "@/constants/cat-supplies-decorations";
 import { isPlayablePlant } from "@/constants/plant-play";
 import { isRockingChair, isCatSeatDecorationId } from "@/constants/sofa-decorations";
-import { isKitchenChairDecorationId, isKitchenIslandDecorationId } from "@/constants/kitchen-activities";
+import { isKitchenChairDecorationId, isKitchenIslandDecorationId, isKitchenSinkDecorationId } from "@/constants/kitchen-activities";
 import { isWindowDecorationId } from "@/constants/window-decorations";
 import { isFridgeDecorationId } from "@/constants/decoration-motion";
 import type { RoomLayerItem } from "@/types/game";
@@ -38,6 +38,7 @@ export const ROOM_COMMANDS = [
 export type RoomCommandKind = typeof ROOM_COMMANDS[number]["kind"];
 
 export function roomCommandLabel(kind: string, decorationId?: string): string {
+  if (kind === 'investigate' && decorationId && isKitchenSinkDecorationId(decorationId)) return 'inspectTap';
   if (isRockingChair(decorationId)) return kind === 'sofaSit' ? 'chairSit' : kind === 'sofaSleep' ? 'chairSleep' : kind;
   if (decorationId && (isFurniturePerch(decorationId) || isSleepingBed(decorationId)) && kind === 'sofaSit') return 'furnitureSit';
   return kind;

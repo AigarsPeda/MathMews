@@ -420,3 +420,11 @@ Supported pivots retain their 0.64-second quarter-turn, 1.12-second half-turn, s
 The November [motion study](art/cat-motion-study.md#locomotion-load-and-silhouette-pass-15-november-2026) records before/after measurements, files changed, checks and visual scores. That review covered the rebuilt orange coat and did not certify the owner's above-96 quality threshold. It flagged fast trot/run contact changes, moving-turn corrections and short repositioning for further work.
 
 The [13 December review](art/cat-motion-study.md#room-gait-and-jump-review-13-december-2026) covers the subsequent changes to stride, footfall timing, contact adjustments and jump arcs. All three coats were rebuilt and checked. Review recordings and strips remain outside the repository.
+
+### Furniture on the way to a goal
+
+Room and apartment A* searches can use landing points on stable furniture. A free straight walk skips graph construction. For a blocked path, the search prices both distance and the time needed to jump and recover. The apartment translates each local flight into plan coordinates and checks the walls before admitting it. Only the final walk can merge into the next task.
+
+The faucet inspection uses the same search with several possible dry landing points. The cat can approach via a stool and an island when the arrangement permits it. The selected route is checked again at playback, including the actual support under each elevated landing. A sink with no safe landing or exit gets a floor inspection.
+
+Run `node scripts/check-cat-shortcuts.mjs` to exercise the room packs, cross-room travel over a rotated sofa, edited layouts and native actor playback.

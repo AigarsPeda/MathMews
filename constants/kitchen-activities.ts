@@ -10,3 +10,8 @@ export function isKitchenIslandDecorationId(id: string): boolean {
 export function isKitchenPerchDecorationId(id: string): boolean {
   return isKitchenIslandDecorationId(id) || id === 'kitchenGraphiteCounter' || /^kitchenModern(Counter|FloorShelf|Sink)(White|Sage|Navy|Charcoal)$/.test(id);
 }
+
+export function isKitchenSinkDecorationId(id: string): boolean {
+  return id === 'kitchenSinkCabinet' || id === 'kitchenGraphiteSink' || id === 'kitchenLoftSink'
+    || /^kitchenModernSink(White|Sage|Navy|Charcoal)$/.test(id);
+}
