@@ -5,9 +5,10 @@ import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanim
 
 type PetSpeechBubbleProps = {
   message: string;
+  centered?: boolean;
 };
 
-export function PetSpeechBubble({ message }: PetSpeechBubbleProps) {
+export function PetSpeechBubble({ message, centered }: PetSpeechBubbleProps) {
   const reduceMotion = useReducedMotion();
   return (
     <Animated.View
@@ -20,7 +21,7 @@ export function PetSpeechBubble({ message }: PetSpeechBubbleProps) {
       <View style={styles.bubble}>
         <Text style={styles.text}>{message}</Text>
       </View>
-      <View style={styles.tail} />
+      <View style={[styles.tail, centered && styles.centerTail]} />
     </Animated.View>
   );
 }
@@ -45,6 +46,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: moderateScale(18),
   },
+  centerTail: { alignSelf: "center", marginLeft: 0 },
   tail: {
     width: moderateScale(10),
     height: moderateScale(10),

@@ -41,18 +41,6 @@ export function weatherLightning(kind: WeatherKind, seconds: number, reduceMotio
 export type WeatherPane = { polygon: number[][]; min: number[]; max: number[]; z: number };
 export const WEATHER_PARTICLES = { rain: 24, snow: 12, leaves: 8 } as const;
 
-/** A convex glass outline, inset by the particle's radius, keeps weather outside. */
-export function insideWeatherPane(pane: WeatherPane, x: number, y: number, margin: number): boolean {
-  'worklet';
-  const polygon = pane.polygon;
-  for (let i = 0; i < polygon.length; i++) {
-    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
-    const dx = b[0] - a[0], dy = b[1] - a[1];
-    if (dx * (y - a[1]) - dy * (x - a[0]) < margin * Math.sqrt(dx * dx + dy * dy)) return false;
-  }
-  return true;
-}
-
 function particleNoise(n: number) {
   'worklet';
   const value = Math.sin(n * 127.1 + 23.7) * 43758.5453;

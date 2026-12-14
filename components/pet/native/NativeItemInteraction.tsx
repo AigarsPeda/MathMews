@@ -2,12 +2,14 @@
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useMemo } from 'react';
 import { RenderCallbackContext, useFilamentContext, type FilamentAsset } from 'react-native-filament';
-import { useSharedValue } from 'react-native-worklets-core';
+import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import { applianceOn, type Appliance } from '@/utils/household-props';
 import { advanceFridge } from '@/utils/native-fridge';
 import { NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from '@/utils/native-room-world';
 
 /** Only named moving groups and their own materials change; the housing stays fixed. */
-export function NativeItemInteraction({ asset, object, active, reduceMotion }: {
+export function NativeItemInteraction({ appliances, asset, object, active, reduceMotion }: {
+  appliances?: ISharedValue<Appliance | undefined>;
   asset: FilamentAsset; object: NativeRoomObject; active: boolean; reduceMotion: boolean;
 }) {
   'use no memo';
@@ -28,13 +30,17 @@ export function NativeItemInteraction({ asset, object, active, reduceMotion }: {
     appliedOpen: -1, appliedPower: -1, time: 0 });
   useEffect(() => { state.value = { ...state.value, appliedOpen: -1, appliedPower: -1 }; }, [parts, materials, state]);
   const identity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
-  const targetOpen = object.opened ? 1 : 0;
-  const targetPower = object.poweredOn ? 1 : 0;
+  const manualOpen = !!object.opened, manualPower = !!object.poweredOn;
+  const position = object.position;
   const spinning = hasSpinningParts && !!object.poweredOn && !reduceMotion;
   RenderCallbackContext.useRenderCallback(({ timeSinceLastFrame }) => {
     'worklet';
     if (!active) return;
     const previous = state.value;
+    const auto = appliances?.value;
+    const match = applianceOn(auto, position);
+    const targetOpen = manualOpen || (match && !auto?.heat) ? 1 : 0;
+    const targetPower = manualPower || (match && auto?.heat) ? 1 : 0;
     if (!spinning && previous.appliedOpen === targetOpen && previous.appliedPower === targetPower) return;
     const open = advanceFridge(previous.open, targetOpen, timeSinceLastFrame, reduceMotion);
     const power = advanceFridge(previous.power, targetPower, timeSinceLastFrame, reduceMotion);
@@ -55,6 +61,6 @@ export function NativeItemInteraction({ asset, object, active, reduceMotion }: {
     }
     if (open !== previous.appliedOpen || power !== previous.appliedPower || time !== previous.time)
       state.value = { open, power, appliedOpen: open, appliedPower: power, time };
-  }, [active, reduceMotion, targetOpen, targetPower, state, parts, spinning, materials, identity, transformManager]);
+  }, [active, reduceMotion, manualOpen, manualPower, appliances, position, state, parts, spinning, materials, identity, transformManager]);
   return null;
 }

@@ -3,11 +3,13 @@
 import { useEffect, useMemo } from 'react';
 import { RenderCallbackContext, useEntityInScene, useFilamentContext, useLightEntity, type FilamentAsset, type Float3 } from 'react-native-filament';
 import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import { applianceOn, type Appliance } from '@/utils/household-props';
 import { advanceFridge, fridgeDoorGeometry, fridgeLightIntensity, fridgeLightPose } from '@/utils/native-fridge';
 import { nativeRoomPreview } from '@/utils/native-room-preview';
 import type { NativeRoomObject, Vec3 } from '@/utils/native-room-world';
 
-export function NativeFridge({ asset, object, active, reduceMotion, editingObject }: {
+export function NativeFridge({ appliances, asset, object, active, reduceMotion, editingObject }: {
+  appliances?: ISharedValue<Appliance | undefined>;
   asset: FilamentAsset; object: NativeRoomObject; active: boolean; reduceMotion: boolean;
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
 }) {
@@ -54,7 +56,8 @@ export function NativeFridge({ asset, object, active, reduceMotion, editingObjec
     'worklet';
     if (!active || !hinge) return;
     const previous = state.value;
-    const open = advanceFridge(previous.open, target, timeSinceLastFrame, reduceMotion);
+    const auto = applianceOn(appliances?.value, object.position);
+    const open = advanceFridge(previous.open, auto ? 1 : target, timeSinceLastFrame, reduceMotion);
     const preview = nativeRoomPreview(editingObject?.value, object.instanceId);
     const pose = preview ? { ...object, ...preview } : object;
     const values = [pose.scale, pose.heading, ...pose.position];
@@ -84,6 +87,6 @@ export function NativeFridge({ asset, object, active, reduceMotion, editingObjec
     const intensity = fridgeLightIntensity(open, pose.scale) / lights.length;
     for (const light of lights) lightManager.setIntensity(light, intensity);
     state.value = { open, applied: open, side };
-  }, [active, reduceMotion, target, angle, hingeX, handleShift, side, hinge, materials, lights, lightManager, object, editingObject, appliedPose, state, transformManager]);
+  }, [active, appliances, reduceMotion, target, angle, hingeX, handleShift, side, hinge, materials, lights, lightManager, object, editingObject, appliedPose, state, transformManager]);
   return null;
 }

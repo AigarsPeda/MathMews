@@ -2,7 +2,7 @@ import type { SpotlightAim } from '@/utils/native-spotlight-aim';
 /* Native positions are updated on Filament's drawing thread. */
 /* eslint-disable react-hooks/immutability */
 import { memo, useEffect, useMemo } from 'react';
-import { RenderCallbackContext, useEntityInScene, useFilamentContext, useLightEntity, type Float3 } from 'react-native-filament';
+import { RenderCallbackContext, useEntityInScene, useFilamentContext, useLightEntity, useWorkletEffect, type Float3 } from 'react-native-filament';
 import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
 import { lampLightConfig, lampLightPose, LINEAR_LAMP_DIFFUSERS } from '@/utils/native-lamp-light';
 import { nativeRoomPreview } from '@/utils/native-room-preview';
@@ -49,6 +49,16 @@ const MovingLampLight = memo(function MovingLampLight({ object, active, editingO
   const dx = config.direction[0], dy = config.direction[1], dz = config.direction[2];
   // An empty array records the saved pose. Invalidate on a move or a new light.
   useEffect(() => { applied.value = undefined; }, [applied, light, px, py, pz, dx, dy, dz]);
+  // Most lamps only need their saved pose on mount and after a drag.
+  // Keep the same native light handle when the editor opens and closes.
+  const spot = object.modelId.startsWith('wallSpot');
+  const live = !!editingObject || (spot && !!spotlightPose);
+  useWorkletEffect(() => {
+    'worklet';
+    if (live) return;
+    lightManager.setPosition(light, [px, py, pz] as unknown as Float3[]);
+    if (spot) lightManager.setDirection(light, [dx, dy, dz] as unknown as Float3[]);
+  });
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
     if (!active.value) return;
@@ -66,7 +76,7 @@ const MovingLampLight = memo(function MovingLampLight({ object, active, editingO
       applied.value = values;
     } else applied.value = [];
     lightManager.setPosition(light, position as unknown as Float3[]);
-    if (object.modelId.startsWith('wallSpot')) lightManager.setDirection(light, direction as unknown as Float3[]);
-  }, [active, px, py, pz, dx, dy, dz, offsetX, editingObject, spotlightPose, object, applied, lightManager, light]);
+    if (spot) lightManager.setDirection(light, direction as unknown as Float3[]);
+  }, [active, px, py, pz, dx, dy, dz, offsetX, editingObject, spotlightPose, object, applied, lightManager, light, spot], live);
   return null;
 });

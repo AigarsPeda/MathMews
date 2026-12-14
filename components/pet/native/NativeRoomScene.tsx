@@ -1,3 +1,4 @@
+import type { Appliance } from '@/utils/household-props';
 import { apartmentMotion, apartmentFrameAt, type ArrivalFrame, type journeyFrame, translated, type ApartmentObjects, type ApartmentTarget } from '@/utils/apartment-world';
 import { PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
 import { cutawayForWall, wallProgressAt, mountedScale } from '@/utils/apartment-walls';
@@ -15,10 +16,11 @@ import type { CatCommandAttention } from '@/utils/native-cat-expression';
 import type { CatTravelMotion } from '@/utils/native-cat-locomotion';
 import { itemInteraction } from '@/constants/item-interactions';
 import { NativeItemInteraction } from './NativeItemInteraction';
+import { NativeHousehold } from './NativeHousehold';
 import { NativeFireplace } from './NativeFireplace';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
 import { apartmentFrame, APARTMENT_ZOOM, type CareView } from '@/utils/room-camera';
-import { apartmentGroundY, configureRoomCamera, showCatFur, type RoomViewport } from '@/utils/native-room-camera';
+import { apartmentGroundY, configureRoomCamera, effectBounds, effectInView, showCatFur, type RoomViewport } from '@/utils/native-room-camera';
 import { registerRoomModelWarmup } from '@/utils/native-model-warmup';
 import type { HomeRoomId } from '@/constants/home-rooms';
 import { OpenFloor, useApartmentFloor } from './use-apartment-floor';
@@ -57,7 +59,7 @@ import { useStartupVisualReady } from "@/contexts/StartupVisualContext";
 import { useAnimationActivity } from "@/hooks/use-animation-activity";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { DefaultLight, FilamentScene, FilamentView, RenderCallbackContext, useAnimator, useBoxShape, useFilamentContext, useModel, useRigidBody, useWorkletEffect, useSphereShape, useStaticPlaneShape, useWorld, type DiscreteDynamicWorld, type Float3, } from 'react-native-filament';
+import { DefaultLight, FilamentScene, FilamentView, RenderCallbackContext, useAnimator, useBoxShape, useFilamentContext, useModel, useRigidBody, useWorkletEffect, useSphereShape, useStaticPlaneShape, useWorld, type DiscreteDynamicWorld, type FilamentAsset, type Float3, } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import type { CatPetting } from '@/utils/cat-petting';
 import { NativeCatActor, useCatModel } from './NativeCatActor';
@@ -73,6 +75,7 @@ import { enableSimpleGraphicsForSession } from '@/lib/graphics-mode';
 import type { PetPlaybackState } from '@/pet-display/types';
 export type NativeRoomPicker = { target?: (x: number, y: number) => Promise<ApartmentTarget | undefined>; pick: (x: number, y: number) => Promise<string | undefined> };
 type Props = {
+  onHouseholdLine?: React.ComponentProps<typeof NativeHousehold>['onLine'];
   onLoadStage?: (stage: number) => void;
   apartmentObjects?: ApartmentObjects;
   apartmentFocus?: HomeRoomId;
@@ -167,12 +170,24 @@ const bowlBeforeRefill = .875 * mealFrames / mealRate;
 const NO_RUGS: ReturnType<typeof buildRugSurfaces> = [];
 const NO_AIRFLOW: AirflowSource[] = [];
 const NO_WINDOWS: NativeRoomObject[] = [];
-function stationaryFrame() {
-  'worklet';
-}
 
-const RoomObject = memo(function RoomObject({ offset, object, readyKey, wallRise, rugs, support, castFireShadows, watchTarget, mealClock, careFocus, curtainProgress, lightning, windows, viewport, world, worldClock, editingObject, previewReset, spotlightPose, catPosition, pressure, rockingMotion, hangingBall, floorToy, plantLeaf, pawPositions, playingId, playContact, catPresent, active, lightingActive, reduceMotion, roomWidth, catRadius, onPosition, onReleaseBall, travel, activityKey, airflow, onReady, registerPickEntities }: {
+type FurnitureDraw = {
+  id: number;
+  asset: FilamentAsset;
+  bounds: ReturnType<typeof effectBounds>;
+  visible: ISharedValue<boolean>;
+};
+type FurnitureList = {
+  entries: ISharedValue<FurnitureDraw[]>;
+  dirty: ISharedValue<boolean>;
+  serial: ISharedValue<number>;
+};
+
+const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, offset, object, readyKey, wallRise, rugs, support, castFireShadows, watchTarget, mealClock, careFocus, curtainProgress, lightning, windows, viewport, world, worldClock, editingObject, previewReset, spotlightPose, catPosition, pressure, rockingMotion, hangingBall, floorToy, plantLeaf, pawPositions, playingId, playContact, catPresent, active, lightingActive, reduceMotion, roomWidth, catRadius, onPosition, onReleaseBall, travel, activityKey, airflow, onReady, registerPickEntities }: {
+  apartment: boolean;
+  appliances: ISharedValue<Appliance | undefined>;
   readyKey?: string;
+  furniture?: FurnitureList;
   registerPickEntities?: (id: string, entities: { id: number }[]) => () => void;
   lightning: ISharedValue<number>;
   spotlightPose?: ISharedValue<SpotlightAim | undefined>;
@@ -218,7 +233,7 @@ const RoomObject = memo(function RoomObject({ offset, object, readyKey, wallRise
   }, center?: Vec3, settled?: boolean) => void;
 }) {
   'use no memo';
-  const { transformManager, renderableManager } = useFilamentContext();
+  const { transformManager, renderableManager, scene } = useFilamentContext();
   const modelMetadata = NATIVE_MODEL_CATALOG[object.modelId];
   const model = useModel(NATIVE_MODEL_SOURCES[object.modelId], { shouldReleaseSourceData: false });
   useEffect(() => {
@@ -226,7 +241,33 @@ const RoomObject = memo(function RoomObject({ offset, object, readyKey, wallRise
   }, [model.state, object.instanceId, object.modelId, onReady, readyKey]);
   const entity = model.state === 'loaded' ? model.rootEntity : undefined;
   const asset = model.state === 'loaded' ? model.asset : undefined;
-  useModelShadows(asset);
+  useModelShadows(asset, apartment ? 'furniture' : 'full');
+  // Model loading, picking and physics stay independent of draw visibility.
+  // Register after useModel adds the asset. A hidden model must rejoin the
+  // scene before its first edit, even if the camera hasn't moved.
+  const drawn = useMemo(() => asset && furniture && Worklets.createSharedValue(true), [asset, furniture]);
+  const bounds = useMemo(() => furniture && !object.movable ? effectBounds(object) : undefined, [furniture, object]);
+  useWorkletEffect(() => {
+    'worklet';
+    if (!asset || !drawn || !furniture) return;
+    if (!bounds) {
+      if (!drawn.value) {
+        scene.addAssetEntities(asset);
+        drawn.value = true;
+      }
+      return;
+    }
+    // A previous position's asynchronous cleanup must not unregister
+    // a newer placement of the very same native entity.
+    const id = furniture.serial.value + 1;
+    furniture.serial.value = id;
+    furniture.entries.value = [...furniture.entries.value, { id, asset, bounds, visible: drawn }];
+    furniture.dirty.value = true;
+    return () => {
+      'worklet';
+      furniture.entries.value = furniture.entries.value.filter(item => item.id !== id);
+    };
+  });
   useFurnitureColor(asset, object.modelId, object.furnitureColor);
   useEffect(() => asset ? registerPickEntities?.(object.instanceId, asset.getRenderableEntities()) : undefined,
     [asset, object.instanceId, registerPickEntities]);
@@ -805,14 +846,16 @@ const RoomObject = memo(function RoomObject({ offset, object, readyKey, wallRise
   const dynamic = entity && (editingObject || object.movable || softSupport || hanging || bedCover ||
     clockHands.length || leaves.length || softParts.length || bathroomParts.length || mealBowl ||
     isRockingChair(object.modelId) || travel?.sofaBallRoll || animate);
-  const frame = dynamic ? render : wallRise ? mount : stationaryFrame;
-  RenderCallbackContext.useRenderCallback(frame, [frame]);
+  // The mounting effect already positioned stationary furniture. Only
+  // articulated pieces, live edits and cutaway walls need a frame listener.
+  const frame = dynamic ? render : mount;
+  RenderCallbackContext.useRenderCallback(frame, [frame], !!entity && (!!dynamic || !!wallRise));
   const interaction = asset && (modelMetadata.interactionParts?.length || itemInteraction(object.modelId)?.power)
-    ? <NativeItemInteraction asset={asset} object={object} active={lightingActive} reduceMotion={reduceMotion}/> : null;
+    ? <NativeItemInteraction appliances={appliances} asset={asset} object={object} active={lightingActive} reduceMotion={reduceMotion}/> : null;
   if (asset && object.modelId === 'livingFireplaceCream')
     return <NativeFireplace castShadows={castFireShadows} asset={asset} object={object} editingObject={editingObject} active={lightingActive} reduceMotion={reduceMotion}/>;
   if (asset && isFridgeDecorationId(object.modelId))
-    return <NativeFridge asset={asset} object={object} editingObject={editingObject} active={lightingActive} reduceMotion={reduceMotion}/>;
+    return <NativeFridge appliances={appliances} asset={asset} object={object} editingObject={editingObject} active={lightingActive} reduceMotion={reduceMotion}/>;
   if (asset && isCurtainDecorationId(object.modelId))
     return <NativeCurtain asset={asset} object={object} windows={windows} clock={worldClock} progress={curtainProgress} lightning={lightning} active={lightingActive} reduceMotion={reduceMotion}/>;
   if (asset && isWallSpotlightDecorationId(object.modelId))
@@ -875,6 +918,12 @@ function Scene(props: Props) {
   const roomWidth = props.world.width;
   const cameraAspect = useSharedValue(0);
   const arrival = useSharedValue<ArrivalFrame | undefined>(undefined);
+  const entries = useSharedValue<FurnitureDraw[]>([]);
+  const dirty = useSharedValue(true);
+  const serial = useSharedValue(0);
+  const showingAll = useSharedValue(false);
+  const culledAt = useSharedValue<RoomViewport | undefined>(undefined);
+  const furniture = useMemo(() => ({ entries, dirty, serial }), [entries, dirty, serial]);
   const lastFocus = useSharedValue({ x: 0, y: 0, scale: 1, width: 0, height: 0, room: props.apartmentFocus,
     reduceMotion: false, settling: false, cutCount: 0 });
   useEffect(() => { cameraAspect.value = 0; }, [camera, cameraAspect]);
@@ -951,6 +1000,7 @@ function Scene(props: Props) {
   const catAnimationTime = useSharedValue({ name: 'idle', time: 0 });
   const pressure = useSharedValue<SeatPressure | undefined>(undefined);
   const rockingMotion = useSharedValue<RockingMotion>(STILL_ROCKING_MOTION);
+  const appliances = useSharedValue<Appliance | undefined>(undefined);
   const hangingBall = useSharedValue<Vec3>([0, 0, 0]);
   const floorToy = useSharedValue<PawObjectTarget | undefined>(undefined);
   const guidedFeatherPosition = useSharedValue<Vec3 | undefined>(undefined);
@@ -1050,6 +1100,28 @@ function Scene(props: Props) {
         lastFocus.value = { ...frame, width: roomWidth, height: roomWidth / aspect, room: current.apartmentFocus,
           reduceMotion: current.reduceMotion, settling, cutCount: cuts.length };
       }
+      // The main camera and the shadow passes share this draw list. An
+      // off-camera mesh would otherwise be redrawn by several window lights.
+      // Reuse the padded draw list for small translations. The 2.5% step
+      // fits inside effectInView's margin even at the far clipping plane.
+      const lastCull = culledAt.value;
+      const moved = cameraChanged && (!lastCull || frame.scale !== lastCull.scale
+        || lastCull.width !== roomWidth || lastCull.height !== roomWidth / aspect
+        || Math.abs(frame.x - lastCull.x) > .025 * roomWidth
+        || Math.abs(frame.y - lastCull.y) > .025 * lastCull.height);
+      if (current.apartment && current.ready && (moved || dirty.value || showingAll.value !== current.editing)) {
+        dirty.value = false;
+        showingAll.value = current.editing;
+        const viewport = lastFocus.value;
+        culledAt.value = viewport;
+        for (const item of entries.value) {
+          const draw = current.editing || effectInView(item.bounds, viewport);
+          if (draw === item.visible.value || !item.asset.isValid) continue;
+          if (draw) scene.addAssetEntities(item.asset);
+          else scene.removeAssetEntities(item.asset);
+          item.visible.value = draw;
+        }
+      }
       // A prepared asset is added with all its renderables, including fur.
       // Detach only that primitive in the wide shot. The animated skin,
       // shadow settings, picker and skeleton stay on the same live model.
@@ -1077,18 +1149,18 @@ function Scene(props: Props) {
         world.stepSimulation(Math.min(1 / 15, Math.max(0, timeSinceLastFrame)), 4, 1 / 60);
       }
 
-  }, [arrival, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, camera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, cameraAspect, focus, lastFocus, roomWidth]);
+  }, [entries, dirty, showingAll, culledAt, arrival, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, camera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, cameraAspect, focus, lastFocus, roomWidth]);
   return <FilamentView style={StyleSheet.flatten(StyleSheet.absoluteFill)} enableTransparentRendering renderCallback={render}>
   <CutawayContext.Provider value={cuts}>
   {props.worldClock && <NativeLightning clock={props.worldClock} flash={lightning} active={visible && (hasSurroundings || windows.length > 0)} reduceMotion={reduceMotion}/>}
-  {props.worldClock ? <NativeWorldLighting origin={hasSurroundings ? slot : undefined} rugs={rugs} reduceMotion={reduceMotion}
+  {props.worldClock ? <NativeWorldLighting viewport={hasSurroundings ? lastFocus : undefined} origin={hasSurroundings ? slot : undefined} rugs={rugs} reduceMotion={reduceMotion}
     lightning={lightning} curtainProgress={curtainProgress} clock={props.worldClock} objects={objects} editingObject={props.editingObject} active={lightingActive}/> : <DefaultLight/>}
   {objects.filter(object => isLampDecorationId(object.modelId)).map(object =>
     <NativeLampLight key={`lamp:${objectKey(object)}`} castShadows={!apartment && shadowLights.has(object.instanceId)} object={object} editingObject={props.editingObject} spotlightPose={spotlightPose} active={lightingActive}/>)}
   {props.surroundings ? props.surroundings(markSurroundingsReady) : props.floorId && props.floorId !== (props.roomId ?? 'room1')
     ? <MixedRoom motion={motion} area={props.apartmentArea} wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
     : <RoomModel motion={motion} area={props.apartmentArea} id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
-  <NativeWallWeather origin={hasSurroundings ? slot : undefined} showNeighbors={apartment} clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
+  <NativeWallWeather viewport={apartment ? lastFocus : undefined} origin={hasSurroundings ? slot : undefined} showNeighbors={apartment} clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
   <NativeContactShadows targets={targets} playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={drawWorld} editingObject={props.editingObject} active={visible}/>
   <NativeRoomColliders offset={offset} world={world} objects={objects}/>
   {(batching ? objects.slice(0, limit) : objects).map(object => {
@@ -1099,7 +1171,7 @@ function Scene(props: Props) {
       || sceneTravel?.bathroom?.instanceId === object.instanceId || sceneTravel?.sofaBallRoll?.ballId === object.instanceId;
     const canMove = object.movable || involved;
     const window = isWindowLightSource(object.modelId) || isCurtainDecorationId(object.modelId);
-    return <RoomObject offset={canMove ? offset : undefined}
+    return <RoomObject furniture={props.apartmentObjects && furniture} apartment={hasSurroundings} appliances={appliances} offset={canMove ? offset : undefined}
     viewport={window && hasSurroundings ? lastFocus : undefined}
     wallRise={object.wallAxis === undefined ? undefined : cutawayForWall(cuts,
       targets?.get(object.instanceId)?.room ?? homeRoomId, object.wallAxis === 0 ? 'W' : 'N')?.progress}
@@ -1111,6 +1183,8 @@ function Scene(props: Props) {
   })}
   {objects.filter(o => isAirConditionerDecorationId(o.modelId) && o.poweredOn).map(o => <NativeAirflow key={objectKey(o)} object={o} editingObject={props.editingObject} active={visible && !reduceMotion}/>)}
   {eatingFeeder && !reduceMotion && <NativeFoodSpill key={`${props.activityKey}:${eatingFeeder.instanceId}:${eatingFeeder.modelId}`} object={eatingFeeder} active={visible} animationTime={catAnimationTime}/>}
+  {props.apartmentObjects && hasSurroundings && <NativeHousehold onLine={props.onHouseholdLine} appliances={appliances} objects={objects} rugs={rugs} cat={catPosition} clock={props.worldClock}
+    active={visible && painted && !editing} reduceMotion={reduceMotion}/>}
   {renderCat && props.featherTouch && <NativeGuidedFeather position={guidedFeatherPosition} scale={props.world.catScale}/>}
   {renderCat && <NativeCatActor apartmentOffset={offset} petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={catKey} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}
   </CutawayContext.Provider>

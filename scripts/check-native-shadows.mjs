@@ -6,22 +6,32 @@ import sharp from 'sharp';
 import ts from 'typescript';
 
 const root = process.cwd(), cache = new Map(), flags = [], lights = [];
-let supported, renderCallbacks = 0, enumerations = 0;
-const manager = { get shadowMapsSupported() { return supported; } };
+let supported, renderCallbacks = 0, enumerations = 0, boundsReads = 0;
+const lampPositions = [];
+const manager = {
+  get shadowMapsSupported() { return supported; },
+  setPosition(_light, position) { lampPositions.push([...position]); },
+  setDirection() {},
+};
 const mocks = {
   react: { memo: component => component, useMemo: fn => fn(), useEffect() {} },
   '@/hooks/use-world-clock-now': { useWorldClockNow: () => 1_790_000_000_000 },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'Fragment' },
   'react-native-worklets-core': { useSharedValue: value => ({ value }) },
   'react-native-filament': {
-    useFilamentContext: () => ({ lightManager: manager, scene: {}, renderableManager: {
-      setCastShadow: (entity, value) => flags.push([entity.id, 'cast', value]),
-      setReceiveShadow: (entity, value) => flags.push([entity.id, 'receive', value]),
-    } }),
+    useFilamentContext: () => ({
+      lightManager: manager, scene: {},
+      transformManager: { getTransform: entity => ({ scale: entity.scale ?? [1, 1, 1] }) },
+      renderableManager: {
+        getAxisAlignedBoundingBox: entity => { boundsReads++; return { halfExtent: entity.halfExtent }; },
+        setCastShadow: (entity, value) => flags.push([entity.id, 'cast', value]),
+        setReceiveShadow: (entity, value) => flags.push([entity.id, 'receive', value]),
+      },
+    }),
     useWorkletEffect: fn => fn(),
     useLightEntity: (_manager, config) => { lights.push(config); return config; },
     useEntityInScene() {}, EnvironmentalLight: 'Environment',
-    RenderCallbackContext: { useRenderCallback() { renderCallbacks++; } },
+    RenderCallbackContext: { useRenderCallback(_fn, _deps, enabled = true) { if (enabled) renderCallbacks++; } },
   },
 };
 function load(id, parent = root) {
@@ -52,6 +62,32 @@ renderShadowHook(undefined);
 assert.equal(flags.length, 0, 'A loading model is safe');
 renderShadowHook(asset);
 assert.deepEqual(flags, [[1, 'cast', true], [1, 'receive', true], [2, 'cast', true], [2, 'receive', true]]);
+flags.length = 0;
+renderShadowHook(asset, 'furniture');
+assert.equal(boundsReads, 0, 'Simple objects and unlimited actors need no bounding box reads');
+assert.deepEqual(flags, [[1, 'cast', true], [1, 'receive', true], [2, 'cast', true], [2, 'receive', true]]);
+const parts = [
+  { id: 'soil grain', halfExtent: [1, 1, 1], scale: [.012, .006, .009] },
+  { id: 'knob', halfExtent: [.03, .03, .03] },
+  { id: 'top', halfExtent: [.75, .01, .4] },
+  { id: 'trim', halfExtent: [.75, .005, .005] },
+  { id: 'base', halfExtent: [.18, .32, .18] },
+  ...Array.from({ length: 6 }, (_, id) => ({ id, halfExtent: [.1, .2, .15] })),
+];
+flags.length = 0;
+renderShadowHook({ getRenderableEntities: () => parts }, 'furniture');
+assert.equal(boundsReads, parts.length, 'Ranking reads each native bound only once');
+const casters = () => flags.filter(([, action, value]) => action === 'cast' && value).map(([id]) => id);
+assert.deepEqual(casters(), ['top', 'base', 0, 1]);
+assert.equal(flags.filter(([, action, value]) => action === 'cast' && !value).length, parts.length - 4);
+assert.equal(flags.filter(([, action, value]) => action === 'receive' && value).length, parts.length,
+  'Even the smallest pieces receive shadows');
+flags.length = 0;
+renderShadowHook({ ...asset, getFirstEntityByName: name => name === 'Game cat skin' ? { id: 2 } : undefined }, 'cat');
+assert.deepEqual(casters(), [2], 'The animated cat body casts a single silhouette');
+flags.length = 0;
+renderShadowHook({ ...asset, getFirstEntityByName: () => undefined }, 'cat');
+assert.deepEqual(casters(), [1, 2], 'Keep the full shadow if the rig changes');
 assert.equal(renderCallbacks, 0, 'Shadow flags do not add per-frame JS/native work');
 
 const { shadowCastingLocalLightIds } = load('@/utils/native-shadows');
@@ -75,7 +111,10 @@ for (supported of [false, true, undefined]) {
   for (const object of objects.slice(1)) {
     const node = NativeLampLight({ object, active: true, castShadows: chosen.has(object.instanceId) });
     if (!object.poweredOn) { assert.equal(node, null); continue; }
+    const callbacksBefore = renderCallbacks;
     node.type(node.props);
+    assert.deepEqual(lampPositions.at(-1), [...node.props.config.position]);
+    assert.equal(renderCallbacks, callbacksBefore, 'A saved lamp pose needs no frame listener');
     assert.equal(lights.at(-1).castShadows, supported === true && chosen.has(object.instanceId));
   }
 }
@@ -127,6 +166,23 @@ for (supported of [true, false, undefined]) {
     ? ['bathroom-E', 'diningRoom-skylight', 'kitchen-S', 'livingRoom-E', 'livingRoom-S', 'office-S'] : [],
   'Each aperture uses real scene geometry, without a double shadow from the corner fill');
 }
+
+supported = true;
+const mapUpdates = [];
+manager.setShadowCaster = (_light, enabled) => mapUpdates.push(enabled);
+const first = lights.length;
+const [sky] = skylights(dining);
+assert.equal(lights[first].castShadows, false, 'The apartment already has directional shadows from its windows');
+const shadowViewport = { value: { x: 2000, y: 0, width: 390, height: 390, scale: 1 } };
+sky.type({ ...sky.props, viewport: shadowViewport });
+drawLight(); drawLight();
+const initialPower = power;
+shadowViewport.value.x = 0;
+drawLight(); drawLight();
+assert.deepEqual(mapUpdates, [false, true], 'Only change a window shadow map when its lit region crosses the viewport');
+assert.equal(power, initialPower, 'Panning does not switch off the light');
+delete manager.setShadowCaster;
+supported = undefined;
 
 const native = mocks['react-native-filament'];
 const context = native.useFilamentContext();

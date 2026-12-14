@@ -1,6 +1,7 @@
 /** Reproject the editable GLB primitives onto the baked stills and floor plan.
  * A tint mask and a neutral shading pass let even the low-power 2D renderer use
  * ordinary cached images, without a GPU canvas or 12 renders per piece. */
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import { readModel } from './build-placement-bounds.mjs';

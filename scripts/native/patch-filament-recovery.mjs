@@ -9,4 +9,9 @@ for (const file of ['hooks/useDisposableResource.ts', 'hooks/useBuffer.ts', 'hoo
   const source = readFileSync(new URL(`filament-recovery/${file.split('/').at(-1)}.txt`, import.meta.url), 'utf8');
   writeFileSync(fileURLToPath(new URL(`src/${file}`, packageRoot)), source);
 }
+const declaration = new URL('lib/typescript/react/RenderCallbackContext.d.ts', packageRoot);
+const original = readFileSync(declaration, 'utf8');
+const updated = original.replaceAll('callback: RenderCallback, deps: DependencyList)', 'callback: RenderCallback, deps: DependencyList, enabled?: boolean)');
+if (!updated.includes('deps: DependencyList, enabled?: boolean)')) throw new Error('Review Filament callback declarations');
+if (updated !== original) writeFileSync(declaration, updated);
 console.log('Filament resource cancellation and scene error recovery ready.');

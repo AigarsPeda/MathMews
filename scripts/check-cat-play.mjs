@@ -27,6 +27,7 @@ const react = {
 };
 const mocks = {
   react,
+  '@/components/home/ApartmentViewport': { ApartmentViewport: 'ApartmentViewport', createApartmentViewport: () => ({}) },
   '@/hooks/use-world-clock-now': { useWorldClockNow: () => TestDate.now() },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
   'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', Platform: { OS: 'web' }, StyleSheet: { create: s => s } },

@@ -1,0 +1,850 @@
+"""Build the household from editable meshes. Run Blender in background, see prototypes/household."""
+import math
+import os
+import random
+import sys
+from math import cos, sin, pi, tau
+from pathlib import Path
+
+import bpy
+from mathutils import Vector, Euler
+
+args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+mobile = 'mobile' in args
+sitting = not mobile and 'standing' not in args
+final = 'final' in args
+out = Path('prototypes/household').resolve()
+work = Path(os.environ.get('HOUSEHOLD_REVIEW', '/tmp/bp-house'))
+work.mkdir(exist_ok=True, parents=True)
+out.mkdir(exist_ok=True, parents=True)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+S = bpy.context.scene
+S.render.fps = 60
+S.unit_settings.system = 'NONE'
+rand = random.Random(86)
+V = Vector
+origin = V((0, 0, 0))
+parent = None
+joints = {}
+col = S.collection
+angular = 12 if mobile else 36
+
+
+def linear(hexcode):
+    return [((int(hexcode[k:k+2],16)/255+.055)/1.055)**2.4 for k in (0,2,4)] + [1]
+
+
+def mat(name, rgb, rough=.62, metal=0, cloth=0):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = linear(rgb)
+    m.roughness, m.metallic = rough, metal
+    if not mobile:
+        node = m.node_tree.nodes.get('Principled BSDF')
+        for k, value in [('Base Color', m.diffuse_color), ('Metallic', metal),
+                         ('Roughness', rough), ('Sheen Weight', cloth)]:
+            node.inputs[k].default_value = value
+        if cloth:
+            noise = m.node_tree.nodes.new('ShaderNodeTexNoise')
+            noise.inputs['Scale'].default_value = 120
+            noise.inputs['Detail'].default_value = 2
+            bump = m.node_tree.nodes.new('ShaderNodeBump')
+            bump.inputs['Strength'].default_value = .18
+            bump.inputs['Distance'].default_value = .095
+            m.node_tree.links.new(noise.outputs['Fac'], bump.inputs['Height'])
+            m.node_tree.links.new(bump.outputs['Normal'], node.inputs['Normal'])
+    return m
+
+
+skin = mat('Peach', 'e7936b', .58)
+ear = mat('Rose blush', 'd97757')
+skin2 = mat('Peach light', 'f7aa86')
+lip = mat('Rosewood', 'b44235')
+lip2 = mat('Coral', 'dc6253')
+hair = mat('Midnight bob', '151518', .44)
+graphite = mat('Ink cashmere', '242426', .72, cloth=.12)
+fold = mat('Ink facing', '303033', .66, cloth=.12)
+merino = mat('Honey merino', 'eda136', .76, cloth=.105)
+ochre = mat('Honey trim', 'ce7924', .76, cloth=.105)
+cotton = mat('Almond cotton', 'fff2dc', .76, cloth=.105)
+indigo = mat('Ink denim', '283f55', .76, cloth=.105)
+turnup = mat('Denim turn up', '48677c', .76, cloth=.105)
+saffron = mat('Saffron thread', 'ecc586')
+sage = mat('Olive facing', '50524a', .72, cloth=.11)
+black = mat('Black twill', '1d1d1f', .72, cloth=.09)
+cap = mat('Peak', '14151a', .44)
+oat = mat('Almond knit', 'cdbba6', .78, cloth=.16)
+cream = mat('Salt knit', 'f4e3cc', .80, cloth=.16)
+rust = mat('Cinnamon wool', 'c07956', .73, cloth=.12)
+porcelain = mat('Milk', 'fff3dc', .45)
+leather = mat('Vanilla leather', 'f6ead7', .48)
+stitch = mat('Heel tab', 'e2d3bb')
+gold = mat('Brushed gold', 'edb463', .28, .74)
+silver = mat('Champagne gold', 'ffe6c4', .25, .48)
+tint = mat('Tea lenses', '442b23', .29, .16)
+smoke = mat('Smoke lenses', '241d20', .27, .14)
+jet = mat('Pet eyes', '160f11', .22)
+nose = mat('Soft black', '221c1d', .38)
+coffee = mat('Coffee', '563729')
+fur = mat('Apricot fleece', 'bd7954', .86, cloth=.22)
+curls = mat('Toffee', 'a76443', .85, cloth=.21)
+biscuit = mat('Biscuit', 'df9965', .8, cloth=.23)
+collar = mat('Cocoa collar', '362620')
+backdrop = mat('Biscuit paper', 'ead3b9', .95)
+stone = mat('Limestone', 'cbb29d', .88)
+
+
+def place(name, data=None, p=(0,0,0), rot=(0,0,0), under=None):
+    ob = bpy.data.objects.new(name, data)
+    col.objects.link(ob)
+    ob.parent = under if under is not None else parent
+    ob.location = V(p) - (V(ob.parent['pivot']) if ob.parent else origin)
+    ob.rotation_euler = rot
+    return ob
+
+
+def pivot(name, p, link=None):
+    global parent
+    parent = None
+    ob = place(name, p=p, under=link)
+    ob['pivot'] = list(p)
+    ob.empty_display_size = 3
+    joints[name] = ob
+    parent = ob
+    return ob
+
+
+def mesh(name, ma, verts, faces, p=(0,0,0), rot=(0,0,0), smooth=True):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(verts, [], faces)
+    data.materials.append(ma)
+    if smooth:
+        data.polygons.foreach_set('use_smooth', [True]*len(faces))
+    return place(name, data, p, rot)
+
+
+def rings(name, ma, rows, p=(0,0,0), rot=(0,0,0)):
+    n = len(rows[0])
+    faces = [(j+i, j+(i+1)%n, j+n+(i+1)%n, j+n+i) for j in range(0,(len(rows)-1)*n,n)
+             for i in range(n)]
+    faces.extend([tuple(reversed(range(n))), tuple(range((len(rows)-1)*n,len(rows)*n))])
+    return mesh(name, ma, [pt for row in rows for pt in row], faces,p,rot)
+
+
+def oval(name, ma, p, r, rot=(0,0,0), n=0):
+    n = n or angular
+    k = max(4, n//2)
+    a,b,c = r
+    rows = []
+    for j in range(k+1):
+        lat = (j/k - .5)*(pi-.002)
+        rows.append([(a*cos(t*tau/n)*cos(lat),b*sin(t*tau/n)*cos(lat),c*sin(lat)) for t in range(n)])
+    return rings(name,ma,rows,p,rot)
+
+
+def sample(rows, count):
+    if count <= 1:
+        return rows
+    out = []
+    for i in range(len(rows)-1):
+        prev,a,b,nxt = rows[max(0,i-1)],rows[i],rows[i+1],rows[min(i+2,len(rows)-1)]
+        for step in range(count):
+            t = step/count
+            out.append(tuple(x+(y-u)*t*.5+(2*u-5*x+4*y-v)*t*t*.5+
+                             (3*(x-y)-u+v)*t*t*t*.5 for u,x,y,v in zip(prev,a,b,nxt)))
+    return out+[rows[-1]]
+
+
+def signpow(x, power):
+    return math.copysign(abs(x)**power, x)
+
+
+# Each section controls height, width, depth, then offset. Soft rectangular
+# sections form the faces, tailored clothing, turned cuffs and sneakers.
+def loft(name, ma, p, sections, power=1, rot=(0,0,0), detail=3, n=0):
+    profiles = [(*s, *([0]*(5-len(s)))) for s in sections]
+    n = n or angular
+    rows = []
+    for z,a,b,x,y in sample(profiles,1 if mobile else detail):
+        rows.append([(x+a*signpow(cos(t*tau/n),power),y+b*signpow(sin(t*tau/n),power),z) for t in range(n)])
+    return rings(name,ma,rows,p,rot)
+
+
+def pipe(name, ma, points, r, refine=3, n=0):
+    n = n or (6 if mobile else 12)
+    line = sample([(*p, r if isinstance(r,(int,float)) else r[i]) for i,p in enumerate(points)], 1 if mobile else refine)
+    rows = []
+    axis = None
+    for i,pt in enumerate(line):
+        tangent = (V(line[min(len(line)-1,i+1)][:3])-V(line[max(0,i-1)][:3])).normalized()
+        if axis is None:
+            axis = V((0,1,0)) if abs(tangent.y) < .91 else V((0,0,1))
+        side = tangent.cross(axis).normalized()
+        axis = side.cross(tangent).normalized()
+        rows.append([V(pt[:3])+pt[3]*(axis*cos(j*tau/n)+side*sin(j*tau/n)) for j in range(n)])
+    return rings(name,ma,rows)
+
+
+def hoop(name, ma, p, radius, gauge, rot=(0,0,0)):
+    n = 18 if mobile else 56
+    pts = [V(p)+Euler(rot).to_matrix()@V((radius*cos(j*tau/n),0,radius*sin(j*tau/n))) for j in range(n+1)]
+    return pipe(name,ma,pts,gauge,1)
+
+
+def box(name, ma, p, size, bevel=1, rot=(0,0,0)):
+    a,b,c = [d*.5 for d in size]
+    ob = rings(name,ma,[[(-a,-b,z),(a,-b,z),(a,b,z),(-a,b,z)] for z in (-c,c)],p,rot)
+    if not mobile and bevel:
+        m = ob.modifiers.new('Soft edge','BEVEL')
+        m.width, m.segments, m.harden_normals = bevel,4,True
+        ob.modifiers.new('Flat faces','WEIGHTED_NORMAL')
+    return ob
+
+
+def face(f, z):
+    # Local head origin sits on the spectacle bridge.
+    skinTone = skin2 if f else skin
+    lens = tint if f else smoke
+    p = (0, -6, z)
+    loft('Cheeks and chin',skinTone,p,[(-40,3,7,0,-6),(-38,10,14,0,-5),(-32,18,19,0,-4),
+        (-24,24,23,0,-3),(-13,28,26,0,-1),(-1,30,27),(13,30,27),(23,26,25),(31,16,16),(34,4,5)],.97)
+    if f:
+        loft('Blunt bob',hair,(0,9,z),[(-43,47,19),(-42,48,20),(-15,41,21),(12,34,21),(24,26,20),(29,10,10)],.73)
+        for side in (-1,1):
+            loft('Hair at temple',hair,(side*30,0,z),[(-32,3,8,side*7),(-10,6,15,side*2),
+                (5,5,14),(18,8,15,-side*6),(25,6,9,-side*11)])
+        loft('Straight fringe',hair,(0,-5,z),[(18.8,32,28),(19.8,34,30),
+             (24,34,30),(32,30,27),(40,22,21),(45,12,14),(46.5,2,3)],.85)
+        for side in (-1,1):
+            loft('Bob side',hair,(side*32,1,z),[(-41,9,13,side*7,5),(-36,10,14,side*6,5),
+                (-4,7,18,side*2,4),(12,6,20,0,-1),(27,7,16,-side*7,-4),(37,4,13,-side*13,-3)])
+    else:
+        loft('Hair',hair,(0,3,z),[(-9,29,19),(3,31,21),(18,31,22),(30,24,20),(36,7,9)])
+        hat=loft('Baseball cap',black,p,[(15,31,30),(19,32,31),(28,31,29),(39,25,24),(46,14,16),(49,3,3)])
+        for vert in hat.data.vertices:
+            co = vert.co
+            co.z += max(0,-co.y/30) * 12 * max(0,1-(co.z-15)/25)
+        oval('Cap button',fold,(0,-6,z+49),(2,2,1.1))
+        for s in (-1,1):
+            pipe('Crown seam',fold,[(0,-9,z+49),(s*10,-22,z+43),(s*15,-30,z+34),(s*17,-30,z+21)],.36)
+        rows = []
+        steps = 18 if mobile else 42
+        for j in range(5):
+            row=[]
+            for i in range(steps+1):
+                u=i*2/steps-1
+                row.append((32*u,-11-(22+j*4)*math.sqrt(max(0,1-u*u)),z+15+(12+j*.65)*(1-u*u)))
+            rows.append(row)
+        visor=mesh('Curved visor',cap,[pt for row in rows for pt in row],[(j+i,j+i+1,j+steps+i+2,j+steps+i+1)
+              for j in range(0,(steps+1)*4,steps+1) for i in range(steps)])
+        if not mobile:
+            visor.modifiers.new('Thickness','SOLIDIFY').thickness=2
+        pipe('Peak welt',fold,rows[-1],1.05,1)
+    for s in (-1,1):
+        oval('Ear',skinTone,(s*32,-11,z-9),(8.2,6,9.5),(0,s*.32,0))
+        oval('Ear inset',ear,(s*33,-16,z-9),(4.9,1.7,6.2),(0,s*.3,0))
+        if f:
+            hoop('Gold hoop',gold,(s*31,-21,z-22),6.2,.95,(0,0,s*.25))
+            oval('Stud',gold,(s*31,-20,z-16),(1.6,1.6,1.6))
+        x = s*(17.0 if f else 16.0)
+        pipe('Brow',hair,[(s*6,-34,z+12),(s*10,-33,z+14),(s*18,-30,z+14.6),(s*24,-24,z+12)], [.6,1.22,1.22,.3])
+        pipe('Temple',silver,[(x+s*12,-33,z+2),(s*30,-23,z+2),(s*31,-6,z-1)],1.25)
+        hoop('Ivory frame',porcelain,(x,-35,z-1),13.65,.96)
+        oval('Smoked glass',lens,(x,-35.6,z-1),(13.1,2.1,13.1))
+        hoop('Metal bevel',silver,(x,-36.6,z-1),13.05,.36)
+    pipe('Bridge',silver,[(-4,-35,z),(0,-36,z+1),(4,-35,z)],1.1)
+    oval('Nose',skinTone,(0,-33.5,z-11),(3.4,4.2,3.1))
+    if f:
+        pipe('Cupid’s bow',lip,[(-7,-32.3,z-20),(-3,-33.4,z-19),(0,-33.5,z-19.6),(3,-33.4,z-19),(7,-32.3,z-20)],[.24,1.7,1.5,1.7,.24])
+        oval('Smile',lip2,(0,-32.2,z-22),(6,2.2,2.25))
+    else:
+        pipe('Quiet smile',ear,[(-7,-32.6,z-23),(-3,-33.5,z-22.7),(1,-33.7,z-23),(7,-32.6,z-22)],[.3,1.25,1.3,.28])
+
+
+def coffee_cup(p):
+    x,y,z = p
+    loft('Paper cup',porcelain,p,[(0,12,12),(1,12.5,12.5),(42,16.3,16.3),(43,16.3,16.3)])
+    loft('Kraft band',oat,p,[(9,13.7,13.7),(27,15.4,15.4)],detail=1)
+    loft('Sip lid',leather,p,[(41,17,17),(43,17.4,17.4),(44,16,16),(46,15,15),(47,14,14)])
+    oval('Sip',coffee,(x,y+(-11 if sitting else 13),z+47),(3,1,.25))
+
+
+def hands(s,f,x,y,z):
+    tone=skin2 if f else skin
+    oval('Palm',tone,(x+s*18,y,z+18),(8.2,9,11))
+    pipe('Thumb',tone,[(x+s*21,y+3,z+22),(x+s*17,y+5,z+29),(x+s*14,y+4,z+31)],[3.6,3,2.1])
+    for j in range(4):
+        h=z+11+4.4*j
+        tip=x+s*(7+abs(j-2)*1.3)
+        pipe('Finger',tone,[(x+s*21,y-2,h),(x+s*19,y-10,h+1),(x+s*14,y-14,h+1),
+             (tip,y-15,h)],[2.65,2.45,2.25,2])
+        oval('Fingertip',tone,(tip,y-15,h),(2,2,2),n=8 if mobile else 14)
+
+
+def blazer(b):
+    coat, lapel = graphite,fold
+    top = b+211
+    loft('Neck',skin,(0,0,b),[(194,16,15,0,-4),(224,13,13,0,-6),(260,13,13,0,-7)])
+    # One continuous wool shell. The shirt inset, facing and lapel fold
+    # follow the same chest sections, meeting at the working button.
+    loft('Rib collar',oat,(0,-6,top+2),[(-5,18,19),(4,16,16),(10,15,15)])
+    chest = [(0,57,38),(4,60,40),(50,58,39),(101,54,37),(148,57,38),
+             (174,58,36),(191,52,32),(207,34,26),(220,18,18)]
+    loft('Tailored jacket',coat,(0,0,b),chest,.79)
+
+    def cut(z):
+        for (lo,w,d),(hi,W,H) in zip(chest,chest[1:]):
+            if z<=hi:
+                t=(z-lo)/(hi-lo)
+                return (w+(W-w)*t),d+(H-d)*t
+        return 18,18
+
+    def cloth(x,z,extra):
+        w,d=cut(z)
+        return (x, -extra-d*max(.001,1-abs(x/w)**(2/.79))**(.79/2), b+z)
+
+    def panel(label,ma,sections,side):
+        rows=[]
+        for z,start,end in sections:
+            line=[start+(end-start)*i/6 for i in range(7)]
+            front=[cloth(side*x,z,2.1+1.6*sin(i*pi/6)) for i,x in enumerate(line)]
+            back=[cloth(side*x,z,-1.7) for x in reversed(line)]
+            rows.append((front+back)[::side])
+        rings(label,ma,rows)
+
+    chestline=[(68,.1),(84,2.8),(101,5),(132,9),(148,11),(174,13.5),
+               (191,15),(207,15.3),(213,14),(220,12)]
+    panel('Inset knit',oat,[(z,-w,w) for z,w in chestline],1)
+    pipe('Knit binding',oat,[cloth(x,219-2*(1-(x/13)**2),2.6) for x in (-13,-7,0,7,13)],1.9)
+    for s in (-1,1):
+        panel('Notched lapel',lapel,[(68,.05,1),(84,2.8,7.5),(101,5,14),(132,9,24),
+            (148,11,30),(170,13,35),(175,13.6,35),(180,14,26),
+            (184,14.4,32),(191,15,28),(207,15.3,21),(220,11,16)],s)
+        pipe('Fold',lapel,[cloth(s*w,z,2.4) for z,w in chestline],1.2)
+        if not sitting:
+            pipe('Pocket welt',lapel,[cloth(s*x,38+(x-21)*.39,.9) for x in (21,28,36,43)],1.35)
+    for z in (33,66):
+        oval('Horn button',cap,cloth(0,z,1.3),(3.1,1.6,3.1))
+    pipe('Front seam',lapel,[cloth(-4,z,.15) for z in (1,4,33,50,62,69)],.53)
+
+
+def ribbing(ma, centre, width, depth, height, count):
+    # Fine raised stitches are only visible in the studio close-up.
+    if mobile:
+        return
+    x,y,z = centre
+    for i in range(count):
+        a = i*tau/count
+        pipe('Knit rib',ma,[(x+width*cos(a),y+depth*sin(a),h) for h in (z,z+height)],.52,1,6)
+
+
+def medus(b):
+    # Pattern heights are measured from the hip. The hem gathers over the
+    # lap in the seated portrait. All five appliqués move with the sweater.
+    gather = 46 if sitting else 0
+    p = (0,0,b)
+    loft('Neck',skin2,p,[(157,13,13,0,-5),(177,11,11,0,-6),(218,11,11,0,-7)])
+    if mobile:
+        # Knit and flowers gather together below the shoulder line.
+        pivot('Pullover',(0,0,b+167),parent)
+    body = [(13+gather,49,36),(16+gather,53,38.8),(23+gather,54,39),
+            (46+.65*gather,52,39),(76+.23*gather,49,37),(122,51,38),
+            (153,49,34),(167,40,28),(176,20,20),(177,12,12)]
+    loft('Honey pullover',merino,p,body,.9,detail=4,n=20 if mobile else 48)
+    loft('Rib waist',ochre,(0,0,b+gather),[(-3,49,36),(-1,51,37.5),(15,51,37.5),(17,49,36)],.9,n=20 if mobile else 48)
+    ribbing(ochre,(0,0,b+gather-1),51,37.5,16,68)
+    loft('Neckband',merino,p,[(167,27,21,0,-3),(176,22,19,0,-5),
+                               (188,21,17,0,-6),(191,19.4,16,0,-6)],.9)
+    ribbing(merino,(0,-6,b+178),21,17.1,8,36)
+
+    def surface(x,z):
+        for (lo,w,d),(hi,W,H) in zip(body,body[1:]):
+            if z<=hi:
+                u=(z-lo)/(hi-lo)
+                return -(d+(H-d)*u)*(1-abs(x/(w+(W-w)*u))**(2/.9))**.45
+        return 0
+
+    # Place each petal on the local tangent so the side flowers wrap
+    # around the knit rather than floating off its curved surface.
+    for x,z,size in [(-23,125,.74),(6,95,1),(24,141,.65),(-21,58,.58),(24,45,.62)]:
+        if sitting:
+            z=75+(z-45)*.7
+        yaw=math.atan((surface(x+1,z)-surface(x-1,z))*.5)
+        for i in range(8):
+            angle=i*tau/8
+            px=x+size*7.3*sin(angle)*cos(yaw)
+            pz=z+size*7.3*cos(angle)
+            oval('Daisy petal',cotton,(px,surface(px,pz)-.9*size,b+pz),
+                 (2.8*size,2.1*size,5.3*size),(0,angle,yaw),n=7 if mobile else 24)
+        oval('Daisy centre',ochre,(x,surface(x,z)-2.5*size,b+z),
+             (4.5*size,1.8*size,4.5*size),(0,0,yaw),n=8 if mobile else 24)
+
+
+def mobile_hand(side,x,y,z,f):
+    # Match the two hands. The narrow wrist stays tucked into the cuff,
+    # while the thumb and palm can turn together independently of the sleeve.
+    tone=skin2 if f else skin
+    pipe('Wrist',tone,[(x,y+2,z+20),(x,y,z+3)],7.5 if f else 8.5)
+    pivot('Cup' if side==1 else 'Palm-1',(x,y,z),parent)
+    r=.88 if f else 1
+    oval('Palm',tone,(x,y,z+4*r),(7.7*r,12*r,12*r))
+    oval('Thumb',tone,(x-side*5*r,y-10*r,z+2*r),(4*r,4.6*r,9*r),(-.32,.15*side,0))
+    for i,length in enumerate((13,15,14,11)):
+        base=V((x,y,z))+r*V((0,(i-1.5)*5.2,-2))
+        end=base+r*V((-2*side,(i-1.5)*.8,-length))
+        pipe('Finger',tone,[base,base.lerp(end,.6)+V((side,0,0)),end],[3.3*r,2.9*r,2.45*r])
+        oval('Fingertip',tone,end,(2.45*r,)*3,n=6)
+
+
+def medus_sleeve(side,arm,b,elbow):
+    # Overlapping rounded ends keep the sleeve closed when the elbow bends.
+    x=elbow[0]
+    loft('Raglan shoulder',merino,(x,0,b),[(69,4,5,side*3,-1),(76,15,16,side*4,-1),
+        (86,18,19,side*5,-1),(119,19,20,side*6,0),(139,20,21,side*2,0),
+        (154,18,19,-side*3,0),(165,12,14,-side*9,0),(168,5,6,-side*13,0)],.9)
+    pivot('Forearm'+str(side),elbow,arm)
+    wrist=x+side*6
+    loft('Balloon sleeve',merino,(x,0,b),[(23,10,11,side*6,-12),(32,13,14,side*6,-12),
+        (39,18,19,side*7,-12),(59,19,20,side*8,-9),(85,18.3,19.5,side*5,-1),
+        (96,14,15,side*4,0),(101,6,6,side*3,0)],.9)
+    loft('Rib cuff',ochre,(wrist,-12,b),[(13,11,11),(16,13,13),(31,13,13),(33,12,12)],.9)
+    ribbing(ochre,(wrist,-12,b+15),13,13,17,22)
+    if side==1 and not mobile:
+        # Keep the mug and its original wrist pivot for the studio sip loop.
+        cp=(x,-48,b+3.36)
+        pipe('Wrist',skin2,[(wrist,-13,b+22),(x+16,-36,b+22)],9)
+        pivot('Cup',(x+16,-36,b+22.36),parent)
+        hands(side,True,*cp)
+        coffee_cup(cp)
+    elif mobile:
+        mobile_hand(side,wrist,-14,b+5,True)
+    else:
+        oval('Palm',skin2,(wrist,-14,b+5),(8.2,10.4,15))
+        oval('Thumb',skin2,(wrist-side*6,-21,b+7),(4,5,8))
+
+
+def turned_jeans(side,x,b,root):
+    thigh=pivot('Thigh'+str(side),(x,0,b+32),root)
+    knee=b*.58
+    loft('Denim',indigo,(x,0,0),[(knee-23,6,6),(knee-16,18,18),(knee,24,24),
+         (180,26,28,-side),(203,25,27,-2*side),(221,24,26,-4*side),
+         (241,23,26,-5*side),(258,21,24,-6*side)],.9)
+    pivot('Shin'+str(side),(x,0,knee),thigh)
+    loft('Denim leg',indigo,(x,0,0),[(49,20,20),(76,22,22),(knee,24,24),
+         (knee+16,18,18),(knee+23,6,6)],.9)
+    loft('Folded turnup',turnup,(x,0,0),[(49,22,23),(50,23,24),(66,23,24),(67,22,23)],.9)
+    pipe('Topstitch',saffron,[(x+23*signpow(cos(a*.1),.9),24.35*signpow(sin(a*.1),.9),53)
+                             for a in range(31,64,4 if mobile else 1)],.5,1)
+    pipe('Ankle',skin2,[(x,0,22),(x,0,63)],8.7)
+    pivot('Foot'+str(side),(x,0,18),parent)
+    shoe(x,0,side*.14,True)
+
+
+def shoe(x,y,yaw, f):
+    # Shoe, stitched quarter, low rubber sole and a ribbed ankle sock.
+    p=(x,y,0)
+    def local(px,py,pz):
+        return V(p)+Euler((0,0,yaw)).to_matrix()@V((px,py,pz))
+    rot=(0,0,yaw)
+    loft('Crew sock',cream,p,[(11,9,10),(25,9,10),(31,10,10),(36,9.5,10),(48,10,10),(49,10,10)],rot=rot)
+    for j in range(2):
+        hoop('Ribbing',leather,local(0,0,42+4*j),9.9,.8,(pi/2,0,0))
+    loft('Outsole',porcelain,p,[(0,13,31,0,-17),(1,15,33,0,-17),(5,15,34,0,-17),(6,14,33,0,-17)],.71,rot)
+    loft('Sneaker',leather,p,[(5,14.7,33,0,-17),(11,14.9,32,0,-16),(16,14,29,0,-14),
+        (20,13,21,0,-6),(25,12.5,16,0,-2),(28,11,13,0,-1)],.77,rot)
+    for i in range(4):
+        pipe('Lace',porcelain,[local(u,-33+4*i,19.15+1.91*i-(u/9)**2*1.6) for u in (-9,0,9)],1.19)
+    if not mobile:
+        for s in (-1,1):
+            pipe('Quarter seam',stitch,[local(s*14,-22,13),local(s*14,-14,9),local(s*14,-5,13),local(s*12,6,25)],.58)
+    if f:
+        loft('Rubber foxing',ochre,p,[(2,15.2,33.6,0,-17),(4,15.2,34.2,0,-17)],.71,rot)
+        for side in (-1,1):
+            pipe('Trainer mark',ochre,[local(side*14.35,-20,11),local(side*14.55,-13,14),local(side*14,-7,15)],1.26)
+    box('Heel loop',stitch,local(0,13,24),(5,4,13),1.2,rot)
+
+
+def household_props(root):
+    """Author portable objects in grip space, export one shared kit for the apartment."""
+    base = V(root['pivot'])
+    aqua = mat('Lagoon enamel', '379f98')
+    honey = mat('Marigold', 'f7a932')
+    terracotta = mat('Persimmon', 'df6042')
+    ink = mat('Blue black', '344653')
+    leaf = mat('Basil', '729552')
+    # Props are modelled around their grasp points. The mobile exporter
+    # combines every detail of one prop into a single moving surface.
+    pivot('Bowl',base,root)
+    loft('Mixing bowl',aqua,base,[(-19,18,18),(-17,24,24),(-9,33,33),(6,39,39),(10,40,40)])
+    loft('Lip',cream,base,[(8,40,40),(11,41,41),(12,39,39)])
+    for side in (-1,1):
+        box('Pot ear',ink,base+V((side*45,0,6)),(18,12,6))
+
+    def spoon(name):
+        pivot(name,base,root)
+        pipe('Handle',coffee,[base+V((-31,0,0)),base+V((13,0,0))],3)
+        oval('Spoon',oat,base+V((-35,0,0)),(12,7,3))
+
+    for i in ('A','B'):
+        pivot('Plate'+i,base,root)
+        loft('Stoneware',porcelain,base,[(0,24,24),(2,29,29),(6,42,42),(8,42,42),(8,39,39),(3,28,28)])
+        loft('Seafoam rim',aqua,base,[(6,42.4,42.4),(7,42.5,42.5)])
+        spoon('Spoon'+i)
+    pivot('Rack',base,root)
+    # Compact pull-out dishwasher with a stainless rim and wire basket.
+    box('Inset',ink,base+V((0,-54,-31)),(210,7,86))
+    box('Brushed panel',stone,base+V((0,-59,-38)),(207,4,66))
+    box('Pull',coffee,base+V((0,-64,-13)),(95,10,7))
+    for x in (74,86):
+        oval('Status',aqua,base+V((x,-59,3)),(3,3,3))
+    for x in range(-95,100,10):
+        box('Wire',ink,base+V((x,0,-2)),(2,104,3))
+    for y in (-40,0,40):
+        box('Brace',stone,base+V((0,y,-5)),(200,3,4))
+    pivot('FoodA',base,root)
+    oval('Porridge',honey,base+V((0,0,12)),(36,36,4))
+    for i in range(9):
+        a = i * 2.4
+        oval('Fruit', (terracotta,leaf,porcelain)[i%3],base+V(((i+4)*2*cos(a),(i+4)*2*sin(a),15)),(5,4,3),n=8)
+    spoon('Spoon')
+    pivot('Paper',base,root)
+    for s in (-1,1):
+        p=base+V((s*34,0,0))
+        box('Fold',porcelain,p,(68,2,88))
+        # Print both sides of the spread. Readable from either room wall.
+        for face_side in (-1,1):
+            box('Masthead',ink,p+V((0,face_side*1.1,31)),(56,.5,7))
+            box('Picture',aqua if s<0 else terracotta,p+V((-13,face_side*1.1,7)),(27,.5,24))
+            for i in range(10):
+                short = i<5
+                box('Columns',ink,p+V((16 if short else 0,face_side*1.1,19-5.7*i)),(21 if short else 55,.6,1.8))
+    pivot('Laptop',base,root)
+    box('Keyboard',stone,base,(115,72,5))
+    box('Keys',ink,base+V((0,-5,3)),(102,40,2))
+    for i in range(4):
+        box('Key row',sage,base+V((0,-18+9*i,4)),(98,6,.8))
+    lid=base+V((0,-42,38))
+    box('Lid',ink,lid,(116,5,77),rot=(.18,0,0))
+    box('Screen',aqua,lid+V((0,3,0)),(106,2,66),rot=(.18,0,0))
+    for i in range(4):
+        box('Text',porcelain,lid+V((-14,1+i*1.6,20-9*i)),(38+i*7,1,3),rot=(.18,0,0))
+    oval('Logo',porcelain,lid+V((0,-3,0)),(8,1,8),n=10)
+    pivot('Broom',base,root)
+    pipe('Ash handle',rust,[base+V((0,0,32)),base+V((0,0,392))],5)
+    box('Bristles',honey,base+V((0,0,17)),(112,38,33))
+    box('Head',aqua,base+V((0,0,36)),(114,40,14))
+    for i in range(-4,5):
+        box('Bristle',oat,base+V((11*i,-19,16)),(3,3,29))
+    pivot('Can',base,root)
+    loft('Watering can',aqua,base,[(-42,30,30),(-38,32,32),(13,31,31),(16,28,28)])
+    pipe('Handle',aqua,[base+V((0,20,7)),base+V((0,50,18)),base+V((0,55,-14)),base+V((0,23,-30))],6)
+    pipe('Spout',aqua,[base+V((0,-25,-23)),base+V((0,-90,26))],[12,5])
+    oval('Rose',gold,base+V((0,-90,26)),(12,7,10))
+    pivot('Book',base,root)
+    for s in (-1,1):
+        p=base+V((s*25,0,0))
+        box('Linen cover',aqua,p,(51,6,70))
+        box('Ivory pages',cream,p+V((0,5,0)),(48,6,65))
+        box('Gold rule',gold,p+V((0,-3,14)),(34,2,3))
+        box('Title',gold,p+V((0,-3,6)),(25,2,2))
+        for i in range(8):
+            box('Type',sage,p+V((0,8,21-6*i)),(33,1.5,1.6))
+    box('Spine',coffee,base,(5,8,70))
+    box('Bookmark',honey,base+V((12,3,-33)),(6,2,21))
+    pivot('Phone',base,root)
+    box('Phone',ink,base,(22,5,41))
+    box('Glass',aqua,base+V((0,3,0)),(19,2,36))
+    oval('Lens',gold,base+V((6,-3,14)),(4,2,4))
+    pivot('Sketchpad',base,root)
+    box('Drawing board',coffee,base,(94,7,111))
+    box('Watercolour paper',cream,base+V((0,4,0)),(89,3,106))
+    for j in range(6):
+        oval('Flower',terracotta,base+V((18*cos(j*tau/6),6,18*sin(j*tau/6))),(12,2,12))
+    oval('Heart',honey,base+V((0,7,0)),(11,2,11))
+    pivot('Pencil',base,root)
+    pipe('Pencil',honey,[base+V((-18,0,0)),base+V((28,0,0))],2.7)
+
+
+def household_effects(root):
+    # These effects are animated independently on both characters.
+    base = V(root['pivot'])
+    cloud = mat('Steam', 'e8f6f7')
+    pivot('Drops',base,root)
+    for j in range(9):
+        oval('Droplet',cloud,base+V((7*sin(j*4),-j*3,-j*11)),(2.4,2.4,4),n=6)
+    pivot('Steam',base,root)
+    # Concentric translucent shells with feathered edges and a milky core.
+    # The figure is fully dressed at every frame, including interruptions.
+    for i in range(5):
+        oval('Mist',cloud,base,(96+i*24,96+i*24,138+i*22),n=24)
+    pivot('Suds',base,root)
+    for i in range(13):
+        a=i*2.4
+        p=base+V((138*cos(a),118*sin(a),70+(i*47)%140))
+        size=11+4*(i%4)
+        oval('Soap',cloud,p,(size,)*3,n=10)
+        oval('Glint',porcelain,p+V((0,-size*.7,size*.6)),(size*.34,)*3,n=8)
+
+
+def human(f):
+    global parent
+    b = 108 if sitting else (210 if f else 240)
+    h = b+(247 if f else 288)
+    r = .84 if f else 1
+    coat, cuff, pants = (merino,ochre,indigo) if f else (graphite,fold,black)
+    root = pivot('Body',(0,0,b+35))
+    chest = pivot('Chest',(0,0,b+35),root) if mobile else root
+    if f:
+        medus(b)
+    else:
+        blazer(b)
+    pivot('Head',(0,0,h-31),chest)
+    face(f,h)
+    if sitting:
+        oval('Seat',pants,(0,-5,130),(57*r,50,24))
+        cup = (3,-118,184) if f else (0,-121,164)
+        parent=root
+        coffee_cup(cup)
+    for s in (-1,1):
+        shoulder = (s*43*r,-4,b+180*r)
+        arm=pivot('Sleeve'+str(s),shoulder,chest)
+        if sitting:
+            elbow = V((s*(49 if f else 72),-46,b+90))
+            pipe('Sleeve',coat,[shoulder,(s*53*r,-11,b+162*r),(s*62*r,-32,b+133*r),elbow],
+                 [13*r,19*r,20*r,19*r],n=angular)
+            oval('Elbow',coat,elbow,(20*r,20*r,19*r))
+            x,y,z=cup
+            wrist=V((x+s*26,y+4,z+21))
+            pipe('Sleeve',coat,[elbow,elbow.lerp(wrist,.24)+V((0,0,4)),elbow.lerp(wrist,.7),wrist],
+                 [19*r,21*r,16*r,13*r],n=angular)
+            pipe('Cuff',cuff,[elbow.lerp(wrist,.91),wrist],[16*r,14*r],n=angular)
+            hands(s,f,x,y,z)
+        elif f:
+            medus_sleeve(s,arm,b,(s*62*r,0,b+102*r))
+        else:
+            loft('Sleeve',coat,shoulder,[(-86,16,17,s*19,3),(-60,18,20,s*18,3),
+                 (-15,21,23,s*10,1),(2,18,18,s*6),(11,9,10)])
+            pivot('Forearm'+str(s),(s*62,0,b+102),arm)
+            ox=s*62
+            loft('Cuff',coat,(ox,0,b+102),[(-70,14,14,0,-13),(-64,16,16,0,-13),
+                (-34,17,18,s*2,-9),(-10,18,18,0,-3),(9,14,15,0,1)])
+            if mobile:
+                mobile_hand(s,ox,-16,b+11,False)
+                if s==1:
+                    cp=(ox,-48,b+4)
+                    pivot('Mug',cp,parent)
+                    coffee_cup(cp)
+            elif s==1:
+                cp=(ox,-48,b+4)
+                pipe('Wrist',skin,[(ox,-14,cp[2]+26),(ox+16,-36,cp[2]+19)],9)
+                pivot('Cup',(ox+16,-36,cp[2]+19),parent)
+                hands(1,False,*cp)
+                coffee_cup(cp)
+            else:
+                oval('Hand',skin,(ox,-16,b+11),(9,12,18))
+                oval('Thumb',skin,(ox+6,-25,b+14),(5,6,10))
+        parent=root
+        if sitting:
+            knee=(s*(26 if f else 59)+(5 if f else 0),-100,157 if f else 163)
+            start=(s*(24 if f else 35),-5,144)
+            pipe('Seated thigh',pants,[start,V(start).lerp(V(knee),.6),knee],[33,31,25 if f else 28],n=angular)
+            oval('Knee',pants,knee,(25 if f else 28,25,26))
+            ankle=((-2 if s==-1 else 69) if f else s*49,-112 if s==-1 else -97,19)
+            cuffX = (-12 if s==-1 else 48) if f else s*62
+            cuffZ = (66 if s==-1 else 89) if f else 68
+
+            leg=loft('Draped trouser',pants,(cuffX,-101,cuffZ),[(0,29 if f else 27,28),(4,29 if f else 27,28),
+                (49,27,29,(knee[0]-cuffX)*.53),(knee[2]-cuffZ-4,25 if f else 28,27,knee[0]-cuffX),
+                (knee[2]-cuffZ+14,21,21,knee[0]-cuffX),(knee[2]-cuffZ+25,8,11,knee[0]-cuffX)],.88)
+            pipe('Ankle',skin2 if f else skin,[ankle,(cuffX,-103,cuffZ+17)],[8,12])
+            # Roll the cuff around the same tilted trouser leg.
+            layers=[leg]
+            if f:
+                shift=knee[0]-cuffX
+                layers.append(loft('Folded turnup',turnup,(cuffX,-101,cuffZ),
+                    [(-1,29,28),(0,30,29),(15,30,29.5,shift*.15),(17,29,28.5,shift*.17)],.88))
+            for layer in layers:
+                for v in layer.data.vertices:
+                    c = v.co
+                    lift = max(0,1-c.z/64)
+                    c.z -= lift*((c.y+28)*.30 + (-c.x*.22 if f and s>0 else 0))
+            if not f:
+                pipe('Turnup',fold,[(cuffX+27*cos(i*pi/20),-101-28*sin(i*pi/20),
+                        cuffZ+11-6*(1-sin(i*pi/20))) for i in range(21)],.6)
+            shoe(ankle[0],ankle[1],(-.07 if s<0 else 1.10) if f else s*.78,f)
+        elif f:
+            turned_jeans(s,s*24,b,root)
+        else:
+            x=s*29
+            thigh=pivot('Thigh'+str(s),(x,0,b+32),root)
+            hem = [(-b*.42-22,9,10),(-b*.42-15,19,19),(-b*.42,24,24)] if mobile else [(-b*.45,24,24)]
+            # Taper the waist inside the closed jacket, including the side
+            # seam exposed when the forearm lifts the coffee cup.
+            hip = [(-68,26,27),(-25,27,29),(-6,26,28,-s*4),
+                   (8,24,27,-s*6),(42,22,25,-s*7)]
+            loft('Trouser',pants,(x,0,b),hem+hip,.9)
+            pivot('Shin'+str(s),(x,0,b*.58),thigh)
+            bend = [(b*.58,24,24),(b*.58+15,19,19),(b*.58+22,9,10)] if mobile else [(b*.56,24,24),(b*.63,22,22)]
+            loft('Trouser hem',pants,(x,0,0),[(57,27,24),(64,27,24)]+bend,.9)
+            pipe('Ankle',skin,[(x,0,22),(x,0,77)],8.7)
+            pivot('Foot'+str(s),(x,0,18),parent)
+            shoe(x,0,s*.12,False)
+    if mobile:
+        if not f:
+            household_props(root)
+        household_effects(root)
+    parent = None
+    return root
+
+
+def fleece(name,ma,p,r,tilt=0):
+    # Short curled clumps follow the underlying ellipsoid, down to the paws.
+    rot=(0,tilt,0)
+    ob=oval(name,ma,p,r,rot,n=(20 if max(r)>17 else 14) if mobile else 56)
+    for v in ob.data.vertices:
+        v.co *= rand.uniform(.964,1.036) if mobile else rand.uniform(.977,1.023)
+    # On a phone the fleece reads as one soft rippled silhouette.
+    if mobile:
+        return
+    rows = []
+    tris = []
+    for _ in range(round(sum(r)**2 * .68)):
+        a,b = rand.uniform(0,tau),rand.uniform(-1,1)
+        c = math.sqrt(1-b*b)
+        normal=V((cos(a)*c,sin(a)*c,b))
+        center=V([normal[i]*r[i] for i in range(3)])
+        radius=rand.uniform(.88,1.7)
+        u=normal.orthogonal().normalized()
+        v=normal.cross(u)
+        j=len(rows)
+        n=7
+        rows.append(center+normal*radius*.93)
+        for k in range(n):
+            angle=k*tau/n
+            rows.append(center+(u*(1.15*cos(angle))+v*sin(angle))*radius-normal*radius*.4)
+            tris.append((j,j+1+k,j+1+(k+1)%n))
+    mesh(name+' curls',ma,rows,tris,p,rot,smooth=False)
+
+
+def puppy():
+    global parent
+    z=108 if sitting else 0
+    front=-17 if sitting else -32
+    root=pivot('Body',(0,0,z+40))
+    if sitting:
+        fleece('Haunches',fur,(0,7,z+25),(30,24,24))
+        fleece('Chest',fur,(0,0,z+45),(22,20,28))
+    else:
+        fleece('Trunk',fur,(0,0,45),(23,44,23))
+        fleece('Chest',fur,(0,-26,52),(22,23,24))
+    for s in (-1,1):
+        for back in (False,True):
+            x=s*((23 if back else 12) if sitting else 12)
+            y=(7 if sitting else 27) if back else front
+            joint=pivot(('Rear' if back else 'Front')+str(s),(x,y,z+43),root)
+            fleece('Leg',fur,(x,y,z+22),(10,12,22),s*.03)
+            pivot('Paw'+joint.name,(x,y,z+10),joint)
+            fleece('Paw',fur,(x,y-3,z+9),(11,14,9))
+    y=front+9
+    pivot('Head',(0,y,z+63),root)
+    fleece('Ruff',fur,(0,y,z+81),(24,23,26))
+    fleece('Topknot',fur,(0,y,z+102),(22,22,18))
+    for s in (-1,1):
+        pivot('Ear'+str(s),(s*18,y,z+94),joints['Head'])
+        fleece('Long ear',curls,(s*26,y,z+78),(13,16,23),-s*.53)
+        parent=joints['Head']
+        oval('Bright eye',jet,(s*10.4,y-20,z+95),(2.3,2.4,2.6))
+        oval('Glint',porcelain,(s*10.4-.8,y-22.2,z+96),(.59,.5,.59),n=8)
+    fleece('Muzzle',fur,(0,y-19,z+81),(18,15,14))
+    oval('Nose',nose,(0,y-31,z+92),(8.2,5.7,5.2))
+    pipe('Mouth',collar,[(0,y-34,z+90),(0,y-34,z+84)],.52)
+    parent=root
+    loft('Collar',collar,(0,y+3,z),[(60,21,22),(66,21,22)])
+    oval('Medallion',gold,(0,y-20,z+60),(3.8,1.6,4.6))
+    pivot('Tail',(0,25,z+46),root)
+    pipe('Tail',fur,[(0,24,z+42),(0,46,z+50),(0,51,z+65)],[6,7,6])
+    fleece('Pom',biscuit,(0,52,z+68),(10,11,11))
+    parent=None
+    return root
+
+
+def studio():
+    global col
+    col=bpy.data.collections.new('Studio')
+    S.collection.children.link(col)
+    if sitting:
+        box('Limestone seat',stone,(218,1,54),(1700,148,108),1.6)
+    box('Floor',backdrop,(220,0,-8),(4500,3500,16),0)
+    box('Background',backdrop,(220,284,600),(4500,8,1900),0)
+    S.world=bpy.data.worlds.new('Daylight')
+    S.world.node_tree.nodes['Background'].inputs[0].default_value=(1,.883,.77,1)
+    S.world.node_tree.nodes['Background'].inputs[1].default_value=.75
+    def area(name,p,power,diameter,hue):
+        data=bpy.data.lights.new(name,'AREA')
+        data.energy=power
+        data.shape='DISK'
+        data.size=diameter
+        data.color=hue
+        light=place(name,data,p)
+        light.rotation_euler=(V((210,0,217))-V(p)).to_track_quat('-Z','Y').to_euler()
+    area('Softbox',(-155,-422,690),3120000,420,(1,.91,.81))
+    area('Bounce',(558,-340,390),1950000,420,(1,.86,.75))
+    area('Hair light',(495,146,622),3800000,250,(1,.91,.82))
+    data=bpy.data.cameras.new('Portrait')
+    camera=place('Portrait',data)
+    S.camera=camera
+    data.type='ORTHO'
+    data.clip_end=6000
+    data.ortho_scale=546 if sitting else 694
+    target=V((218,0,234) if sitting else (0,0,273))
+    camera.location=target+V((0,-2600,54) if sitting else (870,-2600,800))
+    camera.rotation_euler=(target-camera.location).to_track_quat('-Z','Y').to_euler()
+    S.render.engine='CYCLES'
+    S.cycles.samples=36 if final else 5
+    S.cycles.use_denoising=True
+    S.cycles.max_bounces=4
+    S.render.resolution_x,S.render.resolution_y=(1308,1638) if sitting else (1560,1560)
+    S.render.resolution_percentage=100 if final else 50
+    S.view_settings.view_transform='AgX'
+    S.view_settings.look='AgX - Medium High Contrast'
+    S.view_settings.exposure=-.01
+    S.render.filepath=str((out if final else work)/('portrait.png' if sitting else 'standing.png'))
+    for screen in bpy.data.screens:
+        for a in screen.areas:
+            if a.type=='VIEW_3D':
+                a.spaces.active.region_3d.view_perspective='CAMERA'
+                a.spaces.active.clip_end=6000
+                a.spaces.active.overlay.show_overlays=False
+                a.spaces.active.shading.color_type='MATERIAL'
+    if final:
+        bpy.ops.wm.save_as_mainfile(filepath=str(out/('household.blend' if sitting else 'standing.blend')),compress=True)
+    bpy.ops.render.render(write_still=True)
+
+
+def characters():
+    global col
+    for i,name in enumerate(('Alex','Mia','Maple')):
+        joints.clear()
+        col=bpy.data.collections.new(name)
+        S.collection.children.link(col)
+        root=puppy() if i==2 else human(i==1)
+        if mobile:
+            sys.path.insert(0,str(Path(__file__).parent))
+            from household_motion import export
+            export(name,root,i,col,joints)
+        else:
+            root.location.x+=(129,263,354)[i] if sitting else (-172,48,244)[i]
+            if not sitting:
+                sys.path.insert(0,str(Path(__file__).parent))
+                from household_motion import portrait_motion
+                portrait_motion(joints,i)
+                root.rotation_euler.z=(-.08,.04,.3)[i]
+                if i==2:
+                    root.scale=(1.34,)*3
+                    root.location.z*=1.34
+    if not mobile:
+        studio()
+
+
+if __name__ == '__main__':
+    characters()
+

@@ -657,7 +657,7 @@ const contactCalls = [];
 function memo(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) slots[i] = { deps, value: fn() };return slots[i].value; }
 const React = { useMemo: memo, useCallback: (fn, deps) => memo(() => fn, deps), useRef: v => memo(() => ({ current: v }), []), useEffect: (fn, deps) => { const i = cursor++, old = slots[i];if (!old || deps.some((v,n) => !Object.is(v, old.deps[n]))) { slots[i] = { deps };effects.push(fn); } } };
 mocks.react = React;mocks['react/jsx-runtime'] = {};
-mocks['react-native-worklets-core'] = { Worklets: { createRunOnJS: fn => fn }, useSharedValue: v => memo(() => ({ value: v }), []) };
+mocks['react-native-worklets-core'] = { Worklets: { createRunOnJS: fn => fn, createSharedValue: value => ({ value }) }, useSharedValue: v => memo(() => ({ value: v }), []) };
 const catModel = glb('cat-orange');
 const animations = catModel.animations.map(a => ({ name: a.name, duration: Math.max(...a.samplers.map(s => catModel.accessors[s.input].max[0])) }));
 const animator = { getAnimationCount: () => animations.length, getAnimationName: i => animations[i].name, getAnimationDuration: i => animations[i].duration, applyAnimation: (i, t) => applies.push({ name: animations[i].name, time: t }), applyCrossFade() {}, updateBoneMatrices() { contactCalls.push("skin"); } };
@@ -954,8 +954,12 @@ const mealProps = { playback: { kind: 'segment', segment: registry.getSegment('e
   world: empty, travel: { path: [empty.home], distance: 0, duration: 4, jump: false, hideEatingProps: true } };
 render(mealProps); renderFrame({ timeSinceLastFrame: 1 / 60 });
 assert.equal(propTransforms.at(-1), 'hidden', 'Placed-bowl meals hide the embedded bowl mesh');
+for (let i = 0; i < 120; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
+assert.deepEqual(propTransforms, ['hidden'], 'A hidden feeder stays hidden without per-frame transform writes');
 render({ ...mealProps, travel: undefined }); renderFrame({ timeSinceLastFrame: 1 / 60 });
 assert.equal(propTransforms.at(-1), 'visible', 'Normal care restores embedded props after a bowl meal');
+for (let i = 0; i < 120; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
+assert.deepEqual(propTransforms, ['hidden', 'visible'], 'Restoring the embedded bowl is also a single write');
 console.log('Verified placed-bowl animation hides and restores its embedded bowl independently of the room object.');
 
 // The spill follows the rendered cat clock, including pauses and the first muzzle contact.
@@ -1043,6 +1047,7 @@ mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
 mocks['./NativeWallWeather'] = { NativeWallWeather: 'WallWeather' };
 mocks['./NativeFireplace'] = { NativeFireplace: 'Fireplace' };
+mocks['./NativeHousehold'] = { NativeHousehold: 'Household' };
 mocks['./NativeLampLight'] = { NativeLampLight: 'LampLight' };
 mocks['./NativeSpotlightHead'] = { NativeSpotlightHead: 'SpotlightHead' };
 mocks['./NativeLampGlow'] = { NativeLampGlow: 'LampGlow' };
@@ -1081,6 +1086,7 @@ function sceneChildren(props) {
 const featherPlayback = { kind: 'segment', segment: registry.getSegment('playFeather') };
 const pointer = { value: undefined };
 const featherScene = sceneChildren({ world: empty, playback: featherPlayback, featherTouch: pointer });
+assert.ok(!featherScene.some(child => child.type === 'Household'), 'Standalone rooms and previews must not spawn residents');
 const guide = featherScene.find(child => child.type === 'GuidedFeather');
 const playingCat = featherScene.find(child => child.type === 'Cat');
 assert.equal(playingCat.props.featherTouch, pointer);
@@ -1235,6 +1241,25 @@ for (const scale of [1, 1, 2.2, 1.9, 2.1, 1.5, 1]) {
 testFocus.value.scale = 5; paintFrame(); paintFrame();
 testFocus.value.scale = 1; paintFrame();
 assert.deepEqual(furDraws, [false,true,false,true,false], 'Wide, pinch and care zoom toggle fur only at threshold crossings');
+const furnitureDraws = [];
+context.scene.removeAssetEntities = asset => furnitureDraws.push(['hide', asset.id]);
+context.scene.addAssetEntities = asset => furnitureDraws.push(['show', asset.id]);
+const flat = { ...cachedProps, careView: testFocus, apartmentArea: {},
+  apartmentObjects: { objects: cachedProps.world.objects, targets: new Map(), offset: [0,0,0] } };
+const flatRegistry = renderCachedScene(flat).find(child => child.type.name === 'RoomObject').props.furniture;
+const outside = { id: 8, visible: { value: true }, asset: { id: 8, isValid: true },
+  bounds: { left: 1.9, right: 2.1, top: 0, bottom: .1 } };
+flatRegistry.entries.value = [outside, { ...outside, id: 9, visible: { value: true }, asset: { id: 9, isValid: false } }];
+flatRegistry.dirty.value = true;
+paintFrame(); paintFrame();
+testFocus.value.x = -2 * flat.world.width;
+paintFrame(); paintFrame();
+testFocus.value.x = 0;
+paintFrame();
+renderCachedScene({ ...flat, editing: true }); paintFrame(); paintFrame();
+assert.deepEqual(furnitureDraws, [['hide',8],['show',8],['hide',8],['show',8]],
+  'Only toggle live furniture on viewport entry, exit or edit mode, without reloading assets');
+flatRegistry.entries.value = [];
 console.log('Verified native first-frame handoff, retained hidden surfaces, paused GPU clocks and new-cat readiness in cached rooms.');
 
 sceneReduced = false;

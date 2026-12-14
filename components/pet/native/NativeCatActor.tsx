@@ -89,7 +89,7 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
   'use no memo';
   const { transformManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
-  useModelShadows(asset);
+  useModelShadows(asset, apartmentOffset ? 'cat' : 'full');
   useEffect(() => asset ? registerPickEntities?.('cat', asset.getRenderableEntities()) : undefined, [asset, registerPickEntities]);
   const entity = model.state === 'loaded' ? model.rootEntity : undefined;
   const animator = useAnimator(asset);
@@ -187,6 +187,7 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
     recoveryPosition: undefined as Vec3 | undefined, steering: undefined as ReturnType<typeof movingCatRoute> });
   const commandRevision = useRef<{ id: number; activityKey?: string; segments?: typeof segments; travel?: NativeTravel; homeAnchor?: Vec3 }>({ id: 0 });
   const state = useSharedValue({ id: -1, elapsed: 0, index: 0, complete: false, roomComplete: false, heading: world ? ROOM_VIEW_HEADING : 0, distance: 0,
+    mealHidden: false,
     position: (initialPosition ?? world?.home ?? [0, 0, 0]) as Vec3, homeAnchor, routeStart: (world?.home ?? [0, 0, 0]) as Vec3, report: 0, ready: false, clip: -1, clipTime: 0, previous: -1, previousTime: 0, blend: 1, blendSeconds: .12,
     recoveringAction: false, recoveryTime: 1, recoveryPose: [] as number[][], recoveryOffsets: [] as ReturnType<typeof catPoseCorrection>[],
     blendApplied: 1, blendEased: false, idleOffset: 0, napReverseEntry: false,
@@ -1884,8 +1885,14 @@ export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, p
     }
     if (pawPositions) pawPositions.value = !request.reduceMotion
       ? frontLegs.map(leg => scenePoint(transformManager.getWorldTransform(leg.paw).translation)) : [];
-    for (const prop of eatingProps) transformManager.setTransform(prop.entity,
-      request.travel?.hideEatingProps ? transformManager.createIdentityMatrix().scaling([0, 0, 0]) : prop.transform);
+    // Meal clips animate the bones, not the 25 mesh transforms. Apply the
+    // visibility override once per change, including the first pose of a new rig.
+    const hideMeal = !!request.travel?.hideEatingProps;
+    if (!frameState.ready || frameState.mealHidden !== hideMeal) {
+      const hidden = hideMeal ? transformManager.createIdentityMatrix().scaling([0, 0, 0]) : undefined;
+      for (const prop of eatingProps) transformManager.setTransform(prop.entity, hidden ?? prop.transform);
+      frameState.mealHidden = hideMeal;
+    }
     animator.updateBoneMatrices();
     frameState.report += deltaSeconds;
     if (request.world && frameState.report >= .05) {

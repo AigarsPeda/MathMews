@@ -5,7 +5,8 @@ import { corniceScale, hasApartmentWall } from '@/utils/apartment-walls';
 import { CutawayContext, foregroundMotion, type WallMotion } from './use-apartment-walls';
 import { memo, useContext, useMemo } from 'react';
 import { RenderCallbackContext, useEntityInScene, useFilamentContext, useModel, useWorkletEffect, type Entity, type Float3 } from 'react-native-filament';
-import { useSharedValue } from 'react-native-worklets-core';
+import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import { effectBounds, effectInView, type RoomViewport } from '@/utils/native-room-camera';
 import source from '@/assets/3d/native/wall-weather.glb';
 import { useWorldClockNow } from '@/hooks/use-world-clock-now';
 import type { WorldClock } from '@/utils/world-clock';
@@ -18,7 +19,8 @@ type Cornice = {
 };
 
 // A single weather sample drives every cornice, including moving rain rings.
-export const NativeWallWeather = memo(function NativeWallWeather({ clock, active, reduceMotion, origin, showNeighbors }: {
+export const NativeWallWeather = memo(function NativeWallWeather({ clock, active, reduceMotion, origin, showNeighbors, viewport }: {
+  viewport?: ISharedValue<RoomViewport>;
   origin?: ApartmentFloor; showNeighbors?: boolean;
   clock?: WorldClock; active: boolean; reduceMotion: boolean;
 }) {
@@ -43,11 +45,12 @@ export const NativeWallWeather = memo(function NativeWallWeather({ clock, active
     });
   }, [asset, origin, cuts, nameComponentManager]);
   return <>{rooms.map(room => (showNeighbors || room.id === origin?.id) &&
-    <WallCap key={room.id ?? 'preview'} room={room} weather={weather}
+    <WallCap key={room.id ?? 'preview'} room={room} weather={weather} viewport={viewport}
       ripples={active && !reduceMotion && weather === 'rain'}/>)}</>;
 });
 
-function WallCap({ room: { get, x, z, motion }, weather, ripples }: {
+function WallCap({ room: { get, x, z, motion }, weather, ripples, viewport }: {
+  viewport?: ISharedValue<RoomViewport>;
   room: Cornice; weather: string; ripples: boolean;
 }) {
   const { scene, transformManager } = useFilamentContext();
@@ -70,7 +73,7 @@ function WallCap({ room: { get, x, z, motion }, weather, ripples }: {
   return <>
     {motion && nodes.back && nodes.left &&
       <CapPose x={x} z={z} motion={motion} back={nodes.back} left={nodes.left}/>}
-    {ripples && rings.length > 0 && <RainRipples rings={rings}/>}
+    {ripples && rings.length > 0 && <RainRipples rings={rings} x={x} z={z} viewport={viewport}/>}
   </>;
 }
 
@@ -96,7 +99,13 @@ function CapPose({ x, z, motion, back, left }: {
   return null;
 }
 
-function RainRipples({ rings }: { rings: { entity: Entity; origin: Float3 }[] }) {
+function RainRipples({ rings, x, z, viewport }: {
+  rings: { entity: Entity; origin: Float3 }[];
+  x: number; z: number; viewport?: ISharedValue<RoomViewport>;
+}) {
+  const bounds = useMemo(() => effectBounds({
+    min: [x - 3, 0, z - 3], max: [x + 3, 3.5, z + 3],
+  }), [x, z]);
   const { scene, transformManager } = useFilamentContext();
   const identity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
   useWorkletEffect(() => {
@@ -108,8 +117,13 @@ function RainRipples({ rings }: { rings: { entity: Entity; origin: Float3 }[] })
   const seconds = useSharedValue(0);
   RenderCallbackContext.useRenderCallback(({ timeSinceLastFrame }) => {
     'worklet';
-    const time = seconds.value + Math.min(.1, timeSinceLastFrame);
+    const prior = seconds.value;
+    const time = prior + Math.min(.1, timeSinceLastFrame);
     seconds.value = time;
+    // Keep the phase even when the cap is off camera. Tiny rings expand
+    // over 1.3–1.8 s, so 30 samples/s suffice at full display refresh.
+    if (viewport && !effectInView(bounds, viewport.value)) return;
+    if (prior && Math.floor(time * 30) === Math.floor(prior * 30)) return;
     for (let i = 0; i < rings.length; i++) {
       const { entity, origin: [x, y, z] } = rings[i];
       const phase = (time / (1.3 + i * .12) + .38 * i) % 1;
@@ -117,6 +131,6 @@ function RainRipples({ rings }: { rings: { entity: Entity; origin: Float3 }[] })
       // Let the expanding ring sink just below the puddle before the next drop.
       transformManager.setTransform(entity, identity.scaling([scale, 1, scale]).translate([x, y - .016 * phase ** 3, z]));
     }
-  }, [identity, rings, seconds, transformManager]);
+  }, [identity, rings, seconds, transformManager, bounds, viewport]);
   return null;
 }

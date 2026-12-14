@@ -120,6 +120,48 @@
     "ru": "Русский"
   },
   "home": {
+    "conversation": {
+      "morningA": {
+        "alex": "Kā gulēji?",
+        "mia": "Labi, līdz kaķis sāka murrāt ausī!"
+      },
+      "morningB": {
+        "alex": "Šodien iesim uz parku?",
+        "mia": "Jā! Paņem bumbiņu sunim."
+      },
+      "lunchA": {
+        "alex": "Kurš nomazgās traukus?",
+        "mia": "Trauku mašīna!"
+      },
+      "lunchB": {
+        "alex": "Ir laiks nelielai pauzei?",
+        "mia": "Jā, pasēdēsim kopā."
+      },
+      "dinnerA": {
+        "alex": "Kā pagāja diena?",
+        "mia": "Tagad tā ir pavisam jauka."
+      },
+      "dinnerB": {
+        "alex": "Rīt gatavošu es.",
+        "mia": "Tad es izvēlēšos mūziku!"
+      },
+      "playA": {
+        "alex": "Redzēji, kur palika bumbiņa?",
+        "mia": "Paskaties, kur suns skatās!"
+      },
+      "playB": {
+        "alex": "Palasām kopā?",
+        "mia": "Es atnesīšu grāmatu."
+      },
+      "eveningA": {
+        "alex": "Pietrūka tevis.",
+        "mia": "Man arī. Nāc šurp!"
+      },
+      "eveningB": {
+        "alex": "Vēl vienu apskāvienu?",
+        "mia": "Vienmēr!"
+      }
+    },
     "greeting": "Sveiki!",
     "subtitle": "Rūpējies par {{name}}",
     "pet": "Apmīļot",

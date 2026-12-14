@@ -119,6 +119,48 @@
     "ru": "Русский"
   },
   "home": {
+    "conversation": {
+      "morningA": {
+        "alex": "Sleep well?",
+        "mia": "Until the cat purred in my ear!"
+      },
+      "morningB": {
+        "alex": "Park today?",
+        "mia": "Yes! Bring the ball for the dog."
+      },
+      "lunchA": {
+        "alex": "Who’s doing the dishes?",
+        "mia": "The dishwasher!"
+      },
+      "lunchB": {
+        "alex": "Time for a break?",
+        "mia": "Yes, let’s sit together."
+      },
+      "dinnerA": {
+        "alex": "How was your day?",
+        "mia": "Even better now."
+      },
+      "dinnerB": {
+        "alex": "I’ll cook tomorrow.",
+        "mia": "Then I’ll pick the music!"
+      },
+      "playA": {
+        "alex": "Seen the ball?",
+        "mia": "Follow the dog’s gaze!"
+      },
+      "playB": {
+        "alex": "Shall we read together?",
+        "mia": "I’ll get a book."
+      },
+      "eveningA": {
+        "alex": "I missed you.",
+        "mia": "Me too. Come here!"
+      },
+      "eveningB": {
+        "alex": "One more hug?",
+        "mia": "Always!"
+      }
+    },
     "greeting": "Hi there!",
     "subtitle": "Take care of {{name}}",
     "pet": "Pet",
