@@ -150,7 +150,24 @@ for (let i = 0; i < pixels.length; i++) {
   if (u > .2 && u < .8 && v > .25 && v < .7) center = Math.max(center, pixels[i]);
 }
 assert.ok(center > 100 && edge < center * .4, 'Rain glints fade toward the corner and sill');
-const { windowGlass, windowFloorPose, glassRegion } = load('@/utils/native-window-light');
+const { windowGlass, windowFloorPose, glassRegion, GLASS_PROFILES } = load('@/utils/native-window-light');
+// Average alpha over the loop bounds the area of the glints independently
+// of the projected window size. A missing or stretched rain crop fails here.
+for (const id of GLASS_PROFILES) {
+  const { u, v, du, dv } = glassRegion(id);
+  let total = 0, count = 0;
+  for (let frame = 0; frame < 64; frame++) {
+    const offset = (frame % 8) * w + Math.floor(frame / 8) * tileHeight * info.width;
+    for (let y = Math.round(v * tileHeight); y < Math.round((v + dv) * tileHeight); y++) {
+      for (let x = Math.round(u * w); x < Math.round((u + du) * w); x++) {
+        total += pixels[offset + y * info.width + x];
+        count++;
+      }
+    }
+  }
+  const coverage = total / (255 * count);
+  assert.ok(coverage > .001 && coverage < .03, `Expected sparse rain on ${id}, got ${coverage}`);
+}
 const { FLOOR_Y } = load('@/utils/native-room-geometry');
 const maskView = data.bufferViews[data.images[0].bufferView];
 const maskStart = 28 + glb.readUInt32LE(12) + maskView.byteOffset;
@@ -231,6 +248,7 @@ for (const weather of ['clear','rain','snow','leaves']) {
       assert.ok(offsets.length >= 14 && offsets.length <= 16);
       assert.notDeepEqual(offsets[0], offsets.at(-1));
       const noon = colors.at(-1);
+      assert.ok(noon[3] > .2 && noon[3] < .4, 'Rain glints stay translucent at midday');
       n.props.daylight.value.daylight = 0;
       drawLight({ timeSinceLastFrame: 1/60 });
       assert.ok(colors.at(-1)[0] < noon[0] * .1 && colors.at(-1)[3] < noon[3] * .6);

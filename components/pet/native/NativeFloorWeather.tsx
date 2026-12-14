@@ -114,7 +114,7 @@ function Projection({
       ]);
       if (pattern) {
         const value = .065 + .935 * sun + .55 * flash;
-        const alpha = weather === 'rain' ? .48 : weather === 'snow' ? .70 : .47;
+        const alpha = weather === 'rain' ? .34 : weather === 'snow' ? .70 : .47;
         const exposure = Math.min(1, .54 + .46 * sun + .3 * flash);
         pattern.material.setFloat4Parameter('baseColorFactor', [value, value, value, alpha * exposure * transmission ** 2]);
       }

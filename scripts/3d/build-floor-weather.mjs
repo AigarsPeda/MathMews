@@ -10,6 +10,7 @@ const { PLAN_ROOMS } = load('@/constants/apartment-layout');
 const { FLOOR_Y } = load('@/utils/native-room-geometry');
 const { GLASS_BAYS, DINING_SKYLIGHT } = load('@/utils/apartment-lighting');
 const positions = [], uvs = [], movingUvs = [], colors = [], indices = [];
+const bayDepth = 3.22;
 const smooth = t => Math.max(0, Math.min(1, t)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, t)));
 
 // Vertex opacity keeps the moving glass patterns within the static light.
@@ -39,7 +40,7 @@ for (const bay of GLASS_BAYS) {
   const [x, , z] = bay.position;
   const south = side === 'S';
   const width = (south ? room.width : room.depth) - 1.4;
-  patch(width, 3.22, (u, v) => south ? [x + u - width / 2, z - v] : [x - v, z + u - width / 2],
+  patch(width, bayDepth, (u, v) => south ? [x + u - width / 2, z - v] : [x - v, z + u - width / 2],
     id === 'livingRoom');
 }
 const [cx, , cz] = DINING_SKYLIGHT.position;
@@ -64,7 +65,7 @@ for (let y = 0; y < height; y++) for (let x = 0; x < size; x++) {
 // Trace real panes and subtract the bars of each model's closed sash.
 // The mask must be in the texture: vertex alpha can be ignored by the
 // mobile glTF unlit material, leaving a sharply rectangular patch.
-const { GLASS_PROFILES, glassRegion } = load('@/utils/native-window-light');
+const { GLASS_PROFILES, glassRegion, windowGlass, windowFloorPose } = load('@/utils/native-window-light');
 const panes = load('@/constants/window-weather-panes.json');
 for (const id of GLASS_PROFILES) {
   const { u, v, du, dv } = glassRegion(id);
@@ -123,16 +124,28 @@ function refraction({ x, y, phase, size, speed, a }, time, w, h) {
   const [mx, my] = path(age - .063);
   const [tx, ty] = path(age - .13);
   const alpha = smooth(age * 5) * smooth((1-age)*4) * (.8 + .17*Math.sin(a+age*tau));
-  const radius = size * (1.7 + .75 * smooth((age - release + .1)*8));
+  const radius = size * (1.32 + .59 * smooth((age - release + .1)*8));
   const merge = smooth((release-age)*6);
   const tail = 'M'+tx+' '+ty+' Q'+mx+' '+my+' '+cx+' '+cy;
   return '<g opacity="'+alpha+'">' +
-    '<path d="'+tail+'" stroke="#2b485b" stroke-width="'+radius*1.35+'" stroke-linecap="round" fill="none" opacity=".58"/>' +
-    '<path d="'+tail+'" transform="translate(.85 0)" stroke="#effaff" stroke-width="'+radius*.68+'" fill="none"/>' +
-    '<circle cx="'+cx+'" cy="'+cy+'" r="'+radius+'" fill="#284960"/>' +
-    '<ellipse cx="'+(cx+.5)+'" cy="'+(cy-radius*.6)+'" rx="'+radius*.88+'" ry="'+radius*.58+'" fill="#f3fcff"/>' +
-    (speed < .45 ? '<circle cx="'+(cx + 6*merge*Math.cos(a))+'" cy="'+(cy-merge*3)+'" r="'+radius*.69*merge+'" fill="#cfecff"/>' : '') + '</g>';
+    '<path d="'+tail+'" stroke="#354250" stroke-width="'+radius*1.25+'" stroke-linecap="round" fill="none" opacity=".58"/>' +
+    '<path d="'+tail+'" transform="translate(.6 0)" stroke="#dfe7ea" stroke-width="'+radius*.58+'" fill="none" opacity=".7"/>' +
+    '<circle cx="'+cx+'" cy="'+cy+'" r="'+radius+'" fill="#303c47"/>' +
+    '<ellipse cx="'+(cx+.3)+'" cy="'+(cy-radius*.75)+'" rx="'+radius*.88+'" ry="'+radius*.52+'" fill="#eff6fa"/>' +
+    (speed < .45 ? '<circle cx="'+(cx + 5*merge*Math.cos(a))+'" cy="'+(cy-merge*3)+'" r="'+radius*.52*merge+'" fill="#c2ced5"/>' : '') + '</g>';
 }
+
+// Crop the same rain field in floor units for each glass profile. Stretching
+// a drop across a small atlas cell made it huge under wide placed windows.
+const rainWindows = GLASS_PROFILES.map(id => {
+  const pane = windowGlass(id);
+  const { u, v, du, dv } = pane.region;
+  const { scale } = windowFloorPose({ position: [0, 0, 0], heading: 0, scale: 1 }, pane, []);
+  const width = tileWidth * scale[0] / 5.25, height = tileWidth / 2 * scale[2] / bayDepth;
+  const x = (tileWidth - width) / 2, y = (tileWidth / 2 - height) / 2;
+  return `<svg x="${u*tileWidth}" y="${v*tileWidth}" width="${du*tileWidth}" height="${dv*tileWidth}"
+    viewBox="${x} ${y} ${width} ${height}" preserveAspectRatio="none"><use xlink:href="#drops"/></svg>`;
+}).join('');
 
 async function pattern(kind, count) {
   const w = tileWidth, h = tileWidth / 2;
@@ -158,15 +171,18 @@ async function pattern(kind, count) {
             (speed > .5 ? '#5f3216' : '#ba611b') + '"/>';
       return '<g transform="translate('+u*w+' '+v*h+') rotate('+angle+') scale('+size+')" opacity="'+opacity+'">'+mark+'</g>';
     });
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'+marks.join('')+'</svg>';
-    const rgba = await sharp(Buffer.from(svg)).blur(kind === 'rain' ? .82 : .86).raw().toBuffer();
+    const rain = kind === 'rain';
+    const svg = rain
+      ? `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${w}">
+          <svg width="${w}" height="${h}"><g id="drops">${marks.join('')}</g></svg>${rainWindows}</svg>`
+      : '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'+marks.join('')+'</svg>';
+    const rgba = await sharp(Buffer.from(svg)).blur(rain ? .52 : .86).raw().toBuffer();
     const start = (frame % 8) * w + Math.floor(frame/8) * w * w * 8;
     for (let y=0;y<h;y++) for (let x=0;x<w;x++) {
       const i = (y*w+x)*4;
-      // The second half uses the same moving weather, clipped to each
-      // window's own glass. Offset the second sample for smaller panes.
+      // Snow and leaves use a second offset sample for smaller panes.
       const other = (y*w + (x+83)%w)*4;
-      const sample = rgba[i+3] >= rgba[other+3] ? i : other;
+      const sample = rain ? i + h*w*4 : rgba[i+3] >= rgba[other+3] ? i : other;
       const mask = cutouts[(y+h)*w+x] / 180;
       if (mask && rgba[sample+3]) {
         const dest = (start + (y+h)*w*8 + x)*4;
