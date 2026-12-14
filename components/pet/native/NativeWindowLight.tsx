@@ -8,41 +8,49 @@ import { useEffect } from 'react';
 import type { NativeRoomObject } from '@/utils/native-room-world';
 import { windowLightColor, windowLightConfig, windowLightIntensity } from '@/utils/native-window-light';
 
-type Source = Pick<ReturnType<typeof windowLightConfig>, 'position' | 'direction' | 'area'>;
+type Source = Pick<ReturnType<typeof windowLightConfig>, 'position' | 'direction' | 'area'> & {
+  spotLightCone?: [number, number];
+};
 type Props = {
+  castShadows?: boolean;
   lightning?: ISharedValue<number>;
   curtains?: CurtainCoverage[]; curtainProgress?: ISharedValue<CurtainProgress>;
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
   daylight: ISharedValue<{ daylight: number; transmission?: number }>; active: boolean;
 } & ({ object: NativeRoomObject; bay?: never } | { object?: never; bay: Source });
 
-export function NativeWindowLight({ object, bay, daylight, active, editingObject, curtains = [], curtainProgress, lightning }: Props) {
+export function NativeWindowLight({ object, bay, daylight, active, editingObject, curtains = [], curtainProgress, lightning, castShadows }: Props) {
   const { lightManager, scene } = useFilamentContext();
   const source = bay ?? windowLightConfig(object);
   const instanceId = object?.instanceId;
   const original = object?.position ?? source.position;
   const light = useLightEntity(lightManager, { type: 'spot',
-    intensity: 0, falloffRadius: 7, spotLightCone: [.55, 1], castShadows: false });
+    intensity: 0, falloffRadius: 7, spotLightCone: bay?.spotLightCone ?? [.55, 1],
+    castShadows: !!castShadows && lightManager.shadowMapsSupported === true });
   useEntityInScene(scene, light);
-  const applied = useSharedValue<{ key: number; position: number[] }>({ key: -1, position: [] });
+  const applied = useSharedValue<{ key: number; preview?: Float3 }>({ key: -1 });
   const [x, y, z] = source.position, [dx, dy, dz] = source.direction;
-  useEffect(() => { applied.value = { key: -1, position: [] }; }, [applied, light, source.area, x, y, z, dx, dy, dz]);
+  useEffect(() => { applied.value = { key: -1 }; }, [applied, light, source.area, x, y, z, dx, dy, dz]);
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
     if (!active) return;
-    const next = daylight.value.daylight;
+    const level = daylight.value;
+    const next = level.daylight;
     const flash = lightning?.value ?? 0;
-    const transmission = (daylight.value.transmission ?? 1) * curtainLightTransmission(curtains, curtainProgress?.value ?? {});
+    const transmission = (level.transmission ?? 1) * (curtains.length ? curtainLightTransmission(curtains, curtainProgress?.value ?? {}) : 1);
     const key = next + 2 * transmission + 4 * flash;
-    const preview = instanceId ? nativeRoomPreview(editingObject?.value, instanceId) : undefined;
-    const position: Float3 = preview
-      ? source.position.map((v, i) => v + preview.position[i] - original[i]) as Float3 : source.position;
-    if (Math.abs(key - applied.value.key) < .001 && position.every((v, i) => v === applied.value.position[i])) return;
-    applied.value = { key, position };
-    // The native setters accept one flat vector; Filament's TS declarations
-    // incorrectly describe these two arguments as arrays of vectors.
-    lightManager.setPosition(light, position as unknown as Float3[]);
-    lightManager.setDirection(light, source.direction as unknown as Float3[]);
+    const preview = instanceId && editingObject ? nativeRoomPreview(editingObject.value, instanceId)?.position : undefined;
+    const prior = applied.value;
+    const moved = prior.key < 0 || (preview ? preview.some((v, i) => v !== prior.preview?.[i]) : !!prior.preview);
+    if (!moved && Math.abs(key - prior.key) < .001) return;
+    applied.value = { key, preview };
+    // Clouds and curtain motion change the light without moving its shadow camera.
+    if (moved) {
+      const position = preview ? source.position.map((v, i) => v + preview[i] - original[i]) : source.position;
+      // These native setters take flat vectors despite their TS declarations.
+      lightManager.setPosition(light, position as unknown as Float3[]);
+      lightManager.setDirection(light, source.direction as unknown as Float3[]);
+    }
     lightManager.setIntensity(light, windowLightIntensity(source.area, next, flash) * transmission);
     const color = windowLightColor(next, flash);
     lightManager.setColor(light, color);

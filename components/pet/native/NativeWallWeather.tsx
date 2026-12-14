@@ -17,8 +17,7 @@ type Cornice = {
   get: (name: string) => Entity | undefined;
 };
 
-// Every camera sees the same wall caps. Instances share one mesh and texture
-// set, and only the active room animates rain ripples.
+// A single weather sample drives every cornice, including moving rain rings.
 export const NativeWallWeather = memo(function NativeWallWeather({ clock, active, reduceMotion, origin, showNeighbors }: {
   origin?: ApartmentFloor; showNeighbors?: boolean;
   clock?: WorldClock; active: boolean; reduceMotion: boolean;
@@ -38,14 +37,14 @@ export const NativeWallWeather = memo(function NativeWallWeather({ clock, active
       const entities = new Map(instance.getEntities().map(e => [nameComponentManager.getEntityName(e), e]));
       return {
         id: room.id, x: room.x - origin.x, z: room.z - origin.z,
-        motion: { ...foregroundMotion(cuts, room), onlyWall: room.onlyWall, backWidth: room.backWidth },
+        motion: foregroundMotion(cuts, room),
         get: (name: string) => entities.get(name),
       };
     });
   }, [asset, origin, cuts, nameComponentManager]);
   return <>{rooms.map(room => (showNeighbors || room.id === origin?.id) &&
     <WallCap key={room.id ?? 'preview'} room={room} weather={weather}
-      ripples={room.id === origin?.id && active && !reduceMotion && weather === 'rain'}/>)}</>;
+      ripples={active && !reduceMotion && weather === 'rain'}/>)}</>;
 });
 
 function WallCap({ room: { get, x, z, motion }, weather, ripples }: {
@@ -82,17 +81,17 @@ function CapPose({ x, z, motion, back, left }: {
   const prior = useSharedValue({ w: -1, n: -1, id: -1 });
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
-    const n = corniceScale(motion.back?.value ?? 1) * (motion.backWidth ?? FURNISHED) / FURNISHED;
-    const w = corniceScale(motion.left?.value ?? 1);
+    const north = corniceScale(motion.back?.value ?? 1), west = corniceScale(motion.left?.value ?? 1);
+    const n = north * motion.spans.back / FURNISHED, w = west * motion.spans.left / FURNISHED;
     const last = prior.value;
     if (last.n === n && last.w === w && last.id === back.id) return;
     prior.value = { n, w, id: back.id };
     // Each half has its own parent. Moving the left wall must never change
     // the thickness or the finish of the perpendicular wall.
     transformManager.setTransform(back, transformManager.createIdentityMatrix()
-      .scaling([n, 1, 1]).translate([x - 2.46 * (1 - n), n <= .001 ? -100 : 0, z]));
+      .scaling([n, 1, 1]).translate([x - FURNISHED / 2 * (1 - n), north <= .001 ? -100 : 0, z]));
     transformManager.setTransform(left, transformManager.createIdentityMatrix()
-      .scaling([1, 1, w]).translate([x, w <= .001 ? -100 : 0, z - 2.46 * (1 - w)]));
+      .scaling([1, 1, w]).translate([x, west <= .001 ? -100 : 0, z - FURNISHED / 2 * (1 - w)]));
   }, [x, z, back, left, motion, prior, transformManager]);
   return null;
 }

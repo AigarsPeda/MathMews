@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import sharp from 'sharp';
 import ts from 'typescript';
 
 const root = process.cwd(), cache = new Map(), flags = [], lights = [];
@@ -25,6 +26,7 @@ const mocks = {
 };
 function load(id, parent = root) {
   if (id in mocks) return mocks[id];
+  if (id.endsWith('.glb')) return id;
   const file = id.startsWith('@/') ? path.join(root, id.slice(2)) : path.resolve(parent, id);
   const resolved = fs.existsSync(file) ? file : ['.ts', '.tsx', '.json'].map(ext => file + ext).find(fs.existsSync);
   assert.ok(resolved, id);
@@ -43,7 +45,7 @@ const { useModelShadows: renderShadowHook } = load('@/components/pet/native/use-
 const asset = { getRenderableEntities() { enumerations++; return [{ id: 1 }, { id: 2 }]; } };
 for (supported of [false, undefined]) {
   renderShadowHook(asset);
-  assert.equal(enumerations, 0, 'Simulator and older native binaries retain the shadow fallback');
+  assert.equal(enumerations, 0, 'Unsupported and older native binaries retain the shadow fallback');
 }
 supported = true;
 renderShadowHook(undefined);
@@ -77,4 +79,244 @@ for (supported of [false, true, undefined]) {
     assert.equal(lights.at(-1).castShadows, supported === true && chosen.has(object.instanceId));
   }
 }
-console.log('Verified model cast/receive flags, loading safety, simulator/old-binary fallback, device sun/lamps, bounded local maps and no per-frame shadow setup.');
+console.log('Verified model cast/receive flags, loading safety, old-binary fallback, sun/lamps, bounded local maps and no per-frame shadow setup.');
+
+supported = false;
+const { PLAN_ROOMS } = load('@/constants/apartment-layout');
+const { DINING_SKYLIGHT } = load('@/utils/apartment-lighting');
+const dining = PLAN_ROOMS.find(room => room.id === 'diningRoom');
+function skylights(origin, time = clock) {
+  const scene = NativeWorldLighting({ clock: time, active: true, origin });
+  return scene.props.children.flat().filter(node => node?.props.bay?.id === DINING_SKYLIGHT.id);
+}
+assert.equal(skylights(undefined).length, 0, 'Standalone room previews have no apartment lights');
+for (const origin of PLAN_ROOMS) {
+  const roofs = skylights(origin);
+  assert.equal(roofs.length, 1, 'One roof light shared by all rooms');
+  const [x, y, z] = roofs[0].props.bay.position;
+  assert.ok(Math.abs(x + origin.x - dining.x) < .001 && Math.abs(z + origin.z - dining.z) < .001 && y > 2.8);
+}
+let drawLight, power;
+mocks['react-native-filament'].RenderCallbackContext.useRenderCallback = callback => { drawLight = callback; };
+Object.assign(manager, {
+  setPosition() {}, setDirection() {}, setColor() {},
+  setIntensity(_light, value) { power = value; },
+});
+function skylightPower(hour, weather) {
+  const [roof] = skylights(dining, { ...clock, worldMs: hour * 3_600_000, weather });
+  roof.type(roof.props);
+  const config = lights.at(-1);
+  assert.equal(config.castShadows, false);
+  assert.deepEqual(config.spotLightCone, DINING_SKYLIGHT.spotLightCone);
+  drawLight();
+  return power;
+}
+const sunny = skylightPower(13, 'clear'), wet = skylightPower(13, 'rain'), moonlit = skylightPower(23, 'rain');
+assert.ok(sunny > wet && wet > moonlit && moonlit > 0);
+console.log('Verified the fixed dining skylight across all camera origins, standalone previews, rain and moonlight.');
+
+for (supported of [true, false, undefined]) {
+  const view = NativeWorldLighting({ origin: dining, active: true, clock });
+  const openings = view.props.children.flat().filter(n => n?.props.bay);
+  const mapped = [];
+  for (const n of openings) {
+    n.type(n.props);
+    if (lights.at(-1).castShadows) mapped.push(n.props.bay.id);
+  }
+  assert.deepEqual(mapped.sort(), supported
+    ? ['bathroom-E', 'diningRoom-skylight', 'kitchen-S', 'livingRoom-E', 'livingRoom-S', 'office-S'] : [],
+  'Each aperture uses real scene geometry, without a double shadow from the corner fill');
+}
+
+const native = mocks['react-native-filament'];
+const context = native.useFilamentContext();
+const glb = fs.readFileSync('assets/3d/native/floor-weather.glb');
+const data = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+// Inspect the shipped rain texture across the whole loop. The sill and
+// outermost panes must stay dim, even when both corner windows are lit.
+const rain = data.nodes.find(node => node.name === 'rain');
+const surface = data.materials[data.meshes[rain.mesh].primitives[0].material];
+const texture = data.textures[surface.pbrMetallicRoughness.baseColorTexture.index];
+const png = data.bufferViews[data.images[texture.source].bufferView];
+const start = 28 + glb.readUInt32LE(12) + png.byteOffset;
+const { data: pixels, info } = await sharp(glb.subarray(start, start + png.byteLength))
+  .extractChannel('alpha').raw().toBuffer({ resolveWithObject: true });
+const w = info.width / 8, tileHeight = info.height / 8, h = tileHeight / 2;
+let edge = 0, center = 0;
+for (let i = 0; i < pixels.length; i++) {
+  const u = (i % w) / w, v = (Math.floor(i / info.width) % tileHeight) / h;
+  if (v >= 1) continue;
+  if (u < .08 || u > .92 || v < .08) edge = Math.max(edge, pixels[i]);
+  if (u > .2 && u < .8 && v > .25 && v < .7) center = Math.max(center, pixels[i]);
+}
+assert.ok(center > 100 && edge < center * .4, 'Rain glints fade toward the corner and sill');
+const { windowGlass, windowFloorPose, glassRegion } = load('@/utils/native-window-light');
+const { FLOOR_Y } = load('@/utils/native-room-geometry');
+const maskView = data.bufferViews[data.images[0].bufferView];
+const maskStart = 28 + glb.readUInt32LE(12) + maskView.byteOffset;
+const mask = await sharp(glb.subarray(maskStart, maskStart + maskView.byteLength))
+  .extractChannel('alpha').raw().toBuffer({ resolveWithObject: true });
+function opacity(id, x, y) {
+  const { u, v, du, dv } = glassRegion(id);
+  const { width, height } = mask.info;
+  return mask.data[Math.floor((v + y * dv) * height) * width + Math.floor((u + x * du) * width)];
+}
+const round = 'windowRoundPorthole', wide = 'windowOakWide';
+for (const x of [.15, .85]) for (const y of [.15, .85])
+  assert.ok(opacity(round, x, y) < 10 && opacity(wide, x, y) > 100, 'Only the round window clips the corners');
+for (const t of [.2, .5, .8])
+  assert.ok(opacity(round, .5, t) > 140 && opacity(round, t, .5) > 140, 'No frame cross on the porthole');
+assert.ok(opacity(wide, .5, .5) < 75 && opacity(wide, .25, .25) > 150);
+assert.ok(opacity('windowArched', .15, .85) < 50 && opacity('windowArched', .15, .15) > 150);
+const { WINDOW_DECORATION_IDS } = load('@/constants/window-decorations');
+for (const id of [...WINDOW_DECORATION_IDS, 'bathroomBathWindow']) {
+  const glass = windowGlass(id);
+  assert.ok(glass.width > 0 && glass.top > glass.bottom && glass.region.v >= .5);
+  const normal = { position: [1, .6, -2.3], scale: 1, heading: 0 };
+  const small = windowFloorPose(normal, glass, []);
+  const big = windowFloorPose({ ...normal, scale: 1.4 }, glass, []);
+  assert.ok(small.position[2] > -2.3 && small.position[1] > FLOOR_Y);
+  for (const axis of [0, 2]) assert.ok(Math.abs(big.scale[axis] / small.scale[axis] - 1.4) < 1e-6);
+  const high = windowFloorPose({ ...normal, position: [1, 1, -2.3] }, glass, []);
+  assert.ok(high.position[2] > small.position[2]);
+  const side = windowFloorPose({ ...normal, heading: Math.PI / 2 }, glass, []);
+  assert.ok(side.position[0] > 1 && Math.abs(side.position[2] + 2.3) < 1e-5);
+}
+console.log('Verified placed window silhouettes, glass size, mounting height and both wall directions.');
+const entities = data.nodes.map(({ name, mesh }, id) => {
+  const { material } = data.meshes[mesh].primitives[0];
+  const info = data.materials[material];
+  assert.ok(info.pbrMetallicRoughness.baseColorTexture.extensions.KHR_texture_transform);
+  assert.equal(info.alphaMode, 'BLEND');
+  return { name, id };
+});
+const visible = [], colors = [], offsets = [];
+let translation;
+native.useModel = (_, { instanceCount }) => ({ state:'loaded', asset: {
+  getAssetInstances: () => Array.from({ length: instanceCount }, (_, id) => ({
+    getRoot: () => ({id}), getEntities: () => entities,
+  })),
+} });
+context.nameComponentManager = { getEntityName: e => e.name };
+native.useEntityInScene = (_, e) => { if (e?.name) visible.push(e.name); };
+native.useFilamentContext = () => context;
+context.transformManager = {
+  createIdentityMatrix: () => ({ scaling() { return this; }, rotate() { return this; }, translate: v => v }),
+  setTransform: (_, position) => { translation = [...position]; },
+};
+context.renderableManager.getMaterialInstanceAt = () => ({
+  setFloat4Parameter(_, color) { colors.push([...color]); },
+  setMat3fParameter(_, matrix) { offsets.push([...matrix]); },
+});
+const floor = (weather, origin, reduceMotion = false, active = true, extra = {}) => NativeWorldLighting({
+  clock: { ...clock, weather }, origin, active, reduceMotion, ...extra,
+}).props.children.flat().find(n => n?.props.weather);
+function renderProjection(node, index = 0) {
+  const layer = node.type(node.props).props.children[index];
+  layer.type(layer.props);
+}
+assert.equal(floor('rain', undefined), undefined, 'No apartment projection in shop previews');
+for (const weather of ['clear','rain','snow','leaves']) {
+  for (const reduce of [false,true]) {
+    const n = floor(weather, dining, reduce);
+    visible.length = flags.length = offsets.length = colors.length = 0;
+    renderProjection(n);
+    assert.deepEqual(translation, [-dining.x,0,-dining.z]);
+    assert.deepEqual(visible, weather === 'clear' ? ['frame'] : ['frame',weather]);
+    assert.ok(flags.every(([, , enabled]) => !enabled));
+    for (let i=0;i<60;i++) drawLight({ timeSinceLastFrame: 1/60 });
+    assert.equal(colors.length, visible.length, 'Constant daylight does not rewrite material colors every frame');
+    assert.equal(offsets.length > 1, !reduce && weather !== 'clear');
+    if (weather === 'rain' && !reduce) {
+      assert.ok(offsets.length >= 14 && offsets.length <= 16);
+      assert.notDeepEqual(offsets[0], offsets.at(-1));
+      const noon = colors.at(-1);
+      n.props.daylight.value.daylight = 0;
+      drawLight({ timeSinceLastFrame: 1/60 });
+      assert.ok(colors.at(-1)[0] < noon[0] * .1 && colors.at(-1)[3] < noon[3] * .6);
+    }
+  }
+}
+const paused = floor('rain', dining, false, false);
+renderProjection(paused);
+const writes = offsets.length + colors.length;
+drawLight({ timeSinceLastFrame: 1/60 });
+assert.equal(offsets.length + colors.length, writes);
+console.log('Verified fixed shadow sources, weather layers, motion limits, paused rendering and nighttime attenuation.');
+
+const pane = { ...lamp(wide, 'window'), position: [0, .6, -2.3] };
+const drape = { ...lamp('curtainBlueDrape','fabric'), scale: 1.35, position: [0, .4, -2.1] };
+const rug = { position: [0, FLOOR_Y, 0], cos: 1, sin: 0, centerX: 0, centerZ: 0, halfX: 1, halfZ: 1, height: .14 };
+const curtainProgress = { value: { fabric: 1 } }, editingObject = { value: undefined };
+const withWindow = floor('rain', dining, false, true, { objects: [pane, drape], curtainProgress, editingObject, rugs: [rug] });
+visible.length = colors.length = offsets.length = 0;
+renderProjection(withWindow, 1);
+drawLight({ timeSinceLastFrame: 1/60 });
+assert.deepEqual(visible, ['glass frame', 'glass rain']);
+assert.ok(translation[1] > rug.height, 'Projection reaches the top of the bedroom rug');
+const [still, drops] = offsets;
+assert.equal(still[2], glassRegion(wide).u);
+assert.equal(still[5], glassRegion(wide).v);
+assert.equal(drops[0] * 8, still[0]);
+assert.equal(drops[4] * 8, still[4]);
+const openRain = colors.at(-1)[3];
+curtainProgress.value.fabric = 0;
+drawLight({ timeSinceLastFrame: 1/60 });
+assert.ok(colors.at(-1)[3] < openRain * .15);
+const saved = translation;
+editingObject.value = { ...pane, position: [.55, .8, -2.3], scale: 1.1 };
+drawLight({ timeSinceLastFrame: 1/60 });
+assert.ok(translation[0] > saved[0] && translation[2] > saved[2]);
+editingObject.value = undefined;
+drawLight({ timeSinceLastFrame: 1/60 });
+assert.deepEqual(translation, saved);
+console.log('Verified placed weather UVs, rug height, curtain dimming, live drag and cancellation.');
+
+// Move the camera across a working pane. The window stays resident and the
+// first visible frame must match a window that was on screen the whole time.
+const { NativeWindowWeather } = load('@/components/pet/native/NativeWindowWeather');
+const { WEATHER_PARTICLES } = load('@/utils/world-weather');
+const viewport = { value: { x: 0, y: 0, width: 390, height: 420, scale: 1.4 } };
+const windowObject = { ...pane, min: [-1, .6, -2.35], max: [1, 2.4, -2.2] };
+const transforms = new Map();
+let batches = 0;
+native.useModel = () => ({ state: 'loaded', rootEntity: 'root', asset: {
+  getFirstEntityByName: name => ({ name }),
+} });
+context.scene = { addEntities() {} };
+context.transformManager = {
+  createIdentityMatrix: () => ({ scaling() { return this; }, rotate() { return this; }, translate: v => v }),
+  openLocalTransformTransaction() { batches++; }, commitLocalTransformTransaction() {},
+  setTransform(entity, point) { transforms.set(entity.name, [...point]); },
+};
+for (const weather of ['rain', 'snow', 'leaves']) {
+  const mountWindow = extra => {
+    NativeWindowWeather({ object: windowObject, active: true, clock: { ...clock, weather }, ...extra });
+    return drawLight;
+  };
+  const draw = mountWindow({ viewport }), reference = mountWindow({});
+  const tick = { timeSinceLastFrame: 1 / 60 };
+  viewport.value.x = 0;
+  draw(tick);
+  viewport.value.x = -1000;
+  transforms.clear();
+  batches = 0;
+  for (let i = 0; i < 60; i++) draw(tick);
+  assert.equal(batches, 0, 'No native particle transactions outside the camera');
+  assert.equal(transforms.size, 0);
+  viewport.value.x = 0;
+  draw(tick);
+  assert.equal(transforms.size, WEATHER_PARTICLES[weather], 'Only the current weather moves');
+  const returned = [...transforms];
+  for (let i = 0; i < 61; i++) reference(tick);
+  transforms.clear();
+  reference(tick);
+  assert.deepEqual(returned, [...transforms], 'Panning back preserves the particle clock');
+  viewport.value.x = 1000;
+  const watched = mountWindow({ viewport, watchTarget: { value: undefined } });
+  watched(tick);
+  transforms.clear();
+  watched(tick);
+  assert.ok(transforms.has('leaves 0'), 'A watched leaf keeps moving for the cat off screen');
+}
+console.log('Verified offscreen rain, leaf and snow work, camera re-entry and cat tracking.');

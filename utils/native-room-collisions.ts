@@ -33,16 +33,11 @@ function floorObstacles(object: NativeRoomObject, dining = false): CollisionBox[
   return [object];
 }
 
-export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): boolean {
+// The apartment has its own outline; only local room activities use the
+// square placement boundary below.
+export function clearOfFurniture(point: Vec3, world: NativeRoomWorld, ignoreId?: string) {
   'worklet';
   const r = world.radius;
-  // The head/tail clearance used around furniture is larger than the paw
-  // footprint. Using it at floor edges makes corner bowls unreachable.
-  const toy = world.toyClearance;
-  if (toy && Math.hypot(point[0] - toy.center[0], point[2] - toy.center[2]) < toy.radius) return false;
-  const floorInset = Math.min(r, .5 * world.catScale);
-  if (Math.abs(point[0]) > 2.32 - floorInset || Math.abs(point[2]) > 2.32 - floorInset)
-    return false;
   for (const o of world.objects)
     if (o.instanceId !== ignoreId) {
       for (const box of o.interactionBoxes ?? []) {
@@ -54,6 +49,13 @@ export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): 
       if (o.instanceId === world.fridgeDoorClearance && fridgeDoorSweepDistance(point, o) < r + .015) return false;
       if (point[0] < o.min[0] - r - .015 || point[0] > o.max[0] + r + .015
         || point[2] < o.min[2] - r - .015 || point[2] > o.max[2] + r + .015) continue;
+      // A round basket has no square corners or projecting handle at paw height.
+      if (o.modelId === 'bathroomLaundryHamper') {
+        const size = Math.min(o.max[0] - o.min[0], o.max[2] - o.min[2]);
+        if (Math.hypot(point[0] - (o.min[0] + o.max[0]) / 2, point[2] - (o.min[2] + o.max[2]) / 2) < r + size / 2)
+          return false;
+        continue;
+      }
       const dining = detailedDiningShape(o, world);
       const margin = catObstacleMargin(o.modelId, world);
       // The base is a disc. Keep checking the other parts at cat height.
@@ -75,6 +77,20 @@ export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): 
     }
   return true;
 }
+
+export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): boolean {
+  'worklet';
+  const r = world.radius;
+  // The head/tail clearance used around furniture is larger than the paw
+  // footprint. Using it at floor edges makes corner bowls unreachable.
+  const toy = world.toyClearance;
+  if (toy && Math.hypot(point[0] - toy.center[0], point[2] - toy.center[2]) < toy.radius) return false;
+  const floorInset = Math.min(r, .5 * world.catScale);
+  if (Math.abs(point[0]) > 2.32 - floorInset || Math.abs(point[2]) > 2.32 - floorInset)
+    return false;
+  return clearOfFurniture(point, world, ignoreId);
+}
+
 export function clearLine(a: Vec3, b: Vec3, world: NativeRoomWorld): boolean {
   if (!isFree(a,world)) return false;
   const n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / .04);

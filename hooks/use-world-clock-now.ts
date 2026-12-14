@@ -1,6 +1,34 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useAnimationActivity } from '@/hooks/use-animation-activity';
 
+// All windows, walls and room lights must sample the same instant, even
+// when their assets become ready on different frames.
+type Tick = (now: number) => void;
+const clocks = new Map<number, { now: number; listeners: Set<Tick>; timer: ReturnType<typeof setInterval> }>();
+function subscribeClock(interval: number, update: Tick) {
+  let clock = clocks.get(interval);
+  if (!clock) {
+    const listeners = new Set<Tick>();
+    const timer = setInterval(() => {
+      const current = clocks.get(interval);
+      if (!current) return;
+      current.now = Date.now();
+      for (const listener of listeners) listener(current.now);
+    }, interval);
+    clock = { now: Date.now(), listeners, timer };
+    clocks.set(interval, clock);
+  }
+  clock.listeners.add(update);
+  update(clock.now);
+  return () => {
+    clock.listeners.delete(update);
+    if (!clock.listeners.size) {
+      clearInterval(clock.timer);
+      clocks.delete(interval);
+    }
+  };
+}
+
 /** Poll only while the app is active. Reading a clock never writes the game save. */
 export function useWorldClockNow(intervalMs = 1000, enabled = true) {
   const { active } = useAnimationActivity();
@@ -10,14 +38,10 @@ export function useWorldClockNow(intervalMs = 1000, enabled = true) {
     return {
       getSnapshot: () => now,
       subscribe(notify: () => void, interval: number) {
-        const update = () => {
-          now = Date.now();
+        return subscribeClock(interval, instant => {
+          now = instant;
           notify();
-        };
-        // Catch up on activation in the subscription, outside React rendering.
-        update();
-        const timer = setInterval(update, interval);
-        return () => clearInterval(timer);
+        });
       },
     };
   });

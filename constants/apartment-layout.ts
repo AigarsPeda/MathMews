@@ -13,6 +13,7 @@ export const OUTLINE = layout.outline;
 export const PARTITIONS = layout.partitions;
 export const LANDING = layout.landing;
 export const CUTAWAYS = layout.cutaways;
+export const PANEL_CUTAWAYS = layout.panelCutaways;
 export const PLAN_ROOMS = (Object.keys(layout.zones) as HomeRoomId[]).map(id => {
   const zone = layout.zones[id];
   const [left, top, right, bottom] = zone.bounds;
@@ -31,12 +32,21 @@ export const PLAN_ROOMS = (Object.keys(layout.zones) as HomeRoomId[]).map(id => 
   const westSpan = west && west[1] - top - dz;
   const leftWindowEnd = westSpan && westSpan < FURNISHED ? WALL_PLACEMENT_MAX - (FURNISHED - westSpan) : undefined;
   const backWidth = 'backWidth' in zone ? zone.backWidth : undefined;
+  // Finishes start at the furnished corner but continue to the shell or the
+  // first door jamb. The placement grid stays five metres wide.
+  const x0 = left + dx, z0 = top + dz;
+  const backPartition = PARTITIONS.find(([x, z, endX, endZ]) => z === z0 && endZ === z0 && x <= x0 && x0 < endX);
+  const leftPartition = PARTITIONS.find(([x, z, endX, endZ]) => x === x0 && endX === x0 && z <= z0 && z0 < endZ);
+  const wallSpans = {
+    back: backWidth ?? Math.min(right, backPartition?.[2] ?? right) - x0,
+    left: Math.min(bottom, leftPartition?.[3] ?? bottom) - z0,
+  };
   const door = 'entry' in zone ? {
     x: Number(zone.entry[0]), z: Number(zone.entry[1]), vertical: zone.entry[2] === 'E', width: 1.22,
   } : undefined;
   return {
     id, left, top, windowSides, leftWindowEnd, width: right - left, depth: bottom - top, door, social: !door, mount: zone.mount,
-    x: left + dx + FURNISHED / 2, z: top + dz + FURNISHED / 2,
+    x: x0 + FURNISHED / 2, z: z0 + FURNISHED / 2, wallSpans,
     onlyWall: id === 'livingRoom' ? 2 as const : undefined,
     // Preserve the rounded-edge clearance used on a full wall.
     backWidth, backWallEnd: backWidth === undefined ? undefined : WALL_PLACEMENT_MAX - (FURNISHED - backWidth),

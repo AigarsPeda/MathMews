@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { cancelAnimation, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { apartmentFrame, APARTMENT_ZOOM, dragApartment, nearestApartmentStop, type ApartmentStop, clampRoomCamera, pinchRoomCamera, WIDE_VIEW, type CareView } from '@/utils/room-camera';
+import { apartmentFrame, APARTMENT_ZOOM, clampApartmentFrame, dragApartment, nearestApartmentStop, type ApartmentStop, clampRoomCamera, pinchRoomCamera, WIDE_VIEW, type CareView } from '@/utils/room-camera';
 
 const PAN_START_DISTANCE = 4;
 export type BallHit = { id: string; x: number; y: number };
@@ -10,7 +10,7 @@ export type BallSwipe = (id: string, dx: number, dy: number, speed: number) => v
 
 /** Gestures live on the unscaled viewport so the artwork and its hit targets move together. */
 export function useRoomCamera(width: number, height: number, enabled: boolean, reduceMotion: boolean, panEnabled = true, frameScale = 1, frameY = 0, careView?: SharedValue<CareView>, ball?: SharedValue<BallHit | undefined>, onSwipe?: BallSwipe,
-  stops?: ApartmentStop[], onArrive?: (id: ApartmentStop['id']) => void) {
+  stops?: ApartmentStop[], onArrive?: (id: ApartmentStop['id']) => void, fit?: CareView) {
   const [zoom, setZoom] = useState(1);
   const x = useSharedValue(0), y = useSharedValue(0), scale = useSharedValue(1);
   const start = useSharedValue({ x: 0, y: 0, scale: 1, focalX: 0, focalY: 0 });
@@ -19,6 +19,7 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
   const panning = useSharedValue(false);
   const swiping = useSharedValue<string | undefined>(undefined);
   const traveling = useSharedValue(false);
+  const pinchLens = useSharedValue<CareView | undefined>(undefined);
   const reset = useCallback(() => {
     const duration = reduceMotion ? 0 : 180;
     x.set(withTiming(0, { duration })); y.set(withTiming(0, { duration }));
@@ -30,7 +31,17 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
     const canExplore = () => {
       'worklet';
       return !!stops && !!onArrive && !!careView && scale.get() <= 1.001
-        && Math.abs(careView.get().scale - APARTMENT_ZOOM) < .001;
+        && (fit ? careView.get().scale <= APARTMENT_ZOOM + .001 : Math.abs(careView.get().scale - APARTMENT_ZOOM) < .001);
+    };
+    const snap = (dx: number, dy: number) => {
+      'worklet';
+      if (!careView || !stops || !onArrive) return;
+      const destination = nearestApartmentStop(stops, dx, dy);
+      const target = { x: resting.x + destination.x, y: resting.y + destination.y, scale: resting.scale };
+      careView.set(withTiming(target, { duration: reduceMotion ? 0 : 210 }, finished => {
+        'worklet';
+        if (finished && (destination.x || destination.y)) scheduleOnRN(onArrive, destination.id);
+      }));
     };
     // A deliberate gesture takes control for the rest of this care action.
     const releaseFocus = () => {
@@ -39,17 +50,48 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
     };
     const pinch = Gesture.Pinch().enabled(enabled).onStart(event => {
       swiping.set(undefined);
-      if (traveling.get() && careView) {
-        traveling.set(false);
-        careView.set(resting);
+      traveling.set(false);
+      if (fit && careView && careView.get().scale <= APARTMENT_ZOOM + .001) {
+        cancelAnimation(careView);
+        pinchLens.set(careView.get());
+      } else {
+        pinchLens.set(undefined);
+        releaseFocus();
       }
-      releaseFocus();
       cancelAnimation(x); cancelAnimation(y); cancelAnimation(scale);
       start.set({ x: x.get() / frameScale, y: y.get() / frameScale, scale: scale.get(), focalX: (event.focalX - width / 2) / frameScale, focalY: (event.focalY - height / 2 - frameY) / frameScale });
     }).onUpdate(event => {
-      const camera = pinchRoomCamera(start.get(), event.scale, (event.focalX - width / 2) / frameScale, (event.focalY - height / 2 - frameY) / frameScale, width, height);
+      const initial = start.get(), lens = pinchLens.get();
+      const fx = (event.focalX - width / 2) / frameScale, fy = (event.focalY - height / 2 - frameY) / frameScale;
+      if (lens && fit && stops && careView) {
+        // Below 1× widen the native camera. Shrinking the viewport itself
+        // would reveal empty margins instead of the rest of the apartment.
+        const total = lens.scale * initial.scale;
+        const next = total * event.scale;
+        if (next < resting.scale || lens.scale < resting.scale - .001) {
+          const zoom = Math.min(resting.scale, Math.max(fit.scale, next));
+          const ratio = zoom / total;
+          careView.set(clampApartmentFrame({
+            x: fx + (initial.x + lens.x * initial.scale - initial.focalX) * ratio,
+            y: fy + (initial.y + lens.y * initial.scale - initial.focalY) * ratio,
+            scale: zoom,
+          }, fit, resting, stops));
+          x.set(0); y.set(0); scale.set(1);
+          return;
+        }
+        const frame = careView.get();
+        if (frame.scale !== resting.scale || frame.x !== resting.x || frame.y !== resting.y) careView.set(resting);
+      }
+      const camera = pinchRoomCamera(initial, event.scale, fx, fy, width, height);
       x.set(camera.x * frameScale); y.set(camera.y * frameScale); scale.set(camera.scale);
-    }).onFinalize(() => { scheduleOnRN(setZoom, scale.get()); });
+    }).onFinalize(() => {
+      const frame = careView?.get();
+      if (pinchLens.get() && frame && frame.scale >= resting.scale - .001 && scale.get() === 1) {
+        snap(frame.x - resting.x, frame.y - resting.y);
+      }
+      pinchLens.set(undefined);
+      scheduleOnRN(setZoom, scale.get());
+    });
     const pan = Gesture.Pan().enabled(enabled && panEnabled).minDistance(PAN_START_DISTANCE).maxPointers(1)
       .manualActivation(true).onTouchesDown((event, manager) => {
         panning.set(false);
@@ -84,7 +126,7 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         if (!panning.get()) manager.fail();
       }).onStart(() => {
         panning.set(true);
-        if (swiping.get()) return;
+        if (swiping.get() || pinchLens.get()) return;
         if (canExplore() && careView) {
           cancelAnimation(careView);
           const frame = careView.get();
@@ -96,8 +138,14 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         cancelAnimation(x); cancelAnimation(y);
         panStart.set({ x: x.get(), y: y.get() });
       }).onUpdate(event => {
-        if (swiping.get()) return;
+        if (swiping.get() || pinchLens.get()) return;
         if (traveling.get() && stops && careView) {
+          const zoom = careView.get().scale;
+          if (fit && zoom < resting.scale - .001) {
+            careView.set(clampApartmentFrame({ x: resting.x + panStart.get().x + event.translationX,
+              y: resting.y + panStart.get().y + event.translationY, scale: zoom }, fit, resting, stops));
+            return;
+          }
           const offset = dragApartment(stops, panStart.get().x + event.translationX, panStart.get().y + event.translationY);
           careView.set({ x: resting.x + offset.x, y: resting.y + offset.y, scale: resting.scale });
           return;
@@ -108,17 +156,12 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         if (traveling.get() && stops && careView && onArrive) {
           traveling.set(false);
           const frame = careView.get();
+          if (fit && frame.scale < resting.scale - .001) return;
           const dx = frame.x - resting.x, dy = frame.y - resting.y;
           // A short deliberate fling can finish the trip. A cancelled gesture
           // returns to the current room and never dispatches a visit.
           const coast = success && Math.hypot(dx, dy) > 22 ? Math.min(.13, width * .27 / Math.max(1, Math.hypot(event.velocityX, event.velocityY))) : 0;
-          const destination = nearestApartmentStop(stops, success ? dx + event.velocityX * coast : 0,
-            success ? dy + event.velocityY * coast : 0);
-          const target = { x: resting.x + destination.x, y: resting.y + destination.y, scale: resting.scale };
-          careView.set(withTiming(target, { duration: reduceMotion ? 0 : 210 }, finished => {
-            'worklet';
-            if (finished && (destination.x || destination.y)) scheduleOnRN(onArrive, destination.id);
-          }));
+          snap(success ? dx + event.velocityX * coast : 0, success ? dy + event.velocityY * coast : 0);
           return;
         }
         const id = swiping.get();
@@ -131,6 +174,6 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         panning.set(false);
       });
     return Gesture.Simultaneous(pinch, pan);
-  }, [stops, onArrive, traveling, ball, careView, enabled, frameScale, frameY, height, onSwipe, panEnabled, panning, panStart, reduceMotion, scale, start, swiping, touchStart, width, x, y]);
+  }, [stops, onArrive, fit, pinchLens, traveling, ball, careView, enabled, frameScale, frameY, height, onSwipe, panEnabled, panning, panStart, reduceMotion, scale, start, swiping, touchStart, width, x, y]);
   return { x, y, scale, zoom, reset, gesture };
 }

@@ -21,9 +21,27 @@ export const GLASS_BAYS = OUTLINE.flatMap(([x, z], i) => {
     const mid = (start + end) / 2;
     const position: Vec3 = south ? [mid, 1.94, z - .24] : [x - .24, 1.94, mid];
     const direction: Vec3 = south ? [0, -.54, -.84] : [-.84, -.54, 0];
-    return [{ id: room.id + (south ? '-S' : '-E'), position, direction, area: Math.min(2.4, (end - start) * .34) }];
+    const bays = [{ id: room.id + (south ? '-S' : '-E'), position, direction, area: Math.min(2.4, (end - start) * .34) }];
+    // At the living room's glazed corner both midpoints shine past the
+    // nearest floorboards. Use one softer, steeper source for the two end panes.
+    if (south && room.id === 'livingRoom') {
+      bays.push({ id: 'livingRoom-SE', position: [end - .24, position[1], position[2]],
+        direction: [-.15, -.98, -.15], area: 1.32 });
+    }
+    return bays;
   });
 });
+
+// The dining area has no exterior wall. Aim the roof light slightly toward
+// the open floor so it fades before the bedroom and children's room.
+const dining = PLAN_ROOMS.find(room => room.id === 'diningRoom')!;
+export const DINING_SKYLIGHT = {
+  id: 'diningRoom-skylight',
+  position: [dining.x, 3.8, dining.z] as Vec3,
+  direction: [.11, -.988, .11] as Vec3,
+  spotLightCone: [.35, .69] as [number, number],
+  area: 2.9,
+};
 
 type Origin = Pick<ApartmentFloor, 'x' | 'z'>;
 export function relativePoint([x, y, z]: Vec3, origin: Origin): Vec3 {

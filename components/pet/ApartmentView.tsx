@@ -47,6 +47,7 @@ export function ApartmentView({ plan, roomId, catRoomId, catName, catSkinId, hom
   const insets = useSafeAreaInsets();
   const rooms = useMemo(() => buildApartment(plan), [plan]);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [stage, setStage] = useState(0);
   const [ready, setReady] = useState(false);
   const loaded = useCallback(() => setReady(true), []);
   const [view, setView] = useState(APARTMENT_START);
@@ -101,8 +102,8 @@ export function ApartmentView({ plan, roomId, catRoomId, catName, catSkinId, hom
     <View style={styles.scene} onLayout={({ nativeEvent: { layout: { width, height } } }) => setSize({ width, height })}>
       {size.width > 0 && size.height > 0 && <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <RecoveryBoundary scope="apartment" fallback={() => null} onError={onPlan}>
-          <SceneLoadGuard ready={ready}>
-            <NativeApartment rooms={rooms} frame={frame} quarter={view.quarter} onReady={loaded}/>
+          <SceneLoadGuard ready={ready} stage={stage}>
+            <NativeApartment rooms={rooms} frame={frame} quarter={view.quarter} onProgress={setStage} onReady={loaded}/>
           </SceneLoadGuard>
         </RecoveryBoundary>
       </View>}

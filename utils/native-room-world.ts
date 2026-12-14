@@ -1092,7 +1092,7 @@ function resolveStepDestination(plan: RoomActivityPlan, step: RoomActivityStep, 
     world = { ...world, fridgeDoorClearance: sourceObject.instanceId };
   const jump = step.animation === 'jumpOn' || step.animation === 'jumpOff';
   const onSeat = !!step.sofaApproach && (step.animation !== 'jumpOff' || !!step.jumpFromInstanceId);
-  const start = step.enteringRoom && !step.entryFromCurrent ? nativeRoomEdge(world, step.travelDirection === -1 ? 1 : -1) : catFloorPoint(fromScreen, world, fromY);
+  const start = step.enteringRoom && !step.entryFromCurrent ? step.entryPoint ?? nativeRoomEdge(world, step.travelDirection === -1 ? 1 : -1) : catFloorPoint(fromScreen, world, fromY);
   const walking = step.animation?.startsWith('walk');
   const approaching = walking && !step.returnHome;
   const { object, seatPosition, seatApproach, tree, unavailable: seatUnavailable } =

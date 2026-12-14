@@ -175,12 +175,49 @@ for (const zoom of [1, 2.4]) {
   travel(186, -98);
   assert.deepEqual(visits, ['kitchen', 'bathroom']);
   console.log('Verified fixed apartment framing, continuous panning, cancellation, room selection and ball priority.');
+
+  slots = []; index = 0;
+  const fit = { x: 65, y: 0, scale: .3 };
+  focus.set(rest);
+  const wide = renderRoomCamera(320,400,true,false,true,1,0,focus,undefined,undefined,stops,
+    id => visits.push(id),fit);
+  const [shrink, move] = wide.gesture.map(g => g.handlers);
+  const middle = { focalX: 160, focalY: 200 };
+  function pinchBy(factor) {
+    shrink.onStart(middle);
+    shrink.onUpdate({ ...middle, scale: factor });
+    shrink.onFinalize();
+  }
+  pinchBy(.7);
+  assert.equal(wide.scale.get(), 1, 'Keep the native viewport at full size');
+  assert.equal(focus.get().scale, rest.scale * .7);
+  const first = focus.get();
+  move.onStart();
+  move.onUpdate({ translationX: 70, translationY: 20 });
+  move.onFinalize({ velocityX: 0, velocityY: 0 }, true);
+  assert.ok(focus.get().x > first.x);
+  assert.equal(focus.get().scale, first.scale, 'Panning at a wider zoom stays zoomed out');
+  pinchBy(.1);
+  assert.deepEqual(focus.get(), fit);
+  pinchBy(.2);
+  assert.deepEqual(focus.get(), fit);
+  assert.equal(visits.length, 2, 'Zooming out does not select another room');
+  pinchBy(5);
+  assert.equal(focus.get().scale, rest.scale);
+  assert.equal(visits.at(-1), 'kitchen', 'Pinching back in snaps to the nearest room');
+  focus.set(rest);
+  pinchBy(2);
+  assert.equal(wide.scale.get(), 2, 'Room-detail zoom is still available');
+  pinchBy(.1);
+  assert.equal(wide.scale.get(), 1);
+  assert.deepEqual(focus.get(), fit, 'A continuous pinch can cross from detail to full apartment');
+  console.log('Verified apartment zoom-out, intermediate pan, full fit and snap back to a room.');
 }
 
 const { frameCatCare } = load('@/utils/room-camera');
 // Isolate projection math from the furniture registry and collision data.
 const ROOM_SPAN = 8;
-mocks['@/utils/native-room-world'] = { ROOM_SPAN };
+mocks['@/utils/native-room-geometry'] = { ROOM_SPAN };
 const { showCatFur } = load('@/utils/native-room-camera');
 for (const width of [320, 390, 768]) {
   const catScale = .45;

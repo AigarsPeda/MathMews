@@ -1,3 +1,4 @@
+import { translated } from '@/utils/apartment-world';
 import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 /* eslint-disable react-hooks/immutability */
 /* Native asset requires are statically resolved by Metro. */
@@ -5,7 +6,7 @@ import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 import { petReaction, type CatPetting } from '@/utils/cat-petting';
 import { followFeather, type FeatherTouch, type FeatherResponse } from '@/utils/guided-feather';
 import { rockingChairContact, type RockingMotion } from '@/utils/native-rocking-chair';
-import { catPacedPath, catWalkTiming, catCurveStride, catJumpPosePhase, catJumpPoint, catJumpAim, catJumpEffort, CAT_JUMP_PREPARE, catMotionSample, CAT_LANDING_WALK_PHASE, CAT_JUMP_TAKEOFF, CAT_JUMP_TOUCHDOWN, CAT_JUMP_HIND_TOUCHDOWN, catPathFromPosition, catPathPoint, catTravelProgress, catWalkExitRate, type CatTravelMotion, type CatMotionLeg } from '@/utils/native-cat-locomotion';
+import { catPacedPath, catWalkTiming, catCurveStride, catJumpPosePhase, catJumpPoint, catJumpAim, catJumpEffort, CAT_JUMP_PREPARE, catMotionSample, CAT_LANDING_WALK_PHASE, CAT_JUMP_TAKEOFF, CAT_JUMP_TOUCHDOWN, CAT_JUMP_HIND_TOUCHDOWN, catPathFromPosition, catPathCosts, catPathPoint, catTravelProgress, catWalkExitRate, type CatTravelMotion, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { RenderCallbackContext, useAnimator, useFilamentContext, useModel, type FilamentModel } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
@@ -46,6 +47,7 @@ type Props = {
   skinId?: string;
   playback: PetPlaybackState;
   world?: NativeRoomWorld;
+  apartmentOffset?: Vec3;
   travel?: NativeTravel;
   activityKey?: string;
   commandAttention?: CatCommandAttention;
@@ -83,7 +85,7 @@ type Props = {
 export function useCatModel(skinId?: string, present = true) {
   return useModel(SOURCES[resolveCatSkinId(skinId)], { shouldReleaseSourceData: false, addToScene: present });
 }
-export function NativeCatActor({ model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
+export function NativeCatActor({ apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
   const { transformManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
@@ -190,7 +192,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     blendApplied: 1, blendEased: false, idleOffset: 0, napReverseEntry: false,
     interruptedFades: [] as { clip: number; time: number; progress: number; seconds: number; eased: boolean }[],
     clipReverse: false, clipLoop: false, previousLoop: false, clipDuration: 1, previousDuration: 1,
-    routePath: [] as Vec3[], routePaces: [] as number[], routeLegs: [] as CatMotionLeg[], routeDuration: 0, routeRamp: .18, routeStartRate: 0, routeEndRate: 0, routeCost: 0, entryMotionApplied: false,
+    routePath: [] as Vec3[], routeCosts: [] as number[], routePaces: [] as number[], routeLegs: [] as CatMotionLeg[], routeDuration: 0, routeRamp: .18, routeStartRate: 0, routeEndRate: 0, routeCost: 0, entryMotionApplied: false,
     sourcePath: [] as Vec3[], sourceDuration: 0, sourceJump: false, jumpPhase: 0, jumpOffset: 0, jumpDuration: 0, jumpArcHeight: 0, jumpFrom: [0, 0, 0] as Vec3,
     preparation: 0, prepareTarget: undefined as Vec3 | undefined, preparedJump: false, gatherYaw: 0,
     noticeId: undefined as number | undefined, noticeTime: 2,
@@ -221,7 +223,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     const frame=state.value;
     // Entry anchors and retained actor positions can predate a layout edit.
     // Repair floor overlap on JS before the worklet rebases the planned route.
-    const navigationWorld = world && travel?.navigation ? { ...world, ...travel.navigation } : world;
+    const navigationWorld = travel?.apartment ? undefined : world && travel?.navigation ? { ...world, ...travel.navigation } : world;
     const floorPosition = frame.ready ? frame.position : initialPosition ?? world?.home;
     const recoveryPosition = navigationWorld && floorPosition && Math.abs(floorPosition[1] - FLOOR_Y) < .04
       && !travel?.jump && !travel?.legs?.length && !travel?.bed && !travel?.bathroom && travel?.brushSide === undefined
@@ -282,6 +284,17 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     if (state.value.id === request.id && state.value.roomComplete && request.travel?.prepareJump && !request.reduceMotion)
       return;
     const frameState = { ...state.value };
+    // Undo the presentation transform before reading the previous planted
+    // paws. IK, navigation and gesture callbacks all use the local room.
+    const localPoint = (p: Vec3) => apartmentOffset ? translated(p, apartmentOffset, -1) : p;
+    const scenePoint = (p: Vec3) => apartmentOffset ? translated(p, apartmentOffset) : p;
+    const localTarget = (p?: Vec3) => p && localPoint(p);
+    const restorePresentation = () => {
+      if (apartmentOffset)
+        transformManager.setTransform(entity, transformManager.getTransform(entity).translate(apartmentOffset));
+    };
+    if (apartmentOffset && frameState.ready)
+      transformManager.setTransform(entity, transformManager.getTransform(entity).translate([-apartmentOffset[0], 0, -apartmentOffset[2]]));
     // Fast Refresh may retain drawing-thread state from before these fields
     // existed. Initialize it before any expression reaches a native matrix.
     if(!Number.isFinite(frameState.expressionTime)) {
@@ -371,6 +384,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           // otherwise accumulate tiny rotations without any actual movement.
           if(!request.reduceMotion && timeSinceLastFrame<=0 && frameState.elapsed===renderedElapsed) {
             state.value=frameState;
+            restorePresentation();
             return;
           }
         } else {
@@ -429,8 +443,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           // Curve planning ran on JS. Trim any samples passed by the drawing
           // thread before publication, retaining the actual rendered position.
           if(request.steering)frameState.routeDuration=Math.max(.18,(request.steering.duration-frameState.routeRamp)*route.fraction+frameState.routeRamp);
-          let cost=0;
-          for(let i=1;i<route.path.length;i++)cost+=Math.hypot(...route.path[i].map((v,k)=>v-route.path[i-1][k]))*((route.paces[i-1]??1)+(route.paces[i]??1))/2;
+          const costs = catPathCosts(route.path, route.paces);
+          const cost = costs[costs.length - 1];
+          frameState.routeCosts = costs;
           frameState.routeStartRate=request.steering&&cost>1e-5?request.steering.startSpeed*(route.paces[0]??1)/cost:0;
           if(!request.steering){frameState.gaitContacts = [];frameState.gaitSwings = [];frameState.gaitPadHeadings = [];}
           if (rebase && !request.steering && route.path.length > 1) {
@@ -542,15 +557,14 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     }
     frameState.elapsed += turning ? Math.min(deltaSeconds, Math.max(0, deltaSeconds - turnRemaining)) : deltaSeconds;
     let segment = request.segments[frameState.index];
-    if (!segment)
-      return;
+    if (!segment) { restorePresentation(); return; }
     const touch = segment.name === 'featherChase' && !turning && !request.reduceMotion && featherTouch?.value;
     const previousFeather = newCommand ? undefined : frameState.feather;
     const guided = touch && request.world ? followFeather(touch, frameState.position, frameState.heading,
       request.world.catScale, request.world.width, deltaSeconds, previousFeather) : undefined;
     if (guided) frameState.elapsed = Math.min(frameState.elapsed, segment.duration*.82);
     else if (previousFeather) frameState.elapsed = segment.duration*.87;
-    if (featherPosition && (guided || previousFeather || newCommand)) featherPosition.value = guided?.target;
+    if (featherPosition && (guided || previousFeather || newCommand)) featherPosition.value = guided?.target && scenePoint(guided.target);
     frameState.feather = guided;
     const stroking = petting && segment.name === 'petLean';
     const stroke = stroking ? petReaction(newCommand ? undefined : frameState.stroke, petting.touch.value, turning ? 0 : deltaSeconds) : undefined;
@@ -631,9 +645,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       else if (path.length > 1) {
         walking = frameState.elapsed < frameState.routeDuration || !!journey.prepareJump && !request.reduceMotion;
         const progress = catTravelProgress(frameState.elapsed, frameState.routeDuration, frameState.routeRamp, frameState.routeStartRate??0, frameState.routeEndRate??0);
-        lookAhead = catPathPoint(path, catTravelProgress(frameState.elapsed + .10, frameState.routeDuration, frameState.routeRamp, frameState.routeStartRate??0, frameState.routeEndRate??0), frameState.routePaces);
-        gazeAhead = catPathPoint(path, catTravelProgress(frameState.elapsed + .35, frameState.routeDuration, frameState.routeRamp, frameState.routeStartRate??0, frameState.routeEndRate??0), frameState.routePaces);
-        frameState.position = catPathPoint(path, progress, frameState.routePaces);
+        lookAhead = catPathPoint(path, catTravelProgress(frameState.elapsed + .10, frameState.routeDuration, frameState.routeRamp, frameState.routeStartRate??0, frameState.routeEndRate??0), frameState.routePaces, frameState.routeCosts);
+        gazeAhead = catPathPoint(path, catTravelProgress(frameState.elapsed + .35, frameState.routeDuration, frameState.routeRamp, frameState.routeStartRate??0, frameState.routeEndRate??0), frameState.routePaces, frameState.routeCosts);
+        frameState.position = catPathPoint(path, progress, frameState.routePaces, frameState.routeCosts);
       }
       else
         frameState.position = [path[0][0], path[0][1], path[0][2]];
@@ -803,8 +817,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     const petClip = stroke && !steppingTurn ? stroke.zone ?? (request.reduceMotion || frameState.elapsed < segment.duration ? 'petLean' : 'idle') : undefined;
     const selectedClip=petClip ?? (guided ? guided.pin || guided.swat ? 'batToy' : 'lookUp' : walking && frameState.launchStarted ? walkClip : steppingTurn ? 'idle' : sleepClip);
     const clip = clips[lightJump && (selectedClip==='jumpOn'||selectedClip==='jumpOff') ? selectedClip+'Light' : selectedClip] ?? clips[selectedClip] ?? clips.idle;
-    if (!clip)
-      return;
+    if (!clip) { restorePresentation(); return; }
     // The low crawl retains its compact baked stride for under-furniture clearance.
     const clipStride = crawling ? .8 : frameState.walkStride;
     const jumpPose = journey?.jump && hopPhase !== undefined && expressionTo && !request.reduceMotion
@@ -1083,7 +1096,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     const contact = request.reduceMotion ? 0 : rockingChairContact(journey,
       journey?.jump && hopPhase !== undefined ? hopPhase*journey.duration : frameState.elapsed);
     if (contact > 0 && motion?.chair && motion.chair.instanceId === request.travel?.rockingChair?.instanceId) {
-      const chair = motion.chair;
+      const chair = request.travel!.rockingChair!;
       transform = transform.translate(chair.pivot.map(v => -v) as Vec3).rotate(motion.angle * contact, chair.axis)
         .translate([chair.pivot[0], chair.pivot[1] + motion.lift * contact, chair.pivot[2]]);
     }
@@ -1115,7 +1128,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
     // their support points as the shoulders move out over the armrest.
     const tip = journey?.plantLeafIndex !== undefined && segment.name === 'batToy' &&
       !posingFeet && turnPhase === undefined && !request.reduceMotion
-      ? plantLeaf?.value ?? frameState.playTargets[0] ?? frameState.playTargets[1] : undefined;
+      ? localTarget(plantLeaf?.value) ?? frameState.playTargets[0] ?? frameState.playTargets[1] : undefined;
     const swatWeight = tip ? Math.max(pawReachWeight(time/clip.duration,0),pawReachWeight(time/clip.duration,1)) : 0;
     const lean = tip ? Math.max(0,Math.min(.4,
       Math.hypot(tip[0]-frameState.position[0],tip[2]-frameState.position[2])/scale - 1.03))*swatWeight : 0;
@@ -1580,8 +1593,9 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       }
     }
     const looseToy=floorToy?.value;
-    const floorTarget=looseToy?.instanceId===request.travel?.playTargetId?looseToy:undefined;
-    const pawTarget = request.travel?.plantPlay ? plantLeaf?.value : request.travel?.treePlay ? hangingBall?.value : request.travel?.lampTouch ?? floorTarget?.position;
+    const floorTarget = looseToy && looseToy.instanceId === request.travel?.playTargetId
+      ? { ...looseToy, position: localPoint(looseToy.position) } : undefined;
+    const pawTarget = request.travel?.plantPlay ? localTarget(plantLeaf?.value) : request.travel?.treePlay ? localTarget(hangingBall?.value) : request.travel?.lampTouch ?? floorTarget?.position;
     const targetRadius=floorTarget?.radius ?? request.travel?.pawTargetRadius ?? 0;
     if(frameState.playId!==request.id || time<frameState.playTime || segment.name!=='batToy')frameState.playTargets=[null,null];
     frameState.playId=request.id;frameState.playTime=time;
@@ -1657,8 +1671,8 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
           : Math.max(0, Math.min(1, (frameState.elapsed - frameState.routeDuration + .48) / .32)) : 0;
       const watchingToy = journey?.watchToy && !posingFeet && floorTarget;
       const trackingWeight = watchingToy ? walking ? .52 : segment.name === 'batToy' ? .44 : 1 : 0;
-      const watchedLeaf = journey?.watchingWindow ? windowLeaf?.value
-        : journey?.plantPlay && !walking ? plantLeaf?.value : journey?.lampTouch;
+      const watchedLeaf = journey?.watchingWindow ? localTarget(windowLeaf?.value)
+        : journey?.plantPlay && !walking ? localTarget(plantLeaf?.value) : journey?.lampTouch;
       const target = guided?.target ?? watchedLeaf ?? (watchingToy ? floorTarget.position : perchWeight ? perch : food ?? frameState.lookTarget);
       const gazeWeight = guided || watchedLeaf ? 1 : trackingWeight || perchWeight || (resting || food ? rest.look : 0);
       const head=transformManager.getWorldTransform(turningRig.head);
@@ -1869,7 +1883,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       }
     }
     if (pawPositions) pawPositions.value = !request.reduceMotion
-      ? frontLegs.map(leg => transformManager.getWorldTransform(leg.paw).translation) : [];
+      ? frontLegs.map(leg => scenePoint(transformManager.getWorldTransform(leg.paw).translation)) : [];
     for (const prop of eatingProps) transformManager.setTransform(prop.entity,
       request.travel?.hideEatingProps ? transformManager.createIdentityMatrix().scaling([0, 0, 0]) : prop.transform);
     animator.updateBoneMatrices();
@@ -1899,7 +1913,8 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
       notify('position', [point.x, point.y, ...frameState.position, frameState.elapsed, request.id, ...(crown ? [crown.x, crown.y] : []), ...(crown && clipName === 'playPounce' ? [time / clip.duration] : [])]);
     }
     if (positionValue)
-      positionValue.value = renderedPosition;
+      positionValue.value = scenePoint(renderedPosition);
+    restorePresentation();
     if (!frameState.ready) {
       frameState.ready = true;
       notify('ready', 0);
@@ -1921,7 +1936,7 @@ export function NativeCatActor({ model, playback, windowLeaf, petting, featherTo
         } : undefined });
     }
     state.value = frameState;
-  }, [windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+  }, [apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
   RenderCallbackContext.useRenderCallback(render, [render]);
   return null;
 }

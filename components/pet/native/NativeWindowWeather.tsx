@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useMemo } from 'react';
 import { nativeRoomPreview } from '@/utils/native-room-preview';
+import { effectBounds, effectInView, type RoomViewport } from '@/utils/native-room-camera';
 import { RenderCallbackContext, useFilamentContext, useModel, useWorkletEffect } from 'react-native-filament';
 import { useSharedValue, type ISharedValue } from 'react-native-worklets-core';
 import source from '@/assets/3d/native/window-weather.glb';
@@ -16,7 +17,8 @@ const KINDS = ['rain', 'snow', 'leaves'] as const;
 const RAIN_HAZE = 1 - weatherTransmission('rain');
 const SNOW_HAZE = 1 - weatherTransmission('snow');
 
-export function NativeWindowWeather({ object, clock, active, reduceMotion, editingObject, watchTarget, lightning }: {
+export function NativeWindowWeather({ object, clock, active, reduceMotion, editingObject, watchTarget, lightning, viewport }: {
+  viewport?: ISharedValue<RoomViewport>;
   lightning?: ISharedValue<number>;
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
   watchTarget?: ISharedValue<Vec3 | undefined>;
@@ -29,10 +31,12 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
   const identity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
   const rootTransform = useMemo(() => identity.scaling([object.scale, object.scale, object.scale])
     .rotate(object.heading, [0, 1, 0]).translate(object.position), [identity, object.heading, object.position, object.scale]);
-  const particles = useMemo(() => KINDS.flatMap(kind => Array.from({ length: WEATHER_PARTICLES[kind] }, (_, index) => {
+  const bounds = useMemo(() => effectBounds(object), [object]);
+  const particles = useMemo(() => KINDS.map(kind => ({ kind, drops: Array.from({ length: WEATHER_PARTICLES[kind] }, (_, index) => {
     const entity = asset?.getFirstEntityByName(`${kind} ${index}`);
-    return entity ? [{ entity, kind, index }] : [];
-  }).flat()), [asset]);
+    return entity ? [{ entity, index }] : [];
+  }).flat() })), [asset]);
+  const hidden = useMemo(() => identity.scaling([.00001, .00001, .00001]).translate([0, 0, -10]), [identity]);
   const materials = useMemo(() => KINDS.flatMap(kind => {
     const entity = asset?.getFirstEntityByName(`${kind} 0`);
     return entity ? [{ kind, material: renderableManager.getMaterialInstanceAt(entity, 0) }] : [];
@@ -44,7 +48,7 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
   useWorkletEffect(() => {
     'worklet';
     if (!asset) return;
-    const entities = [...particles.map(p => p.entity), ...scenery.map(p => p.entity)];
+    const entities = [...particles.flatMap(group => group.drops.map(p => p.entity)), ...scenery.map(p => p.entity)];
     for (const { entity } of scenery) renderableManager.setCastShadow(entity, false);
     scene.addEntities(entities);
     return () => { 'worklet'; scene.removeEntities(entities); };
@@ -62,7 +66,9 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
     state.value = { ...state.value, applied: false };
     return () => { if (watchTarget) watchTarget.value = undefined; };
   }, [watchTarget, watchSeconds, state]);
-  const panes = PANES[object.modelId];
+  // Nested arrays captured by a worklet are cross-runtime proxies. Decode
+  // the glass once per moving frame so every drop clips against local data.
+  const glass = useMemo(() => JSON.stringify(PANES[object.modelId]), [object.modelId]);
   const windowSeed = useMemo(() => {
     let n = 0;
     for (const ch of object.instanceId ?? '') n = (31 * n + ch.charCodeAt(0)) % 8191;
@@ -70,7 +76,7 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
   }, [object.instanceId]);
   RenderCallbackContext.useRenderCallback(({ timeSinceLastFrame }) => {
     'worklet';
-    if (!active || !root || !asset || !panes?.length) return;
+    if (!active || !root || !asset || !glass) return;
     const current = state.value;
     const preview = nativeRoomPreview(editingObject?.value, object.instanceId);
     const position = preview ? preview.position : object.position;
@@ -86,29 +92,46 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
     next.light = reduceMotion || Math.abs(daylight-current.light) < .001 ? daylight
       : current.light + (daylight-current.light) * (1-Math.exp(-dt*3));
     next.flash = reduceMotion ? 0 : lightning?.value ?? 0;
-    const changed = KINDS.some(kind => current[kind] !== next[kind]) || current.light !== next.light || current.flash !== next.flash;
+    const changingWeather = KINDS.some(kind => current[kind] !== next[kind]);
+    const changed = changingWeather || current.light !== next.light || current.flash !== next.flash;
     if (watchTarget && !reduceMotion) watchSeconds.value += dt;
     if (current.applied && !changed && !moved && (reduceMotion || (!watchTarget && weather === 'clear'))) return;
-    transformManager.openLocalTransformTransaction();
+    // Keep the weather clock and illumination continuous across the apartment.
+    // Only the particle poses depend on whether the pane can be seen. A leaf
+    // being watched by the cat must still supply a world-space gaze target.
+    const draw = !current.applied || moved || changingWeather || watchTarget || preview ||
+      !viewport || effectInView(bounds, viewport.value);
     if (moved || !current.applied) transformManager.setTransform(root, preview
       ? identity.scaling([preview.scale, preview.scale, preview.scale]).rotate(preview.heading, [0, 1, 0]).translate(position) : rootTransform);
-    for (const { entity, kind, index } of particles) {
-      const watched = !!watchTarget && kind === 'leaves' && index === 0;
-      if (!watched && current.applied && current[kind] === 0 && next[kind] === 0) continue;
-      const pane = panes[index % panes.length];
-      const pose = watched ? windowWatchLeaf(reduceMotion ? 1.2 : watchSeconds.value, pane) : weatherParticle(kind, index, next.seconds, pane, windowSeed);
-      const visible = (watched || next[kind] > .002) && pose.visible;
-      if (watched && visible) {
-        const heading = preview?.heading ?? object.heading, scale = preview?.scale ?? object.scale;
-        const c = Math.cos(heading), s = Math.sin(heading);
-        watchTarget!.value = [position[0] + scale*(c*pose.x+s*pose.z),
-          position[1] + scale*pose.y, position[2] + scale*(c*pose.z-s*pose.x)];
+    if (draw) {
+      const panes: WeatherPane[] = JSON.parse(glass);
+      if (!panes.length) return;
+      transformManager.openLocalTransformTransaction();
+      for (const { kind, drops } of particles) {
+        const watching = !!watchTarget && kind === 'leaves';
+        const inactive = current.applied && current[kind] === 0 && next[kind] === 0;
+        if (inactive && !watching) continue;
+        for (const { entity, index } of drops) {
+          const watched = watching && index === 0;
+          if (!watched && next[kind] <= .002) {
+            if (!inactive) transformManager.setTransform(entity, hidden);
+            continue;
+          }
+          const pane = panes[index % panes.length];
+          const pose = watched ? windowWatchLeaf(reduceMotion ? 1.2 : watchSeconds.value, pane) : weatherParticle(kind, index, next.seconds, pane, windowSeed);
+          if (watched && pose.visible) {
+            const heading = preview?.heading ?? object.heading, scale = preview?.scale ?? object.scale;
+            const c = Math.cos(heading), s = Math.sin(heading);
+            watchTarget!.value = [position[0] + scale*(c*pose.x+s*pose.z),
+              position[1] + scale*pose.y, position[2] + scale*(c*pose.z-s*pose.x)];
+          }
+          transformManager.setTransform(entity, pose.visible
+            ? identity.scaling([pose.sx, pose.sy, 1]).rotate(pose.rotation, [0, 0, 1]).translate([pose.x, pose.y, pose.z])
+            : hidden);
+        }
       }
-      transformManager.setTransform(entity, visible
-        ? identity.scaling([pose.sx, pose.sy, 1]).rotate(pose.rotation, [0, 0, 1]).translate([pose.x, pose.y, pose.z])
-        : identity.scaling([.00001, .00001, .00001]).translate([0, 0, -10]));
+      transformManager.commitLocalTransformTransaction();
     }
-    transformManager.commitLocalTransformTransaction();
     if (scenery.length === 6 && (!current.applied || changed)) {
       const light = next.light;
       const transmission = 1 - RAIN_HAZE*next.rain - SNOW_HAZE*next.snow;
@@ -137,6 +160,6 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
     }
     // Commit last because current is a live view of the shared object.
     state.value = { ...next, applied: true, placement };
-  }, [active, reduceMotion, watchTarget, watchSeconds, object.heading, object.scale, root, asset, panes, windowSeed, weather, daylight, showLandscape, lightning, scenery, state, editingObject, object.instanceId, object.position, particles, materials, identity, rootTransform, transformManager]);
+  }, [active, reduceMotion, watchTarget, watchSeconds, object.heading, object.scale, root, asset, glass, windowSeed, weather, daylight, showLandscape, lightning, scenery, state, editingObject, object.instanceId, object.position, particles, materials, identity, rootTransform, transformManager, bounds, viewport, hidden]);
   return null;
 }

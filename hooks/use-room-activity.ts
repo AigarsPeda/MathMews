@@ -187,6 +187,9 @@ export function useRoomActivity(
   // Game activities continue while browsing. Only rendering is paused.
   const activity = enabled ? state : null;
   const requestActivity = useCallback((kind: ActivityRequest["kind"], instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod, spark?: Vec3, impulse?: Vec3) => {
+    // A cross-room walk owns its current floor position until handoff.
+    // Local activities cannot safely replan from outside their room.
+    if (running.current?.plan.steps[running.current.stepIndex].native?.apartment) return;
     cancelMeal();
     setBlockedActivity(null);
     const current = running.current;
@@ -244,6 +247,7 @@ export function useRoomActivity(
     if (!roomVisible) return;
     // Saving a room arrival records an interaction. Let its entry finish.
     if ((options.entry && options.entry.id !== handledEntry.current)
+      || running.current?.plan.steps[running.current.stepIndex].native?.apartment
       || running.current?.plan.steps[running.current.stepIndex].enteringRoom) return;
     // Context state can publish the command's interaction after its request has
     // already started. Match the timestamp so that delayed render cannot cancel it.
@@ -328,17 +332,28 @@ export function useRoomActivity(
         runStep({ ...plan, userRequested: false }, plan.steps.length - 1);
         return;
       }
-      const startedAt = Date.now() - elapsed * 1000;
+      // Refreshing a room can rebind the scheduler while the native rig
+      // is still walking. Keep its exact command and completion key.
+      const inFlight = continuing && !reduceMotion && roomVisible && room.nativeStepCompletion
+        && step.native?.apartment && step.native.awaitCompletion && running.current?.plan === plan
+        && running.current.stepIndex === stepIndex ? running.current : undefined;
+      const startedAt = inFlight?.startedAt ?? Date.now() - elapsed * 1000;
       if (liveWorld.current) {
         // A resumed swat keeps the identity of any impulse it already delivered.
         const contactKey = step.toyBeat === 'firstSwat'
           ? step.native?.contactKey ?? roomActivityStepKey({ plan, stepIndex, startedAt }) : undefined;
-        step = step.native?.blocked || step.native && (reduceMotion || elapsed && (isCatJump(step.animation) || step.native.legs?.length || step.native.brushSide !== undefined)) ? { ...step } :
+        const crossing = step.leavingRoom || (plan.kind === 'doorTravel' && stepIndex === plan.steps.length - 1);
+        if (crossing && plan.destination && room.apartmentRoute) {
+          const native = step.native?.apartment ? step.native :
+            room.apartmentRoute(plan.destination, nativePosition.current ?? liveWorld.current.home);
+          step = { ...step, native, position: catScreenPoint(native.path.at(-1)!, liveWorld.current),
+            moveMs: native.duration * 1000, durationMs: native.duration * 1000 };
+        } else step = step.native?.blocked || step.native && (reduceMotion || elapsed && (isCatJump(step.animation) || step.native.legs?.length || step.native.brushSide !== undefined)) ? { ...step } :
           prepareNativeStep(plan, step, room.nativeStepCompletion && nativePosition.current
             ? catScreenPoint(nativePosition.current, liveWorld.current) : { x: petX.get(), y: petY.get() }, liveWorld.current, nativeHeight.current, { x: objectX.get(), y: objectY.get() });
         const waitForPlayback = !(reduceMotion && (plan.kind === 'bowlEat' || step.sofaBallRoll))
           && roomVisible && room.nativeStepCompletion;
-        step.native = { ...step.native!, contactKey, elapsed, replanned, walkAfterLanding: !!step.native?.jump && isCatWalk(plan.steps[stepIndex+1]?.animation), awaitCompletion: waitForPlayback && !step.hold };
+        step.native = inFlight ? step.native! : { ...step.native!, contactKey, elapsed, replanned, walkAfterLanding: !!step.native?.jump && isCatWalk(plan.steps[stepIndex+1]?.animation), awaitCompletion: waitForPlayback && !step.hold };
         const nextStep=plan.steps[stepIndex+1];
         if(step.native.walkAfterLanding && nextStep && !reduceMotion && !elapsed) {
           const landing=step.native.path[step.native.path.length-1];
@@ -406,7 +421,7 @@ export function useRoomActivity(
         if (step.objectPosition) { objectX.set(step.objectPosition.x); objectY.set(step.objectPosition.y); }
         visibleStep = { ...step, animation: undefined };
       }
-      const next = { plan: { ...plan, steps: plan.steps.map((item, index) => index === stepIndex ? visibleStep : item) }, stepIndex, startedAt };
+      const next = inFlight ?? { plan: { ...plan, steps: plan.steps.map((item, index) => index === stepIndex ? visibleStep : item) }, stepIndex, startedAt };
       running.current = next;
       setState(next);
       const swat = step.sofaBallRoll;
@@ -520,7 +535,8 @@ export function useRoomActivity(
         // Reanimated writes from JS reach the UI thread asynchronously. Keep the
         // rendered arrival synchronously so the next step cannot read the old home.
         nativePosition.current = position;
-        exitMotion.current=motion;
+        exitMotion.current = motion && step.native!.apartmentEntry
+          ? { ...motion, apartmentEntry: step.native!.apartmentEntry } : motion;
         nativeAdvance.current = null;
         advanceStep(toy);
       } : null;
@@ -588,18 +604,22 @@ export function useRoomActivity(
     } else {
       const entry = options.entry && handledEntry.current !== options.entry.id ? buildRoomEntry(options) : null;
       if (entry) {
+        // The command is dispatched by the stage after this effect. Avoid
+        // starting a trip home in the single render before it arrives.
+        if (options.awaitingEntryCommand && (!request || request.id === handledRequest.current)) return stopScheduler;
+        const entryPoint = options.apartmentRoute ? options.entry!.motion?.apartmentEntry ?? liveWorld.current?.home : undefined;
         setBlockedActivity(null);
         handledEntry.current = options.entry!.id;
         if (request && request.id !== handledRequest.current && !reduceMotion && options.nativeStepCompletion!==false
           && request.kind!=='returnHome' && request.kind!=='stop') {
           const edgeOptions=liveWorld.current ? {...options,nativeWorld:{...liveWorld.current,
-            home:nativeRoomEdge(liveWorld.current,options.entry!.direction===1?-1:1)}} : options;
+            home:entryPoint ?? nativeRoomEdge(liveWorld.current,options.entry!.direction===1?-1:1)}} : options;
           const task=planActivity(edgeOptions,request.kind,request.instanceId,request.spark);
           if(task && isCatWalk(task.steps[0]?.animation)) {
             handledRequest.current=request.id;pendingCommand.current=null;
             startPlan({...task,userRequested:!request.ambientPeriod,ambientPeriod:request.ambientPeriod,
               steps:task.steps.map((step,index)=>index?step:{...step,enteringRoom:true,
-                travelDirection:options.entry!.direction,entryMotion:options.entry!.motion})});
+                entryPoint, travelDirection:options.entry!.direction,entryMotion:options.entry!.motion})});
             return stopScheduler;
           }
         }
@@ -657,7 +677,7 @@ export function useRoomActivity(
           const relocatedMeal = planActivity(options, 'bowlEat', target.instanceId);
           if (relocatedMeal) timer = setTimeout(() => startPlan(relocatedMeal), 0);
         } else {
-          const replanWalk = isCatWalk(step.animation) && !step.native?.legs?.length && step.native?.brushSide === undefined;
+          const replanWalk = isCatWalk(step.animation) && !step.native?.apartment && !step.native?.legs?.length && step.native?.brushSide === undefined;
           const useClock = wasHiddenActivity || (reduceMotion && current.plan.kind === 'bowlEat');
           let elapsed = Math.max(0, (Date.now() - current.startedAt) / 1000);
           if (!useClock && replanWalk) elapsed = 0;

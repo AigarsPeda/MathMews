@@ -1,3 +1,4 @@
+import { fitApartment, visibleHome } from '@/utils/apartment-world';
 import type { PetAreas, PetStroke } from '@/utils/cat-petting';
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
 import { publishRoom, type FloorPlanRooms } from '@/utils/home-floor-plan';
@@ -76,6 +77,7 @@ export type PetStageProps = {
   homeRoomId?: HomeRoomId;
   homeRoomNames?: HomeRoomNames;
   onRenameHomeRoom?: (roomId: HomeRoomId, name: string) => void;
+  apartmentStore?: import("@/components/home/ApartmentViewport").ApartmentStore;
   floorPlanRef?: RefObject<FloorPlanRooms>;
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;
@@ -133,11 +135,11 @@ export type PetStageProps = {
   onSetRoomItemRotation?: (item: RoomLayerItem, degrees: number, offset?: RoomItemOffset) => void;
   onFlipPlacedDecorationWall?: (instanceId: string) => void;
   onAimPlacedSpotlight?: (instanceId: string, angle: number, swivel?: number) => void;
-  onTogglePlacedDecorationOpen?: (instanceId: string) => void;
-  onTogglePlacedCurtain?: (instanceId: string) => void;
-  onTogglePlacedFridge?: (instanceId: string, opening?: "full" | "ajar") => void;
+  onTogglePlacedDecorationOpen?: (instanceId: string, roomId?: HomeRoomId) => void;
+  onTogglePlacedCurtain?: (instanceId: string, roomId?: HomeRoomId) => void;
+  onTogglePlacedFridge?: (instanceId: string, opening?: "full" | "ajar", roomId?: HomeRoomId) => void;
   onFlipPlacedFridgeHinge?: (instanceId: string) => void;
-  onTogglePlacedDecorationPower?: (instanceId: string) => void;
+  onTogglePlacedDecorationPower?: (instanceId: string, roomId?: HomeRoomId) => void;
   onScalePlacedDecoration?: (
     instanceId: string,
     direction: "up" | "down",
@@ -282,7 +284,10 @@ export function useStageRoom(props: PetStageProps) {
       return { id, x: offset.x * APARTMENT_ZOOM, y: offset.y * APARTMENT_ZOOM };
     });
   }, [explore, homeRoomId, viewport.width]);
-  const { x: sceneX, y: sceneY, scale: sceneScale, zoom: cameraZoom, gesture: roomGesture } = useRoomCamera(viewport.width, viewport.height, compact && usesNativeCat && !guidingFeather && !petMode, reduceMotion, !decorating, editingFrame.scale, editingFrame.y, careView, ballHit, handleBallSwipe, stops, onVisitHomeRoom);
+  const fit = useMemo(() => stops && props.apartmentStore && viewport.height > 0
+    ? fitApartment(homeRoomId, viewport.width, viewport.height) : undefined,
+  [stops, props.apartmentStore, homeRoomId, viewport.width, viewport.height]);
+  const { x: sceneX, y: sceneY, scale: sceneScale, zoom: cameraZoom, gesture: roomGesture } = useRoomCamera(viewport.width, viewport.height, compact && usesNativeCat && !guidingFeather && !petMode, reduceMotion, !decorating, editingFrame.scale, editingFrame.y, careView, ballHit, handleBallSwipe, stops, onVisitHomeRoom, fit);
   const zoom = cameraZoom * editingFrame.scale;
   useEffect(() => {
     if (!decorating) {
@@ -306,7 +311,10 @@ export function useStageRoom(props: PetStageProps) {
       homeOffset: roomPetOffset, bedId, bedOffset: roomBedOffset, bedColor, bedFlipped, bedScale,
       bedRotationDegrees, decorations: roomPlacedDecorations, toys: roomPlacedToys, livePositions, layerOrder: roomLayerOrder,
     }), [slot, bedFlipped, bedColor, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
-  const savedNativeWorld = useMemo(() => buildNativeRoomWorld(nativeWorldOptions), [nativeWorldOptions]);
+  const savedNativeWorld = useMemo(() => {
+    const world = buildNativeRoomWorld(nativeWorldOptions);
+    return props.apartmentStore ? visibleHome(world) : world;
+  }, [nativeWorldOptions, props.apartmentStore]);
   // All stages already resolve placement, including the 2D fallback.
   // Share the results without rebuilding navigation or re-rendering sibling rooms.
   const { floorPlanRef, floorId, roomId } = props;

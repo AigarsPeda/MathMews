@@ -2,37 +2,38 @@
 import { createContext, useMemo } from 'react';
 import { RenderCallbackContext, useFilamentContext, type FilamentAsset } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
-import { FURNISHED, type ApartmentFloor } from '@/constants/apartment-layout';
-import { cutawayStops, hasApartmentWall, wallHeight } from '@/utils/apartment-walls';
+import { FURNISHED, type ApartmentFloor, type PLAN_ROOMS } from '@/constants/apartment-layout';
+import { cutawayForWall, cutawayStops, hasApartmentWall, wallHeight } from '@/utils/apartment-walls';
 
 export type WallMotion = {
   left?: ISharedValue<number>;
   back?: ISharedValue<number>;
   onlyWall?: 0 | 2;
-  backWidth?: number;
+  spans: typeof PLAN_ROOMS[number]['wallSpans'];
 };
 
 export function useCutaways(origin?: ApartmentFloor) {
   return useMemo(() => origin ? cutawayStops(origin).map(stop => ({
-    ...stop, progress: Worklets.createSharedValue(stop.target === origin.id ? 0 : 1),
+    ...stop, progress: Worklets.createSharedValue(stop.target === origin.id || stop.span?.id === origin.id ? 0 : 1),
   })) : [], [origin]);
 }
 
 export type Cutaways = ReturnType<typeof useCutaways>;
 export const CutawayContext = createContext<Cutaways>([]);
 
-export function foregroundMotion(cuts: Cutaways, room: ApartmentFloor): WallMotion {
+export function foregroundMotion(cuts: Cutaways, room: typeof PLAN_ROOMS[number]): WallMotion {
   return {
-    left: cuts.find(cut => cut.room === room.id && cut.side === 'W')?.progress,
-    back: cuts.find(cut => cut.room === room.id && cut.side === 'N')?.progress,
+    spans: room.wallSpans, onlyWall: room.onlyWall,
+    left: cutawayForWall(cuts, room.id, 'W')?.progress,
+    back: cutawayForWall(cuts, room.id, 'N')?.progress,
   };
 }
 
 // Keep the authored matrices for the asset's lifetime. Applying each pose
 // from the original avoids accumulated scale error after repeated visits.
-export function useApartmentWalls(asset?: FilamentAsset, motion?: WallMotion, backWidth = motion?.backWidth) {
+export function useApartmentWalls(asset?: FilamentAsset, motion?: WallMotion) {
   const { transformManager } = useFilamentContext();
-  const enabled = !!motion || !!backWidth;
+  const enabled = !!motion;
   const parts = useMemo(() => {
     if (!asset?.isValid || !enabled) return [];
     return (['Left', 'Back'] as const).flatMap(side =>
@@ -42,38 +43,39 @@ export function useApartmentWalls(asset?: FilamentAsset, motion?: WallMotion, ba
           original: transformManager.getTransform(entity) }] : [];
       }));
   }, [asset, transformManager, enabled]);
-  const last = useSharedValue({ left: 1, back: 1, plane: -1, span: 1, entity: -1 });
+  const last = useSharedValue({ left: 1, back: 1, plane: -1, width: 1, depth: 1, entity: -1 });
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
-    if (!parts.length || !asset?.isValid) return;
+    if (!motion || !parts.length || !asset?.isValid) return;
     const entity = parts[0].entity.id;
-    const left = motion?.left?.value ?? 1, back = motion?.back?.value ?? 1, plane = motion?.onlyWall ?? -1;
-    const span = (backWidth ?? FURNISHED) / FURNISHED;
+    const left = motion.left?.value ?? 1, back = motion.back?.value ?? 1, plane = motion.onlyWall ?? -1;
+    const width = motion.spans.back / FURNISHED, depth = motion.spans.left / FURNISHED;
     const prior = last.value;
-    if (prior.left === left && prior.back === back && prior.plane === plane && prior.span === span && prior.entity === entity) return;
-    last.value = { left, back, plane, span, entity };
+    if (prior.left === left && prior.back === back && prior.plane === plane &&
+        prior.width === width && prior.depth === depth && prior.entity === entity) return;
+    last.value = { left, back, plane, width, depth, entity };
     for (const part of parts) {
       // Move the entire missing side, including both skirting strips,
       // outside the near and far planes. Keep the original mesh loaded.
-      if (!hasApartmentWall(motion?.onlyWall, part.left ? 0 : 2)) {
+      if (!hasApartmentWall(motion.onlyWall, part.left ? 0 : 2)) {
         transformManager.setTransform(part.entity, part.original.translate([0, -100, 0]));
         continue;
       }
       const rise = part.panel ? wallHeight(part.left ? left : back, part.left ? 0 : 2) : 1;
-      // Anchor the short return at the inside corner, including both mouldings.
-      const width = part.left ? 1 : span;
-      transformManager.setTransform(part.entity, rise === 1 && width === 1 ? part.original :
-        part.original.scaling([width, rise, 1]).translate([(width - 1) * FURNISHED / 2, .068 * (1 - rise), 0]));
+      // Scale only along the run, keeping the inside corner and thickness fixed.
+      const sx = part.left ? 1 : width, sz = part.left ? depth : 1;
+      transformManager.setTransform(part.entity, part.original.scaling([sx, rise, sz])
+        .translate([(sx - 1) * FURNISHED / 2, .068 * (1 - rise), (sz - 1) * FURNISHED / 2]));
     }
-  }, [parts, transformManager, last, motion, asset, backWidth]);
+  }, [parts, transformManager, last, motion, asset]);
 }
 
 // Each movable section is a separate mesh in the shared apartment shell.
 // The facade retracts into its sill. Interior steps rise from the half-wall.
 export function useShellCutaways(asset: FilamentAsset | undefined, cuts: Cutaways, hidden?: boolean) {
   const { transformManager } = useFilamentContext();
-  const parts = useMemo(() => cuts.flatMap(({ target, progress, side, exterior }) => {
-    const entity = asset?.getFirstEntityByName('Cut-' + target);
+  const parts = useMemo(() => cuts.flatMap(({ mesh, progress, side, exterior }) => {
+    const entity = mesh && asset?.getFirstEntityByName(mesh);
     return entity ? [{ entity, progress, side, exterior, last: Worklets.createSharedValue(-1) }] : [];
   }), [asset, cuts]);
   RenderCallbackContext.useRenderCallback(() => {

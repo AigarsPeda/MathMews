@@ -17,7 +17,7 @@ function stageProperty(name,context){if(!propertyScripts.has(name)){const node=f
 const delivery=find(stageSource,n=>ts.isCallExpression(n)&&n.expression.getText(stageSource)==='useEffect'&&n.arguments[0]?.getText(stageSource).includes('handledRoomCommand.current === roomCommand.id')).arguments[0].getText(stageSource);
 const deliverCommand=new vm.Script(compile(`(${delivery})()`));
 
-function harness({reduced=false,native=true,cold=false,targets={},doors=false,fullness=75}={}){
+function harness({apartment=false,reduced=false,native=true,cold=false,targets={},doors=false,fullness=75}={}){
   let now=1_800_000_000_000, timerId=0, dirty=true, owner, effects=[], active=true, interaction=now;
   const timers=new Map(), cache=new Map(), rooms=new Map(), arrivals=[], completions=[], feeds=[], bites=[], failures=[];
   const clock={now:()=>now};
@@ -77,6 +77,8 @@ function harness({reduced=false,native=true,cold=false,targets={},doors=false,fu
     const point=worldApi.catScreenPoint(base.nativeWorld.home,base.nativeWorld);
     rooms.set(id,{id,slots:[],cursor:0,base,options:base,x:shared(point.x),y:shared(point.y),handled:{current:0},api:null,props:null});
   }
+  const worlds=Object.fromEntries([...rooms].map(([id,room])=>[id,room.base.nativeWorld]));
+  const navigate=apartment && load('@/utils/apartment-route').apartmentRoute;
   function render(){
     owner=transitionOwner;owner.cursor=0;effects=[];transitionApi=useRoomTransition(env.pet,visit);env.transition=transitionApi.transition;
     const pending=[];
@@ -85,10 +87,14 @@ function harness({reduced=false,native=true,cold=false,targets={},doors=false,fu
       const context={...env,roomPet,visible,transition:env.transition};
       const props=Object.fromEntries(['roomEntry','roomVisible','catHomeRoomId','roomCommand','onRoomCommandAccepted','onSendCatToRoom'].map(name=>[name,stageProperty(name,context)]));
       const entry=props.roomEntry;
-      if(room.options.entry!==entry)room.options={...room.base,entry};
+      const continuing=props.roomCommand?.nextAction;
+      const awaitingEntryCommand=!!entry?.motion?.apartmentEntry && !!props.roomCommand && !continuing;
+      if(room.options.entry!==entry || apartment && (room.options.continuing!==continuing || room.options.awaitingEntryCommand!==awaitingEntryCommand))
+        room.options={...room.base,entry,continuing,awaitingEntryCommand,
+          apartmentRoute:apartment ? (to,start)=>navigate(worlds,room.id,to,start,continuing,rooms.get(to).base) : undefined};
       room.props=props;owner=room;room.cursor=0;
       room.api=useRoomActivity(room.options,fullness,props.catHomeRoomId===room.id,interaction,room.x,room.y,(id,motion)=>{const door=room.options.decorations.find(item=>item.instanceId===id);if(door?.doorDestination)env.handleCatRoomArrival(door.doorDestination,undefined,motion);},
-        finished=>{bites.push(room.id);if(finished)feeds.push(room.id);},props.onSendCatToRoom,props.roomVisible,false,undefined,(kind,id)=>completions.push({room:room.id,kind,id}),failure=>failures.push({room:room.id,...failure}));
+        finished=>{bites.push(room.id);if(finished)feeds.push(room.id);},props.onSendCatToRoom,props.roomVisible || apartment && props.catHomeRoomId===room.id,false,undefined,(kind,id)=>completions.push({room:room.id,kind,id}),failure=>failures.push({room:room.id,...failure}));
       pending.push(()=>deliverCommand.runInNewContext({
         roomCommand:props.roomCommand,handledRoomCommand:room.handled,compact:true,usesNativeCat:true,catPresent:props.catHomeRoomId===room.id,
         decorating:false,roomActivityBlocked:false,graphicsMode:'native',viewport:{width:390,height:420},displayWidth:80,
@@ -151,6 +157,28 @@ function harness({reduced=false,native=true,cold=false,targets={},doors=false,fu
     assertSingleCat(){assert.equal([...rooms.values()].filter(room=>room.props.catHomeRoomId===room.id).length,1);},
     furnishings:()=>JSON.stringify(Object.fromEntries(HOME_ROOM_IDS.map(id=>[id,previewHomeRoom(env.pet,id).placedDecorations]))),
   };
+}
+
+// Crossing a real apartment to reach an item must join the local walk
+// at the same floor point without idling or restarting the gait at home.
+{
+  const h=harness({apartment:true});
+  h.request('kitchen');
+  const crossing=h.state().step.native;
+  assert.equal(crossing.apartment,'kitchen');
+  assert.ok(crossing.through && crossing.apartmentEntry);
+  h.partial();
+  h.browse('kitchen');
+  assert.equal(h.state().step.native,crossing,'Browsing must not restart the crossing');
+  h.finishStep();
+  const task=h.state();
+  assert.equal(task.plan.kind,'bowlEat');
+  assert.ok(task.step.enteringRoom);
+  assert.equal(task.step.native.entryMotion.speed,1.8);
+  assert.equal(task.step.native.entryMotion.phase,1.375);
+  assert.deepEqual([...task.step.native.path[0]],[...crossing.apartmentEntry]);
+  h.until(()=>h.atInteraction('kitchen'));
+  h.assertSingleCat();
 }
 
 // A room action must survive a complete departure, arrival, entry and immediate next task.

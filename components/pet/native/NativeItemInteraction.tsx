@@ -28,17 +28,21 @@ export function NativeItemInteraction({ asset, object, active, reduceMotion }: {
     appliedOpen: -1, appliedPower: -1, time: 0 });
   useEffect(() => { state.value = { ...state.value, appliedOpen: -1, appliedPower: -1 }; }, [parts, materials, state]);
   const identity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
+  const targetOpen = object.opened ? 1 : 0;
+  const targetPower = object.poweredOn ? 1 : 0;
+  const spinning = hasSpinningParts && !!object.poweredOn && !reduceMotion;
   RenderCallbackContext.useRenderCallback(({ timeSinceLastFrame }) => {
     'worklet';
     if (!active) return;
     const previous = state.value;
-    const open = advanceFridge(previous.open, object.opened ? 1 : 0, timeSinceLastFrame, reduceMotion);
-    const power = advanceFridge(previous.power, object.poweredOn ? 1 : 0, timeSinceLastFrame, reduceMotion);
-    const time = previous.time + (hasSpinningParts && object.poweredOn && !reduceMotion ? Math.min(.067, timeSinceLastFrame) : 0);
+    if (!spinning && previous.appliedOpen === targetOpen && previous.appliedPower === targetPower) return;
+    const open = advanceFridge(previous.open, targetOpen, timeSinceLastFrame, reduceMotion);
+    const power = advanceFridge(previous.power, targetPower, timeSinceLastFrame, reduceMotion);
+    const time = previous.time + (spinning ? Math.min(.067, timeSinceLastFrame) : 0);
     for (const part of parts) {
       const value = part.mode === 'open' ? open : power;
       if (part.mode === 'open' && open === previous.appliedOpen
-        || part.mode !== 'open' && power === previous.appliedPower && (part.mode !== 'spin' || !object.poweredOn || reduceMotion)) continue;
+        || part.mode !== 'open' && power === previous.appliedPower && (part.mode !== 'spin' || !spinning)) continue;
       const angle = part.mode === 'spin' ? time * 12 : part.angle * value;
       const scale: Vec3 = part.mode === 'water' ? [1, value, 1] : part.mode === 'visible' ? [value, value, value] : [1, 1, 1];
       transformManager.setTransform(part.entity, identity.scaling(scale).rotate(angle, part.axis as Vec3)
@@ -51,6 +55,6 @@ export function NativeItemInteraction({ asset, object, active, reduceMotion }: {
     }
     if (open !== previous.appliedOpen || power !== previous.appliedPower || time !== previous.time)
       state.value = { open, power, appliedOpen: open, appliedPower: power, time };
-  }, [active, reduceMotion, object.opened, object.poweredOn, state, parts, hasSpinningParts, materials, identity, transformManager]);
+  }, [active, reduceMotion, targetOpen, targetPower, state, parts, spinning, materials, identity, transformManager]);
   return null;
 }

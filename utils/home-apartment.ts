@@ -49,10 +49,8 @@ export function buildApartment(plan: FloorPlanRooms, modelLimit = 28, focus?: Ho
     const outer = walls.filter(({ side }) => active
       ? hasApartmentWall(slot.onlyWall, side === 'N' ? 2 : 0)
       : slot.mount.includes(side));
-    // A distant room is outside the viewport at rest.
-    // Keep silhouettes for long drags without decoding every trinket seven times.
-    const limit = active && Math.hypot(active.x - x, active.z - z) > 10 ? 3 : modelLimit;
-    const entries = overviewObjects(objects, limit).flatMap(object => {
+    // The live apartment supplies the complete furniture layer separately.
+    const entries = (modelLimit ? overviewObjects(objects, modelLimit) : []).flatMap(object => {
       const wall = objectSide(object, walls);
       if (wall && !outer.some(w => w.side === wall)) return [];
       const [px, y, pz] = object.position;
@@ -102,7 +100,10 @@ export function apartmentHit(camera: ApartmentCamera, x: number, y: number): Hom
   const { unit, cx, cy, s, c, up, depth, target } = camera;
   const across = (x - cx) / unit;
   const along = ((y - cy) / unit - (target[1] - .068) * depth) / up;
-  const px = across * c + along * s, pz = along * c - across * s;
+  return apartmentRoomAt(across * c + along * s, along * c - across * s);
+}
+
+export function apartmentRoomAt(px: number, pz: number): HomeRoomId | undefined {
   const [left, top, right, bottom] = LANDING;
   if (px >= left && px < right && pz >= top && pz < bottom) return 'diningRoom';
   return PLAN_ROOMS.find(room => px >= room.left && px < room.left + room.width

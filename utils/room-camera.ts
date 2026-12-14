@@ -84,6 +84,18 @@ export function dragApartment(stops: ApartmentStop[], dx: number, dy: number) {
   return best === Infinity ? { x: dx, y: dy } : { x, y };
 }
 
+// Expand the allowed camera centres from one fitted view to the hull of
+// room centres. At normal zoom this is exactly the existing swipe boundary.
+export function clampApartmentFrame(frame: CareView, fit: CareView, resting: CareView, stops: ApartmentStop[]): CareView {
+  'worklet';
+  if (frame.scale <= fit.scale) return fit;
+  const t = Math.min(1, (frame.scale - fit.scale) / (resting.scale - fit.scale));
+  const x = fit.x + (resting.x - fit.x) * t;
+  const y = fit.y + (resting.y - fit.y) * t;
+  const offset = dragApartment(stops, (frame.x - x) / t, (frame.y - y) / t);
+  return { x: x + offset.x * t, y: y + offset.y * t, scale: Math.min(resting.scale, frame.scale) };
+}
+
 export function nearestApartmentStop(stops: ApartmentStop[], x: number, y: number) {
   'worklet';
   let best = stops[0], distance = Infinity;

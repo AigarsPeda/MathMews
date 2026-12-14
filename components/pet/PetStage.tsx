@@ -1,3 +1,5 @@
+import { APARTMENT_ORIGIN } from '@/utils/apartment-world';
+import { ApartmentRoom, ApartmentTouches } from '@/components/home/ApartmentViewport';
 import { canPlaceInRoom } from '@/utils/apartment-windows';
 import { homeRoomName } from '@/utils/home-room-names';
 import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
@@ -202,15 +204,14 @@ export function PetStage(props: PetStageProps) {
   const apartmentRef = hasRoomNavigation && nativeRendering ? props.floorPlanRef : undefined;
   const apartment = !!apartmentRef && !decorating && !guidingFeather && !care;
   const apartmentArea = apartment ? PLAN_ROOMS.find(slot => slot.id === homeRoomId) : undefined;
-  // Stats updates should leave all seven preloaded scenes untouched.
+  const apartmentStore = apartmentRef && nativeSceneMounted && compact && usesNativeCat ? props.apartmentStore : undefined;
   const surroundings = useMemo<React.ComponentProps<typeof NativeRoomScene>['surroundings']>(() => {
-    if (!apartmentRef) return;
-    return function renderSurroundings(onReady, daylight, active, lightning, reduceMotion) {
+    if (!apartmentRef || !apartmentStore) return;
+    return function renderSurroundings(onReady) {
       return <ApartmentSurroundings planRef={apartmentRef}
-        daylight={daylight} clock={worldClock} active={active} lightning={lightning} reduceMotion={reduceMotion}
-        id={homeRoomId} hidden={!apartment} onReady={onReady}/>;
+        id={APARTMENT_ORIGIN} onReady={onReady}/>;
     };
-  }, [apartmentRef, worldClock, homeRoomId, apartment]);
+  }, [apartmentRef, apartmentStore]);
   const feeder = eating ? nativeWorld.objects.find(object => object.instanceId === playingId) : undefined;
   const bowlPoint = feeder && projectWorld(feeder.position, viewport.width);
   const bowlX = bowlPoint?.x, bowlY = bowlPoint?.y;
@@ -522,6 +523,12 @@ export function PetStage(props: PetStageProps) {
     });
   }) : roomItemLayers;
 
+  const menuFor = useCallback((id: string) => {
+    if (id === 'cat' && catPresent) return { label: t('home.a11yCatOptions'), actions: catCommandActions };
+    const item = layerOrder.find(entry => roomItemId(entry) === id);
+    const actions = item && roomItemMenus.get(item);
+    return item && actions ? { label: itemLabel(item), actions } : undefined;
+  }, [catPresent, catCommandActions, layerOrder, roomItemMenus, itemLabel, t]);
   const lampSwitches = useMemo(() => !compact || !nativeRendering || decorating || !onTogglePlacedDecorationPower ? null : nativeWorld.objects.map(object => {
     const fireplace = object.modelId === 'livingFireplaceCream';
     const position = fireplace ? fireplaceLightPosition(object) : lampSwitchPosition(object);
@@ -538,7 +545,7 @@ export function PetStage(props: PetStageProps) {
   }), [compact, nativeRendering, decorating, onTogglePlacedDecorationPower, nativeWorld, layerOrder, roomItemMenus, viewport.width, viewport.height, itemLabel, t]);
 
   return (
-    <View style={[styles.stage, compact && styles.stageCompact, sceneSlide && styles.transparentScene]}>
+    <View style={[styles.stage, compact && styles.stageCompact, (sceneSlide || apartmentStore) && styles.transparentScene]}>
       {!compact ? (
         <View style={styles.nameHeader}>
           <Text style={styles.nameText}>{name}</Text>
@@ -555,10 +562,10 @@ export function PetStage(props: PetStageProps) {
             style={[
               styles.avatarWrap,
               compact && styles.avatarWrapCompact,
-              sceneSlide && styles.transparentScene,
+              (sceneSlide || apartmentStore) && styles.transparentScene,
             ]}
           >
-            <Animated.View style={[compact ? StyleSheet.absoluteFill : { width: "100%", minHeight: displayWidth }, hasRoomNavigation && styles.roomSceneInset, { backgroundColor: GameColors.background }]}
+            <Animated.View style={[compact ? StyleSheet.absoluteFill : { width: "100%", minHeight: displayWidth }, hasRoomNavigation && styles.roomSceneInset, !apartmentStore && { backgroundColor: GameColors.background }]}
               onLayout={event => {
                 const { width, height } = event.nativeEvent.layout;
                 setViewport({ width, height });
@@ -574,9 +581,12 @@ export function PetStage(props: PetStageProps) {
                 onPress={({ nativeEvent }) => tapDestination(nativeEvent.locationX, nativeEvent.locationY)} />}
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
-            {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}><NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
+            {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}>
+              <ApartmentRoom store={apartmentStore} activity={activityOptions} x={sceneX} y={sceneY} menu={menuFor}>
+              <NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
               surroundings={surroundings}
+              followCat={!!roomActivity?.plan.userRequested && !roomActivity.plan.ambientPeriod}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}
               activityKey={roomActivity ? roomActivityStepKey(roomActivity) : undefined}
@@ -585,7 +595,7 @@ export function PetStage(props: PetStageProps) {
               onReleaseBall={releaseSofaBall} onObjectPosition={handleNativeObjectPosition}
               onPosition={handleNativePetPosition}
               onContactPosition={updateNativeHeight}
-              onAnimationComplete={roomActivity ? undefined : onAnimationComplete} onStepComplete={roomActivity ? undefined : onStepComplete} /></Pressable> : null}
+              onAnimationComplete={roomActivity ? undefined : onAnimationComplete} onStepComplete={roomActivity ? undefined : onStepComplete} /></ApartmentRoom></Pressable> : null}
             <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, careOverlayStyle]}>
             {queuedSpark && <RoomSpark x={viewport.width / 2 + queuedSpark.x} y={viewport.height / 2 + queuedSpark.y}/>}
             {spark && <RoomSpark caught={sparkCaught} x={viewport.width / 2 + spark.x} y={viewport.height / 2 + spark.y}/>}
@@ -616,13 +626,11 @@ export function PetStage(props: PetStageProps) {
             {compact && usesNativeCat && nativeRendering && nativeSceneMounted && roomVisible && !sceneSlide &&
               !decorating && !guidingFeather && !petting && !roomActivityBlocked &&
               <NativePlantTargets key={homeRoomId} world={nativeWorld} careView={careView} pick={stage.pickNativeItem}
-                menuFor={id => {
-                  if (id === 'cat' && catPresent) return { label: t('home.a11yCatOptions'), actions: catCommandActions };
-                  const item = layerOrder.find(entry => roomItemId(entry) === id);
-                  const actions = item && roomItemMenus.get(item);
-                  return item && actions ? { label: itemLabel(item), actions } : undefined;
-                }}/>}
+                menuFor={menuFor}/>}
             </Animated.View>
+            {apartment && apartmentStore && roomVisible && !sceneSlide && !roomActivityBlocked &&
+              <ApartmentTouches store={apartmentStore} room={homeRoomId} onFloor={handleFloorTap}
+                onVisit={onVisitHomeRoom} reduceMotion={reduceMotion}/>}
             </Animated.View>
             </View>
             {roomVisible && !decorating && mealProgress != null ? <Animated.View testID="meal-progress" pointerEvents="none"

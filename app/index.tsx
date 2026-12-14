@@ -1,3 +1,4 @@
+import { ApartmentViewport, createApartmentViewport } from '@/components/home/ApartmentViewport';
 import { roomSurfaces } from '@/utils/room-finishes';
 import type { FloorPlanRooms } from '@/utils/home-floor-plan';
 import { triggerHaptic } from "@/utils/haptics";
@@ -157,6 +158,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     setDecoratingRoom(current => active ? roomId : current === roomId ? null : current);
   }, [cancelPlacementDraft]);
   const preloadedRooms = useMemo(() => HOME_ROOM_IDS.map(id => previewHomeRoom(pet, id)), [pet]);
+  const [apartmentStore] = useState(createApartmentViewport);
   const floorPlanRef = useRef<FloorPlanRooms>({});
   const stagedRooms = useMemo(() => new Map(preloadedRooms.map(room => [room, withRoomPlacementDraft(room,
     placementDraft && placementDraft.roomId === room.homeRoomId ? placementDraft.draft : undefined)])), [preloadedRooms, placementDraft]);
@@ -434,27 +436,27 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     triggerHaptic();
   }, [recordInteraction, flipPlacedFridgeHinge]);
 
-  const handleTogglePlacedFridge = useCallback((instanceId: string, opening?: "full" | "ajar") => {
-    if (!togglePlacedFridge(instanceId, opening)) return;
+  const handleTogglePlacedFridge = useCallback((instanceId: string, opening?: "full" | "ajar", roomId?: HomeRoomId) => {
+    if (!togglePlacedFridge(instanceId, opening, roomId)) return;
     recordInteraction();
     triggerHaptic();
   }, [recordInteraction, togglePlacedFridge]);
 
-  const handleTogglePlacedDecorationOpen = useCallback((instanceId: string) => {
-    if (!togglePlacedDecorationOpen(instanceId)) return;
+  const handleTogglePlacedDecorationOpen = useCallback((instanceId: string, roomId?: HomeRoomId) => {
+    if (!togglePlacedDecorationOpen(instanceId, roomId)) return;
     recordInteraction();
     triggerHaptic();
   }, [recordInteraction, togglePlacedDecorationOpen]);
 
-  const handleTogglePlacedCurtain = useCallback((instanceId: string) => {
-    if (!togglePlacedCurtain(instanceId)) return;
+  const handleTogglePlacedCurtain = useCallback((instanceId: string, roomId?: HomeRoomId) => {
+    if (!togglePlacedCurtain(instanceId, roomId)) return;
     recordInteraction();
     triggerHaptic();
   }, [recordInteraction, togglePlacedCurtain]);
 
   const handleTogglePlacedDecorationPower = useCallback(
-    (instanceId: string) => {
-      if (!togglePlacedDecorationPower(instanceId)) return;
+    (instanceId: string, roomId?: HomeRoomId) => {
+      if (!togglePlacedDecorationPower(instanceId, roomId)) return;
       recordInteraction();
       triggerHaptic();
     },
@@ -639,6 +641,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       homeRoomId={roomPet.homeRoomId}
       homeRoomNames={pet.homeRoomNames}
       onRenameHomeRoom={handleRenameRoom}
+      apartmentStore={isNativeCatPet ? apartmentStore : undefined}
       floorPlanRef={floorPlanRef}
       onVisitHomeRoom={handleVisitRoom}
       catHomeRoomId={getCatHomeRoomId(pet)}
@@ -648,7 +651,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onRoomActivityFailure={handleRoomActivityFailure}
       roomCommand={requestedRoomCommand && getCatHomeRoomId(pet) === roomPet.homeRoomId
         ? requestedRoomCommand.roomId === roomPet.homeRoomId ? requestedRoomCommand.command
-          : { ...requestedRoomCommand.command, kind: 'roomTravel', instanceId: requestedRoomCommand.roomId }
+          : { ...requestedRoomCommand.command, kind: 'roomTravel', instanceId: requestedRoomCommand.roomId, nextAction: requestedRoomCommand.command }
         : undefined}
       onOpenStore={handleOpenStore}
       roomToolbar={{ decorating: decoratingRoom === (roomPet.homeRoomId ?? 'livingRoom'), onDecoratingChange: handleDecoratingChange }}
@@ -780,6 +783,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
         <View style={styles.middle}>
           <View style={styles.stageWrap}>
             {!isNativeCatPet && <WorldClockControl/>}
+            {isNativeCatPet && <ApartmentViewport store={apartmentStore} focus={viewRoom} cat={getCatHomeRoomId(pet)}/>}
             {stageRooms.map(room => {
               const id = room.homeRoomId ?? "livingRoom";
               const visible = id === viewRoom;

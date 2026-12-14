@@ -68,7 +68,7 @@ export function roomMealBiteSize(fullness: number): number {
   return Math.min(FEED_HUNGER_RESTORE / FEED_BITES_PER_MEAL, Math.max(0, 100 - fullness));
 }
 export type RoomActivityKind = RoomCommandKind | "doorTravel" | "roomTravel" | "wander";
-export type RoomActivityCommand = { id: number; kind: RoomActivityKind; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
+export type RoomActivityCommand = { nextAction?: Pick<RoomActivityCommand, 'kind' | 'instanceId'>; id: number; kind: RoomActivityKind; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
 export type RoomActivityStep = {
   native?: NativeTravel;
   sofaBallRoll?: SofaBallRoll;
@@ -114,6 +114,7 @@ export type RoomActivityStep = {
   returnHome?: boolean;
   leavingRoom?: boolean;
   enteringRoom?: boolean;
+  entryPoint?: Vec3;
   entryFromCurrent?: boolean;
   entryMotion?: CatTravelMotion;
   travelDirection?: RoomTravelDirection;
@@ -144,10 +145,12 @@ export type RoomActivityOptions = {
   napTurn?: number;
   playTurn?: number;
   nativeWorld?: NativeRoomWorld;
+  apartmentRoute?: (destination: HomeRoomId, start: Vec3) => NativeTravel;
   /** Filament advances steps from rendered arrivals and completed clips. */
   nativeStepCompletion?: boolean;
   homeRoomId?: HomeRoomId;
   entry?: RoomEntry;
+  awaitingEntryCommand?: boolean;
   width: number;
   height: number;
   petSize: number;
@@ -243,7 +246,7 @@ export function buildRoomEntry(room: RoomActivityOptions): RoomActivityPlan | nu
   const home = roomOffsetToPoint(room.homeOffset, room.width, room.height, room.petSize);
   const edge = clampCatPoint({ x: -room.entry.direction * room.width * .3, y: room.height * .25 }, room);
   return { kind: "returnHome", steps: [{ ...walkTo(edge, home, room.petSize), enteringRoom: true,
-    returnHome: true, travelDirection: room.entry.direction, entryMotion: room.entry.motion }] };
+    entryPoint: room.apartmentRoute ? room.entry.motion?.apartmentEntry ?? room.nativeWorld?.home : undefined, returnHome: true, travelDirection: room.entry.direction, entryMotion: room.entry.motion }] };
 }
 
 function wakeStretch(step: Pick<RoomActivityStep, 'position'> & Partial<RoomActivityStep>, position = step.position): RoomActivityStep {
@@ -452,7 +455,7 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
     const size = getPlacedDecorationDragSize(door) * room.sizeScale;
     const center = roomOffsetToPoint(door.offset, room.width, room.height, size);
     const threshold = clampCatPoint({ x: center.x, y: center.y + size * 0.42 - room.petSize * 0.3 }, room);
-    return { kind: "doorTravel", targetInstanceId: door.instanceId, steps: [walkTo(home, threshold, room.petSize)] };
+    return { kind: "doorTravel", destination: door.doorDestination, targetInstanceId: door.instanceId, steps: [walkTo(home, threshold, room.petSize)] };
   }
   if (command === "bowlEat") {
     const bowls = room.decorations.filter(item => isCatFeederDecorationId(item.decorationId)

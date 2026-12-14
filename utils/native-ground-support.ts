@@ -1,6 +1,6 @@
 import { FLOOR_Y, NATIVE_MODEL_CATALOG, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-world';
 
-type RugSurface = {
+export type RugSurface = {
   position: Vec3;
   cos: number;
   sin: number;
@@ -27,7 +27,7 @@ export function buildRugSurfaces(world?: Pick<NativeRoomWorld, 'objects'>): RugS
   });
 }
 
-function rugInset(point: Vec3, surface: RugSurface) {
+export function rugInset(point: Vec3, surface: RugSurface) {
   'worklet';
   const dx = point[0] - surface.position[0], dz = point[2] - surface.position[2];
   const x = dx * surface.cos - dz * surface.sin - surface.centerX;

@@ -510,7 +510,8 @@ for (const zoom of [1.5, 2.73, 3]) {
   assert.equal(zoomed.find(({ node }) => node.type === 'NativeRoomScene').node.props.playback.mood,
     roomActivityForTest.plan.steps[1].mood, 'Zoom must preserve the playing animation');
 }
-render([sofa], zoomProps).find(({ node }) => node.type === 'NativeRoomScene').ancestors.at(-1).props.onPress({ nativeEvent: { locationX: 160, locationY: 198 } });
+const floorPress = scene => scene.ancestors.findLast(node => node.type === 'Pressable').props.onPress;
+floorPress(render([sofa], zoomProps).find(({ node }) => node.type === 'NativeRoomScene'))({ nativeEvent: { locationX: 160, locationY: 198 } });
 assert.equal(returnedHome, returnsBeforeZoom + 1, 'Touching the room scene still requests a return');
 assert.equal(roomTouches, 1, 'Scene touches still record room interaction');
 console.log('Verified fractional camera zoom preserves playing animations while scene taps still request a return.');
@@ -535,7 +536,7 @@ roomActivityForTest = null;
   const scene = render([], { onRoomInteraction: () => 123 }).find(({ node }) => node.type === 'NativeRoomScene');
   const { width, height } = activityOptionsForTest.nativeWorld;
   const point = [1, FLOOR_Y, 1], screen = projectWorld(point, width);
-  scene.ancestors.at(-1).props.onPress({ nativeEvent: { locationX: width / 2 + screen.x, locationY: height / 2 + screen.y } });
+  floorPress(scene)({ nativeEvent: { locationX: width / 2 + screen.x, locationY: height / 2 + screen.y } });
   assert.equal(sparkTap.time, 123);
   assert.ok(Math.hypot(...point.map((v, i) => v - sparkTap.point[i])) < .001);
 }
@@ -615,15 +616,21 @@ const { RoomNavigation, ROOM_NAVIGATION_HEIGHT } = load(path.join(root, 'compone
 const { HomeFloorPlan } = load(path.join(root, 'components/pet/HomeFloorPlan.tsx'));
 const ids = ['bedroom', 'livingRoom', 'kitchen', 'bathroom', 'kidsRoom', 'office', 'diningRoom'];
 const floorPlanRef = { current: {} };
+const apartmentStore = {};
+const { APARTMENT_ORIGIN } = load('@/utils/apartment-world');
 for (const [index, homeRoomId] of ids.entries()) {
   const stageNodes = render([{ ...sofa, instanceId: 'seat-' + homeRoomId }],
-    { ...houseProps, homeRoomId, floorPlanRef, floorId: 'room' + (index + 2), roomVisible: index === 1, nativeSceneMounted: true });
+    { ...houseProps, homeRoomId, floorPlanRef, apartmentStore, floorId: 'room' + (index + 2), roomVisible: index === 1, nativeSceneMounted: true });
   const scene = stageNodes.find(({ node }) => node.type === 'NativeRoomScene').node;
   assert.equal(scene.props.paused, index !== 1);
+  assert.equal(stageNodes.find(({node}) => node.type === 'ApartmentRoom').node.props.store, apartmentStore);
+  const touches = stageNodes.find(({node}) => node.type === 'ApartmentTouches');
+  assert.equal(!!touches, index === 1, 'Only the visible room handles taps in the apartment');
+  if (touches) assert.equal(touches.node.props.onVisit, houseProps.onVisitHomeRoom);
   const backdrop = scene.props.surroundings(() => {});
-  assert.equal(backdrop.type, 'ApartmentSurroundings', 'All hidden rooms prewarm their complete surroundings');
-  assert.equal(backdrop.props.id, homeRoomId);
-  assert.equal(backdrop.props.hidden, false);
+  assert.equal(backdrop.type, 'ApartmentSurroundings');
+  assert.equal(backdrop.props.id, APARTMENT_ORIGIN, 'Rooms and the zoomed-out apartment use the same origin');
+  assert.equal(backdrop.props.planRef, floorPlanRef);
   assert.equal(navigation(stageNodes).props.floorPlanRef, floorPlanRef);
   assert.equal(floorPlanRef.current[homeRoomId].objects[0].instanceId, 'seat-' + homeRoomId);
 }

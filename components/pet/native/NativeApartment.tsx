@@ -1,15 +1,11 @@
-import shadowSource from '@/assets/3d/native/room-contact-shadow.glb';
+import { StaticShadows } from './NativeContactShadows';
 import { isCurtainDecorationId, isLampDecorationId } from '@/constants/decoration-motion';
 import { CUTAWAYS } from '@/constants/apartment-layout';
-import { mountedScale } from '@/utils/apartment-walls';
+import { cutawayForWall, mountedScale } from '@/utils/apartment-walls';
 import { isWindowFrame } from '@/constants/window-decorations';
 import type { WorldClock } from '@/utils/world-clock';
 import type { CurtainProgress } from '@/utils/native-curtains';
-import { neighboringLights } from '@/utils/apartment-lighting';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
-import type { Daylight } from './NativeWorldLighting';
-import { NativeLampLight } from './NativeLampLight';
-import { NativeWindowLight } from './NativeWindowLight';
 import { NativeLampGlow } from './NativeLampGlow';
 import { NativeWindowPane } from './NativeWindowPane';
 import { NativeCurtain } from './NativeCurtain';
@@ -23,7 +19,7 @@ import type { HomeRoomId } from '@/constants/home-rooms';
 import { CutawayContext, foregroundMotion, useApartmentWalls, useShellCutaways } from './use-apartment-walls';
 import { OpenFloor, useApartmentFloor } from './use-apartment-floor';
 import { watchFloorPlan, type FloorPlanRooms } from '@/utils/home-floor-plan';
-import { apartmentWalls, buildApartment, focusApartment, type Apartment, type ApartmentCamera } from '@/utils/home-apartment';
+import { apartmentWalls, buildApartment, type Apartment, type ApartmentCamera } from '@/utils/home-apartment';
 import { memo, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type RefObject } from 'react';
 import { StyleSheet } from 'react-native';
 import {
@@ -44,15 +40,17 @@ const fill = StyleSheet.flatten(StyleSheet.absoluteFill);
 
 // Count mounted assets, not render calls. When a layout changes during
 // startup, reconcile the new set without releasing any unchanged models.
-function useReadiness(rooms: Apartment, onReady: () => void, complete = true) {
+function useReadiness(rooms: Apartment, onReady: () => void, complete = true, onProgress?: (count: number) => void) {
   const total = 1 + rooms.reduce((sum, r) => sum + r.entries.length + (r.wallId === r.floorId ? 1 : 2), 0);
   return useMemo(() => {
     let count = 0;
     return () => {
-      if (++count === total && complete) onReady();
+      count++;
+      if (count === total && complete) onReady();
+      else onProgress?.(count);
       return () => { count--; };
     };
-  }, [complete, onReady, total]);
+  }, [complete, onReady, onProgress, total]);
 }
 
 function usePart(source: number, loaded: Loaded['loaded'], addToScene = false) {
@@ -95,12 +93,8 @@ function Surface({ room, visible, onlyFloor, loaded, hidden }: Loaded & { room: 
   const { floorId, wallId, area, x, z, walls } = room;
   const asset = usePart(NATIVE_MODEL_SOURCES[onlyFloor ? floorId : wallId], loaded);
   const cuts = useContext(CutawayContext);
-  const motion = useMemo(() => {
-    if (onlyFloor) return;
-    const front = foregroundMotion(cuts, area);
-    if (front.left || front.back) return front;
-  }, [cuts, area, onlyFloor]);
-  useApartmentWalls(asset, motion, onlyFloor ? undefined : area.backWidth);
+  const motion = useMemo(() => onlyFloor ? undefined : foregroundMotion(cuts, area), [cuts, area, onlyFloor]);
+  useApartmentWalls(asset, motion);
   useApartmentFloor(asset, onlyFloor || floorId === wallId ? area : undefined);
   const names = useMemo(() => {
     if (onlyFloor) return ['Cream floor'];
@@ -155,7 +149,7 @@ const Piece = memo(function Piece({ entry, shown, loaded, lighting, room, progre
   const { object, heading, position } = entry;
   const { modelId, scale, furnitureColor } = object;
   const cuts = useContext(CutawayContext);
-  const cut = entry.wall && cuts.find(c => c.room === room.id && c.side === entry.wall);
+  const cut = entry.wall && cutawayForWall(cuts, room.id, entry.wall);
   const asset = usePart(NATIVE_MODEL_SOURCES[modelId], loaded, shown);
   useFurnitureColor(asset, modelId, furnitureColor);
   useWorkletEffect(() => {
@@ -193,36 +187,11 @@ function roomShadows(room: Room) {
   });
 }
 
-function Shadows({ poses, hidden }: { hidden?: boolean; poses: ReturnType<typeof roomShadows> }) {
-  const { scene, transformManager, renderableManager } = useFilamentContext();
-  const model = useModel(shadowSource, { instanceCount: poses.length, addToScene: false });
-  const asset = model.state === 'loaded' ? model.asset : undefined;
-  useWorkletEffect(() => {
-    'worklet';
-    if (!asset?.isValid || hidden) return;
-    const instances = asset.getAssetInstances();
-    if (instances.length !== poses.length) return;
-    for (let i = 0; i < instances.length; i++) {
-      const pose = poses[i];
-      transformManager.setTransform(instances[i].getRoot(), transformManager.createIdentityMatrix()
-        .scaling(pose.scale).rotate(pose.heading, [0, 1, 0]).translate(pose.position));
-    }
-    const shadows = asset.getRenderableEntities();
-    for (const entity of shadows) {
-      renderableManager.setCastShadow(entity, false);
-      renderableManager.setReceiveShadow(entity, false);
-    }
-    scene.addEntities(shadows);
-    return () => { 'worklet'; scene.removeEntities(shadows); };
-  });
-  return null;
-}
-
 function Rooms({ rooms, visible, loaded, hidden, lighting }: Loaded & { rooms: Apartment; visible: Walls; lighting?: Lighting }) {
   const shadows = useMemo(() => rooms.flatMap(roomShadows), [rooms]);
   const progress = useSharedValue<CurtainProgress>({});
   return <>
-    {shadows.length > 0 && <Shadows key={shadows.length} poses={shadows} hidden={hidden}/>}
+    {shadows.length > 0 && <StaticShadows key={shadows.length} poses={shadows} hidden={hidden}/>}
     {rooms.map(room => <Surface hidden={hidden} key={room.id} room={room} visible={visible} loaded={loaded}/>)}
     {rooms.map(room => room.floorId !== room.wallId &&
       <Surface hidden={hidden} key={room.id + '-floor'} room={room} visible={visible} onlyFloor loaded={loaded}/>)}
@@ -232,39 +201,32 @@ function Rooms({ rooms, visible, loaded, hidden, lighting }: Loaded & { rooms: A
   </>;
 }
 
-// Mounted for the entire lifetime of each prewarmed native stage. Editing
-// removes drawables from the scene while retaining their decoded assets.
-export const ApartmentSurroundings = memo(function ApartmentSurroundings({
-  planRef, id, hidden, onReady, daylight, clock, active, lightning, reduceMotion,
-}: Lighting & {
-  daylight?: Daylight;
-  planRef: RefObject<FloorPlanRooms>; id: HomeRoomId; hidden: boolean; onReady: () => void;
+// The live renderer draws all furniture, lights and weather together.
+// Only the architecture is extracted from the individual finish assets here.
+export const ApartmentSurroundings = memo(function ApartmentSurroundings({ planRef, id, onReady }: {
+  planRef: RefObject<FloorPlanRooms>; id: HomeRoomId; onReady: () => void;
 }) {
   const subscribe = useCallback((notify: () => void) => watchFloorPlan(planRef, notify), [planRef]);
   const plan = useSyncExternalStore(subscribe, () => planRef.current);
-  const rooms = useMemo(() => buildApartment(plan, 14, id), [plan, id]);
-  const { anchor, neighbors, visible } = useMemo(() => focusApartment(rooms, id), [rooms, id]);
-  const lighting = useMemo(() => ({ clock, active, lightning, reduceMotion }), [clock, active, lightning, reduceMotion]);
-  const { lamps, windows } = useMemo(() => neighboringLights(plan, anchor.area), [plan, anchor.area]);
-  const loaded = useReadiness(neighbors, onReady, rooms.every(r => !!plan[r.id]));
+  const { anchor, rooms, visible } = useMemo(() => {
+    const layout = buildApartment(plan, 0, id);
+    const anchor = layout.find(room => room.id === id)!;
+    return { anchor, visible: apartmentWalls(0), rooms: layout.map(room => ({
+      ...room, x: room.x - anchor.x, z: room.z - anchor.z,
+    })) };
+  }, [plan, id]);
+  const loaded = useReadiness(rooms, onReady, rooms.every(r => !!plan[r.id]));
   return <>
-    <Shell anchor={anchor} visible={visible} loaded={loaded} hidden={hidden}/>
-    {!hidden && lamps.map(object =>
-      <NativeLampLight key={object.instanceId} object={object} active={active}/>)}
-    {!hidden && daylight && windows.map(({ object, curtains }) =>
-      <NativeWindowLight key={object.instanceId} object={object} curtains={curtains} daylight={daylight}
-        active={active} lightning={lightning}/>)}
-    <Rooms lighting={lighting} rooms={neighbors} visible={visible} loaded={loaded} hidden={hidden}/>
+    <Shell anchor={anchor} visible={visible} loaded={loaded}/>
+    <Rooms rooms={rooms} visible={visible} loaded={loaded}/>
   </>;
 });
 
 // One static scene. The full room's physics, interactions, and cat animator
 // stay with the playable stage instead of being replicated per room.
-const Furnishings = memo(function Furnishings({ rooms, quarter, onReady }: {
-  rooms: Apartment; quarter: number; onReady: () => void;
-}) {
+const Furnishings = memo(function Furnishings({ rooms, quarter, onReady, onProgress }: Omit<Props, 'frame'>) {
   const visible = useMemo(() => apartmentWalls(quarter), [quarter]);
-  const loaded = useReadiness(rooms, onReady);
+  const loaded = useReadiness(rooms, onReady, true, onProgress);
   const { lightManager } = useFilamentContext();
   return <>
     <EnvironmentalLight source={environment} intensity={13_000}/>
@@ -275,9 +237,9 @@ const Furnishings = memo(function Furnishings({ rooms, quarter, onReady }: {
   </>;
 });
 
-type Props = { rooms: Apartment; quarter: number; frame: ApartmentCamera; onReady: () => void };
+type Props = { rooms: Apartment; quarter: number; frame: ApartmentCamera; onReady: () => void; onProgress?: (count: number) => void };
 
-function Scene({ rooms, quarter, frame, onReady }: Props) {
+function Scene({ rooms, quarter, frame, onReady, onProgress }: Props) {
   const { camera } = useFilamentContext();
   const { eye, target, unit, width, height, dx, dy } = frame;
   const cx = width / 2 + dx, cy = height / 2 + dy;
@@ -286,7 +248,7 @@ function Scene({ rooms, quarter, frame, onReady }: Props) {
     camera.setOrthographicProjection(-cx / unit, (width - cx) / unit, (cy - height) / unit, cy / unit, 1, 45);
     camera.lookAt(eye, target, [0, 1, 0]);
   }}>
-    <Furnishings rooms={rooms} quarter={quarter} onReady={onReady}/>
+    <Furnishings rooms={rooms} quarter={quarter} onReady={onReady} onProgress={onProgress}/>
   </FilamentView>;
 }
 

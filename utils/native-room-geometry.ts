@@ -118,6 +118,8 @@ export type NativeRoomWorld = {
 };
 export type CatBrushPass = { from: Vec3; to: Vec3; side: number; instanceId: string };
 export type NativeTravel = {
+  apartmentEntry?: Vec3;
+  apartment?: import('@/constants/home-rooms').HomeRoomId;
   /** Retain the planner's footprint for narrow aisles and open door approaches. */
   navigation?: Pick<NativeRoomWorld, 'radius' | 'kitchenNavigation' | 'fridgeDoorClearance' | 'toyClearance'>;
   sleepPose?: CatSleepPose;

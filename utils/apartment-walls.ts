@@ -1,4 +1,4 @@
-import { CUTAWAYS, PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
+import { CUTAWAYS, PANEL_CUTAWAYS, PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
 import { projectWorld } from '@/utils/native-room-geometry';
 import { APARTMENT_ZOOM } from '@/utils/room-camera';
 
@@ -14,26 +14,56 @@ function ease(start: number, end: number, t: number) {
   return u * u * (3 - 2 * u);
 }
 
-// Use the same projected centres as dragApartment. Distances are in viewport
-// widths so either preloaded scene shows the same cut at the snap point.
+// Use the same projected centres as dragApartment, in viewport widths.
 export function cutawayStops(origin: ApartmentFloor) {
   const stops = PLAN_ROOMS.map(({ id, x, z }) => ({
     id, ...projectWorld([origin.x - x, .9, origin.z - z], APARTMENT_ZOOM),
   }));
-  return CUTAWAYS.map(cut => {
+  // Only the primary cuts own a stepped return or facade in the shell.
+  const walls = [
+    ...CUTAWAYS.map(cut => ({ ...cut, mesh: 'Cut-' + cut.target, alsoFrom: undefined })),
+    ...PANEL_CUTAWAYS.map(cut => ({ ...cut, mesh: undefined, exterior: false })),
+  ];
+  return walls.map(cut => {
     const target = stops.find(stop => stop.id === cut.target)!;
     // Keep each cut inside its own half of the distance to every neighbor.
     // A diagonal swipe past a room must not pull down an unrelated wall.
     const radius = .45 * Math.min(...stops.filter(stop => stop !== target)
       .map(stop => Math.hypot(target.x - stop.x, target.y - stop.y)));
-    return { ...cut, x: target.x, y: target.y, radius };
+    const end = stops.find(stop => stop.id === cut.alsoFrom);
+    const span = end ? { id: end.id, x: end.x - target.x, y: end.y - target.y } : undefined;
+    return { ...cut, x: target.x, y: target.y, radius, span };
   });
+}
+
+// Each panel, its trim and mounted items use a single animation.
+export function cutawayForWall<T extends { room: string; side: string }>(
+  cuts: readonly T[], room: ApartmentFloor['id'] | undefined, side: 'N' | 'E' | 'S' | 'W',
+) {
+  return cuts.find(cut => cut.room === room && cut.side === side);
 }
 
 export function cutawayProgress(distance: number, radius: number, reduceMotion: boolean) {
   'worklet';
   const t = distance / radius;
   return reduceMotion ? (t < .5 ? 0 : 1) : ease(.18, 1, t);
+}
+
+// Keep a shared wall down along the swipe between its two views. A diagonal
+// passing through the dining area from another room must not trigger it.
+export function wallProgressAt(cut: ReturnType<typeof cutawayStops>[number], x: number, y: number,
+  focus: ApartmentFloor['id'] | undefined, reduceMotion: boolean, browsing = true) {
+  'worklet';
+  const span = cut.span;
+  const lowered = focus === cut.target || (span && focus === span.id);
+  if (!browsing) return lowered ? 0 : 1;
+  let dx = x - cut.x, dy = y - cut.y;
+  if (span && lowered) {
+    const t = Math.max(0, Math.min(1, (dx * span.x + dy * span.y) / (span.x * span.x + span.y * span.y)));
+    dx -= t * span.x;
+    dy -= t * span.y;
+  }
+  return cutawayProgress(Math.hypot(dx, dy), cut.radius, reduceMotion);
 }
 
 export function wallHeight(progress: number, axis: 0 | 2) {
