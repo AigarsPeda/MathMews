@@ -8,7 +8,7 @@ import { CAT_FURNITURE, isFurniturePerch } from '@/constants/cat-furniture';
 import { catJourneyGait } from '@/utils/native-cat-gaits';
 import { steerCatPath, roundCatPath, catPacedPath, catClimbArc, catJumpPoint, catJumpAim, catJumpDuration, catJumpEffort, catWalkTiming } from '@/utils/native-cat-locomotion';
 import { catLandingPoints } from '@/utils/native-cat-shortcuts';
-import { catFlightClear } from '@/utils/native-cat-traversal';
+import { catFlightClear, catCrawlClear, catTopWalkClear } from '@/utils/native-cat-clearance';
 import { CURTAIN_FABRIC_BOUNDS, isBathroomLightDecorationId, isCurtainDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import { isRockingChair, isCatSeatDecorationId, isSeatingSofaDecorationId } from "@/constants/sofa-decorations";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
@@ -331,14 +331,20 @@ export function buildNativeRoomWorld(options: {
   return world;
 }
 
-function findTraversalApproach(start: Vec3, points: Vec3[], world: NativeRoomWorld): Vec3[] | undefined {
-  const links = catRouteLinks(world);
-  if (!links.length) return undefined;
-  for (const point of points) {
-    const path = searchRoomRoute(start,point,world,links).path;
-    if (hasNativeArrived(path.at(-1)!,point)) return path;
-  }
-  return undefined;
+/** Preserve the preferred viewing angle when it is reachable on foot.
+ * Behind a barrier, search all remaining approach points together. Trying
+ * every angle separately could exhaust the same floor component 64 times. */
+function findReachableApproach(start: Vec3, points: Vec3[], world: NativeRoomWorld): Vec3[] | undefined {
+  if (!points.length) return;
+  const preferred = findRoomPath(start, points[0], world);
+  if (pathLength([preferred.at(-1)!, points[0]]) < .001) return preferred;
+  return approachOverFurniture(start, points, world);
+}
+
+function approachOverFurniture(start: Vec3, points: Vec3[], world: NativeRoomWorld) {
+  if (!points.length) return;
+  const route = searchRoomRoute(start, points[0], world, catRouteLinks(world), points);
+  return route.path.length > 1 ? route.path : undefined;
 }
 /** A nearby three-quarter view is as good as facing the viewer head-on. */
 function facingPenalty(heading: number) {
@@ -370,11 +376,7 @@ export function findFoodBowlApproach(start: Vec3, bowl: NativeRoomObject, world:
     candidates.push({ point, cost: approachCost(start, point, angle, world.catScale) });
   }
   candidates.sort((a, b) => a.cost - b.cost);
-  for (const { point } of candidates) {
-    const path = findRoomPath(start, point, world);
-    if (pathLength([path.at(-1)!, point]) < .02) return path;
-  }
-  return findTraversalApproach(start,candidates.map(candidate => candidate.point),world);
+  return findReachableApproach(start, candidates.map(candidate => candidate.point), world);
 }
 /** Try reachable leaves from free floor positions, including corner approaches. */
 export function findPlantApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
@@ -638,15 +640,17 @@ export function findSeatApproach(start: Vec3, object: NativeRoomObject, world: N
     }
   }
   candidates.push(...fartherApproaches);
+  const origin = fromSupport ? world.home : start;
+  const takeoffs: Vec3[] = [];
   for (const point of candidates) {
     if (!isFree(point, world) || !isNativeJumpClear(point, seat, world, object.instanceId)
       || !isNativeJumpClear(seat, point, world, object.instanceId)) continue;
     // An elevated source is not a floor-route origin. Keep the destination's
     // later exit connected to the room instead of an isolated floor pocket.
-    const path = findRoomPath(fromSupport ? world.home : start, point, world);
-    if (pathLength([path.at(-1)!, point]) < .05) return point;
+    if (!takeoffs.length && hasNativeArrived(findRoomPath(origin, point, world).at(-1)!, point)) return point;
+    takeoffs.push(point);
   }
-  return undefined;
+  return approachOverFurniture(origin, takeoffs, world)?.at(-1);
 }
 
 /** Kitchen passages need the head/torso envelope, rather than a circle large
@@ -946,16 +950,7 @@ function findKitchenFloorApproach(start: Vec3, object: NativeRoomObject, world: 
     const path = findRoomPath(start, point, world);
     if (hasNativeArrived(path.at(-1)!, point)) return point;
   }
-  // A free destination may only connect through a low furniture passage.
-  // Use the same crawl/step connections as the journey that will execute it.
-  if (candidates.length) {
-    const links = catRouteLinks(world);
-    if (links.length) for (const point of candidates) {
-      const route = searchRoomRoute(start, point, world, links);
-      if (hasNativeArrived(route.path.at(-1)!, point)) return point;
-    }
-  }
-  return undefined;
+  return approachOverFurniture(start, candidates, world)?.at(-1);
 }
 
 export function findInvestigateApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
@@ -988,8 +983,7 @@ export function findInvestigateApproach(start: Vec3, object: NativeRoomObject, w
   const low = object.max[1] < FLOOR_Y + world.catScale;
   const cost = (p: Vec3) => approachCost(start, p, Math.atan2(object.position[0]-p[0], object.position[2]-p[2]), low ? world.catScale : 0);
   points.sort((a,b) => cost(a) - cost(b));
-  return points.find(point => isFree(point,world) && hasNativeArrived(findRoomPath(start,point,world).at(-1)!,point))
-    ?? findTraversalApproach(start,points.filter(point=>isFree(point,world)),world)?.at(-1);
+  return findReachableApproach(start, points.filter(point => isFree(point, world)), world)?.at(-1);
 }
 
 /** Animation completion is not proof that navigation reached its endpoint. */
@@ -1001,6 +995,7 @@ export function findBathroomApproach(start: Vec3, object: NativeRoomObject, worl
   if (!object.bathroom) return undefined;
   const contact = object.bathroom.contact;
   if (!isFree(contact, world, object.instanceId)) return undefined;
+  const takeoffs: Vec3[] = [];
   const span = object.bathroom.kind === 'bath' ? Math.PI : object.bathroom.kind === 'shower' ? Math.PI / 2 : Math.PI / 4;
   for (let i = 0; i < 33; i++) {
     const turn = i % 2 ? (i + 1) / 2 : -i / 2;
@@ -1020,10 +1015,10 @@ export function findBathroomApproach(start: Vec3, object: NativeRoomObject, worl
     if (!isFree(point, world)) continue;
     if (!isNativeJumpClear(point, contact, world, object.instanceId)
       || !isNativeJumpClear(contact, point, world, object.instanceId)) continue;
-    const path = findRoomPath(start, point, world);
-    if (pathLength([path.at(-1)!, point]) < .05) return point;
+    if (!takeoffs.length && hasNativeArrived(findRoomPath(start, point, world).at(-1)!, point)) return point;
+    takeoffs.push(point);
   }
-  return undefined;
+  return approachOverFurniture(start, takeoffs, world)?.at(-1);
 }
 
 // The two mittens meet roughly .7 rig units in front of the root. Prefer
@@ -1230,13 +1225,16 @@ function resolveStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destin
     // would leave a clear trajectory ending in midair.
     const valid = object && !object.opened && pathLength([step.climb.path[0], start]) < .001 &&
       step.climb.legs?.every(leg => {
-        if (leg.kind !== 'hop') return leg.path.every((p, i) => !i || clearLine(leg.path[i - 1], p, world));
         const landing = leg.path.at(-1)!;
+        if (leg.animation === 'crawl') return catCrawlClear(leg.path[0], landing, world);
+        if (leg.kind === 'walk' && !leg.supportId)
+          return leg.path.every((p, i) => !i || clearLine(leg.path[i - 1], p, world));
         if (landing[1] > FLOOR_Y) {
           const support = world.objects.find(item => item.instanceId === leg.supportId);
           if (!support || !catLandingPoints(support, world).some(p => pathLength([p, landing]) < .001)) return false;
         }
-        return catFlightClear(leg.path[0], landing, leg.arcHeight!, world);
+        return leg.kind === 'walk' ? catTopWalkClear(leg.path[0], landing, world)
+          : catFlightClear(leg.path[0], landing, leg.arcHeight!, world);
       });
     route = valid ? step.climb : object && climbToWorktop(start, object, world);
     if (route && !hasNativeArrived(route.path.at(-1)!, target)) route = undefined;

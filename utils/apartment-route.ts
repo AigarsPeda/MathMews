@@ -6,7 +6,7 @@ import { clearLine, clearOfFurniture, isFree } from '@/utils/native-room-collisi
 import { FLOOR_Y, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-geometry';
 import { catScreenPoint, prepareNativeStep } from '@/utils/native-room-world';
 import { buildRoomActivity, type RoomActivityCommand, type RoomActivityOptions } from '@/utils/room-activities';
-import { catShortcuts } from '@/utils/native-cat-shortcuts';
+import { buildCatTraversalLinks } from '@/utils/native-cat-traversal';
 import { paceCatLegs, pathLength, searchFloor, type CatRoute } from '@/utils/native-room-navigation';
 
 type Worlds = Partial<Record<HomeRoomId, NativeRoomWorld>>;
@@ -76,7 +76,7 @@ function apartmentShortcuts(worlds: Worlds, scale: number, free: (p: Vec3) => bo
     const world = worlds[id];
     if (!world) return [];
     const global = ([u, y, v]: Vec3): Vec3 => [u + x, y, v + z];
-    return catShortcuts(world, p => isFree(p, world) && free(global(p))).flatMap(link => {
+    return buildCatTraversalLinks(world, p => isFree(p, world) && free(global(p))).flatMap(link => {
       const from = global(link.from), to = global(link.to);
       if (walls.some(([left, top, right, bottom]) =>
         Math.max(from[0], to[0]) >= left - margin && Math.min(from[0], to[0]) <= right + margin &&
@@ -119,7 +119,8 @@ export function apartmentRoute(worlds: Worlds, from: HomeRoomId, to: HomeRoomId,
   // Only the last floor stretch may merge with the next task. Smoothing
   // across a takeoff would turn a jump into a walk through the furniture.
   const tail = route.legs?.at(-1);
-  const approach = tail ? tail.kind === 'walk' ? tail.path : [end] : route.path;
+  const floorTail = tail?.kind === 'walk' && !tail.supportId;
+  const approach = tail ? floorTail ? tail.path : [end] : route.path;
   const samplesOnRoute = catPacedPath(roundCatPath(approach, .85 * scale, clear), scale);
   // Join the two floor paths before playback so the cat doesn't wait for
   // a room update mid-stride. Recheck local samples against apartment walls.
@@ -152,7 +153,7 @@ export function apartmentRoute(worlds: Worlds, from: HomeRoomId, to: HomeRoomId,
   }
   const through = !!apartmentEntry;
   if (route.legs) {
-    const prefix = tail?.kind === 'walk' ? route.legs.slice(0, -1) : route.legs;
+    const prefix = floorTail ? route.legs.slice(0, -1) : route.legs;
     const steps = prefix.map(leg => ({ ...leg, path: leg.path.map(local) }));
     if (path.length > 1) steps.push({ kind: 'walk', path, duration: 0 });
     const legs = paceCatLegs(steps, scale, 'roomTravel', through);

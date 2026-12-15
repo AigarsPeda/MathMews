@@ -1,5 +1,7 @@
 /** Route and play the actual apartment packs. No hand-coded landing coordinates. */
 import assert from 'node:assert/strict';
+import { buildCatNavigation, navigationOverride } from './3d/build-cat-furniture.mjs';
+import { relocate } from './fixtures/furniture-transfers.mjs';
 import {load,openSkin,resetCatActor,render,drawCat,actorState,actorBones,idle,walking,enableActorCrossfade} from './check-cat-turning.mjs';
 
 const w = load('@/utils/native-room-world');
@@ -7,7 +9,8 @@ const { buildRoomActivity } = load('@/utils/room-activities');
 const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
 const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { catLandingPoints } = load('@/utils/native-cat-shortcuts');
-const { catFlightClear } = load('@/utils/native-cat-traversal');
+const { catFlightClear, catTopWalkClear } = load('@/utils/native-cat-clearance');
+assert.deepEqual(JSON.parse(JSON.stringify(load('@/constants/cat-navigation.json'))), buildCatNavigation());
 const { catMotionSample } = load('@/utils/native-cat-locomotion');
 
 function furnished(pack) {
@@ -67,6 +70,8 @@ enableActorCrossfade();
 for (const pack of ['suiteKitchen', 'suiteGraphiteKitchen', 'suiteModernKitchen']) {
   const options = furnished(pack), world = options.nativeWorld;
   const sink = world.objects.find(o => o.modelId.includes('Sink'));
+  for (const stove of world.objects.filter(o => o.modelId.includes('Induction')))
+    assert.equal(catLandingPoints(stove, world).length, 0, 'Never land on a hob');
   const inspect = room => buildRoomActivity(room, 0, 'investigate', sink.instanceId);
   const plan = inspect(options);
   assert.ok(!inspect({ ...options, nativeStepCompletion: false }).steps[0].climb);
@@ -127,3 +132,113 @@ for (const pack of ['suiteKitchen', 'suiteGraphiteKitchen', 'suiteModernKitchen'
   assert.ok(close(at, world.home));
 }
 console.log('Verified floor detours, sofa and table landings, vaults, stool → island → tap, invalidated climbs and real actor return.');
+
+// Build a course entirely from the store, at the same cat scale as a room pack.
+{
+  const options = furnished('suiteOffice');
+  const place = (decorationId, instanceId, x, z, scale = 1) => {
+    const item = { decorationId, instanceId, scale, rotationDegrees: 0, offset: { x: 0, y: 0 } };
+    const room = w.buildNativeRoomWorld({ ...options, decorations: [item], toys: [] });
+    return relocate(room.objects[0], x, z);
+  };
+  const start = [-2.1, w.FLOOR_Y, 0], end = [2.1, w.FLOOR_Y, 0];
+  const objects = [
+    place('livingPouf', 'up', -1.45, 0), place('deskOffice', 'bridge', 0, 0, 1.5),
+    place('livingPouf', 'down', 1.45, 0), place('bedroomWardrobe', 'north', 0, -1.45, 1.8),
+    place('bedroomWardrobe', 'south', 0, 1.45, 1.8),
+  ];
+  const world = { ...options.nativeWorld, home: start, objects };
+  assert.equal(w.findRoomPath(start, end, world).length, 1);
+  const { searchRoomRoute } = load('@/utils/native-room-navigation');
+  const alreadyThere = searchRoomRoute(start, end, world, [], [end, start]);
+  assert.ok(close(alreadyThere.path.at(-1), start), 'Do not snap to an unreachable first choice');
+  const route = w.findCatRoomRoute(start, end, world);
+  assert.ok(close(route.path.at(-1), end));
+  assert.deepEqual(Array.from(route.legs, l => l.supportId).filter(Boolean), ['up', 'bridge', 'bridge', 'down', 'down']);
+  for (const id of ['up', 'down']) {
+    const changed = { ...world, objects: objects.filter(o => o.instanceId !== id) };
+    assert.equal(w.findCatRoomRoute(start, end, changed).path.length, 1, 'Both poufs are needed at this desk height');
+  }
+}
+
+// The names and layout here do not occur in the store or planner. Only the
+// geometry of a marked board and the ordinary live collision bounds are given.
+{
+  const floor = w.FLOOR_Y, start = [-2.12, floor, 0], end = [2.12, floor, 0];
+  const box = (instanceId, x, z, width, depth, h) => ({
+    instanceId, modelId: 'unknown', solid: true, movable: false, position: [x, floor, z], scale: 1, heading: 0,
+    min: [x - width/2, floor, z - depth/2], max: [x + width/2, floor + h, z + depth/2],
+  });
+  const platform = (key, x, width, depth, height) => {
+    const modelId = 'new-' + key;
+    const points = [-width/2, width/2].flatMap(u => [-depth/2, depth/2].map(v => [u, height, v]));
+    const supportSurfaces = navigationOverride(modelId, [{ name: 'Cat platform.001', points }]);
+    assert.equal(supportSurfaces.length, 1);
+    assert.equal(navigationOverride(modelId, [{ name: 'Cat platform', points },
+      { name: 'Cat hazard.002', points }]).length, 0);
+    w.NATIVE_MODEL_CATALOG[modelId] = { supportSurfaces };
+    return { ...box(key, x, 0, width, depth, height), modelId };
+  };
+  const platforms = [platform('left', -1.56, .46, .53, .45), platform('middle', 0, 2.1, 1, .9),
+    platform('right', 1.56, .46, .53, .45)];
+  const objects = [...platforms, box('wall1', 0, -1.5, 2.1, 2, 2.4), box('wall2', 0, 1.5, 2.1, 2, 2.4)];
+  const world = { width: 390, height: 394, catScale: .24, radius: .132, home: start, objects };
+  const cross = items => w.findCatRoomRoute(start, end, { ...world, objects: items });
+  assert.equal(w.findRoomPath(start, end, world).length, 1);
+  const route = cross(objects);
+  assert.deepEqual(Array.from(route.legs, l => l.animation ?? l.kind),
+    ['walk', 'jumpOn', 'jumpOn', 'walk', 'jumpOff', 'jumpOff', 'walk']);
+  assert.ok(close(route.path.at(-1), end));
+  const bridge = route.legs[3];
+  assert.equal(bridge.supportId, 'middle');
+  assert.ok(w.pathLength(bridge.path) > 5.55 * world.catScale, 'Cross the long top on foot');
+  const lamp = { ...box('lamp', 0, 0, .27, .25, 1.5), min: [-.135, floor + .9, -.125], supportId: 'middle' };
+  const detour = cross([...objects, lamp]);
+  assert.ok(close(detour.path.at(-1), end) && detour.path.some(p => p[1] > floor + .85 && Math.abs(p[2]) > .26));
+  for (const leg of detour.legs) {
+    if (leg.supportId === 'middle' && leg.kind === 'walk')
+      assert.ok(catTopWalkClear(...leg.path, { ...world, objects: [...objects, lamp] }));
+  }
+  for (const change of [{ opened: true }, { movable: true }, { supportId: 'loose' }, { scale: .3 }])
+    assert.equal(cross([{ ...platforms[0], ...change }, ...objects.slice(1)]).path.length, 1);
+  assert.equal(cross(objects.slice(1)).path.length, 1, 'No stepping stone, no reachable route');
+  assert.equal(cross([]).legs, undefined, 'Clearing the course restores the direct walk');
+  const rotate = ([x, y, z]) => [-z, y, x];
+  const rotated = objects.map(o => ({ ...o, position: rotate(o.position), heading: Math.PI / 2,
+    min: [-o.max[2], o.min[1], o.min[0]], max: [-o.min[2], o.max[1], o.max[0]] }));
+  const again = w.findCatRoomRoute(rotate(start), rotate(end), { ...world, objects: rotated });
+  assert.ok(close(again.path.at(-1), rotate(end)) && again.legs.filter(l => l.kind === 'hop').length === 4);
+  const row = [box('low1', -.16, 0, .2, 5, .3), box('low2', .16, 0, .2, 5, .3)];
+  const vault = cross(row);
+  assert.equal(vault.legs.filter(l => l.kind === 'hop').length, 1, 'A pair with no gap can be vaulted together');
+  const panel = { min: [-.25, .65, -2.5], max: [.25, .78, 2.5] };
+  const tunnel = { ...box('arch', 0, 0, .5, 5, .8), collisionBoxes: [panel,
+    box('post1', 0, 2.4, .5, .1, .7), box('post2', 0, -2.4, .5, .1, .7)] };
+  assert.ok(cross([tunnel]).legs.some(l => l.animation === 'crawl'));
+  assert.equal(cross([tunnel, box('plug', 0, 0, .2, 5, .6)]).path.length, 1);
+
+  // The actual Eat request must reach the bowl beyond the barrier. Play the
+  // prepared route with the shipped rig, including a walk above floor level.
+  const bowl = { ...box('dish', 2.07, .65, .23, .23, .1), modelId: 'bowlBlue' };
+  const kitchen = { ...world, objects: [...objects, bowl] };
+  const options = { ...living, nativeWorld: kitchen, decorations: [
+    { instanceId: 'dish', decorationId: 'bowlBlue', offset: { x: 0, y: 0 } },
+  ] };
+  const plan = buildRoomActivity(options, 0, 'bowlEat', 'dish');
+  const { native } = w.prepareNativeStep(plan, plan.steps[0], w.catScreenPoint(start, kitchen), kitchen, floor);
+  assert.ok(!native.blocked && native.legs.some(l => l.kind === 'walk' && l.supportId === 'middle'));
+  resetCatActor();
+  render({ active: true, world: kitchen, playback: idle });
+  drawCat(0);
+  let completions = 0, onTop = 0;
+  render({ active: true, world: kitchen, playback: walking, travel: { ...native, awaitCompletion: true },
+    activityKey: 'obstacle-meal', onRoomStepComplete: () => completions++ });
+  for (let frame = 0; frame < (native.duration + 1.8) * 60; frame++) {
+    drawCat(1 / 60);
+    const p = actorState().position;
+    if (Math.abs(p[0]) < .7 && Math.abs(p[1] - floor - .9) < .001) onTop++;
+  }
+  assert.ok(onTop > 30 && completions === 1 && close(actorState().position, native.path.at(-1)));
+  for (const piece of platforms) delete w.NATIVE_MODEL_CATALOG[piece.modelId];
+  console.log('Verified a new rotated obstacle course, tabletop detours, grouped vaults, a tunnel and the native meal approach.');
+}

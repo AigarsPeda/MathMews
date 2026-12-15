@@ -1,13 +1,12 @@
 import { catJourneyGait, type CatGait } from '@/utils/native-cat-gaits';
 import { steerCatPath, roundCatPath, catPacedPath, catWalkTiming, CAT_LANDING_WALK_PHASE, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { catTurnDuration } from '@/utils/native-cat-turn';
-import { catShortcuts } from '@/utils/native-cat-shortcuts';
-import { buildCatTraversalLinks, type CatTraversalLink } from '@/utils/native-cat-traversal';
+import { buildCatTraversalLinks, catCrawlLinks, type CatTraversalLink } from '@/utils/native-cat-traversal';
 import { type Vec3, FLOOR_Y, type NativeRoomWorld, type NativeRoomObject, type CatBrushPass, type NativeTravel } from '@/utils/native-room-geometry';
 import { isFree, clearLine } from '@/utils/native-room-collisions';
 
 export function findCatCrawlPass(world: NativeRoomWorld, turn: number) {
-  const links=buildCatTraversalLinks(world,point=>isFree(point,world)).filter(link=>link.leg.animation==='crawl');
+  const links=catCrawlLinks(world,point=>isFree(point,world));
   return links[turn%links.length];
 }
 
@@ -112,7 +111,7 @@ export function paceCatLegs(legs: CatMotionLeg[], scale: number, intent: string,
   return legs.map((leg, index) => {
     if (leg.kind === 'walk' && !leg.animation) {
       const path = catPacedPath(leg.path, scale);
-      const pace = gait ?? catJourneyGait(intent, pathLength(path), scale);
+      const pace = leg.supportId ? 'walk' : gait ?? catJourneyGait(intent, pathLength(path), scale);
       return { ...leg, path, ...catWalkTiming(path, scale, pace, roomy, through && index === legs.length - 1) };
     }
     const next = legs[index + 1];
@@ -124,12 +123,18 @@ export function paceCatLegs(legs: CatMotionLeg[], scale: number, intent: string,
 
 export function catRouteLinks(world: NativeRoomWorld) {
   const free = (point: Vec3) => isFree(point, world);
-  return [...buildCatTraversalLinks(world, free), ...catShortcuts(world, free)];
+  return buildCatTraversalLinks(world, free);
 }
 
 /** A* over floor cells and directed furniture connections. Costs include jump recovery. */
 export function findCatRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorld): CatRoute {
   if (clearLine(start, target, world)) return { path: [start, target] };
+  // Prefer a stable floor approach while a door is swinging. Keep the
+  // same traversal fallback for a target cut off by an obstacle course.
+  if (world.fridgeDoorClearance) {
+    const floor = searchRoomRoute(start, target, world);
+    if (floor.path.length > 1) return floor;
+  }
   return searchRoomRoute(start, target, world, catRouteLinks(world));
 }
 
@@ -138,8 +143,8 @@ export function findCatRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWor
 export function climbToWorktop(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld) {
   const free = (point: Vec3) => isFree(point, world);
   if (!free(start) || object.opened) return;
-  const links = catShortcuts(world, free, object);
-  const reachable = [...new Set(links.filter(link => link.leg.supportId === object.instanceId).map(link => link.to))];
+  const links = buildCatTraversalLinks(world, free, object);
+  const reachable = [...new Set(links.filter(link => link.leg.supportId === object.instanceId && link.leg.kind === 'hop' && link.to[1] > FLOOR_Y).map(link => link.to))];
   if (!reachable.length) return;
   const route = searchRoomRoute(start, reachable[0], world, links, reachable);
   return route.legs ? route : undefined;
@@ -192,7 +197,9 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
   const addEdge = (from: number, to: number, leg?: CatMotionLeg) => {
     const distance = pathLength([points[from], points[to]]);
     const cost = leg ? Math.max(distance, leg.duration * 1.8 * scale + .08 * scale) : distance;
-    extra.set(from, [...(extra.get(from) ?? []), { to, leg, cost }]);
+    const outgoing = extra.get(from);
+    if (outgoing) outgoing.push({ to, leg, cost });
+    else extra.set(from, [{ to, leg, cost }]);
   };
   const anchors = new Map<string, number>();
   const anchor = (p: Vec3) => {
@@ -209,7 +216,9 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
   };
   for (const link of links) addEdge(anchor(link.from), anchor(link.to), link.leg);
   const finish = goals && new Set(goals.map(anchor));
-  const targets = goals ?? [points[last!]];
+  // Include the final chord from the grid to the actual destination so
+  // equal grid routes favor a natural arrival angle at the interaction.
+  const targets = goals ?? [end];
   const heuristic = (p: Vec3) => {
     let best = Infinity;
     for (const q of targets) best = Math.min(best, Math.hypot(p[0] - q[0], p[2] - q[2]));
@@ -245,7 +254,7 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
     }
     return first;
   };
-  const parents = new Map<number, number>(), costs = new Map([[first, 0]]), closed = new Set<number>();
+  const parents = new Map<number, number>(), actions = new Map<number, CatMotionLeg>(), costs = new Map([[first, 0]]), closed = new Set<number>();
   push(first, 0);
   while (open.length) {
     const node = pop(), current = node.id;
@@ -258,6 +267,7 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
         ids.unshift(i);
       }
       const legs: CatMotionLeg[] = [];
+      const traversing = ids.some(id => actions.has(id));
       let floorPath = [start, point(first)];
       const flush = () => {
         const smooth = [floorPath[0]];
@@ -267,12 +277,12 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
           while (to > from + 1 && !clear(floorPath[from], floorPath[to])) to--;
           smooth.push(floorPath[to]); from = to;
         }
-        const path = links.length ? roundCatPath(smooth, .6 * scale, clear) : smooth;
+        const path = traversing ? roundCatPath(smooth, .6 * scale, clear) : smooth;
         const distance = pathLength(path);
         if (distance > 1e-6) legs.push({ kind: 'walk', path, ...catWalkTiming(path, scale) });
       };
       for (let j = 1; j < ids.length; j++) {
-        const leg = extra.get(ids[j - 1])?.find(edge => edge.to === ids[j])?.leg;
+        const leg = actions.get(ids[j]);
         if (leg) { flush(); legs.push(leg); floorPath = [point(ids[j])]; }
         else floorPath.push(point(ids[j]));
       }
@@ -291,17 +301,22 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
         }
       }
       const path = legs.flatMap((leg, index) => index ? leg.path.slice(1) : leg.path);
-      return { path: path.length ? path : [start, end], legs: legs.some(leg => leg.kind === 'hop' || leg.animation === 'crawl') ? legs : undefined };
+      // When already at an alternate approach, the empty walk still ends
+      // there. The first proposed goal may be across an impassable barrier.
+      return { path: path.length ? path : [start, goals ? point(current) : end],
+        legs: legs.some(leg => leg.kind === 'hop' || leg.animation === 'crawl') ? legs : undefined };
     }
     closed.add(current);
-    const visit = (next: number, edgeCost: number) => {
+    const visit = (next: number, edgeCost: number, leg?: CatMotionLeg) => {
       if (closed.has(next)) return;
       const cost = node.cost + edgeCost;
       if (cost < (costs.get(next) ?? Infinity)) {
+        // A crawl and a hop can share endpoints. Keep the actual winning action.
+        if (leg) actions.set(next, leg); else actions.delete(next);
         parents.set(next, current); costs.set(next, cost); push(next, cost);
       }
     };
-    for (const edge of extra.get(current) ?? []) visit(edge.to, edge.cost);
+    for (const edge of extra.get(current) ?? []) visit(edge.to, edge.cost, edge.leg);
     if (current >= count * rows.length) continue;
     for (const dx of [-1, 0, 1])
       for (const dz of [-1, 0, 1]) {
