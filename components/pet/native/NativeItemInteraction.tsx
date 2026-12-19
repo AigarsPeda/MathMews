@@ -21,6 +21,18 @@ export function NativeItemInteraction({ detail, appliances, asset, object, activ
     const entity = asset.getFirstEntityByName(part.node);
     return entity ? [{ ...part, entity }] : [];
   }), [asset, metadata]);
+  // The furnished sink has baked-in brushes. Hide only those four
+  // meshes while the household kit supplies the movable pair.
+  const brushes = useMemo(() => {
+    const stem = object.modelId === 'bathroomSpaVanity' ? 'Bamboo brush'
+      : object.modelId === 'bathroomWcFurniture' ? 'Toothbrush' : undefined;
+    if (!stem) return [];
+    return [stem, stem+'.001', 'Bristles', 'Bristles.001'].flatMap(name => {
+      const node = asset.getFirstEntityByName(name);
+      return node ? [{ node, original: transformManager.getTransform(node) }] : [];
+    });
+  }, [object.modelId, asset, transformManager]);
+  const replaced = useSharedValue(false);
   const hasSpinningParts = parts.some(part => part.mode === 'spin');
   const materials = useMemo(() => asset.getRenderableEntities().flatMap(entity => {
     const authored = metadata.powerMaterials?.find(part => part.node === nameComponentManager.getEntityName(entity));
@@ -41,10 +53,17 @@ export function NativeItemInteraction({ detail, appliances, asset, object, activ
     const previous = state.value;
     const auto = appliances?.value;
     const match = applianceOn(auto, position);
-    const targetOpen = manualOpen || (match && !auto?.heat) ? 1 : 0;
-    const targetPower = manualPower || (match && auto?.heat) ? 1 : 0;
+    const basin = !!auto?.basin && applianceOn({ position: auto.basin }, position);
+    if (brushes.length && replaced.value !== basin) {
+      for (const brush of brushes)
+        transformManager.setTransform(brush.node, basin ? identity.scaling([.0001,.0001,.0001]) : brush.original);
+      replaced.value = basin;
+    }
+    const slide = match ? auto?.doorOpen : undefined;
+    const targetOpen = manualOpen ? 1 : slide ?? (match && !auto?.heat ? 1 : 0);
+    const targetPower = manualPower || (match && auto?.heat) || (basin && auto?.rinse) ? 1 : 0;
     if (!spinning && previous.appliedOpen === targetOpen && previous.appliedPower === targetPower) return;
-    const open = advanceFridge(previous.open, targetOpen, timeSinceLastFrame, reduceMotion);
+    const open = slide !== undefined ? targetOpen : advanceFridge(previous.open, targetOpen, timeSinceLastFrame, reduceMotion);
     if (detail) drawInterior(scene, detail, open > 0);
     const power = advanceFridge(previous.power, targetPower, timeSinceLastFrame, reduceMotion);
     const time = previous.time + (spinning ? Math.min(.067, timeSinceLastFrame) : 0);
@@ -64,6 +83,6 @@ export function NativeItemInteraction({ detail, appliances, asset, object, activ
     }
     if (open !== previous.appliedOpen || power !== previous.appliedPower || time !== previous.time)
       state.value = { open, power, appliedOpen: open, appliedPower: power, time };
-  }, [scene, detail, active, reduceMotion, manualOpen, manualPower, appliances, position, state, parts, spinning, materials, identity, transformManager]);
+  }, [scene, detail, brushes, replaced, active, reduceMotion, manualOpen, manualPower, appliances, position, state, parts, spinning, materials, identity, transformManager]);
   return null;
 }

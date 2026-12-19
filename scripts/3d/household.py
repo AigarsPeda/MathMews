@@ -200,26 +200,42 @@ def box(name, ma, p, size, bevel=1, rot=(0,0,0)):
     return ob
 
 
-def face(f, z):
+def face(f, z, night=False):
     # Local head origin sits on the spectacle bridge.
     skinTone = skin2 if f else skin
     lens = tint if f else smoke
     p = (0, -6, z)
-    loft('Cheeks and chin',skinTone,p,[(-40,3,7,0,-6),(-38,10,14,0,-5),(-32,18,19,0,-4),
-        (-24,24,23,0,-3),(-13,28,26,0,-1),(-1,30,27),(13,30,27),(23,26,25),(31,16,16),(34,4,5)],.97)
+    # Keep the mouth and spectacle bridge in grip space. Round the jaw
+    # towards the ears and leave a continuous curve up to the crown.
+    jaw=21 if f else 24
+    loft('Cheeks and chin',skinTone,p,[(-43,6,8,0,-8),(-41,13,13,0,-6),(-37,18,18,0,-4),
+        (-31,jaw,22,0,-3),(-24,jaw+4,25,0,-2),(-15,31,27,0,-.7),(-8,33,28),
+        (2,33,28),(14,32,28),(24,30,26),(33,23,20),(39,12,13),(41,3,6)],.95,n=24)
     if f:
-        loft('Blunt bob',hair,(0,9,z),[(-43,47,19),(-42,48,20),(-15,41,21),(12,34,21),(24,26,20),(29,10,10)],.73)
+        # One rounded silhouette. Turn the ends of the bob in towards
+        # the jaw, rather than cutting a flat plane through the nape.
+        loft('Bob',hair,(0,11,z),[(-49,18,10,0,3),(-47,30,16,0,2),
+             (-42,39,20),(-34,43,23),(-23,44,25),(-3,41,27),(13,39,26),
+             (24,35,23),(35,28,17),(43,16,10),(46,5,4)],.89,n=24)
         for side in (-1,1):
-            loft('Hair at temple',hair,(side*30,0,z),[(-32,3,8,side*7),(-10,6,15,side*2),
-                (5,5,14),(18,8,15,-side*6),(25,6,9,-side*11)])
-        loft('Straight fringe',hair,(0,-5,z),[(18.8,32,28),(19.8,34,30),
-             (24,34,30),(32,30,27),(40,22,21),(45,12,14),(46.5,2,3)],.85)
+            loft('Temple curl',hair,(side*32,0,z),[(-46,3,7,-side*3,8),(-41,8,13,side*2,5),
+                (-31,9,16,side*3,2),(-17,9,15,side*3,2),(-3,7,17,side*2,-1),
+                (10,7,19,0,-3),(23,8,18,-side*4,-5),(34,6,12,-side*11,-5),(39,3,8,-side*16,-4)],n=16)
+        fringe=loft('Side swept fringe',hair,(0,-4,z),[(15,29,25),(18,35,31),
+             (23,36,32),(30,34,30),(38,29,26),(44,21,19),(48,12,12),(49,3,3)],.93,n=28)
+        for vertex in fringe.data.vertices:
+            co=vertex.co
+            co.z += (co.x*.125+.004*co.x**2)*max(0,1-(co.z-15)/24)
+    elif night:
+        loft('Short hair',hair,(0,3,z),[(-19,18,16),(-12,29,21),(-3,33,23),
+             (11,35,26),(21,34,31,0,-4),(30,31,30,0,-5),(39,23,23,0,-6),
+             (44,14,15,0,-6),(46,4,4,0,-6)],n=24)
+        oval('Swept quiff',hair,(-5,-19,z+30),(29,18,14),(0,-.24,0),n=20)
         for side in (-1,1):
-            loft('Bob side',hair,(side*32,1,z),[(-41,9,13,side*7,5),(-36,10,14,side*6,5),
-                (-4,7,18,side*2,4),(12,6,20,0,-1),(27,7,16,-side*7,-4),(37,4,13,-side*13,-3)])
+            oval('Sideburn',hair,(side*31,-5,z+8),(4.5,13,13),n=12)
     else:
         loft('Hair',hair,(0,3,z),[(-9,29,19),(3,31,21),(18,31,22),(30,24,20),(36,7,9)])
-        hat=loft('Baseball cap',black,p,[(15,31,30),(19,32,31),(28,31,29),(39,25,24),(46,14,16),(49,3,3)])
+        hat=loft('Baseball cap',black,p,[(15,33,31),(19,34,32),(28,33,31),(39,27,25),(46,15,16),(49,3,3)],n=24)
         for vert in hat.data.vertices:
             co = vert.co
             co.z += max(0,-co.y/30) * 12 * max(0,1-(co.z-15)/25)
@@ -242,16 +258,20 @@ def face(f, z):
     for s in (-1,1):
         oval('Ear',skinTone,(s*32,-11,z-9),(8.2,6,9.5),(0,s*.32,0))
         oval('Ear inset',ear,(s*33,-16,z-9),(4.9,1.7,6.2),(0,s*.3,0))
-        if f:
+        if f and not night:
             hoop('Gold hoop',gold,(s*31,-21,z-22),6.2,.95,(0,0,s*.25))
             oval('Stud',gold,(s*31,-20,z-16),(1.6,1.6,1.6))
         x = s*(17.0 if f else 16.0)
-        pipe('Brow',hair,[(s*6,-34,z+12),(s*10,-33,z+14),(s*18,-30,z+14.6),(s*24,-24,z+12)], [.6,1.22,1.22,.3])
+        pipe('Brow',hair,[(s*7,-34,z+10),(s*12,-33,z+11.5),(s*18,-30,z+11.6),(s*23,-26,z+9)], [.5,1.24,1.21,.25])
+        if night:
+            pipe('Lashes',hair,[(s*9,-33.5,z-2),(s*14,-32.2,z-3.1),(s*20,-29,z-1)],[.28,.92,.35])
+            continue
         pipe('Temple',silver,[(x+s*12,-33,z+2),(s*30,-23,z+2),(s*31,-6,z-1)],1.25)
         hoop('Ivory frame',porcelain,(x,-35,z-1),13.65,.96)
         oval('Smoked glass',lens,(x,-35.6,z-1),(13.1,2.1,13.1))
         hoop('Metal bevel',silver,(x,-36.6,z-1),13.05,.36)
-    pipe('Bridge',silver,[(-4,-35,z),(0,-36,z+1),(4,-35,z)],1.1)
+    if not night:
+        pipe('Bridge',silver,[(-4,-35,z),(0,-36,z+1),(4,-35,z)],1.1)
     oval('Nose',skinTone,(0,-33.5,z-11),(3.4,4.2,3.1))
     if f:
         pipe('Cupid’s bow',lip,[(-7,-32.3,z-20),(-3,-33.4,z-19),(0,-33.5,z-19.6),(3,-33.4,z-19),(7,-32.3,z-20)],[.24,1.7,1.5,1.7,.24])
@@ -284,6 +304,8 @@ def blazer(b):
     coat, lapel = graphite,fold
     top = b+211
     loft('Neck',skin,(0,0,b),[(194,16,15,0,-4),(224,13,13,0,-6),(260,13,13,0,-7)])
+    if mobile:
+        pivot('Blazer',(0,0,b+167),parent)
     # One continuous wool shell. The shirt inset, facing and lapel fold
     # follow the same chest sections, meeting at the working button.
     loft('Rib collar',oat,(0,-6,top+2),[(-5,18,19),(4,16,16),(10,15,15)])
@@ -463,6 +485,112 @@ def shoe(x,y,yaw, f):
     box('Heel loop',stitch,local(0,13,24),(5,4,13),1.2,rot)
 
 
+pine = mat('Juniper poplin', '236568', .76, cloth=.12)
+rose = mat('Rose poplin', 'cf6b76', .76, cloth=.12)
+quilt = mat('Cloud quilt', '99bcbc', .8, cloth=.12)
+
+
+def nightwear(f,b,h):
+    # Alternative surfaces follow the very same joint transforms and IK.
+    fabric=rose if f else pine
+    r=.84 if f else 1
+    def layer(key):
+        link=joints[key]
+        return pivot('Night '+key,link['pivot'],link)
+    layer('Head')
+    face(f,h,True)
+    pivot('Night Eyes',joints['Head']['pivot'],joints['Head'])
+    for s in (-1,1):
+        oval('Eye',jet,(s*14,-32,h-.4),(3.8,2.4,4.65))
+        oval('Light',porcelain,(s*14-1,-34.2,h+1.1),(1.05,.74,1.05),n=6)
+    layer('Chest')
+    top=b+180*r
+    collar=h-64
+    loft('Neck',skin2 if f else skin,(0,-5,0),[(top,17,16),(collar,13,13),(h-43,12,12),(h-30,15,15)])
+    for s in (-1,1):
+        oval('Inset shoulder',fabric,(s*42*r,-4,top-3),(19*r,20*r,20*r))
+    layer('Pullover' if f else 'Blazer')
+    waist=b+6
+    loft('Sleep shirt',fabric,(0,0,0),[(waist,60*r,38),(waist+6,61*r,39),
+         (b+32,59*r,38),(b+59,55*r,36),(b+78,50*r,34),(top-32,51*r,36),(top-7,56*r,32),
+         (top+9,54*r,30),(collar-11,40*r,26,0,-3),(collar,19,18,0,-5)],.8,n=20)
+    loft('Collar stand',fabric,(0,-5,collar),[(-7,24,21),(3,20,19),(7,18,18)],n=20)
+    loft('Collar piping',cream,(0,-5,collar),[(3,20.6,19.5),(6,19,18.5)],n=20)
+    loft('Piped hem',cream,(0,0,0),[(waist+4,61*r,39.6),(waist+7,61.4*r,39.6)],.8,n=20)
+    for s in (-1,1):
+        pipe('Revere',cream,[(s*17,-9,collar+3),(s*24,-22,collar-12),(s*17,-31,top-4),
+              (0,-37,top-39)], [4,6,5,1.3])
+    pipe('Placket',cream,[(0,-36,top-37),(0,-34,b+70),(0,-39.5,waist+6)],1.2)
+    for i in range(4):
+        oval('Pearl',porcelain,(4,-39+3*sin(i*pi/3),waist+18+i*(top-waist-64)/3),(2.8,2,2.8))
+    for x,z in [(-26,38),(25,57),(-20,83),(26,107),(-29,121)]:
+        for a in range(5):
+            oval('Petal',cotton,(x*r+3*sin(a*tau/5),-33,b+z*r+3*cos(a*tau/5)),(2,2.4,2) if f else (1.2,2,1.2),n=6)
+        oval('Star',saffron,(x*r,-34,b+z*r),(2.4,2,2.4),n=6)
+    for s in (-1,1):
+        side=str(s)
+        a,e,w=[V(joints[key]['pivot']) for key in ('Sleeve'+side,'Forearm'+side,'Cup' if s>0 else 'Palm-1')]
+        layer('Sleeve'+side)
+        pipe('Cotton sleeve',fabric,[a,a.lerp(e,.28),a.lerp(e,.67),e],[19*r,21*r,20*r,17*r],n=14)
+        oval('Sleeve cap',fabric,a,(20*r,)*3,n=16)
+        layer('Forearm'+side)
+        oval('Elbow',fabric,e,(17*r,)*3)
+        pipe('Sleeve',fabric,[e,e.lerp(w,.32),e.lerp(w,.55),e.lerp(w,.9)],[17*r,18*r,18*r,12*r],n=14)
+        pipe('Piping',cream,[e.lerp(w,.77),e.lerp(w,.82)],[14.5*r,14*r])
+        x=layer('Thigh'+side)['pivot'][0]
+        knee=b*.58
+        loft('Pyjama leg',fabric,(x,0,0),[(knee-21,8,8),(knee-14,18,18),(knee,24,24),
+             (b-24,25,27),(b+12,24,26,-s*3),(b+27,23,24,-s*5),(b+40,19,20,-s*6)],.9)
+        layer('Shin'+side)
+        pipe('Sock',cotton,[(x,0,16),(x,0,64)],12)
+        loft('Cotton leg',fabric,(x,0,0),[(41,21,20),(55,23,22),(knee,24,24),
+             (knee+14,18,18),(knee+21,8,8)],.9)
+        loft('Piping',cream,(x,0,0),[(48,22.7,21.7),(52,23.2,22.2)],.9)
+        layer('Foot'+side)
+        oval('Bed sock',cotton,(x,-13,15),(16,32,15))
+        oval('Toe',fabric,(x,-36,12),(15,15,11))
+
+
+def bedtime_props(root,base):
+    for name,color,day in [('Alex',pine,graphite),('Mia',rose,merino)]:
+        pivot('Brush'+name,base,root)
+        pipe('Handle',color,[base+V((0,0,t)) for t in (-18,-14,8,17,33,40)],[2.5,4,3.8,2.2,2,3])
+        oval('Tip',color,base+V((0,0,40)),(3.5,2.8,5.3))
+        box('Bristles',porcelain,base+V((0,3.5,40)),(6,5,9))
+        for label,cloth in [('Fold',color),('Day',day)]:
+            pivot(label+name,base,root)
+            for i in (-1,1):
+                loft('Folded cotton',cloth,base+V((0,0,i*6)),[(-6,26,21),(-4,30,24),(4,30,24),(6,26,21)],.34)
+            pipe('Edge',cream, [base+V((-24,-23,5)),base+V((0,-24,5)),base+V((24,-23,5))],1.3)
+        pivot('Duvet'+name,base,root)
+        # Drape the two sides down to the mattress. Carry a separate
+        # rounded fold at the top and a little clearance over the toes.
+        def band(start,end,ma,rise):
+            rows=[]
+            for j in range(29 if ma==quilt else 4):
+                y=start+(end-start)*j/(28 if ma==quilt else 3)
+                t=(y+191)/366
+                lofted=14*math.exp(-((t-.82)/.12)**2)+7*math.exp(-((t-.12)/.17)**2)
+                row=[]
+                for x in range(-126,127,9):
+                    u=abs(x)/126
+                    # The origin sits on the existing quilt. Sink the
+                    # lower surface of the hem a little into the bedding.
+                    foot=min(1,max(0,(t-.942)/.083))
+                    z=5+(83+lofted)*(1-u**2.65)*(1-foot**2)
+                    z+=2*cos(.14*x+8*t)+2*sin(t*16+u*4)+rise
+                    row.append(base+V((x,-y+2*sin(.08*x+2*t),z)))
+                rows.append(row+[v-V((0,0,10)) for v in reversed(row)])
+            rings('Eiderdown',ma,rows)
+        band(-191,186,quilt,0)
+        band(-194,-161,cream,3)
+        band(-158,-152,pine,2)
+    pivot('LinenShelf',base,root)
+    box('Linen shelf',cream,base,(418,206,8))
+    pivot('BrushCup',base,root)
+    loft('Stoneware cup',cream,base,[(-22,15,15),(-19,18,18),(22,20,20),(22,17,17),(-15,15,15)])
+
+
 def household_props(root):
     """Author portable objects in grip space, export one shared kit for the apartment."""
     base = V(root['pivot'])
@@ -473,6 +601,7 @@ def household_props(root):
     leaf = mat('Basil', '729552')
     # Props are modelled around their grasp points. The mobile exporter
     # combines every detail of one prop into a single moving surface.
+    bedtime_props(root,base)
     pivot('Bowl',base,root)
     loft('Mixing bowl',aqua,base,[(-19,18,18),(-17,24,24),(-9,33,33),(6,39,39),(10,40,40)])
     loft('Lip',cream,base,[(8,40,40),(11,41,41),(12,39,39)])
@@ -606,6 +735,11 @@ def human(f):
         coffee_cup(cup)
     for s in (-1,1):
         shoulder = (s*43*r,-4,b+180*r)
+        if mobile:
+            # A rounded shoulder cap stays under the sleeve as its pivot
+            # rises. Merge into the chest so lifting an arm cannot open a seam.
+            parent=chest
+            oval('Shoulder cap',coat,(s*42*r,-4,b+177*r),(19*r,20*r,20*r))
         arm=pivot('Sleeve'+str(s),shoulder,chest)
         if sitting:
             elbow = V((s*(49 if f else 72),-46,b+90))
@@ -689,6 +823,7 @@ def human(f):
             pivot('Foot'+str(s),(x,0,18),parent)
             shoe(x,0,s*.12,False)
     if mobile:
+        nightwear(f,b,h)
         if not f:
             household_props(root)
         household_effects(root)

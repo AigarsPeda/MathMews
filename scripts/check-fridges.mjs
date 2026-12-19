@@ -180,6 +180,17 @@ for(const modelId of ids)for(const fridgeHingeSide of ['left','right']) {
   for(let i=0;i<120;i++)frame({timeSinceLastFrame:1/60});
   const closedDoor=writes.filter(w=>w.entity===door.id).at(-1);
   assert.equal(closedDoor.rotation,0);
+  // Household hands and door use the same frame. A second easing pass would
+  // leave the opening behind the hand and close across the return step.
+  const appliances={value:{position:object.position,heat:false,doorOpen:0}};
+  render({appliances});
+  for(const fraction of [.1,.45,1,.6,0]){
+    appliances.value.doorOpen=fraction;
+    frame({timeSinceLastFrame:1/60});
+    assert.equal(writes.filter(w=>w.entity===door.id).at(-1).rotation, fraction===0 ? 0 : openedDoor.rotation*fraction);
+  }
+  object={...object,fridgeOpen:'ajar'};render({appliances});frame({timeSinceLastFrame:1/60});
+  assert.equal(writes.filter(w=>w.entity===door.id).at(-1).rotation,crackedDoor.rotation);
   assert.deepEqual(closedDoor.translation,modelId==='kitchenFridge'?[.51,0,.46]:[-.585,0,.55]);
 }
 console.log('Verified compiled native fridge callbacks, exact 20-degree cracks and full opening on both hinges, flush closing after remount, retained cool floor lights, pose tracking, paused rooms and zero idle writes.');

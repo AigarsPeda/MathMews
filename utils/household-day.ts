@@ -5,8 +5,12 @@ import { worldClockReading, type WorldClock } from '@/utils/world-clock';
 export type Resident = 'alex' | 'mia' | 'maple';
 export type Person = Exclude<Resident, 'maple'>;
 export type Activity =
-  | Exclude<keyof typeof clips, 'walk' | 'run' | 'carry' | 'lower' | 'hug' | 'wave'>
+  | Exclude<
+      keyof typeof clips,
+      'walk' | 'run' | 'carry' | 'lower' | 'hug' | 'turn' | 'turnCarry' | 'talkWave' | 'lie' | 'wake'
+    >
   | 'put'
+  | 'tidy'
   | 'fetch'
   | 'wait';
 export type Stop = [HomeRoomId, Activity, number?, number?];
@@ -26,34 +30,21 @@ const living = 'livingRoom',
   kids = 'kidsRoom';
 const pair = (alex: Stop, mia: Stop, maple: Stop): Tasks => ({ alex, mia, maple });
 const prepare = pair(['kitchen', 'cook', -1, -1], ['kitchen', 'cook', 0, 1.8], ['kitchen', 'sniff', 2.2, 2.4]);
-const conversation = (room: HomeRoomId) => pair([room, 'talk'], [room, 'talk'], [room, 'sniff']);
+const conversation = (room: HomeRoomId) =>
+  pair([room, 'talk'], [room, 'talk'], room === 'kitchen' ? [dining, 'sniff', 0.6, 1.94] : [room, 'sniff']);
 const work = pair(['office', 'work'], [living, 'throw'], [living, 'fetch']);
-// The other resident has time for their own sequence while the reader
-// is on the sofa. Rotate the project as well as who borrows the book.
-const projects: [Stop, Stop, Stop][] = [
-  [
-    ['office', 'phone'],
-    ['office', 'work'],
-    ['office', 'stretch'],
-  ],
-  [
-    [kids, 'shelf'],
-    [kids, 'sketch'],
-    [kids, 'photo'],
-  ],
-  [
-    ['bedroom', 'water'],
-    ['bedroom', 'read'],
-    ['bedroom', 'stretch'],
-  ],
-  [
-    [dining, 'sweep'],
-    [dining, 'sketch'],
-    [dining, 'phone'],
-  ],
+// Pair the two pickups, activities and returns. A separate three-part
+// errand at each end left the reader holding a closed book for a minute.
+const projects: Stop[] = [
+  ['office', 'work'],
+  [kids, 'sketch'],
+  ['bedroom', 'read'],
+  [dining, 'sweep'],
 ];
 const library = (person: Person, project: number): Tasks[] => {
-  const [start, middle, end] = projects[project % projects.length];
+  const middle = projects[project % projects.length];
+  const start: Stop = middle[1] === 'work' ? ['office', 'shelf'] : middle;
+  const end: Stop = middle[1] === 'work' ? ['office', 'stretch'] : middle;
   const reading = (step: 'take' | 'book' | 'put', other: Stop, dog: Stop) => {
     const reader: Stop = [living, step];
     return person === 'alex' ? pair(reader, other, dog) : pair(other, reader, dog);
@@ -101,6 +92,7 @@ function story(chapter: Chapter, day: number): Tasks[] {
         pair(['bedroom', 'water'], ['bathroom', 'bath'], ['bedroom', 'nap']),
         ...library(reader, day),
         pair(['bathroom', 'bath'], ['bedroom', 'sketch'], ['bedroom', 'greet']),
+        pair([living, 'rest'], [living, 'rest'], [living, 'nap', 1.1, 2.4]),
       ];
     case 'bedtime':
       return [

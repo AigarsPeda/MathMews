@@ -37,6 +37,9 @@ const core = [
 // Keep Blender pose recorders separate from functional and release checks.
 const extended = [
   "check-household",
+  "check-household-poses",
+  "check-household-bedtime",
+  "check-household-layouts",
   "check-room-camera",
   "check-native-room",
   "check-operation-path",

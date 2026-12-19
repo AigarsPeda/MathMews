@@ -58,8 +58,11 @@ export function NativeFridge({ detail, appliances, asset, object, active, reduce
     'worklet';
     if (!active || !hinge) return;
     const previous = state.value;
-    const auto = applianceOn(appliances?.value, object.position);
-    const open = advanceFridge(previous.open, auto ? 1 : target, timeSinceLastFrame, reduceMotion);
+    const control = appliances?.value;
+    const auto = applianceOn(control, object.position);
+    const open = auto && control?.doorOpen !== undefined
+      ? Math.max(target, control.doorOpen)
+      : advanceFridge(previous.open, auto ? 1 : target, timeSinceLastFrame, reduceMotion);
     if (detail) drawInterior(scene, detail, open > 0);
     const preview = nativeRoomPreview(editingObject?.value, object.instanceId);
     const pose = preview ? { ...object, ...preview } : object;

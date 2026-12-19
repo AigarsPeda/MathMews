@@ -52,7 +52,11 @@ function load(id) {
   return module.exports;
 }
 function openSkin(skin) {
-  const bytes=fs.readFileSync(`assets/3d/native/cat-${skin}.glb`),length=bytes.readUInt32LE(12),binary=bytes.subarray(28+length);
+  openAnimatedModel(`assets/3d/native/cat-${skin}.glb`, 'idle');
+}
+// Reuse the same Filament transforms and clip interpolation for the household.
+export function openAnimatedModel(file, initial) {
+  const bytes=fs.readFileSync(file),length=bytes.readUInt32LE(12),binary=bytes.subarray(28+length);
   model=JSON.parse(bytes.subarray(20,20+length));parents=new Map();model.nodes.forEach((node,i)=>node.children?.forEach(child=>parents.set(child,i)));
   read=index=>{const a=model.accessors[index],v=model.bufferViews[a.bufferView],width={SCALAR:1,VEC3:3,VEC4:4}[a.type];
     return Array.from({length:a.count},(_,row)=>Array.from({length:width},(_,k)=>binary.readFloatLE((v.byteOffset??0)+(a.byteOffset??0)+row*(v.byteStride??width*4)+k*4)));};
@@ -86,7 +90,9 @@ function openSkin(skin) {
       animatedNodes=nodes;locals=nodes.map(n=>new Transform(n.matrix??matrix(n.translation,n.rotation,n.scale)));
     }};
   asset={getFirstEntityByName:name=>{const i=model.nodes.findIndex(n=>n.name===name);return i<0?undefined:{i};}};
-  animator.applyAnimation(model.animations.findIndex(a=>a.name==='idle'),0);rootTransform=new Transform();
+  rootTransform=new Transform();
+  animator.applyAnimation(initial ? model.animations.findIndex(a=>a.name===initial) : 0,0);
+  return { asset, animator, transforms, rootEntity };
 }
 const {NativeCatActor,useCatModel}=load('@/components/pet/native/NativeCatActor');
 const {catTurnDuration,catTurnPose,catTurnPaw,catTurnPawOrientation}=load('@/utils/native-cat-turn');

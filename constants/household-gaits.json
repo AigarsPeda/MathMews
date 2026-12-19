@@ -1,4 +1,8 @@
 {
-  "walk": { "stride": 0.871, "stance": 0.6, "sway": 0.017, "dip": 0.0536, "rise": 0.04355, "low": 0.0625 },
+  "unit": 0.00335,
+  "seat": { "alex": 0.60, "mia": 0.56, "step": 0.23, "hip": 0.09 },
+  "brace": { "alex": 0.247, "mia": 0.231, "height": 0.027, "setback": 0.038 },
+  "bite": { "forward": 0.09, "below": 0.08, "tip": 0.15745 },
+  "walk": { "stride": 0.774, "stance": 0.6, "sway": 0.0145, "dip": 0.044, "rise": 0.0325, "low": 0.0625 },
   "run": { "stride": 1.206, "stance": 0.35, "sway": 0.011, "dip": 0.0737, "rise": 0.07705, "low": 0.115 }
 }

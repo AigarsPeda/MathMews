@@ -152,6 +152,14 @@
         "alex": "Shall we read together?",
         "mia": "I’ll get a book."
       },
+      "sofaA": {
+        "alex": "Hear that purring?",
+        "mia": "Yes. It’s putting me to sleep too."
+      },
+      "sofaB": {
+        "alex": "Fancy a walk tomorrow?",
+        "mia": "Let’s take the dog too!"
+      },
       "eveningA": {
         "alex": "I missed you.",
         "mia": "Me too. Come here!"

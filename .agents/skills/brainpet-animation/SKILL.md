@@ -1,26 +1,50 @@
 ---
 name: brainpet-animation
-description: Create, refine, or diagnose BrainPet’s 3D cat animations in Blender and native Filament playback, including hesitant steps, gait changes, paw contact, turns, jumps, expressions, care actions, puzzle reactions and clip transitions. Exclude unrelated UI animation.
+description: Build, refine and diagnose BrainPet 3D character models, rigs, outfits, animation and prop or furniture contact in Blender, exported GLBs and native Filament playback. Use for Alex (Alekss), Mia (Mija, Maija), Maple and the cat, including walking, turns, jumps, sitting, sleep, routines, care, reactions and clip transitions. Exclude unrelated UI animation.
 ---
 
-# BrainPet cat animation
+# BrainPet character animation
 
-Work from the repository root. Read the relevant section of `docs/cat-animations.md`. Start with [Room gait and jump review](../../../docs/art/cat-motion-study.md#room-gait-and-jump-review-13-december-2026) for the references and the current measurement method. Older reviews record past experiments. Check the current source, shipped GLBs and working tree before changing generated assets.
+Work from the repository root. Check the current source, shipped GLBs and working tree before changing generated assets. Preserve existing manual work. Match the reported action, camera, scale and starting state. Save a reproducible baseline outside the repository when possible.
 
-## Study the movement
+- **Residents and Maple** — follow the [household workflow](#household-workflow) and [game production study](../../../docs/art/household-motion-study.md#spēļu-animācijas-prakse). Use the older study sections for construction exercises and historical measurements.
+- **Cat** — follow the [cat workflow](#cat-workflow), the relevant section of `docs/cat-animations.md` and the [room gait and jump review](../../../docs/art/cat-motion-study.md#room-gait-and-jump-review-13-december-2026).
+- **Shared space** — follow both actors' timelines. Check the occupied approach, seat or handle before starting and again on arrival. Test a new occupant during the approach, a safe alternative and a clean release. Keep a single owner of each item through interruption.
+
+## Household workflow
+
+1. **Reproduce the sequence.** Record person, outfit, fixture model, transform, rug, action, phase and neighbouring actors. Include the approach, touch, transfer, use, release and exit. Inspect the game view at phone size, a profile and the reverse angle. A single screenshot can hide the elbow or a gap under a foot. Mark suspected causes separately from reproduced ones.
+2. **Locate the first wrong pose.** Compare the Blender pose, exported sample, blended sample with world root, and final placement after arm, leg and clothing corrections. Trace them through `scripts/3d/household{,_motion}.py`, `constants/household-clips.json`, `utils/household-motion.ts`, `components/pet/native/NativeHousehold.tsx` and the relevant `utils/native-household-*.ts`. Use the same time and actor-specific proportions. Blender forward is −Y, room forward at zero yaw is +Z. Apply the root and floor rise once.
+3. **Test the rig at extremes.** Check head and collar, shoulder, armpit, elbow, wrist, waist, knee and shoe through overhead reach, deep bend, stride, sit and lie. Place pivots under the clothing. The current humans have rigid parts with separate garment morphs. Preserve parent chains, lengths, mesh names, rest scale and handedness. For continuous skins test joint topology, normalized weights and corrective shapes on a small exported bend before migrating a rig. Check outfit swaps across blends and both sides of the hem after final leg placement.
+4. **Solve support before reach.** In `household-steps.ts` and `household-traffic.ts` inspect the route ahead, braking, heading, support leg and available clearance. Transfer weight and take a step if necessary. Fit the pelvis and chest, replant both feet, then solve the arms with a stable elbow direction. Inspect the free limb too. Preserve hand and foot paths through the displayed blend and through interrupted turns.
+5. **Define each contact.** In `household.ts`, `household-routine.ts`, `household-bedtime.ts` and `household-props.ts` distinguish approach point, support, grip and working tip. Derive targets in fixture space including rotation and scale. Synchronize contact windows with visible hinges, water and prop ownership. Sweep the limb and object between poses. If the reach is impossible, change the approach or choose a reachable alternative. Check both models separately, then together with independent timing.
+6. **Verify the shipped result.** Follow [mobile export instructions](../../../prototypes/household/README.md) for authored changes. Compare the same sequence after rebuilding. Use the checks below and add a focused regression for the failure. Report measured error, action, unit, sampled interval and anything only inspected visually. Distinguish Blender, simulated transforms and actual device playback. Keep requested evidence and remove disposable media.
+
+| Changed behavior | Checks from the repository root |
+| --- | --- |
+| Mesh, morph, export, plans or prop ownership | `node scripts/check-household.mjs` |
+| Joint, hand, foot, clothing or transition | `node scripts/check-household-poses.mjs` |
+| Changing clothes, drawer clearance, getting into bed, quilt or waking | `node scripts/check-household-bedtime.mjs` |
+| Navigation, rotated furniture, seating or climbs | `node scripts/check-household-layouts.mjs` |
+| Moving doors, drawers or water | `node scripts/check-fridges.mjs` and `node scripts/check-item-interactions.mjs` |
+| Runtime or task interfaces | `npm run typecheck` and the affected behavior checks |
+
+## Cat workflow
+
+### Study the movement
 
 - Match the reported angle, scale and task. Capture the old motion before editing when possible. Watch a complete journey at game speed at phone size, then inspect contact, passing, full extension and the transition frames in profile. Compare the same route, camera, scale and start heading after the change.
 - For walks, use [Steve Cady’s illustrated blocking example](https://www.animationmentor.com/blog/how-to-animate-quadruped-walk-cycles-with-a-jurassic-world-animator/) to separate the shoulder and hip passes. For runs, compare collection and extension against [Muybridge’s cat sequence](https://www.loc.gov/pictures/item/98514094/). Use feline observations for footfall timing. A dog tutorial can illustrate posing and toe roll.
 - Keep the original BrainPet silhouette and rig. Follow the [Little Kitty, Big City animator’s example](https://www.gamedeveloper.com/art/deep-dive-how-little-kitty-big-city-rejects-realism-to-achieve-authenticity) of checking the whole curve through the moving character. A glance or ear can signal intent, the body transfers weight, then the tail finishes. Leave quiet intervals. Use playful references such as Animal Jam 3D for readability. Tune exaggeration by what survives the room camera and the character’s proportions.
 - When researching a new behavior, link the relevant example or primary source in the study, identify the observation and explain which game parameter or test it informed. Separate measured animal behavior from artistic settings.
 
-## Locate the cause
+### Locate the cause
 
 - **Baked pose or deformation.** Trace the exported GLB through `scripts/3d/game_cat.py`. The native walk, trot and run call `cat_gaits.pose_gait` after the shared controls in `cat_model.py`. Check the compact crawl and rubbing clips separately. Use `cat_acting.py` for performances and `puzzle_reactions.py` for puzzle feedback.
 - **Only visible in the room.** Start at `components/pet/native/NativeCatActor.tsx` and follow the affected blend, placement, expression or spine adjustment into `utils/native-cat-*.ts`. Compare the displayed pose with the same phase of the baked clip. Measure slide relative to the floor or in the moving support’s local frame. Backward paw motion in a stationary loop is expected.
 - **Activity timing or interruptions.** Inspect `utils/room-activities.ts` and `constants/cat-room-motion.ts`. Preserve completion from visible playback across pause, replacement and Reduce Motion. Keep care rewards synchronized with successful actions. For bites, check `constants/cat-meal.json`.
 
-## Shape the movement
+### Shape the movement
 
 - **Hesitant or shuffling walk.** Count successive landings of the same paw. Measure distance and time per cycle, separating launch, cruise, bends, braking and supported pivots. On a straight, cycle time equals stride divided by speed in rig units. Compare the real gait with the requested maximum. Check `catCurveStride`, `catLaunchStep`, `gaitContacts` and `gaitSwings` for short steps or extra corrective lifts. A release carrying a contact offset into a natural swing is different from an extra step.
 - **Nearby targets and rugs.** For a short direct move from rest, follow `catRepositionPaw` through the return to idle. Look for each paw moving once to its final position. Check that pose recovery does not erase the first lift. At a rug edge inspect each pad against its own support, especially the first step after a landing.
@@ -31,7 +55,7 @@ Work from the repository root. Read the relevant section of `docs/cat-animations
 - **Play and reactions.** Use `scripts/3d/cat_playful.py` and the daytime planner. Leave clearance for each prop and limb. Keep gestures interruptible at safe poses, let the last tap win, and preserve sleep, hunger, pause and Reduce Motion. Check spontaneous and player-triggered playback. Drive soft surfaces, leaves and hanging parts from contact and check near misses.
 - **Clip changes.** Check loop position and velocity at the seam. End one-shots in a compatible pose. Register new actions in `scripts/3d/clips.json` as `[frameCount, fps]` and room one-shots in `ROOM_ONE_SHOT_CLIPS`. Trot and run take their clip entries from `cat-gaits.json`. Match action and NLA names to clip IDs. Preserve the 60 FPS bake and prop visibility scale keys.
 
-## Verify the result
+### Verify the result
 
 Choose checks for the changed behavior. Run commands from the repository root.
 
