@@ -57,6 +57,7 @@ function harness({apartment=false,reduced=false,native=true,cold=false,targets={
   if(doors)saved.livingRoom.placedDecorations.push({decorationId:'japaneseDoorAni',instanceId:'passage',doorDestination:'kitchen',offset:{x:-.6,y:-.3}});
   const env={pet:{type:'cat',homeRoomId:'livingRoom',catHomeRoomId:'livingRoom',homeRooms:saved,...saved.livingRoom},
     transition:null,requestedRoomCommand:null,catEntry:null,entrySequence:{current:0},roomCommandSequence:{current:0},
+    homeActive:true,decoratingRoom:false,decorationEntry:null,placementDraft:null,
     isCareBlocked:false,isCareAnimationPlaying:false,getCatHomeRoomId,roomTravelDirection,
     setRoomFailure:value=>{env.roomFailure=value;dirty=true;},
     setRequestedRoomCommand:update=>{env.requestedRoomCommand=typeof update==='function'?update(env.requestedRoomCommand):update;dirty=true;},

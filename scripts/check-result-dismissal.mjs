@@ -207,7 +207,7 @@ for (const [kind, nextId] of [['practice', 'two'], ['practice', 'challenge'], ['
   const env = { expired: false, isCorrect: true, isReplay: false, replaySession: false, answered: true, difficulty: 'easy', progress: {}, entryCompleted: [], puzzle: { id: 'current' },
     level: { id: 'one', kind }, lesson: { id: 'lesson' },
     getNextPathStep: () => ({ lesson: { id: 'lesson' }, level: { id: nextId } }),
-    recordInteraction() { interactions++; }, exitToPath() { routes.push(['path']); },
+    recordInteraction() { interactions++; }, exitPuzzle() { routes.push(['path']); },
     router: { setParams: params => routes.push(['params', params]) } };
   env.nextPuzzleRoute = callback(routeFactory, env)();
   assert.equal(env.nextPuzzleRoute.params.level, nextId);
@@ -237,14 +237,14 @@ for (const action of ['next-level', 'path']) {
   const env = { expired: false, isCorrect: true, lessonFinished: true, difficulty: 'easy', lesson: { id: 'finished' },
     progress: {}, entryCompleted: ['earlier'], puzzle: { id: 'last' }, nextPuzzleRoute: undefined,
     getNextPathLevel: () => ({ lesson: { id: 'next-lesson' }, level: { id: 'next-first' }, replay: false }),
-    router: { setParams: params => routes.push(['params', params]) }, exitToPath: () => routes.push(['path']) };
+    router: { setParams: params => routes.push(['params', params]) }, exitPuzzle: () => routes.push(['path']) };
   env.nextLevelRoute = callback(nextLevelFactory, env)();
   assert.equal(env.nextLevelRoute.params.lesson, 'next-lesson');
   assert.ok(Object.hasOwn(env.nextLevelRoute.params, 'replay'));
   assert.equal(env.nextLevelRoute.params.replay, undefined, 'An earlier replay flag clears when the next level is fresh');
   const view = harness('components/puzzle/ResultOverlay.tsx');
   const props = { visible: true, correct: true, continueLabel: 'Next level', secondaryLabel: 'View path',
-    onContinue: callback(continueCallback, env), onGoHome: env.exitToPath };
+    onContinue: callback(continueCallback, env), onGoHome: env.exitPuzzle };
   let sheet = view.render('ResultOverlay', props);
   const buttons = nodes(sheet.props.children(600)).filter(node => ['Pressable', 'PuzzleButton'].includes(node.type));
   buttons[action === 'next-level' ? 0 : 1].props.onPress();

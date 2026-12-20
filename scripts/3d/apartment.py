@@ -156,18 +156,18 @@ for zone in plan['zones'].values():
 
 # Fitted joinery occupies the extra space outside the movable furnishings.
 # The built-ins stop short of the passages and the cut edges of the camera.
-def storage(x, z, count, h, tall):
-    w = .635
+def storage(x, z, count, h, tall, w, depth):
     base.extend([box('Shadow', x, .134, z, count*w-.08, .135, .452, inset),
                  box('Case', x, h/2+.1, z, count*w, h-.14, .51, walnut),
-                 box('Worktop', x, h+.085, z, count*w+.038, .064, .546, ash)])
+                 box('Worktop', x, h+.085, z, count*w+.038, .064, depth, ash)])
     for i in range(count):
         cx = x + w*(i-(count-1)/2)
         base.append(box('Panel', cx, h/2+.12, z+.261, w-.018, h-.18, .042, linen if tall else ash))
         base.append(box('Handle', cx+.23, min(1.1, h-.075), z+.303, .029, .23 if tall else .064, .03, bronze, .008))
 
 
-storage(-3.2, 4.36, 7, .715, False)
+cabinet = plan['kidsCabinet']
+storage(cabinet['x'], cabinet['z'], cabinet['panels'], .715, False, cabinet['panelWidth'], cabinet['depth'])
 # The low cabinet sits in front of the children's furnishing frame.
 combine('Base', base)
 for side, objects in walls.items():

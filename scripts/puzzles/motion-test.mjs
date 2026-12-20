@@ -10,6 +10,7 @@ export function mountMotion(name, { reduced = false } = {}) {
   let cursor, sampling = false;
   const useRef = current => slots[cursor++] ??= { current };
   const mocks = {
+    './kit/PawMark': { PawMark: 'PawMark' },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     react: {
       createContext: () => ({ Provider: 'Provider' }), useRef, useEffect: run => run(),

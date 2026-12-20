@@ -1,3 +1,4 @@
 interface:
   display_name: "BrainPet Animation"
-  short_description: "Author and verify BrainPet cat motion in Blender and Filament"
+  short_description: "Build and test BrainPet characters, movement and prop contact"
+  default_prompt: "Use $brainpet-animation to reproduce and improve a BrainPet character or interaction in Blender and native playback."

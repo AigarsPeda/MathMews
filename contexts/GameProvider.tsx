@@ -127,6 +127,7 @@ import { AppState, type AppStateStatus } from "react-native";
 const CARE_TICK_MS = 60_000;
 
 type GameContextValue = {
+  lastPuzzleAnswer?: { attemptId: string; correct: boolean };
   worldClock: WorldClock;
   setWorldClock: (speed: number, minuteOfDay?: number) => void;
   setWorldWeather: (weather: WeatherMode) => void;
@@ -165,7 +166,7 @@ type GameContextValue = {
   cancelPlacementDraft: () => void;
   commitRoomEdit: (roomId: HomeRoomId, edits: RoomObjectEdit[], remove?: string[], expectedVersion?: string) => boolean;
   decorationEntry: RoomDecorationEntry | null;
-  requestRoomDecoration: (target?: RoomDecorationTarget) => void;
+  requestRoomDecoration: (target?: RoomDecorationTarget, destination?: HomeRoomId) => void;
   clearDecorationEntry: () => void;
   applyRoomPack: (id: RoomPackId, roomId: HomeRoomId, frame: PackFrame) => boolean;
   purchasePack: (id: StorePackId, expectedPrice: number) => Promise<StorePurchaseResult>;
@@ -235,6 +236,8 @@ function normalizePetName(name: string): string {
 export function GameProvider({ children }: { children: ReactNode }) {
   const { isAuthReady, userId } = useAuth();
   const [save, setSaveState] = useState<GameSave>(createDefaultGameSave);
+  // Session-only feedback. Keep it out of saved progress and cloud snapshots.
+  const [lastPuzzleAnswer, setLastPuzzleAnswer] = useState<GameContextValue["lastPuzzleAnswer"]>();
   const [initialWorldClock] = useState(createWorldClock);
   const [isReady, setIsReady] = useState(false);
   const [catRestedAt, setCatRestedAt] = useState<number>();
@@ -257,24 +260,6 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [decorationEntry, setDecorationEntry] = useState<RoomDecorationEntry | null>(null);
   const [placementDraft, setPlacementDraft] = useState<{ roomId: HomeRoomId; draft: RoomPlacementDraft } | null>(null);
   const cancelPlacementDraft = useCallback(() => setPlacementDraft(null), []);
-  const requestRoomDecoration = useCallback((target?: RoomDecorationTarget) => {
-    const { pet, progress } = saveRef.current;
-    const roomId = pet.homeRoomId ?? 'livingRoom';
-    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, roomId)) return;
-    if (target && storedRoomItems(pet, progress).some(item => item.target.kind === target.kind && item.target.id === target.id)) {
-      const draft = createRoomPlacementDraft(target, pet);
-      if (draft.initial && 'decorationId' in draft.initial && isWindowFixture(draft.initial.decorationId)
-          && windowSides(roomId) === 'W') {
-        draft.initial.wallFlipped = true;
-        draft.initial.offset.x = -Math.abs(draft.initial.offset.x);
-      }
-      setPlacementDraft({ roomId, draft });
-      setDecorationEntry({ roomId, item: draft.item });
-    } else {
-      setPlacementDraft(null);
-      setDecorationEntry(roomDecorationEntry(pet, target));
-    }
-  }, []);
   const clearDecorationEntry = useCallback(() => setDecorationEntry(null), []);
   // Commands read and commit the latest snapshot before React renders it.
   const setSave = useCallback((update: GameSave | ((current: GameSave) => GameSave)) => {
@@ -301,6 +286,29 @@ export function GameProvider({ children }: { children: ReactNode }) {
     saveRef.current = next;
     setSaveState(next);
   }, [initialWorldClock]);
+  const requestRoomDecoration = useCallback((target?: RoomDecorationTarget, destination?: HomeRoomId) => {
+    // The camera stop belongs to this request. A cat arrival or a delayed
+    // transaction must not move the preview into another room.
+    const current = saveRef.current;
+    const { progress } = current;
+    const pet = destination ? switchHomeRoom(current.pet, destination) : current.pet;
+    const roomId = pet.homeRoomId ?? 'livingRoom';
+    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, roomId)) return;
+    if (pet !== current.pet) setSave({ ...current, pet });
+    if (target && storedRoomItems(pet, progress).some(item => item.target.kind === target.kind && item.target.id === target.id)) {
+      const draft = createRoomPlacementDraft(target, pet);
+      if (draft.initial && 'decorationId' in draft.initial && isWindowFixture(draft.initial.decorationId)
+          && windowSides(roomId) === 'W') {
+        draft.initial.wallFlipped = true;
+        draft.initial.offset.x = -Math.abs(draft.initial.offset.x);
+      }
+      setPlacementDraft({ roomId, draft });
+      setDecorationEntry({ roomId, item: draft.item });
+    } else {
+      setPlacementDraft(null);
+      setDecorationEntry(roomDecorationEntry(pet, target));
+    }
+  }, [setSave]);
   const commitRoomEdit = useCallback((roomId: HomeRoomId, edits: RoomObjectEdit[], remove: string[] = [], expectedVersion?: string) => {
     const current = saveRef.current;
     if ((current.pet.homeRoomId ?? 'livingRoom') !== roomId || (expectedVersion !== undefined && roomFurnitureVersion(current.pet) !== expectedVersion)) return false;
@@ -343,6 +351,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (result.save !== current) setSave(result.save);
       return null;
     }
+    setLastPuzzleAnswer({ attemptId, correct });
     const pending = result.coins > 0 && accountRef.current ? [{ userId:accountRef.current,
       environment:getWalletEnvironment(), puzzleId:puzzle.id, attemptId:result.rewardAttemptId ?? attemptId,
       ...(result.challengeLevelId && { challengeLevelId: result.challengeLevelId }), amount:result.coins, at:Date.now() }] : [];
@@ -1414,6 +1423,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const value = useMemo<GameContextValue>(
     () => ({
       ...actions,
+      lastPuzzleAnswer: lastPuzzleAnswer?.attemptId === save.progress.processedAttemptIds?.at(-1) ? lastPuzzleAnswer : undefined,
       catRestedAt,
       worldClock: save.worldClock ?? initialWorldClock,
       isReady: isReady && isAuthReady && (!userId || save.accountOwnerId === userId),
@@ -1433,7 +1443,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       cloudRestoreCheckComplete,
       cloudRestorePromptDismissed,
     }),
-    [actions, catRestedAt, save.worldClock, save.accountOwnerId, save.hasCompletedOnboarding, save.pet, save.progress,
+    [actions, lastPuzzleAnswer, catRestedAt, save.worldClock, save.accountOwnerId, save.hasCompletedOnboarding, save.pet, save.progress,
       save.coinTransactions, save.pendingWalletPurchases, save.walletNotices, save.creditedPurchaseIds,
       initialWorldClock, isReady, isAuthReady, userId, wallet, isWalletReady,
       placementDraft, decorationEntry, cloudRestoreCandidates, cloudRestoreCheckComplete, cloudRestorePromptDismissed],

@@ -420,3 +420,15 @@ Supported pivots retain their 0.64-second quarter-turn, 1.12-second half-turn, s
 The November [motion study](art/cat-motion-study.md#locomotion-load-and-silhouette-pass-15-november-2026) records before/after measurements, files changed, checks and visual scores. That review covered the rebuilt orange coat and did not certify the owner's above-96 quality threshold. It flagged fast trot/run contact changes, moving-turn corrections and short repositioning for further work.
 
 The [13 December review](art/cat-motion-study.md#room-gait-and-jump-review-13-december-2026) covers the subsequent changes to stride, footfall timing, contact adjustments and jump arcs. All three coats were rebuilt and checked. Review recordings and strips remain outside the repository.
+
+### Furniture on the way to a goal
+
+Room and apartment A* searches use the current layout. A free straight walk skips graph construction. For a blocked path, the search prices both distance and the time needed to jump and recover. It can chain jumps, walk across one convex board, vault a row of low obstacles or crawl under a raised panel. Separate boards may surround a sink or a hob, so walking between them is disallowed. The apartment translates each connection into plan coordinates and checks the walls before admitting it. Only a final floor walk can merge into the next task.
+
+Stable furniture inherits the editor's `supportSurfaces` and the measured seat outlines where available. To author a dedicated foothold, name a flat convex mesh `Cat platform` in Blender. Duplicate suffixes such as `.001` work. Use separate meshes for separate safe patches. A `Cat hazard` mesh excludes every board whose horizontal bounds overlap it. For a tunnel, export distinct colliders for the legs and the overhead panel. Rebuild the native model and placement data, then run `node scripts/3d/build-cat-furniture.mjs` to refresh `constants/cat-navigation.json`. New arrangements require no authored routes.
+
+The planner transforms the boards with each instance, insets the edges for paw clearance and tests the walk or flight against the live collision boxes. An item on a tabletop can block part of a crossing. Open or loose objects cannot serve as stepping stones. When a goal has several possible approaches, the search can consider all of them together if the preferred floor route fails.
+
+The faucet inspection uses the same search with several possible dry landing points. The cat can approach via a stool and an island when the arrangement permits it. The selected route is checked again at playback, including the actual support under each elevated landing. A sink with no safe landing or exit gets a floor inspection.
+
+Run `node scripts/check-cat-shortcuts.mjs` to exercise the room packs, cross-room travel over a rotated sofa, a desk between two poufs, new meshes, edited layouts and native actor playback.

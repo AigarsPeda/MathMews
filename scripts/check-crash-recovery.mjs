@@ -47,22 +47,30 @@ const recoveryDir = 'scripts/native/filament-recovery/';
     react, 'react/jsx-runtime': { jsx: () => null },
     'react-native-worklets-core': { useSharedValue: value => slot(() => ({ value }))[1] },
   });
-  const render = (fn, deps) => {
+  const render = (fn, deps, enabled) => {
     cursor = 0; effects.length = 0;
     // This dispatcher executes the actual hook without a native renderer.
     // eslint-disable-next-line react-hooks/rules-of-hooks
-    RenderCallbackContext.useRenderCallback(fn, deps);
+    RenderCallbackContext.useRenderCallback(fn, deps, enabled);
     effects.forEach(effect => effect());
   };
+  render(() => calls.push('static'), [true], false);
+  assert.equal(registrations, 0, 'Stationary assets do not enter the render loop');
   render(() => calls.push('initial'), [true]); frame({});
   render(() => calls.push('paused'), [false]); frame({});
   render(() => calls.push('resumed'), [true]); frame({});
   assert.deepEqual(calls, ['initial', 'paused', 'resumed']);
   assert.equal(registrations, 1, 'Pausing and resuming updates the existing drawing callback');
   assert.equal(removals, 0, 'Updating one callback never copies/removes the scene callback list');
-  for (const value of slots) value?.cleanup?.();
-  frame({}); assert.equal(calls.length, 3, 'A queued frame cannot call a removed callback');
+  render(() => calls.push('static'), [true], false); frame({});
+  assert.equal(calls.length, 3, 'A retired dynamic model cannot run on a queued frame');
   assert.equal(removals, 1);
+  render(() => calls.push('moving'), [true], true); frame({});
+  assert.equal(calls.at(-1), 'moving');
+  assert.equal(registrations, 2);
+  for (const value of slots) value?.cleanup?.();
+  frame({}); assert.equal(calls.length, 4, 'A queued frame cannot call a removed callback');
+  assert.equal(removals, 2);
 }
 {
   const idle = [], timers = [], order = [];
@@ -148,8 +156,8 @@ class Component {
   setState(next){this.state={...this.state,...next};}
 }
 const jsx = (type,props)=>({type,props});
-let frame, draws=0, stops=0, nativeReports=[];
-const context={renderer:{setClearContent(){},beginFrame(){draws++;return true;},render(){},endFrame(){}},view:{},engine:{setSwapChain(){throw Error('Must not install late swapchain');}},
+let frame, draws=0, ends=0, stops=0, nativeReports=[];
+const context={renderer:{setClearContent(){},beginFrame(){return true;},render(){draws++;},endFrame(){ends++;}},view:{},engine:{setSwapChain(){throw Error('Must not install late swapchain');}},
   workletContext:{runAsync:async fn=>fn()},choreographer:{addFrameCallbackListener(fn){frame=fn;return{remove(){}};},start(){},stop(){stops++;}}};
 const {FilamentView}=execute('node_modules/react-native-filament/src/react/FilamentView.tsx',{
   react:{PureComponent:Component,createRef:()=>({current:{}})},'react/jsx-runtime':{jsx},
@@ -163,8 +171,30 @@ const {FilamentView}=execute('node_modules/react-native-filament/src/react/Filam
   const failure=new Error('Bad animation frame');let called=0;
   await view.updateRenderCallback(()=>{called++;throw failure;},{isValid:true});
   frame({timestamp:1});frame({timestamp:2});assert.equal(called,1,'Stop frames at the first failure');
+  assert.equal(ends,1,'Release the accepted frame even if a worklet fails');
   assert.equal(draws,0,'Do not draw the failed scene');assert.equal(stops,1);assert.equal(nativeReports.length,0,'Frame failures belong to the scene boundary');
   assert.throws(()=>view.render(),/Bad animation frame/);view.componentWillUnmount();
+}
+{
+  const view=new FilamentView({enableTransparentRendering:true});
+  const steps=[], presented=[];
+  let finished=0;
+  view.context={...context, renderer:{
+    ...context.renderer,
+    beginFrame:(_surface, timestamp) => timestamp !== 2 && timestamp !== 3,
+    render(){presented.push(steps.at(-1).timestamp);},
+    endFrame(){finished++;},
+  }};
+  view.componentDidMount();
+  await view.updateRenderCallback(info=>steps.push(info),{isValid:true});
+  for(let i=1;i<=5;i++) frame({timestamp:i,timeSinceLastFrame:i/1000,passedSeconds:i/60});
+  assert.deepEqual(presented,[1,4,5],'Only accepted frames run scene work before drawing');
+  assert.equal(finished,3,'Skipped frames never call endFrame');
+  assert.equal(steps.length,3);
+  assert.equal(steps[1].passedSeconds,4/60);
+  assert.ok(Math.abs(steps[1].timeSinceLastFrame-.009)<1e-9,'Preserve elapsed animation time on a busy GPU');
+  assert.equal(steps[2].timeSinceLastFrame,.005,'Never count skipped time twice');
+  view.componentWillUnmount();
 }
 {
   const view=new FilamentView({enableTransparentRendering:true});view.context=context;view.componentDidMount();let called=0;

@@ -119,6 +119,76 @@
     "ru": "Русский"
   },
   "home": {
+    "conversation": {
+      "puzzle0": {
+        "alex": "Solve a puzzle with me?",
+        "mia": "Can you help me with a puzzle?"
+      },
+      "puzzle1": {
+        "alex": "Shall we try this puzzle?",
+        "mia": "Time for a puzzle?"
+      },
+      "puzzle2": {
+        "alex": "Let’s find the answer together!",
+        "mia": "How would you solve this?"
+      },
+      "correct": {
+        "alex": "You got it!",
+        "mia": "Well done! That’s right!"
+      },
+      "retry": {
+        "alex": "Let’s try again together!",
+        "mia": "Try again. I believe in you!"
+      },
+      "morningA": {
+        "alex": "Sleep well?",
+        "mia": "Until the cat purred in my ear!"
+      },
+      "morningB": {
+        "alex": "Park today?",
+        "mia": "Yes! Bring the ball for the dog."
+      },
+      "lunchA": {
+        "alex": "Who’s doing the dishes?",
+        "mia": "The dishwasher!"
+      },
+      "lunchB": {
+        "alex": "Time for a break?",
+        "mia": "Yes, let’s sit together."
+      },
+      "dinnerA": {
+        "alex": "How was your day?",
+        "mia": "Even better now."
+      },
+      "dinnerB": {
+        "alex": "I’ll cook tomorrow.",
+        "mia": "Then I’ll pick the music!"
+      },
+      "playA": {
+        "alex": "Seen the ball?",
+        "mia": "Follow the dog’s gaze!"
+      },
+      "playB": {
+        "alex": "Shall we read together?",
+        "mia": "I’ll get a book."
+      },
+      "sofaA": {
+        "alex": "Hear that purring?",
+        "mia": "Yes. It’s putting me to sleep too."
+      },
+      "sofaB": {
+        "alex": "Fancy a walk tomorrow?",
+        "mia": "Let’s take the dog too!"
+      },
+      "eveningA": {
+        "alex": "I missed you.",
+        "mia": "Me too. Come here!"
+      },
+      "eveningB": {
+        "alex": "One more hug?",
+        "mia": "Always!"
+      }
+    },
     "greeting": "Hi there!",
     "subtitle": "Take care of {{name}}",
     "pet": "Pet",
@@ -199,6 +269,7 @@
       "toiletUse": "Use the toilet",
       "bedSleep": "Sleep on bed",
       "bedSnuggle": "Snuggle under covers",
+      "inspectTap": "Inspect the faucet",
       "investigate": "Investigate",
       "drawerHide": "Sit in the drawer",
       "cupboardHide": "Hide in cupboard"
@@ -233,6 +304,7 @@
       "yarn": "{{name}} loves the yarn!",
       "feather": "Get those feathers, {{name}}!"
     },
+    "quickPickHint": "Tap an item to try it here, or drag furniture in the room.",
     "decorateStart": "Let’s decorate!",
     "surfaceMoveHint": "Tap the floor or a surface that fits, then tap Place here. You can also drag and release.",
     "dragSelectedHint": "Tap an empty spot to try a move. Or drag the item and release to place it.",
@@ -277,8 +349,8 @@
     "catPathBlockedHint": "There isn’t enough space to get there safely. Move the item or nearby furniture, then try again.",
     "moveFurniture": "Move furniture",
     "placementReturned": "Not placed. Returned to the saved position.",
-    "placementBlocked": "Blocked by {{names}}. Red outlines show the parts in the way.",
-    "placementOutside": "Beyond {{edges}}. The red edge marks the limit.",
+    "placementBlocked": "Blocked by {{names}}.",
+    "placementOutside": "Outside the room ({{edges}}).",
     "placementEdge": {
       "wallStart": "the inner wall corner",
       "wallEnd": "the outer wall edge",
@@ -348,7 +420,7 @@
     "closeItem": "Close {{name}}",
     "runWater": "Run water",
     "stopWater": "Turn water off",
-    "placementNotSaved": "Not placed. Choose another spot.",
+    "placementNotSaved": "Try a different spot.",
     "placementChecking": "Checking space…",
     "placementReady": "Ready to place",
     "tapMove": "Tap to move",
@@ -369,7 +441,7 @@
     "noStoredItems": "No stored items match.",
     "catAccessWarning": "The cat may not be able to reach {{name}}.",
     "catExitWarning": "This may block the cat’s way out.",
-    "draftHint": "Tap a spot, then Place here. Or drag and release.",
+    "draftHint": "Tap a spot, then tap “Place here”. You can also drag and release.",
     "defaultSize": "Default size",
     "fitWall": "Fit to wall",
     "quickTurn": "Turn 90°",
@@ -391,7 +463,7 @@
   },
   "store": {
     "decorateRoom": "Decorate room",
-    "buyPlaceHint": "Buy an item, then place it in your room.",
+    "buyForRoom": "Place new items in {{room}}",
     "title": "Pet Store",
     "subtitleRooms": "{{room}} · Use your finishes in any room.",
     "subtitleColors": "Buy new fur colors for your cat.",

@@ -19,6 +19,7 @@
     { "target": "kidsRoom", "room": "office", "side": "N" },
     { "target": "kidsRoom", "room": "kitchen", "side": "N", "alsoFrom": "diningRoom" }
   ],
+  "kidsCabinet": { "x": -3.2, "z": 4.36, "panels": 7, "panelWidth": 0.635, "depth": 0.546 },
   "landing": [6.65, 2.45, 8.3, 4.25],
   "outline": [
     [0, -5.7], [6.65, -5.7], [6.65, -2.95], [11.9, -2.95], [11.9, 2.45],

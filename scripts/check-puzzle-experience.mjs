@@ -379,7 +379,7 @@ const storyHelpers = {
   splitNumberSequence: renderHarness(storyGivensModule, 'splitNumberSequence'),
   isLimitStory: renderHarness(storyGivensModule, 'isLimitStory'),
 };
-function screen(puzzle, { proofAudit, fontScale = 1, final = false, hasFollowingTask = false, hasChallenge = false, replay = false, kind = 'practice', lifeCount = 3, completedIds = [], nextPuzzles = [], locale = 'en', lessonOverride, claimedRewards = [] } = {}) {
+function screen(puzzle, { proofAudit, fontScale = 1, final = false, hasFollowingTask = false, hasChallenge = false, replay = false, kind = 'practice', lifeCount = 3, completedIds = [], nextPuzzles = [], locale = 'en', lessonOverride, claimedRewards = [], previousScreen = 'puzzles' } = {}) {
   const strings = JSON.parse(fs.readFileSync(`locales/${locale}.json`));
   const tr = (key, values = {}) => {
     let text = key.split('.').reduce((value, part) => value?.[part], strings) ?? key;
@@ -397,7 +397,7 @@ function screen(puzzle, { proofAudit, fontScale = 1, final = false, hasFollowing
   const attempts = [], routes = [];
   const game = { pet: { name: 'Minka', type: 'cat' }, wallet: { coins: 100 }, progress: { decorationsUnlocked: [], decorationQuantities: {}, catPlanRewardsClaimed: claimedRewards, unlockedPathLessonIds: ['lesson'], completedPuzzleIds: [...completedIds, ...(kind !== 'practice' ? ['earlier-puzzle'] : []), ...(replay ? [puzzle.id] : [])], puzzleStreak: 0, lives: {current:lifeCount,nextRegenAt:lifeCount<3 ? Date.now()+1800000 : null} }, isReady: true, hasCompletedOnboarding: true,
     answerPuzzle: (p, correct, id) => { if(game.progress.lives.current===0) return null; attempts.push({ puzzle: p.id, correct, id }); if(!correct) game.progress.lives.current--; else game.progress.completedPuzzleIds = [...new Set([...game.progress.completedPuzzleIds, p.id])]; if (correct && lessonOverride) game.progress = loadPure('@/utils/cat-plan-rewards').grantCatPlanRewards(game).progress; return correct ? getPuzzleCoinReward(p.difficulty, replay) : 0; }, requestRoomDecoration: target => routes.push(['decorate', target]), buyLife:async()=>{game.progress.lives.current=Math.min(3,game.progress.lives.current+1); return true;}, recordInteraction() {}, recordLearningHelp(id) {game.progress.learningSupportIds=[...(game.progress.learningSupportIds??[]),id];}, purchaseVisualHelp() {} };
-  const router = { push: route => routes.push(['push',route]), dismissTo: route => routes.push(['path', route]),
+  const router = { back: () => routes.push(['back']), push: route => routes.push(['push',route]), dismissTo: route => routes.push(['path', route]),
     setParams: params => { routes.push(['params', params]); session = { lesson, level: lesson.levels.find(item => item.id === params.level), phase: 0 }; } };
   const render = renderHarness('app/play.tsx', 'PlaySession', {
     '@/components/puzzle/glyphs/StoryGivens': storyHelpers,
@@ -408,6 +408,7 @@ function screen(puzzle, { proofAudit, fontScale = 1, final = false, hasFollowing
     '@/constants/help-examples': { helpKeyFor: () => 'add' },
     '@/utils/puzzle-practice': { shufflePuzzleChoices: value => value },
     'expo-router': { useRouter: () => router },
+    'expo-router/react-navigation': { useNavigationState: select => select({ index: 1, routes: [{ name: previousScreen }, { name: 'play' }] }) },
     'expo-haptics': { ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' }, impactAsync() {} },
     'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
   }, fontScale);
@@ -463,6 +464,7 @@ const gateMocks = {
   'expo-haptics': {},
   'react-native-safe-area-context': {},
   'expo-router': { useLocalSearchParams: () => ({ difficulty: gateParams.difficulty, lesson: gateParams.lessonId, level: gateParams.levelId }) },
+  'expo-router/react-navigation': {},
 };
 const renderGate = renderHarness('app/play.tsx', 'LearningPlayGate', gateMocks);
 const renderScreen = renderHarness('app/play.tsx', 'PlayScreen', gateMocks);
@@ -472,6 +474,34 @@ assert.equal(renderGate(gateParams).props.session, initialGate.props.session, 'S
 gateParams = { ...gateParams, levelId: gateLesson.levels[1].id };
 assert.equal(renderScreen().key, initialScreen.key, 'Advancing retains the same gate and screen mount');
 assert.equal(renderGate(gateParams).props.session.level.id, gateParams.levelId, 'Route updates resolve the new puzzle without remounting');
+{
+  const puzzle = { ...base, type: 'multiple_choice', choices: ['1', '2'], correctIndex: 1 };
+  const close = view => nodes(view.tree()).find(node => node.props.accessibilityLabel === en.play.a11yBack).props.onPress();
+  const invited = screen(puzzle, { previousScreen: 'index' });
+  close(invited);
+  assert.deepEqual(invited.routes, [['back']], 'Closing an invitation pops Play directly back to the room');
+  assert.equal(invited.attempts.length, 0);
+  const regular = screen(puzzle);
+  close(regular);
+  assert.equal(regular.routes[0][1].pathname, '/puzzles', 'Ordinary play still returns to the topic path');
+
+  for (const final of [false, true]) {
+    const answered = screen(puzzle, { previousScreen: 'index', final });
+    answered.task().onSelectChoice(1);
+    answered.refresh();
+    answered.check().onPress();
+    answered.refresh();
+    seeResult(answered);
+    const result = answered.result();
+    assert.equal(result.continueLabel, final ? en.play.backToHome : en.play.nextPuzzle);
+    if (final) result.onContinue();
+    else {
+      assert.equal(result.secondaryLabel, en.play.backToHome);
+      result.onGoHome();
+    }
+    assert.deepEqual(answered.routes, [['back']], 'Leaving the result returns to the inviting resident');
+  }
+}
 const continuation = screen({ ...base, type: 'multiple_choice', choices: ['1', '2'], correctIndex: 1 }, {
   final: true, nextPuzzles: [
     { ...base, id: 'second', type: 'multiple_choice', choices: ['3', '4'], correctIndex: 0 },

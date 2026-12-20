@@ -15,7 +15,7 @@ const React = {
   useRef: current => ({ current }),
   useState: initial => {
     const index = stateIndex++;
-    if (!(index in states)) states[index] = initial;
+    if (!(index in states)) states[index] = initial?.width === 0 && initial?.height === 0 ? { width: 320, height: 320 } : initial;
     return [states[index], next => { states[index] = typeof next === 'function' ? next(states[index]) : next; }];
   },
 };
@@ -28,6 +28,7 @@ const mocks = {
   "@/constants/room-commands": { ROOM_COMMANDS: [], getRoomCommands: () => [] },
   "@/lib/graphics-mode": { useGraphicsMode: () => "3d" },
   '@/utils/native-room-world': { buildNativeRoomWorld: () => ({ width: 320, height: 320, objects: [], home: [0,0,0] }) },
+  '@/utils/apartment-world': { apartmentOffset: () => [0,0,0], translated: p => p },
   '@/utils/room-activities': { buildRoomActivity: () => null },
   '@/hooks/use-room-activity': { useRoomActivity: () => ({ activity: null, blockedActivity: null, clearBlockedActivity() {}, scale: shared(), facing: shared(), objectX: shared(), objectY: shared(), objectRotation: shared(), returnHome() {}, startActivity() {} }) },
   react: React,
@@ -40,6 +41,7 @@ const mocks = {
   'react-native-reanimated': {
     default: { View: 'AnimatedView' },
     useReducedMotion: () => false,
+    withTiming: target => target, Easing: { linear: t => t },
     useAnimatedStyle: read => ({ read }),
     useDerivedValue: read => ({ get: read }),
     useSharedValue: initial => {
@@ -92,15 +94,14 @@ const flatten = (node, ancestors = []) => !node?.props ? [] : [
 ];
 const style = input => Object.assign({}, ...[input].flat(Infinity).filter(Boolean).map(value => value.read ? value.read() : value));
 const offset = { x: -.4, y: .6 };
-function render(zoom, speechMessage = 'Hello!') {
+function render(zoom, speechMessage = 'Hello!', options = {}) {
   stateIndex = 0; sharedIndex = 0; stageZoom = zoom;
   return flatten(PetStage({
     name: 'Cat', petType: 'cat', compact: true, roomPetOffset: offset,
-    stats: { level: 1, hunger: 90, happiness: 90 }, wisdom: 90, playback: {}, speechMessage,
+    stats: { level: 1, hunger: 90, happiness: 90 }, wisdom: 90, playback: {}, speechMessage, ...options,
   }));
 }
 
-states[2] = { width: 320, height: 320 };
 for (const zoom of [1, 1.73, 2.36, 3]) {
   const nodes = render(zoom);
   const bubbles = nodes.filter(({ node }) => node.type === 'PetSpeechBubble');
@@ -142,6 +143,54 @@ for (const zoom of [1, 1.73, 2.36, 3]) {
   }
 }
 assert.equal(render(3, null).filter(({ node }) => node.type === 'PetSpeechBubble').length, 0);
+// Both lines have their own measured height and follow the camera. A cat
+// crossing the exchange should not cut off the second speaker.
+mocks['@/utils/native-room-world'].projectWorld = ([x,,y]) => ({x,y});
+const sendLine = render(1).find(({node}) => node.type === 'NativeRoomScene').node.props.onHouseholdLine;
+sendLine({key:'morningA.mia',point:[0,1.8,0]});
+const talking = render(1);
+const dialogue = talking.find(({node}) => node.type === 'PetSpeechBubble' && node.props.centered);
+const message = talking.find(({node}) => node.type === 'PetSpeechBubble' && !node.props.centered);
+const reply = dialogue.ancestors.at(-1), catBubble = message.ancestors.at(-1);
+const moveCat = talking.find(({node}) => node.type === 'DraggableRoomPet').node.props.onPositionChange;
+assert.equal(dialogue.node.props.message,'home.conversation.morningA.mia');
+reply.props.onLayout({nativeEvent:{layout:{height:60}}});
+catBubble.props.onLayout({nativeEvent:{layout:{height:36}}});
+camera.x.set(0); camera.y.set(0); camera.scale.set(1);
+moveCat({x:0,y:0});
+assert.equal(style(reply.props.style).opacity,1);
+assert.equal(style(catBubble.props.style).opacity,0);
+moveCat({x:0,y:135});
+assert.equal(style(catBubble.props.style).opacity,1);
+camera.y.set(-200);
+assert.equal(style(reply.props.style).opacity,0);
+assert.equal(style(catBubble.props.style).opacity,1);
+sendLine(undefined);
+// Only an invitation can start a puzzle. The anchored target moves
+// with the speaker and yields immediately to care and cat feedback.
+let plays = 0;
+const offer = { puzzleInvite: { clock: { value: { remaining: 0, count: 0 } }, play: () => plays++ } };
+const findOffer = nodes => nodes.find(({ node }) => node.props.testID === 'household-puzzle');
+camera.y.set(0);
+const inviteLine = { key: 'puzzle0.mia', point: [0, 1.8, 0], puzzle: true };
+sendLine(inviteLine);
+const prompt = findOffer(render(1, null, offer));
+assert.equal(prompt.node.props.accessibilityRole, 'button');
+assert.equal(prompt.node.props.accessibilityLabel, 'home.conversation.puzzle0.mia');
+assert.equal(plays, 0);
+const promptBox = prompt.ancestors.at(-1);
+const startX = style(promptBox.props.style).transform[0].translateX;
+sendLine({ ...inviteLine, point: [25, 1.8, 0] });
+assert.equal(style(promptBox.props.style).transform[0].translateX, startX + 25);
+prompt.node.props.onPress();
+assert.equal(plays, 1);
+assert.ok(!findOffer(render(1, 'Hello!', offer)));
+assert.ok(!findOffer(render(1, null, { ...offer, roomActivityBlocked: true })));
+assert.ok(!findOffer(render(1, null, { ...offer, roomVisible: false })));
+assert.ok(!findOffer(render(1, null)));
+sendLine(undefined);
+assert.ok(!findOffer(render(1, null, offer)));
+delete mocks['@/utils/native-room-world'].projectWorld;
 // Exercise the draggable's live-position callback on layout and movement.
 const draggableModule = { exports: {} };
 mocks['@/components/pet/RoomActionMenu'] = { RoomActionMenu: 'RoomActionMenu' };

@@ -12,7 +12,7 @@ export type RoomPlacementEdge = 'leftWall' | 'backWall' | 'rightEdge' | 'frontEd
 export type RoomPlacementFeedback = {
   candidate: NativeRoomObject;
   snapped?: boolean;
-  access?: 'clear' | 'blocked';
+  access?: 'clear' | 'blocked' | 'searching';
   unsupportedSurfaceId?: string;
   blockers: { instanceId: string; boxes: Vec3[][] }[];
   boundaries: RoomPlacementEdge[];
@@ -352,7 +352,19 @@ function indexPlacementShape(object: NativeRoomObject) {
       cell.add(box);
     })) fallback.add(box);
   }
-  return { boxes: parts, hearth, magnets: magnetUnits.has(object.modelId) ? magnetBoxes(object) : parts, grid, fallback };
+  // Bound the actual collision parts, including the optional bed clearance.
+  // The visual mesh bounds can be smaller (or much larger) than these.
+  const bounds = { minX: Infinity, minY: Infinity, minZ: Infinity, maxX: -Infinity, maxY: -Infinity, maxZ: -Infinity };
+  for (const part of hearth ? [...parts, hearth] : parts) {
+    const [x, y, z] = part.center;
+    bounds.minX = Math.min(bounds.minX, x - part.extentX);
+    bounds.maxX = Math.max(bounds.maxX, x + part.extentX);
+    bounds.minY = Math.min(bounds.minY, y - part.half[1]);
+    bounds.maxY = Math.max(bounds.maxY, y + part.half[1]);
+    bounds.minZ = Math.min(bounds.minZ, z - part.extentZ);
+    bounds.maxZ = Math.max(bounds.maxZ, z + part.extentZ);
+  }
+  return { boxes: parts, bounds, hearth, magnets: magnetUnits.has(object.modelId) ? magnetBoxes(object) : parts, grid, fallback };
 }
 
 type PlacementIndexCache = Map<string, { key: string; index: ReturnType<typeof indexPlacementShape> }>;
@@ -437,10 +449,19 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     for (const other of nearby(own, bed)) {
       if (other.id === object.instanceId) continue;
       const hits = blockers && new Set<Box>();
-      for (const a of own) for (const b of nearbyBoxes(a, other, 0, bed)) {
-        if (!hits?.has(b) && penetration(a, b, tolerance) > 0) {
-          if (!hits) return true;
-          hits.add(b);
+      const bounds = other.bounds;
+      // Scanning a short list avoids a cell lookup and a Set per moving part.
+      const small = other.boxes.length <= 32 ? obstacleBoxes(other, bed) : undefined;
+      for (const a of own) {
+        const [x, y, z] = a.center;
+        if (x + a.extentX < bounds.minX || x - a.extentX > bounds.maxX ||
+            z + a.extentZ < bounds.minZ || z - a.extentZ > bounds.maxZ ||
+            y + a.half[1] < bounds.minY || y - a.half[1] > bounds.maxY) continue;
+        for (const b of small ?? nearbyBoxes(a, other, 0, bed)) {
+          if (!hits?.has(b) && penetration(a, b, tolerance) > 0) {
+            if (!hits) return true;
+            hits.add(b);
+          }
         }
       }
       if (hits?.size) {

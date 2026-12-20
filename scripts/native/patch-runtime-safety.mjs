@@ -87,4 +87,38 @@ patch(filament, transformFile, transformSignature + ' {\n  std::lock_guard<std::
 patch(worklets, 'cpp/wrappers/WKTJsiArrayWrapper.h', 'if (index >= _array.size()) return jsi::Value::undefined();',
   '      auto prop = _array[index];',
   '      if (index >= _array.size()) return jsi::Value::undefined();\n      auto prop = _array[index];\n      if (!prop) return jsi::Value::undefined();');
-console.log('Bullet concurrency, body teardown and Worklets array bounds guards ready.');
+// The UI and drawing runtimes share a process-wide map. A worklet may be
+// registered on one thread while its last JS reference dies on another.
+const monitor = 'cpp/base/WKTRuntimeLifecycleMonitor.cpp';
+patch(worklets, monitor, '#include <mutex>', '#include <unordered_map>', '#include <mutex>\n#include <unordered_map>');
+patch(worklets, monitor, 'static std::recursive_mutex listenerMutex;',
+  '    listeners;', '    listeners;\nstatic std::recursive_mutex listenerMutex;');
+for (const signature of [
+  'void RuntimeLifecycleMonitor::addListener(jsi::Runtime &rt,\n                                          RuntimeLifecycleListener *listener) {',
+  'void RuntimeLifecycleMonitor::removeListener(\n    jsi::Runtime &rt, RuntimeLifecycleListener *listener) {',
+]) {
+  const guarded = signature + '\n  std::lock_guard<std::recursive_mutex> lock(listenerMutex);';
+  patch(worklets, monitor, guarded, signature, guarded);
+}
+// Destroying a cached function can unregister other listeners recursively.
+// Extract one at a time and never retain an iterator across that callback.
+patch(worklets, monitor, '    std::lock_guard<std::recursive_mutex> lock(listenerMutex);',
+  `    auto listenersSet = listeners.find(_rt);
+    if (listenersSet != listeners.end()) {
+      for (auto listener : listenersSet->second) {
+        listener->onRuntimeDestroyed(_rt);
+      }
+      listeners.erase(listenersSet);
+    }`, `    std::lock_guard<std::recursive_mutex> lock(listenerMutex);
+    for (;;) {
+      auto entry = listeners.find(_rt);
+      if (entry == listeners.end()) return;
+      if (entry->second.empty()) {
+        listeners.erase(entry);
+        return;
+      }
+      auto listener = *entry->second.begin();
+      entry->second.erase(listener);
+      listener->onRuntimeDestroyed(_rt);
+    }`);
+console.log('Bullet concurrency, body teardown and Worklets lifecycle and array guards ready.');

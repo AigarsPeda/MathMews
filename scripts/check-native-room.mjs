@@ -657,7 +657,7 @@ const contactCalls = [];
 function memo(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) slots[i] = { deps, value: fn() };return slots[i].value; }
 const React = { useMemo: memo, useCallback: (fn, deps) => memo(() => fn, deps), useRef: v => memo(() => ({ current: v }), []), useEffect: (fn, deps) => { const i = cursor++, old = slots[i];if (!old || deps.some((v,n) => !Object.is(v, old.deps[n]))) { slots[i] = { deps };effects.push(fn); } } };
 mocks.react = React;mocks['react/jsx-runtime'] = {};
-mocks['react-native-worklets-core'] = { Worklets: { createRunOnJS: fn => fn }, useSharedValue: v => memo(() => ({ value: v }), []) };
+mocks['react-native-worklets-core'] = { Worklets: { createRunOnJS: fn => fn, createSharedValue: value => ({ value }) }, useSharedValue: v => memo(() => ({ value: v }), []) };
 const catModel = glb('cat-orange');
 const animations = catModel.animations.map(a => ({ name: a.name, duration: Math.max(...a.samplers.map(s => catModel.accessors[s.input].max[0])) }));
 const animator = { getAnimationCount: () => animations.length, getAnimationName: i => animations[i].name, getAnimationDuration: i => animations[i].duration, applyAnimation: (i, t) => applies.push({ name: animations[i].name, time: t }), applyCrossFade() {}, updateBoneMatrices() { contactCalls.push("skin"); } };
@@ -680,6 +680,24 @@ assert.equal(registry.mediaKind, 'model');
 // This test harness invokes a component with mocked React hooks.
 // eslint-disable-next-line react-hooks/rules-of-hooks
 function render(props) { cursor = 0;effects = [];NativeCatActor({model:useCatModel(props.skinId),...props});effects.forEach(fn => fn()); }
+{
+  const viewport = { value: { x: 1200, y: 0, width: 390, height: 390, scale: 1 } };
+  const props = { playback: { kind: 'segment', segment: registry.getSegment('idle') }, active: true, world: empty };
+  const tick = () => renderFrame({ timeSinceLastFrame: 1 / 60 });
+  slots = []; applies = [];
+  render({ ...props, viewport });
+  tick(); tick();
+  assert.equal(applies.length, 1, 'The first pose is immediate, hidden idle updates coalesce');
+  tick(); tick();
+  viewport.value.x = 0;
+  tick();
+  assert.equal(applies.length, 3, 'Panning back renders immediately');
+  const returnTime = applies.at(-1).time;
+  slots = []; applies = [];
+  render(props);
+  for (let i = 0; i < 5; i++) tick();
+  assert.ok(Math.abs(applies.at(-1).time - returnTime) < .00001, 'Idle phase survives leaving the camera');
+}
 for (const fps of [30, 60, 120]) {
   slots = [];applies = [];let complete = 0, steps = [];
   const props = { playback: { kind: 'scenario', steps: [registry.getSegment('excited'), registry.getSegment('eating')] }, active: true, onAnimationComplete: () => complete++, onStepComplete: i => steps.push(i) };
@@ -954,8 +972,12 @@ const mealProps = { playback: { kind: 'segment', segment: registry.getSegment('e
   world: empty, travel: { path: [empty.home], distance: 0, duration: 4, jump: false, hideEatingProps: true } };
 render(mealProps); renderFrame({ timeSinceLastFrame: 1 / 60 });
 assert.equal(propTransforms.at(-1), 'hidden', 'Placed-bowl meals hide the embedded bowl mesh');
+for (let i = 0; i < 120; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
+assert.deepEqual(propTransforms, ['hidden'], 'A hidden feeder stays hidden without per-frame transform writes');
 render({ ...mealProps, travel: undefined }); renderFrame({ timeSinceLastFrame: 1 / 60 });
 assert.equal(propTransforms.at(-1), 'visible', 'Normal care restores embedded props after a bowl meal');
+for (let i = 0; i < 120; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
+assert.deepEqual(propTransforms, ['hidden', 'visible'], 'Restoring the embedded bowl is also a single write');
 console.log('Verified placed-bowl animation hides and restores its embedded bowl independently of the room object.');
 
 // The spill follows the rendered cat clock, including pauses and the first muzzle contact.
@@ -1043,6 +1065,7 @@ mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
 mocks['./NativeWallWeather'] = { NativeWallWeather: 'WallWeather' };
 mocks['./NativeFireplace'] = { NativeFireplace: 'Fireplace' };
+mocks['./NativeHousehold'] = { NativeHousehold: 'Household' };
 mocks['./NativeLampLight'] = { NativeLampLight: 'LampLight' };
 mocks['./NativeSpotlightHead'] = { NativeSpotlightHead: 'SpotlightHead' };
 mocks['./NativeLampGlow'] = { NativeLampGlow: 'LampGlow' };
@@ -1081,6 +1104,7 @@ function sceneChildren(props) {
 const featherPlayback = { kind: 'segment', segment: registry.getSegment('playFeather') };
 const pointer = { value: undefined };
 const featherScene = sceneChildren({ world: empty, playback: featherPlayback, featherTouch: pointer });
+assert.ok(!featherScene.some(child => child.type === 'Household'), 'Standalone rooms and previews must not spawn residents');
 const guide = featherScene.find(child => child.type === 'GuidedFeather');
 const playingCat = featherScene.find(child => child.type === 'Cat');
 assert.equal(playingCat.props.featherTouch, pointer);
@@ -1147,7 +1171,15 @@ context.scene = {
 context.choreographer = { start: () => sceneClock.push('start'), stop: () => sceneClock.push('stop') };
 mocks['react-native-filament'].useFilamentContext = () => context;
 let sceneReady = 0, sceneRender;
-context.camera = { setProjection(...args) { assert.equal(args.length,5); assert.equal(args[4],'vertical'); }, lookAt() {} };
+let cameraNear, cameraFar, cameraEye, cameraAim;
+context.camera = {
+  setProjection(...args) {
+    assert.equal(args.length, 5);
+    assert.equal(args[4], 'vertical');
+    [, , cameraNear, cameraFar] = args;
+  },
+  lookAt(eye, aim) { cameraEye = eye; cameraAim = aim; },
+};
 context.view = { getAspectRatio: () => 1 };
 const onSceneReady = () => sceneReady++;
 slots = []; frameRequests.clear();
@@ -1235,6 +1267,51 @@ for (const scale of [1, 1, 2.2, 1.9, 2.1, 1.5, 1]) {
 testFocus.value.scale = 5; paintFrame(); paintFrame();
 testFocus.value.scale = 1; paintFrame();
 assert.deepEqual(furDraws, [false,true,false,true,false], 'Wide, pinch and care zoom toggle fur only at threshold crossings');
+const furnitureDraws = [];
+context.scene.removeAssetEntities = asset => furnitureDraws.push(['hide', asset.id]);
+context.scene.addAssetEntities = asset => furnitureDraws.push(['show', asset.id]);
+const focusItem = cachedProps.world.objects[0].instanceId;
+const flat = { ...cachedProps, careView: testFocus, apartmentArea: {}, apartmentFocus: 'diningRoom',
+  apartmentObjects: { objects: [...cachedProps.world.objects, {...cachedProps.world.objects[0], instanceId: 'livingRoom:other'}],
+    targets: new Map([[focusItem, {room:'diningRoom', id:focusItem}], ['livingRoom:other', {room:'livingRoom', id:'other'}]]),
+    offset: [0,0,0] } };
+for (const child of renderCachedScene(flat).filter(child => child.type.name === 'RoomObject'))
+  child.props.onReady(child.props.readyKey);
+const flatRegistry = renderCachedScene(flat).find(child => child.type.name === 'RoomObject').props.furniture;
+// The living-room bowl is well in front of the apartment origin. Follow
+// the actual native camera through the care zoom, including the clip planes.
+const mealPoint = [9.9, w.FLOOR_Y, 4.65];
+for (const scale of [1.08, 1.2, 3, 5.15]) {
+  const centre = w.projectWorld(mealPoint, flat.world.width * scale);
+  testFocus.value = { x: -centre.x, y: -centre.y, scale };
+  paintFrame();
+  const axis = cameraAim.map((v, i) => v - cameraEye[i]);
+  const depth = axis.reduce((sum, v, i) => sum + v * (mealPoint[i] - cameraEye[i]), 0) / Math.hypot(...axis);
+  assert.ok(depth > cameraNear && depth < cameraFar, `Meal at zoom ${scale} clipped at depth ${depth}`);
+}
+testFocus.value = { x: 0, y: 0, scale: 1 };
+const outside = { id: 8, visible: { value: true }, asset: { id: 8, isValid: true },
+  bounds: { left: 1.9, right: 2.1, top: 0, bottom: .1 } };
+flatRegistry.entries.value = [outside, { ...outside, id: 9, visible: { value: true }, asset: { id: 9, isValid: false } }];
+flatRegistry.dirty.value = true;
+paintFrame(); paintFrame();
+testFocus.value.x = -2 * flat.world.width;
+paintFrame(); paintFrame();
+testFocus.value.x = 0;
+paintFrame();
+const editingFlat = renderCachedScene({ ...flat, editing: true, apartmentEditor: {prefix:'',offset:[0,0,0]}, editingObject: {value: undefined} });
+const editableItems = editingFlat.filter(child => child.type.name === 'RoomObject' && child.props.editingObject);
+assert.deepEqual(Array.from(editableItems, child => child.props.object.instanceId), [focusItem],
+  'Only furniture in the focused zone bypasses static bounds during a drag');
+paintFrame(); paintFrame();
+assert.deepEqual(furnitureDraws, [['hide',8],['show',8],['hide',8]],
+  'Entering the apartment editor must not draw offscreen furniture from other zones');
+testFocus.value.x = -2 * flat.world.width;
+paintFrame(); paintFrame();
+testFocus.value.x = 0;
+assert.deepEqual(furnitureDraws, [['hide',8],['show',8],['hide',8],['show',8]],
+  'Visible neighbours return on viewport entry while decorating, without reloading assets');
+flatRegistry.entries.value = [];
 console.log('Verified native first-frame handoff, retained hidden surfaces, paused GPU clocks and new-cat readiness in cached rooms.');
 
 sceneReduced = false;

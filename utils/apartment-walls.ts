@@ -1,11 +1,20 @@
-import { CUTAWAYS, PANEL_CUTAWAYS, PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
-import { projectWorld } from '@/utils/native-room-geometry';
+import { CUTAWAYS, FURNISHED, PANEL_CUTAWAYS, PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
+import { FLOOR_Y, projectWorld, unprojectFloor } from '@/utils/native-room-geometry';
 import { APARTMENT_ZOOM } from '@/utils/room-camera';
 
 // Wall axes are the normals of the left (X) and back (Z) walls.
 export function hasApartmentWall(onlyWall: 0 | 2 | undefined, axis: 0 | 2) {
   'worklet';
   return onlyWall === undefined || onlyWall === axis;
+}
+
+// A floor hit behind the current room can be a tap on its wallpaper.
+// Trace the sightline towards the camera up to the top of each wall.
+export function behindRoomWall(room: typeof PLAN_ROOMS[number], x: number, z: number) {
+  const reach = unprojectFloor(projectWorld([0, FLOOR_Y, 0], 1), 2.82, 1)[0];
+  const left = x + FURNISHED / 2, back = z + FURNISHED / 2;
+  return (hasApartmentWall(room.onlyWall, 2) && back < 0 && back >= -reach && left - back >= 0 && left - back <= room.wallSpans.back)
+    || (hasApartmentWall(room.onlyWall, 0) && left < 0 && left >= -reach && back - left >= 0 && back - left <= room.wallSpans.left);
 }
 
 function ease(start: number, end: number, t: number) {
@@ -63,7 +72,14 @@ export function wallProgressAt(cut: ReturnType<typeof cutawayStops>[number], x: 
     dx -= t * span.x;
     dy -= t * span.y;
   }
-  return cutawayProgress(Math.hypot(dx, dy), cut.radius, reduceMotion);
+  const distance = Math.hypot(dx, dy);
+  // Browsing can now stop between centres. Keep the selected room visible
+  // during a short pan, then lift its wall near the halfway point.
+  if (lowered) {
+    const t = distance / cut.radius;
+    return reduceMotion ? (t < 1 ? 0 : 1) : ease(.8, 1.2, t);
+  }
+  return cutawayProgress(distance, cut.radius, reduceMotion);
 }
 
 export function wallHeight(progress: number, axis: 0 | 2) {

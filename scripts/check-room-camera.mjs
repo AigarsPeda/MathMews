@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createGameLoader } from './game-loader.mjs';
 const modules = new Map();
-let slots = [], index = 0, rnCalls = 0;
+let slots = [], index = 0, rnCalls = 0, now = 0;
+const timings = [], delays = [];
 const memo = (fn, deps) => { const i = index++, old = slots[i]; if (!old || deps.some((v,k) => v !== old.deps[k])) slots[i] = { deps, value: fn() }; return slots[i].value; };
 class Gesture {
   constructor(kind) { this.kind = kind; this.handlers = {}; }
@@ -12,7 +14,12 @@ for (const name of ['enabled','minDistance','maxPointers','manualActivation','on
   Gesture.prototype[name] = function(value) { this.handlers[name] = value; return this; };
 const mocks = {
   react: { useMemo: memo, useCallback: (fn,deps) => memo(() => fn,deps), useEffect: () => {}, useState: value => { const slot = memo(() => ({ value }), []); return [slot.value, next => { slot.value = next; }]; } },
-  'react-native-reanimated': { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(v) { this.value = v; } }), []), withTiming: (value, options, done) => { done?.(true); return value; }, cancelAnimation() {} },
+  'react-native-reanimated': {
+    useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(v) { this.value = v; } }), []),
+    withTiming(value, options, done) { timings.push(options); done?.(true); return value; },
+    withDelay(ms, value) { delays.push(ms); return value; },
+    cancelAnimation() {},
+  },
   'react-native-worklets': { scheduleOnRN: (fn,...args) => { rnCalls++; return fn(...args); } },
   'react-native-gesture-handler': { Gesture: { Pinch: () => new Gesture('pinch'), Pan: () => new Gesture('pan'), Simultaneous: (...gestures) => gestures } },
 };
@@ -21,7 +28,7 @@ function load(id) {
   if (modules.has(id)) return modules.get(id).exports;
   const file = id.replace('@/', '') + '.ts', module = { exports: {} }; modules.set(id,module);
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
-    { module, exports: module.exports, require: load, Math }); return module.exports;
+    { module, exports: module.exports, require: load, Math, performance: { now: () => now } }); return module.exports;
 }
 const { useRoomCamera: renderRoomCamera } = load('@/hooks/use-room-camera');
 function render(panEnabled = true, frameScale = 1, frameY = 0) { index = 0; return renderRoomCamera(320,400,true,false,panEnabled,frameScale,frameY); }
@@ -156,8 +163,8 @@ for (const zoom of [1, 2.4]) {
     const handler = { fail: () => assert.fail('Apartment drag should activate at 1×'), activate() {} };
     drag.onTouchesDown({ allTouches: [finger] }, handler);
     drag.onTouchesMove({ numberOfTouches: 1, allTouches: [end] }, handler);
-    drag.onStart();
-    drag.onUpdate({ translationX: dx, translationY: dy });
+    drag.onStart(end);
+    drag.onUpdate({ ...end, translationX: dx, translationY: dy });
     const moved = focus.get();
     drag.onFinalize(end, success);
     return moved;
@@ -192,10 +199,16 @@ for (const zoom of [1, 2.4]) {
   assert.equal(wide.scale.get(), 1, 'Keep the native viewport at full size');
   assert.equal(focus.get().scale, rest.scale * .7);
   const first = focus.get();
-  move.onStart();
-  move.onUpdate({ translationX: 70, translationY: 20 });
-  move.onFinalize({ velocityX: 0, velocityY: 0 }, true);
-  assert.ok(focus.get().x > first.x);
+  move.onTouchesDown({ allTouches: [{ x: 0, y: 0 }] }, manager);
+  move.onStart({ x: 0, y: 0 });
+  move.onUpdate({ x: 70, y: 20 });
+  const releaseX = focus.get().x;
+  assert.ok(releaseX > first.x);
+  move.onFinalize({ x: 70, y: 20, velocityX: 560, velocityY: 150 }, true);
+  assert.ok(focus.get().x > releaseX, 'A flick in the overview coasts forward');
+  const coast = timings.at(-1).easing;
+  assert.match(coast.toString(), /['"]worklet['"]/, 'React Compiler must not hoist the easing onto the JS thread');
+  assert.equal(coast(.5), .75);
   assert.equal(focus.get().scale, first.scale, 'Panning at a wider zoom stays zoomed out');
   pinchBy(.1);
   assert.deepEqual(focus.get(), fit);
@@ -205,13 +218,191 @@ for (const zoom of [1, 2.4]) {
   pinchBy(5);
   assert.equal(focus.get().scale, rest.scale);
   assert.equal(visits.at(-1), 'kitchen', 'Pinching back in snaps to the nearest room');
-  focus.set(rest);
+  const partial = { ...rest, x: 55, y: rest.y + 12 };
+  focus.set(partial);
   pinchBy(2);
   assert.equal(wide.scale.get(), 2, 'Room-detail zoom is still available');
+  assert.deepEqual(focus.get(), partial, 'Detail zoom preserves a partial drag');
+  pinchBy(.5);
+  assert.deepEqual(focus.get(), partial, 'Returning from detail keeps the same framing');
+  pinchBy(2);
   pinchBy(.1);
   assert.equal(wide.scale.get(), 1);
   assert.deepEqual(focus.get(), fit, 'A continuous pinch can cross from detail to full apartment');
   console.log('Verified apartment zoom-out, intermediate pan, full fit and snap back to a room.');
+}
+
+// Replay a short iPhone fling. The recognizer resets translation partway
+// through the gesture, and the final move may arrive only on finger-up.
+{
+  const { apartmentBoundary, apartmentFrame, apartmentRelease } = load('@/utils/room-camera');
+  const width = 361, rest = apartmentFrame(width, 394);
+  const stops = [
+    { id: 'livingRoom', x: 0, y: 0 }, { id: 'diningRoom', x: 150, y: 220 },
+    { id: 'kitchen', x: 392, y: 105 }, { id: 'bedroom', x: -61, y: 321 },
+    { id: 'bathroom', x: -205, y: 155 }, { id: 'kidsRoom', x: 327, y: 352 },
+    { id: 'office', x: 588, y: 198 },
+  ];
+  const visits = [];
+  const focus = { value: rest, get() { return this.value; }, set(value) { this.value = value; } };
+  slots = []; index = 0;
+  const render = reduced => renderRoomCamera(width,394,true,reduced,true,1,0,focus,undefined,undefined,stops,
+    id => visits.push(id)).gesture[1].handlers;
+  function flick(pause, reduced = false) {
+    const pan = render(reduced);
+    focus.set(rest);
+    delays.length = visits.length = 0;
+    const calls = rnCalls;
+    const first = { x: 129, y: 132, translationX: 0, translationY: 0 };
+    const next = { x: 141, y: 150, translationX: 12, translationY: 18 };
+    pan.onTouchesDown({ allTouches: [{ x: 106, y: 98 }] }, manager);
+    pan.onTouchesMove({ numberOfTouches: 1, allTouches: [first] }, manager);
+    assert.equal(focus.get().x, 23, 'The first drag sample moves the lens before native activation');
+    pan.onTouchesMove({ numberOfTouches: 1, allTouches: [next] }, manager);
+    assert.equal(focus.get().x, 35, 'Continue tracking while native activation is pending');
+    pan.onStart(first);
+    assert.equal(focus.get().x, 35, 'A late start cannot undo newer movement');
+    pan.onUpdate(next);
+    assert.equal(focus.get().x, 35);
+    assert.equal(focus.get().y, rest.y + 52);
+    assert.equal(rnCalls, calls);
+    now += pause;
+    pan.onFinalize({ x: 151, y: 164, translationX: 22, translationY: 32, velocityX: 464, velocityY: 660 }, true);
+    return timings.at(-1);
+  }
+  const fast = flick(10);
+  assert.deepEqual(visits, ['diningRoom']);
+  assert.deepEqual(delays, [], 'A moving flick continues immediately');
+  const held = flick(190);
+  assert.deepEqual(visits, [], 'Stale release velocity cannot pull a held drag across the midpoint');
+  assert.deepEqual(delays, [], 'No pause before settling');
+  assert.equal(held.duration, 0);
+  assert.equal(focus.get().x, 45, 'A deliberate partial drag stays where the finger stopped');
+  assert.equal(focus.get().y, rest.y + 66);
+  assert.ok(fast.easing(.1) > held.easing(.1));
+  for (const timing of [fast, held]) {
+    for (let i = 1; i <= 100; i++) assert.ok(timing.easing(i / 100) >= timing.easing((i - 1) / 100));
+    assert.equal(timing.easing(1), 1);
+  }
+  assert.equal(flick(10, true).duration, 0);
+  assert.deepEqual(delays, [], 'Reduced motion never waits for a snap');
+  const boundary = apartmentBoundary(stops);
+  const goal = (x, y, coast = { x: 0, y: 0 }) => apartmentRelease(stops, width, { x, y }, coast, boundary).destination.id;
+  assert.equal(goal(78, 114), 'livingRoom', 'Small midpoint jitter keeps the current room');
+  assert.equal(goal(90, 132), 'diningRoom');
+  assert.equal(goal(160, 225, { x: 120, y: 78 }), 'diningRoom', 'A centred landing cannot skip a zone');
+  const pan = render(false);
+  visits.length = 0;
+  focus.set(rest);
+  const start = { x: 80, y: 120 };
+  function dragBy(dx, dy, reverse = false) {
+    const end = { x: start.x + dx, y: start.y + dy };
+    pan.onTouchesDown({ allTouches: [start] }, manager);
+    pan.onTouchesMove({ numberOfTouches: 1, allTouches: [{ x: 82, y: 122 }] }, manager);
+    assert.equal(focus.get().x, 2, 'Track the first 2.8-point iPhone sample');
+    pan.onStart(start);
+    if (reverse) pan.onUpdate({ x: end.x + 25, y: end.y + 35 });
+    pan.onUpdate(end);
+    pan.onFinalize({ ...end, velocityX: reverse ? 600 : 0, velocityY: reverse ? 900 : 0 }, true);
+  }
+  dragBy(55, 80, true);
+  assert.deepEqual(visits, [], 'Lifting immediately after reversing ignores stale forward velocity');
+  assert.equal(focus.get().x, 55);
+  focus.set(rest);
+  dragBy(45, 66);
+  const firstPosition = focus.get();
+  assert.equal(firstPosition.x, 45);
+  pan.onTouchesDown({ allTouches: [start] }, manager);
+  pan.onTouchesMove({ numberOfTouches: 1, allTouches: [{ x: 125, y: 186 }] }, manager);
+  pan.onFinalize({}, false);
+  assert.deepEqual(focus.get(), firstPosition, 'Cancellation restores the prior framing');
+  pan.onTouchesDown({ allTouches: [start] }, manager);
+  pan.onTouchesMove({ numberOfTouches: 1, allTouches: [{ x: 125, y: 186 }] }, manager);
+  pan.onFinalize({ x: 125, y: 186, velocityX: 0, velocityY: 0 }, true);
+  assert.deepEqual(visits, ['diningRoom'], 'Two successive partial drags can reach the next room');
+  visits.length = 0;
+  focus.set(rest);
+  const down = { x: 100, y: 280 }, edge = { x: 50, y: 130 };
+  pan.onTouchesDown({ allTouches: [down] }, manager);
+  pan.onTouchesMove({ numberOfTouches: 1, allTouches: [edge] }, manager);
+  pan.onStart(edge);
+  const limit = focus.get();
+  const overscroll = Math.hypot(limit.x, limit.y - rest.y);
+  assert.ok(overscroll > 0 && overscroll <= 16, 'An outward drag gives bounded feedback at a corner');
+  pan.onUpdate({ x: 55, y: 140 });
+  assert.ok(Math.abs(focus.get().x - limit.x - 5) < 1e-6);
+  assert.ok(Math.abs(focus.get().y - limit.y - 10) < 1e-6, 'Reversing from a boundary has no overscroll dead zone');
+  pan.onFinalize({}, false);
+  assert.deepEqual({ ...focus.get() }, { ...rest });
+  assert.deepEqual(visits, []);
+  console.log('Verified immediate tracking, fast swipes, held positions, midpoint tolerance and reduced motion.');
+}
+
+// Replay reproducible, jagged paths on the real floor plan, including
+// duplicated native updates, corner reversals, abrupt lifts and cancellations.
+{
+  const game = createGameLoader();
+  const { PLAN_ROOMS } = game('@/constants/apartment-layout');
+  const { roomOffset } = game('@/utils/apartment-world');
+  const { behindRoomWall, wallProgressAt, cutawayStops } = game('@/utils/apartment-walls');
+  const { apartmentBoundary, apartmentFrame, dragApartment } = load('@/utils/room-camera');
+  const { unprojectApartmentFloor } = game('@/utils/native-room-camera');
+  const rest = apartmentFrame(361, 394);
+  const wall = unprojectApartmentFloor(319, 141, rest, 361, 394);
+  const floor = unprojectApartmentFloor(227, 363, { ...rest, x: -54, y: rest.y - 40 }, 361, 394);
+  assert.ok(behindRoomWall(PLAN_ROOMS.find(r => r.id === 'livingRoom'), wall[0], wall[2]), 'Living room wallpaper covers the bathroom floor');
+  assert.ok(!behindRoomWall(PLAN_ROOMS.find(r => r.id === 'kidsRoom'), floor[0], floor[2]), 'Dining area is exposed after a short drag');
+  let seed = 177;
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
+  for (const width of [320, 361, 768]) for (const origin of PLAN_ROOMS) {
+    const rest = apartmentFrame(width, 420);
+    const stops = PLAN_ROOMS.map(({ id }) => ({ id, ...roomOffset(origin.id, id, width * rest.scale) }));
+    const boundary = apartmentBoundary(stops);
+    for (const cut of cutawayStops(origin).filter(c => c.target === origin.id)) {
+      for (const reduced of [true, false]) {
+        assert.equal(wallProgressAt(cut, -.15, -.11, origin.id, reduced), 0,
+          'A short diagonal pan must leave the selected room visible');
+      }
+    }
+    const focus = { value: rest, get() { return this.value; }, set(value) { this.value = value; } };
+    const visits = [];
+    slots = []; index = 0;
+    const pan = renderRoomCamera(width,420,true,false,true,1,0,focus,undefined,undefined,stops,
+      id => visits.push(id)).gesture[1].handlers;
+    for (let trial = 0; trial < 50; trial++) {
+      const before = rnCalls, count = manager.activations;
+      visits.length = 0;
+      focus.set(rest);
+      let point = { x: width / 2, y: 210 };
+      pan.onTouchesDown({ allTouches: [point] }, manager);
+      for (let step = 0; step < 32; step++) {
+        const previous = focus.get();
+        const next = { x: random() * width, y: random() * 420 };
+        now += 4 + random() * 26;
+        pan.onTouchesMove({ numberOfTouches: 1, allTouches: [next] }, manager);
+        if (step === 2) pan.onStart(point);
+        if (step >= 2) pan.onUpdate(next);
+        const frame = focus.get();
+        assert.ok(Math.hypot(frame.x - previous.x, frame.y - previous.y)
+          <= Math.hypot(next.x - point.x, next.y - point.y) + 1e-6, 'Never travel farther than the pointer');
+        assert.equal(frame.scale, rest.scale);
+        point = next;
+      }
+      assert.equal(manager.activations, count + 1);
+      assert.equal(rnCalls, before, 'No JS work while dragging');
+      const success = trial % 5 !== 0;
+      pan.onFinalize({ ...point, velocityX: (random() - .5) * 8000, velocityY: (random() - .5) * 8000 }, success);
+      const { x, y } = focus.get();
+      const inside = dragApartment(boundary, x, y - rest.y);
+      assert.ok(Math.hypot(inside.x - x, inside.y + rest.y - y) < 1e-6, 'Settle inside the apartment');
+      assert.ok(visits.length <= (success ? 1 : 0));
+      if (!success || visits.length) {
+        const stop = stops.find(s => s.id === (visits[0] ?? origin.id));
+        assert.ok(Math.hypot(stop.x - x, rest.y + stop.y - y) < 1e-6, 'Camera and room choice agree');
+      }
+    }
+  }
+  console.log('Verified 1,050 erratic gestures across seven furnished room positions and three viewport sizes.');
 }
 
 const { frameCatCare } = load('@/utils/room-camera');

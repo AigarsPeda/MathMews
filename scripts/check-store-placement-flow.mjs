@@ -50,7 +50,7 @@ function render() { index=0; return flatten(StoreScreen()); }
 function setup() {
   states=[]; events=[]; purchaseResult='purchased';
   game={ isReady:true,hasCompletedOnboarding:true,pet:{homeRoomId:'kitchen',placedDecorations:[{decorationId:'kitchenModernFloorShelfNavy',instanceId:'old-copy'}]},wallet:{coins:1000},progress:{roomsUnlocked:[],bedsUnlocked:[],toysUnlocked:[],decorationsUnlocked:[],skinsUnlocked:[]},recordInteraction() {},
-    requestRoomDecoration:target=>events.push(['entry',target ? {roomId:game.pet.homeRoomId,item:createRoomPlacementDraft(target,game.pet).item} : roomDecorationEntry(game.pet)]) };
+    requestRoomDecoration:(target,roomId)=>events.push(['entry',target ? {roomId,item:createRoomPlacementDraft(target,game.pet).item} : roomDecorationEntry(game.pet)]) };
   for(const [kind,verb] of [['decoration','place'],['toy','place'],['bed','equip']]) {
     const name=kind[0].toUpperCase()+kind.slice(1);
     const commit=id=>{ const key=kind==='bed'?'bedsUnlocked':kind==='toy'?'toysUnlocked':'decorationsUnlocked';
@@ -183,6 +183,19 @@ assert.ok(render().find(n=>n.type==='FlatList').props.data.includes('kitchenMode
 catalog.acceptStoreCatalog({server_time:new Date().toISOString(),items:[{...saleItem('room','room2'),sale_price:null}]});
 assert.equal(render().some(n=>n.type==='StoreSaleBanner'),false,'The banner disappears when no active offers remain');
 console.log('Verified cross-category sale discovery, Owned filter reset, relevant decor destinations and no purchase side effects.');
+setup();
+game.pet.homeRoomId = 'diningRoom';
+let finishTree;
+game.purchaseDecoration = () => new Promise(resolve => { finishTree = resolve; });
+const buyingTree = card('living','winterTree').props.onBuy();
+game.pet = { ...game.pet, homeRoomId: 'livingRoom' };
+render();
+finishTree('purchased');
+await buyingTree;
+assert.equal(events[0][1].item.decorationId,'winterTree');
+assert.equal(events[0][1].roomId,'diningRoom','Preserve the purchase destination across a delayed store response');
+assert.deepEqual(events[1],['route','/']);
+
 setup();let finishPurchase;
 game.purchaseToy=()=>{events.push(['buy','toy']);return new Promise(resolve=>{finishPurchase=resolve;});};
 const repeatCard=card('toys','blueBall'),firstTap=repeatCard.props.onBuy();

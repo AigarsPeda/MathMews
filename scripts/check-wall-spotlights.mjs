@@ -281,7 +281,7 @@ mocks.react.useEffect = (fn, deps) => {
   if (effectLight !== deps[1]) { effectLight = deps[1]; fn(); }
 };
 mocks.react.createElement = (type, props, ...children) => ({ type, props: { ...props, children } });
-mocks['react-native-worklets-core'] = { useSharedValue: () => applied };
+mocks['react-native-worklets-core'] = { useSharedValue: initial => typeof initial === 'boolean' ? { value: initial } : applied };
 Object.assign(mocks['react-native-filament'], {
   useFilamentContext: () => ({ scene: {}, lightManager: {
     setPosition: (_light, position) => poses.push([...position]),

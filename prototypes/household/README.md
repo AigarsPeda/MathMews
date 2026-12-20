@@ -1,0 +1,87 @@
+# Apartment household
+
+Open `household.blend` for the seated portrait or `standing.blend` for the six-second studio loop (frames 1–144 at 24 fps). Each character is a separate collection. The named empties are joint pivots. The coloured meshes, camera and studio lights remain editable. Press Space in the standing scene to preview the motion.
+
+Mia wears the **Medus** outfit in both portraits and during the day in the game. The game exports separate `Pullover` and `Blazer` surfaces on the chest. Each top, including the night variant, has sixteen dense shapes. Keep them in the order defined in `garment_folds`. The first four lift the left and right sides for walking and sitting. The fifth wraps the back hem towards the seat during a bend. Two reach shapes move the armholes with the shoulders. The next pair twists the waist towards the leading hip. Shapes ten and eleven gather the fabric diagonally on the shorter side between ribs and hips. Raising the arm straightens the same side. The next four move the front, right, back and left edges of the hem. The last shape flattens the back against a mattress. The collar stays fixed while the hem, petals and fastening move together. Fine knit ribs are only modelled in the studio scenes.
+
+The hem uses a ring of four damped springs in `utils/household-fabric.ts`. After solving contacts, set the world transform of the actor before sampling chest motion. Project acceleration and gravity onto each moving panel. Limit the rear panel against the bed and transfer the remaining compression to `Back pressure`. The bed surface and attachment positions are in world metres. Keep the 35 mm displacement at full influence in sync with `garment_folds`. Retain the state between activities and reset it when returning from culling or changing layers.
+
+The `Waist` pivot follows the line between the two thigh sockets and carries the seat of the trousers. It changes with the trousers during dressing. The sockets tilt about their midpoint on single support while the chest follows a little later in the opposite direction. Keep the sole targets at their rest width when editing this motion. During a reach, move the shoulder before solving the elbow and hand. In `utils/native-household-cloth.ts` sample the final pose after both solves. A damped twist lets the hem follow the hips after each change of direction. The knit settles a little more slowly than the jacket.
+
+In the mobile GLBs each sleeve and trouser leg is a continuous skin. `bind_limbs` assigns the upper pivot, a half-angle `Fold` pivot and the lower pivot to the rings of the mesh. The cuff follows the wrist position independently of palm rotation. After solving hand and foot contacts, refresh the pivots with `drapeJoint` and update the bone matrices. The `Bend` shape follows the joint and `Gather` relaxes more slowly. Apply `Compression` immediately inside a tight bend so the sleeve or trouser leg can clear the joint. Relax the compressed crease over time as the limb straightens. Switch the skinned surfaces in the Filament scene when dressing. Scaling those entities alone leaves the skin visible.
+
+## Build from the repository root
+
+These commands use Blender 5.3. On macOS the executable is usually `/Applications/Blender.app/Contents/MacOS/Blender`.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py -- final
+blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py -- standing final
+blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py -- mobile
+node scripts/check-household.mjs
+node scripts/check-household-poses.mjs
+node scripts/check-household-bedtime.mjs
+```
+
+The first two commands replace the corresponding Blender scene and generate an ignored PNG preview alongside it. Save manual edits separately before rebuilding. Omit `final` for quick stills in `HOUSEHOLD_REVIEW` (defaults to `/tmp/bp-house`).
+
+The mobile build uses the same procedural source, reduces the fleece and seam detail and merges meshes by joint using vertex colours. It writes three animated characters and one shared `props.glb` under `assets/3d/household`. Each character has a single 60 fps timeline with keys every third frame.
+
+The mobile adults have a separate chest, shoulder and wrist pivots. Import the GLBs at 60 fps to inspect a full stride in place. For a ground-contact review, translate the root along glTF +Z (Blender −Y) by the stride in `constants/household-gaits.json`. Alex and Mia always walk indoors, including when carrying objects. The run clip remains available in the models. The jump includes its own vertical motion.
+
+Keep all exported facial, hand and clothing shape weights at zero. Each hand has two dense shapes in order, `Grip` for thicker objects and `Pinch` for narrow tools. The finger shapes operate in wrist space. The native player eases them in as the palm closes on an object. `Night Eyes` has a single `Blink` shape for the time between removing the glasses and falling asleep. Inspect these in the apartment because their timing depends on the action and each resident's clock.
+
+The Blender exporter and the native player share the frame ranges in `constants/household-clips.json`. The app positions the shared props using `utils/household-props.ts`. Rebuild the mobile models after changing the ranges, poses or props. The exporter keeps both ends of constant keyframe runs to reduce file size.
+
+In the apartment, `utils/household-steps.ts` fits whole steps to each walk. Keep the shared heel, push-off and peak timing in `constants/household-gaits.json` in sync between Blender's `walk_roll` and the player's `shoeRoll`. The heel continues up after toe-off. A shorter approach reduces the roll on each side of the footprint independently. The 20 Hz bake reaches the landing point a key early and needs extra height during extension. The player fits the free shoe between the actual footprints every frame.
+
+The two-step `turn` and `turnCarry` clips use a quarter turn in Blender. The player scales the angle and reverses the clip for the opposite direction. For larger turns it plays two pairs of steps with one continuous change of heading. The trailing heel lifts around a fixed toe. On bends the free shoe passes beside the support foot and the chest anticipates the next step. After each blend, `utils/native-household-legs.ts` solves the legs against the planned footprints. It rotates the knee plane partway towards the toes and removes that rotation at the ankle. Check the head lead across the final step and into the pivot at a sharp corner. The book and rest clips expect the root to travel back over two steps and then descend to the cushion. Use `residentPoint` when reviewing those clips outside the player.
+
+The visible actor and carried props share the same lift over rugs. During sitting the pelvis transfers its weight to the cushion while the shoes sample the rug separately. `handTargets` in `utils/household-props.ts` defines the grips on each prop. `utils/native-household-arms.ts` converts them to chest space, adjusts the reach and solves the elbows using each model's segment lengths. For low shelves it deepens the squat and plants the feet again. Preview these corrections in the native apartment as they depend on furniture placement.
+
+`node scripts/check-household-poses.mjs` samples both exported models at 60 Hz with simulated Filament transforms. The straight 3.7 m test measures knee extension behind the hip and the peak second difference of the fore-aft knee offset over seconds 1–4. It also checks floor contact during bends, turns, interruptions and sitting, rug edges, wrist positions during pickups and set-downs, spoon contact during cooking, serving and eating, both hands at the sink and bristle placement at the lips. The coffee check follows the lid opening through the sip. If the cup changes, keep the `Sip` marker in `coffee_cup`, the offset in `household-props.ts` and the contact test in agreement.
+
+`node scripts/check-household-bedtime.mjs` checks the deformed limbs and waistband against the sliding drawer panel. It also measures how far the visible hem extends behind the pelvis during dressing. It replays the climb, lie and wake sequences in the furnished bedrooms at 60 Hz. Add `--120hz` to sample quick contacts around the wrist release more closely. In the evening, use the first two seconds of `rest` to sit on the rim. The first six seconds of `lie` bring the legs up, shift the weight onto the mattress and lower the head. Loop only its final four seconds for breathing. Morning playback uses the six-second `wake` clip and the last two seconds of `rest` to step down.
+
+Both clips run forward. The shared `bedPhase` in `utils/household-bedtime.ts` goes from 8 standing through 6 seated to 0 lying down in the evening and follows the opposite order in the morning. During each push, `residentPoint` moves the hips while `handTargets` holds both palms at fixed points. Recalculate the contacts if a pet blocks the side approach and the resident needs to use the foot of the bed. Match ankle roll and palm positions at both joins and check the landing with the rug in place.
+
+The duvet uses sixteen morph targets. `Folded` gathers pleats beside the sleeper, `Raised edge` lifts the inside edge and `Corner pull` leads the reach. `Trailing cloth` delays the foot of the duvet, `Over feet` clears the toes and `Breathing` moves the fabric over the chest. `Arm tuck` rolls the binding around the wrist. If the pleats change, remeasure the binding offsets in `handTargets` in `utils/household-props.ts`.
+
+In Blender, `duvet_support` relaxes a grid over each body at two ankle positions. After the grip releases, `duvetWeights` interpolates `Near drape` and `Far drape` using the final ankle positions in bed space. `Left knee` and `Right knee` respond independently to the height of each knee. Keep the two ankle distances in sync with `duvet_folds`. The bed's own cover compresses until the last sleeper leaves. Hiding the cat under that cover still takes priority.
+
+The final five shapes move the padding above the fitted duvet near the chest, right side, foot, left side and centre. A separate set of springs per sleeper responds to changes in the pull, arm and foot motion. Travel is bounded by the fitted surface below and 70 mm of slack above. The solver takes steps no longer than 1/180 s and restarts at equilibrium after a pause exceeding 100 ms. Keep zero influence on the palm grip and mattress seams. `node scripts/check-household-poses.mjs` compares the response across frame rates, mirrored starts, rotated headings and a sudden stop.
+
+Run `node scripts/check-household-bedtime.mjs` to check the wrist path, binding, mattress hem and pleat spacing on both beds. It measures the pyjama hem at every sample and the full shirt at 12 Hz while reclining. It samples the deformed triangles over the sleeves during release and over the legs and socks as the edge passes at 20 Hz. Check both the outside and the lining when changing the thickness. Unload the arch over the toes only after the edge has crossed them. Check the reverse path when waking up.
+
+The same check compares ring areas on both outfits during five movements. When a sleeve narrows between two bones, inspect the rings on either side of the elbow. The `Compression` shape uses the same `joint_span` as the skin weights to restore fullness in this region. Keep the centre crease and cuff independent of that adjustment.
+
+The fridge check samples both actors at 30 Hz with all five models, both hinge sides and extra cabinet heights. It measures joint clearance against the moving door, checks the pulling hand against the handle and keeps the carried bowl clear of the swept area. Run `node scripts/check-fridges.mjs` to check the native hinge callback and the saved manual opening.
+
+## Everyday life
+
+- `utils/household-day.ts` selects stories using the game clock. Shared meals and borrowing a book span several scenes. A short action history and a daily coffee allowance live in memory while the apartment is mounted.
+- `utils/household.ts` resolves stops against the current furniture and plans walking routes through the apartment. An inaccessible or missing fixture can change the activity.
+- `utils/household-routine.ts` gives each adult their own sequence of errands. One can pick up, use and return an item while the other is still walking. A partial scene change preserves the continuing actor's route, stride, pose and prop. A free adult can use a nearby shelf, seat or unreserved item when there is time. A shared meal, conversation, catch or single-file passage still has explicit meeting points.
+- `utils/household-motion.ts` samples the clips, coordinates mealtimes and fetch, and places readers on sofa cushions. The return to the shelf uses the pickup clip in reverse. The bath scene uses a steam and bubble screen over the clothed model.
+- At a hinged fridge, each resident waits on the handle side, steps in after the door opens and steps back out before it closes. The door, footsteps and bowl transfer share one clock. A free hand pulls a reachable handle. With both hands carrying the bowl the door opens automatically.
+- `NativeHousehold` only runs in the native shared apartment. Camera moves preserve the current story. Editing and backgrounding pause playback. Reduced motion keeps the figures still. Props and the dog's ball are visual and do not consume inventory or create save entries. The cat keeps its existing controls.
+
+Run `node scripts/check-household-layouts.mjs` to test both adults against the ten sofa variants at four sizes and four rotations. It checks cushion contact, toe and heel clearance, access around tables, and two people sharing a narrow approach. For a high cushion the planner reserves space for the palms. The person steps back, bends the knees, pushes up and lets the shins hang. The feet reach for the floor before the knees absorb the landing. The right hand keeps hold of a book during both transfers. A reachable lower seat takes priority. A blocked cushion or one above arm reach still requires another seat. The test samples both transfers on all 60 high combinations in the 320-case matrix.
+
+Run `node scripts/check-household.mjs` to check the baked motion, verify walking speed on long approaches to greetings and jumps, and play stories in a furnished apartment. Morning starts in the kitchen. The conversation after breakfast and the one at 14:00 include a wave. The greeter alternates by day. During continuous play the residents may first finish the previous activity.
+
+The day check advances the game clock from 06:00 to night in three furnished kitchens and also covers the 09:00 launch. It tracks pauses across scene changes. The time budget counts the part of each wait beyond two seconds, including small gestures, and divides it by elapsed daytime. At least 96% of the day must fall outside that excess. The check also limits continuous inactivity to three seconds and any wait including gestures to ten seconds. These measures describe scheduling. Judge motion quality separately in close-up playback.
+
+The diners share a start condition at the island. Each follows a separate sequence of reaches, bites and pauses in `mealTiming`. The first diner changes with the day and meal. Alex tastes his portion while Mia brings hers. He gathers the spoon at his own plate while she clears the island. Food consumption follows completed lifts, including that early taste. The spoon stays in the hand between bites while the clip reverses. Keep the glance inside the pause at the plate so the spoon tip still meets the lips.
+
+Quiet poses keep their own time across errands. The renderer turns the head towards the other person or a nearby animal and lets the shoulders and free hand follow. Grip and foot placement still use the same physical targets. A long approach by one resident can extend the active middle of the other's reading or work. The entrance, exit and prop transfer each play once.
+
+## People, pets and shared scenes
+
+The player samples upcoming bends against the projected motion of the cat, Maple and the other resident. A crossing reserves the leading side of the animal. The new route starts at a future foot contact. An occupied seat triggers a fresh seat search while retaining the book and its owner. If a lane is blocked, the resident brakes and waits for room. A pair of evening rest jobs on the same sofa triggers a seated exchange. The second person follows after a short delay.
+
+The following interfaces keep character presentation and task selection independent.
+
+- `useHouseholdActor` loads the same character for a room or a standalone scene. A `HouseholdOutfit` selects a compatible GLB, garment surface and relaxation time. Keep the rig names, clip timings and four garment targets consistent across variants.
+- `queueHouseholdTask` returns the updated schedule. Feed it to `nextBeat` after the current scene. Requests wait behind outstanding jobs and item returns. A task for both people can request a conversation or a shared rest.
+- `reactionPose` samples the existing jump, wave, talk and look clips for feedback or a short performance. Time is in seconds. Pass its sample to animation zero on the standalone model. Reduced motion resolves immediately to a still pose. Future game events can sequence these beats without changing apartment inventory or advancing the story.

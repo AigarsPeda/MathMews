@@ -167,3 +167,62 @@ int main() {
 subprocess.run(['clang++', '-std=c++17', '-O1', str(build / 'check-array.cpp'), '-o', str(build / 'check-array')], check=True)
 subprocess.run([str(build / 'check-array')], check=True)
 print('Verified the native Worklets getter returns undefined for empty, sparse and out-of-range array elements.')
+
+# The monitor is shared across runtimes. Only replace the JSI host-object
+# installation. Exercise the installed listener table, including re-entry.
+monitor = root / 'react-native-worklets-core/cpp/base'
+for name in ['WKTRuntimeLifecycleMonitor.cpp', 'WKTRuntimeLifecycleMonitor.h']:
+    (build / name).write_bytes((monitor / name).read_bytes())
+(build / 'jsi/jsi.h').write_text(r'''
+#pragma once
+#include <memory>
+namespace facebook::jsi {
+struct HostObject { virtual ~HostObject() = default; };
+struct Runtime {
+  std::shared_ptr<HostObject> monitor;
+  Runtime& global() { return *this; }
+  void setProperty(Runtime&, const char*, std::shared_ptr<HostObject> value) { monitor = value; }
+};
+struct Object {
+  static auto createFromHostObject(Runtime&, std::shared_ptr<HostObject> value) { return value; }
+};
+}
+''')
+(build / 'check-listeners.cpp').write_text(r'''
+#include <cassert>
+#include <thread>
+#include <vector>
+#include "WKTRuntimeLifecycleMonitor.cpp"
+using namespace RNWorklet;
+struct Listener : RuntimeLifecycleListener {
+  int calls = 0;
+  void onRuntimeDestroyed(jsi::Runtime* rt) override {
+    ++calls;
+    RuntimeLifecycleMonitor::removeListener(*rt, this);
+  }
+};
+int main() {
+  jsi::Runtime rt[4];
+  Listener retained[4];
+  std::vector<std::thread> threads;
+  for (int i = 0; i < 4; ++i) {
+    RuntimeLifecycleMonitor::addListener(rt[i], &retained[i]);
+    threads.emplace_back([&, i]() {
+      Listener temp[64];
+      for (int n = 0; n < 300; ++n) {
+        auto& current = rt[(n + i) % 4];
+        for (auto& entry : temp) RuntimeLifecycleMonitor::addListener(current, &entry);
+        for (auto& entry : temp) RuntimeLifecycleMonitor::removeListener(current, &entry);
+      }
+    });
+  }
+  for (auto& thread : threads) thread.join();
+  for (auto& r : rt) r.monitor.reset();
+  for (auto& listener : retained) assert(listener.calls == 1);
+  assert(listeners.empty());
+}
+''')
+subprocess.run(['clang++', '-std=c++17', '-O2', '-pthread', '-I', str(build),
+                str(build / 'check-listeners.cpp'), '-o', str(build / 'check-listeners')], check=True)
+subprocess.run([str(build / 'check-listeners')], timeout=15, check=True)
+print('Verified concurrent registration, removal and recursive teardown of Worklets listeners.')

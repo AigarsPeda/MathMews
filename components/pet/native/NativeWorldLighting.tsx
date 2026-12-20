@@ -10,6 +10,7 @@ import { weatherTransmission, worldWeather } from '@/utils/world-weather';
 import { isWindowLightSource } from '@/utils/native-window-light';
 import type { NativeRoomObject } from '@/utils/native-room-world';
 import type { RugSurface } from '@/utils/native-ground-support';
+import type { RoomViewport } from '@/utils/native-room-camera';
 import type { ApartmentFloor } from '@/constants/apartment-layout';
 import { DINING_SKYLIGHT, GLASS_BAYS, relativePoint } from '@/utils/apartment-lighting';
 import { NativeFloorWeather } from './NativeFloorWeather';
@@ -22,11 +23,12 @@ type Props = {
   clock: WorldClock; active: boolean; lightning?: ISharedValue<number>;
   curtainProgress?: ISharedValue<CurtainProgress>; objects?: NativeRoomObject[];
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
+  viewport?: ISharedValue<RoomViewport>;
   origin?: ApartmentFloor; reduceMotion?: boolean; rugs?: RugSurface[];
   renderSurroundings?: (level: Daylight) => React.ReactNode;
 };
 
-export function NativeWorldLighting({ clock, active, objects = [], editingObject, curtainProgress, lightning, origin, rugs, reduceMotion = false, renderSurroundings }: Props) {
+export function NativeWorldLighting({ viewport, clock, active, objects = [], editingObject, curtainProgress, lightning, origin, rugs, reduceMotion = false, renderSurroundings }: Props) {
   const bays = useMemo(() => origin ? [...GLASS_BAYS, DINING_SKYLIGHT].map(bay => ({
     ...bay, position: relativePoint(bay.position, origin),
   })) : [], [origin]);
@@ -37,8 +39,11 @@ export function NativeWorldLighting({ clock, active, objects = [], editingObject
   const transmission = weatherTransmission(weather);
   const level = useSharedValue({ daylight: target, transmission, applied: -1, appliedTransmission: -1 });
   const { lightManager, scene } = useFilamentContext();
+  // In the apartment, light enters through the windows and skylight.
+  // Use the directional light as fill instead of casting a second set of
+  // shadows across every room. Standalone previews keep their sun map.
   const sun = useLightEntity(lightManager, { type: 'directional', intensity: 1000,
-    direction: origin ? [-.22, -1, -.92] : [-1, -1, -1], castShadows: lightManager.shadowMapsSupported === true });
+    direction: origin ? [-.22, -1, -.92] : [-1, -1, -1], castShadows: !origin && lightManager.shadowMapsSupported === true });
   // One broad skylight in a fixed position above the plan. A room-local
   // fill would follow the player and brighten the floor after every snap.
   const fillScale = origin ? 6 : 1;
@@ -80,10 +85,10 @@ export function NativeWorldLighting({ clock, active, objects = [], editingObject
       windows={windows} rugs={rugs} editingObject={editingObject} curtainProgress={curtainProgress}
       active={active} reduceMotion={reduceMotion}/>}
     {/* One map per fixed opening. The corner fill shares its two adjacent windows. */}
-    {bays.map(bay => <NativeWindowLight key={bay.id} bay={bay} daylight={level} active={active} lightning={lightning}
+    {bays.map(bay => <NativeWindowLight viewport={viewport} key={bay.id} bay={bay} daylight={level} active={active} lightning={lightning}
       castShadows={bay.id !== 'livingRoom-SE'}/>)}
     {renderSurroundings?.(level)}
     {windows.map(({ object, curtains }) =>
-      <NativeWindowLight key={object.instanceId} object={object} castShadows={!!origin} curtains={curtains} curtainProgress={curtainProgress} lightning={lightning} editingObject={editingObject} daylight={level} active={active}/>)}
+      <NativeWindowLight viewport={viewport} key={object.instanceId} object={object} castShadows={!!origin} curtains={curtains} curtainProgress={curtainProgress} lightning={lightning} editingObject={editingObject} daylight={level} active={active}/>)}
   </>;
 }

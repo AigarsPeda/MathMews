@@ -21,7 +21,8 @@ import { type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
 import { projectWorld, buildNativeRoomWorld, type NativeRoomObject } from "@/utils/native-room-world";
 import { type RoomPlacementFeedback } from '@/utils/room-item-placement';
-import { useSharedValue as useDrawingSharedValue } from 'react-native-worklets-core';
+import { useSharedValue as useDrawingSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import type { PuzzleClock } from '@/utils/household-invitation';
 import type { RoomSceneSlide } from "@/hooks/use-room-transition";
 import { DEFAULT_HOME_ROOM_ID, type HomeRoomId, type RoomEntry } from "@/constants/home-rooms";
 import { type RoomEditorControls } from "@/components/pet/RoomEditorSheet";
@@ -82,6 +83,7 @@ export type PetStageProps = {
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;
   roomVisible?: boolean;
+  puzzleInvite?: { clock: ISharedValue<PuzzleClock>; play: () => void };
   nativeSceneMounted?: boolean;
   roomEntry?: RoomEntry;
   sceneSlide?: RoomSceneSlide;
@@ -228,6 +230,7 @@ export function useStageRoom(props: PetStageProps) {
   const petControls = useMemo(() => ({ touch: petTouch, areas: petAreas }), [petTouch, petAreas]);
   const sceneStatus = useRef({ roomVisible, decorating });
   useLayoutEffect(() => { sceneStatus.current = { roomVisible, decorating }; }, [roomVisible, decorating]);
+  const getSceneStatus = useCallback(() => sceneStatus.current, []);
   const handleSceneReady = useCallback(() => { if (placementDraft && sceneStatus.current.roomVisible) markDecorationTiming('scenePainted'); onSceneReady?.(homeRoomId); }, [homeRoomId, onSceneReady, placementDraft]);
   const onDecoratingChange = roomToolbar?.onDecoratingChange;
   const setDecorating = useCallback((active: boolean) => {
@@ -235,7 +238,7 @@ export function useStageRoom(props: PetStageProps) {
     else setLocalDecorating(active);
   }, [homeRoomId, onDecoratingChange]);
   const [waitingToDecorate, setWaitingToDecorate] = useState(false);
-  const [showEditor, setShowEditor] = useState(false);
+  const [editorTab, setEditorTab] = useState<'placed' | 'stored' | null>(null);
   const [snap, setSnap] = useState(false);
   const [selectedMoveItem, setSelectedMoveItem] = useState<RoomLayerItem | null>(null);
   const [placementFeedback, setPlacementFeedback] = useState<RoomPlacementFeedback>();
@@ -332,8 +335,8 @@ export function useStageRoom(props: PetStageProps) {
     dragMotion, dragBase, dragLastAnchor, setReleasedRoomDrag, releasedRoomDrag, measureDrag, dragPosition,
     spotlightAim, nativePicker, pickNativeItem, clearLivePosition, viewport, setViewport, bedSize, bedSource,
     roomPlacedDecorations, decorationsById, toysById, layerOrder, avatarWidth,
-    setAvatarWidth, decorating, guidingFeather, petMode, petControls, sceneStatus, handleSceneReady, setDecorating,
-    setWaitingToDecorate, waitingToDecorate, setShowEditor, showEditor, snap, setSnap, setSelectedMoveItem,
+    setAvatarWidth, decorating, guidingFeather, petMode, petControls, getSceneStatus, handleSceneReady, setDecorating,
+    setWaitingToDecorate, waitingToDecorate, setEditorTab, editorTab, snap, setSnap, setSelectedMoveItem,
     selectedMoveItem, placementFeedback, setPlacementFeedback, setEditNotice, editNotice, setPendingMove,
     pendingMove, setDraggingRoomItem, draggingRoomItem, setTapToMove, tapToMove, groupIds, setGroupIds,
     setOverlapChoices, overlapChoices, setSpotlightPreview, spotlightPreview, rotationPreview, setRotationPreview,

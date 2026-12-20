@@ -11,7 +11,7 @@ const { FURNISHED, WEST, NORTH, PARTITIONS, RETURNS, PLAN_ROOMS, OUTLINE } = loa
 const { hasApartmentWall, cutawayStops, cutawayForWall, cutawayProgress, wallProgressAt, wallHeight, mountedScale, corniceScale } = load('@/utils/apartment-walls');
 const { projectPlanRoom, publishRoom, watchFloorPlan } = load('@/utils/home-floor-plan');
 const { apartmentCamera, apartmentHit, apartmentRoomAt, apartmentWalls, buildApartment, focusApartment } = load('@/utils/home-apartment');
-const { dragApartment, nearestApartmentStop, APARTMENT_ZOOM } = load('@/utils/room-camera');
+const { apartmentBoundary, dragApartment, nearestApartmentStop, APARTMENT_ZOOM } = load('@/utils/room-camera');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} does not match ${b}`);
 
 const layouts = new Map();
@@ -280,7 +280,7 @@ for (const room of rooms) {
   assert.equal(nearestApartmentStop(stops, 0, 0).id, room.id);
   for (const neighbor of neighbors) {
     const projected = projectWorld([neighbor.x, .9, neighbor.z], 380);
-    const point = dragApartment(stops, -projected.x * APARTMENT_ZOOM, -projected.y * APARTMENT_ZOOM);
+    const point = dragApartment(apartmentBoundary(stops), -projected.x * APARTMENT_ZOOM, -projected.y * APARTMENT_ZOOM);
     assert.equal(nearestApartmentStop(stops, point.x, point.y).id, neighbor.id);
     const original = rooms.find(other => other.id === neighbor.id);
     for (const [i, entry] of neighbor.entries.entries()) {
@@ -380,7 +380,31 @@ for (const focus of PLAN_ROOMS) {
 }
 console.log('Verified fixed exterior bays, lights across all seven focus positions, and window migration in saved layouts.');
 
-const { apartmentObjects, apartmentOffset, translated, followJourney, journeyFrame, apartmentFrameAt, visibleHome, APARTMENT_ORIGIN, roomOffset, fitApartment } = load('@/utils/apartment-world');
+const { apartmentObjects, apartmentOffset, decorationFocus, translated, followJourney, journeyFrame, apartmentFrameAt, visibleHome, APARTMENT_ORIGIN, roomOffset, fitApartment } = load('@/utils/apartment-world');
+const { apartmentPreview } = load('@/utils/native-room-preview');
+const { apartmentFrame } = load('@/utils/room-camera');
+for (const from of PLAN_ROOMS) {
+  const width = 361, height = 394;
+  const rest = apartmentFrame(width,height);
+  const fit = fitApartment(from.id,width,height);
+  assert.equal(decorationFocus(from.id,fit,width,height),from.id);
+  const scene = apartmentObjects(home,from.id);
+  for (const to of PLAN_ROOMS) {
+    for (const scale of [rest.scale,.85]) {
+      const stop = roomOffset(from.id,to.id,width * scale);
+      assert.equal(decorationFocus(from.id,{x:stop.x + 3,y:stop.y + rest.y * scale / rest.scale,scale},width,height),to.id);
+    }
+    const [main,child] = home[to.id].objects;
+    const editor = {offset:apartmentOffset(to.id),prefix:from === to ? '' : to.id + ':'};
+    const preview = apartmentPreview({...main,editingChildren:[child]},editor);
+    for(const obj of [preview,...preview.editingChildren]) {
+      const mesh = scene.objects.find(item => item.instanceId === obj.instanceId);
+      assert.equal(scene.targets.get(obj.instanceId).room,to.id);
+      obj.position.forEach((value,i) => close(value,mesh.position[i]));
+    }
+  }
+}
+console.log('Verified purchase focus and group preview coordinates for all 49 room pairs.');
 const { configureRoomCamera, apartmentGroundY, unprojectApartmentFloor, ROOM_CAMERA_DISTANCE } = load('@/utils/native-room-camera');
 for (const [width, height] of [[320, 340], [361, 394], [768, 620], [840, 360]]) {
   const global = fitApartment(APARTMENT_ORIGIN, width, height);
@@ -510,6 +534,31 @@ for (const [to, packId] of [['livingRoom', 'suiteLiving'], ['diningRoom', 'suite
     catScreenPoint(world.home, world), world, FLOOR_Y);
   assert.ok(!last.native.blocked && last.native.distance <= world.catScale * .5, to + ' must finish within one step');
   assert.equal(task.steps[1].animation, 'jumpOn');
+}
+// A free patch behind the sofa and coffee table has no local path to
+// the bowl. The apartment walk can continue around the table to reach it.
+{
+  const options = { width: 361, height: 394, sizeScale: 1.154, petSize: 48.33,
+    homeOffset: { x: .158, y: .26 }, ownedToyIds: [], toys: [], decorations: [
+      { decorationId: 'bowlBlue', instanceId: 'bowl', offset: { x: .329, y: .397 }, scale: .8 },
+      { decorationId: 'livingSmallTable', instanceId: 'table', offset: { x: -.059, y: .104 }, rotationDegrees: 10, scale: 1.1 },
+      { decorationId: 'sofaCreamCloud', instanceId: 'sofa', offset: { x: -.66, y: -.065 }, wallFlipped: true, scale: 1.4 },
+      { decorationId: 'livingShelvingA', instanceId: 'shelf', offset: { x: .441, y: -.554 }, scale: 1.5 },
+      { decorationId: 'booksPile', instanceId: 'books', offset: { x: .336, y: .244 }, rotationDegrees: 14, scale: .7 },
+      { decorationId: 'plantTallGreen', instanceId: 'plant', offset: { x: .807, y: .087 }, rotationDegrees: 21, scale: 1.8 },
+    ] };
+  const livingRoom = buildNativeRoomWorld(options);
+  const diningRoom = { ...livingRoom, home: [1.5, FLOOR_Y, .8], objects: [] };
+  const trip = apartmentRoute({ diningRoom, livingRoom }, 'diningRoom', 'livingRoom', diningRoom.home,
+    { kind: 'bowlEat', instanceId: 'bowl' }, options);
+  assert.ok(trip.through && trip.apartmentEntry);
+  const world = { ...livingRoom, home: trip.apartmentEntry };
+  const meal = buildRoomActivity({ ...options, nativeWorld: world }, 0, 'bowlEat', 'bowl');
+  assert.ok(meal, 'The cat must be able to reach the selected bowl after room handoff');
+  const last = prepareNativeStep(meal, { ...meal.steps[0], enteringRoom: true, entryPoint: world.home },
+    catScreenPoint(world.home, world), world, FLOOR_Y);
+  assert.ok(!last.native.blocked && last.native.distance <= world.catScale * .5);
+  assert.equal(meal.steps[1].animation, 'eating');
 }
 const sealed = { ...home, bedroom: { ...home.bedroom, objects: [...home.bedroom.objects, {
   modelId: 'sofaA', instanceId: 'blocked-door', solid: true, min: [2.4, 0, 2.45], max: [4.1, 1, 3.25],

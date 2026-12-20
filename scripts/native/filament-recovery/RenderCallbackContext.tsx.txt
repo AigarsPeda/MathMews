@@ -67,7 +67,7 @@ export const makeRenderContext = () => {
   /**
    * Use this method to add render callbacks to the render callback chain.
    */
-  const useRenderCallback = (callback: RenderCallback, deps: DependencyList) => {
+  const useRenderCallback = (callback: RenderCallback, deps: DependencyList, enabled = true) => {
     const { addRenderCallback } = useRenderContext()
     const current = useSharedValue<{ callback?: RenderCallback }>({})
     const invoke = useCallback<RenderCallback>(frame => {
@@ -79,17 +79,19 @@ export const makeRenderContext = () => {
     useEffect(() => {
       // Update this callback only. Removing/re-adding it copied every other
       // worklet closure in the scene on each pause/resume or lighting change.
-      current.value = { callback }
+      if (enabled) current.value = { callback }
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [...deps, current])
+    }, [...deps, current, enabled])
 
     useEffect(() => {
+      // Stationary models need no entry. Even a no-op invokes two worklets.
+      if (!enabled) return
       const remove = addRenderCallback(invoke)
       return () => {
         current.value = {}
         remove()
       }
-    }, [addRenderCallback, invoke, current])
+    }, [addRenderCallback, invoke, current, enabled])
 
     return callback
   }

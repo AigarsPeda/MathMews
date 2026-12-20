@@ -1,5 +1,7 @@
 import type { NativeRoomObject, Vec3 } from '@/utils/native-room-world';
 
+export type FridgePose = Pick<NativeRoomObject, 'modelId' | 'position' | 'heading' | 'scale' | 'fridgeHingeSide'>;
+
 /** Door dimensions in model space, shared by rendering and navigation. */
 export function fridgeDoorGeometry(object: Pick<NativeRoomObject, 'modelId' | 'fridgeHingeSide'>) {
   'worklet';
@@ -11,8 +13,26 @@ export function fridgeDoorGeometry(object: Pick<NativeRoomObject, 'modelId' | 'f
     top: retro ? 1.365 : 2.305, angle: 85 * Math.PI / 180 };
 }
 
+/** Handle on the shipped door, mirrored with the hinge. Offset the palm towards the room. */
+export function fridgeHandle(object: FridgePose, open: number, outward = 0): Vec3 {
+  'worklet';
+  const { position, heading, scale, modelId } = object;
+  const { angle, hingeX, latch, front } = fridgeDoorGeometry(object);
+  const retro = modelId === 'kitchenFridge';
+  const radius = (retro ? .85 : 1.085) * scale;
+  const depth = (retro ? .08 : .024) * scale + outward;
+  const u = Math.cos(open * angle), v = Math.sin(open * angle);
+  const x = hingeX * scale + latch * (radius * u - depth * v);
+  const z = front * scale + radius * v + depth * u;
+  const c = Math.cos(heading), s = Math.sin(heading);
+  // The modern pull is a full-height rail. Keep the grasp below shoulder
+  // level on taller fridges, within the rail's 0.845–2.235 model-unit span.
+  const height = retro ? 1.16 * scale : Math.min(1.34, 1.54 * scale);
+  return [position[0] + c * x + s * z, position[1] + height, position[2] - s * x + c * z];
+}
+
 /** Distance to the area swept by the door, including intermediate opening poses. */
-export function fridgeDoorSweepDistance(point: Vec3, object: NativeRoomObject): number {
+export function fridgeDoorSweepDistance(point: Vec3, object: FridgePose): number {
   'worklet';
   const door = fridgeDoorGeometry(object);
   const dx = (point[0] - object.position[0]) / object.scale;

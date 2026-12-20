@@ -82,7 +82,8 @@ for (const [section, items] of Object.entries(collections)) {
     const initial = createDefaultGameSave();
     const save = { ...initial, wallet: { ...initial.wallet, coins: bought.walletCoins },
       progress: { ...initial.progress, decorationsUnlocked: bought.decorationsUnlocked, decorationQuantities: { [id]: 1 } },
-      pet: { ...initial.pet, placedDecorations: placed } };
+      // Use a room with both exterior walls for windows and their curtains.
+      pet: { ...initial.pet, homeRoomId: section === 'windows' || section === 'curtains' ? 'bedroom' : initial.pet.homeRoomId, placedDecorations: placed } };
     const reopened = parseGameSaveFromValue(JSON.stringify(save)).save;
     const savedItem = reopened.pet.placedDecorations.find(item => item.decorationId === id);
     assert.ok(savedItem, `${id}: saved placement survives reload`);

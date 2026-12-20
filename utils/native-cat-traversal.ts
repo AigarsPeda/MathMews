@@ -1,63 +1,12 @@
-import { isRockingChair } from '@/constants/sofa-decorations';
-import type { NativeRoomObject, NativeRoomWorld, Vec3 } from '@/utils/native-room-world';
-import { catJumpPoint, catJumpDuration, type CatMotionLeg } from '@/utils/native-cat-locomotion';
+import { FLOOR_Y, type NativeRoomObject, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-geometry';
+import { catJumpDuration, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { CAT_FURNITURE } from '@/constants/cat-furniture';
-import { fridgeDoorGeometry, fridgeDoorSweepDistance } from '@/utils/native-fridge';
+import { fridgeDoorGeometry } from '@/utils/native-fridge';
+import { catShortcuts, catTops } from '@/utils/native-cat-shortcuts';
+import { catCrawlClear, catFlightClear, type CatTraversalLink } from '@/utils/native-cat-clearance';
 
-export type CatTraversalLink = { from: Vec3; to: Vec3; leg: CatMotionLeg };
+export { catCrawlClear, catFlightClear, type CatTraversalLink };
 const length = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]));
-
-/** Sweep the torso volume, including the crossed furnishing and its open doors. */
-export function catFlightClear(from: Vec3, to: Vec3, height: number, world: NativeRoomWorld): boolean {
-  const radius = .32 * world.catScale, bodyHeight = 1.35 * world.catScale;
-  const samples = Math.max(40, Math.ceil((length(from, to) + height * 2) / (.08 * world.catScale)));
-  const edge = 2.32 - radius;
-  for (let i = 0; i <= samples; i++) {
-    const p = catJumpPoint(from, to, i / samples, height);
-    if (Math.abs(p[0]) > edge || Math.abs(p[2]) > edge || p[1] < .06) return false;
-    for (const object of world.objects) {
-      if (!object.solid && !object.collidable) continue;
-      if (object.instanceId === world.fridgeDoorClearance) {
-        const door = fridgeDoorGeometry(object);
-        if (p[1] + bodyHeight > object.position[1] + door.bottom * object.scale
-          && p[1] < object.position[1] + door.top * object.scale
-          && fridgeDoorSweepDistance(p, object) < radius) return false;
-      }
-      for (const box of [...(object.collisionBoxes?.length ? object.collisionBoxes : [object]), ...(object.interactionBoxes ?? [])]) {
-        if (box.max[1] <= p[1] + .025 * world.catScale || box.min[1] >= p[1] + bodyHeight) continue;
-        const dx = p[0] - Math.max(box.min[0], Math.min(box.max[0], p[0]));
-        const dz = p[2] - Math.max(box.min[2], Math.min(box.max[2], p[2]));
-        if (dx * dx + dz * dz < radius * radius) return false;
-      }
-    }
-  }
-  return true;
-}
-
-/** Conservative head/body clearance for a low, straight passage. */
-export function catCrawlClear(from: Vec3, to: Vec3, world: NativeRoomWorld): boolean {
-  const radius = .40 * world.catScale + .02, height = 1.42 * world.catScale;
-  const samples = Math.max(2, Math.ceil(length(from, to) / (.06 * world.catScale)));
-  for (let i = 0; i <= samples; i++) {
-    const point = from.map((v,k) => v + (to[k]-v)*i/samples) as Vec3;
-    if (Math.abs(point[0]) > 2.32-radius || Math.abs(point[2]) > 2.32-radius) return false;
-    for (const object of world.objects) {
-      if (!object.solid && !object.collidable) continue;
-      if (object.instanceId === world.fridgeDoorClearance) {
-        const underside = object.position[1] + fridgeDoorGeometry(object).bottom * object.scale;
-        if (point[1] + height + .03 * world.catScale > underside
-          && fridgeDoorSweepDistance(point, object) < radius) return false;
-      }
-      for (const box of [...(object.collisionBoxes?.length ? object.collisionBoxes : [object]), ...(object.interactionBoxes ?? [])]) {
-        if (box.max[1] <= point[1] + .025 * world.catScale || box.min[1] >= point[1] + height) continue;
-        const dx=point[0]-Math.max(box.min[0],Math.min(box.max[0],point[0]));
-        const dz=point[2]-Math.max(box.min[2],Math.min(box.max[2],point[2]));
-        if (dx*dx+dz*dz < radius*radius) return false;
-      }
-    }
-  }
-  return true;
-}
 
 function jumpLink(from: Vec3, to: Vec3, world: NativeRoomWorld, supportId: string): CatTraversalLink | undefined {
   const scale = world.catScale, distance = length(from, to);
@@ -71,12 +20,8 @@ function jumpLink(from: Vec3, to: Vec3, world: NativeRoomWorld, supportId: strin
 }
 
 /** Anchors follow the live instance transform; decorative/fragile items are never perches. */
-export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point: Vec3) => boolean): CatTraversalLink[] {
-  const links: CatTraversalLink[] = [], floor = .068, scale = world.catScale;
-  const addJump = (from: Vec3, to: Vec3, object: NativeRoomObject, animation: CatMotionLeg['animation'] = 'hop') => {
-    const link = jumpLink(from, to, world, object.instanceId);
-    if (link) links.push({ ...link, leg: { ...link.leg, animation } });
-  };
+export function catCrawlLinks(world: NativeRoomWorld, floorFree: (point: Vec3) => boolean): CatTraversalLink[] {
+  const links: CatTraversalLink[] = [], floor = FLOOR_Y, scale = world.catScale;
   for (const object of world.objects) {
     if (!object.solid || object.opened || object.movable) continue;
     const { min, max } = object;
@@ -101,12 +46,15 @@ export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point
       }
     }
     // Require real separate supports and an overhead panel, never a solid box.
-    if (object.collisionBoxes?.some(box => box.min[1] >= floor+1.42*scale)
-      && /^(table|desk|living.*Table|office.*Table|japaneseTable|kitchenDiningTable|bedroomDesk|bedroomVanity|bedroomBed|bed-)/.test(object.modelId)) {
+    if (object.supportId || object.fridgeOpen || min[1] > floor + .1 * scale) continue;
+    const overhead = object.collisionBoxes?.filter(box => box.min[1] >= floor + 1.42 * scale);
+    if (overhead?.length && object.collisionBoxes?.some(box => box.min[1] <= floor + .1 * scale)) {
       for (const axis of [0,2]) for (const fraction of [.3,.5,.7]) {
         const other=axis===0?2:0;
         const from:Vec3=[0,floor,0],to:Vec3=[0,floor,0];
         from[other]=to[other]=min[other]+(max[other]-min[other])*fraction;
+        if (!overhead.some(b => b.min[other] <= from[other] && b.max[other] >= from[other]
+          && b.max[axis] - b.min[axis] >= .5 * scale)) continue;
         // Lower the head before it reaches the panel, and keep low until clear.
         from[axis]=min[axis]-1.2*scale;to[axis]=max[axis]+1.2*scale;
         if (!floorFree(from)||!floorFree(to)||!catCrawlClear(from,to,world)) continue;
@@ -115,21 +63,32 @@ export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point
           {from:to,to:from,leg:{kind:'walk',animation:'crawl',path:[to,from],duration,supportId:object.instanceId}});
       }
     }
+  }
+  return links;
+}
 
-    if (min[1] <= floor+.03*scale && max[1] - floor <= .65 * scale) {
-      for (const axis of [0, 2]) {
-        const from: Vec3 = [(min[0] + max[0]) / 2, floor, (min[2] + max[2]) / 2], to: Vec3 = [...from];
-        from[axis] = min[axis] - world.radius - .08 * scale;
-        to[axis] = max[axis] + world.radius + .08 * scale;
-        if (floorFree(from) && floorFree(to)) { addJump(from, to, object); addJump(to, from, object); }
-      }
-    }
+export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point: Vec3) => boolean, goal?: NativeRoomObject) {
+  const links = catCrawlLinks(world, floorFree), floor = FLOOR_Y, scale = world.catScale;
+  for (const link of catShortcuts(world, floorFree, goal)) links.push(link);
+  const addJump = (from: Vec3, to: Vec3, object: NativeRoomObject, animation: CatMotionLeg['animation'] = 'hop') => {
+    const link = jumpLink(from, to, world, object.instanceId);
+    if (link) links.push({ ...link, leg: { ...link.leg, animation } });
+  };
+  for (const object of world.objects) {
+    if (!object.solid || object.opened || object.movable || object.supportId || object.fridgeOpen) continue;
+    const { min, max } = object;
+    // A compact straight crossing can fit a seat too narrow to turn on.
+    // It is not a free landing node for transferring to other platforms.
+    if (!object.seat || object.seat[1] - floor > 1.65 * scale || object.bed) continue;
     const furniture = CAT_FURNITURE[object.modelId];
-    if (!object.seat || !furniture && !isRockingChair(object.modelId) && !/^(kitchenChair|sofa)/.test(object.modelId)
-      || object.modelId === 'sofaPillow' || object.seat[1] - floor > 1.65 * scale) continue;
+    if (!catTops(object).some(top => top.kind === 'seat' || furniture)) continue;
     // Reserve room for all four paws on the cushion, excluding narrow miniatures.
     if (Math.min(max[0] - min[0], max[2] - min[2]) < .65 * scale) continue;
-    const frontHeading = object.heading+(furniture?.front ?? (object.modelId === 'sofaB' ? Math.PI/2 : 0));
+    // The resting cat can face along a sofa. Its cushion is offset from
+    // the frame towards the open side, even on pre-rotated models.
+    const dx = object.seat[0] - object.position[0], dz = object.seat[2] - object.position[2];
+    const frontHeading = furniture ? object.heading + furniture.front
+      : Math.hypot(dx, dz) > .001 ? Math.atan2(dx, dz) : object.heading;
     const sin = Math.sin(frontHeading), cos = Math.cos(frontHeading);
     if (furniture) {
       const dx=(object.seat[0]-object.position[0])/object.scale,dz=(object.seat[2]-object.position[2])/object.scale;

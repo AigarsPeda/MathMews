@@ -43,6 +43,21 @@ for (const path of ['src/types/LightManager.ts', 'lib/typescript/types/LightMana
 patch('cpp/core/RNFViewWrapper.cpp', 'ShadowType::DPCF',
   '  pointee()->setShadowingEnabled(enabled);',
   '  pointee()->setShadowType(View::ShadowType::DPCF);\n  pointee()->setShadowingEnabled(enabled);');
+// Stop drawing an offscreen aperture's map without recreating the light,
+// changing its intensity, or touching the other lights in the apartment.
+patch('cpp/core/RNFLightManagerWrapper.h', 'void setShadowCaster(',
+  '  void setFalloff(', '  void setShadowCaster(std::shared_ptr<EntityWrapper> entityWrapper, bool enabled);\n  void setFalloff(');
+patch('cpp/core/RNFLightManagerWrapper.cpp', 'registerHybridMethod("setShadowCaster"',
+  '  registerHybridMethod("setFalloff"', '  registerHybridMethod("setShadowCaster", &LightManagerWrapper::setShadowCaster, this);\n  registerHybridMethod("setFalloff"');
+patch('cpp/core/RNFLightManagerWrapper.cpp', 'void LightManagerWrapper::setShadowCaster(',
+  'void LightManagerWrapper::setFalloff(', `void LightManagerWrapper::setShadowCaster(std::shared_ptr<EntityWrapper> light, bool enabled) {
+  std::unique_lock lock(_mutex);
+  _lightManager.setShadowCaster(getLightInstance(light), enabled);
+}
+void LightManagerWrapper::setFalloff(`);
+for (const path of ['src/types/LightManager.ts', 'lib/typescript/types/LightManager.d.ts'])
+  patch(path, 'setShadowCaster?(', 'readonly shadowMapsSupported: boolean;',
+    'readonly shadowMapsSupported: boolean;\n  setShadowCaster?(light: Entity, enabled: boolean): void;');
 // Glass and unlit sky/lens/decal meshes must not become opaque shadow blockers.
 patch('cpp/core/RNFRenderableManagerImpl.cpp', '#include <filament/Material.h>',
   '#include <filament/MaterialInstance.h>', '#include <filament/Material.h>\n#include <filament/MaterialInstance.h>');

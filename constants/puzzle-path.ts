@@ -125,6 +125,31 @@ export function getPathEntry(lesson: LearningLesson, progress: PathProgress) {
   return { lesson, level, replay: getLearningProgress(lesson.levels.flatMap(item => item.puzzleIds), progress.completedPuzzleIds ?? []).complete };
 }
 
+/** Home has no selected difficulty. Resume a live run or the player's latest topic. */
+export function getInvitationEntry(progress: PathProgress) {
+  const run = progress.challengeAttempt;
+  if (run?.status === "active" && (run.mode === "untimed" || run.deadlineAt > Date.now())) {
+    const active = getChallengePathLocation(run);
+    const entry = active && getPathEntry(active.lesson, progress);
+    if (entry) return entry;
+  }
+  const last = progress.attemptedPuzzleIds?.at(-1) ?? progress.completedPuzzleIds?.at(-1);
+  const recent = last && PUZZLE_PATHS.find(lesson => lesson.levels.some(level => level.puzzleIds.includes(last)));
+  // Check saved answers once, including new questions in older lessons.
+  // Only calculate the precise step for the selected lesson on tap.
+  const solved = new Set(progress.completedPuzzleIds);
+  const available = (lesson: LearningLesson) =>
+    lesson.levels.some(level => level.puzzleIds.some(id => !solved.has(id))) && isPathAvailable(lesson, progress);
+  if (recent) {
+    const next = available(recent) ? recent
+      : getTopicPaths(recent.difficulty, recent.topicId).find(available)
+        ?? PUZZLE_PATHS.find(lesson => lesson.difficulty === recent.difficulty && available(lesson));
+    if (next) return getPathEntry(next, progress);
+  }
+  const first = PUZZLE_PATHS.find(available);
+  return first && getPathEntry(first, progress);
+}
+
 /** The next numbered level stays on the same topic and respects saved unlocks. */
 export function getNextPathLevel(lesson: LearningLesson, progress: PathProgress) {
   if (!getPathProgress(lesson, progress).complete) return;

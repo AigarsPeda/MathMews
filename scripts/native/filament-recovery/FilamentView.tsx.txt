@@ -103,15 +103,26 @@ export class FilamentView extends React.PureComponent<FilamentProps, { error: un
     const reportFailure = this.reportFailure
     const listener = await workletContext.runAsync(() => {
       'worklet'
+      // Local to this surface. A rejected frame has no consumer for poses,
+      // physics or material updates. Carry its time into the next real frame.
+      const skipped = { seconds: 0 }
       return choreographer.addFrameCallbackListener(frameInfo => {
         'worklet'
         if (failed.value || !alive.value || generation.value !== surfaceToken) return
         try {
           if (!swapChain.isValid) throw new Error('The render surface was released before drawing')
-          const { callback: renderFrame } = callbackValue.value
-          renderFrame?.(frameInfo)
-          if (renderer.beginFrame(swapChain, frameInfo.timestamp)) {
+          if (!renderer.beginFrame(swapChain, frameInfo.timestamp)) {
+            skipped.seconds += frameInfo.timeSinceLastFrame
+            return
+          }
+          try {
+            const { callback: renderFrame } = callbackValue.value
+            renderFrame?.(skipped.seconds > 0
+              ? { ...frameInfo, timeSinceLastFrame: frameInfo.timeSinceLastFrame + skipped.seconds }
+              : frameInfo)
+            skipped.seconds = 0
             renderer.render(view)
+          } finally {
             renderer.endFrame()
           }
         } catch (error) {

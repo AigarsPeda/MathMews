@@ -62,10 +62,11 @@ for (const locale of ['en', 'lv']) {
 for (const running of [false, true]) for (const target of [undefined, { kind: 'decoration', decorationId: 'kitchenChairUpholstered', instanceId: 'selected-chair' }]) {
   const context = {
     blockedItem: target, roomActivity: running ? {} : null,
+    getSceneStatus: () => ({ roomVisible: true }),
     cleared: 0, stopped: 0, waiting: false, selected: undefined, decorating: false,
     clearBlockedActivity() { context.cleared++; },
     setSelectedMoveItem(item) { context.selected = item; },
-    setShowEditor() {}, setPlacementFeedback() {}, setRotationPreview() {}, setSpotlightPreview() {},
+    setEditorTab() {}, setPlacementFeedback() {}, setRotationPreview() {}, setSpotlightPreview() {},
     setWaitingToDecorate(value) { context.waiting = value; },
     setDecorating(value) { context.decorating = value; },
     stopActivity() { context.stopped++; },

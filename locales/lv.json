@@ -120,6 +120,76 @@
     "ru": "Русский"
   },
   "home": {
+    "conversation": {
+      "puzzle0": {
+        "alex": "Atrisinām puzli kopā?",
+        "mia": "Palīdzēsi man ar puzli?"
+      },
+      "puzzle1": {
+        "alex": "Pamēģināsim šo puzli?",
+        "mia": "Laiks kādai mīklai?"
+      },
+      "puzzle2": {
+        "alex": "Pameklēsim atbildi kopā?",
+        "mia": "Kā tu šo atrisinātu?"
+      },
+      "correct": {
+        "alex": "Tev izdevās!",
+        "mia": "Lieliski! Pareizi!"
+      },
+      "retry": {
+        "alex": "Pamēģināsim vēlreiz kopā!",
+        "mia": "Mēģini vēlreiz. Es tev ticu!"
+      },
+      "morningA": {
+        "alex": "Kā gulēji?",
+        "mia": "Labi, līdz kaķis sāka murrāt ausī!"
+      },
+      "morningB": {
+        "alex": "Šodien iesim uz parku?",
+        "mia": "Jā! Paņem bumbiņu sunim."
+      },
+      "lunchA": {
+        "alex": "Kurš nomazgās traukus?",
+        "mia": "Trauku mašīna!"
+      },
+      "lunchB": {
+        "alex": "Ir laiks nelielai pauzei?",
+        "mia": "Jā, pasēdēsim kopā."
+      },
+      "dinnerA": {
+        "alex": "Kā pagāja diena?",
+        "mia": "Tagad tā ir pavisam jauka."
+      },
+      "dinnerB": {
+        "alex": "Rīt gatavošu es.",
+        "mia": "Tad es izvēlēšos mūziku!"
+      },
+      "playA": {
+        "alex": "Redzēji, kur palika bumbiņa?",
+        "mia": "Paskaties, kur suns skatās!"
+      },
+      "playB": {
+        "alex": "Palasām kopā?",
+        "mia": "Es atnesīšu grāmatu."
+      },
+      "sofaA": {
+        "alex": "Dzirdēji, kā kaķis murrā?",
+        "mia": "Jā. Tūlīt arī es aizmigšu."
+      },
+      "sofaB": {
+        "alex": "Rīt ejam pastaigā?",
+        "mia": "Jā, ņemsim līdzi arī suni!"
+      },
+      "eveningA": {
+        "alex": "Pietrūka tevis.",
+        "mia": "Man arī. Nāc šurp!"
+      },
+      "eveningB": {
+        "alex": "Vēl vienu apskāvienu?",
+        "mia": "Vienmēr!"
+      }
+    },
     "greeting": "Sveiki!",
     "subtitle": "Rūpējies par {{name}}",
     "pet": "Apmīļot",
@@ -216,6 +286,7 @@
       "toiletUse": "Lietot tualeti",
       "bedSleep": "Gulēt gultā",
       "bedSnuggle": "Ieritināties zem segas",
+      "inspectTap": "Izpētīt krānu",
       "investigate": "Izpētīt",
       "drawerHide": "Iekāpt atvilktnē",
       "cupboardHide": "Paslēpties skapī"
@@ -234,6 +305,7 @@
     "a11ySolve": "Atrisināt matemātikas uzdevumu",
     "a11yStore": "Atvērt mājdzīvnieku veikalu",
     "a11ySettings": "Atvērt iestatījumus",
+    "quickPickHint": "Pieskaries mantai, lai to piemērītu, vai velc mēbeles istabā.",
     "decorateStart": "Iekārtosim istabu!",
     "surfaceMoveHint": "Pieskaries grīdai vai piemērotai virsmai un spied “Novietot šeit”. Vari arī vilkt un atlaist.",
     "dragSelectedHint": "Pieskaries brīvai vietai, lai izmēģinātu novietojumu. Vari arī vilkt priekšmetu un atlaist.",
@@ -278,8 +350,8 @@
     "catPathBlockedHint": "Nepietiek vietas, lai tur nokļūtu droši. Pārvieto priekšmetu vai tuvumā esošās mēbeles un mēģini vēlreiz.",
     "moveFurniture": "Pārvietot mēbeles",
     "placementReturned": "Nav novietots. Atgriezts saglabātajā vietā.",
-    "placementBlocked": "Traucē: {{names}}. Sarkanās kontūras rāda daļas, kas ir ceļā.",
-    "placementOutside": "Ārpus robežas: {{edges}}. Sarkanā mala norāda robežu.",
+    "placementBlocked": "Traucē {{names}}.",
+    "placementOutside": "Aiz robežas ({{edges}}).",
     "placementEdge": {
       "wallStart": "sienas iekšējais stūris",
       "wallEnd": "sienas ārējā mala",
@@ -349,7 +421,7 @@
     "closeItem": "Aizvērt: {{name}}",
     "runWater": "Palaist ūdeni",
     "stopWater": "Aizgriezt ūdeni",
-    "placementNotSaved": "Nav novietots. Izvēlies citu vietu.",
+    "placementNotSaved": "Izvēlies citu vietu.",
     "placementChecking": "Pārbauda vietu…",
     "placementReady": "Var novietot",
     "tapMove": "Pieskaries, lai pārvietotu",
@@ -370,12 +442,12 @@
     "noStoredItems": "Nav atbilstošu priekšmetu glabātuvē.",
     "catAccessWarning": "Kaķis var netikt līdz priekšmetam: {{name}}.",
     "catExitWarning": "Tas var aizšķērsot kaķim izeju.",
-    "draftHint": "Pieskaries vietai, tad spied “Novietot šeit”. Vari arī vilkt un atlaist.",
+    "draftHint": "Pieskaries vietai un spied “Novietot šeit”. Vari arī vilkt un atlaist.",
     "defaultSize": "Sākotnējais izmērs",
     "fitWall": "Pielāgot sienai",
     "quickTurn": "Pagriezt par 90°",
     "turnPrecisely": "Precīza pagriešana",
-    "keepStored": "Atstāt krājumā",
+    "keepStored": "Atstāt glabātuvē",
     "detachItem": "Noņemt no šīs virsmas",
     "resizeBlocked": "Šis izmērs neder. Vispirms pārvieto priekšmetu vai atbrīvo tā virsmu.",
     "layoutChanged": "Istaba ir mainījusies. Izvēlies priekšmetu un mēģini vēlreiz.",
@@ -392,7 +464,7 @@
   },
   "store": {
     "decorateRoom": "Iekārtot istabu",
-    "buyPlaceHint": "Iegādājies priekšmetu un novieto to savā istabā.",
+    "buyForRoom": "Vieta jaunajām mantām – {{room}}",
     "title": "Mājdzīvnieku veikals",
     "subtitleRooms": "{{room}} · Apdari vari izmantot visās istabās.",
     "subtitleColors": "Pērc jaunas kaķa kažokāda krāsas.",

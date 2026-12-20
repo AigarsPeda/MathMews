@@ -1,0 +1,11 @@
+{
+  "unit": 0.00335,
+  "seat": { "alex": 0.60, "mia": 0.56, "step": 0.23, "hip": 0.09 },
+  "brace": { "alex": 0.247, "mia": 0.231, "height": 0.027, "setback": 0.038 },
+  "bite": { "forward": 0.09, "below": 0.08, "tip": 0.15745 },
+  "walk": {
+    "stride": 0.94, "stance": 0.6, "sway": 0.021, "dip": 0.035, "rise": 0.025, "low": 0.068,
+    "push": 0.46, "toe": 0.49, "peak": 0.678, "heel": 0.17
+  },
+  "run": { "stride": 1.206, "stance": 0.35, "sway": 0.011, "dip": 0.0737, "rise": 0.07705, "low": 0.115 }
+}

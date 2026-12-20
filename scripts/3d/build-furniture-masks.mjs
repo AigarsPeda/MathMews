@@ -1,6 +1,7 @@
 /** Reproject the editable GLB primitives onto the baked stills and floor plan.
  * A tint mask and a neutral shading pass let even the low-power 2D renderer use
  * ordinary cached images, without a GPU canvas or 12 renders per piece. */
+import { Buffer } from 'node:buffer';
 import fs from 'node:fs';
 import sharp from 'sharp';
 import { readModel } from './build-placement-bounds.mjs';
@@ -84,7 +85,7 @@ export async function buildFurnitureMasks(surfaces) {
   for (const id of ids) {
     const entry = inventory.find(item => item.id === id);
     const path = entry.animated ? 'atlases/' + id : entry.kind + '/' + (entry.thumbnailId ?? id);
-    const meshes = readModel(id, { triangles:true });
+    const meshes = readModel(id, { triangles:true, drawBatches:true });
     const selected = new Set(surfaces[id].flatMap(group => group.slots.map(slot =>
       typeof slot === 'string' ? slot + ':0' : slot.join(':'))));
     for (const plan of [false,true]) {

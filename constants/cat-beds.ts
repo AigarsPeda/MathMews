@@ -43,10 +43,6 @@ export function isCatPetBedId(bedId: string): bedId is CatPetBedId {
   return CAT_PET_BED_IDS.includes(bedId as CatPetBedId);
 }
 
-export function isCatBedId(value: string): value is CatBedId {
-  return value in CAT_BED_SOURCES;
-}
-
 export function resolveCatBedId(bedId: string | undefined): CatBedId | undefined {
   if (bedId && bedId in CAT_BED_SOURCES) {
     return bedId as CatBedId;

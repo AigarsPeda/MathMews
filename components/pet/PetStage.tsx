@@ -1,4 +1,5 @@
-import { APARTMENT_ORIGIN } from '@/utils/apartment-world';
+import type { HouseholdLine } from '@/components/pet/native/NativeHousehold';
+import { APARTMENT_ORIGIN, apartmentOffset, translated } from '@/utils/apartment-world';
 import { ApartmentRoom, ApartmentTouches } from '@/components/home/ApartmentViewport';
 import { canPlaceInRoom } from '@/utils/apartment-windows';
 import { homeRoomName } from '@/utils/home-room-names';
@@ -65,7 +66,7 @@ import type { PetType } from "@/types/game";
 import { isSameRoomLayerItem, roomLayerItemKey, ROOM_MENU_OPEN_Z_INDEX, ROOM_PET_LAYER_Z_INDEX } from "@/utils/room-layer-order";
 import { moderateScale } from "@/utils/scale";
 import { getRoomObjectDepthAnchor, isRoomBackgroundDecoration } from "@/utils/room-depth";
-import { cloneElement, useCallback, useEffect, useMemo, useRef } from "react";
+import { cloneElement, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Animated, { type SharedValue, cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { roomItemId, useStageRoom, type PetStageProps } from '@/hooks/use-stage-room';
@@ -136,9 +137,9 @@ export function PetStage(props: PetStageProps) {
     draggingRoomItem, dragPosition, roomGesture, hasRoomNavigation, setViewport, petControls, featherTouch,
     guidingFeather, nativePicker, previewReset, dragMotion, dragBase, spotlightAim, measureDrag, tapToMove,
     groupIds, setOverlapChoices, cameraZoom, editingToolbarHeight, waitingToDecorate, setSelectedMoveItem,
-    setShowEditor, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, setDecorating, spotlightPreview,
+    setEditorTab, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, setDecorating, spotlightPreview,
     setGroupIds, editingDockHeight, rotationPreview, pendingMove, rotationOrigin, setPlacementFeedback,
-    setRotationOrigin, editNotice, setTapToMove, overlapChoices, showEditor, setSnap,
+    setRotationOrigin, editNotice, setTapToMove, overlapChoices, editorTab, setSnap,
   } = stage;
   const {
     nativeWorld, livePosition, visualNativeWorld, prepareNativeDrag, stopNativeDrag, moveNativeItem,
@@ -254,6 +255,48 @@ export function PetStage(props: PetStageProps) {
     return { x: viewport.width / 2 + sceneX.get() + focus.x * zoom,
       y: viewport.height / 2 + sceneY.get() + focus.y * zoom, scale: focus.scale * zoom };
   });
+  const [dialogue, setDialogue] = useState<HouseholdLine>();
+  const lineKey = useRef<string | undefined>(undefined);
+  const speakerX = useSharedValue(0);
+  const speakerY = useSharedValue(0);
+  const receiveLine = useCallback((line: HouseholdLine | undefined) => {
+    const changed = lineKey.current !== line?.key;
+    if (line) {
+      const p = projectWorld(translated(line.point, apartmentOffset(homeRoomId), -1), viewport.width);
+      speakerX.set(changed ? p.x : withTiming(p.x, { duration: 67, easing: Easing.linear }));
+      speakerY.set(changed ? p.y : withTiming(p.y, { duration: 67, easing: Easing.linear }));
+    }
+    if (changed) {
+      lineKey.current = line?.key;
+      setDialogue(line);
+    }
+  }, [homeRoomId, speakerX, speakerY, viewport.width]);
+  const dialogueHeight = useSharedValue(0);
+  const measureDialogue = useCallback((event: LayoutChangeEvent) => {
+    dialogueHeight.set(event.nativeEvent.layout.height);
+  }, [dialogueHeight]);
+  const invite = roomVisible && !sceneSlide && !decorating && !reduceMotion && !petting && !guidingFeather
+    && !roomActivityBlocked && !roomActivity?.plan.userRequested && !visibleSpeech ? props.puzzleInvite : undefined;
+  const conversation = roomVisible && !decorating && !reduceMotion && (!dialogue?.puzzle || invite) ? dialogue : undefined;
+  const dialogueBox = useDerivedValue(() => {
+    if (!conversation) return;
+    const camera = projectedCamera.get();
+    const x = camera.x + speakerX.get() * camera.scale;
+    const y = camera.y + speakerY.get() * camera.scale;
+    if (x <= 0 || x >= viewport.width || y <= 0 || y >= viewport.height) return;
+    const height = dialogueHeight.get();
+    return {
+      left: Math.max(4, Math.min(viewport.width - SPEECH_WIDTH - 4, x - SPEECH_WIDTH / 2)),
+      top: Math.max(4, y - height - 3),
+      height,
+    };
+  });
+  const dialogueStyle = useAnimatedStyle(() => {
+    const box = dialogueBox.get();
+    return box && box.height > 0
+      ? { opacity: 1, transform: [{ translateX: box.left }, { translateY: box.top }] }
+      : { opacity: 0, transform: [{ translateX: -2 * SPEECH_WIDTH }, { translateY: 0 }] };
+  });
   const speechPositionStyle = useAnimatedStyle(() => {
     const camera = projectedCamera.get();
     const x = camera.x + petSceneX.get() * camera.scale
@@ -261,10 +304,14 @@ export function PetStage(props: PetStageProps) {
     const y = camera.y + (petSceneY.get() - displayWidth * .2) * camera.scale
       - displayWidth * .22 * (camera.scale - sceneScale.get()) - speechHeight.get();
     const close = careView.get().scale > 1.1;
-    return { opacity: speechHeight.get() > 0 ? 1 : 0, transform: [
-      { translateX: close ? Math.max(4, Math.min(viewport.width - SPEECH_WIDTH - 4, x)) : x },
-      { translateY: close ? Math.max(4, y) : y },
-    ] };
+    const left = close ? Math.max(4, Math.min(viewport.width - SPEECH_WIDTH - 4, x)) : x;
+    const top = close ? Math.max(4, y) : y;
+    const box = dialogueBox.get();
+    // A passing cat can still speak without cutting a reply in half.
+    const overlaps = box && Math.abs(box.left - left) < SPEECH_WIDTH &&
+      top < box.top + box.height && top + speechHeight.get() > box.top;
+    return { opacity: speechHeight.get() > 0 && !overlaps ? 1 : 0,
+      transform: [{ translateX: left }, { translateY: top }] };
   });
   const mealRingStyle = useAnimatedStyle(() => {
     const headX = catHeadX.get(), headY = catHeadY.get(), tracked = !Number.isNaN(headX) && !Number.isNaN(headY);
@@ -544,6 +591,23 @@ export function PetStage(props: PetStageProps) {
     </RoomActionMenu>;
   }), [compact, nativeRendering, decorating, onTogglePlacedDecorationPower, nativeWorld, layerOrder, roomItemMenus, viewport.width, viewport.height, itemLabel, t]);
 
+  const showEditor = editorTab !== null;
+  const quickPick = decorating && roomVisible && !movingItem && !showEditor && !!onPlaceStoredItem;
+  const choices = useMemo(() => {
+    if (!showEditor && !quickPick) return [];
+    const available = storedModelRows(storedItems).filter(({ target }) =>
+      target.kind !== 'decoration' || canPlaceInRoom(target.id, homeRoomId)).reverse();
+    const size = showEditor ? 72 : 54;
+    return (showEditor ? available : available.slice(0, 8)).map(entry => {
+      const { kind, id } = entry.target;
+      return { ...entry,
+        label: t(`store.${kind}Name.${id}`).replace(/\n/g, ' '),
+        picture: kind === 'bed' ? <Image source={getCatBedSource(id)} style={{ width: size, height: size }} resizeMode="contain"/>
+          : kind === 'toy' ? <ToySpriteImage toyId={id as CatToyId} size={size} still/>
+            : <DecorationSpriteImage decorationId={id as CatDecorationId} size={size} still/>,
+      };
+    });
+  }, [showEditor, quickPick, storedItems, homeRoomId, t]);
   return (
     <View style={[styles.stage, compact && styles.stageCompact, (sceneSlide || apartmentStore) && styles.transparentScene]}>
       {!compact ? (
@@ -582,10 +646,10 @@ export function PetStage(props: PetStageProps) {
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}>
-              <ApartmentRoom store={apartmentStore} activity={activityOptions} x={sceneX} y={sceneY} menu={menuFor}>
-              <NativeRoomScene petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
+              <ApartmentRoom store={apartmentStore} activity={activityOptions} editingY={editingFrame.y} x={sceneX} y={sceneY} menu={menuFor}>
+              <NativeRoomScene onHouseholdLine={receiveLine} petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
-              surroundings={surroundings}
+              surroundings={surroundings} puzzleClock={invite?.clock}
               followCat={!!roomActivity?.plan.userRequested && !roomActivity.plan.ambientPeriod}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}
@@ -640,6 +704,17 @@ export function PetStage(props: PetStageProps) {
               style={[styles.mealProgress, mealRingStyle]}>
               <MealProgressRing bites={mealProgress.bites} total={mealProgress.total} />
             </Animated.View> : null}
+            {conversation ? (
+              <Animated.View collapsable={false} pointerEvents={conversation.puzzle ? 'box-none' : 'none'} onLayout={measureDialogue} style={[styles.speechOverlay, { alignItems: 'center' }, dialogueStyle]}>
+                {conversation.puzzle && invite ? (
+                  <Pressable testID="household-puzzle" accessibilityRole="button" hitSlop={6}
+                    accessibilityLabel={t('home.conversation.' + conversation.key)} accessibilityHint={t('home.solvePuzzle')}
+                    onPress={invite.play} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                    <PetSpeechBubble centered puzzle message={t('home.conversation.' + conversation.key)} />
+                  </Pressable>
+                ) : <PetSpeechBubble centered key={conversation.key} message={t('home.conversation.' + conversation.key)} />}
+              </Animated.View>
+            ) : null}
             {compact && usesNativeCat && visibleSpeech ? (
               <Animated.View collapsable={false} pointerEvents="none" onLayout={handleSpeechLayout} style={[styles.speechOverlay, speechPositionStyle]}>
                 <PetSpeechBubble message={visibleSpeech} />
@@ -668,7 +743,7 @@ export function PetStage(props: PetStageProps) {
               <Pressable style={[styles.decorateButton, decorating && styles.decorateButtonActive]}
                 disabled={!!sceneSlide || waitingToDecorate || roomActivity?.plan.kind === "roomTravel"}
                 onPress={() => {
-                  setSelectedMoveItem(null); setShowEditor(false); setRotationPreview(null); setSpotlightPreview(null);
+                  setSelectedMoveItem(null); setEditorTab(null); setRotationPreview(null); setSpotlightPreview(null);
                   if (!decorating && roomActivity) { setWaitingToDecorate(true); stopActivity(); }
                   else setDecorating(!decorating);
                 }}
@@ -697,9 +772,13 @@ export function PetStage(props: PetStageProps) {
                 <AppIcon name="undo" size={22} style={{ opacity: roomEditor.canUndo && !spotlightPreview ? 1 : .35 }} />
                 <Text style={[styles.decorateLabel, (!roomEditor.canUndo || !!spotlightPreview) && { color: GameColors.textMuted }]}>{t("home.undoShort")}</Text>
               </Pressable>}
-              <Pressable style={styles.editorToolbarButton} onPress={() => setShowEditor(true)}
+              <Pressable style={styles.editorToolbarButton} onPress={() => setEditorTab('placed')}
                 accessibilityRole="button" accessibilityLabel={decorating ? t("home.roomTools") : undefined}>
-                <AppIcon name="chair" size={22} /><Text style={[styles.decorateLabel, { flexShrink: 1 }]}>{t("home.roomTools")}</Text>
+                <AppIcon name="chair" size={21}/><Text numberOfLines={1} adjustsFontSizeToFit style={styles.decorateLabel}>{t("home.placedItems")}</Text>
+              </Pressable>
+              <Pressable style={styles.editorToolbarButton} onPress={() => setEditorTab('stored')}
+                accessibilityRole="button" accessibilityLabel={decorating ? t("home.storedItems") : undefined}>
+                <AppIcon name="box" size={21}/><Text numberOfLines={1} adjustsFontSizeToFit style={styles.decorateLabel}>{t("home.storedItems")}</Text>
               </Pressable>
             </RoomControlsTransition>
           </View>
@@ -751,7 +830,7 @@ export function PetStage(props: PetStageProps) {
             onClose={() => setSpotlightPreview(null)} onApply={(angle, swivel) => {
               onAimPlacedSpotlight?.(spotlightPreview.instanceId, angle, swivel);
               setSpotlightPreview(null);
-            }} /> : movingItem ? <RoomItemMoveControls key={roomLayerItemKey(movingItem)} name={groupIds.length > 1 ? t('home.selectedGroup', { count: editingIds.length }) : itemLabel(movingItem)} picture={itemPicture(movingItem, 44)} feedback={editNotice ?? placementMessage} feedbackError={!!editNotice || !!activeFeedback?.blockers.length || !!activeFeedback?.boundaries.length || !!activeFeedback?.unsupportedSurfaceId}
+            }} /> : movingItem ? <RoomItemMoveControls key={roomLayerItemKey(movingItem)} name={groupIds.length > 1 ? t('home.selectedGroup', { count: editingIds.length }) : itemLabel(movingItem)} picture={itemPicture(movingItem, 44)} feedback={editNotice ?? placementMessage} feedbackError={activeFeedback ? roomPlacementStatus(activeFeedback) === 'blocked' : !!editNotice}
             color={movingItem.kind === 'bed' ? props.bedColor : movingItem.kind === 'decoration' ? decorationsById.get(movingItem.instanceId)?.furnitureColor : undefined}
             onColor={groupIds.length <= 1 && props.onSetFurnitureColor &&
               (movingItem.kind === 'bed' || (movingItem.kind === 'decoration' && furnitureSurfaces(movingItem.decorationId)))
@@ -760,7 +839,7 @@ export function PetStage(props: PetStageProps) {
             onRotate={onSetRoomItemRotation && canTurnItem(movingItem) ? () => openRotation(movingItem) : undefined}
             onFaceWall={stage.nativeWorldOptions.onlyWall === undefined && movingItem.kind === "decoration" && isWindowDecorationId(movingItem.decorationId) && onFlipPlacedDecorationWall
               ? () => { setPlacementFeedback(undefined); onFlipPlacedDecorationWall(movingItem.instanceId); } : undefined}
-            draft={!!placementDraft} canUseSurface={canUseSurface}
+            draft={!!placementDraft} externalHint={!!placementDraft && !!roomToolbar && !canUseSurface} canUseSurface={canUseSurface}
             sizePercent={movingItem && selectedScale !== undefined ? Math.round(100 * selectedScale / defaultRoomItemScale(movingItem, bedId)) : undefined}
             onDefaultSize={() => resizeSelection(movingItem, 'default')}
             onFitWall={wallLimit === undefined ? undefined : () => resizeSelection(movingItem, 'fit')}
@@ -775,9 +854,24 @@ export function PetStage(props: PetStageProps) {
             actions={selectedItemActions}
             onMove={direction => nudgeItem(movingItem, direction)} onDone={() => { cancelMove(); setSelectedMoveItem(null); setGroupIds([]); }} />
             : <View style={styles.editorWelcome}>
+              {quickPick && choices.length ? <View style={styles.quickPick}>
+                <Pressable style={styles.quickHeading} onPress={() => setEditorTab('stored')} accessibilityRole="button">
+                  <Text style={styles.editorWelcomeTitle}>{t('home.storedItems')}</Text>
+                  <AppIcon name="chevron-right" size={16}/>
+                </Pressable>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
+                  {choices.map(({ target, label, picture }) => <Pressable key={target.kind + ':' + target.id}
+                    accessibilityRole="button" accessibilityLabel={t('home.placeStoredItem', { name: label })}
+                    style={({ pressed }) => [styles.quickItem, pressed && styles.quickPressed]}
+                    onPress={() => onPlaceStoredItem?.(target)}>
+                    <View pointerEvents="none">{picture}</View>
+                  </Pressable>)}
+                </ScrollView>
+                <Text style={styles.editorWelcomeHint}>{t('home.quickPickHint')}</Text>
+              </View> : <>
               <AppIcon name="chair" size={30} />
               <View style={{ flex: 1, gap: 4 }}><Text style={styles.editorWelcomeTitle}>{t("home.decorateStart")}</Text>
-              <Text style={styles.editorWelcomeHint}>{t("home.decorateHint")}</Text></View>
+              <Text style={styles.editorWelcomeHint}>{t("home.decorateHint")}</Text></View></>}
             </View>}
           </RoomToolTransition>
           </ScrollView>
@@ -786,19 +880,13 @@ export function PetStage(props: PetStageProps) {
           {decorating && overlapChoices.length > 1 && <RoomOverlapChooser
             items={layerOrder.filter(item => overlapChoices.includes(roomItemId(item))).map(item => ({ item, label: itemLabel(item), picture: itemPicture(item, 44) }))}
             onSelect={item => { cancelMove(); setGroupIds([]); setSelectedMoveItem(item); setOverlapChoices([]); }} onClose={() => setOverlapChoices([])}/>}
-          <RoomEditorSheet storedItems={showEditor ? storedModelRows(storedItems)
-            .filter(({ target }) => target.kind !== 'decoration' || canPlaceInRoom(target.id, homeRoomId)).map(entry => ({ ...entry,
-            label: t(`store.${entry.target.kind === 'bed' ? 'bed' : entry.target.kind === 'toy' ? 'toy' : 'decoration'}Name.${entry.target.id}`).replace(/\n/g, ' '),
-            picture: entry.target.kind === 'bed' ? <Image source={getCatBedSource(entry.target.id)} style={{ width: 72, height: 72 }} resizeMode="contain"/>
-              : entry.target.kind === 'toy' ? <ToySpriteImage toyId={entry.target.id as CatToyId} size={72} still/>
-                : <DecorationSpriteImage decorationId={entry.target.id as CatDecorationId} size={72} still/>,
-          })) : []}
-            onPlaceStoredItem={target => { cancelMove(); setShowEditor(false); onPlaceStoredItem?.(target); }}
-            onSelectGroup={items => { cancelMove(); setGroupIds(items.map(roomItemId)); setSelectedMoveItem(items[0]); setShowEditor(false); }}
-            visible={showEditor} onClose={() => setShowEditor(false)} controls={roomEditor}
-            onOpenStore={onOpenStore ? () => { setShowEditor(false); onOpenStore(); } : undefined}
-            items={showEditor ? layerOrder.map(item => ({ item, label: itemLabel(item), picture: itemPicture(item) })) : []}
-            onSelect={item => { cancelMove(); setGroupIds([]); setSelectedMoveItem(item); setShowEditor(false); }}
+          <RoomEditorSheet tab={editorTab ?? 'placed'} setTab={setEditorTab} storedItems={showEditor ? choices : []}
+            onPlaceStoredItem={target => { cancelMove(); setEditorTab(null); onPlaceStoredItem?.(target); }}
+            onSelectGroup={items => { cancelMove(); setGroupIds(items.map(roomItemId)); setSelectedMoveItem(items[0]); setEditorTab(null); }}
+            visible={showEditor} onClose={() => setEditorTab(null)} controls={roomEditor}
+            onOpenStore={onOpenStore ? () => { setEditorTab(null); onOpenStore(); } : undefined}
+            items={showEditor ? layerOrder.filter(item => !placementDraft || !isSameRoomLayerItem(item, placementDraft.item)).map(item => ({ item, label: itemLabel(item), picture: itemPicture(item) })) : []}
+            onSelect={item => { cancelMove(); setGroupIds([]); setSelectedMoveItem(item); setEditorTab(null); }}
             snap={snap} onSnap={() => setSnap(current => !current)} />
         </View>
       </View>
@@ -845,7 +933,12 @@ const styles = StyleSheet.create({
   },
   activityNotice: { position: 'absolute', top: moderateScale(10), left: moderateScale(10), right: moderateScale(10), zIndex: ROOM_MENU_OPEN_Z_INDEX + 4 },
   editorToolbar: { position: "absolute", left: moderateScale(10), right: moderateScale(10), zIndex: ROOM_MENU_OPEN_Z_INDEX + 4, flexDirection: "row", gap: 8 },
-  editorToolbarButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, minHeight: 48, paddingHorizontal: 8, paddingVertical: 6, backgroundColor: GameColors.card, borderRadius: 16, borderWidth: 1, borderColor: GameColors.cardBorder },
+  editorToolbarButton: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2, minHeight: 50, paddingHorizontal: 4, paddingVertical: 5, backgroundColor: GameColors.card, borderRadius: 16, borderWidth: 1, borderColor: GameColors.cardBorder },
+  quickPick: { flex: 1, gap: 8 },
+  quickHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
+  quickRow: { gap: 8 },
+  quickItem: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center', backgroundColor: GameColors.background, borderRadius: 16 },
+  quickPressed: { backgroundColor: GameColors.cardBorder },
   editorWelcome: { flexDirection: "row", alignItems: "center", padding: 14, gap: 10, minHeight: 104 },
   editorWelcomeTitle: { fontSize: moderateScale(17), fontWeight: "700", color: GameColors.text },
   editorWelcomeHint: { fontSize: moderateScale(14), color: GameColors.textMuted },
