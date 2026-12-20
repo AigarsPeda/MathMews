@@ -1,7 +1,9 @@
+import { settledCat } from '@/utils/household-traffic';
 import {
   facingPoint,
   fridgeApproach,
   planScene,
+  roomAt,
   withinReach,
   type Floor,
   type Fixture,
@@ -66,7 +68,7 @@ export type HouseholdTask =
       action: 'look' | 'jump' | 'stretch' | 'rest' | 'water' | 'sketch' | 'phone' | 'read' | 'sweep';
     }
   | { person: 'both'; room: Stop[0]; action: 'rest' | 'talk' };
-type Schedule = { agenda: Agenda; queue: Beat[]; layout: ReturnType<typeof furnishing>; requests?: HouseholdTask[] };
+export type Schedule = { agenda: Agenda; queue: Beat[]; layout: ReturnType<typeof furnishing>; requests?: HouseholdTask[] };
 
 // A UI command joins the routine at a safe boundary. Don't interrupt a
 // pickup, strand a dish, or advance the clock's story to run the request.
@@ -97,8 +99,17 @@ function nearbyJob(
   const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
   const reserved = new Set<Item>();
   for (let job = scene.trips[peer].errand; job; job = job.nextJob) if (job.item) reserved.add(job.item);
-  const room = scene.trips[id].errand?.stop[0] ?? 'livingRoom';
+  const room = roomAt(p)?.id ?? scene.trips[id].errand?.stop[0] ?? 'livingRoom';
   const prior = scene.trips[id].errand?.item;
+  // A short delay during a shared job leaves no time to borrow a prop.
+  // Stay at the current mark, away from the other person's approach.
+  if (free.local) {
+    const c = apartmentOffset(room);
+    return {
+      stop: [room, scene.trips[id].activity === 'stretch' ? 'look' : 'stretch', p[0] - c[0], p[2] - c[2]],
+      personal: true,
+    };
+  }
   // Leave the approach to a shared doorway clear even if the item is
   // free. A short diversion should never cut across the partner's goal.
   const blocksApproach = (goal: Vec3) => {
@@ -130,12 +141,21 @@ function nearbyJob(
   const seat = nearby.find((f) => f.kind === 'sofa');
   if (seat && seconds > 15 && scene.trips[id].activity !== 'rest') return { stop: [seat.room, 'rest'], personal: true };
   const shelf = nearby.find((f) => f.kind === 'shelf');
-  if (shelf && scene.trips[id].activity !== 'shelf') {
+  if (
+    shelf &&
+    scene.trips[id].activity !== 'shelf' &&
+    !(scene.trips[id].errand?.personal && scene.trips[id].activity === 'look')
+  ) {
     const extra = Math.min(13, Math.max(0, seconds - distance(p, shelf.center) / 0.74 - 5));
     return { stop: [shelf.room, 'shelf'], personal: true, extra };
   }
   const center = apartmentOffset(room);
-  return { stop: [room, 'stretch', p[0] - center[0], p[2] - center[2]], personal: true };
+  const look = scene.trips[id].activity === 'stretch' || seconds > 8;
+  return {
+    stop: [room, look ? 'look' : 'stretch', p[0] - center[0], p[2] - center[2]],
+    personal: true,
+    extra: look ? Math.min(9, Math.max(0, seconds - 5)) : 0,
+  };
 }
 
 const tools: Partial<Record<Activity, Item>> = {
@@ -190,6 +210,9 @@ export function furnishing(floor: Floor, cat?: Vec3) {
     if (f.room === 'livingRoom' && /^shelf(Wood|Green)/.test(f.name))
       assign('Ball', place(f, 0.15 * k, 0.025, FLOOR_Y + 0.175 * k + 0.079, 0.5));
   }
+  // The other bedside table stays free of the folded nightwear.
+  const stands = items.filter((f) => f.name === 'bedroomLoftStand');
+  if (stands.length > 1) assign('Phone', place(stands[1], 0.16, -0.07, stands[1].height + 0.017, 0.54));
   const counters = kitchen.filter((f) => /Counter/.test(f.name));
   for (const f of kitchen.filter((o) => /Sink/.test(o.name))) {
     // Keep the pickup in front of the sink so two people can use the aisle.
@@ -221,9 +244,9 @@ export function furnishing(floor: Floor, cat?: Vec3) {
     const shelf = place(
       fridge,
       hinged && !retro ? Math.max(inset, 0.37 * fridge.scale - 0.157) : inset,
-      (hinged ? 0.28 : 0.35) * fridge.latch * fridge.scale,
+      graphite ? 0 : (hinged ? 0.28 : 0.35) * fridge.latch * fridge.scale,
       y,
-      0.79,
+      graphite ? 0.65 : 0.79,
       'open'
     );
     if (hinged) {
@@ -234,8 +257,14 @@ export function furnishing(floor: Floor, cat?: Vec3) {
   // A fitted pantry has an accessible lower drawer or shelf for the plates.
   if (fridge && /Pantry/.test(fridge.name)) {
     const y = FLOOR_Y + (fridge.name === 'kitchenLoftPantry' ? 0.78 : 1.604) * fridge.scale;
-    const a = place(fridge, 0.17, -0.158, y, 0.79, 'open'),
-      b = place(fridge, 0.17, 0.158, y, 0.79, 'open');
+    const gap = fridge.name === 'kitchenGraphitePantry' ? 0.69 : 0.79;
+    const a = place(fridge, 0.17, -0.158, y, gap, 'open'),
+      b = place(fridge, 0.17, 0.158, y, gap, 'open');
+    if (fridge.name === 'kitchenGraphitePantry') {
+      // Keep both elbows between the open leaves even for a side plate.
+      a.goal = facingPoint(a.goal, fridge.front, 0, 0.11);
+      b.goal = facingPoint(b.goal, fridge.front, 0, -0.11);
+    }
     if (fit(a) && fit(b)) {
       homes.PlateA = a;
       homes.PlateB = b;
@@ -320,6 +349,7 @@ export function offset(spot: Spot, forward: number, side: number) {
 
 const at = (action: Activity, item: Item, spot: Spot): Errand => ({ stop: [spot.room, action], item, spot });
 const wait: Errand = { stop: ['kitchen', 'wait'] };
+const islandEnd: Errand = { stop: ['kitchen', 'look', 1.9, 2.5] };
 const clearAisle: Errand = { stop: ['kitchen', 'look', 2.55, 0] };
 const pause: Stop = ['diningRoom', 'wait'];
 type Kitchen = NonNullable<ReturnType<typeof furnishing>['meal']>;
@@ -335,13 +365,13 @@ function prepare({
   const step = (alex: Errand, mia = wait, maple: Stop = pause) => sequence.push({ alex, mia, maple });
   // The farther diner enters first. This leaves an exit even in a galley kitchen.
   const doorway: Errand = { stop: ['diningRoom', 'look', 1.75, 2.45] };
+  const kitchenExit: Errand = { stop: ['kitchen', 'look', 1.9, -1.05] };
   const bow: Stop = ['diningRoom', 'bow', 2.45, 1.38];
   const wave: Errand = { stop: ['diningRoom', 'wave', 1.75, 2.45] };
   const stretch: Errand = { stop: ['diningRoom', 'stretch', 1.75, 2.45] };
-  const side: Errand = { stop: ['kitchen', 'look', 1.9, 2.5] };
   step(
     chain([at('take', 'Bowl', fridge), at('put', 'Bowl', stove), at('cook', 'Bowl', stove)]),
-    chain([doorway, stretch, { stop: ['kitchen', 'look', 1.9, -1.05] }]),
+    chain([doorway, stretch, kitchenExit]),
     ['diningRoom', 'sniff', 2.45, 1.38]
   );
   // At an island hob or with a cat in the aisle the cook must pass the pantry on the way out.
@@ -352,7 +382,7 @@ function prepare({
       chain([clearAisle, doorway, wave, { stop: ['kitchen', 'stretch', 2.55, 0] }]),
       bow
     );
-    step(side, at('take', 'PlateB', b));
+    step(islandEnd, at('take', 'PlateB', b));
     step(at('tidy', 'PlateA', left), at('serve', 'PlateB', stove));
   } else {
     step(at('take', 'PlateA', a), clearAisle);
@@ -364,19 +394,23 @@ function prepare({
   step(wait, at('take', 'PlateB', right));
   const unload: Errand[] = [{ stop: ['kitchen', 'look', -0.9, 0.2] }, at('take', 'PlateA', first)];
   if (singleFile) {
-    step(side, at('put', 'PlateB', second));
+    step(islandEnd, at('put', 'PlateB', second));
     step({ ...at('tidy', 'PlateA', left), extra: 5 }, chain([at('take', 'Bowl', stove), at('put', 'Bowl', fridge)]));
     step(
       chain([at('take', 'PlateA', left), at('put', 'PlateA', first), ...unload]),
-      chain([clearAisle, doorway, stretch])
+      // Check the other end of the table while Alex circles the island.
+      // Stretching already ends at the doorway, so a second doorway
+      // target would leave Mia there for both trips to the pantry.
+      chain([clearAisle, doorway, stretch, { stop: ['diningRoom', 'look', 0.15, 2.35] }])
     );
   } else {
     step({ ...at('tidy', 'PlateA', left), extra: 2 }, chain([at('put', 'PlateB', second), at('take', 'Bowl', stove)]));
     step(
-      chain([at('take', 'PlateA', left), at('put', 'PlateA', first)]),
-      chain([at('put', 'Bowl', fridge), clearAisle])
+      chain([at('take', 'PlateA', left), at('put', 'PlateA', first), unload[0]]),
+      // Take the short way back to the dining room past the fridge.
+      chain([at('put', 'Bowl', fridge), kitchenExit])
     );
-    step(chain(unload), doorway);
+    step(unload[1], doorway);
   }
   step(
     chain([at('put', 'PlateA', a), at('take', 'PlateB', second), at('put', 'PlateB', b)]),
@@ -548,7 +582,10 @@ function bedtime(stations: NightStations, agenda: Agenda, old?: Scene): Beat {
     if (!waking)
       steps.push(
         bed
-          ? { stop: [bed.fixture.room, 'rest'], night: { person, kind: 'sleep', station: bed, duration: 6, settled } }
+          ? {
+              stop: [bed.fixture.room, 'rest'],
+              night: { person, kind: 'sleep', station: bed, duration: 8 / (small ? 1.03 : 0.94), settled },
+            }
           : { stop: agenda.tasks[person] }
       );
     return steps.length ? chain(steps) : wait;
@@ -639,6 +676,13 @@ export function nextBeat(
         continuing[id] = true;
       }
     }
+    // If Mia has already cleared the doorway when cooking starts,
+    // check the other end of the island while Alex uses the stove.
+    if (next.alex.stop[1] === 'cook' && continuing.mia && state.actors.mia.done && active.mia?.activity === 'look') {
+      delete active.mia;
+      delete continuing.mia;
+      next.mia = islandEnd;
+    }
     const reader = [next.alex, next.mia].find((job) => job.item === 'Book');
     if (collect) {
       // Collect a dropped ball before the planned trip back to the shelf.
@@ -728,8 +772,10 @@ export function nextBeat(
         ? sameSpot(source, spot) &&
           (action !== 'eat' || inventory.food[item as Plate] === 'served' || inventory.food[item as Plate] === 'tasted')
         : source === id && (action !== 'serve' || sameSpot(inventory.locations.Bowl, spot)));
-    if (held && held !== item && action !== 'wait' && layout.homes[held]) job = at('put', held, layout.homes[held]!);
-    else if (!valid) job = wait;
+    if (held && held !== item && action !== 'wait' && layout.homes[held]) {
+      const put = at('put', held, layout.homes[held]!);
+      job = job.night ? { ...put, nextJob: job } : put;
+    } else if (!valid) job = wait;
     jobs[id] = held && !job.item ? { ...job, item: held } : job;
     tasks[id] = job.stop;
   }
@@ -743,7 +789,9 @@ export function nextBeat(
     inventory,
     jobs,
     beat.miaFirst,
-    active
+    active,
+    p,
+    settledCat(state?.cat)
   );
   if (scene && Object.keys(active).length) scene.continuing = continuing;
   if (scene) {

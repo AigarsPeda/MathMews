@@ -256,17 +256,33 @@ export function PetStage(props: PetStageProps) {
       y: viewport.height / 2 + sceneY.get() + focus.y * zoom, scale: focus.scale * zoom };
   });
   const [dialogue, setDialogue] = useState<HouseholdLine>();
+  const lineKey = useRef<string | undefined>(undefined);
+  const speakerX = useSharedValue(0);
+  const speakerY = useSharedValue(0);
+  const receiveLine = useCallback((line: HouseholdLine | undefined) => {
+    const changed = lineKey.current !== line?.key;
+    if (line) {
+      const p = projectWorld(translated(line.point, apartmentOffset(homeRoomId), -1), viewport.width);
+      speakerX.set(changed ? p.x : withTiming(p.x, { duration: 67, easing: Easing.linear }));
+      speakerY.set(changed ? p.y : withTiming(p.y, { duration: 67, easing: Easing.linear }));
+    }
+    if (changed) {
+      lineKey.current = line?.key;
+      setDialogue(line);
+    }
+  }, [homeRoomId, speakerX, speakerY, viewport.width]);
   const dialogueHeight = useSharedValue(0);
   const measureDialogue = useCallback((event: LayoutChangeEvent) => {
     dialogueHeight.set(event.nativeEvent.layout.height);
   }, [dialogueHeight]);
-  const conversation = roomVisible && !decorating && !reduceMotion ? dialogue : undefined;
-  const speaker = conversation && projectWorld(translated(conversation.point, apartmentOffset(homeRoomId), -1), viewport.width);
+  const invite = roomVisible && !sceneSlide && !decorating && !reduceMotion && !petting && !guidingFeather
+    && !roomActivityBlocked && !roomActivity?.plan.userRequested && !visibleSpeech ? props.puzzleInvite : undefined;
+  const conversation = roomVisible && !decorating && !reduceMotion && (!dialogue?.puzzle || invite) ? dialogue : undefined;
   const dialogueBox = useDerivedValue(() => {
-    if (!speaker) return;
+    if (!conversation) return;
     const camera = projectedCamera.get();
-    const x = camera.x + speaker.x * camera.scale;
-    const y = camera.y + speaker.y * camera.scale;
+    const x = camera.x + speakerX.get() * camera.scale;
+    const y = camera.y + speakerY.get() * camera.scale;
     if (x <= 0 || x >= viewport.width || y <= 0 || y >= viewport.height) return;
     const height = dialogueHeight.get();
     return {
@@ -279,7 +295,7 @@ export function PetStage(props: PetStageProps) {
     const box = dialogueBox.get();
     return box && box.height > 0
       ? { opacity: 1, transform: [{ translateX: box.left }, { translateY: box.top }] }
-      : { opacity: 0 };
+      : { opacity: 0, transform: [{ translateX: -2 * SPEECH_WIDTH }, { translateY: 0 }] };
   });
   const speechPositionStyle = useAnimatedStyle(() => {
     const camera = projectedCamera.get();
@@ -631,9 +647,9 @@ export function PetStage(props: PetStageProps) {
             </> : null}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}>
               <ApartmentRoom store={apartmentStore} activity={activityOptions} editingY={editingFrame.y} x={sceneX} y={sceneY} menu={menuFor}>
-              <NativeRoomScene onHouseholdLine={setDialogue} petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
+              <NativeRoomScene onHouseholdLine={receiveLine} petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
-              surroundings={surroundings}
+              surroundings={surroundings} puzzleClock={invite?.clock}
               followCat={!!roomActivity?.plan.userRequested && !roomActivity.plan.ambientPeriod}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}
@@ -689,8 +705,14 @@ export function PetStage(props: PetStageProps) {
               <MealProgressRing bites={mealProgress.bites} total={mealProgress.total} />
             </Animated.View> : null}
             {conversation ? (
-              <Animated.View collapsable={false} pointerEvents="none" onLayout={measureDialogue} style={[styles.speechOverlay, { alignItems: 'center' }, dialogueStyle]}>
-                <PetSpeechBubble centered key={conversation.key} message={t('home.conversation.' + conversation.key)} />
+              <Animated.View collapsable={false} pointerEvents={conversation.puzzle ? 'box-none' : 'none'} onLayout={measureDialogue} style={[styles.speechOverlay, { alignItems: 'center' }, dialogueStyle]}>
+                {conversation.puzzle && invite ? (
+                  <Pressable testID="household-puzzle" accessibilityRole="button" hitSlop={6}
+                    accessibilityLabel={t('home.conversation.' + conversation.key)} accessibilityHint={t('home.solvePuzzle')}
+                    onPress={invite.play} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+                    <PetSpeechBubble centered puzzle message={t('home.conversation.' + conversation.key)} />
+                  </Pressable>
+                ) : <PetSpeechBubble centered key={conversation.key} message={t('home.conversation.' + conversation.key)} />}
               </Animated.View>
             ) : null}
             {compact && usesNativeCat && visibleSpeech ? (

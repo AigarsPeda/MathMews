@@ -34,7 +34,10 @@ import {
   GameColors,
   PET_HAPPINESS_BOOST,
 } from "@/constants/game";
-import { computePetWisdom } from "@/constants/puzzles";
+import { computePetWisdom, hasIncompletePuzzles } from "@/constants/puzzles";
+import { getInvitationEntry } from "@/constants/puzzle-path";
+import { useSharedValue as useDrawingSharedValue } from 'react-native-worklets-core';
+import { deferInvitation, FIRST_INVITATION, resumeInvitations, type PuzzleClock } from '@/utils/household-invitation';
 import { useGame } from "@/contexts/GameProvider";
 import { useIAP } from "@/contexts/IAPProvider";
 import { useAnimationActivity } from "@/hooks/use-animation-activity";
@@ -61,7 +64,7 @@ import {
 } from "@/utils/room-placement";
 import { moderateScale } from "@/utils/scale";
 import { WorldClockControl } from '@/components/pet/WorldClockControl';
-import { Redirect, useFocusEffect, useRouter } from "expo-router";
+import { Redirect, useFocusEffect, useRouter, type Href } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -581,10 +584,42 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     [pet.placedToys, recordInteraction, removeToyFromRoom, showSpeech, t],
   );
 
-  const handlePlayPuzzle = useCallback(() => {
+  const puzzleClock = useDrawingSharedValue<PuzzleClock>({ remaining: FIRST_INVITATION, count: 0 });
+  const openingPuzzle = useRef(false);
+  const invitationVisit = useRef<{ previous?: string } | undefined>(undefined);
+  const incomplete = hasIncompletePuzzles(locale, progress.puzzlesSolved);
+  const answer = game.lastPuzzleAnswer;
+  useFocusEffect(useCallback(() => {
+    if (!homeActive) return;
+    openingPuzzle.current = false;
+    const visit = invitationVisit.current;
+    invitationVisit.current = undefined;
+    const responded = visit && answer && visit.previous !== answer.attemptId && !reduceMotion;
+    resumeInvitations(puzzleClock, !incomplete, responded ? answer.correct : undefined);
+  }, [homeActive, answer, incomplete, puzzleClock, reduceMotion]));
+  const openPuzzle = useCallback((href: Href) => {
+    if (openingPuzzle.current) return;
+    openingPuzzle.current = true;
+    deferInvitation(puzzleClock);
     triggerHaptic();
-    router.push("/puzzles");
-  }, [router]);
+    router.push(href);
+  }, [router, puzzleClock]);
+  const handlePlayPuzzle = useCallback(() => openPuzzle("/puzzles"), [openPuzzle]);
+  const acceptInvitation = useCallback(() => {
+    const entry = getInvitationEntry(progress);
+    if (!entry || openingPuzzle.current) return;
+    invitationVisit.current = { previous: answer?.attemptId };
+    openPuzzle({ pathname: "/play", params: {
+      difficulty: entry.lesson.difficulty, lesson: entry.lesson.id, level: entry.level.id,
+      ...(entry.replay && { replay: "1" }),
+    } });
+  }, [progress, openPuzzle, answer]);
+  const canInvite = homeActive && hasCompletedOnboarding && !pendingCoinCelebration &&
+    !reduceMotion && !roomFailure && (incomplete || !!answer);
+  const inviteToPuzzle = useMemo(
+    () => canInvite ? { clock: puzzleClock, play: acceptInvitation } : undefined,
+    [canInvite, puzzleClock, acceptInvitation],
+  );
 
   const handleAnimationComplete = useCallback(() => {
     const completedMood =
@@ -639,6 +674,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       worldClock={worldClock}
       nativeSceneMounted={shouldMountNativeRoom(roomPet.homeRoomId ?? "livingRoom")}
       roomVisible={visible && !transition}
+      puzzleInvite={visible && !transition ? inviteToPuzzle : undefined}
       sceneSlide={transition && (visible || roomPet.homeRoomId === transition.outgoing.homeRoomId)
         ? { progress: roomSlideProgress, direction: transition.direction, outgoing: !visible } : undefined}
       onSceneReady={roomSceneReady}

@@ -63,6 +63,7 @@ function harness() {
     'expo-font': { useFonts: () => [true, null] },
     'expo-haptics': { ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' }, impactAsync() {} },
     'expo-router': { useRouter: () => router, useLocalSearchParams: () => params, Redirect: view('Redirect') },
+    'expo-router/react-navigation': { useNavigationState: select => select({ index: 1, routes: [{ name: 'puzzles' }, { name: 'play' }] }) },
     'react-native': { useWindowDimensions: () => ({ height: 852, width: 393, fontScale: 1 }), View: view('View'), ScrollView: view('ScrollView'), Pressable: view('Pressable'), ActivityIndicator: view('ActivityIndicator'),
       StyleSheet: { create: x => x }, Platform: { OS: 'ios' } },
     'react-native-safe-area-context': { SafeAreaView: view('SafeAreaView') },

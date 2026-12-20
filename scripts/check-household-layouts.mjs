@@ -11,13 +11,16 @@ const { buildNativeRoomWorld, FLOOR_Y } = load('@/utils/native-room-world');
 const { NATIVE_MODEL_CATALOG, projectWorld } = load('@/utils/native-room-geometry');
 const { nativeObstacleDistance } = load('@/utils/native-room-collisions');
 const { apartmentObjects, apartmentOffset } = load('@/utils/apartment-world');
-const { householdFloor, planScene, facingPoint } = load('@/utils/household');
+const { householdFloor, planScene, facingPoint, routeCovered } = load('@/utils/household');
 const { beginScene, advanceScene, residentPoint, avoidOccupant } = load('@/utils/household-motion');
 const { seatPose } = load('@/utils/household-steps');
 const { householdArms, climbPosture, braceOnSeat } = load('@/utils/native-household-arms');
 const { householdLegs, plantHouseholdFeet } = load('@/utils/native-household-legs');
 const { unit, seat } = load('@/constants/household-gaits.json');
 const clips = load('@/constants/household-clips.json');
+const { propsAt } = load('@/utils/household-props');
+const { nextBeat } = load('@/utils/household-routine');
+const { rearrangeHousehold } = load('@/utils/household-layout');
 const room = 'livingRoom',
   anchor = apartmentOffset(room);
 const at = (x, z) => [anchor[0] + x, FLOOR_Y, anchor[2] + z];
@@ -303,6 +306,12 @@ function surprise(id, event, fps) {
     {}
   );
   const oldSeat = scene.trips[id].support;
+  if (seat) {
+    const incoming = advanceScene(scene, beginScene(scene), 1 / fps, away, undefined, oldSeat);
+    assert.equal(incoming.request, id);
+    const changed = avoidOccupant(floor, scene, incoming, id, away);
+    assert.notDeepEqual(changed.scene.trips[id].support, oldSeat);
+  }
   if (event === 'dog') scene.trips.maple.path = [at(-2.35, 0.15), at(2.4, 0.15)];
   if (event === 'approach') scene.trips.maple.path = [at(0, -2.2), at(0, 1.6)];
   let f = beginScene(scene);
@@ -343,6 +352,112 @@ for (const id of ['alex', 'mia'])
   for (const event of ['cat', 'dog', 'approach', 'cushion']) for (const fps of [30, 60]) surprise(id, event, fps);
 assert.equal(seats, 320);
 assert.equal(climbs, 60);
+// The part of a stride already on the ground survives an unrelated edit.
+// The new obstacle can be between path nodes, beyond the next landing.
+for (const id of ['alex', 'mia']) {
+  const other = id === 'alex' ? 'mia' : 'alex';
+  const cat = at(-2.2, -2.4);
+  const position = at(0, -0.75),
+    goal = at(0, 2.45);
+  const old = householdFloor([]);
+  const started = nextBeat(old, cat);
+  const stay = (p) => ({ path: [p], goal: p, facing: 0, activity: 'wait' });
+  const trip = {
+    activity: 'sweep',
+    path: [position, goal],
+    goal,
+    facing: 0,
+    errand: { item: 'Broom', stop: [room, 'sweep', 0, 2.45] },
+    carrying: true,
+  };
+  const scene = {
+    ...started.scene,
+    independent: true,
+    trips: { [id]: trip, [other]: stay(at(-1.6, 1)), maple: stay(at(2, 1.3)) },
+    inventory: { locations: { Broom: id }, food: {} },
+  };
+  let f = beginScene(scene);
+  for (let i = 0; i < 36; i++) f = advanceScene(scene, f, 1 / 60, cat);
+  const p = f.actors[id];
+  assert.ok(p.walk);
+  const change = householdFloor(layout([['livingSmallTable', -1.6, 2.1, 1.2]]));
+  const ok = rearrangeHousehold(old, change, scene, f, started.schedule, cat);
+  assert.equal(ok.playback.actors[id], p);
+  const block = householdFloor(layout([['livingSmallTable', 0, 1.05, 1.2]]));
+  const result = rearrangeHousehold(old, block, scene, f, started.schedule, cat);
+  assert.ok(result);
+  assert.equal(result.playback.actors[other], f.actors[other]);
+  assert.equal(result.scene.inventory.locations.Broom, id);
+  assert.deepEqual(result.playback.actors[id].position, p.position);
+  assert.equal(result.playback.actors[id].sample, p.sample);
+  assert.ok(result.scene.trips[id].path.length > 2);
+  assert.equal(
+    routeCovered(old, block, id, result.scene.trips[id].path, p.position, result.playback.actors[id].next),
+    false
+  );
+  let frame = result.playback;
+  for (let i = 0; i < 950 && !frame.actors[id].elapsed; i++) {
+    const before = frame.actors[id].position;
+    frame = advanceScene(result.scene, frame, 1 / 60, cat);
+    assert.ok(gap(before, frame.actors[id].position) < 0.036);
+  }
+  assert.ok(
+    frame.actors[id].elapsed > 0,
+    JSON.stringify([frame.request, frame.actors[id].position, frame.actors[id].clip])
+  );
+  while (!frame.request && frame.seconds < 20) frame = advanceScene(result.scene, frame, 1 / 60, cat);
+  assert.equal(frame.free?.id, other);
+  const oldTime = frame.actors[id].elapsed;
+  for (let i = 0; i < 180; i++) frame = advanceScene(result.scene, frame, 1 / 60, cat);
+  assert.ok(frame.actors[id].elapsed - oldTime > 2.99);
+  assert.ok(gap(frame.actors[id].position, goal) < 0.1);
+  // If the editor delays the next job beyond the final stroke, keep
+  // looking around and adjusting the grip. Don't replay the pickup.
+  for (let i = 0; i < 600 && !frame.actors[id].done; i++) frame = advanceScene(result.scene, frame, 1 / 60, cat);
+  assert.ok(frame.actors[id].done);
+  assert.equal(frame.request, 'next');
+  const end = frame.actors[id].clock;
+  let gestures = 0;
+  for (let i = 0; i < 510; i++) {
+    frame = advanceScene(result.scene, frame, 1 / 60, cat);
+    assert.equal(frame.request, 'next');
+    assert.ok(frame.actors[id].done);
+    if (frame.actors[id].pastime?.action === 'inspect') gestures++;
+  }
+  assert.ok(frame.actors[id].clock - end > 8.49 && gestures > 120);
+
+  // Move a small table into the sweep, clear of the standing position.
+  const forward = {
+    ...trip,
+    path: [at(0, 0)],
+    goal: at(0, 0),
+    errand: { ...trip.errand, stop: [room, 'sweep', 0, 0] },
+  };
+  const working = { ...scene, trips: { ...scene.trips, [id]: forward } };
+  let stroke = beginScene(working);
+  for (let i = 0; i < 150; i++) stroke = advanceScene(working, stroke, 1 / 60, cat);
+  assert.equal(stroke.actors[id].clip, 'sweep');
+  const table = householdFloor(layout([['livingSmallTable', 0, 0.78, 1.1]]));
+  assert.equal(routeCovered(old, table, id, forward.path, forward.goal, 1), false);
+  const turned = rearrangeHousehold(old, table, working, stroke, started.schedule, cat);
+  assert.notEqual(turned.scene.trips[id].facing, forward.facing);
+  assert.deepEqual(turned.playback.actors[id].position, forward.goal);
+  let head = propsAt(working, stroke).result.Broom.p;
+  let live = turned.playback;
+  for (let i = 0; i < 350; i++) {
+    live = advanceScene(turned.scene, live, 1 / 60, cat);
+    const p = propsAt(turned.scene, live).result.Broom.p;
+    assert.ok(Math.hypot(...p.map((x, k) => x - head[k])) < 0.042, 'brush jumped on turn');
+    head = p;
+  }
+  assert.equal(live.actors[id].clip, 'sweep');
+  assert.ok(gap(head, at(0, 0.78)) > 0.54);
+}
+
 console.log(
-  'Verified ' + seats + ' seated poses including ' + climbs + ' climbs, 17 furnished walks and 16 mid-route changes.'
+  'Verified ' +
+    seats +
+    ' seated poses including ' +
+    climbs +
+    ' climbs, 17 furnished walks and 16 mid-route changes, cat landings, live furniture edits and delayed planning.'
 );

@@ -27,6 +27,7 @@ const react = {
 };
 const mocks = {
   react,
+  'react-native-worklets-core': { useSharedValue: initial => react.useState(() => ({ value: initial }))[0] },
   '@/components/home/ApartmentViewport': { ApartmentViewport: 'ApartmentViewport', createApartmentViewport: () => ({ decorationRoom: id => id }) },
   '@/hooks/use-world-clock-now': { useWorldClockNow: () => TestDate.now() },
   'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
@@ -45,7 +46,7 @@ const mocks = {
   '@/utils/scale': { moderateScale: n => n },
   '@/pet-display/hooks/use-pet-display': { usePetDisplay: () => display },
   '@/pet-display/hooks/use-pet-base-mood': { usePetBaseMood: () => ({ mood: display.baseMood, onFallAsleepComplete: () => {}, onLieDownComplete: () => {} }) },
-  '@/constants/puzzles': { computePetWisdom: () => 0, hasIncompletePuzzles: () => false },
+  '@/constants/puzzles': { computePetWisdom: () => 0, hasIncompletePuzzles: (_, solved) => !solved.complete },
 };
 for (const [file, name] of [
   ['components/home/HomePuzzleHint', 'HomePuzzleHint'],
@@ -118,6 +119,37 @@ function home({ coins = 100, happiness = 100, asleep = false, busy = false } = {
     feed: tree.find(node => node.type === 'PetStage' && node.props.roomVisible).props.onFeed };
 }
 
+{
+  const test = home();
+  const invite = test.stage.puzzleInvite;
+  assert.equal(invite.clock.value.remaining, 45);
+  invite.clock.value.last = 'mia';
+  assert.equal(routes.length, 0);
+  invite.play();
+  invite.play();
+  assert.equal(routes.length, 1, 'A double tap opens a single puzzle');
+  const { pathname, params } = routes[0];
+  assert.equal(pathname, '/play');
+  const { resolvePathSession, PUZZLE_PATHS } = load('constants/puzzle-path.ts');
+  const session = resolvePathSession(params.difficulty, params.lesson, params.level, undefined, game.progress);
+  assert.equal(session.level, PUZZLE_PATHS[0].levels[0], 'The play screen accepts the first puzzle without a picker');
+  assert.equal(params.replay, undefined);
+  assert.equal(invite.clock.value.remaining, 240);
+  assert.equal(test.interactions(), 0);
+  game.lastPuzzleAnswer = { attemptId: 'invited', correct: false };
+  stateIndex = 0;
+  const returned = nodes(Home()).find(node => node.props.puzzleInvite).props.puzzleInvite;
+  assert.equal(invite.clock.value.reply.kind, 'retry');
+  assert.equal(invite.clock.value.last, 'mia');
+  returned.play();
+  stateIndex = 0;
+  nodes(Home());
+  assert.equal(invite.clock.value.reply, undefined, 'Backing out without an answer should be quiet');
+  game.lastPuzzleAnswer = undefined;
+  game.progress.puzzlesSolved.complete = true;
+  stateIndex = 0;
+  assert.ok(!nodes(Home()).some(node => node.props.puzzleInvite));
+}
 {
   const test = home(); let returns = 0;
   const report = test.stage.onRoomActivityChange;
@@ -245,6 +277,7 @@ let house = renderHome();
 // last snapped room. The shop must use the visible area and leave the cat.
 const viewport = house.find(node => node.type === 'ApartmentViewport').props.store;
 const originalRoom = viewport.decorationRoom;
+const puzzleClock = visibleStage(house).props.puzzleInvite.clock;
 viewport.decorationRoom = () => 'diningRoom';
 visibleStage(house).props.onOpenStore();
 assert.equal(game.pet.homeRoomId, 'diningRoom');
@@ -259,6 +292,8 @@ for (const destination of ['kitchen', 'bathroom', 'kidsRoom', 'office', 'diningR
   visibleStage(house).props.onVisitHomeRoom(destination);
   house = renderHome();
   const stages = house.filter(node => node.type === 'PetStage');
+  assert.equal(stages.filter(node => node.props.puzzleInvite).length, 1);
+  assert.equal(visibleStage(house).props.puzzleInvite.clock, puzzleClock);
   assert.equal(visibleStage(house).props.homeRoomId, destination);
   assert.equal(getCatHomeRoomId(game.pet), 'livingRoom', 'Arrow navigation does not carry the cat');
   assert.equal(new Set(stages.map(node => node.props.homeRoomId)).size, stages.length, 'Each room has only one native scene host');

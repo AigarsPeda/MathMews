@@ -1,4 +1,5 @@
 import { GameColors } from "@/constants/game";
+import { AppIcon } from "@/components/ui/AppIcon";
 import { moderateScale } from "@/utils/scale";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
@@ -6,20 +7,23 @@ import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanim
 type PetSpeechBubbleProps = {
   message: string;
   centered?: boolean;
+  puzzle?: boolean;
 };
 
-export function PetSpeechBubble({ message, centered }: PetSpeechBubbleProps) {
+export function PetSpeechBubble({ message, centered, puzzle }: PetSpeechBubbleProps) {
   const reduceMotion = useReducedMotion();
   return (
     <Animated.View
       style={styles.wrap}
       entering={reduceMotion ? undefined : FadeIn.duration(140)}
       exiting={reduceMotion ? undefined : FadeOut.duration(180)}
-      accessibilityRole="text"
+      accessibilityRole={puzzle ? undefined : "text"}
       accessibilityLiveRegion="polite"
     >
-      <View style={styles.bubble}>
-        <Text style={styles.text}>{message}</Text>
+      <View style={[styles.bubble, puzzle && styles.invite]}>
+        {puzzle && <AppIcon name="puzzles" size={moderateScale(22)} />}
+        <Text style={[styles.text, puzzle && styles.action]}>{message}</Text>
+        {puzzle && <AppIcon name="chevron-right" size={moderateScale(14)} />}
       </View>
       <View style={[styles.tail, centered && styles.centerTail]} />
     </Animated.View>
@@ -46,6 +50,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: moderateScale(18),
   },
+  invite: { flexDirection: "row", alignItems: "center", gap: moderateScale(6), minHeight: 44 },
+  action: { color: GameColors.primaryDark, fontWeight: "700", flexShrink: 1 },
   centerTail: { alignSelf: "center", marginLeft: 0 },
   tail: {
     width: moderateScale(10),

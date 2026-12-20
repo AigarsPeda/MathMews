@@ -11,6 +11,14 @@ export const PLAN_WIDTH = Math.max(...extrema(0)) - WEST + .5;
 export const PLAN_HEIGHT = Math.max(...extrema(1)) - NORTH + .5;
 export const OUTLINE = layout.outline;
 export const PARTITIONS = layout.partitions;
+// The low cabinet is part of the shell GLB. Include the worktop overhang
+// and handles in the apartment-space footprint shared by both route planners.
+const cabinet = layout.kidsCabinet;
+const halfWidth = (cabinet.panels * cabinet.panelWidth + .038) / 2;
+export const KIDS_CABINET = [
+  cabinet.x - halfWidth, cabinet.z - cabinet.depth / 2,
+  cabinet.x + halfWidth, cabinet.z + .32,
+];
 export const LANDING = layout.landing;
 export const CUTAWAYS = layout.cutaways;
 export const PANEL_CUTAWAYS = layout.panelCutaways;

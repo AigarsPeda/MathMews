@@ -48,6 +48,17 @@ export function checkPaths({ load }) {
     assert.equal(path.getPathResumeRecommendation('easy', finished)?.lesson.id, path.getTopicPaths('easy', 'addition')[1].id, 'After finishing a level, Continue offers the next level');
     const allFinished = { ...fresh, completedPuzzleIds: path.PUZZLE_PATHS.filter(lesson => lesson.difficulty === 'easy').flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds)) };
     assert.equal(path.getPathResumeRecommendation('easy', allFinished), undefined, 'A finished difficulty does not pretend to have unfinished work');
+    assert.equal(path.getInvitationEntry(allFinished).lesson.difficulty, 'medium');
+    assert.equal(path.getInvitationEntry(finished).lesson.id, path.getTopicPaths('easy', 'addition')[1].id);
+    const hard = path.PUZZLE_PATHS.find(lesson => lesson.difficulty === 'hard');
+    const recent = { ...partial, attemptedPuzzleIds: hard.levels[0].puzzleIds };
+    assert.equal(path.getInvitationEntry(recent).level.id, hard.levels[0].id, 'Resume the latest difficulty after a wrong answer');
+    recent.completedPuzzleIds.push(...hard.levels[0].puzzleIds);
+    assert.equal(path.getInvitationEntry(recent).level.id, hard.levels[1].id, 'Skip solved puzzles in the same lesson');
+    const run = timer.beginTimedChallenge({ ...recent, completedPuzzleIds: first.levels.slice(0, 7).flatMap(level => level.puzzleIds) },
+      first.levels[7], 'invited', now);
+    const active = { ...run, attemptedPuzzleIds: recent.attemptedPuzzleIds };
+    assert.equal(path.getInvitationEntry(active).level.id, first.levels[7].id, 'An active challenge takes priority across difficulties');
   }
   for (const lesson of path.PUZZLE_PATHS) {
     assert.equal(lesson.levels.length, 10);
@@ -154,6 +165,7 @@ export function checkPaths({ load }) {
     assert.ok(parseGameSaveFromValue(evidence).save.progress.learningEvidence[lesson.skillId].independentPuzzleIds.includes(extra.id), 'Review evidence survives reload');
   }
   assert.equal(new Set(allIds).size, allIds.length, 'Every individual puzzle appears once');
+  assert.equal(path.getInvitationEntry({ completedPuzzleIds: allIds }), undefined);
   const first = path.PUZZLE_PATHS[0], fresh = createDefaultGameSave().progress;
   for (const topic of legacy.getLearningTopics('easy')) {
     assert.equal(path.getPathRecommendation('easy', fresh, topic.id).lesson.topicId, topic.id, 'Play respects the selected topic');

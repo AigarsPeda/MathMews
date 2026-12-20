@@ -5,6 +5,7 @@ import { Worklets } from 'react-native-worklets-core';
 import type { Person, Resident } from '@/utils/household-day';
 import { householdArms } from '@/utils/native-household-arms';
 import { householdLegs } from '@/utils/native-household-legs';
+import type { FabricState } from '@/utils/household-fabric';
 import { householdGarment, nightLayers } from '@/utils/native-household-cloth';
 import { useModelShadows } from './use-model-shadows';
 
@@ -32,19 +33,31 @@ export function useHouseholdActor(id: Resident, outfit?: HouseholdOutfit) {
   const root = model.state === 'loaded' ? model.rootEntity : undefined;
   const animator = useAnimator(asset);
   useModelShadows(asset);
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const detail = (name: string, count: number) => {
+      const mesh = asset?.getFirstEntityByName(name);
+      return asset && mesh && asset.getMorphTargetCountAt(mesh) === count ? mesh : undefined;
+    };
+    return {
       root,
       animator,
       hidden: Worklets.createSharedValue(false),
       layers: asset && look && suffix !== undefined ? nightLayers(asset, suffix, look.surface) : undefined,
       wearing: Worklets.createSharedValue(0),
       garment:
-        asset && look && suffix !== undefined ? householdGarment(asset, suffix, look.surface, look.release) : undefined,
+        asset && look && suffix !== undefined
+          ? householdGarment(asset, suffix, look.surface, look.release, transformManager)
+          : undefined,
+      hem: Worklets.createSharedValue<{ speed: number; state?: FabricState }>({ speed: 0 }),
+      quilt: Worklets.createSharedValue<FabricState | undefined>(undefined),
       folds: Worklets.createSharedValue<number[]>([]),
+      bends: Worklets.createSharedValue<number[][]>([]),
+      fingers: look && asset && [detail('Palm-1' + suffix + ' surface', 2), detail('Cup' + suffix + ' surface', 2)],
+      grip: Worklets.createSharedValue<number[][]>([]),
+      eyes: look && asset && detail('Night Eyes surface' + suffix, 1),
+      blink: Worklets.createSharedValue(0),
       arms: asset && suffix !== undefined ? householdArms(asset, transformManager, suffix) : undefined,
       legs: asset && suffix !== undefined ? householdLegs(asset, transformManager, suffix) : undefined,
-    }),
-    [root, animator, asset, transformManager, suffix, look]
-  );
+    };
+  }, [root, animator, asset, transformManager, suffix, look]);
 }

@@ -143,6 +143,7 @@ function Drawing({ owner, viewer, worlds, store }: { owner: Room; viewer: Room; 
   return <View style={[styles.clip, { width, height }]} pointerEvents="none">
     <NativeRoomScene {...base} catPresent journey={follow} homeRoomId={APARTMENT_ORIGIN} pickerRef={picker} careView={camera} manualScale={undefined}
       apartmentObjects={layout} apartmentFocus={focus} transitioning={lens.transitioning}
+      onHouseholdLine={lens.onHouseholdLine} puzzleClock={lens.puzzleClock}
       apartmentEditor={editor} editingObject={editing ? lens.editingObject : undefined} previewReset={editing ? lens.previewReset : undefined}
       dragMotion={editing ? lens.dragMotion : undefined} dragBase={editing ? lens.dragBase : undefined}
       spotlightAim={editing ? lens.spotlightAim : undefined} editing={editing} paused={false} onSceneReady={ready}/>

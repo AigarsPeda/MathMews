@@ -127,6 +127,7 @@ import { AppState, type AppStateStatus } from "react-native";
 const CARE_TICK_MS = 60_000;
 
 type GameContextValue = {
+  lastPuzzleAnswer?: { attemptId: string; correct: boolean };
   worldClock: WorldClock;
   setWorldClock: (speed: number, minuteOfDay?: number) => void;
   setWorldWeather: (weather: WeatherMode) => void;
@@ -235,6 +236,8 @@ function normalizePetName(name: string): string {
 export function GameProvider({ children }: { children: ReactNode }) {
   const { isAuthReady, userId } = useAuth();
   const [save, setSaveState] = useState<GameSave>(createDefaultGameSave);
+  // Session-only feedback. Keep it out of saved progress and cloud snapshots.
+  const [lastPuzzleAnswer, setLastPuzzleAnswer] = useState<GameContextValue["lastPuzzleAnswer"]>();
   const [initialWorldClock] = useState(createWorldClock);
   const [isReady, setIsReady] = useState(false);
   const [catRestedAt, setCatRestedAt] = useState<number>();
@@ -348,6 +351,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (result.save !== current) setSave(result.save);
       return null;
     }
+    setLastPuzzleAnswer({ attemptId, correct });
     const pending = result.coins > 0 && accountRef.current ? [{ userId:accountRef.current,
       environment:getWalletEnvironment(), puzzleId:puzzle.id, attemptId:result.rewardAttemptId ?? attemptId,
       ...(result.challengeLevelId && { challengeLevelId: result.challengeLevelId }), amount:result.coins, at:Date.now() }] : [];
@@ -1419,6 +1423,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const value = useMemo<GameContextValue>(
     () => ({
       ...actions,
+      lastPuzzleAnswer: lastPuzzleAnswer?.attemptId === save.progress.processedAttemptIds?.at(-1) ? lastPuzzleAnswer : undefined,
       catRestedAt,
       worldClock: save.worldClock ?? initialWorldClock,
       isReady: isReady && isAuthReady && (!userId || save.accountOwnerId === userId),
@@ -1438,7 +1443,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       cloudRestoreCheckComplete,
       cloudRestorePromptDismissed,
     }),
-    [actions, catRestedAt, save.worldClock, save.accountOwnerId, save.hasCompletedOnboarding, save.pet, save.progress,
+    [actions, lastPuzzleAnswer, catRestedAt, save.worldClock, save.accountOwnerId, save.hasCompletedOnboarding, save.pet, save.progress,
       save.coinTransactions, save.pendingWalletPurchases, save.walletNotices, save.creditedPurchaseIds,
       initialWorldClock, isReady, isAuthReady, userId, wallet, isWalletReady,
       placementDraft, decorationEntry, cloudRestoreCandidates, cloudRestoreCheckComplete, cloudRestorePromptDismissed],

@@ -1,4 +1,4 @@
-import { NORTH, OUTLINE, PARTITIONS, PLAN_HEIGHT, PLAN_ROOMS, PLAN_WIDTH, RETURNS, WEST } from '@/constants/apartment-layout';
+import { KIDS_CABINET, NORTH, OUTLINE, PARTITIONS, PLAN_HEIGHT, PLAN_ROOMS, PLAN_WIDTH, RETURNS, WEST } from '@/constants/apartment-layout';
 import type { HomeRoomId } from '@/constants/home-rooms';
 import { catPacedPath, catWalkTiming, roundCatPath } from '@/utils/native-cat-locomotion';
 import { catJourneyGait } from '@/utils/native-cat-gaits';
@@ -10,7 +10,7 @@ import { buildCatTraversalLinks } from '@/utils/native-cat-traversal';
 import { paceCatLegs, pathLength, searchFloor, type CatRoute } from '@/utils/native-room-navigation';
 
 type Worlds = Partial<Record<HomeRoomId, NativeRoomWorld>>;
-const walls = [...PARTITIONS, ...RETURNS, ...OUTLINE.map((a, i) => [...a, ...OUTLINE[(i + 1) % OUTLINE.length]])]
+const walls = [...PARTITIONS, ...RETURNS, KIDS_CABINET, ...OUTLINE.map((a, i) => [...a, ...OUTLINE[(i + 1) % OUTLINE.length]])]
   .map(([x, z, endX, endZ]) => [Math.min(x, endX), Math.min(z, endZ), Math.max(x, endX), Math.max(z, endZ)]);
 const grid = (from: number, span: number) => Array.from({ length: Math.ceil(span / .18) }, (_, i) => from + i * .18);
 const columns = grid(WEST, PLAN_WIDTH), rows = grid(NORTH, PLAN_HEIGHT);

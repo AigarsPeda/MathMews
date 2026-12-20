@@ -2,12 +2,13 @@ import clips from '@/constants/household-clips.json';
 import gaits from '@/constants/household-gaits.json';
 import { facingPoint, type Scene, type Trip, type Fixture } from '@/utils/household';
 import type { Person } from '@/utils/household-day';
-import { bedTime, wakeTime, localPoint, nightProgress, pyjamas, type NightTask } from '@/utils/household-bedtime';
+import { bedTime, bedPhase, localPoint, nightProgress, pyjamas, type NightTask } from '@/utils/household-bedtime';
 import { mealTiming, residentPoint, type Playback } from '@/utils/household-motion';
 import { smooth as ease } from '@/utils/household-steps';
 import { fridgeHandle } from '@/utils/native-fridge';
 import { offset, type Item, type Spot } from '@/utils/household-routine';
-import type { Vec3 } from '@/utils/native-room-geometry';
+import { FLOOR_Y, type Vec3 } from '@/utils/native-room-geometry';
+import { rugInset, type RugSurface } from '@/utils/native-ground-support';
 
 export const nightPieces = [
   'BrushAlex',
@@ -38,13 +39,52 @@ export const pieces = [
   'Can',
   'Phone',
   'Broom',
+  'BroomHandle',
   'Laptop',
   'Sketchpad',
   'Pencil',
 ] as const;
 type Piece = (typeof pieces)[number] | 'Ball';
-type Pose = { p: Vec3; yaw: number; pitch: number; roll: number; size: number; stretch?: Vec3; folds?: number[] };
-export type Appliance = { position?: Vec3; heat?: boolean; doorOpen?: number; basin?: Vec3; rinse?: boolean };
+type Pose = {
+  p: Vec3;
+  yaw: number;
+  pitch: number;
+  roll: number;
+  size: number;
+  stretch?: Vec3;
+  folds?: number[];
+  settle?: number;
+};
+type BedLoad = { position: Vec3; pressure: number };
+export type Appliance = {
+  position?: Vec3;
+  heat?: boolean;
+  doorOpen?: number;
+  basin?: Vec3;
+  rinse?: boolean;
+  beds?: BedLoad[];
+};
+
+// The stock bedspread bulges through the two loose quilts unless compressed.
+// Keep it down until the last sleeper leaves. Preserve the cat's hiding pose.
+export function bedCoverScale(control: Appliance | undefined, at: Vec3, catCovered: boolean) {
+  'worklet';
+  if (catCovered) return 6.6;
+  let load = 0;
+  if (control?.beds) {
+    for (const { position, pressure } of control.beds) {
+      if (
+        Math.abs(position[0] - at[0]) < 0.001 &&
+        Math.abs(position[1] - at[1]) < 0.001 &&
+        Math.abs(position[2] - at[2]) < 0.001
+      ) {
+        load = Math.max(load, pressure);
+      }
+    }
+  }
+  return 1 - 0.86 * load;
+}
+
 type Props = Partial<Record<Piece, Pose>>;
 
 function pose(p: Vec3, yaw = 0, pitch = 0, roll = 0, size = 1): Pose {
@@ -94,7 +134,52 @@ function progress(trip: Trip, actor: Playback['actors']['alex']) {
   const [a, b] = clips[trip.activity === 'tidy' ? 'cook' : trip.activity];
   return Math.max(0, Math.min(1, (actor.sample * 60 - a) / (b - a)));
 }
-function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, ground: number) {
+// Pivot about the grip to keep the bristles away from passing pets.
+// Shorten the sweep on the floor and allow a larger tilt while walking.
+function angleBroom(hold: Pose, frame: Playback, onFloor: boolean, id: Person) {
+  'worklet';
+  const yaw = hold.yaw;
+  let dx = 0,
+    dz = 0;
+  for (const pet of [
+    frame.cat?.point,
+    frame.actors.maple?.position,
+    frame.actors[id === 'mia' ? 'alex' : 'mia'].position,
+  ]) {
+    if (!pet) continue;
+    const x = pet[0] - hold.p[0],
+      z = pet[2] - hold.p[2];
+    const gap = Math.hypot(x, z);
+    if (gap >= 0.76) continue;
+    const strength = ease((0.76 - gap) / 0.42) / Math.max(0.24, gap);
+    dx += x * strength;
+    dz += z * strength;
+  }
+  const scale = (onFloor ? 0.1 : 0.19) / Math.max(1, Math.hypot(dx, dz));
+  dx *= scale;
+  dz *= scale;
+  hold.p[0] -= dx;
+  hold.p[2] -= dz;
+  if (!onFloor) hold.p[1] += 0.5 * (dx * dx + dz * dz);
+  hold.pitch += dx * Math.sin(yaw) + dz * Math.cos(yaw);
+  hold.roll += dz * Math.sin(yaw) - dx * Math.cos(yaw);
+}
+
+// The wooden shaft pivots inside a level brush. The ends can be on
+// opposite sides of a rug edge even when both shoes are on the floor.
+function bristleHeight(head: Pose, rugs: RugSurface[]) {
+  'worklet';
+  let y = FLOOR_Y;
+  for (const rug of rugs) {
+    for (const side of [-0.17, 0, 0.17]) {
+      const depth = rugInset(facingPoint(head.p, head.yaw, 0, side), rug);
+      y = Math.max(y, FLOOR_Y + (rug.height - FLOOR_Y) * ease((depth + 0.065) / 0.095));
+    }
+  }
+  return y - 0.5 * gaits.unit;
+}
+
+function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, ground: number, rugs: RugSurface[]) {
   'worklet';
   const actor = frame.actors[id],
     trip = scene.trips[id],
@@ -103,18 +188,19 @@ function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, g
     yaw = actor.heading;
   const { sway, dip, rise, low } = gaits.walk;
   const weight = actor.clip === 'carry' ? actor.fade : actor.previousClip === 'carry' ? 1 - actor.fade : 0;
-  const turn = actor.turn ? (actor.turn.angle < 0 ? 1 - actor.turn.t : actor.turn.t) : 0;
+  const stride = actor.clip === 'carry' ? actor.phase : actor.previous - clips.carry[0] / 60;
+  const turn = actor.clip === 'turn' ? actor.phase : 0;
   const arc = Math.sin(Math.PI * turn);
-  const extra = id === 'mia' ? 2.1 * (1 + Math.cos(4 * Math.PI * (actor.phase - 0.015))) * gaits.unit : 0;
+  const extra = id === 'mia' ? 0.775 * (1 + Math.cos(4 * Math.PI * (stride - low))) * gaits.unit : 0;
   const bob =
-    weight * (dip + extra - 0.5 * rise * (1 - Math.cos((actor.phase - low) * 4 * Math.PI))) +
+    weight * (dip + extra - 0.5 * rise * (1 - Math.cos((stride - low) * 4 * Math.PI))) +
     5 * gaits.unit * arc * arc * actor.fade;
   const base = pose([p[0], p[1] + ground, p[2]], yaw);
   let hold = shifted(
     base,
     0.345,
-    weight * sway * Math.sin(actor.phase * 2 * Math.PI) - 7 * gaits.unit * Math.sin(2 * Math.PI * turn) * actor.fade,
-    (key === 'Broom' ? 0.14 : 1.075) - bob
+    weight * sway * Math.sin(stride * 2 * Math.PI) - 5 * gaits.unit * Math.sin(2 * Math.PI * turn) * actor.fade,
+    (key === 'Broom' ? 0.14 : key === 'Paper' || key === 'Sketchpad' ? 1.19 : 1.075) - bob
   );
   hold.pitch = key === 'Book' ? 0.56 : flat(key);
   if (actor.pastime?.action === 'inspect') {
@@ -129,19 +215,38 @@ function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, g
     glance.pitch = hold.pitch + (key === 'Phone' || key === 'Paper' ? 0.6 : 0);
     hold = blend(hold, glance, weight);
   }
+  if (key === 'Broom') {
+    // Carry the head ahead of the swinging toes with the handle
+    // sloping back into the high hand.
+    hold = { ...shifted(hold, 0.044, -0.035, 0.027), pitch: -0.092, roll: -0.081 };
+    angleBroom(hold, frame, false, id);
+    // Finish lifting from the last visible stroke as the first foot turns.
+    const lift = trip.broomLift;
+    if (lift && actor.clock < lift.at + 0.36) {
+      const start = pose(lift.p, lift.yaw, lift.pitch, lift.roll);
+      return blend(start, hold, ease((actor.clock - lift.at) / 0.36));
+    }
+  }
   if (key === 'Ball' && frame.ball) return pose(frame.ball, yaw);
   if (!actor.elapsed || actor.done) return hold;
   const w = ease(t * 6) * ease((1 - t) * 6),
     phase = t * Math.PI * 2;
   const r = id === 'mia' ? 0.84 : 1;
-  const h = (id === 'mia' ? 245 : 275) * 0.00335;
+  const h = (id === 'mia' ? 245 : 275) * gaits.unit;
   let use: Pose;
   switch (action) {
     case 'sweep': {
-      const dx = 0.258 * Math.sin(phase * 3) * r;
-      use = shifted(base, 0.379 * r, dx, 0.008);
-      use.roll = 0.284 * dx;
-      use.pitch = 0.057;
+      // The extended middle of the baked clip slows down. Use elapsed
+      // seconds for the strokes and clip time only for pickup/release.
+      const beat = actor.elapsed * (id === 'mia' ? 3.25 : 2.98);
+      const stroke = beat + 0.13 * Math.sin(beat - 0.4) + 0.15 * Math.sin(beat * 0.5);
+      const dx = (0.229 + 0.016 * Math.sin(beat * 0.5)) * Math.sin(stroke);
+      const push = 0.042 * Math.cos(stroke) - 0.024 * Math.sin(stroke) ** 2;
+      use = shifted(base, (id === 'mia' ? 0.453 : 0.488) + push, dx, 0);
+      use.roll = 0.93 * dx - 0.062;
+      use.pitch = -0.176 - push * 0.53;
+      angleBroom(use, frame, true, id);
+      use.p[1] = bristleHeight(use, rugs);
       break;
     }
     case 'water': {
@@ -159,8 +264,21 @@ function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, g
       break;
     case 'coffee': {
       const lift = ease(4 * t) * ease(4 * (1 - t));
-      use = shifted(base, 0.155, 0.05, h + (id === 'mia' ? 0.536 : 0.67));
-      use.pitch = -0.17 - 0.28 * Math.sin(Math.PI * t) ** 6;
+      // Bring the opening on the far edge of the lid to the lips. As the
+      // head tips back the cup pivots around that opening, not its base.
+      const sip = Math.sin(Math.PI * t) ** 6;
+      const nod = 0.16 - 0.115 * sip;
+      const tilt = -0.17 - 0.28 * sip;
+      const lip = id === 'mia' ? 10.5 : 8;
+      const forward = 34 * Math.cos(nod) + lip * Math.sin(nod);
+      const height = (id === 'mia' ? 181 : 222) + lip * Math.cos(nod) - 34 * Math.sin(nod);
+      use = shifted(
+        base,
+        gaits.unit * (forward - 47 * Math.sin(tilt) + 13 * Math.cos(tilt)),
+        0,
+        h + gaits.unit * (height - 47 * Math.cos(tilt) - 13 * Math.sin(tilt))
+      );
+      use.pitch = tilt;
       return blend(hold, use, lift, 0.064);
     }
     case 'book':
@@ -283,6 +401,7 @@ function nightProps(scene: Scene, frame: Playback, result: Props, rise?: Record<
   let open = 0,
     running = false;
   const people: Person[] = ['alex', 'mia'];
+  const beds: BedLoad[] = [];
   for (const id of people) {
     const job = scene.trips[id].errand?.night;
     if (!job || !frame.actors[id].elapsed) continue;
@@ -315,22 +434,39 @@ function nightProps(scene: Scene, frame: Playback, result: Props, rise?: Record<
     const bed = stations.beds[id];
     if (bed) {
       const u = job ? bedTime(job, actor.elapsed) : 0;
-      const cover = ease((u - 4.31) / 1.29);
+      if (u > 1.1) beds.push({ position: bed.fixture.position, pressure: ease((u - 1.1) / 1.3) });
+      const cover = ease((u - 4.43) / 1.16);
+      const foot = ease((u - 4.58) / 1.21);
       const size = bed.fixture.scale;
       // Raise only the leading edge before pulling it across. Wait for
       // the feet to be inside, then settle the fabric onto the mattress.
-      const centre = localPoint(bed.fixture, 0.449, (mia ? 1 : -1) * (0.758 - 0.338 * cover), 0.58);
-      const lift = ease((u - 4.09) / 0.54);
-      const settle = ease((u - 5.34) / 0.6);
+      const centre = localPoint(bed.fixture, 0.449, (mia ? 1 : -1) * 0.42, 0.58);
+      const lift = ease((u - 4.24) / 0.56) * (1 - ease((u - 5.06) / 0.82));
+      const draw = 4 * cover * (1 - cover);
+      // The loose edge follows the binding at the knees, then clears
+      // the toes. The same phases release the feet first on waking.
+      // The leading edge needs the full arch to cross the toes.
+      // Unload it as the padding moves in, leaving a softer trailing fold.
+      const unload = ease((u - 5.15) / 0.43);
+      const sweep = ease((u - 4.53) / 0.44) * (1 - 0.62 * unload) * (1 - ease((u - 5.25) / 0.67));
       const duvet = pose(centre, bed.fixture.front);
-      // Add clearance for the fingers and the toe caps as the fabric
-      // crosses them. Scale from the mattress so the seam stays planted.
-      duvet.stretch = [size * (0.197 + 0.803 * cover), 1 + 0.07 * lift, size];
-      duvet.folds = [1 - lift, lift - settle];
+      // The mesh unfolds from the fixed outside seam. Let the binding
+      // lead the foot, then slacken the cloth as the hand releases it.
+      duvet.stretch = [size, 1 + 0.07 * cover, size];
+      // Follow the four-second lie loop only at the chest. Let the
+      // fabric settle before the person sits up or catches the binding.
+      const breath = ease((u - 5.94) / 0.26) * (0.5 + 0.5 * Math.sin((u - 6) * Math.PI * 0.5));
+      // The corner rolls back over the wrist independently of the foot.
+      const tuck = ease((u - 5.34) / 0.32) * (1 - ease((u - 5.87) / 0.13));
+      duvet.folds = [1 - cover, lift, draw, cover - foot, sweep, breath, tuck];
+      // The wrist clears the binding before the quilt moulds to the legs.
+      // Reverse this envelope on waking, including a cold start in bed.
+      duvet.settle = ease((u - 5.34) / 0.66);
       result[mia ? 'DuvetMia' : 'DuvetAlex'] = duvet;
     }
   }
   return {
+    beds,
     basin: sink?.position,
     rinse: running,
     closet: open && f?.name !== 'bedroomLoftStand' ? f?.position : undefined,
@@ -347,8 +483,8 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
     const u = bedTime(job, actor.elapsed);
     const climb = trip.sit?.climb;
     const moves = climb?.transfers;
-    if (job.kind === 'wake' && moves?.length && climb?.brace) {
-      const time = wakeTime(job, actor.elapsed);
+    if (moves?.length && climb?.brace) {
+      const time = bedPhase(job, actor.elapsed);
       if (time >= moves[0].start - 0.45) {
         if (time >= 6) return;
         const edge = climb.brace;
@@ -389,23 +525,33 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
       }
     }
     const duvet = objects[mia ? 'DuvetMia' : 'DuvetAlex'];
-    if (!duvet?.stretch || !duvet.folds || u < 3.41 || u > 5.94) return;
-    const [folded, raised] = duvet.folds;
+    if (!duvet?.stretch || !duvet.folds || u < 3.89 || u > 5.99) return;
+    const [folded, raised, draw] = duvet.folds;
+    // Sample the cream binding at column 24 (mirrored for Mia). Its
+    // ripple is asymmetric. Keep the centre of the palm 12 mm above it.
+    const height = mia
+      ? 0.20372 - 0.11586 * folded + 0.20489 * raised + 0.01024 * draw
+      : 0.20345 - 0.11568 * folded + 0.20543 * raised + 0.01156 * draw;
     const hand = shifted(
       duvet,
-      (-0.492 + (job.kind === 'wake' ? (mia ? 0.133 : 0.225) : 0.519) * ease((5.13 - u) / 1.04)) * f.scale,
-      (mia ? -1 : 1) * 0.282 * duvet.stretch[0],
-      0.166 - 0.115 * folded + 0.16 * raised
+      ((mia ? -0.53477 : -0.54526) + 0.18 * folded) * f.scale,
+      (mia ? -1 : 1) * (0.3015 - 0.58631 * folded + 0.05571 * draw) * f.scale,
+      0.012 + height * duvet.stretch[1]
     );
-    const pull = (job.kind === 'wake' ? ease((u - 3.89) / 0.55) : ease((u - 3.41) / 0.68)) * ease((5.94 - u) / 0.62);
+    // Come back around the top edge before tucking the arm inside.
+    // The reverse arc frees the wrist above the blanket on waking.
+    const release = ease((u - 5.28) / 0.44);
+    const returnToChest = shifted(duvet, -0.71 * f.scale, (mia ? 0.13 : -0.16) * f.scale, 0.34);
+    const palm = blend(hand, returnToChest, release, 0.083).p;
+    const pull = ease((u - 3.89) / 0.35) * ease((5.99 - u) / 0.31);
     return {
-      right: hand.p,
-      left: hand.p,
+      right: palm,
+      left: palm,
       weight: mia ? pull : 0,
       leftWeight: mia ? 0 : pull,
       squat: 0,
       lying: true,
-      clearance: job.kind === 'wake' ? 1 : 0,
+      quilt: 1 - release,
     };
   }
   if (job.kind === 'brush') {
@@ -414,27 +560,43 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
     const { u, tap, rinse } = washing(t);
     const reach = ease(u / 0.07);
     const spa = f.name === 'bathroomSpaVanity',
-      double = f.name === 'bathroomDoubleVanity';
+      double = f.name === 'bathroomDoubleVanity',
+      raised = f.name === 'bathroomWcFurniture';
     const control = localPoint(
       f,
       spa ? -0.282 : double ? -0.125 : -0.218,
       spa ? 0.128 : double ? 0.59 : 0.155,
-      spa ? 1.414 : 1.115
+      spa ? 1.414 : raised ? 1.27 : 1.115
     );
     const rest = localPoint(f, spa ? 0.413 : 0.357, spa ? -0.038 : double ? 0.433 : -0.042, spa ? 1.397 : 1.274);
     const right = blend(pose(rest), pose(control), tap, 0.131);
     const mixer = ease((u - 0.107) / 0.089) * ease((0.412 - u) / 0.08);
     const cup = reach * ease((0.171 - u) / 0.065);
     const side = spa ? -0.138 * cup + 0.153 * mixer : -0.058 * cup + 0.04 * mixer;
-    const lean = (mia ? 0.19 : 0.115) * cup + (mia ? 0.176 : 0.125) * mixer * (1 - 0.46 * rinse);
+    // Load the knees as the weight moves over the planted feet. A
+    // straight leg would tip the entire figure towards the basin.
+    const far = spa && mia;
+    const distance = (mia ? 0.19 : 0.115) * cup + (mia ? 0.176 : 0.125) * mixer * (1 - 0.46 * rinse);
+    const forward = distance * (far ? 0.94 : spa ? 0.82 : 0.7);
+    const load = reach * ease((0.411 - u) / 0.078);
+    const squat = 0.01 * load + (side * side + forward * forward) * (mia ? 1.12 : 0.84);
+    // Anticipate both touches of the mixer. Keep the chest inclined
+    // while the hand travels back over the spout between touches.
+    const turn =
+      ease((u - 0.137) / 0.053) * ease((0.247 - u) / 0.045) + ease((u - 0.276) / 0.049) * ease((0.386 - u) / 0.046);
+    const tapPitch = spa ? (mia ? 0.407 : 0.245) : mia ? 0.397 : 0.317;
+    const lean = (spa ? 0.47 : 0.28) * load + (far ? 0.246 : 0.132) * cup + tapPitch * turn;
     return {
       left: brush.p,
       right: right.p,
-      weight: ease((u - 0.073) / 0.062) * ease((0.414 - u) / 0.047),
+      weight: (raised || spa ? ease(u / 0.085) : ease((u - 0.073) / 0.062)) * ease((0.414 - u) / 0.047),
       leftWeight: reach,
-      squat: 0,
-      shift: [side, lean],
-      clearance: reach * ease((0.409 - u) / 0.056),
+      overEdge: true,
+      raised,
+      squat,
+      lean,
+      shift: [side, forward],
+      clearance: (raised || spa ? 1.28 : 1) * reach * ease((0.409 - u) / 0.056),
     };
   }
   if (job.kind !== 'change' && job.kind !== 'dress') return;
@@ -476,7 +638,9 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
     right: palm(1),
     weight,
     leftWeight: weight * (stand || wardrobe || dresser ? 1 : ease((u - 0.092) / 0.086)),
-    lean: stand || wardrobe || dresser ? 0 : 0.74 * bend,
+    overEdge: stand,
+    // Keep the torso engaged as the wrists pass over the drawer front.
+    lean: stand || wardrobe || dresser ? 0 : (0.74 + 0.24 * ease((0.209 - u) / 0.072)) * bend,
     squat: bend * (wardrobe ? 0 : stand ? 0.33 : dresser ? 0.18 : 0.55 - 0.171 * open),
     shift: [0, slide],
     clearance: stand || wardrobe ? 0 : 1.35 * take * ease((0.34 - u) / 0.066),
@@ -485,7 +649,7 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
 
 // Every mesh has a single transform. During pickup and set-down interpolate
 // between real endpoints, keeping the resting pose until fingers arrive.
-export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, number>) {
+export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, number>, rugs: RugSurface[] = []) {
   'worklet';
   const result: Props = {};
   const { locations, rack, food } = scene.inventory;
@@ -513,7 +677,9 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
     const loc = locations[key];
     if (!loc) continue;
     let current =
-      typeof loc === 'string' ? grip(scene, frame, loc, key, times[loc], rise?.[loc] ?? 0) : onSurface(key, loc, slide);
+      typeof loc === 'string'
+        ? grip(scene, frame, loc, key, times[loc], rise?.[loc] ?? 0, rugs)
+        : onSurface(key, loc, slide);
     for (const id of people) {
       const trip = scene.trips[id],
         job = trip.errand;
@@ -522,10 +688,24 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
         const t = trip.activity === 'take' ? times[id] : 1 - times[id];
         const move = ease((t - 0.36) / 0.42);
         const surface = onSurface(key, job.spot, slide);
-        const held = grip(scene, frame, id, key, times[id], rise?.[id] ?? 0);
+        const held = grip(scene, frame, id, key, times[id], rise?.[id] ?? 0, rugs);
         current = blend(surface, held, move, job.spot.appliance === 'open' ? 0.028 : 0.06);
+        // Lift the plate above the shelf, slide the far rim past the
+        // front edge, then lower to the carrying height. Reverse on return.
+        if (
+          job.spot.appliance === 'open' &&
+          (key === 'PlateA' || key === 'PlateB') &&
+          surface.p[1] > held.p[1] &&
+          move > 0 &&
+          move < 1
+        ) {
+          const pull = ease((t - 0.36) / 0.31);
+          const lower = ease((t - 0.62) / 0.16);
+          current = blend(surface, held, pull);
+          current.p[1] = surface.p[1] + 0.026 * Math.sin(Math.PI * pull) + (held.p[1] - surface.p[1]) * lower;
+        }
         // Draw low objects out past the board above before lifting.
-        if (surface.p[1] < 0.77 && key !== 'Broom' && !job.spot.appliance && move > 0 && move < 1) {
+        if (surface.p[1] < 0.77 && key !== 'Broom' && (!job.spot.appliance || key === 'Bowl') && move > 0 && move < 1) {
           const lift = ease((t - 0.46) / 0.32);
           current.p[1] = surface.p[1] + (held.p[1] - surface.p[1]) * lift + 0.025 * Math.sin(Math.PI * move);
           const pull = 0.12 * Math.sin(Math.PI * move);
@@ -533,6 +713,13 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
           current.p[2] += pull * Math.cos(job.spot.front);
         }
       }
+    }
+    if (key === 'Broom') {
+      const shaft = shifted(current, 0, 0, 36 * gaits.unit);
+      shaft.pitch = current.pitch;
+      shaft.roll = current.roll;
+      result.BroomHandle = shaft;
+      current = pose(current.p, current.yaw);
     }
     result[key] = current;
   }
@@ -632,6 +819,7 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
   const night = nightProps(scene, frame, result, rise);
   if (night?.closet) appliance = { position: night.closet, doorOpen: night.open, heat: false };
   if (night?.basin) appliance = { ...appliance, basin: night.basin, rinse: night.rinse };
+  if (night?.beds.length) appliance = { ...appliance, beds: night.beds };
   return { result, appliance };
 }
 
@@ -641,12 +829,20 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
 export function handTargets(trip: Trip, actor: Playback['actors']['alex'], objects: Props) {
   'worklet';
   if (trip.errand?.night && actor.elapsed && !actor.done) return nightHands(trip, trip.errand.night, actor, objects);
+  if (trip.shelfEdge && actor.clip === 'shelf') {
+    const t = progress(trip, actor);
+    const leftWeight = Math.min(1, t / 0.22, (1 - t) / 0.22);
+    return { left: trip.shelfEdge, right: trip.shelfEdge, weight: 0, leftWeight, squat: 0, shelf: true };
+  }
   const key = trip.errand?.item;
   if (!key) return;
   const obj = objects[key];
   if (!obj) return;
   const active = actor.elapsed > 0 && !actor.done;
   const action = active ? trip.activity : undefined;
+  // A blocked pickup can become a glance or stretch. The errand still
+  // names the object for scheduling, but it never left its shelf.
+  if (!trip.carrying && (action === 'look' || action === 'stretch')) return;
   const pull = trip.errand?.spot?.stepIn?.pull;
   if (pull && actor.fridge?.hand) {
     const { hand, open } = actor.fridge;
@@ -654,9 +850,22 @@ export function handTargets(trip: Trip, actor: Playback['actors']['alex'], objec
     const right = pull.fridgeHingeSide === 'left';
     const release = ease((open - 0.1) / 0.28);
     const grip = fridgeHandle(pull, open + (0.25 - open) * release, 0.047);
-    const palm = facingPoint(grip, pull.heading, 0.13 * release, (right ? 0.23 : -0.23) * release);
+    // Let the elbow extend in front of the panel. Close the last few
+    // centimetres along the door normal as the shoulder comes forward.
+    const approach = 0.088 * (1 - hand) * (1 - release);
+    const palm = facingPoint(grip, pull.heading, approach + 0.13 * release, (right ? 0.23 : -0.23) * release);
     palm[1] = grip[1] - 0.16 * release;
-    return { left: palm, right: palm, weight: right ? hand : 0, leftWeight: right ? 0 : hand, squat: 0 };
+    // The wrist follows the hinge immediately. Let the body unbend
+    // over the pull instead of snapping upright as reach becomes easy.
+    return {
+      left: palm,
+      right: palm,
+      weight: right ? hand : 0,
+      leftWeight: right ? 0 : hand,
+      squat: 0,
+      pullFrom: fridgeHandle(pull, 0, 0.047),
+      pullLean: hand * (1 - ease(open / 0.66)),
+    };
   }
   const t = progress(trip, actor);
   const pickup = action === 'take' || action === 'put';
@@ -704,32 +913,56 @@ export function handTargets(trip: Trip, actor: Playback['actors']['alex'], objec
   } else if (key === 'Book' || key === 'Sketchpad' || key === 'Paper') {
     width = key === 'Paper' ? 0.197 : 0.142;
     depth = -0.036;
-    height = -0.023 * (1 + Math.sin(obj.pitch));
+    // At the shelf the paper lies flat. Pinch its edge from above,
+    // then slide the palm down the side as the page turns upright.
+    height = -0.023 * (1 + Math.sin(obj.pitch)) + 0.037 * ease(-Math.sin(obj.pitch));
   } else if (key === 'Phone' || key === 'Mug') {
     width = key === 'Phone' ? 0.045 : 0.063;
-    height = key === 'Phone' ? 0.01 : 0.056;
+    height = key === 'Phone' ? 0.01 + 0.019 * ease(-Math.sin(obj.pitch)) : 0.056;
     depth = 0;
   } else if (key === 'Laptop') {
     width = 0.092;
     depth = -0.032;
     height = 0.046;
-  } else if (key === 'Broom') {
-    width = 0.021;
-    height = 0.99;
-    depth = 0;
+  } else if (key === 'Broom' && objects.BroomHandle) {
+    // Match Filament's X, Z, Y rotation order exactly. Keep the thumb
+    // towards the cap and seat the shaft inside each curled hand.
+    const handle = objects.BroomHandle;
+    const c = Math.cos(handle.pitch),
+      s = Math.sin(handle.pitch);
+    const cr = Math.cos(handle.roll),
+      sr = Math.sin(handle.roll);
+    const x = Math.cos(handle.yaw),
+      z = Math.sin(handle.yaw);
+    const axis: Vec3 = [s * z - sr * c * x, cr * c, s * x + sr * c * z];
+    const by: Vec3 = [cr * x, sr, -cr * z];
+    const front: Vec3 = [c * z + s * sr * x, -s * cr, c * x - s * sr * z];
+    const hand = (side: number) => {
+      'worklet';
+      const h = side < 0 ? 0.738 : 1.029;
+      const back: Vec3 = [0, 0, 0],
+        palm: Vec3 = [0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        back[k] = side * 0.6 * by[k] - 0.8 * front[k];
+        const across = side * 0.8 * by[k] + 0.6 * front[k];
+        palm[k] = handle.p[k] + axis[k] * h + across * 0.029 + back[k] * 0.015;
+      }
+      return { back, palm };
+    };
+    const lower = hand(-1),
+      upper = hand(1);
+    return {
+      left: lower.palm,
+      right: upper.palm,
+      weight,
+      leftWeight: weight,
+      squat: 0,
+      shaft: axis,
+      wrists: [lower.back, upper.back],
+    };
   }
   let left = shifted(obj, depth, -width, height).p;
   let right = shifted(obj, depth, width, height).p;
-  if (key === 'Broom') {
-    // Points on the sloping handle, above the bristles.
-    const handle = (side: number) => {
-      'worklet';
-      const h = height + side * 0.095;
-      return shifted(obj, h * Math.sin(obj.pitch), side * width - h * Math.sin(obj.roll), h * Math.cos(obj.roll)).p;
-    };
-    left = handle(-1);
-    right = handle(1);
-  }
   if (action === 'work') {
     right = shifted(
       obj,
@@ -752,7 +985,17 @@ export function handTargets(trip: Trip, actor: Playback['actors']['alex'], objec
         : 0;
   const low = pickup && key !== 'Broom' ? trip.errand?.spot?.point[1] : undefined;
   const squat = low && low < 0.77 ? Math.max(0, 0.7 - low) * weight * (1 - ease((contact - 0.36) / 0.42)) : 0;
-  return { left, right, weight, leftWeight: weight * (1 - release), squat };
+  // Keep both elbows in the opening when retrieving a bowl. The
+  // same tuck leaves room beside a rack while carrying a broad sheet.
+  const tuck =
+    key === 'Paper' ? 1 : key === 'Bowl' && pickup && trip.errand?.spot?.stepIn ? ease((0.86 - contact) / 0.29) : 0;
+  const overEdge =
+    (pickup && trip.errand?.spot?.appliance !== 'rack' && key !== 'Broom' && key !== 'Ball') ||
+    action === 'work' ||
+    action === 'eat' ||
+    action === 'tidy' ||
+    action === 'cook';
+  return { left, right, weight, leftWeight: weight * (1 - release), squat, overEdge, tuck };
 }
 
 export function applianceOn(control: Appliance | undefined, at: Vec3) {

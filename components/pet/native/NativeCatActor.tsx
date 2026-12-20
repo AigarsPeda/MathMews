@@ -1,3 +1,5 @@
+import { catPassage, type CatPassage } from '@/utils/native-cat-traffic';
+import { catFloorRoute, catPassageMap, type Floor } from '@/utils/household';
 import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
 import { translated } from '@/utils/apartment-world';
 import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
@@ -50,6 +52,8 @@ type Props = {
   world?: NativeRoomWorld;
   apartmentOffset?: Vec3;
   viewport?: ISharedValue<RoomViewport>;
+  household?: Floor;
+  trafficLanes?: ISharedValue<Vec3[]>;
   travel?: NativeTravel;
   activityKey?: string;
   commandAttention?: CatCommandAttention;
@@ -87,7 +91,7 @@ type Props = {
 export function useCatModel(skinId?: string, present = true) {
   return useModel(SOURCES[resolveCatSkinId(skinId)], { shouldReleaseSourceData: false, addToScene: present });
 }
-export function NativeCatActor({ viewport, apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
+export function NativeCatActor({ viewport, household, trafficLanes, apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
   const { transformManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
@@ -195,6 +199,7 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
     blendApplied: 1, blendEased: false, idleOffset: 0, napReverseEntry: false,
     interruptedFades: [] as { clip: number; time: number; progress: number; seconds: number; eased: boolean }[],
     clipReverse: false, clipLoop: false, previousLoop: false, clipDuration: 1, previousDuration: 1,
+    passage: undefined as CatPassage | undefined, retryAt: 0,
     routePath: [] as Vec3[], routeCosts: [] as number[], routePaces: [] as number[], routeLegs: [] as CatMotionLeg[], routeDuration: 0, routeRamp: .18, routeStartRate: 0, routeEndRate: 0, routeCost: 0, entryMotionApplied: false,
     sourcePath: [] as Vec3[], sourceDuration: 0, sourceJump: false, jumpPhase: 0, jumpOffset: 0, jumpDuration: 0, jumpArcHeight: 0, jumpFrom: [0, 0, 0] as Vec3,
     preparation: 0, prepareTarget: undefined as Vec3 | undefined, preparedJump: false, gatherYaw: 0,
@@ -271,6 +276,18 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
     return result;
   }, [animator]);
   const deferredIdle = useSharedValue(0);
+  const passageMap = useMemo(() => household && catPassageMap(household), [household]);
+  const alternate = useSharedValue<(ReturnType<typeof catWalkTiming> & { path: Vec3[]; id: number }) | undefined>(undefined);
+  // A full grid search stays on JS. Discard its result if the cat has
+  // moved or a new command has taken over before the next render.
+  const planAround = useCallback((id: number, from: Vec3, goal: Vec3, others: Vec3[]) => {
+    if (!household || !travel || !world || command.value.id !== id) return;
+    const raw = catFloorRoute(household, from, goal, others);
+    if (!raw) return;
+    const path = catPacedPath(apartmentOffset ? raw.map(p => translated(p, apartmentOffset, -1)) : raw, world.catScale);
+    alternate.value = { id, path, ...catWalkTiming(path, world.catScale, travel.gait, undefined, travel.through) };
+  }, [alternate, apartmentOffset, command, household, travel, world]);
+  const replan = useMemo(() => Worklets.createRunOnJS(planAround), [planAround]);
   const render = useCallback(({ timeSinceLastFrame }: {
     timeSinceLastFrame: number;
   }) => {
@@ -332,6 +349,9 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
     const newCommand = frameState.id !== request.id;
     const oldSegmentIndex = frameState.index;
     if (newCommand) {
+      frameState.passage = undefined;
+      frameState.retryAt = 0;
+      alternate.value = undefined;
       if (request.recoveryPosition) frameState.position = request.recoveryPosition;
       const floorCommand=!request.travel?.jump && !request.travel?.legs?.length
         && !request.travel?.bed && !request.travel?.bathroom
@@ -565,6 +585,38 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
       frameState.noticeTime=request.commandAttention?Math.max(0,(Date.now()-request.commandAttention.issuedAt)/1000):2;
     }
     frameState.noticeTime=Math.min(2,frameState.noticeTime+deltaSeconds);
+    const alternative = alternate.value;
+    if (alternative) {
+      alternate.value = undefined;
+      const start = alternative.path[0];
+      if (request.id === alternative.id && frameState.passage?.speed === 0 &&
+          Math.hypot(start[0]-frameState.position[0], start[2]-frameState.position[2]) < .001) {
+        frameState.routePath = alternative.path;
+        frameState.routePaces = alternative.paces;
+        const costs = catPathCosts(alternative.path, alternative.paces);
+        frameState.routeCosts = costs;
+        frameState.routeCost = costs[costs.length-1];
+        frameState.routeStart = frameState.position;
+        frameState.routeDuration = alternative.duration;
+        frameState.routeRamp = alternative.ramp;
+        frameState.routeStartRate = 0;
+        frameState.routeEndRate = request.travel?.through ? catWalkExitRate(alternative.duration, alternative.ramp, 0) : 0;
+        frameState.elapsed = 0;
+        frameState.passage = undefined;
+        const next = alternative.path[1];
+        const diff = Math.atan2(next[0]-start[0], next[2]-start[2]) - frameState.heading;
+        frameState.turnFrom = frameState.heading;
+        frameState.turnAngle = Math.atan2(Math.sin(diff), Math.cos(diff));
+        // Rebase the next pivot on the paws that just stopped. A turn
+        // earlier in the same trip may have started several metres away.
+        frameState.turnFeet = [];
+        frameState.turnNeutral = [];
+        frameState.turnLeg = -1;
+        frameState.launchStarted = false;
+        frameState.turnElapsed = frameState.turnOverlap = 0;
+        frameState.turnDuration = Math.abs(frameState.turnAngle) > .35 ? catTurnDuration(frameState.turnAngle) : 0;
+      }
+    }
     const turning = frameState.turnElapsed < frameState.turnDuration;
     const turnRemaining = frameState.turnDuration - frameState.turnOverlap - frameState.turnElapsed;
     if (turning) {
@@ -572,7 +624,26 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
       const t = frameState.turnElapsed / frameState.turnDuration;
       frameState.heading = frameState.turnFrom + catTurnPose(frameState.turnAngle, t).heading;
     }
-    frameState.elapsed += turning ? Math.min(deltaSeconds, Math.max(0, deltaSeconds - turnRemaining)) : deltaSeconds;
+    let passage: ReturnType<typeof catPassage> | undefined;
+    const travelStep = request.travel;
+    if (passageMap && trafficLanes && !turning && !request.reduceMotion && deltaSeconds > 0 &&
+        travelStep?.awaitCompletion && !travelStep.jump && !travelStep.bed && !travelStep.bathroom &&
+        travelStep.brushSide === undefined && !frameState.routeLegs.length && frameState.routePath.length > 1 &&
+        frameState.elapsed < frameState.routeDuration && Math.abs(frameState.position[1] - FLOOR_Y) < .04) {
+      const sample = (t: number) => scenePoint(catPathPoint(frameState.routePath,
+        catTravelProgress(t, frameState.routeDuration, frameState.routeRamp, frameState.routeStartRate, frameState.routeEndRate),
+        frameState.routePaces, frameState.routeCosts));
+      const shared = trafficLanes.value;
+      const lanes: Vec3[] = [];
+      for (let i=0; i<shared.length; i++) lanes.push(shared[i]);
+      passage = catPassage(frameState.passage, sample, frameState.elapsed, frameState.routeDuration, deltaSeconds, lanes, passageMap);
+      frameState.passage = passage.state;
+      frameState.elapsed = passage.elapsed;
+      if (passage.state.speed === 0 && passage.state.delay > .65 && frameState.expressionTime >= frameState.retryAt && lanes.length>=3) {
+        frameState.retryAt = frameState.expressionTime + 1.2;
+        replan(request.id, passage.position, sample(frameState.routeDuration), [lanes[0], lanes[1], lanes[2]]);
+      }
+    } else frameState.elapsed += turning ? Math.min(deltaSeconds, Math.max(0, deltaSeconds - turnRemaining)) : deltaSeconds;
     let segment = request.segments[frameState.index];
     if (!segment) { restorePresentation(); return; }
     const touch = segment.name === 'featherChase' && !turning && !request.reduceMotion && featherTouch?.value;
@@ -658,6 +729,12 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
         jumpHeading = aim.heading + frameState.gatherYaw*(1-gather*gather*(3-2*gather));
         jumpLook = aim.headTurn;
         frameState.position = catJumpPoint(first, last, t, frameState.jumpArcHeight, true);
+      }
+      else if (passage) {
+        walking = frameState.elapsed < frameState.routeDuration || !!journey.prepareJump;
+        frameState.position = localPoint(passage.position);
+        lookAhead = localPoint(passage.ahead);
+        gazeAhead = localPoint(passage.gaze);
       }
       else if (path.length > 1) {
         walking = frameState.elapsed < frameState.routeDuration || !!journey.prepareJump && !request.reduceMotion;
@@ -1959,7 +2036,7 @@ export function NativeCatActor({ viewport, apartmentOffset, model, playback, win
         } : undefined });
     }
     state.value = frameState;
-  }, [viewport, deferredIdle, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+  }, [viewport, deferredIdle, alternate, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
   RenderCallbackContext.useRenderCallback(render, [render]);
   return null;
 }

@@ -62,6 +62,7 @@ import { equationText, isBoxAddition } from "@/utils/bridge-models";
 import { getTimedRunReward, isChallengeOpen } from "@/utils/timed-challenge";
 import * as Haptics from "expo-haptics";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useNavigationState } from "expo-router/react-navigation";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -254,6 +255,10 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
 }) {
   const [fontsLoaded, fontError] = useFonts(PuzzleFontAssets);
   const router = useRouter();
+  // Invitations push Play directly over Home. Dismissing to a missing path
+  // would replace Play with a new screen and animate forward.
+  const fromHome = useNavigationState(({ routes, index }) =>
+    routes[index].name === "play" && routes[index - 1]?.name === "index");
   const { t } = useTranslation();
   const { locale } = useLocale();
   const { lesson, level, phase: sessionIndex } = session;
@@ -628,10 +633,17 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     return purchaseVisualHelp(puzzle.id, visualHelpCost);
   }, [purchaseVisualHelp, puzzle.id, recordInteraction, visualHelpCost]);
 
-  const exitToPath = useCallback(() => {
+  const exitLabel = t(fromHome ? "play.backToHome" : "play.backToPath");
+  const continueLabel = expired ? "timedChallenge.retry"
+    : !isCorrect ? "play.tryAgain"
+    : nextPuzzleRoute ? "play.nextPuzzle"
+    : nextLevelRoute ? "puzzlePathDesign.nextLevel"
+    : fromHome ? "play.backToHome" : "puzzlePathDesign.viewPath";
+  const exitPuzzle = useCallback(() => {
     if (preview) preview.onExit();
+    else if (fromHome) router.back();
     else router.dismissTo({ pathname: "/puzzles", params: { difficulty, topic: lesson.topicId } });
-  }, [difficulty, lesson.topicId, router, preview]);
+  }, [difficulty, lesson.topicId, router, preview, fromHome]);
 
   const handleCheckAnswer = useCallback(() => {
     if (!canCheck || !draftAnswer || submittedAnswer.current === draftKey) return;
@@ -761,9 +773,9 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       // Update this route in place after the result sheet has finished closing.
       const next = nextPuzzleRoute ?? nextLevelRoute;
       if (next) router.setParams({ ...next.params, phase: undefined });
-      else exitToPath();
+      else exitPuzzle();
     }
-  }, [nextPuzzleRoute, nextLevelRoute, exitToPath, isCorrect, router, expired, run]);
+  }, [nextPuzzleRoute, nextLevelRoute, exitPuzzle, isCorrect, router, expired, run]);
 
   if (!isReady) return <View style={styles.loading}><ActivityIndicator color={GameColors.primary} /></View>;
   if (!hasCompletedOnboarding) return <Redirect href="/onboarding/name-pet" />;
@@ -868,15 +880,15 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
           }}
         />
       </View>
-      {!answered && !largeRetryEditor && (!hasLives || (retryCount > 0 && !largeTypePlayback && !compactQuantityRetry)) ? <Pressable onPress={exitToPath} accessibilityRole="button" style={styles.lifeAction}>
-        <Text style={styles.lifeActionText}>{t("play.backToPath")}</Text>
+      {!answered && !largeRetryEditor && (!hasLives || (retryCount > 0 && !largeTypePlayback && !compactQuantityRetry)) ? <Pressable onPress={exitPuzzle} accessibilityRole="button" style={styles.lifeAction}>
+        <Text style={styles.lifeActionText}>{exitLabel}</Text>
       </Pressable> : null}
     </View>
   ) : (
     <View style={styles.answerDock}>
       <TimedChallengeActions {...challengeIntroProps} />
-      <Pressable onPress={exitToPath} accessibilityRole="button" style={styles.lifeAction}>
-        <Text style={styles.lifeActionText}>{t("play.backToPath")}</Text>
+      <Pressable onPress={exitPuzzle} accessibilityRole="button" style={styles.lifeAction}>
+        <Text style={styles.lifeActionText}>{exitLabel}</Text>
       </Pressable>
     </View>
   );
@@ -886,7 +898,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       <View ref={proofAudit?.bindScreen} style={styles.screen}>
         <View testID="play-navigation" style={[styles.header, compactQuestion && styles.clockHeader]}>
           <Pressable
-            onPress={exitToPath}
+            onPress={exitPuzzle}
             disabled={answered}
             style={[styles.backBtn, answered && styles.backBtnDisabled]}
             accessibilityRole="button"
@@ -1067,13 +1079,13 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             coinsEarned={expired ? 0 : coinsEarned}
             pendingCoins={!expired && inTimedRun && run?.status === "active" ? getTimedRunReward(progress) : 0}
             coinType={isReplay ? "sparkle" : "regular"}
-            continueLabel={t(expired ? "timedChallenge.retry" : isCorrect ? nextPuzzleRoute ? "play.nextPuzzle" : nextLevelRoute ? "puzzlePathDesign.nextLevel" : "puzzlePathDesign.viewPath" : "play.tryAgain")}
+            continueLabel={t(continueLabel)}
             onContinue={handleContinue}
             onGoHome={earnedDecoration ? () => {
               requestRoomDecoration({ kind: "decoration", id: earnedDecoration.decorationId });
               router.dismissTo("/");
-            } : isCorrect && !expired && !nextPuzzleRoute && !nextLevelRoute ? undefined : exitToPath}
-            secondaryLabel={t(earnedDecoration ? "catPlans.placeInHouse" : "play.backToPath")}
+            } : isCorrect && !expired && !nextPuzzleRoute && !nextLevelRoute ? undefined : exitPuzzle}
+            secondaryLabel={earnedDecoration ? t("catPlans.placeInHouse") : exitLabel}
             onBuyLife={undefined}
             coins={wallet.coins}
             {...(preview && {

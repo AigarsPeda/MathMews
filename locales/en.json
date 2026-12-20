@@ -120,6 +120,26 @@
   },
   "home": {
     "conversation": {
+      "puzzle0": {
+        "alex": "Solve a puzzle with me?",
+        "mia": "Can you help me with a puzzle?"
+      },
+      "puzzle1": {
+        "alex": "Shall we try this puzzle?",
+        "mia": "Time for a puzzle?"
+      },
+      "puzzle2": {
+        "alex": "Let’s find the answer together!",
+        "mia": "How would you solve this?"
+      },
+      "correct": {
+        "alex": "You got it!",
+        "mia": "Well done! That’s right!"
+      },
+      "retry": {
+        "alex": "Let’s try again together!",
+        "mia": "Try again. I believe in you!"
+      },
       "morningA": {
         "alex": "Sleep well?",
         "mia": "Until the cat purred in my ear!"

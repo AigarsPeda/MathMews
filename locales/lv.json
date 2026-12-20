@@ -121,6 +121,26 @@
   },
   "home": {
     "conversation": {
+      "puzzle0": {
+        "alex": "Atrisinām puzli kopā?",
+        "mia": "Palīdzēsi man ar puzli?"
+      },
+      "puzzle1": {
+        "alex": "Pamēģināsim šo puzli?",
+        "mia": "Laiks kādai mīklai?"
+      },
+      "puzzle2": {
+        "alex": "Pameklēsim atbildi kopā?",
+        "mia": "Kā tu šo atrisinātu?"
+      },
+      "correct": {
+        "alex": "Tev izdevās!",
+        "mia": "Lieliski! Pareizi!"
+      },
+      "retry": {
+        "alex": "Pamēģināsim vēlreiz kopā!",
+        "mia": "Mēģini vēlreiz. Es tev ticu!"
+      },
       "morningA": {
         "alex": "Kā gulēji?",
         "mia": "Labi, līdz kaķis sāka murrāt ausī!"

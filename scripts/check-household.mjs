@@ -1,25 +1,34 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { petRoutes } from './household-pets.mjs';
 import { createGameLoader } from './game-loader.mjs';
 
 const load = createGameLoader();
+const { canSee, idleGesture, idleHands, initialFocus, observe } = load('@/utils/household-attention');
 const { nativeObstacleDistance } = load('@/utils/native-room-collisions');
 const { householdFloor, facingPoint } = load('@/utils/household');
 const { apartmentObjects, APARTMENT_ORIGIN } = load('@/utils/apartment-world');
-const { PLAN_ROOMS, PARTITIONS, RETURNS, OUTLINE } = load('@/constants/apartment-layout');
+const { KIDS_CABINET, PLAN_ROOMS, PARTITIONS, RETURNS, OUTLINE } = load('@/constants/apartment-layout');
 const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
 const { buildNativeRoomWorld, FLOOR_Y } = load('@/utils/native-room-world');
 const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { nextAgenda } = load('@/utils/household-day');
-const { beginScene, advanceScene, avoidOccupant, residentPoint } = load('@/utils/household-motion');
+const { beginScene, advanceScene, avoidOccupant, residentPoint, speakingPerson } = load('@/utils/household-motion');
+const { advanceInvitation, deferInvitation, resumeInvitations, FIRST_INVITATION } =
+  load('@/utils/household-invitation');
 const clips = load('@/constants/household-clips.json');
 const gaits = load('@/constants/household-gaits.json');
-const { pieces, propsAt } = load('@/utils/household-props');
+const { handTargets, pieces, propsAt } = load('@/utils/household-props');
 const { reactionPose } = load('@/utils/household-performance');
 const { furnishing, nextBeat, queueHouseholdTask } = load('@/utils/household-routine');
 const ids = ['alex', 'mia', 'maple'];
 const anchor = PLAN_ROOMS.find((room) => room.id === APARTMENT_ORIGIN);
-const walls = [...PARTITIONS, ...RETURNS, ...OUTLINE.map((p, i) => [...p, ...OUTLINE[(i + 1) % OUTLINE.length]])];
+const walls = [
+  ...PARTITIONS,
+  ...RETURNS,
+  KIDS_CABINET,
+  ...OUTLINE.map((p, i) => [...p, ...OUTLINE[(i + 1) % OUTLINE.length]]),
+];
 const packs = {
   bedroom: 'suiteBedroom',
   bathroom: 'suiteBath',
@@ -62,11 +71,89 @@ function checkAdultMotion(id, gltf, file) {
     const a = gltf.accessors[index];
     const v = gltf.bufferViews[a.bufferView];
     const offset = start + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
-    const width = { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type];
+    const width = { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type];
     return Array.from({ length: a.count }, (_, i) =>
       Array.from({ length: width }, (_, j) => file.readFloatLE(offset + i * (v.byteStride ?? 4 * width) + j * 4))
     );
   };
+  // A fresh load must match Blender's neutral pose even before the
+  // first render callback or when motion is reduced.
+  for (const mesh of gltf.meshes) {
+    if (mesh.weights)
+      assert.ok(
+        mesh.weights.every((weight) => weight === 0),
+        id + ' ' + mesh.name + ' rest shape'
+      );
+  }
+  const suffix = id === 'mia' ? '.001' : '';
+  for (const name of ['Palm-1', 'Cup', 'Night Eyes']) {
+    const key = name === 'Night Eyes' ? name + ' surface' + suffix : name + suffix + ' surface';
+    const surface = gltf.nodes.find((node) => node.name === key);
+    assert.ok(surface, id + ' missing ' + key);
+    const mesh = gltf.meshes[surface.mesh];
+    assert.deepEqual(mesh.extras.targetNames, name === 'Night Eyes' ? ['Blink'] : ['Grip', 'Pinch']);
+    for (const target of mesh.primitives[0].targets) {
+      assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
+      assert.ok(
+        read(target.POSITION).some((offset) => Math.hypot(...offset) > 1),
+        id + ' static ' + name
+      );
+    }
+  }
+  // The actual garment, including its middle ring, must be one surface.
+  // Validate the bind matrices and the weights that Filament will read.
+  assert.equal(gltf.skins.length, 4);
+  for (const link of ['Sleeve-1', 'Sleeve1', 'Thigh-1', 'Thigh1']) {
+    const child = link.replace('Thigh', 'Shin').replace('Sleeve', 'Forearm');
+    let skinIndex;
+    for (const key of [link + suffix + ' surface', 'Night ' + link + ' surface' + suffix]) {
+      const node = gltf.nodes.find((n) => n.name === key);
+      skinIndex ??= node.skin;
+      assert.equal(node.skin, skinIndex, key + ' different outfit skeleton');
+      const skin = gltf.skins[node.skin];
+      assert.deepEqual(
+        skin.joints.map((index) => gltf.nodes[index].name),
+        [link + suffix, 'Fold ' + child + suffix, child.replace('Forearm', 'Cuff') + suffix]
+      );
+      const pivot = gltf.nodes[skin.joints[1]].translation;
+      const bind = read(skin.inverseBindMatrices);
+      assert.equal(bind.length, 3);
+      for (const inverse of bind.slice(1)) assert.ok(Math.hypot(...pivot.map((v, k) => v + inverse[12 + k])) < 0.001);
+      const mesh = gltf.meshes[node.mesh];
+      assert.deepEqual(mesh.extras.targetNames, ['Bend', 'Gather', 'Compression']);
+      const part = mesh.primitives[0];
+      const positions = read(part.attributes.POSITION);
+      const weights = read(part.attributes.WEIGHTS_0);
+      const slots = gltf.accessors[part.attributes.JOINTS_0];
+      const view = gltf.bufferViews[slots.bufferView];
+      assert.equal(slots.componentType, 5121);
+      assert.equal(slots.count, positions.length);
+      assert.equal(weights.length, positions.length);
+      const rings = [0, 0, 0];
+      weights.forEach(([a, m, b, pad], i) => {
+        const offset = start + (view.byteOffset ?? 0) + (slots.byteOffset ?? 0) + i * (view.byteStride ?? 4);
+        assert.deepEqual([...file.subarray(offset, offset + 4)], [0, 1, 2, 0]);
+        assert.ok(Math.min(a, m, b) >= 0 && Math.abs(a + m + b - 1) < 1e-6 && pad === 0 && a * b === 0);
+        const h = positions[i][1] - pivot[1];
+        if (Math.abs(h) < 0.001) {
+          assert.ok(m > 0.9999, key + ' unbound centre');
+          rings[1]++;
+        } else if (m > 0.05 && m < 0.95) rings[h > 0 ? 0 : 2]++;
+      });
+      assert.ok(
+        rings.every((n) => n >= 16),
+        key + ' missing edge loops'
+      );
+      for (const target of part.targets) {
+        assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
+        const offsets = read(target.POSITION).map((v) => Math.hypot(...v));
+        assert.ok(Math.max(...offsets) > 0.8, key + ' missing fold');
+        positions.forEach(([, y], i) => {
+          if (Math.abs(y - pivot[1]) > 46.01) assert.ok(offsets[i] < 0.0001, key + ' moved cuff or shoulder');
+        });
+      }
+    }
+  }
   const garment = id === 'mia' ? 'Pullover' : 'Blazer';
   const pivot = gltf.nodes.find((n) => n.name === garment);
   for (const name of [garment, 'Night ' + garment]) {
@@ -74,7 +161,24 @@ function checkAdultMotion(id, gltf, file) {
     assert.ok(pivot.children.includes(gltf.nodes.indexOf(surface)));
     assert.ok(!clip.channels.some(({ target }) => target.path === 'scale' && gltf.nodes[target.node] === pivot));
     const mesh = gltf.meshes[surface.mesh];
-    assert.deepEqual(mesh.extras.targetNames, ['Left stride', 'Left lap', 'Right stride', 'Right lap', 'Back drape']);
+    assert.deepEqual(mesh.extras.targetNames, [
+      'Left stride',
+      'Left lap',
+      'Right stride',
+      'Right lap',
+      'Back drape',
+      'Left reach',
+      'Right reach',
+      'Left hip',
+      'Right hip',
+      'Left gather',
+      'Right gather',
+      'Front hem',
+      'Right hem',
+      'Back hem',
+      'Left hem',
+      'Back pressure',
+    ]);
     const primitive = mesh.primitives[0];
     const base = read(primitive.attributes.POSITION);
     for (const [i, target] of primitive.targets.entries()) {
@@ -83,11 +187,34 @@ function checkAdultMotion(id, gltf, file) {
       const offsets = read(target.POSITION);
       let lift = 0;
       for (const [v, [x, y]] of base.entries()) {
-        if (y >= 0 || (i !== 4 && (i < 2 ? x >= 26 : x <= -26)))
+        const fixed = i === 5 || i === 6 ? (i === 5 ? x >= -17 : x <= 17) : y >= 0;
+        if (fixed || (i < 4 && (i < 2 ? x >= 26 : x <= -26)))
           assert.ok(Math.hypot(...offsets[v]) < 0.0001, garment + ' collar or opposite side moved');
         lift = Math.max(lift, offsets[v][1]);
       }
-      if (i === 4) assert.ok(Math.min(...offsets.map((v) => v[1])) < -20);
+      if (i === 15) {
+        assert.ok(
+          offsets.some((o) => o[2] > 8.9),
+          garment + ' back pressure'
+        );
+        assert.ok(
+          base.every((v, k) => v[2] < 0 || Math.hypot(...offsets[k]) < 0.0001),
+          garment + ' front compressed'
+        );
+      } else if (i >= 11) {
+        assert.ok(lift > 3 && lift < 9, garment + ' missing hem response');
+        assert.ok(
+          offsets.every((o, j) => base[j][1] < -38 || Math.hypot(...o) < 0.0001),
+          garment + ' loose collar'
+        );
+      } else if (i >= 9) {
+        assert.ok(lift > 3 && lift < 9, garment + ' side fold');
+        assert.ok(base.every(([x], j) => (i === 9 ? x < 12 : x > -12) || Math.hypot(...offsets[j]) < 0.0001));
+      } else if (i >= 7) {
+        assert.ok(offsets.some(([x, , z]) => Math.hypot(x, z) > 5));
+        assert.ok(offsets.every(([, y]) => Math.abs(y) < 0.0001));
+      } else if (i >= 5) assert.ok(lift > 6, garment + ' armhole did not lift');
+      else if (i === 4) assert.ok(Math.min(...offsets.map((v) => v[1])) < -20);
       else assert.ok(lift > (i % 2 ? 55 : 8));
     }
   }
@@ -107,6 +234,7 @@ function checkAdultMotion(id, gltf, file) {
     return keys;
   };
   for (const action of ['walk', 'run', 'carry']) {
+    track('Waist', action);
     for (const side of [-1, 1]) {
       track('Foot' + side, action);
       track('Shin' + side, action);
@@ -133,7 +261,7 @@ for (const id of ids) {
   assert.ok(Math.abs(last - (dog ? clips.bow : clips.wake)[1] / 60) < 0.001);
   if (!dog) checkAdultMotion(id, gltf, file);
   const layers = gltf.nodes.filter((n) => n.name?.startsWith('Night ') && n.mesh != null);
-  assert.equal(layers.length, dog ? 0 : 14);
+  assert.equal(layers.length, dog ? 0 : 15);
   assert.ok(layers.every((n) => n.scale.every((s) => s < 0.001)));
   assert.ok(gltf.meshes.length - layers.length <= (dog ? 14 : 27));
   assert.ok(gltf.meshes.every((m) => m.primitives.length === 1 && m.primitives[0].attributes.COLOR_0 !== undefined));
@@ -450,8 +578,13 @@ for (const fps of [15, 30, 60, 120]) {
 }
 inOrder(rehearse(12, 10, 30), 'eat eat bow');
 const interrupted = rehearse(10, 6, 30, cat, home, true);
-inOrder(interrupted, 'work throw fetch', 'work take sniff', 'work put wait', 'stretch put wait');
-const aisle = rehearse(9, 41, 30, [-1.05, FLOOR_Y, 7.824]);
+// The detour to the loose ball can outlast Alex's work clip. His
+// stretch must overlap the recovery, whether Mia is picking up or returning it.
+inOrder(interrupted, 'work throw fetch', 'work take sniff', 'stretch put wait');
+assert.ok(interrupted.includes('work put wait') || interrupted.includes('stretch take sniff'));
+// A local stretch while the aisle is blocked adds a beat. Include
+// the return trip after watering as well.
+const aisle = rehearse(9, 47, 30, [-1.05, FLOOR_Y, 7.824]);
 inOrder(
   aisle,
   'eat eat bow',
@@ -462,7 +595,7 @@ inOrder(
   'look put wait'
 );
 for (const id of ['suiteModernKitchen', 'suiteGraphiteKitchen']) {
-  const breakfast = rehearse(9, 31, 30, cat, { ...home, kitchen: furnishedRoom(id) });
+  const breakfast = rehearse(9, 34, 30, cat, { ...home, kitchen: furnishedRoom(id) });
   inOrder(breakfast, 'eat eat bow', 'talk talk sniff');
 }
 const afternoon = rehearse(14, 11, 30);
@@ -482,6 +615,21 @@ const commanded = nextBeat(floor, cat, clock(19), asked, prior.scene, beginScene
 assert.equal(commanded.schedule.agenda.step, prior.schedule.agenda.step);
 assert.equal(commanded.schedule.requests.length, 0);
 assert.ok(commanded.scene.sofaChat);
+{
+  const scene = commanded.scene;
+  const frame = beginScene(scene);
+  frame.actors.alex.elapsed = 3.65;
+  frame.actors.mia.elapsed = 3.31;
+  assert.equal(speakingPerson(scene, frame), 'alex');
+  frame.actors.alex.elapsed = 4.3;
+  frame.actors.mia.elapsed = 3.96;
+  assert.equal(speakingPerson(scene, frame), undefined);
+  frame.actors.alex.elapsed = 6.01;
+  frame.actors.mia.elapsed = 5.67;
+  assert.equal(speakingPerson(scene, frame), 'mia');
+  frame.actors.mia.elapsed = 5.95;
+  assert.equal(speakingPerson(scene, frame), undefined);
+}
 const cooking = nextBeat(floor, cat, clock(9), undefined, undefined, undefined, 0);
 const later = queueHouseholdTask(cooking.schedule, { person: 'mia', room: 'livingRoom', action: 'stretch' });
 const mealStep = nextBeat(floor, cat, clock(9), later, cooking.scene, beginScene(cooking.scene), 0);
@@ -500,16 +648,217 @@ for (const [cue, name] of Object.entries({ correct: 'jump', retry: 'wave', expla
 const evening = rehearse(19, 22, 30);
 inOrder(evening, 'water bath', 'bath sketch', 'rest rest nap');
 
-// Run the live clock all the way to sleep with the pet at its spawn.
+// A visible animal and an actual swat are both required. Test the
+// bedroom partition, the open door and a tall piece of furniture.
+{
+  const wall = [0, 1.7, -2.1],
+    behind = [0, 1.7, -2.9];
+  assert.equal(canSee(wall, behind), false);
+  assert.equal(canSee([3.33, 1.7, -2.1], [3.33, 1.7, -2.9]), true);
+  const cabinet = [{ min: [-0.25, 0, 0.4], max: [0.25, 2, 0.75] }];
+  assert.ok(!canSee([0, 1.5, 0], [0, 0.3, 1.1], cabinet));
+  assert.ok(canSee([0, 1.5, 0], [0, 0.3, 1.1], [{ ...cabinet[0], max: [0.25, 0.25, 0.75] }]));
+  const origin = [0, FLOOR_Y, 0],
+    others = [
+      [0.05, FLOOR_Y, 1.2],
+      [1, 0, 1.4],
+    ];
+  const fall = { at: 11, point: [0.25, 1, 1.45] };
+  for (const id of ['alex', 'mia']) {
+    const look = (focus, blocks, event) => observe(focus, id, origin, 0, others, 1 / 60, blocks, event);
+    const normal = look(initialFocus());
+    assert.equal(normal.warning, 0);
+    // The target may disappear in one frame. The answering arm must
+    // still ease back down before the next gesture.
+    let response = normal;
+    for (let i = 0; i < 40; i++) response = look(response);
+    assert.equal(response.attention, 1);
+    for (let i = 0; i < 40; i++) {
+      const previous = response.attention;
+      response = observe(response, id, origin, Math.PI, others, 1 / 60);
+      assert.equal(response.index, -1);
+      assert.ok(previous >= response.attention && previous - response.attention < 0.04);
+    }
+    assert.equal(response.attention, 0);
+    const surprise = look(normal, [], fall);
+    assert.ok(surprise.warning > 2 && surprise.index === 0);
+    assert.equal(look(surprise, cabinet, fall).warning, 0);
+    assert.equal(look(normal, cabinet, fall).warning, 0);
+    assert.equal(look(surprise, [], fall).warning, surprise.warning - 1 / 60);
+    assert.equal(observe(surprise, id, origin, Math.PI, others, 1 / 60).index, -1);
+    for (const pajamas of [true, false]) {
+      const seen = [];
+      let state = idleHands();
+      for (let i = 1; i <= 48 * 60; i++) {
+        const next = idleGesture(state, initialFocus(), id, i / 60, 1 / 60, true, false, pajamas);
+        if (next.pastime && !state.pastime) {
+          assert.ok(!seen.slice(-2).includes(next.pastime.action));
+          seen.push(next.pastime.action);
+        }
+        state = next;
+      }
+      assert.ok(seen.length >= 9 && !seen.includes('notice'));
+      if (pajamas) assert.ok(!seen.includes('glasses'));
+    }
+  }
+}
+// Time belongs to the player, not to an actor, a room or the accelerated day.
+{
+  const timer = { value: { remaining: FIRST_INVITATION, count: 0 } };
+  const view = { x: 0, y: 0, width: 375, height: 390, scale: 1, room: APARTMENT_ORIGIN };
+  const points = { alex: [0, FLOOR_Y, 0], mia: [0.8, FLOOR_Y, 0.1], maple: cat };
+  const trips = Object.fromEntries(ids.map((id) => [id, { activity: 'wait', path: [points[id]], facing: 0 }]));
+  const scene = { trips };
+  const frame = beginScene(scene);
+  const tick = (cue, camera = view, story = scene) =>
+    advanceInvitation(cue, timer, story, frame, points, camera, 1 / 16);
+  assert.equal(advanceInvitation(undefined, timer, scene, frame, points, undefined, 1), undefined);
+  assert.equal(tick(undefined, view, { ...scene, night: true }), undefined);
+  assert.equal(timer.value.remaining, 45);
+  for (let i = 0; i < 45 * 16 - 1; i++) assert.equal(tick(), undefined);
+  assert.equal(tick(undefined, { ...view, room: 'kitchen' }), undefined);
+  assert.equal(tick(undefined, { ...view, x: -420 }), undefined);
+  assert.equal(tick(undefined, view, { ...scene, topic: 'morningA' }), undefined);
+  frame.actors.alex.clip = 'walk';
+  trips.mia.carrying = true;
+  assert.equal(tick(), undefined);
+  frame.actors.alex.clip = 'look';
+  trips.mia.carrying = false;
+  let cue = tick();
+  assert.equal(cue.key, 'puzzle0.alex');
+  frame.actors.alex.clip = 'walk';
+  for (let i = 0; i < 5 * 16 - 1; i++) {
+    cue = tick(cue);
+    assert.equal(cue.id, 'alex');
+  }
+  frame.actors.alex.clip = 'idle';
+  assert.equal(tick(cue), undefined);
+  for (let i = 0; i < 235 * 16 - 1; i++) assert.equal(tick(), undefined);
+  const next = tick();
+  assert.equal(next.key, 'puzzle1.mia');
+  assert.equal(tick(next, { ...view, room: 'office' }), undefined);
+  deferInvitation(timer);
+  assert.deepEqual({ ...timer.value }, { remaining: 240, count: 2, last: 'mia' });
+  resumeInvitations(timer, false, false);
+  frame.actors.mia.clip = 'walk';
+  assert.equal(tick(), undefined);
+  frame.actors.mia.clip = 'idle';
+  const reply = tick();
+  assert.equal(reply.key, 'retry.mia');
+  assert.equal(reply.reply, 'retry');
+  assert.equal(tick(), undefined);
+  assert.equal(timer.value.count, 2);
+  resumeInvitations(timer, false, true);
+  timer.value.reply.expires = 1;
+  assert.equal(tick(), undefined);
+  assert.equal(timer.value.reply, undefined);
+  resumeInvitations(timer, true, true);
+  assert.equal(tick().key, 'correct.mia');
+  timer.value.remaining = 0;
+  assert.equal(tick(), undefined);
+  resumeInvitations(timer, false, true);
+  assert.equal(tick(undefined, view, { ...scene, night: true }), undefined);
+  assert.equal(timer.value.reply, undefined);
+}
+
+// A blocked office trip can retain its original item in the schedule
+// while the resident is still in the living room. Only the current
+// activity or a carried prop may drive the wrists.
+for (const activity of ['look', 'stretch']) {
+  const laptop = { p: [-5.7, 0.96, 5.7], yaw: 0, pitch: 0, roll: 0 };
+  const trip = { activity, carrying: false, errand: { item: 'Laptop' } };
+  const actor = { done: false, elapsed: 1.4, sample: (clips[activity][0] + clips[activity][1]) / 120 };
+  assert.equal(handTargets(trip, actor, { Laptop: laptop }), undefined);
+  const work = { ...trip, activity: 'work' };
+  const atDesk = { ...actor, sample: (clips.work[0] + clips.work[1]) / 120 };
+  assert.equal(handTargets(work, atDesk, { Laptop: laptop }).weight, 1);
+}
+
+// Use the same heel/toe probes as check-household-layouts, including
+// the toe of the swinging foot on a turn. A rounded bath has a much
+// larger rectangular collision bound than its visible corners.
+function checkPassage(objects) {
+  const [left, back, right, front] = KIDS_CABINET;
+  function cabinetGap(p) {
+    const x = p[0] + anchor.x,
+      z = p[2] + anchor.z;
+    return Math.hypot(Math.max(0, left - x, x - right), Math.max(0, back - z, z - front));
+  }
+  const legs = objects.flatMap((o) =>
+    o.solid && !/rug|carpet/i.test(o.modelId)
+      ? (o.collisionBoxes ?? [o]).flatMap((b, i) => (b.min[1] < 0.22 && b.max[1] > 0.14 ? [{ o, i, b }] : []))
+      : []
+  );
+  return (scene, state, id, cat, r) => {
+    const actor = state.actors[id];
+    const p = residentPoint(scene.trips[id], actor, id);
+    const peer = id === 'alex' ? 'mia' : 'alex';
+    assert.ok(cabinetGap(p) > 0.25, id + ' reached the fitted cabinet');
+    if (id === 'alex') {
+      assert.ok(cabinetGap(cat) > 0.18, 'cat reached the fitted cabinet');
+      assert.ok(cabinetGap(state.actors.maple.position) > 0.22, 'Maple reached the fitted cabinet');
+    }
+    r.gap = Math.min(
+      r.gap,
+      separation(p, cat),
+      ...[peer, 'maple'].map((other) => separation(p, residentPoint(scene.trips[other], state.actors[other], other)))
+    );
+    assert.ok(actor.attempts < 4, id + ' abandoned ' + scene.trips[id].activity);
+    if (scene.night || !actor.feet || actor.elapsed > 0) return;
+    let clearance = Infinity;
+    for (const foot of actor.feet) {
+      const ankle = facingPoint(p, actor.heading, foot.z * gaits.unit, foot.x * gaits.unit);
+      for (const z of [-13.9, 47.55]) {
+        const q = facingPoint(ankle, actor.heading + foot.yaw, z * gaits.unit);
+        clearance = Math.min(clearance, cabinetGap(q));
+        for (const { o, i, b } of legs) {
+          if (q[0] < b.min[0] - 0.1 || q[0] > b.max[0] + 0.1 || q[2] < b.min[2] - 0.1 || q[2] > b.max[2] + 0.1)
+            continue;
+          const gap = nativeObstacleDistance(q, o, i);
+          clearance = Math.min(clearance, gap);
+        }
+      }
+    }
+    r.steps++;
+    if (clearance <= 0.04) r.close++;
+    assert.ok(clearance > 0, id + ' crossed a furniture footprint');
+  };
+}
+
+// Run the live clock all the way to sleep. --pets also moves the cat each tick.
 // Count even a sleeve or glasses adjustment as waiting for the next job.
 // Allow two seconds to settle before charging time against the daily budget.
-function checkDay(kitchen, startHour) {
-  const cat = [8.258935662764637, FLOOR_Y, 4.208935662764636];
+function checkDay(kitchen, startHour, alternate, roaming) {
+  let cat = [8.258935662764637, FLOOR_Y, 4.208935662764636];
   const suite = { ...home, kitchen: furnishedRoom(kitchen) };
-  const floor = householdFloor(apartmentObjects(suite, 'livingRoom').objects);
+  if (alternate) for (const [room, pack] of Object.entries(alternate)) suite[room] = furnishedRoom(pack);
+  const { objects } = apartmentObjects(suite, 'livingRoom');
+  const floor = householdFloor(objects);
+  const passage = alternate && checkPassage(objects);
   const time = { ...clock(startHour), speed: 60 };
+  // Start asleep so these checks include the transition across 06:00.
+  if (alternate) time.worldMs -= 90000;
   const dt = 1 / 30;
-  const stats = () => ({ waiting: 0, longest: 0, excess: 0, idle: 0, silent: 0, jobs: 0 });
+  let pets,
+    awake = 0,
+    ticks = 0;
+  if (roaming) {
+    roaming.start ??= petRoutes(load, suite);
+    time.worldMs += (roaming.day - 1) * 86400000;
+    pets = roaming.start(floor, roaming.layout, roaming.day, dt);
+    cat = pets.start;
+  }
+  const stats = () => ({
+    waiting: 0,
+    longest: 0,
+    excess: 0,
+    idle: 0,
+    silent: 0,
+    jobs: 0,
+    steps: 0,
+    close: 0,
+    gap: Infinity,
+  });
   const residents = { alex: stats(), mia: stats() };
   const completed = { alex: new Set(), mia: new Set() };
   let scene,
@@ -518,18 +867,43 @@ function checkDay(kitchen, startHour) {
     elapsed = 0;
   for (let i = 0; i < 250; i++) {
     const before = state;
-    ({ scene, schedule } = nextBeat(floor, cat, time, schedule, scene, before, elapsed * 1000));
+    ({ scene, schedule } = nextBeat(floor, cat, time, schedule, scene, before, (pets ? ticks : elapsed) * 1000));
     assert.ok(scene);
     state = beginScene(scene, before);
     for (const id of ids) {
       if (scene.continuing?.[id]) assert.equal(state.actors[id], before.actors[id]);
     }
     for (let frame = 0; frame < 90 / dt && state.request !== 'next'; frame++) {
+      const dog = state.actors.maple.position;
+      if (pets) cat = pets.step(scene, state);
       state = advanceScene(scene, state, dt, cat);
+      ticks += dt;
+      pets?.check(scene, dog, state);
+      // Check personal space in both sleep transitions, but
+      // sleeping time must not dilute the fraction spent waiting.
+      if (scene.night && pets) {
+        for (const [id, r] of Object.entries(residents)) passage(scene, state, id, cat, r);
+      }
+      if (alternate && scene.night) {
+        if (!i && state.seconds >= 1.5) break;
+        if (i && Math.min(state.actors.mia.elapsed, state.actors.alex.elapsed) >= 15) break;
+        continue;
+      }
+      if (!scene.night) awake += dt;
       for (const [id, r] of Object.entries(residents)) {
         const a = state.actors[id];
         const trip = scene.trips[id];
+        passage?.(scene, state, id, cat, r);
         if (trip.errand?.night && a.done) completed[id].add(trip.errand.night.kind);
+        if (
+          a.clip === 'sweep' ||
+          (pets && trip.errand?.item === 'Broom' && (a.clip === 'carry' || a.clip === 'turn'))
+        ) {
+          const broom = propsAt(scene, state).result.Broom.p;
+          const dog = residentPoint(scene.trips.maple, state.actors.maple, 'maple');
+          assert.ok(separation(broom, dog) > 0.5, id + ' brought the broom too close to Maple');
+          assert.ok(separation(broom, cat) > 0.4, id + ' brought the broom too close to the cat');
+        }
         const waiting = !a.walking && !a.turn && (a.done || !a.elapsed || trip.activity === 'wait');
         r.waiting = waiting ? r.waiting + dt : 0;
         r.longest = Math.max(r.longest, r.waiting);
@@ -541,17 +915,40 @@ function checkDay(kitchen, startHour) {
       if (state.request && state.request !== 'next')
         ({ scene, playback: state } = avoidOccupant(floor, scene, state, state.request, cat));
     }
+    if (alternate && !i) {
+      assert.ok(scene.night);
+      elapsed += state.seconds;
+      continue;
+    }
     if (scene.night) break;
     assert.ok(state.seconds < 75 && state.request === 'next', kitchen + ' stalled at ' + i);
     elapsed += state.seconds;
   }
+  pets?.finish();
   assert.ok(scene.night && elapsed >= (23 - startHour) * 60);
   assert.ok(!Object.values(scene.inventory.locations).some((loc) => typeof loc === 'string'), 'prop taken to bed');
   for (const [id, r] of Object.entries(residents)) {
     assert.equal(state.actors[id].clip, 'rest');
-    assert.deepEqual(completed[id], new Set(['brush', 'change']), id + ' evening in ' + kitchen);
+    assert.deepEqual(
+      completed[id],
+      new Set(alternate ? ['wake', 'dress', 'brush', 'change'] : ['brush', 'change']),
+      id + ' evening in ' + kitchen
+    );
     checkInBed(scene, state, id);
-    const active = 100 * (1 - r.excess / elapsed);
+    if (alternate) {
+      const clear = 100 * (1 - r.close / r.steps);
+      console.log(
+        kitchen,
+        alternate.kidsRoom,
+        id,
+        r.steps,
+        'moving frames,',
+        clear.toFixed(2) + '% clear, minimum neighbour distance',
+        r.gap.toFixed(3)
+      );
+      assert.ok(r.steps > 0 && clear >= 96 && r.gap > 0.54);
+    }
+    const active = 100 * (1 - r.excess / awake);
     console.log(
       kitchen,
       startHour,
@@ -565,12 +962,31 @@ function checkDay(kitchen, startHour) {
       'time within budget',
       active.toFixed(2) + '%'
     );
-    assert.ok(r.jobs && r.longest < 10 && r.silent < 3, id + ' waiting in ' + kitchen);
+    assert.ok(r.jobs && r.longest < 8 && r.silent < 0.8, id + ' waiting in ' + kitchen);
     assert.ok(active >= 96);
   }
 }
 for (const id of ['suiteKitchen', 'suiteModernKitchen', 'suiteGraphiteKitchen']) checkDay(id, 6);
 checkDay('suiteKitchen', 9);
+if (process.argv.includes('--layouts') || process.argv.includes('--pets')) {
+  let index = 0;
+  for (const [kitchen, livingRoom, bedroom, bathroom, kidsRoom] of [
+    ['suiteGraphiteKitchen', 'suiteModern', 'suiteModernBedroom', 'suiteModernBath', 'suitePoppyKids'],
+    ['suiteKitchen', 'suiteLiving', 'suiteBedroom', 'suiteBath', 'suiteLilacKids'],
+    ['suiteKitchen', 'suiteModern', 'suiteBedroom', 'suiteModernBath', 'suiteCitrusKids'],
+    ['suiteGraphiteKitchen', 'suiteLiving', 'suiteModernBedroom', 'suiteBath', 'suiteNursery'],
+  ]) {
+    const rooms = { livingRoom, bedroom, bathroom, kidsRoom };
+    if (process.argv.includes('--layouts')) checkDay(kitchen, 6, rooms);
+    if (process.argv.includes('--pets')) {
+      const roaming = { layout: 'ABCD'[index++] };
+      for (const day of [1, 2, 3]) {
+        roaming.day = day;
+        checkDay(kitchen, 6, rooms, roaming);
+      }
+    }
+  }
+}
 
 let agenda;
 const rooms = new Set(),

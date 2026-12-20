@@ -63,7 +63,7 @@ def plant(rig,side,travel=0,lift=0,roll=0,shift=0,yaw=0):
     facing=Quaternion((0,0,1),yaw)
     ankle=facing @ Quaternion((1,0,0),roll)
     edge=-47.55 if roll>0 else 13.9
-    contact=Vector((hip.location.x+shift,travel,lift))+facing @ Vector((0,edge,0))
+    contact=Vector((hip['pivot'][0]+shift,travel,lift))+facing @ Vector((0,edge,0))
     target=contact-ankle @ Vector((0,edge,-18))
     delta=local @ (target-body.location)-hip.location
     a,b=-knee.location.z,-shoe.location.z
@@ -76,6 +76,28 @@ def plant(rig,side,travel=0,lift=0,roll=0,shift=0,yaw=0):
     shoe.rotation_euler=(lower.inverted() @ local @ ankle).to_euler()
 
 
+def pelvis(rig,side,advance,rise):
+    # Rotate the line between the two hip sockets without tipping Body.
+    # The foot targets, chest pivot and prop coordinates stay in room space.
+    hip=rig['Thigh'+str(side)]
+    radius=abs(hip.location.x)
+    hip.location.x=side*math.sqrt(radius*radius-advance*advance-rise*rise)
+    hip.location.y-=side*advance
+    hip.location.z+=side*rise
+    if side==1:
+        rig['Waist'].rotation_euler=Vector((1,0,0)).rotation_difference(
+            Vector((hip.location.x,-advance,rise))).to_euler()
+
+
+def walk_roll(g,phase,flight):
+    # Keep rolling over the ball of the foot as the sole leaves the floor.
+    # Peak heel lift belongs to early swing, after the hip has extended.
+    t=max(0,min(1,(phase-g['push'])/(g['peak']-g['push'])))
+    push=t**3*(4-3*t)
+    heel=1-smooth(phase/.10)+smooth((flight-.65)/.31)
+    return g['toe']*push*(1-smooth((flight-.16)/.56))-g['heel']*heel
+
+
 def gait(rig,t,running=False,carrying=False):
     g=GAITS['run' if running else 'walk']
     stance,stride=g['stance'],g['stride']/UNIT
@@ -86,18 +108,29 @@ def gait(rig,t,running=False,carrying=False):
     body.location.z+=(g['rise']*(1-cos(2*beat))*.5-g['dip'])/UNIT
     if small and not running:
         # Leave room for the shorter leg to straighten before heel strike.
-        body.location.z-=4.2*(.5+.5*cos(2*tau*(t-.015)))
-    twist=cos(tau*t-.19)
+        body.location.z-=1.55*(.5+.5*cos(2*beat))
+    # Load the stance side as the opposite leg comes through. The
+    # shoulders counter the pelvic tilt slightly later in the stride.
+    twist=cos(tau*t-.12)
+    load=sin(tau*t-(.21 if running else 1.07))
+    bank=sin(tau*t-(.62 if small else .51)-(0 if running else .12))
+    counter=cos(tau*t-(.38 if small else .32)-(0 if running else .08))
     if not carrying:
-        chest.rotation_euler=((.148 if running else .032)+.014*cos(2*beat-.5),
-                              -.021*sin(beat),(.117 if running else .056)*twist)
+        pitch=.148+.014*cos(2*beat-.5) if running else (.067 if small else .075)+.012*cos(2*beat-.8)
+        chest.rotation_euler=(pitch,
+                              (.021 if running else .032)*bank,(.117 if running else .097)*counter)
         head.rotation_euler=(-.74*chest.rotation_euler.x+.014*sin(2*beat-.7),
                              -.6*chest.rotation_euler.y,-.82*chest.rotation_euler.z)
     else:
-        head.rotation_euler.x=.18+.014*sin(2*beat)
+        chest.rotation_euler.y=.015*bank
+        chest.rotation_euler.z=.032*counter
+        head.rotation_euler=(.18+.014*sin(2*beat),-.012*bank,-.027*counter)
     for s in (-1,1):
         phase=(t+(.5 if s<0 else 0))%1
-        rig['Thigh'+str(s)].location.y-=s*(4 if running else 2.5)*twist
+        # The leading hip is still dropping at heel strike. Delaying its
+        # rise frees the other thigh to pass behind the centre of mass.
+        tilt=((1.74 if small else 1.56)*.68 if running else 2.38 if small else 2)*load
+        pelvis(rig,s,(4 if running else 3.8 if small else 4.3)*twist,tilt)
         # The stance moves exactly opposite the actor. Match that velocity
         # at both ends of flight, with the heel folding first in recovery.
         airborne=max(0,(phase-stance)/(1-stance))
@@ -105,29 +138,39 @@ def gait(rig,t,running=False,carrying=False):
         swing=smooth(airborne) if running else smooth((airborne-.125)/.75)
         y=stride*(phase-stance/2-swing)
         arc=sin(pi*airborne)**2
-        lift=(45 if running else 19)*arc
-        heel,toe=(.085,.55) if running else (.18,.33)
-        roll=toe*smooth((phase-stance+.15)/.15)-heel*(1-smooth(phase/.10))
-        if airborne:
-            roll=toe-(toe+heel)*smooth((airborne-.15)/.7)
-            if running:
+        if running:
+            lift=45*arc
+            roll=.55*smooth((phase-stance+.15)/.15)-.085*(1-smooth(phase/.10))
+            if airborne:
+                roll=.55-.635*smooth((airborne-.15)/.7)
                 # Fold the trailing leg before driving the knee forward.
                 y+=17*arc
                 roll+=.38*arc*(1-airborne)
                 lift+=14*arc*sin(tau*airborne)
-            else:
-                # Clear the floor through the roll from toe to heel.
-                lift+=4*sin(pi*airborne)
+        else:
+            roll=walk_roll(g,phase,airborne)
+            # At 20 Hz the exported shoe reaches its horizontal mark a
+            # key early. Reserve clearance for that extended shin.
+            settle=smooth((airborne-.55)/.30)*(1-smooth((airborne-.875)/.125))
+            lift=6*arc+3.3*sin(pi*airborne)+(8.3 if small else 6.7)*settle
         plant(rig,s,y,lift,roll)
+        shoulder,elbow=rig['Sleeve'+str(s)],rig['Forearm'+str(s)]
+        freedom=.4 if carrying else 1
+        shoulder.location.z+=freedom*(1.15*sin(2*beat-.38)-.7*s*bank)
+        shoulder.location.y+=freedom*2.35*s*counter
         if carrying:
             continue
-        shoulder,elbow=rig['Sleeve'+str(s)],rig['Forearm'+str(s)]
         wrist=rig['Cup' if s>0 else 'Palm-1']
-        swing=s*cos(tau*t-(.26 if small else .18))
-        shoulder.location.z+=1.2*sin(2*beat-.38)
-        shoulder.rotation_euler.x=(.33+.53*swing if running else .10+(.205 if small else .228)*swing)
-        elbow.rotation_euler.x=(-1.26 if running else -.15)+(.13 if running else .10)*s*cos(tau*t-.65)
-        wrist.rotation_euler.x=-.085*s*cos(tau*t-.96)
+        swing=s*cos(tau*t-(.26 if small else .18)-(0 if running else .07))
+        # The collarbone follows the arm. Delay the wrist until the
+        # elbow starts braking, with a different rhythm for each walker.
+        shoulder.rotation_euler.x=(.33+.53*swing if running else .178+(.212 if small else .229)*swing)
+        shoulder.rotation_euler.y=-s*(.035+(.016 if running else .024)*cos(2*beat-.37))
+        lag=tau*t-(.78 if small else .64)-(0 if running else .18)
+        elbow.rotation_euler.x=(-1.26 if running else -.36 if small else -.33)+(.13 if running else .134)*s*cos(lag)
+        elbow.rotation_euler.y=-s*.028*sin(lag-.24)
+        wrist.rotation_euler.x=-(.072 if running else .098)*s*cos(lag-.43)
+        wrist.rotation_euler.z=.048*s*sin(lag-.59)
 
 
 def jump(rig,t):
@@ -149,13 +192,15 @@ def jump(rig,t):
     body.location.z+=7*push+apex*air-40*load-34*land
     chest.rotation_euler.x=.32*bend+.05*air
     head.rotation_euler.x=-.22*bend-.14*push+.1*land
-    back=smooth((sec-.03)/.32)*smooth((.55-sec)/.20)
-    up=smooth((sec-.36)/.3)*smooth((1.14-sec)/.38)
+    # Start the arm drive during loading. The hands pass the hips
+    # before the legs extend and finish their arc near the apex.
+    back=smooth((sec-.02)/.23)*smooth((.52-sec)/.32)
+    up=smooth((sec-.23)/.49)*smooth((1.23-sec)/.49)
     for s in (-1,1):
         plant(rig,s,21*air**2,apex*air+17*air**2,.39*push+.08*air)
         shoulder=rig['Sleeve'+str(s)]
         shoulder.location.z+=5*up
-        shoulder.rotation_euler=(.57*back-1.42*up+.32*land,-s*(.22*up+.1*bend),0)
+        shoulder.rotation_euler=(.46*back-1.31*up+.21*land,-s*(.22*up+.1*bend),0)
         rig['Forearm'+str(s)].rotation_euler.x=-.37*up-.20*bend
         rig['Cup' if s>0 else 'Palm-1'].rotation_euler.x=.19*(back-up)
 
@@ -165,23 +210,27 @@ def gesture(rig,t,wave):
     # elbow on both the greeting and the slower overhead side stretch.
     side=-1 if 'Pullover' in rig else 1
     reach=smooth((t-.05)/.24)*smooth((.98-t)/.26)
-    arm=smooth((t-.08)/.24)*smooth((.94-t)/.24)
-    hand=smooth((t-.075)/.22)*smooth((.95-t)/.19)
+    arm=smooth((t-.06)/.26)*smooth((.96-t)/.31)
+    hand=smooth((t-.075)/.25)*smooth((.975-t)/.29)
     glance=smooth(t/.2)*smooth((1-t)/.19)
     sway=side*reach
     body,chest,head=rig['Body'],rig['Chest'],rig['Head']
     body.location.x+=sway*6
     body.location.z-=reach*2
     for s in (-1,1):
+        pelvis(rig,s,1.4*sway,(.8 if wave else 1.55)*sway)
         plant(rig,s)
     chest.rotation_euler.y=-(.037 if wave else .17)*sway
     chest.rotation_euler.z=-.09*sway
     head.rotation_euler=(glance*(.06*sin(2*tau*t) if wave else -.16),-.04*sway,.14*side*glance)
     shoulder,elbow=rig['Sleeve'+str(side)],rig['Forearm'+str(side)]
     wrist=rig['Cup' if side>0 else 'Palm-1']
-    shoulder.location.z+=(7 if wave else 11)*reach
-    shoulder.location.y-=4*reach
-    pulse=tau*2.2*smooth((t-.23)/.56)
+    shrug=smooth((t-.03)/.31)*smooth((.98-t)/.33)
+    shoulder.location.z+=(7 if wave else 12)*shrug
+    shoulder.location.y-=4*shrug
+    shoulder.location.x-=side*(1 if wave else 3)*shrug
+    rig['Sleeve'+str(-side)].location.z-=2*shrug
+    pulse=tau*2.0*smooth((t-.21)/.52)
     if wave:
         shoulder.rotation_euler=(-.32*arm,-side*(1.15+.04*sin(pulse+.4))*arm,0)
         elbow.rotation_euler.y=-side*(1.9+.43*sin(pulse))*hand
@@ -222,7 +271,7 @@ def sip(rig, pose, t):
 
 
 EFFECTS = {'Drops','Steam','Suds'}
-PROPS = {'Bowl','Paper','Spoon','Mug','Laptop','Broom','Can','Book','Phone','Sketchpad','Pencil',
+PROPS = {'Bowl','Paper','Spoon','Mug','Laptop','Broom','BroomHandle','Can','Book','Phone','Sketchpad','Pencil',
          'PlateA','PlateB','FoodA','SpoonA','SpoonB','Rack','LinenShelf','BrushCup',
          'BrushAlex','BrushMia','FoldAlex','FoldMia','DayAlex','DayMia','DuvetAlex','DuvetMia'}
 
@@ -251,17 +300,24 @@ def turn(rig,t,carrying):
     angle=pi*.5*smooth(t)
     body.location.z-=5*sin(pi*t)**2
     body.location.x-=5*sin(tau*t)
+    transfer=sin(tau*t)
     for side in (-1,1):
+        pelvis(rig,side,-2.8*sin(pi*t)**2,-1.45*transfer)
         u=max(0,min(1,(t-(0 if side>0 else .5))*2))
         yaw=pi*.5*smooth(u)-angle
-        x=rig['Thigh'+str(side)].location.x
+        x=rig['Thigh'+str(side)]['pivot'][0]
         plant(rig,side,x*sin(yaw),15*sin(pi*u)**2,shift=x*(cos(yaw)-1),yaw=yaw)
     if not carrying:
         # Shift the shoulders over the planted shoe. The runtime
         # adds a directional gaze lead for the actual turn, either way.
-        rig['Chest'].rotation_euler.y=.028*sin(tau*t)
+        rig['Chest'].rotation_euler.y=-.026*transfer
         for side in (-1,1):
-            rig['Sleeve'+str(side)].rotation_euler.x=.055+side*.075*sin(tau*t)
+            # Let the free elbow trail the shoulder through a change of heading.
+            ease=sin(pi*t)**2
+            swing=side*sin(tau*t)
+            rig['Sleeve'+str(side)].rotation_euler.x=.055+.086*swing+.055*ease
+            rig['Forearm'+str(side)].rotation_euler.x=-(.13+.095*ease)+.065*side*sin(tau*t-.48)*ease
+            rig['Cup' if side==1 else 'Palm-1'].rotation_euler.x=-.06*side*sin(tau*t-.91)*ease
 
 
 def sit(rig,t,small):
@@ -277,9 +333,39 @@ def sit(rig,t,small):
     drop=(rig['Body'].location.z*UNIT-.622-seat['hip'])*down+.024*lean+.018*sin(pi*back)
     rig['Chest'].rotation_euler.x=.31*lean+.075*down
     for side in (-1,1):
+        transfer=sin(tau*min(1,u/.86))
+        pelvis(rig,side,-2.4*sin(pi*back),-1.25*transfer)
         step=smooth((u-(0 if side>0 else .43))/.43)
         plant(rig,side,(seat['step']*step-travel)/UNIT,drop/UNIT+13*sin(pi*step))
     return down
+
+
+def seated_ankle(rig,s,small,leaving,mix):
+    # Match the pendulum and heel roll of highSeatPose at u=2.
+    joints=[rig[k+str(s)] for k in ('Thigh','Shin','Foot')]
+    prior=[j.rotation_euler.copy() for j in joints]
+    lead=.042 if (s==1)==leaving else 0
+    swing=sin((2-1.58-lead)*11)*math.exp(-4.6*(2-1.58))
+    reach=(.341 if small else .382)+.047*swing
+    plant(rig,s,-reach/UNIT,(.344 if small else .389)/UNIT,
+          .16+.045*swing,s*(24 if small else 29)-joints[0].location.x)
+    for j,old in zip(joints,prior):
+        j.rotation_euler=old.to_quaternion().slerp(j.rotation_euler.to_quaternion(),mix).to_euler()
+
+
+def relax_leg(rig,side,amount):
+    """Draw up a knee a little under the quilt without lifting the heel."""
+    thigh=rig['Thigh'+str(side)]
+    shin=rig['Shin'+str(side)]
+    foot=rig['Foot'+str(side)]
+    a,b=-shin.location.z,-foot.location.z
+    tilt=thigh.rotation_euler.x
+    lower=tilt+shin.rotation_euler.x
+    target=tilt-.103*amount
+    angle=-math.acos(max(-1,min(1,cos(lower)+a*(cos(tilt)-cos(target))/b)))
+    thigh.rotation_euler.x=target
+    shin.rotation_euler.x=angle-target
+    foot.rotation_euler.x+=lower-angle
 
 
 def daily(rig,action,t):
@@ -475,28 +561,44 @@ def daily(rig,action,t):
         head.rotation_euler.x=.27+weight*(-.15+.11*sin(phase*4))
         head.rotation_euler.y=-.12*weight if call else 0
     elif action=='lie':
-        # Push back on the mattress, bring each heel up separately and
-        # settle on the pillow. The last four seconds form a breathing loop.
-        u=t*8
-        recline=smooth((u-1.42)/2.36)
-        breath=sin(tau*max(0,u-4)/4)
-        chest.rotation_euler.x=.075+.24*sin(pi*smooth(u/1.36))-1.525*recline+.012*breath
+        # Start seated on the rim, swing the legs in one at a time,
+        # then lower the back and finally settle the head on the pillow.
+        u=t*10
+        side=1 if f else -1
+        swivel=smooth((u-.8)/1.13)*(1-smooth((u-2.29)/.87))
+        load=sum(sin(pi*smooth((u-start)/span)) for start,span in ((.65,.73),(1.54,.72),(2.65,.76)))
+        recline=smooth((u-3.38)/2.37)
+        breath=sin(tau*max(0,u-6)/4)
+        chest.rotation_euler.x=.075+.152*load-.09*swivel-1.525*recline+.012*breath
+        chest.rotation_euler.z=-side*.17*swivel
+        chest.rotation_euler.y=side*(.06*load-.062*sin(pi*recline))
         chest.location.y-=1.4*breath
-        head.rotation_euler.x=.32-.08*recline+.12*(1-smooth(u/.6))
-        head.rotation_euler.y=.25*(1-smooth(u/.6))
-        head.rotation_euler.z=(-.23 if f else .16)*recline
+        head.rotation_euler.x=.44-.17*smooth(u/.86)+.16*sin(pi*recline)-.03*recline
+        head.rotation_euler.y=.25*(1-smooth(u/.85))
+        head.rotation_euler.z=-side*.32*swivel+(-.23 if f else .16)*smooth((u-5.22)/.78)
         for s in (-1,1):
-            lift=smooth((u-(.12 if (s>0)==f else .49))/1.51)
-            extend=smooth((u-1.34)/1.93)
-            curl=sin(pi*lift)*.49+(lift-extend)*.62
-            rig['Thigh'+str(s)].rotation_euler=(-1.5-.085*extend-curl,-s*.055*extend,0)
-            rig['Shin'+str(s)].rotation_euler.x=1.48*(1-lift)+.13*extend+1.14*curl
-            rig['Foot'+str(s)].rotation_euler.x=-.11*extend-.18*curl
-            palm=Vector((s*34,-94,32)).lerp(Vector((s*71,12,-9))*r,smooth(u/.62))
-            # Release the inside of the fold and rest the palm alongside
-            # the ribs. A wrist on top of the stomach breaks the quilt.
-            tuck=Vector((s*56,-17,27))*r if (s>0)==f else Vector((s*65,-14,-13))*r
-            hand(s,palm.lerp(tuck,smooth((u-1.38)/1.97)),1)
+            outer=s==side
+            raise_leg=smooth((u-(.35 if outer else .08))/1.12)
+            extend=smooth((u-(3.5 if outer else 3.14))/1.3)
+            tuck=raise_leg*(1-extend)
+            arc=sin(pi*raise_leg)
+            bend=(.61 if outer else .54)*tuck+.105*swivel
+            rig['Thigh'+str(s)].rotation_euler=(
+                -1.5-.085*raise_leg-bend-.135*tuck-.21*arc,
+                -s*.055*extend,side*(.12 if outer else -.14)*swivel)
+            rig['Shin'+str(s)].rotation_euler.x=1.48*(1-raise_leg)+.13*raise_leg+1.88*bend+.11*arc
+            rig['Foot'+str(s)].rotation_euler.x=-.11*raise_leg-.38*tuck-.09*arc
+            # Let the calf settle after the last swing. Keep the end of
+            # the breathing loop identical to the first wake-up sample.
+            if outer:
+                relax_leg(rig,s,smooth((u-4.88)/.95))
+            if u<.48:
+                seated_ankle(rig,s,f,False,smooth(1-u/.48))
+            # The inside arm remains behind the hip as the outside
+            # hand catches the edge of the blanket.
+            palm=Vector((s*72,9,-7))*r
+            tuck_hand=Vector((s*56,-17,27) if outer else (s*65,-14,-13))*r
+            hand(s,palm.lerp(tuck_hand,smooth((u-(3.55 if outer else 4.1))/1.55)),1)
     elif action=='wake':
         # First free the shoulders and sit up. The pelvis stays on the
         # pillow mark until the player has cleared the duvet and braced.
@@ -528,19 +630,12 @@ def daily(rig,action,t):
                 -s*.055*(1-draw), side*(.15 if outer else -.105)*swivel)
             rig['Shin'+str(s)].rotation_euler.x=(.13+1.88*bend)*(1-lower)+1.48*lower
             rig['Foot'+str(s)].rotation_euler.x=(-.11-.34*draw)*(1-lower)+.11*sin(pi*lower)
+            if outer:
+                relax_leg(rig,s,1-smooth((u-.23)/1.28))
             # Match both ankles to the first high-seat descent sample.
             # The heel roll and width here are the exported rig's values.
             if u>5.47:
-                joints=[rig[k+str(s)] for k in ('Thigh','Shin','Foot')]
-                prior=[j.rotation_euler.copy() for j in joints]
-                lead=.042 if s==1 else 0
-                ease=sin((2-1.58-lead)*11)*math.exp(-4.6*(2-1.58))
-                reach=(.341 if f else .382)+.047*ease
-                plant(rig,s,-reach/UNIT,(.344 if f else .389)/UNIT,
-                      .16+.045*ease,s*(24 if f else 29)-joints[0].location.x)
-                mix=smooth((u-5.47)/.53)
-                for j,old in zip(joints,prior):
-                    j.rotation_euler=old.to_quaternion().slerp(j.rotation_euler.to_quaternion(),mix).to_euler()
+                seated_ankle(rig,s,f,True,smooth((u-5.47)/.53))
             tucked=Vector((s*56,-17,27) if outer else (s*65,-14,-13))*r
             support=Vector((s*73,6,-6))*r
             palm=tucked.lerp(support,smooth((u-(1.68 if outer else .9))/.83))
@@ -611,6 +706,14 @@ def animate(rig,dog):
             elif action=='look':
                 head.rotation_euler.z=.22*sin(tau*t)
                 head.location.z+=sin(tau*t)*(.9 if dog else 1.6)
+                if not dog:
+                    # Small, periodic rib-cage motion. The planted legs
+                    # stay in world space while the shoulders rise.
+                    breath=sin(tau*t-.31)
+                    rig['Chest'].rotation_euler.x=.014*breath
+                    for side in (-1,1):
+                        rig['Sleeve'+str(side)].location.z+=1.25*breath
+                        rig['Forearm'+str(side)].rotation_euler.x=-.094+.025*sin(tau*t-.63*side)
             elif dog:
                 if action in ('nap','bow'):
                     dog_pose(rig,action,t,pose)
@@ -636,10 +739,22 @@ def animate(rig,dog):
                 daily(rig,action,t)
             else:
                 # Reach for a shelf, then look back.
+                rig['Sleeve-1'].location.y-=7*pose
+                rig['Sleeve-1'].location.z+=4*pose
                 rig['Sleeve-1'].rotation_euler.x=-1.26*pose
                 rig['Forearm-1'].rotation_euler.x=(-.8+.26*sin(tau*t*2))*pose
                 head.rotation_euler.z=-.32*pose
                 head.rotation_euler.x=-.16*pose
+            if not dog:
+                # The same correction runs again after native foot and hand IK.
+                for side in ('-1','1'):
+                    knee=rig['Shin'+side].rotation_euler.to_quaternion()
+                    rig['Fold Shin'+side].rotation_euler=Quaternion().slerp(knee,.5).to_euler()
+                    lower=rig['Cup' if side=='1' else 'Palm-1'].location
+                    elbow=rig['Forearm'+side].rotation_euler.to_quaternion()
+                    swing=lower.rotation_difference(elbow @ lower)
+                    rig['Fold Forearm'+side].rotation_euler=Quaternion().slerp(swing,.5).to_euler()
+                    rig['Cuff'+side].rotation_euler=swing.to_euler()
             for obj in rig.values():
                 for key in ('location','rotation_euler','scale'):
                     obj.keyframe_insert(data_path=key,frame=frame)
@@ -717,6 +832,8 @@ def trim_holds(dest):
     animation['samplers']=[animation['samplers'][i] for i in used]
     for c in animation['channels']:
         c['sampler']=indices[c['sampler']]
+    if dest.stem in ('alex','mia'):
+        bind_limbs(doc,binary,dest.stem=='mia')
     doc['buffers'][0]['byteLength']=len(binary)
     header=json.dumps(doc,separators=(',',':')).encode()
     header+=b' '*(-len(header)%4)
@@ -725,8 +842,33 @@ def trim_holds(dest):
     compact_buffer_views(dest)
 
 
-def garment_folds(piece,knit):
-    """Two independent sides of a continuous hem, driven by the final thighs."""
+def finger_poses(piece,side,parts):
+    # Work in wrist space. Bend progressively from knuckles to fingertips.
+    # A thin handle needs an opposing thumb and a less curled index finger.
+    basis=piece.shape_key_add(name='Basis')
+    for pinch in (False,True):
+        shape=piece.shape_key_add(name='Pinch' if pinch else 'Grip',from_mix=False)
+        for start,end,digit in parts:
+            for i in range(start,end):
+                z=basis.data[i].co.z
+                if digit<0:
+                    reach=smooth((10-z)/16)
+                    shape.data[i].co+=Vector((-side*(6 if pinch else 4),4 if pinch else 1,3))*reach
+                    continue
+                depth=max(0,-z-2)
+                bend=.91 if pinch and digit==0 else 1.64+.12*digit
+                angle=bend*min(1,depth/13)
+                # Rotate the distal pad around the tangent of an arc;
+                # keep its thickness even when the last phalanx curls up.
+                radius=13/bend
+                over=max(0,depth-13)
+                curl=radius*(1-cos(angle))+over*sin(angle)
+                shape.data[i].co+=Vector((-side*curl,(1.5-digit)*depth*.065,
+                                          depth-radius*sin(angle)-over*cos(angle)))
+
+
+def garment_folds(piece,knit,night):
+    """Keep the collar fixed as the shoulders reach and hips turn below it."""
     basis=piece.shape_key_add(name='Basis')
     # Both garment pivots are 132 units above the pelvis. Work on the
     # joined surface so seams, petals and buttons follow the same field.
@@ -741,12 +883,16 @@ def garment_folds(piece,knit):
             lower=share*(1-smooth((h+22)/113))
             # The front of the knit rides over a knee. A tailored jacket
             # opens slightly at its sides and has a firmer, straighter hem.
-            roll=lower*(.16+.84*front)
-            walk.data[i].co+=(Vector((side*3.5,-15 if knit else -12,15 if knit else 10))*roll)
+            roll=lower*(.12+.88*front)
+            walk.data[i].co+=Vector((side*3,-14 if knit else -12,14 if knit else 10))*roll
             # Spread the seated fold up the torso. Concentrating it in a
             # narrow strip crushes the lower petals and the jacket front.
-            gather=share*max(0,(123-h)/161)*(.26+.74*front)
-            lap.data[i].co+=Vector((side*4,-6,67 if knit else 62))*gather
+            gather=share*max(0,(123-h)/161)*(.18+.82*front)
+            # A broad ridge and valley above the lap, continuous at the
+            # centre so a button or the piping never separates from the fold.
+            ridge=math.exp(-((h-23)/17)**2)-.62*math.exp(-((h-45)/14)**2)
+            lap.data[i].co+=Vector((side*3,-6,65 if knit else 61))*gather
+            lap.data[i].co.y-=(3 if knit else 2)*ridge*share*front
 
     # The rear hem stays over the waistband when bending. Counter some
     # of the chest rotation only below the ribs. The collar is fixed.
@@ -754,29 +900,335 @@ def garment_folds(piece,knit):
     for i,v in enumerate(basis.data):
         x,y,z=v.co
         h=z+132
-        roll=smooth((y+20)/45)*(1-smooth((h+12)/92))
-        # Leave room for the trousers in a deep squat. Turn only the
-        # bottom edge inwards so the back still covers the seat.
-        inset=4+10*smooth((-h-8)/28)
-        back.data[i].co+=Vector((math.copysign(7,x),-inset,-37))*roll
+        roll=smooth((y+14)/46)*(1-smooth((h+18)/93))
+        # A long back panel would stick out behind the waist if it were
+        # merely lengthened in the inclined chest frame. Wrap it under.
+        inset=4+(27 if night else 30)*smooth((17-h)/50)
+        back.data[i].co+=Vector((x*.092,-inset,-24))*roll
+
+    # Tailoring follows the same field on piping, appliqués and shell.
+    # A bent side shortens between the ribs and the waistband. Give
+    # excess fabric somewhere to go without stretching the neckline.
+    scale=.84 if knit else 1
+    for side,label in ((-1,'Left'),(1,'Right')):
+        lift=piece.shape_key_add(name=label+' reach',from_mix=False)
+        for i,v in enumerate(basis.data):
+            x,y,z=v.co
+            h=z+132
+            # Move the armhole with the collarbone. Draw a diagonal
+            # fold from the armpit, tapering to zero before the neck.
+            across=smooth((side*x-21*scale)/(26*scale))
+            top=180*scale-35
+            cap=across*smooth((h-top+72)/63)
+            crease=math.exp(-((h-top+45+(43*scale-side*x)*.68)/14)**2)
+            lift.data[i].co+=Vector((-side*1.6,-4.8,8.5))*cap
+            lift.data[i].co.x-=side*3.3*crease*across
+            # Stretch between the raised armhole and the back waist.
+            # The fold is wider at the rib cage than at the shoulder.
+            tension=across*smooth((y+3)/22)*(1-cap)
+            lift.data[i].co.y+=(2.8*crease-1.6*math.exp(-((h-top+67)/16)**2))*tension
+            lift.data[i].co.z+=3.8*across*smooth((h+40)/97)*(1-cap)
+    for side,label in ((-1,'Left'),(1,'Right')):
+        turn=piece.shape_key_add(name=label+' hip',from_mix=False)
+        for i,v in enumerate(basis.data):
+            x,y,z=v.co
+            h=z+132
+            # Follow the advancing hip below the waist. The upper ribs
+            # keep the chest heading, even when both hands hold a tray.
+            blend=1-smooth((h+20)/109)
+            angle=-side*(.138 if knit else .117)*blend
+            # The back panel is pulled diagonally between the leading
+            # hip and the opposite shoulder. The small ridge reverses
+            # direction with the stride and dies out before the collar.
+            diagonal=h+.42*side*x
+            ridge=math.exp(-((diagonal-37)/15)**2)-.76*math.exp(-((diagonal-58)/16)**2)
+            pull=smooth((y-2)/24)*smooth((h+12)/45)*(1-smooth((h-73)/40))
+            fullness=(2.6 if night else 2.9 if knit else 1.8)*pull*ridge
+            turn.data[i].co+=Vector((x*(cos(angle)-1)-y*sin(angle),
+                                     y*(cos(angle)-1)+x*sin(angle)+fullness,0))
+
+    for side,label in ((-1,'Left'),(1,'Right')):
+        pleat=piece.shape_key_add(name=label+' gather',from_mix=False)
+        for i,v in enumerate(basis.data):
+            x,y,z=v.co
+            h=z+132
+            seam=smooth((side*x+12)/52)
+            waist=smooth((126-h)/65)
+            # The crease curls up round the side seam. Softer fabrics
+            # compress into narrower, deeper rolls than the wool coat.
+            t=h+.35*y-.20*side*x
+            ridge=math.exp(-((t-16)/12)**2)-.76*math.exp(-((t-33)/10)**2)
+            ridge+=.59*math.exp(-((t-49)/13)**2)
+            amount=seam*waist*(1 if night else 1.14 if knit else .74)
+            pleat.data[i].co+=Vector((x*.092*ridge,y*.105*ridge,
+                (5.6+1.6*ridge)*smooth((h+46)/37)))*amount
+
+
+    # Four moving sections of the hem, in the same cyclic order as the
+    # springs in the player. Square the outward normal components so the
+    # influences add to one. Carry every button and stitch with the shell.
+    rim=[piece.shape_key_add(name=label+' hem',from_mix=False)
+         for label in ('Front','Right','Back','Left')]
+    for i,v in enumerate(basis.data):
+        x,y,z=v.co
+        h=z+132
+        free=1-smooth((h+22)/116)
+        if not free:
+            continue
+        length=math.hypot(x/55,y/38) or 1
+        nx,ny=x/(55*length),y/(38*length)
+        # One unit of weight represents 35 mm of outward motion. Bunch
+        # the material above the moving edge, keeping the ribs fixed.
+        crease=math.exp(-((h-23)/16)**2)-.76*math.exp(-((h-47)/17)**2)
+        out=(.035/UNIT)*free*(1+.51*crease)
+        rise=free*(5+2.6*crease)
+        for key,d in zip(rim,(-ny,nx,ny,-nx)):
+            if d>0:
+                key.data[i].co+=Vector((nx*out,ny*out,rise))*(d*d)
+
+    # When reclining the back meets the mattress before the shoulders.
+    # Flatten the panel towards the spine and let excess cloth spread
+    # either side of the waist. The placket and collar are unaffected.
+    pressed=piece.shape_key_add(name='Back pressure',from_mix=False)
+    for i,v in enumerate(basis.data):
+        x,y,z=v.co
+        h=z+132
+        contact=smooth((y-3)/26)*(1-smooth((h-58)/70))
+        pressed.data[i].co+=Vector((x*.082,-9,2.4*smooth((39-h)/38)))*contact
+
+
+def joint_span(knee,mia):
+    return 35 if knee else 27 if mia else 31
+
+
+def joint_fold(piece,pivot,knee,mia):
+    # Shape offsets are in the straight garment. Skinning carries the
+    # wrinkles around the elbow and knee, including the stretched side.
+    basis=piece.shape_key_add(name='Basis')
+    fold=piece.shape_key_add(name='Bend',from_mix=False)
+    gather=piece.shape_key_add(name='Gather',from_mix=False)
+    compression=piece.shape_key_add(name='Compression',from_mix=False)
+    for i,v in enumerate(basis.data):
+        x,y,z=v.co-pivot
+        if abs(z)>=46:
+            continue
+        inside=smooth(.52+(y if knee else -y)/39)
+        d=-z+.14*x
+        ridge=math.exp(-((d-13)/6)**2)+.55*math.exp(-((d-30)/7)**2)
+        valley=math.exp(-((d-21)/5.5)**2)
+        outer=math.exp(-(z/16)**2)*(1-inside)
+        amount=(ridge-.82*valley)*(.29+.71*inside)+outer*.58
+        fold.data[i].co+=Vector((x*.092,y*.096,1.3))*amount
+        # A second, slanted crease gathers on the approaching upper panel.
+        q=z-.21*x
+        r=(math.exp(-((q-15)/7)**2)-.82*math.exp(-((q-24)/6)**2))
+        gather.data[i].co+=Vector((x*.102,y*.115,-1.7))*r*(.46+.54*inside)
+        # On a deep bend pull the crowded inside edge towards the
+        # pivot, moving the fullness to either side of the joint.
+        squeeze=math.exp(-(z/19)**2)
+        compression.data[i].co+=Vector((.12*x,-.39*y*inside,.15*z*inside))*squeeze
+        # Broaden the transition into the two panels, leaving the central
+        # crease in place. The outer fabric stretches over the joint while
+        # the inside gathers. Keep the end rings at their tailored width.
+        relief=math.exp(-((abs(z)-22.5)/6)**2)
+        if knee:
+            compression.data[i].co+=Vector((x,y,0))*.033*relief
+        else:
+            # Linear skinning narrows the sleeve between the arm and
+            # half-angle joint. Restore fullness where both influence
+            # the same ring, without moving the cuff or centre crease.
+            weight=smooth(abs(z)/joint_span(knee,mia))
+            fullness=((.061 if z<0 else .048)*4*weight*(1-weight)
+                      +.035*relief-.014*math.exp(-((z+13)/5)**2))
+            compression.data[i].co+=Vector((x,y,0))*fullness
+
+
+def bind_limbs(doc,binary,mia):
+    """Bind the continuous Blender lofts to the existing game pivots.
+    A half-angle joint carries the central ring without pinching it flat.
+    Each outfit shares the same skeleton, down to the cuff direction.
+    """
+    import struct
+    nodes=doc['nodes']
+    by_name={n['name']:i for i,n in enumerate(nodes)}
+    suffix='.001' if mia else ''
+    def add(rows,kind,fmt='f'):
+        blob=b''.join(struct.pack('<'+str(len(row))+fmt,*row) for row in rows)
+        views=doc['bufferViews']
+        attrs=doc['accessors']
+        views.append(dict(buffer=0,byteOffset=len(binary),byteLength=len(blob)))
+        binary.extend(blob)
+        attrs.append(dict(bufferView=len(views)-1,componentType=5126 if fmt=='f' else 5121,
+                          count=len(rows),type=kind))
+        return len(attrs)-1
+    doc['skins']=[]
+    for side in ('-1','1'):
+        for link,joint in [('Thigh','Shin'),('Sleeve','Forearm')]:
+            upper=by_name[link+side+suffix]
+            centre=by_name['Fold '+joint+side+suffix]
+            lower=by_name[('Cuff' if link=='Sleeve' else joint)+side+suffix]
+            x,y,z=nodes[centre]['translation']
+            flat=(1,0,0,0, 0,1,0,0, 0,0,1,0)
+            inverse=flat+(-x,-y,-z,1)
+            matrices=add([flat+(0,0,0,1),inverse,inverse],'MAT4')
+            doc['skins'].append(dict(skeleton=upper,joints=[upper,centre,lower],inverseBindMatrices=matrices))
+            for key in [link+side+suffix+' surface','Night '+link+side+' surface'+suffix]:
+                node=nodes[by_name[key]]
+                node['skin']=len(doc['skins'])-1
+                attrs=doc['meshes'][node['mesh']]['primitives'][0]['attributes']
+                pos=doc['accessors'][attrs['POSITION']]
+                view=doc['bufferViews'][pos['bufferView']]
+                start=view.get('byteOffset',0)+pos.get('byteOffset',0)
+                weights=[]
+                span=joint_span(link=='Thigh',mia)
+                for i in range(pos['count']):
+                    h=struct.unpack_from('<f',binary,start+i*view.get('byteStride',12)+4)[0]-y
+                    w=smooth(abs(h)/span)
+                    weights.append((w if h>0 else 0,1-w,w if h<0 else 0,0))
+                attrs['JOINTS_0']=add([(0,1,2,0)]*len(weights),'VEC4','B')
+                attrs['WEIGHTS_0']=add(weights,'VEC4')
+
+
+def duvet_support(mia,ankle):
+    """Relax a padded sheet over a sleeping body on a mattress.
+
+    Map the body to duvet coordinates. Heights are metres above the bed,
+    independent of bed scale. The two samples bracket the ankle stations
+    in the furnished rooms. Only vertex displacements ship to the player.
+    """
+    stride=9*UNIT
+    hip=ankle-(.64 if mia else .73)
+    knee=ankle-(.30 if mia else .34)
+    grid=[]
+    for j in range(45):
+        row=[]
+        z=(j-22)*stride
+        for i in range(29):
+            x=(i-14)*stride
+            inner=x*(-1 if mia else 1)
+            across=abs(x)
+            leg=across-(.071 if mia else .086)
+            # Round out the air layer above the ribs, arms, hips and feet.
+            chest=.358-.039*smooth((z+.55)/.36)-.054*(x/.20)**2
+            chest*=1-smooth((z-hip-.112)/.123)
+            arm=(.291 if mia else .314)-.078*((across-.18)/.165)**2
+            arm*=1-smooth((z-hip-.105)/.138)
+            thigh=.267-.024*(leg/.091)**2-.055*smooth((z-knee)/.267)
+            thigh*=smooth((z-hip+.105)/.11)*(1-smooth((z-ankle)/.145))
+            # The last part of the toe points upward, spreading the load
+            # over the lining instead of making a pair of sharp spikes.
+            sock=(.312+.016*smooth((ankle-.25)/.09) if mia else .315+.006*smooth((ankle-.42)/.045))-.029*(leg/.10)**2-.031*((z-ankle-.019)/.088)**2
+            # Keep enough room under the binding for the outside elbow.
+            elbow=(.234 if mia else .25)-.093*((inner+.279)/.151)**2
+            elbow*=1-smooth((z+.53)/.22)
+            row.append(max(.024,chest,arm,elbow,thigh,sock))
+        grid.append(row)
+    # A tensioned membrane under gravity, constrained from below by the
+    # body. Solve offline and interpolate the two results in the player.
+    surface=[row[:] for row in grid]
+    for _ in range(48):
+        for j in range(44):
+            for i in range(1,28):
+                h=(surface[j][i-1]+surface[j][i+1]+surface[max(j-1,0)][i]+surface[j+1][i])*.25
+                surface[j][i]=max(grid[j][i],h-.00165)
+    def height(x,y):
+        i=round(x/stride)+14
+        r=min(43,max(0,22-y/stride))
+        j=int(r)
+        top=surface[j][i]+(r-j)*(surface[j+1][i]-surface[j][i])
+        # Tension lines radiate from the foot and diagonal folds taper
+        # off before the mattress seam. Keep them out of the grip.
+        angle=abs(x)-.073
+        ripple=.006*sin(35*angle+14*y)*math.exp(-((y+ankle)/.185)**2)
+        ripple+=.009*cos(30*y+11*x+2*sin(13*x))*smooth((abs(x)-.07)/.14)
+        ripple-=.007*math.exp(-(x/.05)**2)*smooth((.21-y)/.31)
+        return max(.026,top+ripple)/1.07
+    return height
 
 
 def duvet_folds(piece, mia):
-    """Keep the outer seam on the mattress while pulling the inner seam over the feet."""
+    """Gather the width into pleats, lift the near corner, then draw the foot across."""
     basis=piece.shape_key_add(name='Basis')
     folded=piece.shape_key_add(name='Folded',from_mix=False)
     raised=piece.shape_key_add(name='Raised edge',from_mix=False)
+    draw=piece.shape_key_add(name='Corner pull',from_mix=False)
+    trailing=piece.shape_key_add(name='Trailing cloth',from_mix=False)
+    sweep=piece.shape_key_add(name='Over feet',from_mix=False)
+    breath=piece.shape_key_add(name='Breathing',from_mix=False)
+    tuck=piece.shape_key_add(name='Arm tuck',from_mix=False)
+    near=piece.shape_key_add(name='Near drape',from_mix=False)
+    far=piece.shape_key_add(name='Far drape',from_mix=False)
+    knees=[piece.shape_key_add(name=s+' knee',from_mix=False) for s in ('Left','Right')]
+    # A mobile patch of padding on each side of the centre. Store a
+    # smooth displacement field for a 70 mm lift at each spring node.
+    panels=[piece.shape_key_add(name=label+' loft',from_mix=False)
+            for label in ('Chest','Right','Foot','Left','Centre')]
+    profiles=[duvet_support(mia,a) for a in ((.25,.34) if mia else (.42,.465))]
+    side=-1 if mia else 1
+    half=126*UNIT
     for i,vertex in enumerate(basis.data):
         x,y,z=vertex.co
-        across=(-1 if mia else 1)*x/(126*UNIT)
-        edge=smooth((across+1)/1.01)
-        foot=smooth((-.535-y)/.088)
-        folded.data[i].co.z=.23*z+.006
-        # A soft ridge moves with the hand. Both the outside seam and
-        # the very end stay down instead of translating the whole duvet.
+        across=(1+side*x/half)*.5
+        edge=smooth(across/.54)
+        hem=1-smooth((-.46-y)/.156)
         top=smooth((y+.22)/.68)
-        height=(.31+.075*top+.019*cos(11*y))*(1-foot)*edge
-        raised.data[i].co.z=.16*z+height
+        # Keep the handed binding above y=.52 on the exact palm path.
+        tail=smooth((.455-y)/.72)
+        wave=4*pi*across+.42*sin(9*y)
+        # Keep the spacing positive through the pleats. A larger lateral
+        # wave doubles the top back through the lining during the lift.
+        folded.data[i].co=(
+            side*(-half+.17*across+.0105*sin(wave)*edge),
+            y-.21*top*across,
+            .19*z+.005+(.031*across+.011*(1-cos(wave)))*edge)
+        # The corner leads, then the middle and finally the toes.
+        # Overlap the two lifts at the knees. Lift less of the padded
+        # centre than the free edge so it doesn't inflate like a tent.
+        trailing.data[i].co+=(folded.data[i].co-vertex.co)*tail
+        arch=sin(pi*across)
+        breath.data[i].co.z+=.009*arch**2*smooth((y-.12)/.40)
+        # Each cross-section runs along the top and back along the lining.
+        # Apply the same offset to both surfaces, including the trim.
+        row,column=divmod(i,58)
+        top_z=basis.data[row*58+min(column,57-column)].co.z
+        contact=smooth((half-abs(x))/.066)*smooth((y+.634)/.042)
+        binding=1-smooth((.546-y)/.079)
+        for key,height in zip((near,far),profiles):
+            key.data[i].co.z+=(height(x,y)-top_z)*contact*(1-.86*binding)
+            key.data[i].co.z+=binding*contact*(.017 if not mia else .006)
+        for sign,key in zip((-1,1),knees):
+            dx=(x-sign*(.07 if mia else .085))/.137
+            dz=(y+(.0 if mia else .09))/.228
+            key.data[i].co.z+=.059*math.exp(-dx*dx-dz*dz)*contact
+        # Share the displacement across the two faces and trim. Fix the
+        # held binding, mattress seam and the foot seam to the base pose.
+        free=smooth((half-abs(x))/.145)*smooth((.512-y)/.154)*smooth((y+.61)/.175)
+        radii=[(x/.193)**2+((y-.32)/.202)**2,
+               ((x-.245)/.154)**2+((y-.045)/.285)**2,
+               (x/.203)**2+((y+.315)/.20)**2,
+               ((x+.245)/.154)**2+((y+.045)/.285)**2,
+               (x/.17)**2+(y/.208)**2]
+        influence=[math.exp(-r) for r in radii]
+        normalizer=.070*free/(1.07*sum(influence))
+        for key,w in zip(panels,influence):
+            key.data[i].co.z+=w*normalizer
+        # On release the wrist travels back over the neck edge. Roll
+        # the edge away from the fingers and tent it locally above the
+        # forearm, leaving the mattress seam and the far side still.
+        outer=-side*x
+        roll=smooth((outer+.077)/.205)*smooth((half-outer)/.049)
+        rim=smooth((y-.365)/.252)
+        # The elbow also pushes the binding sideways as it goes under.
+        # Keep the outermost seam on the mattress.
+        tuck.data[i].co.x-=side*.031*roll*rim*smooth((outer-.18)/.12)
+        tuck.data[i].co.y-=.088*roll*rim
+        tuck.data[i].co.z+=(.061+.063*smooth((outer-.26)/.095))*roll*rim
+        corner=.35-.158*top+.014*cos(11*y)
+        corner+=(.292-.54*z-corner)*smooth((.48-y)/.38)
+        raised.data[i].co.z+=corner*edge*(1-tail)
+        sweep.data[i].co.z+=(.318-.56*z+.009*sin(13*y+3*across))*edge*tail*hem
+        draw.data[i].co.x+=side*(.065*top-.022*(1-top))*across
+        draw.data[i].co.z+=.044*arch*hem*sin(8*y+3*across)*(1-.68*tail)
 
 
 def export(name,root,index,col,rig):
@@ -793,6 +1245,7 @@ def export(name,root,index,col,rig):
     kit=[]
     for key,joint in rig.items():
         verts,faces,colors=[],[],[]
+        digits=[]
         for piece in list(joint.children):
             if piece.type!='MESH':
                 continue
@@ -804,6 +1257,8 @@ def export(name,root,index,col,rig):
             colors.extend([color]*len(data.vertices))
             verts.extend([piece.matrix_local@v.co for v in data.vertices])
             faces.extend([tuple(begin+i for i in p.vertices) for p in data.polygons])
+            if 'digit' in piece or piece.name.startswith('Thumb'):
+                digits.append((begin,len(verts),piece.get('digit',-1)))
             bpy.data.objects.remove(piece,do_unlink=True)
         if not verts:
             continue
@@ -825,7 +1280,24 @@ def export(name,root,index,col,rig):
         col.objects.link(piece)
         garment=key.removeprefix('Night ')
         if garment in ('Pullover','Blazer'):
-            garment_folds(piece,garment=='Pullover')
+            garment_folds(piece,garment=='Pullover',key.startswith('Night '))
+        elif garment.startswith(('Thigh','Sleeve')) and 'Chest' in rig:
+            knee=garment.startswith('Thigh')
+            child=garment.replace('Thigh','Shin').replace('Sleeve','Forearm')
+            joint_fold(piece,rig[child].location,knee,name=='Mia')
+        elif key in ('Cup','Palm-1'):
+            finger_poses(piece,1 if key=='Cup' else -1,digits)
+        elif key=='Night Eyes':
+            basis=piece.shape_key_add(name='Basis')
+            blink=piece.shape_key_add(name='Blink',from_mix=False)
+            for i,v in enumerate(basis.data):
+                x,y,z=v.co
+                blink.data[i].co=(x,y+6,28+.04*(z-31))
+        if data.shape_keys:
+            # Blender 5.3 initializes new shape keys at full influence.
+            # The first visible frame must be neutral even without a driver.
+            for shape in data.shape_keys.key_blocks:
+                shape.value=0
         if key.startswith('Night '):
             # Layer meshes are siblings, never ancestors of day joints.
             piece.parent=joint.parent

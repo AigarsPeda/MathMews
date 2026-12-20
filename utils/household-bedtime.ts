@@ -1,6 +1,5 @@
 import { facingPoint, standingPoint, type Fixture, type Floor } from '@/utils/household';
 import type { Person } from '@/utils/household-day';
-import { smooth } from '@/utils/household-steps';
 import type { Vec3 } from '@/utils/native-room-geometry';
 
 type Station = { fixture: Fixture; goal: Vec3 };
@@ -61,25 +60,24 @@ export function nightProgress(job: NightTask, elapsed: number) {
   return Math.min(1, elapsed / job.duration);
 }
 
-// Six seconds of authored waking and two seconds to step down.
-// The morning clock starts from the same breathing pose for both rigs.
-export function wakeTime(job: NightTask, elapsed: number) {
+// The same physical contacts serve both clips. Phase 8 is standing,
+// 6 is seated at the rim and 0 is lying down. Negative values continue
+// the breathing loop. Each clip plays forwards at the resident's pace.
+export function bedPhase(job: NightTask, elapsed: number) {
   'worklet';
-  return Math.max(0, 8 - (job.duration - elapsed) * (job.person === 'alex' ? 0.975 : 1.04));
+  if (job.kind === 'wake') return Math.max(0, 8 - (job.duration - elapsed) * (job.person === 'alex' ? 0.975 : 1.04));
+  if (job.kind === 'sleep') return (job.settled ? 0 : 8) - elapsed * (8 / job.duration);
+  return 8;
 }
 
+// Hold the quilt folded through the seated turn. Open it only after
+// the legs have cleared the rim and the pelvis has stopped moving.
 export function bedTime(job: NightTask, elapsed: number) {
   'worklet';
-  if (job.kind === 'wake') {
-    // The quilt uses the same contact windows in both directions. Hold
-    // it folded during the seated turn before the descent starts.
-    const t = wakeTime(job, elapsed);
-    if (t < 2) return 6 - t;
-    if (t < 6) return 4 - (t - 2) * 0.5;
-    return Math.max(0, 8 - t);
-  }
-  if (job.kind !== 'sleep') return 0;
-  return (job.settled ? 6 : 0) + elapsed * (job.person === 'alex' ? 0.94 : 1.03);
+  const t = bedPhase(job, elapsed);
+  if (t < 2) return 6 - t;
+  if (t < 6) return 4 - (t - 2) * 0.5;
+  return Math.max(0, 8 - t);
 }
 
 export function pyjamas(worn: boolean, job: NightTask | undefined, elapsed: number) {
@@ -87,12 +85,6 @@ export function pyjamas(worn: boolean, job: NightTask | undefined, elapsed: numb
   if (job && (job.kind === 'change' || job.kind === 'dress') && nightProgress(job, elapsed) >= 0.5)
     return job.kind === 'change';
   return worn;
-}
-
-// Two weight transfers with a pause to fold the knees onto the mattress.
-export function bedSlide(t: number) {
-  'worklet';
-  return 0.37 * smooth((t - 2.52) / 0.84) + 0.63 * smooth((t - 3.49) / 1.52);
 }
 
 // Remove outdoor accessories, change the trousers, then button the shirt.

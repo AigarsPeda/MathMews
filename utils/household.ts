@@ -1,4 +1,5 @@
 import {
+  KIDS_CABINET,
   LANDING,
   NORTH,
   OUTLINE,
@@ -15,7 +16,9 @@ import { isPlantDecorationId } from '@/constants/plant-decorations';
 import { isSeatingSofaDecorationId } from '@/constants/sofa-decorations';
 import { APARTMENT_ORIGIN, apartmentOffset } from '@/utils/apartment-world';
 import type { Activity, Agenda, Resident, Stop } from '@/utils/household-day';
+import type { NightTask } from '@/utils/household-bedtime';
 import type { Errand, Inventory } from '@/utils/household-routine';
+import type { SightBlock } from '@/utils/household-attention';
 import { roundCatPath } from '@/utils/native-cat-locomotion';
 import { fridgeDoorSweepDistance, fridgeHandle, type FridgePose } from '@/utils/native-fridge';
 import { buildRugSurfaces, rugInset, type RugSurface } from '@/utils/native-ground-support';
@@ -25,6 +28,13 @@ import { FLOOR_Y, NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from 
 export const residents: Resident[] = ['alex', 'mia', 'maple'];
 const range = (a: Vec3, b: Vec3) => Math.hypot(b[0] - a[0], b[2] - a[2]);
 const origin = PLAN_ROOMS.find((r) => r.id === APARTMENT_ORIGIN)!;
+
+export function roomAt(center: Vec3) {
+  const x = center[0] + origin.x,
+    z = center[2] + origin.z;
+  return PLAN_ROOMS.find((r) => x >= r.left && x < r.left + r.width && z >= r.top && z < r.top + r.depth);
+}
+
 // Resolve the narrow passage between a coffee table and a cushion.
 const cell = 0.09,
   cols = Math.ceil(PLAN_WIDTH / cell),
@@ -73,7 +83,7 @@ function shell() {
   for (const [x, z, endX, endZ] of areas)
     mark(floor, x - origin.x, z - origin.z, endX - origin.x, endZ - origin.z, 0, 0);
   const outside = OUTLINE.map((p, i) => [...p, ...OUTLINE[(i + 1) % OUTLINE.length]]);
-  for (const [x, z, endX, endZ] of [...PARTITIONS, ...RETURNS, ...outside])
+  for (const [x, z, endX, endZ] of [...PARTITIONS, ...RETURNS, KIDS_CABINET, ...outside])
     mark(floor, x - origin.x, z - origin.z, endX - origin.x, endZ - origin.z, 0.36);
   return floor;
 }
@@ -97,6 +107,7 @@ export type Fixture = {
   name: string;
   position: Vec3;
   depth: number;
+  halfSize?: [number, number];
   latch: number;
   fridgeOpen?: NativeRoomObject['fridgeOpen'];
   kind: Kind;
@@ -155,9 +166,7 @@ function fixture(o: NativeRoomObject): Fixture | undefined {
     kind = 'shelf';
   else return;
   const center: Vec3 = [(o.min[0] + o.max[0]) / 2, FLOOR_Y, (o.min[2] + o.max[2]) / 2];
-  const x = center[0] + origin.x,
-    z = center[2] + origin.z;
-  const room = PLAN_ROOMS.find((r) => x >= r.left && x < r.left + r.width && z >= r.top && z < r.top + r.depth);
+  const room = roomAt(center);
   if (!room) return;
   const front = o.heading + (name === 'sofaB' ? Math.PI / 2 : 0);
   const cushion = kind === 'sofa' ? cushionBounds(o) : undefined;
@@ -172,6 +181,7 @@ function fixture(o: NativeRoomObject): Fixture | undefined {
     name,
     position: o.position,
     depth,
+    halfSize: kind === 'shelf' ? [o.max[0] - center[0], o.max[2] - center[2]] : undefined,
     latch,
     fridgeOpen: o.fridgeOpen,
     kind,
@@ -189,6 +199,7 @@ export function householdFloor(objects: NativeRoomObject[]) {
   const adult = walls.slice(),
     dog = walls.slice();
   const fixtures: Fixture[] = [];
+  const sight: SightBlock[] = [];
   let book: ShelfBook | undefined;
   for (const item of objects) {
     if (/rug|carpet/i.test(item.modelId)) continue;
@@ -222,6 +233,10 @@ export function householdFloor(objects: NativeRoomObject[]) {
           );
         });
       }
+      // Allow the swinging wrist and elbow to clear the projecting mixer.
+      for (const { min, max } of item.collisionBoxes ?? []) {
+        if (max[1] > 0.74 && min[1] < 1.15) mark(adult, min[0], min[2], max[0], max[2], max[1] > 0.82 ? 0.217 : 0.31);
+      }
       continue;
     }
     // Rasterise the actual parts for sofas and diagonal furniture. Their
@@ -229,6 +244,13 @@ export function householdFloor(objects: NativeRoomObject[]) {
     const shaped =
       anchor?.kind === 'sofa' || item.modelId === 'bathroomShowerSpa' || Math.abs(Math.sin(2 * item.heading)) > 0.001;
     const parts = shaped && item.collisionBoxes?.length ? item.collisionBoxes : [item];
+    // Foliage is not opaque. Its own bounds can contain the leaf
+    // and the paw that touched it.
+    if (!NATIVE_MODEL_CATALOG[item.modelId]?.leaves?.length) {
+      for (const { min, max } of parts) {
+        if (max[1] > 1.15 && min[1] < 1.82 && max[1] - min[1] > 0.6) sight.push({ min, max });
+      }
+    }
     const boxes = [...parts, ...(item.interactionBoxes ?? [])];
     for (const [i, { min, max }] of boxes.entries()) {
       if (min[1] > 2.05 || max[1] < 0.16) continue;
@@ -249,10 +271,10 @@ export function householdFloor(objects: NativeRoomObject[]) {
         mark(grid, min[0], min[2], max[0], max[2], gap, 1, test);
       };
       if (min[1] < 0.74) block(dog, 0.22);
-      block(adult, anchor?.kind === 'sofa' ? 0.245 : 0.235);
+      block(adult, item.modelId === 'japaneseSeat' ? 0.29 : anchor?.kind === 'sofa' ? 0.245 : 0.235);
     }
   }
-  return { adult, dog, fixtures, book, rugs: buildRugSurfaces({ objects }) };
+  return { adult, dog, fixtures, sight, book, rugs: buildRugSurfaces({ objects }) };
 }
 
 export type Floor = ReturnType<typeof householdFloor>;
@@ -369,6 +391,7 @@ export type Trip = {
   path: Vec3[];
   facing: number;
   support?: Vec3; // Seat or centre of the bath, reached only during the gesture.
+  shelfEdge?: Vec3;
   goal: Vec3;
   sit?: {
     travel: number;
@@ -380,13 +403,17 @@ export type Trip = {
   };
   errand?: Errand;
   carrying?: boolean;
+  broomLift?: { at: number; p: Vec3; yaw: number; pitch: number; roll: number };
   embrace?: boolean;
   wave?: boolean;
   secondDiner?: boolean;
+  paceScale?: number;
   yieldTo?: Resident;
+  yieldFrom?: Vec3;
 };
 export type Group<T> = Record<Resident, T>;
 export type Scene = {
+  sight?: SightBlock[];
   sofaChat?: boolean;
   topic?: string;
   trips: Group<Trip>;
@@ -399,6 +426,7 @@ type Target = {
   activity: Activity;
   goal: Vec3;
   focus?: Vec3;
+  shelf?: Fixture;
   support?: Vec3;
   facing?: number;
   sit?: Trip['sit'];
@@ -414,11 +442,11 @@ export function facingPoint(p: Vec3, angle: number, along: number, side = 0): Ve
   ];
 }
 
-function unoccupied(base: Uint8Array, position: Vec3 | undefined, neighbors: Vec3[]) {
+function unoccupied(base: Uint8Array, position: Vec3 | undefined, neighbors: Vec3[], firstGap = 0.585) {
   const grid = base.slice();
   for (const p of neighbors) {
     // When two paths meet, leave an exit away from the other walker.
-    const gap = p === neighbors[0] ? 0.585 : 0.81;
+    const gap = p === neighbors[0] ? firstGap : 0.81;
     const i = index(p[0], p[2]);
     const radius = Math.ceil(gap / cell);
     for (let row = -radius; row <= radius; row++)
@@ -550,7 +578,7 @@ function destination(
     case 'water': {
       const item = find(activity === 'water' ? 'plant' : 'shelf');
       if (!item) return { goal, activity: 'look' };
-      return { goal: item.center, focus: item.center, activity };
+      return { goal: item.center, focus: item.center, activity, shelf: activity === 'shelf' ? item : undefined };
     }
     case 'rest':
     case 'book': {
@@ -587,6 +615,49 @@ function destination(
     default:
       return { goal, activity };
   }
+}
+
+// The broom head extends another 19 cm on either side of the handle.
+// The dog grid already includes that much clearance around low furniture.
+// Check the whole stroke, including the return, against the pets' stops.
+const strokeDepths = [0.38, 0.46, 0.54];
+const strokeOffsets = [-0.26, -0.13, 0, 0.13, 0.26];
+
+// A chair can block the brush without blocking either foot.
+export function sweepObstructed(previous: Floor, floor: Floor, trip: Trip) {
+  const end = trip.path.at(-1)!;
+  return strokeDepths.some((depth) =>
+    strokeOffsets.some((side) => {
+      const p = facingPoint(end, trip.facing, depth, side);
+      const i = index(p[0], p[2]);
+      return floor.dog[i] && !previous.dog[i];
+    })
+  );
+}
+
+function sweepFacing(floor: Floor, trip: Trip, others: Vec3[]) {
+  const end = trip.path.at(-1)!;
+  let best = -Infinity;
+  let facing = trip.facing;
+  for (let i = 0; i < 16; i++) {
+    const turn = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 8);
+    const angle = trip.facing + turn;
+    let gap = 0.67;
+    for (const forward of strokeDepths) {
+      for (const side of strokeOffsets) {
+        const p = facingPoint(end, angle, forward, side);
+        if (floor.dog[index(p[0], p[2])] !== 0) gap = 0;
+        for (const other of others) gap = Math.min(gap, range(p, other));
+      }
+    }
+    const score = gap - Math.abs(turn) * 0.022;
+    if (score > best) {
+      best = score;
+      facing = angle;
+    }
+    if (gap === 0.67) break;
+  }
+  return facing;
 }
 
 // Reserve a real, clear throw lane. The dog runs the same segment back,
@@ -712,6 +783,32 @@ function meeting(floor: Floor, room: HomeRoomId, cat: Vec3, positions: Partial<G
           [2.2, 0.6],
           [0.6, 2.2],
         ];
+  // If they are coming from opposite ends of the apartment, meet on
+  // the way. A geometric midpoint can be behind a wall or inside a bed.
+  const { alex, mia } = positions;
+  if (alex && mia && range(alex, mia) > 10 && Math.abs(range(alex, centre) - range(mia, centre)) > 7) {
+    const grid = unoccupied(floor.adult, alex, positions.maple ? [cat, positions.maple] : [cat]);
+    const clearPath = route(grid, alex, mia);
+    const path = range(clearPath.at(-1)!, mia) < 0.15 ? clearPath : route(floor.adult, alex, mia);
+    const half = pathLength(path) / 2;
+    // Search on either side of the midpoint if it falls in a door.
+    if (range(path.at(-1)!, mia) < 0.15) {
+      const spots = departure(path, alex, 1, half + 3.1);
+      let best = 3.11;
+      let at: Vec3 | undefined;
+      for (let i = 0, d = 0; i < spots.length; i++) {
+        const [x, , z] = spots[i];
+        if (i) d += range(spots[i - 1], spots[i]);
+        const error = Math.abs(d - half);
+        if (error >= best || range(spots[i], cat) < 1.2 || (positions.maple && range(spots[i], positions.maple) < 1.2))
+          continue;
+        if (![-0.44, 0.44].every((dx) => [-0.44, 0.44].every((dz) => !floor.adult[index(x + dx, z + dz)]))) continue;
+        at = spots[i];
+        best = error;
+      }
+      if (at) candidates.unshift([at[0] - centre[0], at[2] - centre[2]]);
+    }
+  }
   const clear = (p: Vec3) =>
     !floor.adult[index(p[0], p[2])] && range(p, cat) > 0.83 && (!positions.maple || range(p, positions.maple) > 0.83);
   for (const [x, z] of candidates) {
@@ -742,7 +839,7 @@ type BedTransfer = {
 
 // Pick a connected landing on the sleeper's own side. A clear cell
 // behind a wardrobe may be too narrow for the swing or have no way out.
-function bedExit(floor: Floor, fixture: Fixture, pillow: Vec3, foot: Vec3, side: number, neighbors: Vec3[]) {
+function bedAccess(floor: Floor, fixture: Fixture, pillow: Vec3, foot: Vec3, side: number, neighbors: Vec3[]) {
   const facing = fixture.front + (side * Math.PI) / 2;
   const edge = 0.95 * fixture.scale;
   const depth =
@@ -801,6 +898,55 @@ function bedTransfers(start: Vec3, end: Vec3, front: number, facing: number, id:
   return moves;
 }
 
+// Plan the landing, the seated pivot and the palm contacts together.
+// Changing the approach during a walk requires a new set of all three.
+function bedTarget(floor: Floor, ritual: Extract<NightTask, { kind: 'sleep' | 'wake' }>, neighbors: Vec3[]) {
+  const { fixture, goal, pillow } = ritual.station;
+  const id = ritual.person;
+  const side = ritual.settled ? undefined : bedAccess(floor, fixture, pillow, goal, id === 'alex' ? -1 : 1, neighbors);
+  const edge = side?.edge ?? ritual.station.edge;
+  const facing = side?.facing ?? fixture.front;
+  const landing = side?.goal ?? goal;
+  const along =
+    (landing[0] - fixture.position[0]) * Math.sin(facing) + (landing[2] - fixture.position[2]) * Math.cos(facing);
+  const rise = pillow[1] + gaits.seat.hip - FLOOR_Y - (id === 'mia' ? 245 : 275) * gaits.unit;
+  const travel = along - edge + 0.19;
+  const brace = facingPoint(landing, facing, -travel);
+  brace[1] = fixture.position[1] + (side ? 0.63 : 0.58) * fixture.scale;
+  const transfers = bedTransfers(pillow, brace, fixture.front, facing, id);
+  return {
+    facing,
+    goal: landing,
+    support: pillow,
+    sit: {
+      room: fixture.room,
+      sofa: fixture.position,
+      travel,
+      step: Math.min(0.23, along - edge - 0.1),
+      roll: 0,
+      climb: { rise: Math.max(0.05, rise), inset: 0.19, brace, transfers },
+    },
+  };
+}
+
+// Sample by distance, including long straight segments across doorways.
+function departure(path: Vec3[], position: Vec3, next: number, horizon = 3.6) {
+  const points = [position];
+  let p = position,
+    distance = 0;
+  for (let i = next; i < path.length && distance < horizon; i++) {
+    const end = path[i];
+    const length = range(p, end);
+    for (let d = 0.14; d < length && distance + d < horizon; d += 0.14) {
+      points.push([p[0] + ((end[0] - p[0]) * d) / length, FLOOR_Y, p[2] + ((end[2] - p[2]) * d) / length]);
+    }
+    distance += length;
+    if (distance <= horizon) points.push(end);
+    p = end;
+  }
+  return points;
+}
+
 export function planScene(
   floor: Floor,
   agenda: Agenda,
@@ -809,7 +955,9 @@ export function planScene(
   inventory: Inventory,
   jobs: Partial<Group<Errand>>,
   miaFirst = false,
-  active?: Partial<Group<Trip>>
+  active?: Partial<Group<Trip>>,
+  progress?: Partial<Group<{ next: number }>>,
+  parked = false
 ): Scene | undefined {
   const trips = { ...active } as Group<Trip>;
   const chatting = agenda.tasks.alex[1] === 'talk' && agenda.tasks.mia[1] === 'talk';
@@ -829,15 +977,43 @@ export function planScene(
     for (const other of residents) {
       if (other === id) continue;
       const p = positions[other];
-      if (p && (!position || (!trips[other] && agenda.tasks[other][1] === 'wait'))) neighbors.push(p);
+      if (
+        p &&
+        (!position ||
+          (!trips[other] && agenda.tasks[other][1] === 'wait') ||
+          (other === 'maple' && ['look', 'stretch', 'photo'].includes(agenda.tasks[id][1])))
+      )
+        neighbors.push(p);
       if (trips[other] && !lane) {
         neighbors.push(trips[other].path.at(-1)!);
         if (trips[other].sit) neighbors.push(trips[other].support!);
+        const reach = fridgeStepPoint(trips[other]);
+        if (reach) neighbors.push(reach);
       }
     }
     if (sharing && id === order[0] && position) {
       const waiting = positions[order[1]];
       if (waiting) neighbors.push(waiting);
+    }
+    // Keep an optional sniff out of the doorway that the residents
+    // are about to use, including the space between long path points.
+    if (dog && agenda.tasks[id][1] === 'sniff') {
+      for (const other of ['alex', 'mia'] as const) {
+        const path = trips[other].path;
+        if (active?.[other] || path.length < 2) continue;
+        const horizon = chatting && position ? 3.6 : 1.6;
+        let length = 0,
+          sample = 0;
+        for (let i = 1; i < path.length && length < horizon; i++) {
+          const a = path[i - 1],
+            b = path[i],
+            d = range(a, b);
+          for (; sample < length + d && sample < horizon; sample += 0.4) {
+            neighbors.push(facingPoint(a, Math.atan2(b[0] - a[0], b[2] - a[2]), sample - length));
+          }
+          length += d;
+        }
+      }
     }
     const base = dog ? floor.dog : floor.adult;
     const grid = unoccupied(base, position, neighbors);
@@ -857,33 +1033,10 @@ export function planScene(
       const { fixture, goal } = ritual.station;
       target = { goal, facing: fixture.front + Math.PI, activity: stop[1] };
       if (ritual.kind === 'sleep' || ritual.kind === 'wake') {
-        const { pillow } = ritual.station;
-        const exit =
-          ritual.kind === 'wake' ? bedExit(floor, fixture, pillow, goal, id === 'alex' ? -1 : 1, neighbors) : undefined;
-        const edge = exit?.edge ?? ritual.station.edge;
-        const facing = exit?.facing ?? fixture.front;
-        const landing = exit?.goal ?? goal;
-        const along =
-          (landing[0] - fixture.position[0]) * Math.sin(facing) + (landing[2] - fixture.position[2]) * Math.cos(facing);
-        const rise = pillow[1] + gaits.seat.hip - FLOOR_Y - (id === 'mia' ? 245 : 275) * gaits.unit;
-        target.facing = facing;
-        target.goal = landing;
-        // The previous navigation point is at the foot of the bed. The
-        // actor is already lying down and only walks after standing up.
-        if (ritual.kind === 'wake') target.path = [landing];
-        target.support = pillow;
-        const travel = along - edge + 0.19;
-        const brace = facingPoint(landing, facing, -travel);
-        brace[1] = fixture.position[1] + (exit ? 0.63 : 0.58) * fixture.scale;
-        const transfers = ritual.kind === 'wake' ? bedTransfers(pillow, brace, fixture.front, facing, id) : undefined;
-        target.sit = {
-          room: fixture.room,
-          sofa: fixture.position,
-          travel,
-          step: Math.min(0.23, along - edge - 0.1),
-          roll: 0,
-          climb: { rise: Math.max(0.05, rise), inset: 0.19, brace, transfers },
-        };
+        target = { ...target, ...bedTarget(floor, ritual, neighbors) };
+        // A waking resident already occupies the mattress. Only
+        // reserve the landing and walk after standing up.
+        if (ritual.kind === 'wake') target.path = [target.goal];
       }
     } else if (stop[1] === 'talk' && id !== 'maple') {
       target = gathering
@@ -927,12 +1080,48 @@ export function planScene(
         focus && !spot && stop[1] !== 'talk' && stop[1] !== 'greet' ? apartmentOffset(stop[0]) : undefined
       );
     }
-    // A partner leaving the same room may still reserve the doorway
-    // or sink. Keep that trip and let live traffic handle the crossing.
     if (ritual && position && range(path.at(-1)!, goal) > 0.02) {
-      const clear = unoccupied(base, position, [cat]);
+      // When leaving the basin, keep the other person's waiting place
+      // clear. A passing cat can be handled by braking on the way out.
+      const waiting = id === 'alex' ? active?.mia : active?.alex;
+      const side = waiting?.errand?.nextJob?.night?.kind === 'brush' && !waiting.errand.night;
+      const clear =
+        side && !parked ? unoccupied(base, position, [waiting.path.at(-1)!], 0.81) : unoccupied(base, position, [cat]);
       clear[index(position[0], position[2])] = 0;
       path = route(clear, position, goal);
+    }
+    // A passing animal can temporarily divide a corridor. Preserve
+    // the reachable pickup/landing and handle the crossing in motion.
+    if (
+      !parked &&
+      position &&
+      !target.path &&
+      (spot ||
+        ritual ||
+        stop[1] === 'talk' ||
+        ((stop[1] === 'sweep' || stop[1] === 'water') && range(path.at(-1)!, goal) > 1.12))
+    ) {
+      const miss = range(path.at(-1)!, goal);
+      if (miss > 0.02 || pathLength(path) > range(position, goal) + 2.5) {
+        const direct = route(base, position, goal);
+        if (
+          (miss > 0.02 && range(direct.at(-1)!, goal) < miss - 0.01) ||
+          (pathLength(path) > pathLength(direct) + 2.5 && range(direct.at(-1)!, goal) < 0.1)
+        )
+          path = direct;
+      }
+    }
+    if (
+      dog &&
+      chatting &&
+      position &&
+      target.activity === 'sniff' &&
+      neighbors.some((p) => range(p, path.at(-1)!) < 0.72)
+    ) {
+      // The exit exception in unoccupied allows moving away from a
+      // walker. It must not leave the dog parked on their next step.
+      const stop = nearest(unoccupied(base, undefined, neighbors), goal);
+      if (stop !== -1) path = route(grid, position, gridPoint(stop));
     }
     const end = path.at(-1)!;
     const precise =
@@ -954,15 +1143,15 @@ export function planScene(
       id !== 'maple' &&
       errand?.personal &&
       !Object.values(inventory.locations).includes(id) &&
-      (missed || (spot && path.reduce((d, p, i) => (i ? d + range(path[i - 1], p) : d), 0) > 6))
+      (missed || ((spot || target.shelf) && path.reduce((d, p, i) => (i ? d + range(path[i - 1], p) : d), 0) > 6))
     ) {
       trips[id] = {
         path: [position],
         goal: position,
         facing: target.facing ?? (id === 'alex' ? 0.47 : 1.04),
-        activity: 'stretch',
+        activity: 'look',
         carrying: false,
-        errand: { stop: [errand.stop[0], 'stretch'], personal: true },
+        errand: { stop: [errand.stop[0], 'look'], personal: true, extra: 2 },
       };
       continue;
     }
@@ -979,6 +1168,27 @@ export function planScene(
       support: missed ? undefined : support,
       sit: missed ? undefined : target.sit,
     };
+    if (activity === 'shelf' && target.shelf) {
+      // The route ends at a free grid cell. Measure the reach from
+      // that cell, including the last few centimetres of rounding.
+      const shelf = target.shelf;
+      // The clear approach can be on the narrow end of a rotated shelf.
+      const [x, z] = shelf.halfSize ?? [shelf.depth, shelf.depth];
+      const gap = Math.hypot(
+        Math.max(0, Math.abs(end[0] - shelf.center[0]) - x),
+        Math.max(0, Math.abs(end[2] - shelf.center[2]) - z)
+      );
+      const depth = Math.max(0.1, Math.min(0.52, gap - 0.07));
+      const point = facingPoint(end, facing, depth, -0.148);
+      point[1] = Math.min(shelf.height - 0.038, id === 'alex' ? 1.49 : 1.32);
+      trips[id].shelfEdge = point;
+    }
+  }
+  for (const id of ['alex', 'mia'] as const) {
+    const trip = trips[id];
+    if (trip.activity !== 'sweep' || active?.[id]) continue;
+    const peer = trips[id === 'alex' ? 'mia' : 'alex'];
+    trip.facing = sweepFacing(floor, trip, [cat, trips.maple.path.at(-1)!, peer.path.at(-1)!]);
   }
   // If one person is already in the only entrance, let them lead.
   // Reserve the deeper seat before anyone occupies the narrow approach.
@@ -987,7 +1197,7 @@ export function planScene(
     if (trips[first].sit && trips[second].sit) {
       if (trips[first].path.some((p) => range(p, trips[second].goal) < 0.81)) trips[second].yieldTo = first;
     } else if (!miaFirst) {
-      const reverse = planScene(floor, agenda, cat, positions, inventory, jobs, true);
+      const reverse = planScene(floor, agenda, cat, positions, inventory, jobs, true, undefined, undefined, parked);
       if (reverse?.trips.alex.sit && reverse.trips.mia.sit) return reverse;
     }
   }
@@ -998,6 +1208,35 @@ export function planScene(
     if (trips.maple.activity === 'bow') trips.maple.facing = trips.mia.facing + Math.PI;
   }
   if (trips.mia.activity === 'serve' && trips.alex.activity === 'put') trips.mia.yieldTo = 'alex';
+  // Check both paths before stepping into a shared aisle. Someone already
+  // walking keeps their stride while the newcomer waits outside the crossing.
+  const aStart = positions.alex ?? trips.alex.path[0];
+  const mStart = positions.mia ?? trips.mia.path[0];
+  if (
+    !sharing &&
+    !chatting &&
+    !lane &&
+    !trips.mia.yieldTo &&
+    !trips.alex.yieldTo &&
+    range(aStart, mStart) < 3.5 &&
+    trips.alex.path.length > 1 &&
+    trips.mia.path.length > 1
+  ) {
+    const a = departure(trips.alex.path, aStart, active?.alex ? (progress?.alex?.next ?? 1) : 1);
+    const m = departure(trips.mia.path, mStart, active?.mia ? (progress?.mia?.next ?? 1) : 1);
+    const gap = (route: Vec3[], start: Vec3) => Math.min(...route.map((p) => range(p, start)));
+    if (a.length > 1 && m.length > 1 && a.some((p) => gap(m, p) < 0.71)) {
+      const alex = gap(a, mStart),
+        mia = gap(m, aStart);
+      if (!active?.mia && (active?.alex || (alex >= 0.65 && alex >= mia))) {
+        trips.mia.yieldTo = 'alex';
+        trips.mia.yieldFrom = aStart;
+      } else if (!active?.alex && (active?.mia || mia >= 0.65)) {
+        trips.alex.yieldTo = 'mia';
+        trips.alex.yieldFrom = mStart;
+      }
+    }
+  }
   if (trips.alex.activity === 'eat' && trips.mia.activity === 'eat') {
     const second = (agenda.day + (agenda.chapter === 'lunch' ? 1 : 0)) % 2 ? 'mia' : 'alex';
     trips[second].secondDiner = true;
@@ -1007,6 +1246,14 @@ export function planScene(
     trips.maple.activity = 'bow';
   }
   if (trips.alex.activity === 'talk' && trips.mia.activity === 'talk') {
+    // When one person is already near the meeting point, let them
+    // approach at a more leisurely pace. Use the actual routed lengths.
+    const distance = ({ path }: Trip) => path.reduce((d, p, i) => (i ? d + range(path[i - 1], p) : d), 0);
+    const difference = distance(trips.alex) - distance(trips.mia);
+    if (Math.abs(difference) > 3) {
+      const nearer = difference > 0 ? trips.mia : trips.alex;
+      nearer.paceScale = Math.max(0.82, 1 - (Math.abs(difference) - 3) * 0.045);
+    }
     const topic =
       agenda.chapter === 'morning'
         ? 'morning'
@@ -1019,7 +1266,7 @@ export function planScene(
               : 'evening';
     trips.alex.embrace = trips.mia.embrace = topic === 'morning' || topic === 'evening' || topic === 'dinner';
     if (topic === 'morning' || topic === 'play') trips[agenda.day % 2 ? 'mia' : 'alex'].wave = true;
-    return { trips, inventory, night: false, topic: topic + (agenda.day % 2 ? 'A' : 'B') };
+    return { trips, inventory, sight: floor.sight, night: false, topic: topic + (agenda.day % 2 ? 'A' : 'B') };
   }
   for (const trip of [trips.alex, trips.mia]) if (trip.activity === 'talk') trip.activity = 'look';
   const a = trips.alex,
@@ -1035,8 +1282,15 @@ export function planScene(
     range(a.sit.sofa, b.sit.sofa) < 0.01 &&
     range(a.support!, b.support!) < 1.65
   )
-    return { trips, inventory, night: false, sofaChat: true, topic: agenda.day % 2 ? 'sofaA' : 'sofaB' };
-  return { trips, inventory, night: agenda.chapter === 'night' };
+    return {
+      trips,
+      inventory,
+      sight: floor.sight,
+      night: false,
+      sofaChat: true,
+      topic: agenda.day % 2 ? 'sofaA' : 'sofaB',
+    };
+  return { trips, inventory, sight: floor.sight, night: agenda.chapter === 'night' };
 }
 
 // Re-resolve the fixture as well as the route if a pet claims the
@@ -1045,6 +1299,17 @@ export function anotherSeat(floor: Floor, id: Resident, trip: Trip, position: Ve
   if (!trip.sit) return;
   const grid = unoccupied(floor.adult, position, neighbors);
   grid[index(position[0], position[2])] = 0;
+  const ritual = trip.errand?.night;
+  if (ritual?.kind === 'sleep') {
+    // A pet on the pillow blocks the bed itself. Never carry the
+    // mattress contacts over to an unrelated seat.
+    if (neighbors.some((p) => range(p, ritual.station.pillow) < 0.65)) return;
+    const target = bedTarget(floor, ritual, neighbors);
+    if (neighbors.some((p) => range(p, target.goal) < 0.65)) return;
+    const path = route(grid, position, target.goal);
+    if (range(path.at(-1)!, target.goal) > 0.01) return;
+    return { ...trip, ...target, path };
+  }
   const target = destination(
     floor,
     grid,
@@ -1060,10 +1325,119 @@ export function anotherSeat(floor: Floor, id: Resident, trip: Trip, position: Ve
   return { ...trip, ...target, path: target.path, facing: target.facing };
 }
 
+function pathLength(path: Vec3[]) {
+  return path.reduce((d, p, i) => (i ? d + range(path[i - 1], p) : 0), 0);
+}
+
+// Plan in apartment space on the JS thread. Keep the requested endpoint
+// exact, including the final approach to a toy or bowl.
+export function catFloorRoute(floor: Floor, from: Vec3, goal: Vec3, occupants: Vec3[]) {
+  const grid = unoccupied(floor.dog, from, occupants, 0.81);
+  grid[index(from[0], from[2])] = 0;
+  const path = route(grid, from, goal);
+  if (path.length < 2 || range(path.at(-1)!, goal) > 0.08 || grid[index(goal[0], goal[2])]) return;
+  path[path.length - 1] = goal;
+  return path;
+}
+
+export function fridgeStepPoint(trip: Trip) {
+  'worklet';
+  const step = trip.errand?.spot?.stepIn;
+  if (step && (trip.activity === 'take' || trip.activity === 'put')) {
+    return facingPoint(trip.path[trip.path.length - 1], trip.facing, step.forward, step.side);
+  }
+}
+
 export function detour(floor: Floor, id: Resident, trip: Trip, position: Vec3, neighbors: Vec3[]) {
   const grid = unoccupied(id === 'maple' ? floor.dog : floor.adult, position, neighbors);
   grid[index(position[0], position[2])] = 0;
   const goal = trip.path[trip.path.length - 1];
   const path = route(grid, position, goal);
-  return range(path.at(-1)!, goal) < (trip.errand?.spot?.stepIn ? 0.01 : 0.15) ? path : undefined;
+  const precise = trip.errand?.spot?.stepIn || trip.errand?.night?.kind === 'sleep';
+  return range(path.at(-1)!, goal) < (precise ? 0.01 : 0.15) ? path : undefined;
+}
+
+// When a doorway cannot accommodate two walkers abreast, step clear
+// of the incoming path before turning back towards the original goal.
+export function passingPath(
+  floor: Floor,
+  trip: Trip,
+  position: Vec3,
+  incoming: Trip,
+  peer: Vec3,
+  next: number,
+  cat: Vec3,
+  dog: Vec3
+) {
+  const lane = departure(incoming.path, peer, next);
+  if (lane.length < 2) return;
+  const clear = unoccupied(floor.adult, position, [cat, dog, peer]);
+  const start = index(position[0], position[2]);
+  clear[start] = 0;
+  let stop = -1;
+  const parent = flood(clear, start, (i) => {
+    const p = gridPoint(i);
+    const d = range(position, p);
+    if (d < 0.6 || d > 1.8 || lane.some((q) => range(p, q) < 0.85)) return false;
+    stop = i;
+    return true;
+  });
+  if (stop === -1) return;
+  const out = smoothRoute(clear, position, stop, parent);
+  const pivot = out.at(-1)!;
+  const goal = trip.path.at(-1)!;
+  const back = route(unoccupied(floor.adult, pivot, [cat, dog]), pivot, goal);
+  if (range(back.at(-1)!, goal) > 0.01) return;
+  return [...out, ...back.slice(1)];
+}
+
+// A string keeps the occupancy mask immutable and indexable on the
+// render worklet without transferring a typed array on every frame.
+export function catPassageMap(floor: Floor) {
+  return { x: left, z: top, step: cell, width: cols, blocked: floor.dog.join('') };
+}
+
+// When a loose dog is standing in the only exit, let it choose a
+// nearby patch outside the person's path before resuming the activity.
+export function clearDogLane(floor: Floor, person: Trip, point: Vec3, next: number, dog: Vec3, other: Vec3, cat: Vec3) {
+  const lane = departure(person.path, point, next, 2.4);
+  const grid = unoccupied(floor.dog, dog, [cat, point, other]);
+  const start = index(dog[0], dog[2]);
+  grid[start] = 0;
+  let stop = -1;
+  const parent = flood(grid, start, (i) => {
+    const p = gridPoint(i);
+    if (
+      range(p, dog) > 1.65 ||
+      range(p, dog) < 0.57 ||
+      lane.some((q) => range(p, q) < 0.9) ||
+      range(p, other) < 0.8 ||
+      range(p, cat) < 0.7
+    )
+      return false;
+    stop = i;
+    return true;
+  });
+  if (stop !== -1) return smoothRoute(grid, dog, stop, parent);
+}
+
+// A changed footprint only invalidates the part of the trip still ahead.
+// Include the stance and sample inside long segments between path corners.
+export function routeCovered(previous: Floor, floor: Floor, id: Resident, path: Vec3[], position: Vec3, next = 0) {
+  const key = id === 'maple' ? 'dog' : 'adult';
+  const blocked = (p: Vec3) => {
+    const cellIndex = index(p[0], p[2]);
+    return floor[key][cellIndex] && !previous[key][cellIndex];
+  };
+  if (blocked(position)) return true;
+  let p = position;
+  for (let i = next; i < path.length; i++) {
+    const q = path[i];
+    const n = Math.max(1, Math.ceil(range(p, q) / (cell * 0.4)));
+    for (let j = 1; j <= n; j++) {
+      if (blocked([p[0] + ((q[0] - p[0]) * j) / n, FLOOR_Y, p[2] + ((q[2] - p[2]) * j) / n])) return true;
+    }
+    p = q;
+  }
+  return false;
 }

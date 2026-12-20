@@ -41,6 +41,7 @@ const mocks = {
   'react-native-reanimated': {
     default: { View: 'AnimatedView' },
     useReducedMotion: () => false,
+    withTiming: target => target, Easing: { linear: t => t },
     useAnimatedStyle: read => ({ read }),
     useDerivedValue: read => ({ get: read }),
     useSharedValue: initial => {
@@ -93,11 +94,11 @@ const flatten = (node, ancestors = []) => !node?.props ? [] : [
 ];
 const style = input => Object.assign({}, ...[input].flat(Infinity).filter(Boolean).map(value => value.read ? value.read() : value));
 const offset = { x: -.4, y: .6 };
-function render(zoom, speechMessage = 'Hello!') {
+function render(zoom, speechMessage = 'Hello!', options = {}) {
   stateIndex = 0; sharedIndex = 0; stageZoom = zoom;
   return flatten(PetStage({
     name: 'Cat', petType: 'cat', compact: true, roomPetOffset: offset,
-    stats: { level: 1, hunger: 90, happiness: 90 }, wisdom: 90, playback: {}, speechMessage,
+    stats: { level: 1, hunger: 90, happiness: 90 }, wisdom: 90, playback: {}, speechMessage, ...options,
   }));
 }
 
@@ -165,6 +166,30 @@ camera.y.set(-200);
 assert.equal(style(reply.props.style).opacity,0);
 assert.equal(style(catBubble.props.style).opacity,1);
 sendLine(undefined);
+// Only an invitation can start a puzzle. The anchored target moves
+// with the speaker and yields immediately to care and cat feedback.
+let plays = 0;
+const offer = { puzzleInvite: { clock: { value: { remaining: 0, count: 0 } }, play: () => plays++ } };
+const findOffer = nodes => nodes.find(({ node }) => node.props.testID === 'household-puzzle');
+camera.y.set(0);
+const inviteLine = { key: 'puzzle0.mia', point: [0, 1.8, 0], puzzle: true };
+sendLine(inviteLine);
+const prompt = findOffer(render(1, null, offer));
+assert.equal(prompt.node.props.accessibilityRole, 'button');
+assert.equal(prompt.node.props.accessibilityLabel, 'home.conversation.puzzle0.mia');
+assert.equal(plays, 0);
+const promptBox = prompt.ancestors.at(-1);
+const startX = style(promptBox.props.style).transform[0].translateX;
+sendLine({ ...inviteLine, point: [25, 1.8, 0] });
+assert.equal(style(promptBox.props.style).transform[0].translateX, startX + 25);
+prompt.node.props.onPress();
+assert.equal(plays, 1);
+assert.ok(!findOffer(render(1, 'Hello!', offer)));
+assert.ok(!findOffer(render(1, null, { ...offer, roomActivityBlocked: true })));
+assert.ok(!findOffer(render(1, null, { ...offer, roomVisible: false })));
+assert.ok(!findOffer(render(1, null)));
+sendLine(undefined);
+assert.ok(!findOffer(render(1, null, offer)));
 delete mocks['@/utils/native-room-world'].projectWorld;
 // Exercise the draggable's live-position callback on layout and movement.
 const draggableModule = { exports: {} };

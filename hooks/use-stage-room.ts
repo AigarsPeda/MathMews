@@ -21,7 +21,8 @@ import { type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
 import { projectWorld, buildNativeRoomWorld, type NativeRoomObject } from "@/utils/native-room-world";
 import { type RoomPlacementFeedback } from '@/utils/room-item-placement';
-import { useSharedValue as useDrawingSharedValue } from 'react-native-worklets-core';
+import { useSharedValue as useDrawingSharedValue, type ISharedValue } from 'react-native-worklets-core';
+import type { PuzzleClock } from '@/utils/household-invitation';
 import type { RoomSceneSlide } from "@/hooks/use-room-transition";
 import { DEFAULT_HOME_ROOM_ID, type HomeRoomId, type RoomEntry } from "@/constants/home-rooms";
 import { type RoomEditorControls } from "@/components/pet/RoomEditorSheet";
@@ -82,6 +83,7 @@ export type PetStageProps = {
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;
   roomVisible?: boolean;
+  puzzleInvite?: { clock: ISharedValue<PuzzleClock>; play: () => void };
   nativeSceneMounted?: boolean;
   roomEntry?: RoomEntry;
   sceneSlide?: RoomSceneSlide;
