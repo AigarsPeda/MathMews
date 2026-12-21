@@ -16,7 +16,12 @@ export function ambiguousRoomItems(world: NativeRoomWorld, pickedId: string, poi
 }
 
 /** The selected outline remains a drag target even when another model covers it. */
-export function selectedRoomItemAtPoint(object: NativeRoomObject, point: RoomPoint, width: number, zoom = 1) {
+export function selectedRoomItemAtPoint(object: NativeRoomObject, point: RoomPoint, width: number, zoom = 1, centerOnly = false) {
+  if (centerOnly) {
+    const center = projectWorld([(object.min[0] + object.max[0]) / 2, (object.min[1] + object.max[1]) / 2,
+      (object.min[2] + object.max[2]) / 2], width);
+    return Math.hypot(center.x - point.x, center.y - point.y) * zoom <= 16;
+  }
   const corners = [object.min[0], object.max[0]].flatMap(x => [object.min[1], object.max[1]]
     .flatMap(y => [object.min[2], object.max[2]].map(z => projectWorld([x, y, z], width))));
   const pad = 8 / Math.max(1, zoom);

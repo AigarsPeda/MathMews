@@ -11,6 +11,7 @@ import { cushionNames, seatIndex, shadeSwing, STILL_SHADE, type SeatPressure } f
 import { sofaBallPosition, SOFA_BALL_ROLL_SECONDS, type SofaBallRoll } from '@/utils/sofa-ball-roll';
 import { NativeRoomColliders } from '@/components/pet/native/NativeRoomColliders';
 import { recordRoomDragFrame } from '@/utils/room-drag-latency';
+import { stepRoomSlides, type RoomSlide } from '@/utils/room-drag-slides';
 import { IDLE_ROOM_DRAG, roomDragPreview, type RoomDragBase, type RoomDragMotion, type RoomDragPreview } from '@/utils/room-drag-motion';
 import { useSharedValue as useUISharedValue, type SharedValue } from 'react-native-reanimated';
 import { pawContactImpulse, type PawObjectTarget } from '@/utils/native-paw-contact';
@@ -909,7 +910,10 @@ function Scene(props: Props) {
   const dragTarget = props.editingObject;
   const editor = props.apartmentEditor;
   const projectedDrag = useSharedValue<NativeRoomObject | undefined>(undefined);
-  const scenePreview = editor ? projectedDrag : dragTarget;
+  const roomSlides = useSharedValue<RoomSlide[]>([]);
+  // Direct previews without a gesture controller still write straight to the
+  // model mailbox, including when a standalone room has no scene projection.
+  const scenePreview = dragTarget && (editor || props.dragBase) ? projectedDrag : dragTarget;
   const { camera, view, scene, choreographer, engine, workletContext } = useFilamentContext();
   const homeRoomId = props.homeRoomId;
   useEffect(() => {
@@ -1092,17 +1096,23 @@ function Scene(props: Props) {
           if (preview) { dragTarget.value = preview; appliedDrag.value = key; }
         }
       } else appliedDrag.value = '';
-      if (editor) {
-        const pose = dragTarget?.value;
+      if (dragTarget) {
+        let pose = dragTarget.value;
+        const shifts = !released && motion.active && base?.session === motion.session ? base.shifts : undefined;
+        if (shifts?.length || roomSlides.value.length) {
+          const frame = stepRoomSlides(roomSlides.value, shifts, pose, timeSinceLastFrame, drawing.value.reduceMotion);
+          roomSlides.value = frame.active;
+          pose = frame.preview;
+        }
         const previous = projectedDrag.value;
-        if (pose) {
+        if (pose && editor) {
           const [x, y, z] = pose.position;
           if (!previous || previous.instanceId !== editor.prefix + pose.instanceId
               || x + editor.offset[0] !== previous.position[0] || y !== previous.position[1]
               || z + editor.offset[2] !== previous.position[2] || pose.scale !== previous.scale
               || pose.heading !== previous.heading || pose.editingChildren?.length || previous.editingChildren?.length)
             projectedDrag.value = apartmentPreview(pose, editor);
-        } else if (previous) projectedDrag.value = undefined;
+        } else if (pose || previous) projectedDrag.value = pose;
       }
       const current = drawing.value;
       const prior = spotlightPose.value;
@@ -1170,7 +1180,9 @@ function Scene(props: Props) {
         simplified.value = simplify;
         const refresh = dirty.value;
         dirty.value = false;
-        const viewport = lastFocus.value;
+        // Read the lens once. Using the shared lastFocus object in this
+        // loop crosses the native boundary for every field of every item.
+        const viewport = { x: frame.x, y: frame.y, scale: frame.scale, width: roomWidth, height: roomWidth / aspect };
         culledAt.value = viewport;
         for (const item of entries.value) {
           const draw = effectInView(item.bounds, viewport);
@@ -1214,7 +1226,7 @@ function Scene(props: Props) {
         world.stepSimulation(Math.min(1 / 15, Math.max(0, timeSinceLastFrame)), 4, 1 / 60);
       }
 
-  }, [entries, dirty, simplified, culledAt, arrival, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, editor, projectedDrag, camera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, cameraAspect, focus, lastFocus, roomWidth]);
+  }, [entries, dirty, simplified, culledAt, arrival, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, editor, projectedDrag, roomSlides, camera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, cameraAspect, focus, lastFocus, roomWidth]);
   return <FilamentView style={StyleSheet.flatten(StyleSheet.absoluteFill)} enableTransparentRendering renderCallback={render}>
   <CutawayContext.Provider value={cuts}>
   {props.worldClock && <NativeLightning clock={props.worldClock} flash={lightning} active={visible && (hasSurroundings || windows.length > 0)} reduceMotion={reduceMotion}/>}

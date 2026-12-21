@@ -646,7 +646,8 @@ export function PetStage(props: PetStageProps) {
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}>
-              <ApartmentRoom store={apartmentStore} activity={activityOptions} editingY={editingFrame.y} x={sceneX} y={sceneY} menu={menuFor}>
+              <ApartmentRoom store={apartmentStore} activity={activityOptions} editingY={editingFrame.y}
+                x={sceneX} y={sceneY} centerAtZoom={stage.centerAtZoom} menu={menuFor}>
               <NativeRoomScene onHouseholdLine={receiveLine} petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
               surroundings={surroundings} puzzleClock={invite?.clock}
@@ -666,7 +667,8 @@ export function PetStage(props: PetStageProps) {
             {visibleRoomItemLayers}
             {compact ? roomPetLayer : petCluster}
             {guidingFeather && <FeatherDragSurface touch={featherTouch} width={viewport.width} height={viewport.height}/>}
-            {overlayFeedback && <RoomPlacementOverlay visible={!!activeFeedback} world={nativeWorld} feedback={overlayFeedback} dragMotion={dragMotion} dragBase={dragBase}/>}
+            {overlayFeedback && <RoomPlacementOverlay visible={!!activeFeedback && !(draggingRoomItem && activeFeedback.rearranging)}
+              world={nativeWorld} feedback={overlayFeedback} dragMotion={dragMotion} dragBase={dragBase}/>}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted && decorating && roomVisible &&
               <NativeRoomEditor zoom={zoom} cameraGesture={roomGesture} base={dragBase} motion={dragMotion} measure={measureDrag} prepare={prepareNativeDrag} stop={stopNativeDrag} pick={pickEditingItem} anchor={nativeDragAnchor}
                 select={selectNativeItem} move={moveNativeItem} commit={commitNativeDrag} discard={discardNativeDrag}

@@ -115,6 +115,29 @@ export function nearestApartmentStop(stops: ApartmentStop[], x: number, y: numbe
 
 type Point = { x: number; y: number };
 
+// A pinch can start a drag off-centre. Pan back through that offset before
+// counting travel in the opposite direction towards another room.
+function remainingOffset(start: number, next: number) {
+  'worklet';
+  return Math.max(Math.min(0, start), Math.min(Math.max(0, start), next));
+}
+
+export function dragZoomedApartment(boundary: Boundary, frame: Point, start: { manualX: number; manualY: number },
+  x: number, y: number, zoom: number, width: number, height: number, padding: number) {
+  'worklet';
+  // The lens moves in apartment coordinates. The detail transform is in
+  // screen points and can reach beyond the outermost room centres.
+  const anchorX = remainingOffset(start.manualX, x), anchorY = remainingOffset(start.manualY, y);
+  const nextX = frame.x + (x - anchorX) / zoom, nextY = frame.y + (y - anchorY) / zoom;
+  const offset = dragApartment(boundary, nextX, nextY);
+  const manualX = anchorX + (nextX - offset.x) * zoom, manualY = anchorY + (nextY - offset.y) * zoom;
+  const detail = clampRoomCamera(manualX, manualY, zoom, width, height);
+  // Apply edge resistance only after exhausting the extra space in close-up.
+  const lens = detail.x === manualX && detail.y === manualY ? offset : dragApartment(boundary,
+    offset.x + (manualX - detail.x) / zoom, offset.y + (manualY - detail.y) / zoom, padding / zoom);
+  return { lens, detail };
+}
+
 /** A lift after a pause can still carry the last nonzero native velocity.
  * Limit a flick by both viewport size and actual finger travel. */
 export function apartmentCoast(width: number, distance: number, vx: number, vy: number, idleMs: number) {
@@ -127,7 +150,7 @@ export function apartmentCoast(width: number, distance: number, vx: number, vy: 
   return { x: vx * seconds, y: vy * seconds };
 }
 
-export function apartmentRelease(stops: ApartmentStop[], width: number, end: Point, coast: Point, boundary: Boundary) {
+export function apartmentRelease(stops: ApartmentStop[], width: number, end: Point, coast: Point, boundary: Boundary, zoom = 1) {
   'worklet';
   // The selected room stays at the local origin even after several short
   // drags or a re-grab halfway through a change of rooms.
@@ -143,10 +166,21 @@ export function apartmentRelease(stops: ApartmentStop[], width: number, end: Poi
   // a few pixels of finger jitter from changing the room on release.
   const momentum = Math.min(1, Math.hypot(coast.x, coast.y) / Math.max(1, width * .18));
   const margin = width * .03 * (1 - momentum);
-  const destination = Math.hypot(x - from.x, y - from.y) <= Math.hypot(x - next.x, y - next.y) + margin ? from : next;
+  const travel = Math.hypot(x, y);
+  let destination = travel <= Math.hypot(x - next.x, y - next.y) + margin ? from : next;
+  // Some neighbouring centres are more than a viewport apart. For a
+  // deliberate centre-to-edge drag, look ahead along the drag direction
+  // so reaching such a neighbour doesn't require a flick or a second pull.
+  if (!landed && travel * zoom >= width * .4 && travel < width * .8) {
+    const reach = width * .8 / travel;
+    const ahead = nearestApartmentStop(stops, x * reach, y * reach);
+    const along = x * ahead.x + y * ahead.y;
+    // Stay within 20 degrees and don't add a screenful of motion in close-up.
+    if (along > .94 * travel * Math.hypot(ahead.x, ahead.y) && distanceTo(ahead) * zoom <= width * .8) destination = ahead;
+  }
   // Only tidy up small offsets. A deliberate look around the current room
   // can stop between centres and the next drag can continue from there.
-  const target = destination.id === from.id && Math.hypot(x, y) > width * .06 ? projected : destination;
+  const target = destination.id === from.id && (zoom > 1 || travel > width * .06) ? projected : destination;
   const distance = distanceTo(target);
   const along = ((target.x - end.x) * coast.x + (target.y - end.y) * coast.y) / Math.max(1, distance);
   const glide = Math.max(0, Math.min(1, along / Math.max(1, width * .18)));

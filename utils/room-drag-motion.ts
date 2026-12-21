@@ -1,10 +1,12 @@
 import { ROOM_SPAN, type NativeRoomObject, type Vec3 } from '@/utils/native-room-world';
 import type { RoomPoint } from '@/utils/room-activities';
+import type { RoomSlideTarget } from '@/utils/room-drag-slides';
 
 export type RoomDragMotion = { session: number; sequence: number; x: number; y: number; active: boolean; moved: boolean; at: number; measure: boolean; released?: boolean };
 export const IDLE_ROOM_DRAG: RoomDragMotion = { session: 0, sequence: 0, x: 0, y: 0, active: false, moved: false, at: 0, measure: false };
 export type RoomDragBase = {
   session: number; version: number; x: number; y: number; width: number; anchor: RoomPoint; object: NativeRoomObject;
+  shifts?: RoomSlideTarget[];
 };
 
 /** Detach Worklets Core host-object proxies before handing a prior preview to Reanimated. */

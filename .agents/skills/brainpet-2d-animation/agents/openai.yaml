@@ -1,0 +1,4 @@
+interface:
+  display_name: "BrainPet 2D Animation"
+  short_description: "Animate and review BrainPet puzzle reactions in 2D"
+  default_prompt: "Use $brainpet-2d-animation to create a short puzzle reaction with the BrainPet characters and check their poses in motion."

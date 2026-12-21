@@ -338,6 +338,90 @@ for (const zoom of [1, 2.4]) {
   console.log('Verified immediate tracking, fast swipes, held positions, midpoint tolerance and reduced motion.');
 }
 
+// Start in the middle of the viewport, including after a pinch has already
+// put the room against the lower-right limit of its local pan.
+{
+  const game = createGameLoader();
+  const { PLAN_ROOMS } = game('@/constants/apartment-layout');
+  const { roomOffset, fitApartment } = game('@/utils/apartment-world');
+  const { apartmentFrame, clampRoomCamera } = load('@/utils/room-camera');
+  function room(id, width, height, zoom, focal = { focalX: width / 2, focalY: height / 2 }) {
+    const rest = apartmentFrame(width, height);
+    const stops = PLAN_ROOMS.map(room => ({ id: room.id, ...roomOffset(id, room.id, width * rest.scale) }));
+    const focus = { value: rest, get() { return this.value; }, set(value) { this.value = value; } };
+    const visits = [];
+    slots = []; index = 0;
+    const cam = renderRoomCamera(width,height,true,false,true,1,0,focus,undefined,undefined,stops,
+      (id, scale) => visits.push([id, scale]),fitApartment(id,width,height));
+    const [pinch, pan] = cam.gesture.map(g => g.handlers);
+    pinch.onStart(focal);
+    pinch.onUpdate({ ...focal, scale: zoom });
+    pinch.onFinalize();
+    const centre = { x: width / 2, y: height / 2 };
+    const position = () => ({
+      x: cam.x.get() + (focus.get().x - rest.x) * zoom,
+      y: cam.y.get() + (focus.get().y - rest.y) * zoom,
+    });
+    function drag(dx, dy, success = true) {
+      const before = position(), calls = rnCalls;
+      pan.onTouchesDown({ allTouches: [centre] }, manager);
+      const steps = Math.min(8, Math.floor(Math.hypot(dx, dy) / 3));
+      for (let i = 1; i <= steps; i++) {
+        const previous = focus.get();
+        const point = { x: centre.x + dx * i / steps, y: centre.y + dy * i / steps };
+        pan.onTouchesMove({ numberOfTouches: 1, allTouches: [point] }, manager);
+        if (i === 1) pan.onStart({ ...point, translationX: 0, translationY: 0 });
+        pan.onUpdate({ ...point, translationX: dx * (i-1)/steps, translationY: dy * (i-1)/steps });
+        const next = focus.get();
+        if (previous.x === next.x && previous.y === next.y && previous.scale === next.scale)
+          assert.equal(next, previous, 'Manual movement alone must not republish the apartment lens');
+        const p = position();
+        assert.ok(Math.hypot(p.x - before.x - dx * i/steps, p.y - before.y - dy * i/steps) < .001,
+          id + ' at ' + zoom + '× should track the finger past the local pan limit');
+      }
+      assert.equal(rnCalls, calls);
+      pan.onFinalize({ x: centre.x + dx, y: centre.y + dy, velocityX: 0, velocityY: 0 }, success);
+      assert.equal(cam.scale.get(), zoom);
+      if (!success) assert.deepEqual(position(), before);
+    }
+    return { drag, position, visits, stops };
+  }
+  for (const [width, height] of [[320,380], [361,394], [768,700]]) {
+    const corner = room('livingRoom',width,height,1.35,{ focalX: 0, focalY: 0 });
+    const limit = clampRoomCamera(width,height,1.35,width,height);
+    assert.ok(Math.abs(corner.position().x - limit.x) < .001 && Math.abs(corner.position().y - limit.y) < .001);
+    corner.drag(width * .40, height * .38, false);
+    corner.drag(width * .40, height * .38);
+    assert.deepEqual(corner.visits, [['diningRoom',1.35]]);
+    for (const { id } of PLAN_ROOMS) {
+      const view = room(id,width,height,1.7);
+      const nearest = view.stops.filter(s => s.id !== id).sort((a,b) => Math.hypot(a.x,a.y) - Math.hypot(b.x,b.y))[0];
+      view.drag(nearest.x / 2, nearest.y / 2);
+      assert.deepEqual(view.visits, [], 'A partial detail pan stays in ' + id);
+      view.drag(nearest.x / 2, nearest.y / 2);
+      assert.deepEqual(view.visits, [[nearest.id,1.7]], 'A second drag continues across the edge of ' + id);
+      for (const focalX of [0,width]) for (const focalY of [0,height]) {
+        const close = room(id,width,height,3,{ focalX, focalY });
+        close.drag(focalX ? 4 : -4, focalY ? 4 : -4);
+        assert.deepEqual(close.visits, [], 'A small adjustment after an off-centre pinch stays in ' + id);
+      }
+    }
+    const edge = room('livingRoom',width,height,2);
+    edge.drag(0,-12);
+    assert.ok(Math.abs(edge.position().y + 12) < .001, 'Small detail pans at the outer edge stay put');
+    edge.drag(0,12);
+    assert.ok(Math.abs(edge.position().y) < .001);
+    for (const [id, next] of [['livingRoom','kitchen'], ['kitchen','office'], ['office','kitchen'], ['kitchen','livingRoom']]) {
+      const view = room(id,width,height,1);
+      const stop = view.stops.find(s => s.id === next);
+      const fraction = width * .43 / Math.abs(stop.x);
+      view.drag(stop.x * fraction, stop.y * fraction);
+      assert.deepEqual(view.visits, [[next,1]], id + ' → ' + next + ' should fit a centre-to-edge drag without momentum');
+    }
+  }
+  console.log('Verified zoomed corner drags, precise close-ups and centre-to-edge travel through the kitchen.');
+}
+
 // Replay reproducible, jagged paths on the real floor plan, including
 // duplicated native updates, corner reversals, abrupt lifts and cancellations.
 {

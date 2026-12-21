@@ -223,6 +223,17 @@ assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}),'shelf
 assert.equal(await pickEditing({x:-500,y:-500}),'sofa','Touches outside selection still use native geometry');
 pickContext.editingObject.value = undefined;
 assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}),'shelf','The saved selection wins before a drag preview exists');
+const tableWorld=buildNativeRoomWorld({...input,decorations:[{decorationId:'kitchenDiningTable',instanceId:'table',offset:{x:0,y:.1},scale:1.6}]});
+const dining=tableWorld.objects.find(o=>o.instanceId==='table');
+const centerPoint=projectWorld(dining.min.map((v,i)=>(v+dining.max[i])/2),390);
+const beside={x:centerPoint.x+30,y:centerPoint.y+12};
+assert.ok(selectedRoomItemAtPoint(dining,beside,390,1));
+const oldPicker=pickContext.pickNativeItem;
+Object.assign(pickContext,{selectedId:'table',selectedObject:dining,pickNativeItem:async()=> 'chair'});
+assert.equal(await pickEditing({x:beside.x+195,y:beside.y+210}),'chair','A visible chair is selectable near the edge of a selected table');
+pickContext.pickNativeItem=async()=>undefined;
+assert.equal(await pickEditing({x:beside.x+195,y:beside.y+210}),'table','Empty space inside the outline still grabs the selection');
+Object.assign(pickContext,{selectedId:shelf.instanceId,selectedObject:shelf,pickNativeItem:oldPicker});
 pickContext.editingObject.value = shelf;
 pickContext.placementDraft = { item: pickContext.movingItem };
 assert.equal(await pickEditing({x:-500,y:-500}), undefined, 'Tapping a destination preserves the new item, even over a different object');

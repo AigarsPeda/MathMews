@@ -4,7 +4,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { cancelAnimation, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import {
   apartmentBoundary, apartmentCoast, apartmentFrame, apartmentRelease, APARTMENT_PAN_DISTANCE, APARTMENT_ZOOM, clampApartmentFrame,
-  dragApartment, nearestApartmentStop, type ApartmentStop, clampRoomCamera, pinchRoomCamera, WIDE_VIEW, type CareView,
+  dragApartment, dragZoomedApartment, nearestApartmentStop, type ApartmentStop, clampRoomCamera, pinchRoomCamera, WIDE_VIEW, type CareView,
 } from '@/utils/room-camera';
 
 const PAN_START_DISTANCE = 4;
@@ -24,11 +24,11 @@ export type BallSwipe = (id: string, dx: number, dy: number, speed: number) => v
 
 /** Gestures live on the unscaled viewport so the artwork and its hit targets move together. */
 export function useRoomCamera(width: number, height: number, enabled: boolean, reduceMotion: boolean, panEnabled = true, frameScale = 1, frameY = 0, careView?: SharedValue<CareView>, ball?: SharedValue<BallHit | undefined>, onSwipe?: BallSwipe,
-  stops?: ApartmentStop[], onArrive?: (id: ApartmentStop['id']) => void, fit?: CareView) {
+  stops?: ApartmentStop[], onArrive?: (id: ApartmentStop['id'], zoom: number) => void, fit?: CareView) {
   const [zoom, setZoom] = useState(1);
   const x = useSharedValue(0), y = useSharedValue(0), scale = useSharedValue(1);
   const start = useSharedValue({ x: 0, y: 0, scale: 1, focalX: 0, focalY: 0 });
-  const panStart = useSharedValue({ x: 0, y: 0 });
+  const panStart = useSharedValue({ x: 0, y: 0, manualX: 0, manualY: 0 });
   const touchStart = useSharedValue({ x: 0, y: 0 });
   const panning = useSharedValue(false);
   const swiping = useSharedValue<string | undefined>(undefined);
@@ -36,6 +36,9 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
   const lastMove = useSharedValue({ x: 0, y: 0, at: 0, dx: 0, dy: 0 });
   const boundary = useMemo(() => stops ? apartmentBoundary(stops) : [], [stops]);
   const pinchLens = useSharedValue<CareView | undefined>(undefined);
+  const centerAtZoom = useCallback((value: number) => {
+    x.set(0); y.set(0); scale.set(value); setZoom(value);
+  }, [scale, x, y]);
   const reset = useCallback(() => {
     const duration = reduceMotion ? 0 : 180;
     x.set(withTiming(0, { duration })); y.set(withTiming(0, { duration }));
@@ -46,7 +49,7 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
     const resting = apartmentFrame(width, height);
     const canExplore = () => {
       'worklet';
-      return !!stops && !!onArrive && !!careView && scale.get() <= 1.001
+      return !!stops && !!onArrive && !!careView
         && (fit ? careView.get().scale <= APARTMENT_ZOOM + .001 : Math.abs(careView.get().scale - APARTMENT_ZOOM) < .001);
     };
     const snap = (destination: ApartmentStop, offset: { x: number; y: number } = destination, duration = 180, glide = 0) => {
@@ -58,9 +61,14 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         'worklet';
         return t * t * (3 - 2 * t) + 2 * glide * t * (1 - t) * (1 - t);
       };
-      careView.set(withTiming(target, { duration: reduceMotion ? 0 : duration, easing }, finished => {
+      const timing = { duration: reduceMotion ? 0 : duration, easing };
+      const changing = !!(destination.x || destination.y);
+      if (changing && scale.get() > 1) {
+        x.set(withTiming(0, timing)); y.set(withTiming(0, timing));
+      }
+      careView.set(withTiming(target, timing, finished => {
         'worklet';
-        if (finished && (destination.x || destination.y)) scheduleOnRN(onArrive, destination.id);
+        if (finished && changing) scheduleOnRN(onArrive, destination.id, scale.get());
       }));
     };
     // A deliberate gesture takes control for the rest of this care action.
@@ -121,8 +129,9 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
       // short flick. The detector itself never moves, so use its coordinates.
       if (!traveling.get()) {
         cancelAnimation(careView);
+        cancelAnimation(x); cancelAnimation(y);
         const frame = careView.get();
-        panStart.set({ x: frame.x - resting.x, y: frame.y - resting.y });
+        panStart.set({ x: frame.x - resting.x, y: frame.y - resting.y, manualX: x.get(), manualY: y.get() });
         lastMove.set({ ...touchStart.get(), at: panTime(), dx: 0, dy: 0 });
         traveling.set(true);
       }
@@ -132,13 +141,25 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
       lastMove.set({ x: point.x, y: point.y, at: panTime(), dx, dy });
       // Discard overscroll at the edge so reversing direction works immediately.
       const frame = careView.get();
-      const nextX = frame.x + dx, nextY = frame.y + dy;
       if (fit && frame.scale < resting.scale - .001) {
-        careView.set(clampApartmentFrame({ x: nextX, y: nextY, scale: frame.scale }, fit, resting, boundary));
+        const next = clampApartmentFrame({ x: frame.x + dx, y: frame.y + dy, scale: frame.scale }, fit, resting, boundary);
+        if (next.x !== frame.x || next.y !== frame.y || next.scale !== frame.scale) careView.set(next);
         return;
       }
-      const offset = dragApartment(boundary, nextX - resting.x, nextY - resting.y, Math.min(16, width * .04));
-      careView.set({ x: resting.x + offset.x, y: resting.y + offset.y, scale: resting.scale });
+      const zoom = scale.get(), padding = Math.min(16, width * .04);
+      const current = { x: frame.x - resting.x, y: frame.y - resting.y };
+      let offset;
+      if (zoom > 1) {
+        const { lens, detail } = dragZoomedApartment(boundary, current, panStart.get(),
+          x.get() + dx, y.get() + dy, zoom, width, height, padding);
+        offset = lens;
+        x.set(detail.x); y.set(detail.y);
+      } else offset = dragApartment(boundary, current.x + dx, current.y + dy, padding);
+      // Manual pan or an outward pull at the boundary can leave the lens
+      // stationary. Avoid waking the apartment overlays for the same frame.
+      const nextX = resting.x + offset.x, nextY = resting.y + offset.y;
+      if (frame.x !== nextX || frame.y !== nextY || frame.scale !== resting.scale)
+        careView.set({ x: nextX, y: nextY, scale: resting.scale });
     };
     const pan = Gesture.Pan().enabled(enabled && panEnabled).minDistance(stops ? APARTMENT_PAN_DISTANCE : PAN_START_DISTANCE).maxPointers(1)
       .manualActivation(true).onTouchesDown((event, manager) => {
@@ -183,7 +204,7 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
         if (canExplore()) return moveApartment(event);
         releaseFocus();
         cancelAnimation(x); cancelAnimation(y);
-        panStart.set({ x: x.get(), y: y.get() });
+        panStart.set({ x: x.get(), y: y.get(), manualX: 0, manualY: 0 });
       }).onUpdate(event => {
         if (swiping.get() || pinchLens.get()) return;
         if (traveling.get()) return moveApartment(event);
@@ -198,7 +219,14 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
           traveling.set(false);
           const frame = careView.get();
           if (!success) {
-            if (frame.scale >= resting.scale - .001) snap(nearestApartmentStop(stops, 0, 0), panStart.get(), 140);
+            if (frame.scale >= resting.scale - .001) {
+              const prior = panStart.get();
+              if (scale.get() > 1) {
+                const duration = reduceMotion ? 0 : 140;
+                x.set(withTiming(prior.manualX, { duration })); y.set(withTiming(prior.manualY, { duration }));
+              }
+              snap(nearestApartmentStop(stops, 0, 0), prior, 140);
+            }
             return;
           }
           const down = touchStart.get();
@@ -215,7 +243,8 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
             return;
           }
           const end = { x: frame.x - resting.x, y: frame.y - resting.y };
-          const release = apartmentRelease(stops, width, end, coast, boundary);
+          const zoom = scale.get();
+          const release = apartmentRelease(stops, width, end, { x: coast.x / zoom, y: coast.y / zoom }, boundary, zoom);
           snap(release.destination, release.target, release.duration, release.glide);
           return;
         }
@@ -229,5 +258,5 @@ export function useRoomCamera(width: number, height: number, enabled: boolean, r
       });
     return Gesture.Simultaneous(pinch, pan);
   }, [stops, boundary, lastMove, onArrive, fit, pinchLens, traveling, ball, careView, enabled, frameScale, frameY, height, onSwipe, panEnabled, panning, panStart, reduceMotion, scale, start, swiping, touchStart, width, x, y]);
-  return { x, y, scale, zoom, reset, gesture };
+  return { x, y, scale, zoom, reset, centerAtZoom, gesture };
 }

@@ -1,6 +1,8 @@
 import { isWindowFixture } from '@/utils/apartment-windows';
 import { sameRoomDragFeedback } from '@/utils/room-drag-feedback';
 import { createRoomDragPlacement } from '@/utils/room-drag-placement';
+import { createRoomFurnitureDrag } from '@/utils/room-furniture-drag';
+import { roomSlideTargets } from '@/utils/room-drag-slides';
 import { roomDragAnchor, snapshotRoomDragObject, type RoomDragMotion, type RoomDragPreview } from '@/utils/room-drag-motion';
 import { selectedRoomItemAtPoint } from '@/utils/room-selection';
 import { roomPlacementAccess } from '@/utils/room-placement-access';
@@ -92,7 +94,8 @@ export function useStagePlacement(props: PetStageProps,
   // Keep the accepted preview until a later edit replaces it.
   const committedPreview = useRef<{ objects: NativeRoomObject[]; settled: boolean } | undefined>(undefined);
   const [pendingVisualObjects, setPendingVisualObjects] = useState<NativeRoomObject[] | undefined>();
-  const dragPlacement = useRef<{ session: number; id: string; resolve: ReturnType<typeof createRoomDragPlacement> } | undefined>(undefined);
+  const dragPlacement = useRef<{ session: number; id: string; resolve: ReturnType<typeof createRoomDragPlacement>;
+    arrange: ReturnType<typeof createRoomFurnitureDrag> } | undefined>(undefined);
   const dragFeedback = useRef<RoomPlacementFeedback | undefined>(undefined);
   useLayoutEffect(() => { dragFeedback.current = placementFeedback; }, [placementFeedback]);
   const heldSnap = useRef<NativeRoomObject | undefined>(undefined);
@@ -264,12 +267,18 @@ export function useStagePlacement(props: PetStageProps,
       : placement.preview(id, point, zoom, heldSnap.current, snapping, previous);
     const original = nativeWorld.objects.find(object => object.instanceId === id);
     if (!preview || !original) return undefined;
+    const plan = resolved && captured?.arrange?.(preview.object, preview.feedback);
+    if (plan) {
+      const object = plan.objects[0];
+      return { ...plan, object, point, accepted: true,
+        feedback: { candidate: object, snapped: plan.snapped, rearranging: !!plan.displaced.length, blockers: [], boundaries: [] } };
+    }
     if (!resolved) heldSnap.current = preview.snapped ? preview.object : undefined;
     const objects = moveRoomSupportGroup(nativeWorld.objects, original, preview.object, groupIds);
     const details = objects.map(object => object === preview.feedback.candidate ? preview.feedback : placement.feedback(object));
     const feedback = { candidate: preview.object, snapped: preview.snapped, unsupportedSurfaceId: preview.feedback.unsupportedSurfaceId, boundaries: [...new Set(details.flatMap(detail => detail.boundaries))],
       blockers: [...new Map(details.flatMap(detail => detail.blockers).map(blocker => [blocker.instanceId, blocker])).values()] };
-    return { ...preview, objects, feedback, accepted: !feedback.boundaries.length && !feedback.blockers.length && !feedback.unsupportedSurfaceId };
+    return { ...preview, objects, displaced: [], feedback, accepted: !feedback.boundaries.length && !feedback.blockers.length && !feedback.unsupportedSurfaceId };
   }, [placement, nativeWorld, groupIds, zoom, editingObject]);
   const resizeSelection = useCallback((item: RoomLayerItem, direction: 'up' | 'down' | 'default' | 'fit') => {
     const id = roomItemId(item);
@@ -313,14 +322,15 @@ export function useStagePlacement(props: PetStageProps,
       editingChildren: moved.objects.filter(object => object.instanceId !== id) };
     if (motion) {
       dragBase.set({ session: motion.session, version: motion.sequence + 1, x: motion.x, y: motion.y,
-        width: viewport.width, anchor: moved.point, object });
+        width: viewport.width, anchor: roomItemAnchor(object, viewport.width), object,
+        shifts: roomSlideTargets(nativeWorld.objects, moved.displaced) });
     } else setRoomPreview(editingObject, object);
     if (!motion || !sameRoomDragFeedback(dragFeedback.current, moved.feedback)) {
       dragFeedback.current = moved.feedback;
       setEditNotice(undefined); setPlacementFeedback(moved.feedback); setPendingMove(true);
     }
     return moved.point;
-  }, [dragBase, viewport.width, editingObject, previewPlacement, setPlacementFeedback, setPendingMove, setLivePositions, setEditNotice]);
+  }, [dragBase, viewport.width, nativeWorld.objects, editingObject, previewPlacement, setPlacementFeedback, setPendingMove, setLivePositions, setEditNotice]);
   const finishPlacement = useCallback((id: string, point: { x: number; y: number }, motion?: RoomDragMotion,
     resolved?: ReturnType<typeof previewPlacement>) => {
     setEditNotice(undefined);
@@ -331,7 +341,7 @@ export function useStagePlacement(props: PetStageProps,
       dragSample: motion?.measure ? { session: motion.session, sequence: motion.sequence, inputAt: motion.at, phase: 'release' } : undefined };
     setRoomPreview(editingObject, preview);
     setPlacementFeedback(drop.feedback);
-    if (drop.accepted) commitObjects(drop.objects, [], motion);
+    if (drop.accepted) commitObjects([...drop.objects, ...drop.displaced], [], motion);
     else setPendingMove(true);
     return drop.point;
   }, [editingObject, previewPlacement, commitObjects, setPendingMove, setPlacementFeedback, setEditNotice]);
@@ -375,9 +385,14 @@ export function useStagePlacement(props: PetStageProps,
     committedPreview.current = undefined;
     setPendingVisualObjects(undefined);
     setReleasedRoomDrag(undefined);
-    const children = roomSupportGroup(nativeWorld.objects, [id, ...(selectedId === id ? groupIds : [])]).filter(item => item.instanceId !== id);
-    const captured = snapshotRoomDragObject({ ...object, editingChildren: object.editingChildren ?? children });
+    const group = selectedId === id ? groupIds : [];
+    const children = roomSupportGroup(nativeWorld.objects, [id, ...group]).filter(item => item.instanceId !== id);
+    // A previous release also included the neighbor that yielded. It is not
+    // attached to the selection and must never follow the next drag.
+    const captured = snapshotRoomDragObject({ ...object, editingChildren: children.map(child =>
+      object.editingChildren?.find(pose => pose.instanceId === child.instanceId) ?? child) });
     dragPlacement.current = { session: motion.session, id,
+      arrange: group.length ? undefined : createRoomFurnitureDrag(nativeWorld, captured),
       resolve: createRoomDragPlacement(captured, nativeWorld.objects, viewport.width, zoom, children.map(child => child.instanceId)) };
     heldSnap.current = undefined;
     dragLastAnchor.set(anchor);
@@ -505,12 +520,15 @@ export function useStageEditing(props: PetStageProps,
   const pickEditingItem = async (point: { x: number; y: number }) => {
     if (tapToMove) return undefined;
     const selected = editingObject.value?.instanceId === selectedId ? editingObject.value : selectedObject;
-    if (selected && selectedRoomItemAtPoint(selected,
-      { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 }, viewport.width, zoom)) return selected.instanceId;
-    if (placementDraft) return undefined;
+    const local = { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 };
+    const within = selected && selectedRoomItemAtPoint(selected, local, viewport.width, zoom);
+    if (placementDraft) return within ? selected.instanceId : undefined;
+    // Keep an occluded selection grabbable at its center. At the edges a
+    // visible neighboring chair takes precedence over the table's outline.
+    if (within && selectedRoomItemAtPoint(selected, local, viewport.width, zoom, true)) return selected.instanceId;
     const picked = await pickNativeItem(point);
-    if (picked && targetsSurface(picked, { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 })) return undefined;
-    return picked;
+    if (picked && targetsSurface(picked, local)) return undefined;
+    return picked ?? (within ? selected.instanceId : undefined);
   };
   const nativeDragAnchor = (id: string) => {
     if (editingObject.value?.instanceId === id) return roomItemAnchor(editingObject.value, viewport.width);
@@ -586,7 +604,7 @@ export function useStageEditing(props: PetStageProps,
     const item = layerOrder.find(entry => roomItemId(entry) === hit.instanceId);
     return item ? [itemLabel(item)] : [];
   });
-  const placementMessage = activeFeedback ? [
+  const placementMessage = draggingRoomItem && activeFeedback?.rearranging ? t('home.placementShift') : activeFeedback ? [
     activeFeedback.access === 'blocked' ? t('home.catExitWarning') : activeFeedback.unsupportedSurfaceId ? t('home.surfaceDoesNotFit') : roomPlacementStatus(activeFeedback) === 'blocked' ? t('home.placementNotSaved') : roomPlacementStatus(activeFeedback) === 'checking' ? t('home.placementChecking') : t(activeFeedback.snapped ? 'home.placementAligned' : 'home.placementReady'),
     activeFeedback.candidate.supportId ? t('home.onSupport', { name: layerOrder.filter(item => roomItemId(item) === activeFeedback.candidate.supportId).map(itemLabel).join('') }) : '',
     blockingNames?.length ? t('home.placementBlocked', { names: blockingNames.join(', ') }) : '',

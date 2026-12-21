@@ -290,7 +290,16 @@ export function useStageRoom(props: PetStageProps) {
   const fit = useMemo(() => stops && props.apartmentStore && viewport.height > 0
     ? fitApartment(homeRoomId, viewport.width, viewport.height) : undefined,
   [stops, props.apartmentStore, homeRoomId, viewport.width, viewport.height]);
-  const { x: sceneX, y: sceneY, scale: sceneScale, zoom: cameraZoom, gesture: roomGesture } = useRoomCamera(viewport.width, viewport.height, compact && usesNativeCat && !guidingFeather && !petMode, reduceMotion, !decorating, editingFrame.scale, editingFrame.y, careView, ballHit, handleBallSwipe, stops, onVisitHomeRoom, fit);
+  const { apartmentStore } = props;
+  const arrive = useCallback((id: HomeRoomId, zoom: number) => {
+    // The incoming room is already mounted and may still have the detail
+    // zoom and pan from an earlier visit. Match the last frame of the swipe.
+    apartmentStore?.read().rooms[id]?.centerAtZoom(zoom);
+    onVisitHomeRoom?.(id);
+  }, [apartmentStore, onVisitHomeRoom]);
+  const { x: sceneX, y: sceneY, scale: sceneScale, zoom: cameraZoom, gesture: roomGesture, centerAtZoom } = useRoomCamera(
+    viewport.width, viewport.height, compact && usesNativeCat && !guidingFeather && !petMode, reduceMotion, !decorating,
+    editingFrame.scale, editingFrame.y, careView, ballHit, handleBallSwipe, stops, arrive, fit);
   const zoom = cameraZoom * editingFrame.scale;
   useEffect(() => {
     if (!decorating) {
@@ -341,7 +350,7 @@ export function useStageRoom(props: PetStageProps) {
     pendingMove, setDraggingRoomItem, draggingRoomItem, setTapToMove, tapToMove, groupIds, setGroupIds,
     setOverlapChoices, overlapChoices, setSpotlightPreview, spotlightPreview, rotationPreview, setRotationPreview,
     rotationOrigin, setRotationOrigin, movingItem, displayWidth, hasRoomNavigation, editingDockHeight,
-    editingToolbarHeight, editingFrame, ballHit, bindBallSwipe, careView, sceneX, sceneY, sceneScale, roomGesture,
+    editingToolbarHeight, editingFrame, ballHit, bindBallSwipe, careView, sceneX, sceneY, sceneScale, roomGesture, centerAtZoom,
     cameraZoom, zoom, petSceneX, petSceneY, speechHeight, hungry, asleep, canFeed, canSendCatToRoom, period,
     nativeWorldOptions, savedNativeWorld,
   };

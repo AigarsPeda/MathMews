@@ -1,3 +1,4 @@
+import { MIN as ROOM_PLACEMENT_MIN, MAX as ROOM_PLACEMENT_MAX } from '@/utils/room-floor-layout';
 import { surfaceOutline } from '@/utils/room-support-surface';
 import { FLOOR_Y, hasRoomItemSupport, isLooseRoomToy, isSurfacePlaceable, placeObjectOnSurface, placeObjectOnRugs, nativeWallPlacementBounds, NATIVE_MODEL_CATALOG, ROOM_SPAN, projectWorld, unprojectFloor, type NativeRoomObject, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-world';
 import type { RoomPoint } from '@/utils/room-activities';
@@ -12,6 +13,7 @@ export type RoomPlacementEdge = 'leftWall' | 'backWall' | 'rightEdge' | 'frontEd
 export type RoomPlacementFeedback = {
   candidate: NativeRoomObject;
   snapped?: boolean;
+  rearranging?: boolean;
   access?: 'clear' | 'blocked' | 'searching';
   unsupportedSurfaceId?: string;
   blockers: { instanceId: string; boxes: Vec3[][] }[];
@@ -22,12 +24,11 @@ export function roomPlacementStatus(feedback: RoomPlacementFeedback): 'blocked' 
   return feedback.access === 'clear' ? 'ready' : 'checking';
 }
 // Shipped room meshes: skirting inner faces and the visible open floor edge.
-export const ROOM_PLACEMENT_MIN = -2.3075;
-export const ROOM_PLACEMENT_MAX = 2.5;
+export { ROOM_PLACEMENT_MIN, ROOM_PLACEMENT_MAX };
 
 type Box = { center: Vec3; half: Vec3; cos: number; sin: number; extentX: number; extentZ: number; axes?: Vec3[]; polygon?: Vec3[] };
 const rotate = (point: number[], angle: number): Vec3 => [Math.cos(angle) * point[0] + Math.sin(angle) * point[2], point[1], -Math.sin(angle) * point[0] + Math.cos(angle) * point[2]];
-const kitchenUnits = new Set<string>([...MODERN_KITCHEN_COUNTER_IDS, ...MODERN_KITCHEN_FLOOR_SHELF_IDS, ...MODERN_KITCHEN_SINK_IDS, ...MODERN_KITCHEN_INDUCTION_IDS, ...MODERN_KITCHEN_FRIDGE_IDS]);
+export const kitchenUnits = new Set<string>([...MODERN_KITCHEN_COUNTER_IDS, ...MODERN_KITCHEN_FLOOR_SHELF_IDS, ...MODERN_KITCHEN_SINK_IDS, ...MODERN_KITCHEN_INDUCTION_IDS, ...MODERN_KITCHEN_FRIDGE_IDS]);
 const magnetUnits = new Set<string>([...kitchenUnits, ...MODERN_KITCHEN_ISLAND_IDS]);
 const KITCHEN_SNAP_DISTANCE = .12;
 const WALL_SNAP_POINTS = 10;

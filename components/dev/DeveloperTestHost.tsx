@@ -19,7 +19,7 @@ export function DeveloperTestHost() {
   if (!test) return <Redirect href="/" />;
   return <SafeAreaView style={styles.safe} edges={['top']}>
     <View style={styles.header}>
-      <Text style={styles.title} numberOfLines={2}>{test.title}</Text>
+      <Text style={styles.title} numberOfLines={2}>{test.titleKey ? t(test.titleKey) : test.title}</Text>
       <View style={styles.row}>
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => router.replace('/settings/developer')}><Text style={styles.action}>{t('settings.title')}</Text></Pressable>
         <Pressable accessibilityRole="button" style={styles.button} onPress={() => { setDeveloperMode(null); router.dismissTo('/'); }}><Text style={styles.action}>{t('developer.off')}</Text></Pressable>
@@ -32,7 +32,8 @@ export function DeveloperTestHost() {
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: GameColors.background }, content: { flex: 1 },
-  header: { borderBottomWidth: 2, borderColor: GameColors.cardBorder, paddingHorizontal: 16, paddingTop: 4 },
+  // Keep the exit clear of the Expo developer menu's floating button.
+  header: { borderBottomWidth: 2, borderColor: GameColors.cardBorder, paddingLeft: 16, paddingRight: 82, paddingTop: 4 },
   title: { color: GameColors.text, fontSize: 16, fontWeight: '800' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 16 },
   button: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },

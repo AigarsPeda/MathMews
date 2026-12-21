@@ -14,6 +14,7 @@ MODELS = re.compile(
     r'kitchenModern(?:Island|Counter|Sink|Fridge|WallCabinet)(?:Navy|White|Sage|Charcoal)'
     r'|plant(?:Small|A|B|E|Potted|Sunflower|Tall(?:Green|Pink|Blue|Purple))'
     r'|bedroomRug|livingShelving[AB]|shelfWood|kidsCottageBed|computerNewKeyboard'
+    r'|winterTree|booksPile'
 )
 
 

@@ -24,6 +24,7 @@ type Room = {
   editingY: number;
   x: SharedValue<number>;
   y: SharedValue<number>;
+  centerAtZoom: (zoom: number) => void;
   menu: (id: string) => { label: string; actions: RoomItemMenuAction[] } | undefined;
 };
 type Rooms = Partial<Record<HomeRoomId, Room>>;
@@ -64,15 +65,15 @@ export function createApartmentViewport() {
 
 export type ApartmentStore = ReturnType<typeof createApartmentViewport>;
 
-export function ApartmentRoom({ store, children, activity, editingY, x, y, menu }: Omit<Room, 'scene'> & {
+export function ApartmentRoom({ store, children, activity, editingY, x, y, centerAtZoom, menu }: Omit<Room, 'scene'> & {
   store?: ApartmentStore; children: ReactElement<Scene>;
 }) {
   const scene = children.props;
   const id = scene.homeRoomId;
   useLayoutEffect(() => () => { if (id) store?.remove(id); }, [store, id]);
   useLayoutEffect(() => {
-    if (store && scene.homeRoomId) return store.publish(scene.homeRoomId, { scene, activity, editingY, x, y, menu });
-  }, [store, scene, activity, editingY, x, y, menu]);
+    if (store && scene.homeRoomId) return store.publish(scene.homeRoomId, { scene, activity, editingY, x, y, centerAtZoom, menu });
+  }, [store, scene, activity, editingY, x, y, centerAtZoom, menu]);
   return store ? null : children;
 }
 

@@ -237,27 +237,35 @@ def face(f, z, night=False):
         for side in (-1,1):
             oval('Sideburn',hair,(side*31,-5,z+8),(4.5,13,13),n=12)
     else:
-        loft('Hair',hair,(0,3,z),[(-18,20,16),(-11,30,21),(3,34,25),(18,34,27),(30,25,20),(36,7,9)])
-        hat=loft('Baseball cap',black,p,[(15,33,31),(19,34,32),(28,33,31),(39,27,25),(46,15,16),(49,3,3)],n=24)
+        loft('Hair',hair,(0,3,z),[(-18,20,16),(-11,30,21),(3,34,25),
+             (18,33.5,26,0,-2),(30,25,20),(36,7,9)])
+        # A low band over the temples with room for the glasses at the front.
+        n=36 if mobile else 72
+        centre=V((0,-4,z))
+        hat=loft('Baseball cap',black,centre,[(13,35.5,34),(17,36,35),(28,35,34),
+            (37,31,30),(44,22,22),(48,12,12),(49,3,3)],n=n)
         for vert in hat.data.vertices:
             co = vert.co
-            co.z += max(0,-co.y/30) * 12 * max(0,1-(co.z-15)/25)
-        oval('Cap button',fold,(0,-6,z+49),(2,2,1.1))
+            co.z += max(0,-co.y/34)**2 * 7 * max(0,1-(co.z-13)/25)
+        oval('Cap button',fold,(0,-4,z+49),(2,2,1.1))
         for s in (-1,1):
-            pipe('Crown seam',fold,[(0,-9,z+49),(s*10,-22,z+43),(s*15,-30,z+34),(s*17,-30,z+21)],.36)
-        rows = []
-        steps = 18 if mobile else 42
-        for j in range(5):
-            row=[]
-            for i in range(steps+1):
-                u=i*2/steps-1
-                row.append((32*u,-11-(22+j*4)*math.sqrt(max(0,1-u*u)),z+15+(12+j*.65)*(1-u*u)))
-            rows.append(row)
-        visor=mesh('Curved visor',cap,[pt for row in rows for pt in row],[(j+i,j+i+1,j+steps+i+2,j+steps+i+1)
-              for j in range(0,(steps+1)*4,steps+1) for i in range(steps)])
-        if not mobile:
-            visor.modifiers.new('Thickness','SOLIDIFY').thickness=2
-        pipe('Peak welt',fold,rows[-1],1.05,1)
+            seam=[centre+hat.data.vertices[j+s*(n//12)].co
+                  for j in range(3*n//4,len(hat.data.vertices),n)]
+            pipe('Crown seam',fold,seam,.36,1)
+        # Start each visor section inside the actual lower rim. The mobile
+        # exporter reads the mesh directly, so model the underside as well.
+        sections,edge=[],[]
+        for i in range(-n//6,n//6+1):
+            root=centre+hat.data.vertices[3*n//4+i].co
+            a=i*3*pi/n
+            tip=V((31*sin(a),-23-31*cos(a),z+15+4*cos(a)**2))
+            root.y+=1
+            root.z+=1
+            top=[root.lerp(tip,j/4) for j in range(5)]
+            sections.append(top+[v-V((0,0,1.5)) for v in reversed(top)])
+            edge.append(tip-V((0,0,.75)))
+        rings('Curved visor',cap,sections)
+        pipe('Peak welt',fold,edge,.85,1)
     for s in (-1,1):
         oval('Ear',skinTone,(s*32,-11,z-9),(8.2,6,9.5),(0,s*.32,0))
         oval('Ear inset',ear,(s*33,-16,z-9),(4.9,1.7,6.2),(0,s*.3,0))

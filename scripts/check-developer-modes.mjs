@@ -10,7 +10,7 @@ function harness(dev) {
     react: { useState: initial => [typeof initial === 'function' ? initial() : initial, () => {}],
       useSyncExternalStore: (subscribe, get) => { subscribers.push(subscribe); return get(); } },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { StyleSheet: { create: value => value }, Text: 'Text', View: 'View', Pressable: 'Pressable' },
+    'react-native': { StyleSheet: { create: value => value }, Text: 'Text', View: 'View', Pressable: 'Pressable', Switch: 'Switch' },
     'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView' },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
     'expo-router': { Redirect: 'Redirect', useRouter: () => ({ replace: route => routes.push(route), dismissTo: route => routes.push(route) }) },
@@ -70,6 +70,15 @@ for (const test of tests) {
   assert.equal(DeveloperTestHost().type, 'Redirect');
 }
 assert.equal(updates, tests.length * 2);
+const { DeveloperTestSettings } = h.load('@/components/dev/DeveloperTestSettings');
+const decoration = nodes(DeveloperTestSettings()).find(node => node.type === 'Switch' && node.props.accessibilityLabel === 'developer.decoration.title');
+assert.ok(decoration, 'Decoration is discoverable in developer settings');
+decoration.props.onValueChange(true);
+assert.equal(mode.getDeveloperMode(), 'room-decoration');
+const open = nodes(DeveloperTestSettings()).find(node => node.type === 'Pressable' && nodes(node).some(child => child.props?.children === 'developer.open'));
+open.props.onPress();
+assert.equal(h.routes.at(-1), '/dev-test');
+decoration.props.onValueChange(false);
 unsubscribe(); mode.setDeveloperMode('missing'); assert.equal(mode.getDeveloperMode(), null);
 const release = harness(false);
 assert.equal(release.load('@/constants/developer-tests').DEVELOPER_TESTS.length, 0);

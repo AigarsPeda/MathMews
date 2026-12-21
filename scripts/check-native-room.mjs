@@ -651,8 +651,6 @@ mocks['./use-model-shadows'] = { useModelShadows() {} };
 mocks['./use-furniture-color'] = { useFurnitureColor() {} };
 // Execute NativeCatActor's actual render worklet, with only engine handles mocked.
 let slots = [], cursor = 0, effects = [], renderFrame, applies = [], scale, position, rigMatrices;
-let exposeFoodProps = false;
-const propTransforms = [];
 const contactCalls = [];
 function memo(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) slots[i] = { deps, value: fn() };return slots[i].value; }
 const React = { useMemo: memo, useCallback: (fn, deps) => memo(() => fn, deps), useRef: v => memo(() => ({ current: v }), []), useEffect: (fn, deps) => { const i = cursor++, old = slots[i];if (!old || deps.some((v,n) => !Object.is(v, old.deps[n]))) { slots[i] = { deps };effects.push(fn); } } };
@@ -661,11 +659,11 @@ mocks['react-native-worklets-core'] = { Worklets: { createRunOnJS: fn => fn, cre
 const catModel = glb('cat-orange');
 const animations = catModel.animations.map(a => ({ name: a.name, duration: Math.max(...a.samplers.map(s => catModel.accessors[s.input].max[0])) }));
 const animator = { getAnimationCount: () => animations.length, getAnimationName: i => animations[i].name, getAnimationDuration: i => animations[i].duration, applyAnimation: (i, t) => applies.push({ name: animations[i].name, time: t }), applyCrossFade() {}, updateBoneMatrices() { contactCalls.push("skin"); } };
-const transformManager = { createIdentityMatrix: () => ({ scaling: v => { scale = v;return { rotate: () => ({ translate: v => { position = v;return {}; } }) }; } }), setTransform(entity, transform) { if(entity.name==='tailjoint0')contactCalls.push('tail'); if(entity.name==='Bowl base Game prop')propTransforms.push(transform.original ? 'visible' : 'hidden'); },
+const transformManager = { createIdentityMatrix: () => ({ scaling: v => { scale = v;return { rotate: () => ({ translate: v => { position = v;return {}; } }) }; } }), setTransform(entity) { if(entity.name==='tailjoint0')contactCalls.push('tail'); },
   getWorldTransform(entity) { const data=rigMatrices.get(entity.name);return {data,translation:data.slice(12,15)}; },
   getTransform() { return { original: true, translation:[0,0,0], translate() {return this;}, rotate(angle,axis) {assert.ok(angle>0&&Math.abs(Math.hypot(...axis)-1)<1e-6);contactCalls.push('rotate');return this;} }; }
 };
-const asset = { getFirstEntityByName: name => rigMatrices?.has(name) || exposeFoodProps && name==='Bowl base Game prop' ? {name} : undefined }, entity = {}, context = { transformManager };
+const asset = { getFirstEntityByName: name => rigMatrices?.has(name) ? {name} : undefined }, entity = {}, context = { transformManager };
 let actorAsset = asset;
 const catModelLoads = [];
 mocks['react-native-filament'] = { useModel: (source,options) => {catModelLoads.push({source,options});return { state: 'loaded', asset: actorAsset, rootEntity: entity };}, useAnimator: () => animator, useFilamentContext: () => context, RenderCallbackContext: { useRenderCallback: fn => { renderFrame = fn; } } };
@@ -967,18 +965,50 @@ assert.ok(Math.abs(renderedTime.value.time - beforeClockUpdate - 1 / 60) < 1e-6,
 console.log('Verified render-position continuity during world updates, rerouting, cancelled travel and explicit cat repositioning.');
 console.log(`Verified ${inventory.length} native assets, all ${Object.keys(authored).length} actions in three coats, saved placement projection, collision detours, sofa support, native gait at 30/60/120 FPS, scenario callbacks, pause and Reduce Motion.`);
 
-exposeFoodProps = true; slots = []; propTransforms.length = 0;
+slots = [];
+const propDraws = [];
+const catMeshes = catModel.nodes.filter(n => n.mesh !== undefined);
+asset.getRenderableEntities = () => catMeshes;
+context.nameComponentManager = { getEntityName: entity => entity.name };
+context.scene = {
+  addEntities(meshes) { propDraws.push(['add', ...meshes.map(e => e.name)]); },
+  removeEntities(meshes) { propDraws.push(['remove', ...meshes.map(e => e.name)]); },
+};
+const bowlDraws = () => propDraws.filter(draw => draw.includes('Bowl base Game prop')).map(draw => draw[0]);
 const mealProps = { playback: { kind: 'segment', segment: registry.getSegment('eating') }, active: true,
   world: empty, travel: { path: [empty.home], distance: 0, duration: 4, jump: false, hideEatingProps: true } };
 render(mealProps); renderFrame({ timeSinceLastFrame: 1 / 60 });
-assert.equal(propTransforms.at(-1), 'hidden', 'Placed-bowl meals hide the embedded bowl mesh');
+assert.equal(bowlDraws().at(-1), 'remove', 'Placed-bowl meals hide the embedded bowl mesh');
 for (let i = 0; i < 120; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
-assert.deepEqual(propTransforms, ['hidden'], 'A hidden feeder stays hidden without per-frame transform writes');
+assert.deepEqual(bowlDraws(), ['remove'], 'A hidden feeder stays hidden without per-frame scene updates');
 render({ ...mealProps, travel: undefined }); renderFrame({ timeSinceLastFrame: 1 / 60 });
-assert.equal(propTransforms.at(-1), 'visible', 'Normal care restores embedded props after a bowl meal');
+assert.equal(bowlDraws().at(-1), 'add', 'Normal care restores embedded props after a bowl meal');
 for (let i = 0; i < 120; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
-assert.deepEqual(propTransforms, ['hidden', 'visible'], 'Restoring the embedded bowl is also a single write');
-console.log('Verified placed-bowl animation hides and restores its embedded bowl independently of the room object.');
+assert.deepEqual(bowlDraws(), ['remove', 'add'], 'Restoring the embedded bowl is also a single write');
+const showAction = name => {
+  render({ ...mealProps, travel: undefined, playback: { kind: 'segment', segment: registry.getSegment(name) } });
+  renderFrame({ timeSinceLastFrame: 1 / 60 });
+};
+showAction('playYarn');
+assert.equal(bowlDraws().at(-1), 'add', 'A departing clip keeps its props through the fade');
+assert.ok(propDraws.at(-1).includes('Mint yarn ball Game prop'), 'The arriving clip has its toy immediately');
+showAction('idle');
+for (let i = 0; i < 60; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
+assert.equal(bowlDraws().at(-1), 'remove');
+const drawn = new Set(catMeshes.map(e => e.name));
+for (const [action, ...names] of propDraws) for (const name of names) {
+  assert.ok(name.endsWith(' Game prop'), 'Skin, expression and fur stay independent of animation props');
+  if (action === 'add') drawn.add(name);
+  else drawn.delete(name);
+}
+assert.ok(![...drawn].some(name => name.endsWith(' Game prop')), 'Idle after an interrupted fade draws no props');
+const updates = propDraws.length;
+for (let i = 0; i < 60; i++) renderFrame({ timeSinceLastFrame: 1 / 60 });
+assert.equal(propDraws.length, updates, 'No scene writes during steady playback');
+delete context.nameComponentManager;
+delete context.scene;
+delete asset.getRenderableEntities;
+console.log('Verified placed meals, normal care, toy transitions and removal of unused skinned props.');
 
 // The spill follows the rendered cat clock, including pauses and the first muzzle contact.
 const mealTime = { value: { name: 'idle', time: 0 } };

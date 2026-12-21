@@ -5,7 +5,7 @@ export function sameRoomDragFeedback(a: RoomPlacementFeedback | undefined, b: Ro
   if (!a || a.candidate.instanceId !== b.candidate.instanceId || a.candidate.modelId !== b.candidate.modelId
     || a.candidate.heading !== b.candidate.heading || a.candidate.scale !== b.candidate.scale
     || a.candidate.collidable !== b.candidate.collidable || a.candidate.supportId !== b.candidate.supportId
-    || a.candidate.wallAxis !== b.candidate.wallAxis || a.snapped !== b.snapped || a.access !== b.access
+    || a.candidate.wallAxis !== b.candidate.wallAxis || a.snapped !== b.snapped || a.rearranging !== b.rearranging || a.access !== b.access
     || a.unsupportedSurfaceId !== b.unsupportedSurfaceId || a.boundaries.length !== b.boundaries.length
     || a.blockers.length !== b.blockers.length) return false;
   if (a.boundaries.some((edge, i) => edge !== b.boundaries[i])) return false;

@@ -1,6 +1,7 @@
 import { catPassage, type CatPassage } from '@/utils/native-cat-traffic';
 import { catFloorRoute, catPassageMap, type Floor } from '@/utils/household';
 import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
+import { catPropGroups, drawCatProps } from '@/utils/native-cat-props';
 import { translated } from '@/utils/apartment-world';
 import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 /* eslint-disable react-hooks/immutability */
@@ -93,7 +94,7 @@ export function useCatModel(skinId?: string, present = true) {
 }
 export function NativeCatActor({ viewport, household, trafficLanes, apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
-  const { transformManager } = useFilamentContext();
+  const { transformManager, scene, nameComponentManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
   useModelShadows(asset, apartmentOffset ? 'cat' : 'full');
   useEffect(() => asset ? registerPickEntities?.('cat', asset.getRenderableEntities()) : undefined, [asset, registerPickEntities]);
@@ -139,16 +140,6 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
   const ears = useMemo(() => asset ? ['ear.L','ear.R'].flatMap(name => {
     const joint=asset.getFirstEntityByName(name);return joint?[joint]:[];
   }) : [], [asset]);
-  const eatingProps = useMemo(() => {
-    if (!asset) return [];
-    const names = ['Bowl base', 'Bowl rim', 'Food', ...Array.from({ length: 14 }, (_, i) =>
-      `Bowl kibble${i ? `.${String(i).padStart(3, '0')}` : ''}`),
-      ...Array.from({ length: 8 }, (_, i) => `Spilled kibble ${i + 1}`)];
-    return names.flatMap(name => {
-      const prop = asset.getFirstEntityByName(`${name} Game prop`);
-      return prop ? [{ entity: prop, transform: transformManager.getTransform(prop) }] : [];
-    });
-  }, [asset, transformManager]);
   const callbacks = useRef({ onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, activityKey });
   useEffect(() => { callbacks.current = { onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, activityKey }; }, [onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, activityKey]);
   const receive = useCallback((kind: 'position' | 'complete' | 'step' | 'ready' | 'roomComplete', data: number[] | number | { key: string; position: Vec3; motion?: CatTravelMotion; toy?: PawObjectTarget }) => {
@@ -193,7 +184,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
     recoveryPosition: undefined as Vec3 | undefined, steering: undefined as ReturnType<typeof movingCatRoute> });
   const commandRevision = useRef<{ id: number; activityKey?: string; segments?: typeof segments; travel?: NativeTravel; homeAnchor?: Vec3 }>({ id: 0 });
   const state = useSharedValue({ id: -1, elapsed: 0, index: 0, complete: false, roomComplete: false, heading: world ? ROOM_VIEW_HEADING : 0, distance: 0,
-    mealHidden: false,
+    propMask: -1,
     position: (initialPosition ?? world?.home ?? [0, 0, 0]) as Vec3, homeAnchor, routeStart: (world?.home ?? [0, 0, 0]) as Vec3, report: 0, ready: false, clip: -1, clipTime: 0, previous: -1, previousTime: 0, blend: 1, blendSeconds: .12,
     recoveringAction: false, recoveryTime: 1, recoveryPose: [] as number[][], recoveryOffsets: [] as ReturnType<typeof catPoseCorrection>[],
     blendApplied: 1, blendEased: false, idleOffset: 0, napReverseEntry: false,
@@ -275,6 +266,8 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       result[animator.getAnimationName(i)] = { index: i, duration: animator.getAnimationDuration(i) };
     return result;
   }, [animator]);
+  const propGroups = useMemo(() => asset && nameComponentManager && catPropGroups(asset, nameComponentManager, clips),
+    [asset, nameComponentManager, clips]);
   const deferredIdle = useSharedValue(0);
   const passageMap = useMemo(() => household && catPassageMap(household), [household]);
   const alternate = useSharedValue<(ReturnType<typeof catWalkTiming> & { path: Vec3[]; id: number }) | undefined>(undefined);
@@ -1978,13 +1971,19 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
     }
     if (pawPositions) pawPositions.value = !request.reduceMotion
       ? frontLegs.map(leg => scenePoint(transformManager.getWorldTransform(leg.paw).translation)) : [];
-    // Meal clips animate the bones, not the 25 mesh transforms. Apply the
-    // visibility override once per change, including the first pose of a new rig.
-    const hideMeal = !!request.travel?.hideEatingProps;
-    if (!frameState.ready || frameState.mealHidden !== hideMeal) {
-      const hidden = hideMeal ? transformManager.createIdentityMatrix().scaling([0, 0, 0]) : undefined;
-      for (const prop of eatingProps) transformManager.setTransform(prop.entity, hidden ?? prop.transform);
-      frameState.mealHidden = hideMeal;
+    if (propGroups) {
+      // Keep every contributing clip's props until the last frame of its
+      // fade, including when a second transition interrupts the first.
+      let mask = propGroups.byClip[clip.index] ?? 0;
+      if (frameState.blendApplied < 1 || pivotFromBow) {
+        mask |= propGroups.byClip[frameState.previous] ?? 0;
+        for (const fade of frameState.interruptedFades) mask |= propGroups.byClip[fade.clip] ?? 0;
+      }
+      if (request.travel?.hideEatingProps) mask &= ~propGroups.meal;
+      // A freshly added asset starts with all its renderables attached.
+      const before = frameState.ready ? frameState.propMask : -1;
+      if (before !== mask) drawCatProps(scene, propGroups, before, mask);
+      frameState.propMask = mask;
     }
     animator.updateBoneMatrices();
     frameState.report += deltaSeconds;
@@ -2036,7 +2035,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
         } : undefined });
     }
     state.value = frameState;
-  }, [viewport, deferredIdle, alternate, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, eatingProps, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+  }, [viewport, deferredIdle, alternate, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, initialPosition, notify, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
   RenderCallbackContext.useRenderCallback(render, [render]);
   return null;
 }

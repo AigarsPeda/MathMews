@@ -1,6 +1,9 @@
 /** Check the actual mobile GLB, rather than only the Blender authoring objects. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createGameLoader } from './game-loader.mjs';
+
+const { catPropGroups } = createGameLoader()('@/utils/native-cat-props');
 
 for (const coat of ['orange', 'grey', 'white']) {
   const file = fs.readFileSync(`assets/3d/native/cat-${coat}.glb`);
@@ -14,6 +17,26 @@ for (const coat of ['orange', 'grey', 'white']) {
     const stride = view.byteStride ?? bytes * size, offset = (view.byteOffset ?? 0) + (a.byteOffset ?? 0);
     return Array.from({ length: a.count }, (_, i) => Array.from({ length: size }, (_, j) => binary[read](offset + i * stride + j * bytes)));
   }
+  // Each prop has one dedicated bone. Cross-check the render groups
+  // against the exported scale keys, independently of mesh/clip ordering.
+  const meshes = model.nodes.filter(node => node.mesh !== undefined);
+  const clips = Object.fromEntries(model.animations.map(({ name }, index) => [name, { index }]));
+  const props = catPropGroups({ getRenderableEntities: () => meshes }, { getEntityName: e => e.name }, clips);
+  const parts = meshes.filter(node => node.name.endsWith(' Game prop'));
+  assert.equal(props.groups.flat().length, parts.length);
+  for (const part of parts) {
+    const primitive = model.meshes[part.mesh].primitives[0];
+    const bone = model.skins[part.skin].joints[accessor(primitive.attributes.JOINTS_0)[0][0]];
+    const group = props.groups.findIndex(entities => entities.includes(part));
+    assert.ok(group >= 0, part.name);
+    for (const [index, animation] of model.animations.entries()) {
+      const channel = animation.channels.find(({ target }) => target.node === bone && target.path === 'scale');
+      const scales = accessor(animation.samplers[channel.sampler].output);
+      const visible = scales.some(scale => scale.some(value => Math.abs(value) > .00001));
+      assert.equal(!!(props.byClip[index] & (1 << group)), visible, `${coat}/${animation.name}: ${part.name}`);
+    }
+  }
+  console.log(`${coat}: verified ${parts.length} prop meshes across ${model.animations.length} clips`);
   const node = model.nodes.find(n => n.name === 'Game cat skin');
   assert.ok(node, `${coat}: a single connected body skin is exported`);
   const mesh = model.meshes[node.mesh];
