@@ -23,6 +23,8 @@ import { PuzzleProgress } from "@/components/puzzle/PuzzleProgress";
 import { PuzzleContentTransition } from "@/components/puzzle/PuzzleContentTransition";
 import { PuzzleTaskView } from "@/components/puzzle/PuzzleTaskView";
 import { ResultOverlay } from "@/components/puzzle/ResultOverlay";
+import { GameResultScene } from "@/components/puzzle/result-scenes/ResultScene";
+import { practiceResult } from "@/components/puzzle/result-scenes/catalog";
 import { ChallengeClock, TimedChallengeActions, TimedChallengeIntro } from "@/components/puzzle/TimedChallenge";
 import { VisualHelpSheet } from "@/components/puzzle/VisualHelpSheet";
 import { RevealPlayContext } from "@/components/puzzle/kit/RevealSurface";
@@ -249,7 +251,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   session: LearningSession; replaySession?: boolean;
   proofAudit?: PlayProofAudit;
   qaDraft?: (puzzle: Puzzle) => ReturnType<typeof puzzleQADraft>;
-  preview?: { onExit: () => void; onRepeat: () => void; onNext: () => void };
+  preview?: { onExit: () => void; onRepeat: () => void; onNext: () => void; continueLabel?: string };
   /** Native layout review only; observing does not change the screen or player state. */
   onLayoutMeasured?: (measurement: PuzzleLayoutMeasurement) => void;
 }) {
@@ -280,7 +282,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const [puzzle, setPuzzle] = useState(() => shufflePuzzleChoices(puzzles[sessionIndex],
     `${level.id}-${sessionIndex}-${progress.puzzleStreak}`));
   const fixture = useMemo(() => qaDraft?.(puzzle), [qaDraft, puzzle]);
-  const [snapshot, setSnapshot] = useState<(CheckedAttempt & { submissionId: string; stage: { key: string; height: number } }) | null>(null);
+  const [snapshot, setSnapshot] = useState<(CheckedAttempt & { submissionId: string; previousPuzzleDay?: string; challengeId?: string; stage: { key: string; height: number } }) | null>(null);
   const [decimalCells, setDecimalCells] = useState<readonly number[]>(fixture?.arrangement.decimalCells ?? []);
   const [input, setInput] = useState(() => createLiveDraft(puzzle, fixture));
   const { response: responseValue, distribution, pairIndices } = input;
@@ -304,6 +306,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   }, []);
   const [answered, setAnswered] = useState(false);
   const [openResult, setOpenResult] = useState(false);
+  const [dismissedTimeout, setDismissedTimeout] = useState<string>();
   const markSolutionShown = useCallback(() => { proofAudit?.record({ phase: 'completed' }); }, [proofAudit]);
   // "Watch again" restarts the reveal; the result sheet waits for it to settle again.
   const liveFeedback = !preview && !onLayoutMeasured;
@@ -367,7 +370,11 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const draft = useMemo(() => ({ ...input, shaded: fractionPieces }), [input, fractionPieces]);
   const [isCorrect, setIsCorrect] = useState(false);
   const [coinsEarned, setCoinsEarned] = useState(0);
-  const [retryCount, setRetryCount] = useState(0);
+  const [{ count: retryCount, spentLastLife }, setMistakes] = useState({ count: 0, spentLastLife: false });
+  const lastLife = lives.current === 1;
+  const recordMistake = useCallback(() => {
+    setMistakes(previous => ({ count: previous.count + 1, spentLastLife: lastLife }));
+  }, [lastLife]);
   const [showVisualHelp, setShowVisualHelp] = useState(false);
   const [showLives, setShowLives] = useState(false);
   const resetAttempt = useCallback((nextPuzzle: Puzzle) => {
@@ -378,7 +385,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     setFractionSelectedSlices([]);
     setLastAttempt(null);
     setEditingRetry(false);
-    setRetryCount(0);
+    setMistakes({ count: 0, spentLastLife: false });
     setIsDraggingTile(false);
     setOpenResult(false);
     setAnswered(false);
@@ -671,7 +678,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     } else if (everydayModel?.kind === 'clock' && focusOffset > 0) {
       taskScroll.current?.scrollTo({ y: focusOffset, animated: false });
     }
-    setSnapshot({ ...attempt, submissionId, stage: { key: stageKey, height: entryHeight } });
+    const challengeId = run?.status === "active" && run.puzzleId === puzzle.id ? run.id : undefined;
+    setSnapshot({ ...attempt, submissionId, challengeId, previousPuzzleDay: progress.lastPuzzleDay, stage: { key: stageKey, height: entryHeight } });
     if (correct) {
       setAnswered(true);
       setLastAttempt(null);
@@ -679,10 +687,10 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       setEditingRetry(false);
       const hint = getPuzzleAttemptHint(puzzle, draftAnswer, retryCount + 1);
       setLastAttempt({ key: draftKey, hint: hint ? [t(`play.attemptHints.${hint.key}`), hint.detailKey ? t(`play.attemptHints.${hint.detailKey}`) : null].filter(Boolean).join(" ") : puzzle.hint });
-      setRetryCount(count => count + 1);
+      recordMistake();
       attemptId.current = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     }
-  }, [canCheck, draftAnswer, draftKey, puzzle, proofAudit, locale, fontScale, reducedMotion, answerPuzzle, t, retryCount, liveFeedback, displayQuestion, draft, fractionSelectedSlices, decimalCells, distribution, stageKey, entryHeight, everydayModel, focusOffset]);
+  }, [canCheck, draftAnswer, draftKey, puzzle, run, progress.lastPuzzleDay, recordMistake, proofAudit, locale, fontScale, reducedMotion, answerPuzzle, t, retryCount, liveFeedback, displayQuestion, draft, fractionSelectedSlices, decimalCells, distribution, stageKey, entryHeight, everydayModel, focusOffset]);
 
   const autoSubmitted = useRef(false);
   const changeChallengeAnswer = useCallback((next: ChallengeAnswer | null) => {
@@ -702,9 +710,9 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     const accepted = applyAnswerResult({ correct: false, puzzle, haptics: liveFeedback,
       attemptId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       answerPuzzle, setCoinsEarned, setIsCorrect });
-    if (accepted) setRetryCount(count => count + 1);
+    if (accepted) recordMistake();
     return accepted;
-  }, [answerPuzzle, puzzle, liveFeedback]);
+  }, [answerPuzzle, puzzle, liveFeedback, recordMistake]);
 
   // A changed draft permits a new attempt while preserving every placed piece.
   useEffect(() => {
@@ -765,6 +773,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
 
   const handleContinue = useCallback(() => {
     if (expired && run) {
+      setDismissedTimeout(run.id);
       setAnswered(false);
       router.setParams({ level: run.levelId, phase: undefined });
       return;
@@ -815,6 +824,13 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       <DiagramIcon name="cat" size={28} />
     </View> : <DiagramIcon name="book" size={28} />}
   </Pressable>;
+  const sceneContext = { lessonId: lesson.id, position: position.current, retries: retryCount };
+  // Wait for settlement to know whether the timer also spent the last life.
+  const timeoutId = expired && run?.status === "expired" ? `timeout-${run.id}` : undefined;
+  const practiceScene = !answered && (!expired || (timeoutId && dismissedTimeout !== run?.id)) && practiceResult({
+    ...sceneContext, attempt: `${initialAttemptId}-${puzzle.id}`, hasLives, timeoutId,
+    canEncourage: !spentLastLife && challengePlayable && (offerRetry || puzzle.type === "find_all_pairs"),
+  });
   const answerDock = challengePlayable ? (
     <View collapsable={false} testID="play-answer-dock" onLayout={event => setDockHeight(event.nativeEvent.layout.height)} nativeID={proofAudit && scrollDenseProof ? "play-proof-scrolling-dock" : undefined} style={[styles.answerDock, (compactQuestion || keypadOpen || checkedQuantityBoard) && styles.compactDock]}>
       {playback && !retainingShoppingEditor && <PlaybackDock host={captionHost} nativeID={proofAudit && "play-proof-caption"} />}
@@ -915,6 +931,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
         </View>
         {run?.status === "active" && run.mode !== "untimed" && (atChallenge || inTimedRun) ? <ChallengeClock milliseconds={run.deadlineAt - now} /> : null}
 
+        {practiceScene && <GameResultScene key={practiceScene.submissionId} result={practiceScene} preview={!!preview} compact />}
+
         <View testID="play-model-stage" style={[styles.proofStage, !playback && styles.editingStage]}>
         <ScrollView
           ref={taskScroll}
@@ -938,7 +956,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             updateQuestionLink();
           } : undefined}
           scrollEventThrottle={capacity ? 32 : undefined}
-          scrollEnabled={!isDraggingTile && (!missed || (hasQuestionShortcut && contentHeight > scrollHeight + 1))}
+          scrollEnabled={!isDraggingTile && (!missed || ((hasQuestionShortcut || !!practiceScene) && contentHeight > scrollHeight + 1))}
           style={styles.scroll}
           contentContainerStyle={styles.scrollFill}
           showsVerticalScrollIndicator={false}
@@ -1065,6 +1083,13 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
         {answered && !showingSolution ? (
           <ResultOverlay
             visible
+            artwork={<GameResultScene key={timeoutId ?? snapshot?.submissionId} preview={!!preview} result={{
+              ...sceneContext, correct: isCorrect && !expired, levelComplete: lessonFinished,
+              submissionId: timeoutId ?? snapshot?.submissionId,
+              support: expired && !hasLives ? "outOfLives" : undefined,
+              streakDays: snapshot?.correct && snapshot.previousPuzzleDay !== progress.lastPuzzleDay ? progress.streak : undefined,
+              challengeComplete: run?.status === "completed" && run.id === snapshot?.challengeId && run.puzzleId === puzzle.id,
+            }} />}
             decorationLessonId={earnedDecoration?.lessonId}
             correct={isCorrect && !expired}
             petType={pet.type}
@@ -1089,7 +1114,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             onBuyLife={undefined}
             coins={wallet.coins}
             {...(preview && {
-              continueLabel: t("developer.nextTopic"),
+              continueLabel: preview.continueLabel ?? t("developer.nextTopic"),
               onContinue: preview.onNext,
               secondaryLabel: t("developer.repeatPuzzle"),
               onGoHome: preview.onRepeat,

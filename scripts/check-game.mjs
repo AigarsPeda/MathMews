@@ -29,6 +29,7 @@ const core = [
   "check-puzzle-clarity",
   "check-puzzle-drag",
   "check-result-dismissal",
+  "check-result-scenes",
   "check-answer-feedback",
   "check-locales",
   "check-help-examples",

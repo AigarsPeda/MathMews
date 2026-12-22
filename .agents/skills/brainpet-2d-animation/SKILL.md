@@ -1,11 +1,19 @@
 ---
 name: brainpet-2d-animation
-description: Create, refine and review BrainPet's textured 2D character animations and between-puzzle reactions for Alekss, Mija, Maple and the orange cat, including Blender renders, poses, facial expressions and paw motion. Use for 2D previews and staging. For native room animation and shipped GLBs use brainpet-animation.
+description: Create, revise and review BrainPet’s textured 2D reactions for puzzles, levels, challenges, mistakes, lives and daily streaks. Use for character acting in Blender, transparent WebP, timed dialogue, gameplay selection and gallery previews. For 3D room animation and GLBs use brainpet-animation.
 ---
 
 # BrainPet 2D reactions
 
-Work from the repository root. Read the [shot index](../../../prototypes/characters-2d/README.md) for the latest editable source, frame ranges and earlier cuts. Use a copy for experiments. Keep the existing game assets and the comparison version intact when making a prototype.
+Work from the repository root. Start with the [shot index](../../../prototypes/characters-2d/README.md). For new everyday scenes use the [series generator](../../../prototypes/characters-2d/ikdiena/serija.py) and [build, export and gameplay guide](references/result-scenes.md). For a revision, use that shot’s original builder or marked timeline. Work in a fresh directory until the candidate passes review. Keep prototypes separate from the playable catalog.
+
+## Match the result screen
+
+The approved look is the live transparent artwork in [ResultScene](../../../components/puzzle/result-scenes/ResultScene.tsx). Compare the [glance](../../../components/puzzle/result-scenes/media/alekss-mija.webp), [jump](../../../components/puzzle/result-scenes/media/kakis.webp) and [Maple's response](../../../components/puzzle/result-scenes/media/mija-maple.webp) at phone size. Earlier MP4s document timing and poses. Their beige studio walls, floors and rectangular frames belong to those previews.
+
+- Keep the mint-to-white result gradient visible through the artwork. Use soft contact shadows beneath feet and props. Check the edges of fine fur, whiskers, glasses, hoops and the cap against the actual gradient. For busts, use a shallow curved lower edge and keep stray tail tips out of the crop.
+- Give each speaker a short, natural line tied to the action and outcome. Leave room for the puzzle explanation. Use the app's separate white, mint-outlined bubble with its tip pointing at the speaker. A single pet can speak beside the pose. Pairs speak above it. In a dialogue, time the response to the second actor's movement and keep both lines readable at rest.
+- The [play screen](../../../app/play.tsx) uses these scenes in regular gameplay. Keep only the [gallery](../../../scripts/native/result-scenes/fixture.tsx) and trial level in developer mode. Test the actual outcome, including the compact feedback above a live puzzle where applicable. Keep Continue available immediately. Check replay and Reduce Motion.
 
 ## Match the cast
 
@@ -20,17 +28,50 @@ Preserve the quiet, warm, tactile style across ages. Prefer a diffuse key, subtl
 
 ## Direct a reaction
 
-Choose one readable response to the puzzle result. Let one actor notice, then the other respond after a short pause. Give the first and last poses enough time to read on a phone. Keep the response visible with sound off and without text, stars, hearts, sparkles or confetti. For pacing, the exchange of looks in [Alekss and Mija](../../../prototypes/characters-2d/locitavas/alekss-mija.mp4) is a useful reference.
+Choose one readable response to the puzzle result. Start with a moment from daily life. Let one actor notice, then the other respond after a short pause. Give the first and last poses enough time to read on a phone. Check that the acting still reads with the dialogue hidden and sound off. Skip stars, hearts, sparkles and confetti. For pacing, the exchange of looks in [Alekss and Mija](../../../prototypes/characters-2d/locitavas/alekss-mija.mp4) is a useful reference.
 
+- Stage the action around an eye line. In [Maple learns to shake](../../../components/puzzle/result-scenes/media/kepa.webp), Alekss turns sideways, offers an open hand and waits. In [Mija strokes the cat](../../../components/puzzle/result-scenes/media/glasts.webp), the three-quarter angle leaves her expression and the cat's closed eyes visible together. Turn the torso and shoulders toward the other actor, check sleeve clearance and keep the hand in contact as the animal moves. Avoid a line of actors posing for the camera.
+- Let a prop drive a short sequence when it helps. In [the vase](../../../components/puzzle/result-scenes/media/vaze.webp), the cat looks away, its tail brushes the vase, the flower falls, and only then does the cat react. Preserve weight, settling and soft shadows through contact. Use the character's own words. Avoid narration of the visible pose. Time a punchline after its cause.
 - Turn from the base of the skull. The shoulders follow. Check the jaw flowing into the neck, skin entering the collar, compressed fur under the strap, and the bell staying attached. Test a held tilt and the return. When two actors touch, inspect the approach, contact, hold and release.
 - For a hop, begin with a weight-bearing stance. Plan chest and pelvis paths separately. Bend elbows and hocks, keep toes planted through the push, and hold limb lengths and paw volume through flight. Keep a slight offset between the front paws. Reach for the floor, plant, then let the shoulders absorb the landing. The tail follows the transfer of weight. Avoid stretching the whole character or interpolating a seated silhouette into flight.
-- Watch the result at normal speed and phone size first. Check the pose either side of contact at half speed and step through any apparent sliding. If a paw disappears only in the shot, inspect overlap and camera angle before changing anatomy. For feedback, show the revised motion alongside the prior cut at the same time and scale when practical. Describe visible issues and the tests performed. A numerical self-rating is subjective.
+- For seated poses, size the furniture to the cast. Check seat height against each shin, the cushion against the hips and the backrest against the shoulders. Verify planted soles stay on the ground through every lean and paws have support on the actual armrest. Compare the [bench and armchair at fixed camera scale](../../../prototypes/characters-2d/ikdiena/mebeles.png). Review the full silhouette at phone size.
+
+## Check faces and rhythm in motion
+
+- Inspect the final transparent export at result-sheet size, then step through every crossing from approach through separation. Check eyes, muzzle, mouth, glasses, ears, hands and paws against handles, straps, sleeves, the other actors and the crop. Check the still too. Look for intersections, floating pieces and edges that merge for even one frame. In [the shopping bags](../../../components/puzzle/result-scenes/media/soma.webp), check local frames 45–64 and the final turn. The cat emerges in front of the handle and stays inside the bag. Adjust depth, path or camera first. If hiding a face is the joke, establish it clearly and show the reaction after the reveal.
+- Block the rhythm before rendering. Mark anticipation, the fastest part of the gesture, contact, recovery and the reaction. Compare positions at **equal time intervals**. Let a dropped ball gather speed, rebound immediately, slow near the apex and lose height on each bounce. A reaching hand accelerates, brakes for a gentle touch or follows through after an impact. Let the wrist, fur and second actor settle on their own beats. Keep planted feet and palm contacts locked. Vary the pauses and accents across adjacent clips.
+- Animate independent actions on their own curves in Blender. For final shot pacing use the [exposure map and export instructions](references/result-scenes.md#time-the-shot). A single speed change applied to a shot cannot correct a stiff joint or two actors moving in lockstep. Check native playback, dialogue and replay after export.
+
+## Score every animation before delivery
+
+After creating or revising an animation, watch the entire rendered clip at normal speed and phone size. Inspect contact and release at half speed and step through any apparent sliding. If a paw disappears, check overlap and camera angle before changing anatomy.
+
+For app delivery, check the first play and replay against the actual gesture. A correct WebP duration cannot guarantee smooth playback. Check the first **readable** instant of each line, including the fade, and whether replay appears before motion ends. A late line on a smooth clip needs a different cue. If playback stalls while dialogue advances, investigate the player before retiming the animation. See the [native playback review](../../../prototypes/characters-2d/parbaude-lietotne.md). Record device, language, playback smoothness and cue timing separately from the source scores. Require at least 96 on each applicable playback check as well. Keep pending issues visible when only the source was rechecked.
+
+**Mark a scene complete only when all seven criteria individually score at least 96/100.** Rate each criterion from 0 to 100 for each scene independently. Apply the threshold before rounding. A higher overall score cannot compensate for a criterion below 96.
+
+- Visual style and fidelity to the character references, including proportions, textures and silhouette.
+- Story clarity and relevance to the puzzle result.
+- Natural motion, including joint movement, weight and balance.
+- Readable emotion through gaze, expression and posture.
+- Interaction with other characters, props or the ground, including contact and release.
+- Visibility in motion. Facial features and limb silhouettes stay legible through every pose, without accidental occlusion, clipping or broken joins.
+- Rhythm and acceleration. Speed and spacing suit the action, with distinct changes of pace, believable impacts, pauses and follow-through. Compare at least two neighboring clips for repeated cadence.
+
+Report all seven scores and their equally weighted mean for each scene. Record the evidence in the [scene review](../../../prototypes/characters-2d/vertejums.md) for shipped clips. Use local frame numbers or timestamps measured in the final export. Record any intentional occlusion and the beats used to judge timing. Automated checks verify assets and triggers. They cannot establish a visual score.
+
+If any criterion scores below 96, identify the visible issue for each failing criterion, revise the animation, render it again and reassess all seven criteria. Repeat until every criterion passes. When practical, compare both versions side by side at the same time and scale. Raise a score only when the new render shows an improvement. If blocked, report the actual scores and remaining issues and mark the scene incomplete. Leave unviewed clips unscored and incomplete.
 
 ## Reuse the 2D stage
 
-The [editable stage](../../../prototypes/characters-2d/locitavas/locitavas.blend) uses orthographic Blender shots at 30 fps. In a working copy, use the timeline markers and preserve hard cuts. Each actor has a position, body and head control. The cat has separate standing and seated meshes sharing the same face controls. Key visibility in both viewport and render. For jumps use the standing mesh with the armature `K · Lēciens`. Its three-bone chains drive the four legs, including the toe blocks. Inspect poses in the camera before exporting. Use the existing 1280 × 720 framing unless the target specifies another size.
+The editable stages use orthographic cameras at 30 fps. Use timeline markers and preserve hard cuts. Each actor has position, body and head controls.
 
-The helpers below use the object names in this stage. Run Blender in a separate background process. Set `BLENDER` to the executable if it is outside PATH. On macOS a typical path is `/Applications/Blender.app/Contents/MacOS/Blender`.
+- For the generated series, inspect `build_snauda` for all four seated actors, `build_gramata` for a book and a sleeping cat, `build_treneris` for running, and `build_simts` for an ensemble reveal. The generator starts from Pilnā augumā and creates a separate 640 × 480 scene, starting at frame 1. Regenerate from the builder after changing it. Keep the builder as the editable source of truth.
+
+- For the original close-ups and cat jump, start from [Locītavas](../../../prototypes/characters-2d/locitavas/locitavas.blend). The cat has separate standing and seated meshes sharing the same face controls. Key visibility in both viewport and render. For jumps use the standing mesh with the armature `K · Lēciens`. Its three-bone chains drive the four legs, including the toe blocks.
+- For standing people, full figures and everyday interactions, start from [Pilnā augumā](../../../prototypes/characters-2d/pilna-auguma/pilna-auguma.blend). Keep the square frame for tall subjects. Use `Sleeve`, `Forearm` and `Palma` on each side for arm gestures. Check palm contact from the front and side, bend the elbows, keep feet planted and check the jacket hem during a bend. Maple has separate `Priekšķepa` controls. Check that a moving paw reads separately from the tail. Inspect the widest pose, including shoes, ears, fingertips, whiskers and shadow, before choosing a crop.
+
+The helpers below use the object names in Locītavas. Run Blender in a separate background process. Set `BLENDER` to the executable if it is outside PATH. On macOS a typical path is `/Applications/Blender.app/Contents/MacOS/Blender`.
 
 ```sh
 stage=prototypes/characters-2d/locitavas/locitavas.blend

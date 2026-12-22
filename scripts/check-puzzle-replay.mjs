@@ -72,7 +72,7 @@ function harness() {
   function load(id) {
     if (id in mocks) return mocks[id];
     // Components render as named views; *Context exports are real contexts; lower-case helpers are false predicates.
-    if (id.startsWith('@/components/')) return new Proxy({}, { get: (_, name) => {
+    if (id.startsWith('@/components/') && id !== '@/components/puzzle/result-scenes/catalog') return new Proxy({}, { get: (_, name) => {
       const key = String(name);
       if (key.endsWith('Context')) return (contexts[key] ??= React.createContext({}));
       return /^[a-z]/.test(key) ? () => false : view(name);
@@ -92,6 +92,7 @@ function harness() {
   const paths = load('@/constants/puzzle-path'), timer = load('@/utils/timed-challenge');
   const storage = load('@/utils/game-storage'), operations = load('@/utils/game-operations');
   const puzzles = load('@/constants/puzzles');
+  const { selectScene } = load('@/components/puzzle/result-scenes/catalog');
   const PlayScreen = load('@/app/play').default;
   const root = renderer.createContainer({}, 0, null, false, null, '', error => { throw error; }, error => { throw error; }, () => {});
   save = storage.createDefaultGameSave();
@@ -124,6 +125,12 @@ function harness() {
       assert.equal(probes.has('Redirect'), false, 'Valid replay entry never redirects to the map');
     },
     props(name) { return probes.get(name); },
+    scene() {
+      const props = probes.get('ResultOverlay')?.artwork?.props ?? probes.get('GameResultScene');
+      if (!props) return;
+      assert.equal(props.preview, false, 'Regular gameplay selects a live scene');
+      return selectScene(props.result);
+    },
     async start(mode = 'timed') {
       await act(() => probes.get('TimedChallengeActions').onModeChange(mode));
       await act(() => probes.get('TimedChallengeActions').onStart());
@@ -245,6 +252,9 @@ for (const replay of [false, true]) for (const mode of ['timed', 'untimed']) tes
     if (index === 7) await h.start(mode);
     assert.equal(h.props('PuzzleTaskView').puzzle.id, lesson.levels[index].puzzleIds[0]);
     await h.answer();
+    const expected = index === (mode === 'timed' ? 9 : 7) ? 'challenge'
+      : index === 9 ? 'level' : (index + 1) % 3 === 0 ? 'milestone' : 'solved';
+    assert.equal(h.scene()?.moment, expected, 'Unexpected result scene for task ' + (index + 1));
     assert.equal(h.props('ResultOverlay').continueLabel, index < 9 ? 'play.nextPuzzle' : 'puzzlePathDesign.nextLevel');
     assert.equal((h.props('CheckedPuzzleReveal')?.snapshot ?? h.props('PuzzleTaskView')?.checkedAttempt)?.puzzle.id, lesson.levels[index].puzzleIds[0]);
     if (replay) assert.deepEqual(clone(h.save.progress.catPlanRewardsClaimed), rewardIds, 'Replay never duplicates a furnishing');
@@ -268,7 +278,10 @@ test('expiry beneath an open replay result retries the checkpoint and retains le
   complete(h, lesson);
   const baseline = clone(h.save.progress.completedPuzzleIds), coins = h.save.wallet.coins;
   await h.enter(lesson, lesson.levels[7], true); await h.start(); await h.answer();
+  const previousKey = h.props('ResultOverlay').artwork.key;
   await h.advance(180000);
+  assert.notEqual(h.props('ResultOverlay').artwork.key, previousKey, 'Expiry replaces an open success scene');
+  assert.equal(h.scene()?.moment, 'retry');
   assert.equal(h.props('ResultOverlay').continueLabel, 'timedChallenge.retry');
   assert.equal(h.save.progress.lives.current, 2);
   assert.equal(h.save.wallet.coins, coins);
@@ -276,9 +289,37 @@ test('expiry beneath an open replay result retries the checkpoint and retains le
   assert.equal(h.paths.isPathAvailable(second, h.save.progress), true);
   await h.next();
   assert.ok(h.props('TimedChallengeActions'), 'The checkpoint offers a new run');
+  assert.equal(h.scene(), undefined, 'Dismissing the expired result should not play it twice');
   await h.start('untimed');
   await h.answer(); await h.next();
   assert.equal(h.props('PuzzleTaskView').puzzle.id, lesson.levels[8].puzzleIds[0]);
+  await h.dispose();
+});
+
+for (const lives of [1, 3]) test('timer expires while solving with ' + lives + ' lives', async () => {
+  const h = harness(), [lesson] = h.paths.getTopicPaths('easy', 'cat-plans');
+  complete(h, lesson);
+  h.save = { ...h.save, progress: { ...h.save.progress, lives: { ...h.save.progress.lives, current: lives } } };
+  await h.enter(lesson, lesson.levels[7], true);
+  await h.start();
+  await h.advance(180000);
+  assert.equal(h.props('ResultOverlay'), undefined);
+  assert.equal(h.scene()?.moment, lives === 1 ? 'outOfLives' : 'retry');
+  assert.ok(h.props('GameResultScene').compact);
+  await h.dispose();
+});
+
+test('the first solve of the day celebrates a streak only once', async () => {
+  const h = harness(), [lesson] = h.paths.getTopicPaths('easy', 'cat-plans');
+  const yesterday = new Date(h.now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  h.save = { ...h.save, progress: { ...h.save.progress, lastPuzzleDay: h.operations.puzzleDay(yesterday), streak: 99 } };
+  await h.enter(lesson, lesson.levels[0], false);
+  await h.answer();
+  assert.equal(h.scene()?.id, 'simts');
+  await h.next();
+  await h.answer();
+  assert.equal(h.scene()?.moment, 'solved');
   await h.dispose();
 });
 
@@ -295,7 +336,9 @@ test('wrong answers in a timed replay retain the task and clock', async () => {
   assert.equal(h.save.progress.challengeAttempt.deadlineAt, deadline);
   assert.equal(h.props('PuzzleButton').label, 'play.tryAgain');
   await act(() => h.props('PuzzleButton').onPress());
-  await h.answer(); await h.next();
+  await h.answer();
+  assert.equal(h.scene()?.moment, 'recovered');
+  await h.next();
   assert.equal(h.props('PuzzleTaskView').puzzle.id, lesson.levels[8].puzzleIds[0]);
   await h.dispose();
 });

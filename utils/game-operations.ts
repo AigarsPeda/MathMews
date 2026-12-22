@@ -14,7 +14,7 @@ import { recordTopicAttempt } from "@/utils/topic-stats";
 import { applyLifeRegen, loseLife } from "@/utils/lives";
 import { getTimedRunReward, isChallengeOpen, settleChallengeTimeout } from "@/utils/timed-challenge";
 
-function puzzleDay(date: Date): string {
+export function puzzleDay(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
 }
 

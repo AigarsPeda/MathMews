@@ -18,6 +18,8 @@ def options():
     p.add_argument("--actor", choices=CAST)
     p.add_argument("--views", nargs="+", choices=["shot", *ANGLES], default=["shot"])
     p.add_argument("--body", action="store_true", help="Full-body framing for the cat jump")
+    p.add_argument("--planted", nargs="+", choices=["A", "M"],
+                   help="Check both shoes of each named actor on the ground over the requested frame range")
     p.add_argument("--width", type=int, default=704)
     args = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
     if set(args.views) - {"shot"} and not args.actor:
@@ -27,8 +29,35 @@ def options():
     return args
 
 
+def check_feet(scene, actors, first, last):
+    """Verify flat planted poses in the full-body rig. Floor z=0. Allow half an output pixel."""
+    shoes = {}
+    for actor in actors:
+        for side in (-1, 1):
+            name = f"{actor} · Foot{side}"
+            foot = bpy.data.objects[name]
+            sole, = (obj for obj in foot.children_recursive if obj.name.startswith("Outsole"))
+            shoes[name] = sole
+    anchors = {}
+    for frame in range(first, last + 1):
+        scene.frame_set(frame)
+        tolerance = 0.5 * scene.camera.data.ortho_scale / scene.render.resolution_x
+        for name, shoe in shoes.items():
+            transform = shoe.matrix_world
+            z = min((transform @ vertex.co).z for vertex in shoe.data.vertices)
+            center = transform.translation
+            anchor = anchors.setdefault(name, center)
+            if abs(z) > tolerance or (center - anchor).length > tolerance:
+                raise ValueError(f"{name}, frame {frame}: bottom {z:.2f}, drift {(center - anchor).length:.2f}")
+    print(f"Checked {len(shoes)} planted shoes over frames {first}–{last}")
+
+
 def review(args):
     scene = bpy.context.scene
+    if min(args.frames) < scene.frame_start or max(args.frames) > scene.frame_end:
+        raise ValueError("Requested frames outside this timeline")
+    if args.planted:
+        check_feet(scene, args.planted, min(args.frames), max(args.frames))
     camera = scene.camera
     objects = bpy.data.objects
     output = args.out.resolve()
@@ -42,8 +71,9 @@ def review(args):
     scene.render.image_settings.media_type = "IMAGE"
     scene.render.image_settings.file_format = "PNG"
     scene.render.resolution_percentage = 100
+    height_ratio = scene.render.resolution_y / scene.render.resolution_x
     scene.render.resolution_x = args.width
-    scene.render.resolution_y = round(args.width * 9 / 16)
+    scene.render.resolution_y = round(args.width * height_ratio)
     scene.eevee.taa_render_samples = 8
     for view in dict.fromkeys(args.views):
         hidden = []
@@ -56,8 +86,6 @@ def review(args):
                     collection.hide_render = True
                     hidden.append(collection)
         for frame in args.frames:
-            if not scene.frame_start <= frame <= scene.frame_end:
-                raise ValueError(f"{frame} outside this timeline")
             scene.frame_set(frame)
             scene.camera = camera
             if view != "shot":

@@ -10,7 +10,7 @@ import { LIFE_BUY_COST } from "@/constants/game";
 import type { PetAnimationState, PetType } from "@/types/game";
 import type { PuzzleCatReaction } from "@/constants/puzzle-cat-reactions";
 import { moderateScale } from "@/utils/scale";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -23,6 +23,7 @@ type ResultOverlayProps = {
   catReaction?: PuzzleCatReaction;
   petName: string;
   encouragement: string;
+  artwork?: ReactNode;
   message: string;
   detail: string;
   summary?: string;
@@ -48,6 +49,7 @@ export function ResultOverlay({
   catReaction,
   petName,
   encouragement,
+  artwork,
   message,
   detail,
   summary,
@@ -100,7 +102,8 @@ export function ResultOverlay({
       {contentHeight => <View style={[styles.screen, contentHeight !== undefined && { height: contentHeight, flex: 0 }]}>
         <PuzzleHeaderGlow color={GameColors.rewardGlow} />
         <ScrollView style={styles.body} nestedScrollEnabled={Platform.OS === "android"} contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
-          {decorationLessonId ? <CatPlanDecoration lessonId={decorationLessonId} earned /> : <PuzzleCatCompanion key={`${visible}-${petMood}-${catReaction}-${encouragement}`} petType={petType}
+          {artwork}
+          {decorationLessonId ? <CatPlanDecoration lessonId={decorationLessonId} earned /> : !artwork && <PuzzleCatCompanion key={`${visible}-${petMood}-${catReaction}-${encouragement}`} petType={petType}
             catSkinId={catSkinId} mood={petMood} reaction={catReaction} petName={petName} message={encouragement} portraitSize={180} />}
 
           <Text
