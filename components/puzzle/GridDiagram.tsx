@@ -112,7 +112,7 @@ export function GridDiagram({ model, onSolutionShown, instruction, cellCue, rend
 
   const done = solving && beats.settled;
   const location = (cell: number) => t('everyday.gridLocation', { row: Math.floor((cell - 1) / n) + 1, column: (cell - 1) % n + 1 });
-  return <DiagramSurface playing={solving} beats={beats}><View style={styles.wrap}>
+  return <DiagramSurface playing={solving} beats={beats}><View style={[styles.wrap, !help && styles.illustrated]}>
     {instruction && (model.task === 'translate'
       ? instruction === '?' ? <UnknownWell size="sm" /> : <View style={styles.moveChip}><Text style={styles.moveText}>{instruction}</Text></View>
       : <View accessibilityElementsHidden={checked} importantForAccessibility={checked ? 'no-hide-descendants' : 'auto'}
@@ -129,7 +129,7 @@ export function GridDiagram({ model, onSolutionShown, instruction, cellCue, rend
             width: pitch - 2 * inset, height: pitch - 2 * inset, r: Shape.tile(pitch) };
           return <Group key={i}>
             <RoundedRect {...face} color={Shape.emptyLip} />
-            <RoundedRect {...face} height={Math.max(0, face.height - Shape.lip)} color={Shape.empty} />
+            <RoundedRect {...face} height={Math.max(0, face.height - Shape.lip)} color={Quantity.teal.soft} />
           </Group>;
         })}
         <Group>
@@ -193,6 +193,7 @@ function turnArrowPaths(cx: number, cy: number, radius: number, clockwise: boole
 
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 6, gap: 3 },
+  illustrated: { gap: Shape.space.group },
   moveChip: { alignSelf: 'center', borderRadius: 16, backgroundColor: Quantity.violet.soft, paddingHorizontal: 12, paddingVertical: 3 },
   cellNumber: { color: C.text, fontSize: 28, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
   moveText: { color: C.text, fontSize: 20, fontWeight: '800', textAlign: 'center' },

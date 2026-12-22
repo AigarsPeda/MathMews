@@ -1,4 +1,4 @@
-import { UnknownWell } from '../kit/PuzzleKit';
+import { Coin } from '../art/details';
 import { HelpProofContext } from '../kit/HelpProofContext';
 import { useContext, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -6,7 +6,8 @@ import { Ink, Quantity } from '@/constants/puzzle-theme';
 import { useLocale } from '@/contexts/LocaleProvider';
 import { moneyWidth } from '@/utils/money-tape';
 import { formatPriceTicket, type MoneyModel } from '@/utils/puzzle-money';
-import { MoneyCoin, MoneyDiagramIcon } from '../MoneyCoin';
+import { MoneyDiagramIcon } from '../MoneyCoin';
+import { PuzzleText } from '../PuzzleText';
 
 /** One column: every money row is exactly this wide and centred. */
 export function useMoneyWidth() {
@@ -42,21 +43,49 @@ function cardSize(count: number, width: number) {
   return Math.min(104, Math.floor((width - CARD_GAP * (count - 1)) / count));
 }
 
-export function MoneyShelf({ model, unknown = '?' }: { model: MoneyModel; unknown?: string }) {
+const singleDiscount = (model: MoneyModel, count: number) =>
+  model.task === 'discount' && model.discount > 0 && count === 2;
+
+/** A single reading order for the original price, reduction and new price.
+ * The answer stays in its own control for keypad and judgement questions. */
+function DiscountRow({ good, reduction, result }: { good: Card; reduction: string; result?: string }) {
+  const amount = (text: string) => <PuzzleText numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2}
+    style={styles.discountText}>{text}</PuzzleText>;
+  return <View style={styles.discountRow}>
+    <View style={styles.discountCell}>
+      {good.icon && <MoneyDiagramIcon name={good.icon} size={44} />}
+      {amount(good.tag)}
+    </View>
+    <View style={styles.discountCell}>
+      {result !== undefined && <Text allowFontScaling={false} style={styles.arrow}>→</Text>}
+      {amount(reduction)}
+    </View>
+    {result !== undefined && <View style={styles.discountCell}>
+      <MoneyDiagramIcon name="bag" size={44} />
+      {amount(result)}
+    </View>}
+  </View>;
+}
+
+export function MoneyShelf({ model, unknown = '?', result }: { model: MoneyModel; unknown?: string; result?: string }) {
   const { locale } = useLocale();
   const width = useMoneyWidth();
   const money = (n: number) => formatPriceTicket(n, model.unit, locale);
   const cards = shelfCards(model, money, unknown, width);
   const size = cardSize(cards.length, width);
+  if (singleDiscount(model, cards.length)) {
+    return <View testID="money-shelf" accessible accessibilityRole="image"
+      accessibilityLabel={result === undefined ? model.label : model.label + ' ' + result}>
+      <DiscountRow good={cards[0]} reduction={cards[1].tag} result={result} />
+    </View>;
+  }
   return <View accessible accessibilityRole="image" accessibilityLabel={model.label} testID="money-shelf" style={styles.shelf}>
-    {cards.map(card => <View key={card.key} style={[styles.card, { width: size }, card.face === 'wallet' && styles.walletCard]}>
+    {cards.map(card => <View key={card.key} style={[styles.card, { width: size }]}>
       {card.face === 'sale'
-        ? <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.sale}>{card.tag}</Text>
-        : card.coin !== undefined ? <MoneyCoin value={card.coin} />
+        ? <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.tagText}>{card.tag}</Text>
+        : card.coin !== undefined ? <Coin value={card.coin} size={Math.min(72, size - 8)} />
           : card.icon && <MoneyDiagramIcon name={card.icon} size={Math.min(40, size - 4)} />}
-      {card.face !== 'sale' && card.coin === undefined && (card.tag === '?' ? <UnknownWell size="sm" style={{ minWidth: 0, maxWidth: '96%' }} /> : <View style={[styles.tag, card.face === 'wallet' && styles.walletTag]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.tagText}>{card.tag}</Text>
-      </View>)}
+      {card.face !== 'sale' && card.coin === undefined && <PuzzleText numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.price}>{card.tag}</PuzzleText>}
     </View>)}
   </View>;
 }
@@ -83,11 +112,9 @@ export function MoneyZone({ children, padded = false }: { children?: ReactNode; 
 
 /** The child's answer before Check: one card, centred in the money row, "?" until a choice is picked. */
 function MoneyPocket({ icon, label, size, low }: { icon: ComponentProps<typeof MoneyDiagramIcon>['name']; label: string; size: number; low: boolean }) {
-  return <View style={[styles.card, styles.pocketCard, { width: size }, low && styles.lowPocket]} testID="money-pocket" accessible accessibilityLabel={label}>
+  return <View style={[styles.card, { width: size }, low && styles.lowPocket]} testID="money-pocket" accessible accessibilityLabel={label}>
     <MoneyDiagramIcon name={icon} size={40} />
-    {label === '?' ? <UnknownWell size="sm" /> : <View style={[styles.tag, styles.pocketTag]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.tagText}>{label}</Text>
-    </View>}
+    <PuzzleText numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[styles.price, low && { flexShrink: 1 }]}>{label}</PuzzleText>
   </View>;
 }
 
@@ -100,12 +127,15 @@ export function MoneyStage({ model, id, unknown, lane, zone, pocket }: {
   const count = shelfCards(model, n => formatPriceTicket(n, model.unit, locale), '?', width).length;
   // A pack's price sits in the lane, so its pocket stays below that band instead of covering it.
   const labelled = model.task === 'unit';
+  const inlineDiscount = singleDiscount(model, count) && !!pocket;
+  const laneGap = labelled ? CARD_GAP : 4;
+  const zoneTop = MONEY_LANE_HEIGHT + laneGap;
   return <View nativeID={id} testID={id} style={[styles.stage, { width }]}>
     {/* Picture help is one model: the coins land on the tape, so there is no shelf of coin cards above it. */}
-    {!(help && zone !== undefined) && <MoneyShelf model={model} unknown={unknown} />}
-    {(zone !== undefined || !!pocket || !!lane) && <View style={[styles.money, !!pocket && styles.pocketRow]}>
+    {!(help && zone !== undefined) && <MoneyShelf model={model} unknown={unknown} result={inlineDiscount ? pocket.label : undefined} />}
+    {!inlineDiscount && (zone !== undefined || !!pocket || !!lane) && <View style={[{ gap: laneGap }, !!pocket && { height: zoneTop + MONEY_ZONE_HEIGHT }]}>
       {lane}{zone}
-      {pocket && <View pointerEvents="none" style={[styles.pocketHolder, labelled && styles.lowHolder]}>
+      {pocket && <View pointerEvents="none" style={[styles.pocketHolder, labelled && { top: zoneTop }]}>
         <MoneyPocket icon={pocket.icon} label={pocket.label} low={labelled} size={labelled ? 128 : cardSize(count, width)} />
       </View>}
     </View>}
@@ -115,20 +145,16 @@ export function MoneyStage({ model, id, unknown, lane, zone, pocket }: {
 const styles = StyleSheet.create({
   stage: { alignSelf: 'center', gap: 8, paddingVertical: 4 },
   shelf: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: CARD_GAP },
-  card: { height: MONEY_CARD_HEIGHT, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: Quantity.amber.soft },
-  walletCard: { backgroundColor: Quantity.teal.soft },
-  tag: { minWidth: 44, minHeight: 28, maxWidth: '96%', paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: Quantity.amber.light },
-  walletTag: { backgroundColor: Quantity.teal.light },
+  card: { height: MONEY_CARD_HEIGHT, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: Ink.tray },
+  price: { color: Ink.text, fontSize: 18, fontWeight: '800', maxWidth: '96%', fontVariant: ['tabular-nums'] },
   laneText: { fontSize: 20, fontWeight: '800', color: Ink.text, fontVariant: ['tabular-nums'] },
   tagText: { fontSize: 18, fontWeight: '800', color: Ink.text, fontVariant: ['tabular-nums'] },
-  sale: { maxWidth: '90%', fontSize: 24, fontWeight: '900', color: Quantity.amber.onFill },
-  money: { gap: 4 },
-  pocketRow: { height: MONEY_LANE_HEIGHT + 4 + MONEY_ZONE_HEIGHT },
+  discountRow: { flexDirection: 'row', alignSelf: 'center', backgroundColor: Ink.tray, borderRadius: 16, padding: 8, maxWidth: '100%' },
+  discountCell: { width: 100, flexShrink: 1, alignItems: 'center', justifyContent: 'center', minHeight: MONEY_CARD_HEIGHT, gap: 4 },
+  discountText: { maxWidth: '98%', fontSize: 20, fontWeight: '800', color: Ink.text, fontVariant: ['tabular-nums'] },
+  arrow: { fontSize: 34, lineHeight: 44, color: Ink.soft, textAlign: 'center' },
   pocketHolder: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center' },
-  pocketCard: { backgroundColor: Quantity.violet.soft },
-  lowHolder: { top: MONEY_LANE_HEIGHT + 4 },
   lowPocket: { height: MONEY_ZONE_HEIGHT, flexDirection: 'row' },
-  pocketTag: { backgroundColor: Quantity.violet.light },
   lane: { height: MONEY_LANE_HEIGHT, alignItems: 'flex-end', justifyContent: 'center' },
   band: { alignSelf: 'stretch', height: MONEY_LANE_HEIGHT, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: Quantity.teal.soft },
   pill: { minWidth: 44, height: MONEY_LANE_HEIGHT, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },

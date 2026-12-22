@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { Canvas, Group, Path } from '@shopify/react-native-skia';
-import { glyphs } from '../glyphs/library';
+import { starPath } from '../art/illustrations';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
@@ -73,7 +73,8 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
   const drawing = useModelPaint(measured > 0 && running, beats);
   const width = Math.max(100, measured || viewport?.innerWidth || screen.width - 48);
   const total = model.left + (join ? model.right : 0);
-  const gap = join ? 28 : 12, inset = 4;
+  const plusGap = 24 + 2 * Shape.space.group;
+  const gap = join ? plusGap : 12, inset = 4;
   // Picture help gives the amber take-away card room around its stars.
   const cardPad = help && !join ? 12 : inset;
   const columnsFor = (size: number) => {
@@ -101,8 +102,8 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
   const {rightCols, cardWidth, leftCols} = columnsFor(size);
   const mainWidth = Math.min(width - cardWidth - gap, leftCols * pitch + 2 * inset);
   const boardWidth = mainWidth + gap + cardWidth;
-  // Picture help ends a join as one group: the emptied card and the plus fade, and the group moves to the middle.
-  const merge = !!help && join && running;
+  // Finish a pictured addition with one group, removing the empty card and plus sign.
+  const merge = join && running;
   const settle = useSharedValue(0);
   useEffect(() => { settle.set(merge && beats.settled ? beats.reduced ? 1 : withTiming(1, {duration: 520}) : 0); }, [merge, beats.settled, beats.reduced, settle]);
   const fade = useAnimatedStyle(() => ({opacity: 1 - settle.value}));
@@ -156,7 +157,7 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
           if (turn < moved) return null;
           const point = destination(turn);
           return <Group key={turn} transform={[{translateX: point.x + size * .07}, {translateY: point.y + size * .07}, {scale: size * .86 / 64}]}>
-            <Path path={glyphs.star.body} color={Quantity.amber.light} />
+            <Path path={starPath} color={Quantity.amber.light} />
           </Group>;
         })}
       </Canvas>}
@@ -172,13 +173,15 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
       </Animated.View>
       {editing && first && model.right > 0 && <IdleHint movable={interactive && !running} firstEncounter={first} interacted={touched || moved > 0} from={center(source(0))} to={center(destination(0))} />}
     </View>
-    {showCue && (viewport?.availableModelHeight ?? Infinity) > height + 64 && <Caption>{t('friendlyQ.transferHint')}</Caption>}
+    {showCue && (viewport?.availableModelHeight ?? Infinity) > height + 64 &&
+      <Caption style={styles.hint}>{t('friendlyQ.transferHint')}</Caption>}
     </QuantityStage>
     {running && <QuantityEquation large={!!help} text={equation} settled={beats.settled} />}
   </View>;
   return running ? <RevealSurface beats={beats}>{board}</RevealSurface> : board;
 }
 const styles = StyleSheet.create({
+  hint: { marginTop: Shape.space.group },
   tray: {position: 'absolute', borderRadius: Radius.tray}, piece: {position: 'absolute', alignItems: 'center', justifyContent: 'center'},
   plus: {position: 'absolute', height: 24, alignItems: 'center', justifyContent: 'center'},
   across: {width: 24, height: 5, backgroundColor: Ink.text, borderRadius: 2}, down: {position: 'absolute', width: 5, height: 24, backgroundColor: Ink.text, borderRadius: 2},

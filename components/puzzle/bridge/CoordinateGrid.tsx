@@ -52,7 +52,9 @@ export function CoordinateGrid({ moveChip, min, max, side: preferredSide, points
   const availableWidth = (stage.width || viewport?.innerWidth || preferredSide) - (moveChip ? 24 : 0);
   const widthCell = ((help ? Math.min(availableWidth, help.height + 2 * AXIS_GUTTER - TOP_GUTTER - BOTTOM_GUTTER) : availableWidth) - 2 * AXIS_GUTTER) / columns;
   // The grid must fit the stage's height too (a keypad under a long question leaves little), or its lower rows and points are cut off.
-  const heightCell = !help && stage.height > 0 ? (stage.height - TOP_GUTTER - BOTTOM_GUTTER) / columns : Infinity;
+  // BridgeTask places the move instruction and an 8 pt gap above the grid.
+  const instructionHeight = moveChip ? moderateScale(32 + 8) : 0;
+  const heightCell = !help && stage.height > 0 ? (stage.height - instructionHeight - TOP_GUTTER - BOTTOM_GUTTER) / columns : Infinity;
   const cell = Math.max(1, help ? widthCell : Math.max(Math.min(widthCell, heightCell), Math.min(widthCell, 16)));
   const side = span * cell;
   const helpInset = AXIS_GUTTER + 10;

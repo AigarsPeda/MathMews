@@ -338,6 +338,7 @@ function renderHarness(file, exportName, mocks = {}, fontScale = 1) {
         easing(easing) { return { withInitialValues: initialValues => ({ reduceMotion: reduceMotion => ({ duration, easing, initialValues, reduceMotion }) }) }; },
       }) }, Easing: { cubic: 'cubic', out: curve => `out-${curve}` }, ReduceMotion: { System: 'system' } },
     'react-i18next': { useTranslation: () => ({ t }) },
+    '@/components/puzzle/kit/PuzzleArt': { usePuzzleArt: () => ({}), PuzzleArtContext: { Provider: 'PuzzleArtProvider' } },
     '@/utils/scale': { moderateScale: value => value },
     '@/utils/haptics': { triggerHaptic() {} },
     'expo-font': { useFonts: () => [true, null] },
@@ -374,6 +375,52 @@ function renderHarness(file, exportName, mocks = {}, fontScale = 1) {
   };
 }
 function nodes(node) { return Array.isArray(node) ? node.flatMap(nodes) : node?.props ? [node, ...nodes(node.props.children)] : []; }
+const artFor = renderHarness('components/puzzle/art/variants.tsx', 'artFor');
+// A choice is a draft. Partitioning the water would disclose the answer before Check.
+{
+  const { capacitySubject } = loadPure('@/utils/puzzle-capacity');
+  let art;
+  const render = renderHarness('components/puzzle/JugPour.tsx', 'JugPour', {
+    '@/components/puzzle/kit/PuzzleArt': { usePuzzleArt: () => art },
+    './kit/DenseLayout': { valueToken: text => text },
+    './kit/useRevealBeats': { useRevealBeats: () => ({ reduced: true, landed: 0 }) },
+  });
+  const portions = allPuzzles.filter(p => p.everyday?.model.kind === 'capacity'
+    && ['servings', 'containers'].includes(p.everyday.model.task));
+  assert.ok(portions.some(p => p.everyday.model.unit === 'cups'));
+  for (const { id, question, everyday: { model }, choices = [] } of portions) {
+    art = artFor(id);
+    const draft = selectedIndex => {
+      const tree = nodes(render({ model, capacityInput: { choices, selectedIndex } }));
+      assert.ok(!tree.some(n => n.type === 'PortionStrip'), id);
+      return tree.find(n => n.type === 'PortionGivens').props;
+    };
+    const givens = draft(null);
+    assert.equal(givens.cups, model.unit === 'cups' ? model.amounts[0] : 0, id);
+    choices.forEach((_, index) => assert.deepEqual(draft(index), givens, id));
+    const checked = nodes(render({ model, onSolutionShown() {} }));
+    const vessel = /\bglass(es)?\b/i.test(question) ? 'glass' : model.portionContainer;
+    assert.equal(givens.vessel, vessel, id);
+    assert.equal(checked.find(n => n.type === 'PortionStrip').props.vessel, vessel, id);
+    assert.equal(capacitySubject(model, art.portionGlass), {
+      glass: 'glasses', bottle: 'containers', cup: 'servings', bowl: 'bowls',
+    }[vessel], id);
+  }
+  // An extra container for the remainder can be a cup, not necessarily a bottle.
+  const cocoa = portions.find(p => p.everyday.model.task === 'containers' && p.everyday.model.portionContainer === 'cup');
+  for (const [locale, result] of Object.entries({ en: '7 cups', ru: '7 чашек', lv: '7 krūzes' })) {
+    const language = createInstance();
+    const translation = JSON.parse(fs.readFileSync(`locales/${locale}.json`));
+    await language.init({ lng: locale, resources: { [locale]: { translation } } });
+    const checked = renderHarness('components/puzzle/JugPour.tsx', 'JugPour', {
+      'react-i18next': { useTranslation: () => ({ t: language.getFixedT(locale) }) },
+      './kit/DenseLayout': { valueToken: text => text },
+      './kit/useRevealBeats': { useRevealBeats: () => ({ reduced: true, landed: 0, settled: true }) },
+    });
+    const tree = nodes(checked({ model: cocoa.everyday.model, onSolutionShown() {} }));
+    assert.equal(tree.find(n => n.type === 'PortionStrip').props.label, '6 + 1 = ' + result, locale);
+  }
+}
 const storyGivensModule = 'components/puzzle/glyphs/StoryGivens.tsx';
 const storyHelpers = {
   splitNumberSequence: renderHarness(storyGivensModule, 'splitNumberSequence'),
@@ -400,6 +447,7 @@ function screen(puzzle, { proofAudit, fontScale = 1, final = false, hasFollowing
   const router = { back: () => routes.push(['back']), push: route => routes.push(['push',route]), dismissTo: route => routes.push(['path', route]),
     setParams: params => { routes.push(['params', params]); session = { lesson, level: lesson.levels.find(item => item.id === params.level), phase: 0 }; } };
   const render = renderHarness('app/play.tsx', 'PlaySession', {
+    '@/components/puzzle/art/variants': { artFor },
     '@/components/puzzle/glyphs/StoryGivens': storyHelpers,
     'react-i18next': { useTranslation: () => ({ t: tr }) },
     '@/contexts/GameProvider': { useGame: () => game },
@@ -433,6 +481,19 @@ function screen(puzzle, { proofAudit, fontScale = 1, final = false, hasFollowing
     result: () => nodes(tree).find(node => node.type === 'ResultOverlay')?.props,
     text: () => nodes(tree).filter(node => ['Text', 'IconText', 'PuzzleText'].includes(node.type)).map(node => node.props.children).join(' '),
   };
+}
+// Exercise every story-specific prompt in PlaySession with the matching localized puzzle.
+for (const locale of ['en', 'lv', 'ru']) {
+  for (const tier of ['easy', 'medium', 'hard']) for (const puzzle of readPuzzles(locale, tier)) {
+    const expected = artFor(puzzle.id);
+    const key = expected.remainingFood ?? expected.equalGroups?.question ?? (expected.SplitTenth && 'splitTenth');
+    if (!key && !expected.portionGlass) continue;
+    const view = screen(puzzle, { locale });
+    const art = nodes(view.tree()).find(n => n.type === 'PuzzleArtProvider').props.value;
+    assert.equal(art.portionGlass, expected.portionGlass, puzzle.id);
+    assert.equal(art.remainingFood ?? art.equalGroups?.question ?? (art.SplitTenth && 'splitTenth'), key, puzzle.id);
+    assert.equal(view.card().puzzle.question, key ? view.tr('puzzleVisuals.' + key) : puzzle.question, locale + ' ' + puzzle.id);
+  }
 }
 function seeResult(view) {
   assert.equal(view.result(), undefined, 'Playback waits for explicit dismissal');
@@ -828,6 +889,19 @@ for (const state of [{ answered: false, isCorrect: false }, { answered: true, is
 }
 const visibleStatement = { ...claim, payload: { statement: '25% × 80 = 20' } };
 assert.ok(nodes(renderTrueFalse({ ...claimProps, puzzle: visibleStatement, answered: false, isCorrect: false })).some(node => node.props.children === visibleStatement.payload.statement), 'Ordinary true/false questions retain the statement being judged');
+const renderCollections = renderHarness('components/puzzle/TrueFalseTask.tsx', 'TrueFalseTask', {
+  '@/components/puzzle/kit/PuzzleArt': { usePuzzleArt: () => ({ equalGroups: { Picture: 'Collections' } }) },
+});
+for (const id of ['v2-easy-numbers-tens-4', 'v2-easy-numbers-lesson-2-boss-2']) {
+  const puzzle = allPuzzles.find(p => p.id === id);
+  for (const selectedIndex of [null, 0, 1]) {
+    const tree = nodes(renderCollections({ ...claimProps, puzzle, selectedIndex, answered: false, arithmeticModel: true }));
+    assert.equal(tree.find(n => n.type === 'Collections')?.props.statement, puzzle.payload.statement);
+    assert.equal(tree.filter(n => n.type === 'Pressable').length, 2);
+    assert.ok(!tree.some(n => n.props.children === puzzle.payload.statement || n.props.accessibilityLabel === puzzle.payload.statement),
+      id + ': choosing an option must not reveal the equation before Check');
+  }
+}
 const renderTaskView = renderHarness('components/puzzle/PuzzleTaskView.tsx', 'PuzzleTaskView');
 for (const type of ['balance', 'function_machine', 'find_all_pairs', 'pair_sum', 'operation_path', 'target_build']) {
   const puzzle = allPuzzles.find(p => p.type === type && !p.response);
@@ -850,6 +924,20 @@ const judgeView = screen(judgePuzzle);
 const renderResponse = renderHarness('components/puzzle/PuzzleResponseTask.tsx', 'PuzzleResponseTask', {
   'react-i18next': { useTranslation: () => ({ t, i18n: { language: 'en' } }) },
 });
+// Tall diagrams leave the bottom two rows for keys on phones that have room for six targets.
+{
+  const ids = ['v2-medium-time-lesson-3-9', 'v2-medium-data-lesson-5-7', 'v2-hard-spatial-lesson-2-3', 'v2-hard-capacity-lesson-9-7',
+    'v2-hard-hard-operations-explore-9-path-review-2', 'v2-hard-hard-measurement-explore-6-path-review-1'];
+  for (const id of ids) {
+    const puzzle = allPuzzles.find(p => p.id === id);
+    const props = { puzzle, value: null, onChange() {}, answered: false };
+    const pad = () => nodes(renderResponse(props)).find(n => n.props.children?.[0]?.type === 'CompactKeypad');
+    for (const width of [348, 290]) {
+      pad().props.onLayout({ nativeEvent: { layout: { width } } });
+      assert.equal(pad().props.children[0].props.wideRows, width === 348, id);
+    }
+  }
+}
 const judgeEditor = nodes(renderResponse(renderTaskView(judgeView.task()).props)).find(node => node.type === 'TrueFalseTask');
 assert.equal(judgeEditor.props.hasHostedProof, undefined);
 assert.ok(nodes(renderTrueFalse(judgeEditor.props)).some(node => node.props.children === judgePuzzle.response.proposed));
@@ -1417,12 +1505,26 @@ let reviewSave = {progress:{lives:{current:3,nextRegenAt:null},completedPuzzleId
 const reviewRoutes=[];
 const reviewGame={isReady:true,hasCompletedOnboarding:true,progress:reviewSave.progress,
   answerLearningReview(lessonId,day,selected){const result=applyLearningReview(reviewSave,lessonId,day,selected);reviewSave=result.save;reviewGame.progress=reviewSave.progress;return result.accepted?result.correct:null;}};
+let reviewLessonId = reviewLesson.id;
 const renderReview=renderHarness('app/review.tsx','ReviewScreen',{
   '@/contexts/GameProvider':{useGame:()=>reviewGame},
   '@/contexts/LocaleProvider':{useLocale:()=>({locale:'en'})},
-  'expo-router':{useLocalSearchParams:()=>({lesson:reviewLesson.id}),useRouter:()=>({canGoBack:()=>false,replace:route=>reviewRoutes.push(route),push:route=>reviewRoutes.push(route)})},
+  'expo-router':{useLocalSearchParams:()=>({lesson:reviewLessonId}),useRouter:()=>({canGoBack:()=>false,replace:route=>reviewRoutes.push(route),push:route=>reviewRoutes.push(route)})},
   'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},
 });
+// Review draws the same equal partitions as Play, including unshaded sets.
+const reviewDiagrams = new Set();
+for (const lesson of catalog.lessons) {
+  const { diagram } = getLearningReview(lesson, reviewDay);
+  if (!diagram) continue;
+  reviewLessonId = lesson.id;
+  const strip = nodes(renderReview({})).find(n => n.type === 'FractionStrip');
+  assert.equal(strip?.props.parts, diagram.parts, lesson.id);
+  assert.equal(strip.props.shaded, diagram.colored, lesson.id);
+  reviewDiagrams.add(diagram.colored > 0);
+}
+assert.equal(reviewDiagrams.size, 2);
+reviewLessonId = reviewLesson.id;
 let reviewTree=renderReview({});
 const reviewButton=label=>nodes(reviewTree).find(n=>n.type==='Pressable'&&nodes(n).some(child=>child.props.children===label));
 assert.equal(reviewButton(en.play.checkAnswer).props.disabled,true,'Review requires a selected answer');
@@ -1528,7 +1630,12 @@ for (const mode of ['area','perimeter','compare','missing_area','missing_perimet
       for (const puzzle of readPuzzles(locale, level)) {
         for (const outcome of ['correct', 'wrong']) {
           const attempt = puzzleQADraft(puzzle, outcome);
-          if (!attempt) continue; // Match boards check each pair immediately.
+          // The developer gallery can open either checked state for any puzzle.
+          const context = locale + '/' + puzzle.id + '/' + outcome;
+          assert.ok(attempt, context + ': no preview draft');
+          const live = getPuzzleDraftAnswer(puzzle, attempt.draft);
+          assert.ok(live, context + ': draft is not ready to submit');
+          assert.equal(checkPuzzleAnswer(puzzle, live), outcome === 'correct', context);
           const label = submittedLabel({ puzzle, answer: attempt.answer }, translate, locale);
           assert.ok(typeof label === 'string' && label.trim(), `${locale}/${puzzle.id}/${outcome}: empty submission`);
           assert.doesNotMatch(label, /undefined|NaN|\{\{|(?:geometryModels|placeValue|decimalModels|jugSolution)\./, `${locale}/${puzzle.id}: ${label}`);
@@ -1580,6 +1687,42 @@ for (const mode of ['area','perimeter','compare','missing_area','missing_perimet
   }
 }
 const renderGeometry=renderHarness('components/puzzle/GeometryMeasureTask.tsx','GeometryMeasureTask');
+// The taller shelf and its neighbour must fit together below a long translated prompt.
+{
+  const viewport = { innerWidth: 348, availableModelHeight: 270 };
+  const tapeLaneHeight = renderHarness('components/puzzle/PerimeterTape.tsx', 'tapeLaneHeight');
+  const render = renderHarness('components/puzzle/GeometryMeasureTask.tsx', 'GeometryMeasureTask', {
+    './PlayProofCaption': { useProofViewport: () => viewport },
+    './PerimeterTape': { tapeLaneHeight, TAPE_BAR: 32, TapeBars: 'TapeBars' },
+  });
+  const puzzle = allPuzzles.find(p => p.id === 'v2-hard-hard-measurement-explore-5-path-review-2');
+  const props = { puzzle, value: null, onChange() {}, answered: false, readOnly: true };
+  render(props).props.onLayout({ nativeEvent: { layout: { width: viewport.innerWidth } } });
+  for (const checked of [false, true]) {
+    const tree = nodes(render(checked ? { ...props, onSolutionShown() {} } : props));
+    const reveal = tree.find(n => n.type === 'GeometryMeasureReveal');
+    const shapes = checked ? nodes(reveal.props.children({ value: 0 }, true)) : tree;
+    const size = name => shapes.find(n => n.props.testID === 'geometry-shape-' + name).props.style;
+    const a = size('A'), b = size('B');
+    assert.equal(a.width / puzzle.payload.width, b.height / puzzle.payload.other.height);
+    const labelsAndGap = 26 + 4 + 16;
+    const solution = checked ? tapeLaneHeight(2) + 32 : 0;
+    assert.ok(b.height > 0 && b.height + labelsAndGap + solution <= viewport.availableModelHeight);
+  }
+}
+// The area model reserves the right edge for the row count.
+// Check every authored board, including ones that only fit with numeric labels.
+for (const puzzle of allPuzzles.filter(p => p.type === 'geometry_measure' && p.payload.mode === 'area')) {
+  const props = { puzzle, value: null, onChange() {}, answered: false };
+  for (const width of [276, 348]) {
+    renderGeometry(props).props.onLayout({ nativeEvent: { layout: { width } } });
+    const tree = nodes(renderGeometry(props));
+    const grid = tree.find(n => n.type === 'CoverGrid');
+    const side = tree.map(n => n.props.style?.[1]).find(style => style?.left > 0 && style.bottom === 0);
+    assert.ok(side && side.top === 0, puzzle.id + ': centre height beside the grid');
+    assert.ok(side.left >= grid.props.columns * grid.props.unit && side.left + side.width <= width + .01, puzzle.id);
+  }
+}
 for (const mode of ['area', 'perimeter']) {
   const render = renderHarness('components/puzzle/GeometryMeasureTask.tsx', 'GeometryMeasureTask');
   const puzzle = allPuzzles.find(p => p.type === 'geometry_measure' && p.payload.guided && p.payload.mode === mode);

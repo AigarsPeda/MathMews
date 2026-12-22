@@ -1,3 +1,4 @@
+import { Glaze } from '@/components/puzzle/art/details';
 import { Quantity, Shape, type QuantityHue } from '@/constants/puzzle-theme';
 import { Group, Rect, RoundedRect } from '@shopify/react-native-skia';
 import { Fragment } from 'react';
@@ -35,7 +36,9 @@ function unitFaces({ width, height, count, columns = count, gap: requestedGap = 
 }
 
 /** Draw the same faces inside an existing Skia canvas. */
-export function UnitRunGlyph({ x = 0, y = 0, ...props }: UnitRunProps & { x?: number; y?: number }) {
+export function UnitRunGlyph({ x = 0, y = 0, gloss, ...props }: UnitRunProps & {
+  x?: number; y?: number; gloss?: boolean;
+}) {
   const faces = unitFaces(props);
   if (!faces.length) return null;
   return <Group transform={[{ translateX: x }, { translateY: y }]}>
@@ -44,6 +47,9 @@ export function UnitRunGlyph({ x = 0, y = 0, ...props }: UnitRunProps & { x?: nu
       <RoundedRect x={face.x} y={face.y} width={face.width} height={face.height} r={face.radius} color={face.paint.edge} />
       <RoundedRect x={face.x} y={face.y} width={face.width} height={face.height - face.lip}
         r={face.radius} color={face.paint.fill} />
+      {gloss && <RoundedRect x={face.x} y={face.y} width={face.width} height={face.height - face.lip} r={face.radius}>
+        <Glaze x={face.x} y={face.y} width={face.width} height={face.height} />
+      </RoundedRect>}
     </Fragment>)}
   </Group>;
 }

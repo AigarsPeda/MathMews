@@ -1,3 +1,4 @@
+import { Dial } from './art/details';
 import { ProofEquationSlot } from './everyday/ProofEquationSlot';
 import { PuzzleText } from './PuzzleText';
 import { useProofAnnouncement } from './counting/useProofAnnouncement';
@@ -9,7 +10,7 @@ import { Path, Skia, StrokeCap } from '@shopify/react-native-skia';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
-import { Ink, ProofMotion, Quantity } from '@/constants/puzzle-theme';
+import { Ink, ProofMotion, Quantity, Shape } from '@/constants/puzzle-theme';
 import { clockHandChoices, clockTime, clockTravel, type ClockAttempt, type ClockInput, type ClockModel } from '@/utils/puzzle-clock';
 import { ClockHandInput } from './everyday/ClockHandInput';
 import { ProofWindow } from './everyday/ProofWindow';
@@ -167,7 +168,6 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
   const DialFrame = solving ? View : EntryBuild;
   const showGivenTime = !solving && !read && !elapsed && !input && !model.analog;
   const showDuration = !elapsed && !read && (!solving || !!clockAttempt);
-  const outsideChip = showDuration && (fontScale >= 1.5 || shownTime !== start);
   const elapsedEnd = model.end ?? start;
   const markHour = elapsedUnit === 'hours';
   const endMarkMinute = markHour ? elapsedEnd / 12 : elapsedEnd;
@@ -180,13 +180,15 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
   const tangent = { x: Math.cos(startMarkMinute * Math.PI / 30), y: Math.sin(startMarkMinute * Math.PI / 30) };
   const showEndTime = elapsed && !solving && !markHour && clockTravel(model) >= 60;
   const modelHeight = viewport?.availableModelHeight ?? height;
-  const givenHeight = showGivenTime || outsideChip || showEndTime ? Math.ceil(20 * fontScale) + 8 : 0;
+  const givenLines = Number(showGivenTime || showDuration || showEndTime) + Number(showDuration && showGivenTime);
+  const chipGap = (showDuration || showEndTime) ? Shape.space.group : 0;
+  const givenHeight = givenLines * (Math.ceil(20 * fontScale) + 8) + chipGap;
   // At the top of the face, the centres of 11 and 12 are half a label-ring radius apart.
   const spacedDiameter = (2 * (labelWidth + 4) * 240) / numeralRadius;
   const size = help ? Math.min(available || width - 48, Math.max(204, help.height - 12)) : Math.min(
     available || width - 48,
     solving ? viewport?.innerWidth ?? width : width,
-    Math.max(204, 4 * Math.max(labelWidth, labelHeight),
+    Math.max((showDuration || solving) ? 164 : 204, 4 * Math.max(labelWidth, labelHeight),
       Math.min(modelHeight - givenHeight - 12, Math.max(Math.min(282, height * 0.33), spacedDiameter))),
   );
   // Keep the draggable tip clear of the numeral glyphs at every text size.
@@ -212,7 +214,6 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
   useProofAnnouncement(beats, wrongRead ? model.label : clockAttempt?.choice ?? caption, solving);
   const wrongColor = !!clockAttempt;
   const wrongHour = wrongColor && (wrongRead || delta === 0 && model.duration != null && model.duration % 60 === 0);
-  const initialGrip = point((input ? Math.max(...times) - Math.min(...times) >= 60 : (model.duration ?? 0) % 60 === 0) ? start / 12 : start, 1);
   const fullSpan = valueToken(t('clockSolution.minutes', { value: model.duration ?? 0 }));
   const landedMinutes = read ? start : start + direction * (stops[landed] ?? magnitude);
   const focus = point(landedMinutes, numeralRadius).y / 240;
@@ -228,14 +229,14 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
               accessible={!input}
               accessibilityRole="image"
               accessibilityLabel={wrongRead ? model.label : clockAttempt?.choice ?? (solving ? caption || model.label : model.label)}
-              style={{ width: size, height: size }}
+              style={[{ width: size, height: size }, read && styles.readDial]}
             >
               <View
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
                 style={[styles.dial, { left: (size - 240) / 2, top: (size - 240) / 2, transform: [{ scale: size / 240 }] }]}
               >
-                <View style={styles.lip} /><View style={styles.face} />
+                <Dial />
                 {ticks}
                 {solving && !wrongRead && (
                   <ProofCanvas pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -307,10 +308,13 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
               })}
               {input && <ClockHandInput size={size} hourRadius={hourRadius} minuteRadius={minuteRadius} time={shownTime} dialTime={dialTime} backward={model.task === 'start'} showDirection={!elapsed} givenLabel={model.label} input={input} times={times} onPreview={setPreview} />}
             </PaintedModel>
-            {showDuration && <View pointerEvents="none" nativeID="clock-duration-chip" testID="clock-duration-chip" style={[styles.durationChip, outsideChip ? { alignSelf: initialGrip.x < 120 ? 'flex-start' : 'flex-end' } : [styles.attachedChip, initialGrip.x < 120 ? { left: 0 } : { right: 0 }, initialGrip.y < 120 ? { top: 0 } : { bottom: 0 }]]}>
+            {showDuration && <View pointerEvents="none" nativeID="clock-duration-chip" testID="clock-duration-chip" style={[
+              styles.durationChip,
+              { marginTop: chipGap, alignSelf: 'center' },
+            ]}>
               <PuzzleText style={styles.durationText}>{!solving && shownTime !== start && `${displayTime(start)} `}{model.task === 'start' ? '↶' : '↷'} {fullSpan}</PuzzleText>
             </View>}
-            {showEndTime && <View pointerEvents="none" style={[styles.endChip, { alignSelf: rimEnd.x < 120 ? 'flex-start' : 'flex-end' }]}>
+            {showEndTime && <View pointerEvents="none" style={[styles.endChip, { marginTop: chipGap, alignSelf: rimEnd.x < 120 ? 'flex-start' : 'flex-end' }]}>
               <PuzzleText style={styles.endText}>{displayTime(elapsedEnd)}</PuzzleText>
             </View>}
           </DialFrame>
@@ -336,8 +340,6 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
 const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 4, gap: 6 },
   dial: { position: 'absolute', width: 240, height: 240 },
-  face: { position: 'absolute', top: 3, left: 3, width: 234, height: 231, borderRadius: 117, backgroundColor: Quantity.teal.soft },
-  lip: { position: 'absolute', top: 6, left: 3, width: 234, height: 231, borderRadius: 117, backgroundColor: Quantity.teal.light },
   start: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: Quantity.amber.fill },
   knob: { position: 'absolute', width: 20, height: 20, borderRadius: 10, backgroundColor: Quantity.amber.edge },
   knobFace: { height: 17, borderRadius: 9, backgroundColor: Quantity.amber.fill },
@@ -347,7 +349,6 @@ const styles = StyleSheet.create({
     backgroundColor: Quantity.teal.fill, borderBottomWidth: 3, borderColor: Quantity.teal.edge },
   endChip: { paddingHorizontal: 6, borderRadius: 6, backgroundColor: Quantity.teal.soft },
   endText: { color: Quantity.teal.onFill, fontWeight: '800', fontSize: 14 },
-  attachedChip: { position: 'absolute' },
   durationChip: { alignItems: 'center', paddingHorizontal: 7, backgroundColor: Quantity.amber.soft, borderBottomWidth: 3, borderColor: Quantity.amber.light, borderRadius: 9 },
   durationText: { color: Quantity.amber.onFill, fontSize: 14, fontWeight: '800' },
   mismatch: { backgroundColor: Quantity.berry.edge },
@@ -359,21 +360,9 @@ const styles = StyleSheet.create({
     backgroundColor: Ink.text,
   },
   highlight: { backgroundColor: Quantity.teal.edge },
-  minuteHand: {
-    position: 'absolute',
-    left: 117,
-    width: 6,
-    borderRadius: 3,
-    backgroundColor: Quantity.teal.onFill,
-  },
-  pivot: {
-    position: 'absolute',
-    top: 115,
-    left: 115,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Quantity.teal.onFill,
-  },
+  minuteHand: { position: 'absolute', backgroundColor: Quantity.violet.edge, width: 7, left: 116.5, borderRadius: 3 },
+  // Give the outer rim clearance above the proof caption, including on replay.
+  readDial: { transform: [{ scale: .94 }] },
+  pivot: { position: 'absolute', backgroundColor: Quantity.amber.fill, width: 13, height: 13, left: 113.5, top: 113.5, borderRadius: 7 },
   caption: { alignSelf: 'stretch' },
 });

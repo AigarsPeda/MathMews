@@ -54,7 +54,7 @@ export function BalanceGroups({ rows, value, dealt, right }: {
         if (value === null || (dealt !== undefined && !filled)) return <UnknownWell key={index} style={box} />;
         return <View key={index} style={[styles.row, box, filled ? styles.rowChecked : styles.rowChoice, extra && styles.surplus]}>
           {filled && quantity > 0 && quantity <= 2 ? <View style={styles.toysStacked}>{Array.from({ length: quantity }, (_, i) =>
-            <Animated.View key={i} entering={pop}><DiagramIcon name="toy" cutout size={quantity === 1 && !compact ? 26 : compact ? 16 : 18} /></Animated.View>)}</View>
+            <Animated.View key={i} entering={pop}><DiagramIcon name="toy" size={quantity === 1 && !compact ? 26 : compact ? 16 : 18} /></Animated.View>)}</View>
             : <Text maxFontSizeMultiplier={1.4} style={styles.sleeveText}>{value}</Text>}
         </View>;
       })}

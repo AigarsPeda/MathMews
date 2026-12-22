@@ -1,6 +1,7 @@
+import { finishes } from '@/components/puzzle/art/finishes';
 import { LandSpring, Motion, PuzzleColors, Quantity } from '@/constants/puzzle-theme';
 import { moderateScale } from '@/utils/scale';
-import { Canvas, Path, Skia } from '@shopify/react-native-skia';
+import { Canvas, LinearGradient, vec, Path, Skia } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -43,7 +44,9 @@ function Pan({ width, height, active }: { width: number; height: number; active?
   }, [width, height, rim]);
   return <View style={{ width, height }} pointerEvents="none">
     <Canvas style={StyleSheet.absoluteFill}>
-      <Path path={bowl} color={active ? PuzzleColors.selectedStrong : teal.fill} />
+      <Path path={bowl} color={active ? PuzzleColors.selectedStrong : teal.fill}>
+        {!active && <LinearGradient start={vec(0, 0)} end={vec(width, 0)} colors={[teal.edge, teal.light, teal.fill, teal.edge]} />}
+      </Path>
     </Canvas>
     <View style={{ height: rim, borderRadius: rim / 2, backgroundColor: active ? PuzzleColors.primary : teal.edge }} />
   </View>;
@@ -92,8 +95,11 @@ export function BalanceScale({ left, right, tilt, accessibilityLabel, leftBump, 
   const window = useWindowDimensions();
   const [width, setWidth] = useState(window.width - moderateScale(64));
   const viewport = useProofViewport();
-  const height = proofFocus === undefined ? Infinity : viewport?.availableModelHeight ?? Infinity;
-  const compact = height < moderateScale(240);
+  // A translated prompt can leave less room for the stand even before Check.
+  const height = viewport?.availableModelHeight ?? Infinity;
+  // Stationary trays need less headroom than a tilting beam. Use the spare
+  // space above the weights before shortening the stand.
+  const compact = height < moderateScale(proofFocus === undefined ? 184 : 240);
   const footHeight = moderateScale(compact ? 20 : 48);
   const postHeight = moderateScale(compact ? 12 : 22);
   const trayHeight = moderateScale(compact ? 18 : 28);
@@ -127,17 +133,19 @@ export function BalanceScale({ left, right, tilt, accessibilityLabel, leftBump, 
     </View>
     <View style={[styles.stand, { height: footHeight + BASE_H }]} pointerEvents="none">
       <Canvas style={[styles.foot, { height: footHeight }]}>
-        <Path path={foot} color={teal.fill} />
+        <Path path={foot} color={teal.fill}>
+          <LinearGradient start={vec(0, 0)} end={vec(0, footHeight)} colors={[teal.edge, teal.fill, teal.light, teal.fill]} />
+        </Path>
       </Canvas>
       <View style={styles.base} />
       {/* Rotate about the centre of the stand even when one tray needs more room. */}
       <Animated.View style={[styles.axle, beamStyle]}>
-        <View style={[styles.beam, { left: leftPan / 2, right: rightPan / 2 }]}>
+        <View style={[styles.beam, finishes.piece, { left: leftPan / 2, right: rightPan / 2 }]}>
           <View style={[styles.joint, { left: -JOINT / 2 }]} />
           <View style={[styles.joint, { right: -JOINT / 2 }]} />
         </View>
       </Animated.View>
-      <View style={[styles.pivot, { width: pivot, height: pivot, top: (BEAM - pivot) / 2, borderRadius: pivot / 2 }]}>
+      <View style={[styles.pivot, finishes.piece, { width: pivot, height: pivot, top: (BEAM - pivot) / 2, borderRadius: pivot / 2 }]}>
         <PawMark size={pivot * .68} color={PuzzleColors.background} />
       </View>
     </View>

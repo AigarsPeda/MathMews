@@ -1,3 +1,5 @@
+import { finishes } from '@/components/puzzle/art/finishes';
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { useModelStage } from '../kit/ModelStage';
 import { useFirstQuantityEncounter } from '../counting/QuantityPractice';
 import type { ProofViewport } from '@/components/puzzle/PlayProofCaption';
@@ -29,17 +31,17 @@ function pieceAt(index: number, { width, height, across, slot, zoneWidth, offset
     y: offsetY + inset + row * (height + gap) };
 }
 
-function face(unit: DecimalUnit, layout: Layout, traced = false) {
+function DecimalPiece({ unit, layout, traced = false }: { unit: DecimalUnit; layout: Layout; traced?: boolean }) {
   const paint = traced || unit === 'ones' ? Quantity.amber : unit === 'hundredths' ? Quantity.violet : Quantity.teal;
   const borderRadius = Shape.tile(layout.width);
   return <View style={{ width: layout.width, height: layout.height, borderRadius, backgroundColor: paint.edge, paddingBottom: Shape.lip }}>
-    <View style={{ flex: 1, borderRadius, backgroundColor: paint.fill }} />
+    <View style={[finishes.rod, { flex: 1, borderRadius, backgroundColor: paint.fill }]} />
   </View>;
 }
 
 function IncomingPiece({ unit, layout, at, progress }: { unit: DecimalUnit; layout: Layout; at: Point; progress: SharedValue<number> }) {
   const motion = useAnimatedStyle(() => ({ opacity: progress.get(), transform: [{ scale: .88 + .12 * progress.get() }] }));
-  return <Animated.View style={[styles.piece, { left: at.x, top: at.y }, motion]}>{face(unit, layout)}</Animated.View>;
+  return <Animated.View style={[styles.piece, { left: at.x, top: at.y }, motion]}><DecimalPiece unit={unit} layout={layout} /></Animated.View>;
 }
 
 function DecimalExchange({ loose, origin, destination, small, large, unit, larger, bundle, progress }: {
@@ -62,14 +64,14 @@ function DecimalExchange({ loose, origin, destination, small, large, unit, large
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
     <Animated.View style={[StyleSheet.absoluteFill, smallPieces]}>
       {loose.map((at, index) => <View key={index} style={[styles.piece, { left: at.x, top: at.y }]}>
-        {face(unit, small)}
+        <DecimalPiece unit={unit} layout={small} />
       </View>)}
     </Animated.View>
-    <Animated.View style={[styles.moving, rod]}>{face(larger, large)}</Animated.View>
+    <Animated.View style={[styles.moving, rod]}><DecimalPiece unit={larger} layout={large} /></Animated.View>
   </View>;
 }
 
-type MatProps = {
+export type DecimalMatProps = {
   viewport?: ProofViewport | null;
   state: DecimalPlaceState; units: readonly DecimalUnit[]; controls?: (unit: DecimalUnit) => ReactNode;
   preview?: Preview; capacity?: DecimalPlaceState;
@@ -78,19 +80,21 @@ type MatProps = {
   enter?: boolean; interacted?: boolean;
 };
 
-export function DecimalPlaceMat(props: MatProps) {
+export function DecimalPlaceMat(props: DecimalMatProps) {
+  const SplitTenth = usePuzzleArt().SplitTenth;
+  if (SplitTenth && props.exchangeUnit === 'hundredths') return <SplitTenth {...props} />;
   return props.exchangeUnit === 'hundredths' && props.units.length === 2 && props.units.includes('tenths') && !props.onAdd
     ? <ExchangeMat {...props} /> : <DecimalMatContents {...props} />;
 }
 
-function ExchangeMat(props: MatProps) {
+function ExchangeMat(props: DecimalMatProps) {
   const stage = useModelStage();
   return <DecimalMatContents {...props} fullWidthExchange stageHeight={props.viewport?.availableModelHeight || stage.height} laneHeight={stage.height} />;
 }
 
 function DecimalMatContents({ state, units, controls, preview, capacity = state, trace, exchangeUnit,
   exchange, onAdd, onRemove, viewport, fullWidthExchange = false, stageHeight = 0, laneHeight = stageHeight, enter = false, interacted = true,
-}: MatProps & { fullWidthExchange?: boolean; stageHeight?: number; laneHeight?: number }) {
+}: DecimalMatProps & { fullWidthExchange?: boolean; stageHeight?: number; laneHeight?: number }) {
   const firstEncounter = useFirstQuantityEncounter('decimal-exchange', !!exchange && !exchange.disabled);
   const { t } = useTranslation();
   const { width: screenWidth } = useWindowDimensions();
@@ -107,11 +111,14 @@ function DecimalMatContents({ state, units, controls, preview, capacity = state,
   const hundredthsRoom = twoZones && perRow === 2 ? field - zoneGap - Math.max(minimumColumn, wideLabels) : column;
   const fiveTilesWidth = hundredthsPerRow * (cube + gap) - gap + 2 * inset;
   const preferredWidth = fullWidthExchange ? Math.max(fiveTilesWidth, field * .55) : fiveTilesWidth;
-  const hundredthsWidth = twoZones ? Math.max(column, Math.min(hundredthsRoom, preferredWidth)) : column;
+  // When hundredths wrap onto their own row, keep each group of ten together.
+  const lastRow = units.length === 3 && perRow === 2 && units[2] === 'hundredths';
+  const hundredthsWidth = lastRow ? field : twoZones ? Math.max(column, Math.min(hundredthsRoom, preferredWidth)) : column;
   const tenthsWidth = twoZones && perRow === 2 ? field - zoneGap - hundredthsWidth : column;
-  const tileColumns = Math.min(hundredthsPerRow, Math.max(1, Math.floor((hundredthsWidth - 2 * inset + gap) / (cube + gap))));
+  const spaceForTiles = Math.floor((hundredthsWidth - 2 * inset + gap) / (cube + gap));
+  const tileColumns = lastRow && spaceForTiles >= 10 ? 10 : Math.max(1, Math.min(hundredthsPerRow, spaceForTiles));
   const tileSize = Math.min(fullWidthExchange ? Infinity : cube, (hundredthsWidth - 2 * inset + gap) / tileColumns - gap);
-  const groupedHundredths = twoZones;
+  const groupedHundredths = twoZones || lastRow;
   const headingHeight = Math.max(44, (labels.height || 22) + 12);
   const rows = Math.ceil(units.length / perRow);
   const cellColumns = (size: number, width = column) => Math.max(1, Math.min(6, Math.floor((width - 2 * inset + gap) / (size + gap))));
@@ -195,7 +202,7 @@ function DecimalMatContents({ state, units, controls, preview, capacity = state,
             style={[StyleSheet.absoluteFill, unit === 'hundredths' && bundleFirstTen && remainderMotion]}>
             {Array.from({ length: stationary }, (_, pieceIndex) => {
               const at = pieceAt(pieceIndex, layout);
-              const piece = face(unit, layout, trace?.unit === unit && trace.index === pieceIndex);
+              const piece = <DecimalPiece unit={unit} layout={layout} traced={trace?.unit === unit && trace.index === pieceIndex} />;
               return <Animated.View key={pieceIndex} style={[styles.piece, { left: at.x, top: at.y }]} exiting={onRemove ? FadeOut.duration(120) : undefined}>
                 {enter ? <EntryBuild index={index * 2 + pieceIndex}>{piece}</EntryBuild> : piece}
               </Animated.View>;

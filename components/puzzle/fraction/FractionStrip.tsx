@@ -1,3 +1,5 @@
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
+import { finishes } from '@/components/puzzle/art/finishes';
 import { Caption } from '@/components/puzzle/kit/Focus';
 import { EntryBuild } from '../kit/PracticeAffordances';
 import { PuzzleColors, Quantity, Shape } from '@/constants/puzzle-theme';
@@ -75,6 +77,7 @@ function StripFace({ lip, shaded, highlighted, height, guide = 0, seam, before =
   lip?: boolean; shaded: boolean; highlighted?: boolean; height: number; guide?: number; seam: SharedValue<number>; before?: number; after?: number;
   opening?: boolean; animateChange?: boolean; demo?: boolean; pulseKey?: number; tone?: 'teal' | 'violet'; flag?: 'over' | 'under';
 }) {
+  const art = usePuzzleArt();
   const previous = useRef({ shaded, highlighted, pulseKey });
   const reduced = useReducedMotion();
   const scale = useSharedValue(1);
@@ -103,7 +106,10 @@ function StripFace({ lip, shaded, highlighted, height, guide = 0, seam, before =
   const faceColor = flag === 'over' ? amber.fill : flag === 'under' ? amber.light
     : shaded ? highlighted ? hue.onFill : hue.fill
     : highlighted ? Shape.emptyLip : guide === 1 ? hue.soft : Shape.empty;
-  return <Animated.View style={[styles.cell, { borderRadius: radius, backgroundColor: faceColor }, lip && { borderBottomWidth: 5, borderBottomColor: shaded ? hue.edge : Shape.emptyLip }, motion]}>
+  const chocolate = art.chocolate && !flag && !highlighted;
+  const finish = chocolate ? (shaded ? finishes.chocolate : finishes.chocolateGuide) : undefined;
+  return <Animated.View style={[styles.cell, { borderRadius: radius, backgroundColor: faceColor }, finish, lip && { borderBottomWidth: 5, borderBottomColor: shaded ? hue.edge : Shape.emptyLip }, motion]}>
+    {chocolate && <View pointerEvents="none" style={finishes.inlay} />}
     {!shaded && guide > 0 && guide < 1 ? <View style={[styles.guide, { width: `${guide * 100}%` }]} /> : null}
   </Animated.View>;
 }

@@ -24,7 +24,7 @@ palette['Shape.empty'] = theme.match(/export const Shape = \{[\s\S]*?\bempty: '(
 const channel = x => (x /= 255) <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
 const luminance = hex => { const c = hex.slice(1).match(/../g).map(v => channel(parseInt(v, 16))); return c[0]*0.2126+c[1]*0.7152+c[2]*0.0722; };
 const ratio = (a,b) => { const x = luminance(a), y = luminance(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); };
-// These boundaries do meet in FriendlyShapes and DiagramGlyph. Check both neighbours.
+// These boundaries do meet in FriendlyShapes and puzzle icons. Check both neighbours.
 const verified = [];
 function boundary(foreground, backgrounds, threshold = 3) {
   for (const background of backgrounds) {

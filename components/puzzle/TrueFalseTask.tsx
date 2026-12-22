@@ -1,3 +1,4 @@
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { LineDot } from './number-line/LineMarks';
 import { DiagramIcon } from "@/components/puzzle/kit/DiagramIcon";
 import { ModelTray } from "@/components/puzzle/kit/PuzzleKit";
@@ -40,6 +41,7 @@ export function TrueFalseTask({
   incorrectAttempt = false,
   onSelect,
 }: TrueFalseTaskProps) {
+  const art = usePuzzleArt();
   const { t } = useTranslation();
   const { width, fontScale } = useWindowDimensions();
   // A card that asks a question ("Is her answer right?") is answered yes or no; only a plain claim is answered true or false.
@@ -56,12 +58,13 @@ export function TrueFalseTask({
   const showStatement = !hasHostedProof && (!puzzle.payload.hideStatement || (answered && isCorrect));
 
   const { statement } = puzzle.payload;
+  const Picture = art.equalGroups?.Picture;
   // Allow one line for the claim itself, after screen and tray padding.
   const claimWidth = statement.length * moderateScale(28) * fontScale * 0.65;
   const line = arithmeticModel ? openLinePlan(statement) : null;
-  const pinClaim = !arithmeticModel && AnswerRow !== Fragment && !/[\r\n]/.test(statement) && claimWidth <= width - moderateScale(72);
+  const pinClaim = !Picture && !arithmeticModel && AnswerRow !== Fragment && !/[\r\n]/.test(statement) && claimWidth <= width - moderateScale(72);
   const askLine = ask ? t("puzzleTypes.minkaRight") : null;
-  const signedClaim = showStatement && (statementLabel || claimHeading) ? (
+  const signedClaim = Picture ? null : showStatement && (statementLabel || claimHeading) ? (
     <View style={styles.compactClaim} accessible={!claimHeading}
       accessibilityLabel={statementLabel ? `${t("puzzleTypes.minkaSays")} ${statementLabel}${askLine ? `. ${askLine}` : ''}` : undefined}>
       <DiagramIcon name="cat" size={28} />
@@ -86,7 +89,8 @@ export function TrueFalseTask({
 
   return (
     <View style={styles.wrap}>
-      {arithmeticModel && signedClaim ? <View nativeID="play-entry-model" testID="play-entry-model" style={styles.claimModel}>
+      {Picture ? <View nativeID="play-entry-model" testID="play-entry-model"><Picture statement={statement} /></View>
+      : arithmeticModel && signedClaim ? <View nativeID="play-entry-model" testID="play-entry-model" style={styles.claimModel}>
         <View accessible accessibilityLabel={statement} style={styles.mathClaim}>
           <DiagramIcon name="cat" size={28} /><Text maxFontSizeMultiplier={1.4} style={styles.mathText}>{statement}</Text>
         </View>

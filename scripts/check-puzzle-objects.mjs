@@ -70,11 +70,12 @@ for(const [a,b] of [[3,8],[7,19],[12,18]]){
  assert.ok(trays.every(tray=>!nodes(tray).some(n=>n.type==='Image')),'No extra frame image around the counted objects');
  for(const [i,count]of [a,b].entries())assert.equal(nodes(trays[i]).filter(n=>n.type===PuzzleObjectImage).length,count);
 }
-// Every authored object has a flat vector glyph; models never fall back to bitmaps.
+// Every authored object has a vector illustration; models never fall back to bitmaps.
 const objectType=fs.readFileSync('types/puzzle-object.ts','utf8');
 const objects=[...objectType.matchAll(/"([a-z_]+)"/g)].map(m=>m[1]);
-const library=fs.readFileSync('components/puzzle/glyphs/library.ts','utf8');
-const glyphNames=new Set([...library.slice(library.indexOf('export const glyphs')).matchAll(/^\s{2}([a-z_]+):\s*\{/gm)].map(m=>m[1]));
+const icons = fs.readFileSync('components/puzzle/art/icons.ts','utf8');
+const registry = icons.slice(icons.indexOf('export const icons'));
+const glyphNames = new Set([...registry.matchAll(/\b([a-z_]+):\s*[A-Z]\w*/g)].map(m => m[1]));
 for(const name of objects)assert.ok(glyphNames.has(name),`${name}: vector glyph exists`);
 assert.ok(!/require\(|Image/.test(fs.readFileSync('components/puzzle/kit/DiagramIcon.tsx','utf8')),'DiagramIcon draws vectors, not bitmaps');
 console.log(`Verified ${illustrated} illustrated puzzles in both languages, exact object counts, stable animated identities, non-overlapping layouts, equal object sizes, no extra frames, and ${objects.length} vector object glyphs.`);

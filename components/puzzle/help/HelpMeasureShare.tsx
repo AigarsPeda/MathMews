@@ -1,3 +1,4 @@
+import { finishes } from '@/components/puzzle/art/finishes';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -14,8 +15,8 @@ function Jug({ height, position, portions, label }: { height: number; position: 
   const level = useAnimatedStyle(() => ({ height: height * Math.max(0, Math.min(1, 1 - position.value / portions)) }));
   return <View style={[styles.jug, { height }]}>
     <View style={[styles.handle, { top: height * .17, height: height * .42 }]} />
-    <View style={[styles.chamber, { height }]}>
-      <Animated.View style={[styles.water, level]} />
+    <View style={[styles.chamber, finishes.bottle, { height }]}>
+      <Animated.View style={[styles.water, finishes.bottle, level]} />
       <Digit size={30}>{label}</Digit>
     </View>
     <View style={styles.lip} />
@@ -25,8 +26,8 @@ function Jug({ height, position, portions, label }: { height: number; position: 
 /** A cup in the same look, labelled with what it holds. */
 function Cup({ height, position, index, label }: { height: number; position: SharedValue<number>; index: number; label: string }) {
   const level = useAnimatedStyle(() => ({ height: height * Math.max(0, Math.min(1, position.value - index)) }));
-  return <View style={[styles.cup, { height }]}>
-    <Animated.View style={[styles.water, level]} />
+  return <View style={[styles.cup, finishes.bottle, { height }]}>
+    <Animated.View style={[styles.water, finishes.bottle, level]} />
     <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.cupLabel}>{label}</Text>
   </View>;
 }

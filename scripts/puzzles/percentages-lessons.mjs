@@ -328,7 +328,7 @@ export const HARD_PERCENTAGES = {
         W('15 of 60 is one quarter, because 4 × 15 = 60. One quarter is 25%.', '15 no 60 ir ceturtdaļa, jo 4 × 15 = 60. Ceturtdaļa ir 25%.', '15 из 60 это четверть, потому что 4 × 15 = 60. Четверть — это 25%.'), TWO),
     ],
     stretch: sortScores([[1, 5], [1, 4]], [[12, 60], [15, 60], [8, 40], [10, 40], [30, 150], [40, 160]],
-      W('Sort Max’s six scores into 20% (1/5) and 25% (1/4). His longest round had 160 shots.', 'Sašķiro sešus Maksa rezultātus pa 20% (1/5) un 25% (1/4). Garākajā kārtā bija 160 metieni.', 'Разложи шесть результатов Макса на 20% (1/5) и 25% (1/4). В самом длинном раунде было 160 бросков.'), THREE),
+      W('Sort Max’s six scores into 20% (1/5) and 25% (1/4). His longest round had 160 shots.', 'Sašķiro sešus Maksa rezultātus pa 20% (1/5) un 25% (1/4). Garākajā kārtā bija 160 metieni.', 'Макс бросал до 160 раз. Раздели результаты на 20% (1/5) и 25% (1/4).'), THREE),
     boss: [
       words(W('A 200-coin tent: 15% off or 25 coins off. Which saves more?', 'Telts maksā 200 monētas: 15% atlaide vai 25 monētu atlaide. Kas ietaupa vairāk?', 'Палатка стоит 200 монет: скидка 15% или минус 25 монет. Что экономит больше?'),
         [W('15% off', '15% atlaide', 'Скидка 15%'), W('25 coins off', '25 monētu atlaide', 'Минус 25 монет'), W('Both save the same', 'Abas ietaupa vienādi', 'Экономия одинаковая')],

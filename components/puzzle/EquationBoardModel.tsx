@@ -1,3 +1,4 @@
+import { finishes } from '@/components/puzzle/art/finishes';
 import { UnknownWell } from './kit/PuzzleKit';
 import { BalanceScale, type PanAction } from '@/components/puzzle/BalanceScale';
 import { useRevealBeats } from '@/components/puzzle/kit/useRevealBeats';
@@ -35,7 +36,7 @@ function Tile({ kind, phase, progress, landed, solved, size, value = 1, width = 
   });
   if (kind === 'x') return <Animated.View style={motion}><UnknownWell label={unknown} style={[styles.xTile,
     solved && styles.xSolved, phase === 'gone' && styles.ghost]} /></Animated.View>;
-  return <Animated.View style={[styles.unit, { width, height: size }, phase === 'gone' && styles.ghost, motion]}>
+  return <Animated.View style={[styles.unit, finishes.piece, { width, height: size }, phase === 'gone' && styles.ghost, motion]}>
     {(value === 5 || fontScale <= 1.35) && <Text style={[styles.unitLabel, size < moderateScale(33) && styles.unitLabelSmall]}>{value}</Text>}
   </Animated.View>;
 }

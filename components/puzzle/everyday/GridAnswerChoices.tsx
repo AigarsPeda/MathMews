@@ -34,12 +34,16 @@ export function GridAnswerChoices({ model, choices, selectedIndex, correctIndex,
       if (free && locked && !selected) return null;
       const inset = Shape.space.seam / 2;
       const face = pitch - 2 * inset;
-      const diameter = Math.min(42, face - Shape.lip);
-      const disc = { left: (pitch - diameter) / 2, top: (pitch - Shape.lip - diameter) / 2 };
+      // During playback any option can be crossed by the moving object.
+      // Keep every label readable, without moving or shrinking its hit target.
+      const badge = !!model.token && (locked || square === model.start);
+      const diameter = badge ? Math.max(16, Math.min(28, face * .36)) : Math.min(42, face - Shape.lip);
+      const disc = badge ? { left: pitch - diameter - inset, top: inset }
+        : { left: (pitch - diameter) / 2, top: (pitch - Shape.lip - diameter) / 2 };
       const marker = !free || selected ? <>
-        <GridPoint diameter={diameter} style={{ position: 'absolute', ...disc }} label={free ? undefined : letter}
+        <GridPoint compact={badge} diameter={diameter} style={{ position: 'absolute', ...disc }} label={free ? undefined : letter}
           hue={attemptedCell === square || result === 'wrong' ? Quantity.amber : result === 'correct' ? { fill: C.successSurface, edge: C.success } : Quantity.violet}>
-          {free && (result ? <ResultMark kind={result} size={18} /> : <View style={styles.dot} />)}
+          {free && (result ? <ResultMark kind={result} size={badge ? 12 : 18} /> : <View style={styles.dot} />)}
         </GridPoint>
         {!free && result === 'correct' && <View style={[styles.result, { right: inset, bottom: inset + Shape.lip }]}>
           <ResultMark kind={result} size={12} />

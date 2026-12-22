@@ -67,7 +67,7 @@ export function BridgeTask({ unknownLabel, AnswerRow = Fragment, puzzle, value, 
     <NumberTile key={id} testID={id} label={label} accessibilityLabel={a11y ?? label} disabled={disabled || off} onPress={action}
       style={[styles.tile, wide && styles.wideTile]} textStyle={wide ? styles.actionText : undefined} />;
   const keypad = (readout?: ReactNode) => readOnly || (locked && !retained) ? null : (
-    <CompactKeypad wideRows={puzzle.type === 'coordinate_map' && width >= 6 * 44 + 5 * 7} readout={readout} digitID={digit => `bridge-digit-${digit}`} eraseID="bridge-erase" disabled={locked} canErase={value?.value != null}
+    <CompactKeypad wideRows={(puzzle.type === 'coordinate_map' || puzzle.type === 'ratio_table') && width >= 6 * 44 + 5 * 7} readout={readout} digitID={digit => `bridge-digit-${digit}`} eraseID="bridge-erase" disabled={locked} canErase={value?.value != null}
       onDigit={digit => onChange({ value: appendGeometryDigit(value?.value ?? null, digit) })}
       onErase={() => onChange({ value: value?.value != null && value.value >= 10 ? Math.floor(value.value / 10) : null })} />
   );

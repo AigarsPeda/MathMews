@@ -6,7 +6,7 @@ import { Quantity } from '@/constants/puzzle-theme';
 import type { FractionDiagram } from '@/utils/fraction-reveal';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { FractionNotation } from './FractionNotation';
-import { TappableFractionPie, usePieSize } from './TappableFractionPie';
+import { TappableFractionPie, usePieLayout } from './TappableFractionPie';
 import { Caption } from '../kit/Focus';
 
 export function PieSelectionProof({ diagrams, halves, onSolutionShown }: {
@@ -21,7 +21,7 @@ export function PieSelectionProof({ diagrams, halves, onSolutionShown }: {
     reducedSteps: true, step: Math.min(500, Math.floor((paired ? 1800 : 1400) / count)),
     hold: landed => landed === count ? 400 : 0, onDone: onSolutionShown });
   const trackCanvas = useProofCanvasPaint(beats, true, diagrams.map((_, i) => i));
-  const size = usePieSize(Math.min(2, diagrams.length));
+  const { size, gap } = usePieLayout(Math.min(2, diagrams.length));
   return <RevealSurface beats={beats}>
     <View style={styles.pair} testID="play-proof-model" nativeID="play-proof-model">
       {diagrams.map((part, i) => {
@@ -36,7 +36,7 @@ export function PieSelectionProof({ diagrams, halves, onSolutionShown }: {
           : Array.from({ length: part.denominator }, (_, j) => j).filter(j => !mask.includes(j)).slice(0, target - submitted);
         if (halves !== undefined && submitted > part.denominator) difference.push(part.denominator - 1);
         const shown = beats.settled || miss ? mask.length : local;
-        return <View key={i} style={styles.diagram}>
+        return <View key={i} style={{ alignItems: 'center', gap }}>
           <TappableFractionPie denominator={part.denominator} size={size} trackCanvas={trackCanvas} canvasIndex={i}
             shaded={shown} selectedSlices={halves !== undefined && !miss && !beats.settled ? mask.slice(0, local) : mask}
             traced={miss ? undefined : trace} discrepancies={mismatch ? difference : undefined} />
@@ -56,7 +56,6 @@ export function PieSelectionProof({ diagrams, halves, onSolutionShown }: {
 
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
-  diagram: { alignItems: 'center', gap: 4 },
   equation: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   equals: { fontSize: 26, lineHeight: 32 },
   miss: { borderRadius: 8, backgroundColor: Quantity.amber.soft },

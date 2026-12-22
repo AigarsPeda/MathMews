@@ -1,3 +1,5 @@
+import { Machine } from '@/components/puzzle/art/instruments';
+import { finishes } from '@/components/puzzle/art/finishes';
 import { PuzzleText } from './PuzzleText';
 import type { RevealBeats } from './kit/useRevealBeats';
 import { HelpProofContext } from './kit/HelpProofContext';
@@ -50,17 +52,18 @@ export function MachineLane({ input, output, socket, proof }: Props) {
   return <View style={[styles.machine, help && { gap: 10, paddingVertical: 14 }]}>
     <View style={[styles.rule, help && { minHeight: 64 }]}>{socket}</View>
     <View onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.track, help && { height: Math.round(60 * S) }]}>
-      <View style={[styles.goal, help && { minWidth: maxTile, minHeight: pieceHeight }]}><PuzzleText maxFontSizeMultiplier={1.4} style={[styles.number, big]}>{output}</PuzzleText></View>
-      {missed && <View style={styles.output}>
+      {width >= 206 && !proof && !help && <Machine />}
+      <View style={[styles.goal, finishes.piece, help && { minWidth: maxTile, minHeight: pieceHeight }]}><PuzzleText maxFontSizeMultiplier={1.4} style={[styles.number, big]}>{output}</PuzzleText></View>
+      {missed && <View style={[styles.output, finishes.piece]}>
         <PuzzleText maxFontSizeMultiplier={1.4} adjustsFontSizeToFit numberOfLines={1} style={[styles.number, big]}>{proof?.plan.result}</PuzzleText>
       </View>}
       {settledRight && width > 0 && <Land style={styles.runner}>
-        {Array.from({ length: inputCount }, (_, i) => <View key={i} style={[styles.piece, { width: inputTile, height: pieceHeight }]}>
+        {Array.from({ length: inputCount }, (_, i) => <View key={i} style={[styles.piece, finishes.piece, { width: inputTile, height: pieceHeight }]}>
           <PuzzleText maxFontSizeMultiplier={1.4} adjustsFontSizeToFit numberOfLines={1} style={[styles.number, big]}>{input}</PuzzleText>
         </View>)}
       </Land>}
       {!settledRight && <Animated.View style={[styles.runner, { width: tile }, growing]}>
-        {Array.from({ length: count }, (_, i) => <View key={i} style={[styles.piece, { width: tile, height: pieceHeight }, i % 2 === 1 && !finished && styles.alternate, finished && proof?.plan.ok && styles.merged]}>
+        {Array.from({ length: count }, (_, i) => <View key={i} style={[styles.piece, finishes.piece, { width: tile, height: pieceHeight }, i % 2 === 1 && !finished && styles.alternate, finished && proof?.plan.ok && styles.merged]}>
           <PuzzleText maxFontSizeMultiplier={1.4} adjustsFontSizeToFit numberOfLines={1} style={[styles.number, big]}>{amount}</PuzzleText>
         </View>)}
       </Animated.View>}

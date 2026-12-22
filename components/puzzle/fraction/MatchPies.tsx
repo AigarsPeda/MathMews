@@ -2,7 +2,7 @@ import type { FractionMatchPuzzle } from '@/types/puzzle';
 import { useFirstQuantityEncounter } from '../counting/QuantityPractice';
 import { IdleHint } from '../kit/PracticeAffordances';
 import { FractionNotation } from './FractionNotation';
-import { TappableFractionPie, usePieSize } from './TappableFractionPie';
+import { TappableFractionPie, usePieLayout } from './TappableFractionPie';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { useState } from 'react';
@@ -16,13 +16,13 @@ export function MatchPies({ puzzle, selected, onToggle, locked }: {
   const [touched, setTouched] = useState(false);
   const first = useFirstQuantityEncounter('fraction-match-wedges', !locked);
   const columns = Math.min(2, puzzle.payload.pairs.length);
-  const size = usePieSize(columns);
+  const { size, gap } = usePieLayout(columns);
   return <View testID="play-entry-model" nativeID="play-entry-model"
     style={{ flexDirection: 'row', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
     {puzzle.payload.pairs.map(({ numerator, denominator }, index) => {
       const mask = selected[index] ?? [];
       const toggle = (wedge: number) => { if (!locked) { setTouched(true); onToggle(index, wedge); } };
-      return <View key={index} accessible accessibilityRole={locked ? 'image' : 'adjustable'} style={{ alignItems: 'center', gap: 4 }}
+      return <View key={index} accessible accessibilityRole={locked ? 'image' : 'adjustable'} style={{ alignItems: 'center', gap }}
         accessibilityLabel={`${numerator}/${denominator}`} accessibilityValue={{ min: 0, max: denominator, now: mask.length,
           text: t('fractionModels.shaded', { count: mask.length, total: denominator }) }}
         accessibilityActions={locked ? undefined : Array.from({ length: denominator }, (_, i) => ({ name: `slice-${i}`,

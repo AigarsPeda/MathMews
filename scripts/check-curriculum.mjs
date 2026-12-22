@@ -99,7 +99,13 @@ for (const puzzle of animatedTasks) {
     const larger = Math.max(model.left, model.right), smaller = Math.min(model.left, model.right);
     const top = before.slice(0, larger), bottom = before.slice(larger);
     assert.equal(bottom.length, smaller);
-    assert.ok(top.every(token => token.y === top[0].y));
+    // Paired objects stay in the same columns. Only unpaired objects may wrap.
+    const firstRow = top.filter(token => token.y === top[0].y);
+    assert.ok(firstRow.length >= smaller);
+    assert.ok(top.slice(0, firstRow.length).every(token => token.y === top[0].y));
+    const overflow = top.slice(firstRow.length);
+    assert.ok(overflow.every((token, i) => token.y === overflow[0].y
+      && token.y > firstRow[0].y && token.y < bottom[0].y && token.x === firstRow[i].x));
     assert.ok(bottom.every((token, i) => token.y === bottom[0].y && token.y > top[i].y && token.x === top[i].x));
     assert.deepEqual(before, after, 'Comparison preserves both groups after Check');
   }

@@ -1,10 +1,10 @@
+import { Host } from '@/components/puzzle/art/details';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Ink, PuzzleColors, Quantity } from '@/constants/puzzle-theme';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { PuzzleText } from '../PuzzleText';
-import { DiagramIcon } from './DiagramIcon';
 import { PressFace } from './PressFace';
 import { landTick } from './proofHaptics';
 
@@ -147,7 +147,7 @@ export function StoryHost({ text, testID, onPromptLayout }: {
   if (plainFor === layoutKey) return <PuzzleText testID={testID} accessibilityRole="header" style={styles.question}
     onLayout={onPromptLayout && (event => onPromptLayout(event.nativeEvent.layout.height))}>{text}</PuzzleText>;
   return <View testID={testID} style={styles.host}>
-    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><DiagramIcon name="cat" size={40} /></View>
+    <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Host /></View>
     <View style={styles.bubble} onLayout={onPromptLayout && (event => reportBubbleLayout({ top: event.nativeEvent.layout.y }))}>
       <View style={styles.tail} />
       <PuzzleText accessibilityRole="header" style={styles.question} onLayout={event => {

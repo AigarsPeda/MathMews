@@ -1,10 +1,11 @@
+import { usePuzzleArt, type PuzzleArt } from './kit/PuzzleArt';
 import { Motion, Quantity, PuzzleColors as GameColors, Shape } from "@/constants/puzzle-theme";
-import { Canvas, Group, Path, Skia } from "@shopify/react-native-skia";
+import { Canvas, Group, Path, Skia, type SkPath } from "@shopify/react-native-skia";
 import { moderateScale } from "@/utils/scale";
 import { getFractionSliceAtPoint } from "@/utils/fraction-pie";
-import { useEffect, useMemo, useRef, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { cancelAnimation, Easing, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
+import { type SharedValue, cancelAnimation, Easing, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
 
 type FractionPieChartProps = {
   denominator: number;
@@ -62,24 +63,37 @@ export function createPieGeometry(size: number, denominator: number) {
     gaps.lineTo(center - nx, center - ny);
     gaps.close();
   }
-  return { face, silhouette, gaps };
+  return { face, silhouette, gaps, size, denominator };
 }
 
 /** White cuts interrupt both the face and its lip. */
-export function PiePieces({ geometry, filled, color = violet.fill, children }: {
+export function PiePieces({ geometry, filled, color = violet.fill, children, Slice, neutralLip }: {
+  Slice?: PuzzleArt['Slice'];
+  neutralLip?: boolean;
   geometry: ReturnType<typeof createPieGeometry>;
-  filled: ComponentProps<typeof Path>['path'];
+  filled: SkPath | SharedValue<SkPath>;
   color?: string;
   children?: ReactNode;
 }) {
-  const { face, silhouette, gaps } = geometry;
+  const { face, silhouette, gaps, size, denominator } = geometry;
+  // The animated fill path remains the mask. Only the ink inside it changes.
+  const wedges = useMemo(() => Slice ? Array.from({ length: denominator }, (_, index) =>
+    createWedgePath(size / 2, size / 2, pieFaceRadius(size), -90 + index * 360 / denominator, 360 / denominator)) : [],
+  [Slice, size, denominator]);
   return <>
     <Group transform={[{ translateY: Shape.lip }]}>
       <Path path={face} color={Shape.emptyLip} />
-      <Path path={filled} color={violet.edge} />
+      {!neutralLip && <Path path={filled} color={violet.edge} />}
     </Group>
-    <Path path={face} color={Shape.empty} />
-    <Path path={filled} color={color} />
+    {Slice ? <>
+      {wedges.map((path, index) => <Slice key={index} {...{ size, path, index }} parts={denominator} filled={false} />)}
+      <Group clip={filled}>
+        {wedges.map((path, index) => <Slice key={index} {...{ size, path, index }} parts={denominator} filled />)}
+      </Group>
+    </> : <>
+      <Path path={face} color={Shape.empty} />
+      <Path path={filled} color={color} />
+    </>}
     {children}
     <Group clip={silhouette}><Path path={gaps} color={Shape.seamColor} /></Group>
   </>;
@@ -95,6 +109,7 @@ export function FractionPieChart({
   alternateWhole = false,
   isCorrect,
 }: FractionPieChartProps) {
+  const art = usePuzzleArt();
   const radius = pieFaceRadius(size);
   const center = size / 2;
   const targets = useMemo(() => Array.from({ length: denominator }, (_, index) => (
@@ -148,7 +163,7 @@ export function FractionPieChart({
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
       <Canvas style={{ width: size, height: size }} pointerEvents="none">
-        <PiePieces geometry={geometry} filled={filledPath} color={color}>
+        <PiePieces Slice={color === violet.fill ? art.Slice : undefined} neutralLip={!!art.remainingFood} geometry={geometry} filled={filledPath} color={color}>
           {alternateWhole ? <Path path={contrastPath} color={violet.grid} /> : null}
           {onToggleSlice ? <Path path={pressedPath} color={GameColors.primary} opacity={.18} /> : null}
         </PiePieces>

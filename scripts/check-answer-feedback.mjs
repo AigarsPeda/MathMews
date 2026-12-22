@@ -7,6 +7,7 @@ import ts from 'typescript';
 const jsx = (type, props) => ({ type, props });
 const colors = { incorrect: '#C82E39', success: '#6BCB77', secondary: '#4ECDC4', cardBorder: '#FFE0CC' };
 const mocks = {
+  '@/components/puzzle/kit/PuzzleArt': { usePuzzleArt: () => ({}) },
   react: { Fragment: 'Fragment', useRef: current => ({ current }) },
   'react-native-reanimated': {},
   '@shopify/react-native-skia': {},

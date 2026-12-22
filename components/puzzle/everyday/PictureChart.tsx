@@ -29,11 +29,11 @@ const SLASH = { run: BUNDLE_WIDTH + 12, rise: STROKE.height * .6 };
 
 /** Four upright lines and a fifth across, or one loose line. Drawn, never typed. */
 function TallyGroup({ size }: { size: number }) {
-  if (size < TALLY_BUNDLE) return <View style={styles.stroke} />;
+  if (size < TALLY_BUNDLE) return <View style={[styles.stroke, styles.ink]} />;
   const length = Math.hypot(SLASH.run, SLASH.rise);
   return <View style={styles.bundle}>
-    {Array.from({ length: TALLY_BUNDLE - 1 }, (_, i) => <View key={i} style={styles.stroke} />)}
-    <View style={[styles.slash, { width: length, left: (BUNDLE_WIDTH - length) / 2, top: (STROKE.height - STROKE.width) / 2,
+    {Array.from({ length: TALLY_BUNDLE - 1 }, (_, i) => <View key={i} style={[styles.stroke, styles.ink]} />)}
+    <View style={[styles.slash, styles.ink, { width: length, left: (BUNDLE_WIDTH - length) / 2, top: (STROKE.height - STROKE.width) / 2,
       transform: [{ rotate: `${-Math.atan2(SLASH.rise, SLASH.run)}rad` }] }]} />
   </View>;
 }
@@ -65,8 +65,11 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
 
   const largeText = screen.fontScale >= 1.35;
   const inner = Math.max(0, width - PAD * 2);
-  const nameWidth = Math.round(NAME * Math.min(1.3, Math.max(1, screen.fontScale)));
-  const stacked = largeText || inner - nameWidth < MIN_CELL * 5;
+  // Leave at least five picture columns before moving the label above its row.
+  const longestName = Math.max(...model.rows.map(row => row.name.length));
+  const labelSpace = longestName >= 8 ? Math.max(NAME, Math.min(inner - MIN_CELL * 5, 126)) : NAME;
+  const nameWidth = Math.round(labelSpace * Math.min(1.3, Math.max(1, screen.fontScale)));
+  const stacked = largeText || longestName > 13 || inner - nameWidth < MIN_CELL * 5;
   const mixed = model.mode === 'mixed';
   const line = model.line ?? [];
   // A repeating line keeps one more place at its end for the picture that comes next.
@@ -78,7 +81,9 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
   const columns = longest * MIN_CELL <= room ? longest : mixed ? Math.ceil(longest / 2) : Math.min(5, Math.max(1, Math.floor(room / MIN_CELL)));
   // Charts with three or more lines of pictures draw a little tighter, so the whole chart and its count stay on screen.
   const dense = !mixed && model.rows.reduce((lines, row) => lines + (model.mode === 'tally' ? 1 : Math.ceil(row.count / columns)), 0) > 2;
-  const cell = Math.max(1, Math.min(mixed ? MIXED_CELL : dense ? DENSE_CELL : MAX_CELL, Math.floor(room / columns)));
+  const compactProof = solving && dense && !stacked && model.rows.length >= 4;
+  const maxCell = mixed ? MIXED_CELL : compactProof ? 30 : dense ? DENSE_CELL : MAX_CELL;
+  const cell = Math.max(1, Math.min(maxCell, Math.floor(room / columns)));
   const pictureSize = Math.round(cell * .86);
   const picture = (row: number, at: number, index: number) => <View key={`${row}-${at}`} style={{ width: cell }}>
     <View style={[styles.picture, { height: cell, opacity: stepsBack(row, at) ? .25 : 1 }]}>
@@ -99,7 +104,7 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
   const modelID = solving ? 'play-proof-model' : 'play-entry-model';
   const places = line.map((row, i) => ({ row, at: line.slice(0, i).filter(r => r === row).length }));
 
-  const chart = <View ref={drawing} collapsable={false} nativeID={modelID} testID={modelID} style={styles.tray}>
+  const chart = <View ref={drawing} collapsable={false} nativeID={modelID} testID={modelID} style={[styles.tray, compactProof && styles.tightTray]}>
     {model.key !== undefined && model.rows[0].object && <View accessible accessibilityLabel={t('pictograph.key', { value: model.key })} style={styles.key}>
       <PuzzleObjectImage object={model.rows[0].object} size={pictureSize} />
       <Text style={styles.keyText}>= {model.key}</Text>
@@ -118,7 +123,7 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
     </View> : model.rows.map((row, r) => <View key={r} accessible accessibilityLabel={spoken(r)}
       style={[styles.row, dense && styles.dense, stacked && styles.stacked, r > 0 && styles.divided, settled && solving && plan.winners.includes(r) && styles.winner]}>
       <View {...hidden} style={stacked ? styles.nameAbove : [styles.name, { width: nameWidth }]}>
-        <Text style={styles.nameText}>{row.name}</Text>
+        <Text style={styles.nameText} {...(!stacked && { adjustsFontSizeToFit: true, numberOfLines: 1, minimumFontScale: .8 })}>{row.name}</Text>
       </View>
       {model.mode === 'tally' ? <View {...hidden} style={[styles.tally, !stacked && styles.axis]}>
         {tallyGroups(row.count).map((size, at) => <View key={at} style={[styles.group, { opacity: stepsBack(r, at) ? .25 : 1 }]}>
@@ -133,7 +138,7 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
 
   const focus = current ? mixed ? .5 : (current.row + .5) / model.rows.length : .5;
   return <View style={styles.wrap} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    <ProofWindow playing={solving} focus={focus} inset={40}><View style={styles.stretch}>{chart}</View></ProofWindow>
+    <ProofWindow playing={solving} focus={focus} inset={compactProof ? 56 : 40}><View style={styles.stretch}>{chart}</View></ProofWindow>
     {solving && <DiagramSurface playing beats={beats}><View nativeID={settled ? 'play-proof-equation' : undefined} testID={settled ? 'play-proof-equation' : undefined}>
       <ProofCaption text={caption} />
     </View></DiagramSurface>}
@@ -144,6 +149,7 @@ const styles = StyleSheet.create({
   wrap: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 8, gap: 8 },
   stretch: { alignSelf: 'stretch', width: '100%' },
   tray: { alignSelf: 'stretch', backgroundColor: Ink.tray, borderRadius: Radius.control, paddingHorizontal: PAD, paddingVertical: 8 },
+  tightTray: { paddingVertical: 2 },
   key: { alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'white', borderRadius: Radius.tray, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 4 },
   keyText: { color: Ink.text, fontSize: 20, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderRadius: Radius.piece },
@@ -164,6 +170,7 @@ const styles = StyleSheet.create({
   tally: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 18, rowGap: 6, paddingLeft: 12, paddingTop: 6 },
   group: { alignItems: 'center', minWidth: 14, gap: 4 },
   bundle: { flexDirection: 'row', gap: STROKE.gap, width: BUNDLE_WIDTH },
+  ink: { backgroundColor: Quantity.teal.edge },
   stroke: { width: STROKE.width, height: STROKE.height, borderRadius: STROKE.width / 2, backgroundColor: Ink.text },
   slash: { position: 'absolute', height: STROKE.width, borderRadius: STROKE.width / 2, backgroundColor: Ink.text },
 });

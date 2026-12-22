@@ -452,7 +452,7 @@ export function BarChart({
                   >
                     {divisions.map(value => {
                       const major = numberedTicks.includes(value);
-                      return <View key={value} accessible={false} pointerEvents="none" style={{
+                      return <View key={value} testID={major ? undefined : 'bar-tick-minor-' + value} accessible={false} pointerEvents="none" style={{
                         position: 'absolute', right: chartWidth - plotLeft + 1,
                         bottom: labelHeight + y(value) - 1, height: 2, width: major ? 9 : 5,
                         borderRadius: 1, backgroundColor: major ? Ink.soft : Ink.guide,

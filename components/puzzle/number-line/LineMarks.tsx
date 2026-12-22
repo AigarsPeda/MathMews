@@ -1,3 +1,4 @@
+import { finishes } from '@/components/puzzle/art/finishes';
 import { View } from 'react-native';
 import { Quantity } from '@/constants/puzzle-theme';
 
@@ -5,7 +6,7 @@ export function LineDot({ palette = Quantity.teal }: { palette?: { fill: string;
   const disc = { position: 'absolute' as const, width: 28, height: 28, borderRadius: 14 };
   return <View style={{ width: 28, height: 31 }}>
     <View style={[disc, { top: 3, backgroundColor: palette.edge }]} />
-    <View style={[disc, { top: 0, backgroundColor: palette.fill }]} />
+    <View style={[disc, finishes.piece, { top: 0, backgroundColor: palette.fill }]} />
   </View>;
 }
 

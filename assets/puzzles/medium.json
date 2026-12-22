@@ -60123,9 +60123,9 @@
     "type": "multiple_choice",
     "topic": "cat-plans",
     "question": {
-      "en": "Max makes 1350 ml of cocoa. A mug holds 200 ml. How many mugs hold it all?",
+      "en": "Max makes 1350 ml of cocoa. Each cup holds 200 ml. How many cups does he need?",
       "lv": "Makss uzvāra 1350 ml kakao. Krūzē ietilpst 200 ml. Cik krūžu vajag visam?",
-      "ru": "Макс сварил 1350 мл какао. В кружку входит 200 мл. Сколько кружек нужно для всего?"
+      "ru": "Макс сварил 1350 мл какао. Сколько чашек по 200 мл ему понадобится?"
     },
     "hint": {
       "en": "Fill whole containers, then look at what is left. 500 ml in 150 ml pots: 3 full and 1 more.",
@@ -60133,9 +60133,9 @@
       "ru": "Наполни целые ёмкости и посмотри на остаток. 500 мл по 150 мл: 3 полных и ещё 1."
     },
     "explanation": {
-      "en": "6 mugs hold 1200 ml. The last 150 ml needs one more mug: 7.",
+      "en": "6 cups hold 1200 ml. The remaining 150 ml needs one more cup, making 7 in all.",
       "lv": "6 krūzēs ir 1200 ml. Atlikušajiem 150 ml vajag vēl vienu krūzi: 7.",
-      "ru": "В 6 кружках 1200 мл. Для оставшихся 150 мл нужна ещё кружка: 7."
+      "ru": "В 6 чашках 1200 мл. Для оставшихся 150 мл нужна ещё одна чашка. Всего 7 чашек."
     },
     "choices": [
       "7",

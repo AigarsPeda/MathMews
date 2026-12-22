@@ -1,3 +1,4 @@
+import { icons } from '@/components/puzzle/art/icons';
 import { Canvas, Group, RoundedRect, useCanvasRef } from '@shopify/react-native-skia';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -5,7 +6,6 @@ import { useDerivedValue, useSharedValue, type SharedValue } from 'react-native-
 import { useTranslation } from 'react-i18next';
 import { Ink, Quantity, Shape } from '@/constants/puzzle-theme';
 import type { PuzzleObject } from '@/types/puzzle-object';
-import { DiagramGlyph } from '../kit/DiagramIcon';
 import { IdleHint } from '../kit/PracticeAffordances';
 import { landTick } from '../kit/proofHaptics';
 import type { RevealBeats } from '../kit/useRevealBeats';
@@ -21,6 +21,7 @@ function PairSpot({x, y, size, index, progress}: {x: number; y: number; size: nu
 export function CompareTrays({counts, object, selected, onSelect, beats, worked = false}: {
   counts: number[]; object: PuzzleObject; selected: number | null; onSelect?: (i: number) => void; beats?: RevealBeats; worked?: boolean;
 }) {
+  const Illustration = icons[object];
   const {t} = useTranslation();
   const screen = useWindowDimensions();
   const [width, setWidth] = useState(0);
@@ -48,7 +49,7 @@ export function CompareTrays({counts, object, selected, onSelect, beats, worked 
         {Array.from({length: n}, (_, i) => <Group key={i} transform={[{translateX: 6 + i % columns * pitch}, {translateY: 6 + Math.floor(i / columns) * pitch}]}>
           {worked && i < pairs && <PairSpot x={0} y={0} size={pitch} index={i} progress={beats?.position ?? idle} />}
           <Group transform={[{translateX: Shape.space.loose / 2}, {translateY: Shape.space.loose / 2}, {scale: pieceSize / 64}]}>
-            <DiagramGlyph name={object} displaySize={pieceSize} />
+            <Illustration tone="primary" />
           </Group>
         </Group>)}
       </Group>;

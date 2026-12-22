@@ -1,5 +1,8 @@
 import { triggerHaptic } from "@/utils/haptics";
 import { ModelStage } from '@/components/puzzle/kit/ModelStage';
+import { capacitySubject } from '@/utils/puzzle-capacity';
+import { artFor } from '@/components/puzzle/art/variants';
+import { PuzzleArtContext } from '@/components/puzzle/kit/PuzzleArt';
 import { QuantityPracticeProvider } from '@/components/puzzle/counting/QuantityPractice';
 import { ExchangeScrollContext } from '@/components/puzzle/place-value/ExchangeDetail';
 import type { PlayProofAudit } from '@/components/dev/PlayProofAudit';
@@ -35,7 +38,7 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { PuzzleText as Text } from "@/components/puzzle/PuzzleText";
 import { getLevelPuzzles, type LearningSession } from "@/constants/curriculum";
 import { getChallengePathLocation, getNextPathLevel, getNextPathStep, getPathCompletedIds, getPathEntry, getPathProgress, resolvePathSession } from "@/constants/puzzle-path";
-import { PuzzleColors as GameColors } from "@/constants/puzzle-theme";
+import { PuzzleColors as GameColors, Shape } from "@/constants/puzzle-theme";
 import { PuzzleFontAssets } from "@/constants/puzzle-fonts";
 import { getVisualHelpCost, MAX_LIVES } from "@/constants/game";
 import { isPuzzleDifficulty } from "@/constants/puzzles";
@@ -251,7 +254,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   session: LearningSession; replaySession?: boolean;
   proofAudit?: PlayProofAudit;
   qaDraft?: (puzzle: Puzzle) => ReturnType<typeof puzzleQADraft>;
-  preview?: { onExit: () => void; onRepeat: () => void; onNext: () => void; continueLabel?: string };
+  preview?: { navigation?: ReactNode; onExit: () => void; onRepeat: () => void; onNext: () => void; continueLabel?: string };
   /** Native layout review only; observing does not change the screen or player state. */
   onLayoutMeasured?: (measurement: PuzzleLayoutMeasurement) => void;
 }) {
@@ -279,8 +282,22 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const [initialAttemptId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const attemptId = useRef(initialAttemptId);
   const isReplay = entryCompleted.includes(puzzles[sessionIndex].id);
-  const [puzzle, setPuzzle] = useState(() => shufflePuzzleChoices(puzzles[sessionIndex],
+  const [basePuzzle, setPuzzle] = useState(() => shufflePuzzleChoices(puzzles[sessionIndex],
     `${level.id}-${sessionIndex}-${progress.puzzleStreak}`));
+  const art = useMemo(() => artFor(basePuzzle.id), [basePuzzle.id]);
+  const remainingFood = art.remainingFood;
+  const illustratedPrompt = art.SplitTenth ? 'splitTenth' : art.equalGroups?.question;
+  const puzzle = useMemo(() => {
+    if (illustratedPrompt) return { ...basePuzzle, question: t(`puzzleVisuals.${illustratedPrompt}`) };
+    if (!remainingFood || !basePuzzle.fractionExample) return basePuzzle;
+    const { numerator, denominator } = basePuzzle.fractionExample;
+    return {
+      ...basePuzzle,
+      question: t(`puzzleVisuals.${remainingFood}`),
+      hint: t('puzzleVisuals.remainingHint'),
+      explanation: t('puzzleVisuals.remainingExplanation', { numerator, denominator }),
+    };
+  }, [basePuzzle, remainingFood, illustratedPrompt, t]);
   const fixture = useMemo(() => qaDraft?.(puzzle), [qaDraft, puzzle]);
   const [snapshot, setSnapshot] = useState<(CheckedAttempt & { submissionId: string; previousPuzzleDay?: string; challengeId?: string; stage: { key: string; height: number } }) | null>(null);
   const [decimalCells, setDecimalCells] = useState<readonly number[]>(fixture?.arrangement.decimalCells ?? []);
@@ -478,7 +495,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const hasQuestionShortcut = fontScale >= 2;
   const quantityAction = puzzle.type === 'compare' ? 'compare' : puzzle.type === 'fair_share' ||
     (puzzle.type === 'multiple_choice' && puzzle.taskVisual?.kind === 'share') ? 'share' : 'count';
-  const capacityTask = capacity && everydayModel.task === 'servings' && everydayModel.portionContainer === 'bowl' ? 'bowls' : capacity ? everydayModel.task : undefined;
+  const capacityTask = capacity ? capacitySubject(everydayModel, art.portionGlass) : undefined;
   const shoppingTask = puzzle.type === 'budget_plan' ? 'budget' : money ? everydayModel.task : undefined;
   const questionTitle = capacityTask ? t(`jugSolution.subject.${capacityTask}`)
     : shoppingTask ? t(`play.moneySubject.${shoppingTask}`)
@@ -537,10 +554,20 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   // The collapsed question shifts the model up by the height it frees, so the scroll shifts with it and the model keeps its place.
   const focusOffset = Math.max(0, baseFocusOffset - collapsedPromptDelta);
   // The measured scroll height already excludes the verdict and the rest of the dock.
-  const bottomPadding = boardOnly ? 0 : moderateScale(20);
+  const illustratedStage = !scrollQuestion && !boardOnly;
+  const illustratedEntry = illustratedStage && !playback;
+  // These proofs replace the input with a different-sized drawing and a separate caption.
+  const fitIllustratedProof = illustratedStage && !!playback && (money || capacity || !!illustratedPrompt
+    || everydayModel?.kind === 'clock' || (puzzle.type === 'geometry_measure' && puzzle.payload.mode === 'compare'));
+  // ArrayBoard also reserves a gap inside its viewport. Keep full-size tap targets
+  // in the last row when a translated story and the keypad share the screen.
+  const arrayWithKeypad = illustratedEntry && puzzle.type === "multiple_choice"
+    && puzzle.taskVisual?.kind === "array" && puzzle.response?.kind === "write";
+  const bottomPadding = boardOnly || arrayWithKeypad ? 0 : moderateScale(20);
   const remainingHeight = Math.max(0, scrollHeight - modelTop - bottomPadding);
   const availableModelHeight = missed ? remainingHeight : boardOnly ? scrollHeight : Math.max(compactQuestion ? scrollHeight * 0.45 : 0,
-    scrollHeight - Math.max(0, modelTop - focusOffset) - (checkedQuantityBoard ? 0 : moderateScale(20)));
+    scrollHeight - Math.max(0, modelTop - focusOffset) - (checkedQuantityBoard ? 0 : bottomPadding)
+      - (illustratedEntry && puzzle.response?.kind === 'judge' ? moderateScale(12) : 0));
   // Reserve a submitted chip, one caption, replay and the primary action before Check.
   // A taller editor (for example a keypad) already reserves its actual measured dock.
   const checkedDockHeight = 44 + 48 + moderateScale(56 + 32 + 3 * 12 + 2 * 8);
@@ -548,13 +575,13 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const stageKey = `${puzzle.id}:${modelSlot.width}:${fontScale}`;
   const entryStageHeight = playback?.stage.key === stageKey ? playback.stage.height : entryHeight;
   const stageHeight = missed && !sameModelMiss ? Math.min(entryStageHeight || availableModelHeight, availableModelHeight) : entryStageHeight;
-  const stageLayout = { width: modelSlot.width, height: hasQuestionShortcut ? availableModelHeight : stageHeight,
-    checked: !!playback, constrainHeight: (missed && !sameModelMiss) || (!!playback && hasQuestionShortcut && !sameModelStage),
+  const stageLayout = { width: modelSlot.width, height: hasQuestionShortcut || fitIllustratedProof ? availableModelHeight : stageHeight,
+    checked: !!playback, constrainHeight: fitIllustratedProof || (missed && !sameModelMiss) || (!!playback && hasQuestionShortcut && !sameModelStage),
     // Place-value mats are top-aligned in their stage: entry, proof and both verdicts share one origin (wave 9).
     scrollToModel: hasQuestionShortcut || placeValueFamily };
   const viewportHeight = placeValueFamily
     ? Math.max(0, availableModelHeight - 12)
-    : !hasQuestionShortcut && stageHeight > 0 ? stageHeight : availableModelHeight;
+    : !hasQuestionShortcut && !fitIllustratedProof && stageHeight > 0 ? stageHeight : availableModelHeight;
   const proofViewport = useMemo(() => modelSlot.width > 0 && scrollHeight > 0 ? {
     innerWidth: modelSlot.width, availableModelHeight: viewportHeight, fontScale,
   } : null, [modelSlot.width, scrollHeight, viewportHeight, fontScale]);
@@ -832,14 +859,17 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     canEncourage: !spentLastLife && challengePlayable && (offerRetry || puzzle.type === "find_all_pairs"),
   });
   const answerDock = challengePlayable ? (
-    <View collapsable={false} testID="play-answer-dock" onLayout={event => setDockHeight(event.nativeEvent.layout.height)} nativeID={proofAudit && scrollDenseProof ? "play-proof-scrolling-dock" : undefined} style={[styles.answerDock, (compactQuestion || keypadOpen || checkedQuantityBoard) && styles.compactDock]}>
+    <View collapsable={false} testID="play-answer-dock" onLayout={event => setDockHeight(event.nativeEvent.layout.height)} nativeID={proofAudit && scrollDenseProof ? "play-proof-scrolling-dock" : undefined} style={[
+      styles.answerDock, (compactQuestion || keypadOpen || checkedQuantityBoard) && styles.compactDock,
+      illustratedEntry && keypadOpen && (puzzle.type === 'geometry_measure' || puzzle.type === 'coordinate_map') && styles.illustratedControls,
+    ]}>
       {playback && !retainingShoppingEditor && <PlaybackDock host={captionHost} nativeID={proofAudit && "play-proof-caption"} />}
       {playback ? <View nativeID={proofAudit && "play-proof-answer"} testID="play-submitted-response" style={styles.submission}>
         <ChoiceButton label={submittedLabel(playback, t, locale, compactPlaceAnswer)}
           accessibilityAnswer={compactPlaceAnswer ? submittedLabel(playback, t, locale) : undefined} result={playback.correct ? 'correct' : 'wrong'} selected disabled
           style={styles.submittedChoice} fitSubmission={compactQuestion && !compactPlaceAnswer} fitLabel={compactPlaceAnswer}
           labelStyle={largeTypePlayback ? styles.largeTypeSubmission : undefined} onPress={ignorePress} />
-      </View> : everydayModel?.kind === 'clock' && puzzle.response?.kind === 'judge' ? <View>
+      </View> : everydayModel?.kind === 'clock' && puzzle.response?.kind === 'judge' ? <View style={styles.illustratedControls}>
         <PlaybackDock host={answerHost} />
         {!editingRetry && <ClockResponseHint kind="judge" interacted={responseValue !== null} />}
       </View> : <PlaybackDock host={answerHost} />}
@@ -908,11 +938,11 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       </Pressable>
     </View>
   );
-  return (
+  const screen = (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <PuzzleHeaderGlow color={GameColors.playGlow} />
       <View ref={proofAudit?.bindScreen} style={styles.screen}>
-        <View testID="play-navigation" style={[styles.header, compactQuestion && styles.clockHeader]}>
+        {preview?.navigation ?? <View testID="play-navigation" style={[styles.header, compactQuestion && styles.clockHeader]}>
           <Pressable
             onPress={exitPuzzle}
             disabled={answered}
@@ -928,7 +958,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
               label={t("play.puzzleOf", { number: position.current, total: position.total })} />
           </View>}
           <PuzzleLives lives={lives} onPress={() => { recordInteraction(); setShowLives(true); }} />
-        </View>
+        </View>}
         {run?.status === "active" && run.mode !== "untimed" && (atChallenge || inTimedRun) ? <ChallengeClock milliseconds={run.deadlineAt - now} /> : null}
 
         {practiceScene && <GameResultScene key={practiceScene.submissionId} result={practiceScene} preview={!!preview} compact />}
@@ -962,7 +992,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
           showsVerticalScrollIndicator={false}
         >
           <ExchangeScrollContext.Provider value={missed ? null : scrollToExchange}>
-          <PuzzleContentTransition key={puzzle.id} slide={!(hasQuestionShortcut && keepInlineQuestion)} style={[styles.scrollContent, boardOnly && styles.boardContent]}
+          {/* The illustrated stage already reserves the clearance above the answer dock. */}
+          <PuzzleContentTransition key={puzzle.id} slide={!(hasQuestionShortcut && keepInlineQuestion)} style={[styles.scrollContent, (boardOnly || illustratedEntry) && styles.boardContent]}
             onLayout={onLayoutMeasured ? event => reportLayout({ contentHeight: event.nativeEvent.layout.height }) : undefined}>
           {!challengePlayable ? <TimedChallengeIntro {...challengeIntroProps} /> : <>
           <QuantityPracticeProvider key={puzzle.id}>
@@ -976,7 +1007,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
               <Text allowFontScaling={false} numberOfLines={1} ellipsizeMode="tail" style={styles.collapsedQuestionText}>{compactPrompt}</Text>
               <DiagramIcon name="book" size={28} />
             </Pressable> : storyQuestion ? <StoryHost text={compactPrompt} /> : <Text accessibilityRole="header"
-              maxFontSizeMultiplier={placeValueFamily ? 1.65 : undefined} style={styles.fullPrompt}>{compactPrompt}</Text>}
+              maxFontSizeMultiplier={placeValueFamily ? 1.65 : undefined} style={[styles.fullPrompt, !!preview && !!illustratedPrompt && { paddingRight: 60 }]}>{compactPrompt}</Text>}
           </View>}
           {!boardOnly && <View ref={headingRef} pointerEvents={playback && !playback.correct ? "none" : "auto"} accessible={capacity && !compactQuestion} accessibilityRole={capacity && !compactQuestion ? 'header' : undefined}
             accessibilityLabel={capacity && !compactQuestion ? displayQuestion : undefined} onLayout={capacity ? event => {
@@ -985,7 +1016,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
               headingPosition.current.bottom = y + height;
               updateQuestionLink();
             } : undefined}>
-            <PuzzleCard showIdleCue={!playback && !editingRetry && input.choice == null && responseValue == null} stageLayout={pictureInCard ? stageLayout : undefined} checked={!!playback}
+            <PuzzleCard previewInset={!!preview && !!(illustratedPrompt || remainingFood)}
+              showIdleCue={!playback && !editingRetry && input.choice == null && responseValue == null} stageLayout={pictureInCard ? stageLayout : undefined} checked={!!playback}
               submittedStoryValue={playback && !playback.correct && playback.answer.kind === 'response' ? String(playback.answer.value) : undefined}
               writtenAnswer={storyHostsAnswer ? <WrittenAnswer puzzle={puzzle} value={responseValue} /> : undefined} onPromptLayout={setPromptBottom} hideQuestion={compactQuestion} solved={story} showObjects={(!checkedExample && !playback?.correct) || story || !!inlineModel} checkedIndex={playback?.answer.kind === 'choice' ? playback.answer.index : null} onSolutionShown={story || limitMiss ? markSolutionShown : undefined} puzzle={headingQuestion === puzzle.question ? puzzle : { ...puzzle, question: headingQuestion }} />
           </View>}
@@ -1137,6 +1169,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       </View>
     </SafeAreaView>
   );
+  return <PuzzleArtContext.Provider value={art}>{screen}</PuzzleArtContext.Provider>;
 }
 
 /** Room for answer pop and shake animations at the scroll edges (inside the 22 pt screen gutter). */
@@ -1152,6 +1185,7 @@ const styles = StyleSheet.create({
   editingStage: { paddingBottom: 8 },
   proofStage: { flex: 1, minHeight: 0, overflow: "hidden" },
   compactDock: { gap: 4, paddingTop: 4, paddingBottom: 4 },
+  illustratedControls: { gap: Shape.space.group },
   // A soft round chip, never a bare "?" floating beside the replay pill.
   detailButton: { height: 44, width: 44, borderRadius: 22, justifyContent: "center", alignItems: "center", backgroundColor: GameColors.selectedSurface },
   collapsedQuestion: { height: COLLAPSED_QUESTION_HEIGHT, flexDirection: "row", alignItems: "center", gap: 8 },

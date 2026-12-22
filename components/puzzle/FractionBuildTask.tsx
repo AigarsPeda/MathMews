@@ -1,11 +1,11 @@
-import { TappableFractionPie, usePieSize } from '@/components/puzzle/fraction/TappableFractionPie';
+import { TappableFractionPie, usePieLayout } from '@/components/puzzle/fraction/TappableFractionPie';
 import { FractionNotation } from '@/components/puzzle/fraction/FractionNotation';
 import { useFirstQuantityEncounter } from '@/components/puzzle/counting/QuantityPractice';
 import { IdleHint } from '@/components/puzzle/kit/PracticeAffordances';
 import type { FractionBuildPuzzle } from '@/types/puzzle';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 
 type Props = {
   puzzle: FractionBuildPuzzle;
@@ -21,7 +21,7 @@ export function FractionBuildTask({ puzzle, shadedPieces, selectedSlices, answer
   const { t } = useTranslation();
   const { numerator, denominator, hideTarget } = puzzle.payload;
   const { fontScale } = useWindowDimensions();
-  const size = usePieSize();
+  const { size, gap } = usePieLayout();
   const first = useFirstQuantityEncounter('fraction-build', !answered);
   const [touched, setTouched] = useState(false);
   const toggle = (index: number) => {
@@ -30,7 +30,7 @@ export function FractionBuildTask({ puzzle, shadedPieces, selectedSlices, answer
     onToggleSlice(index);
   };
   const given = hideTarget && !(answered && isCorrect) ? '?' : numerator;
-  return <View style={styles.wrap}>
+  return <View style={{ alignItems: 'center', gap }}>
     <View nativeID="play-entry-model" accessible accessibilityRole={answered ? 'image' : 'adjustable'}
       accessibilityLabel={t('fractionModels.shaded', { count: shadedPieces, total: denominator })}
       accessibilityValue={{ min: 0, max: denominator, now: shadedPieces }}
@@ -52,4 +52,3 @@ export function FractionBuildTask({ puzzle, shadedPieces, selectedSlices, answer
     <FractionNotation numerator={given} denominator={denominator} compact={fontScale >= 1.5} />
   </View>;
 }
-const styles = StyleSheet.create({ wrap: { alignItems: 'center', gap: 4 } });

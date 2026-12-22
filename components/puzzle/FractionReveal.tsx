@@ -1,3 +1,4 @@
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { PieSelectionProof } from './fraction/PieSelectionProof';
 import { EquivalentProof } from './fraction/EquivalentProof';
 import { useProofModelScroll } from '@/components/puzzle/place-value/ExchangeDetail';
@@ -136,6 +137,7 @@ function FractionModel({ part, width, landed, count, start, position, readingInE
   part: FractionDiagram; width: number; landed: number; count: number; position: SharedValue<number>;
   start: number; readingInEquation: boolean; settled: boolean; reduced: boolean; trackCanvas: TrackProofCanvas; canvasIndex: number;
 }) {
+  const art = usePuzzleArt();
   const { numerator, denominator, shape, selected } = part;
   const strip = shape === 'strip';
   const localLanded = Math.max(0, Math.min(count, landed - start));
@@ -162,7 +164,7 @@ function FractionModel({ part, width, landed, count, start, position, readingInE
   const model = strip ? <FractionStrip width={width} parts={denominator} shaded={filled} selected={selected}
     height={barHeight} highlighted={traced} /> : pie && paths ? <ProofCanvas trackCanvas={trackCanvas} canvasIndex={canvasIndex}
     style={{ width, height: width }} accessible={false} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <PiePieces geometry={pie} filled={paths.fill}>
+    <PiePieces Slice={art.Slice} neutralLip={!!art.remainingFood} geometry={pie} filled={paths.fill}>
       {!reduced && !selected ? <Path path={paths.preview} color={violet.fill} opacity={opacity} /> : null}
       {selected && traced ? <Path path={paths.trace} color={violet.onFill} opacity={.38} /> : null}
     </PiePieces>
@@ -289,6 +291,7 @@ function WholeHalvesReveal({ onSolutionShown }: { onSolutionShown: () => void })
 
 function FractionParts({ plan, onSolutionShown }: { plan: FractionRevealPlan; onSolutionShown: () => void }) {
   const { t } = useTranslation();
+  const remainingFood = usePuzzleArt().remainingFood;
   const { width: screenWidth, fontScale } = useWindowDimensions();
   const [layoutWidth, setLayoutWidth] = useState(0);
   const viewport = useProofViewport();
@@ -322,7 +325,7 @@ function FractionParts({ plan, onSolutionShown }: { plan: FractionRevealPlan; on
   const stripReading = !paired && first.shape === 'strip' ? `${first.numerator}/${first.denominator}` : undefined;
   const final = equation ?? (!paired && first.numerator === first.denominator ? `${first.numerator}/${first.denominator} = 1` : stripReading);
   const cutCaption = t('fractionModels.cutParts', { count: first.denominator });
-  const shadeCaption = first.selected
+  const shadeCaption = remainingFood ? t('puzzleVisuals.countRemaining') : first.selected
     ? t('fractionModels.countShadedParts', { defaultValue: 'Count the shaded parts' })
     : t('fractionModels.shadePieces');
   const running = stripReading && landed > 0 && first.selected

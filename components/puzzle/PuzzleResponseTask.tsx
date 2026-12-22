@@ -171,10 +171,12 @@ type Props = { storyHostsAnswer?: boolean; playbackOwnsControls?: boolean; Answe
   onDistributionChange?: (locations: number[]) => void; onSolutionShown?: () => void; puzzle: Puzzle; value: ResponseValue; onChange: (value: ResponseValue) => void; answered: boolean; incorrectAttempt?: boolean; isCorrect: boolean };
 export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsControls = false, AnswerRow, checkedModel, initialDistribution, onDistributionChange, onSolutionShown, puzzle, value, onChange, answered, incorrectAttempt = false, isCorrect }: Props) {
   const { t, i18n } = useTranslation();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   const viewport = useProofViewport();
   const [claimHeight, setClaimHeight] = useState(0);
-  const [keypadWidth, setKeypadWidth] = useState(0);
+  // Start with the same estimate as BridgeTask so the first frame doesn't cover
+  // the diagram with four rows while waiting for the dock's measured width.
+  const [keypadWidth, setKeypadWidth] = useState(width - 48);
   const response = puzzle.response;
   if (!response) return null;
   if (playbackOwnsControls && checkedModel != null) return <>{checkedModel}</>;
@@ -205,7 +207,13 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
   };
   const compactPlace = wordy && fontScale >= 2;
   const boxAddition = isBoxAddition(puzzle);
-  const wideKeypad = puzzle.type === 'coordinate_map' || (fontScale >= 1.35 && boxAddition);
+  const diagram = 'everyday' in puzzle ? puzzle.everyday?.model : undefined;
+  // Give tall diagrams more vertical space without reducing the 44 pt tap target.
+  const wideKeypad = puzzle.type === 'coordinate_map' || puzzle.type === 'equation_board'
+    || (puzzle.type === 'geometry_measure' && puzzle.payload.mode === 'missing_perimeter')
+    || diagram?.kind === 'clock' || diagram?.kind === 'bars'
+    || (diagram?.kind === 'capacity' && (diagram.task === 'containers' || diagram.task === 'servings'))
+    || (diagram?.kind === 'shapes' && diagram.task === 'symmetry') || (fontScale >= 1.35 && boxAddition);
   const locale = i18n.language?.split('-')[0] ?? 'en';
   const choices = response.kind === 'choose' ? response.options : [];
   const choiceLabels = wordy ? choices.map(text => compactPlace ? compactPlaceValue(text, locale) : claim(text)) : choices;

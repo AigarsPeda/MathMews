@@ -48,6 +48,11 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
       ReduceMotion: {}, withTiming: target => target, useSharedValue: value => ({ value }), useReducedMotion: () => false, useAnimatedStyle: fn => fn(), useDerivedValue: fn => ({ get value() { return fn(); }, get: fn }) },
     'react-i18next': { useTranslation: () => ({ t: translate }) },
     '@/contexts/LocaleProvider': { useLocale: () => ({ locale }) },
+    '@/components/puzzle/kit/PuzzleArt': { usePuzzleArt: () => ({}) },
+    'expo-image': { Image: 'Image' },
+    '../PlayProofCaption': proofCaption,
+    '../PuzzleText': { PuzzleText: 'Text' },
+    '../kit/DiagramIcon': { DiagramIcon: 'View' },
     '@/components/puzzle/PuzzleText': { PuzzleText: 'Text' },
     './PuzzleText': { PuzzleText: 'Text' },
     '@/utils/scale': { moderateScale: n => n }, '@/utils/puzzle-motion': {},
@@ -56,8 +61,8 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
     '../kit/proofHaptics': { landTick: () => {} },
     './kit/PuzzleKit': { UnknownWell: () => jsx('Text', { children: '?' }) },
     'expo-haptics': { selectionAsync: async () => {}, notificationAsync: async () => {}, NotificationFeedbackType: { Success: 'success', Error: 'error' } },
-    '@shopify/react-native-skia': { Skia: { Path: { Make: makePath }, XYWHRect: (...args) => args },
-      ...Object.fromEntries(['Canvas', 'Path', 'Rect', 'Group', 'Circle', 'Line'].map(k => [k, k])) },
+    '@shopify/react-native-skia': { vec: (x, y) => ({ x, y }), Skia: { Path: { Make: makePath }, XYWHRect: (...args) => args },
+      ...Object.fromEntries(['Canvas', 'Fill', 'LinearGradient', 'Path', 'Rect', 'Group', 'Circle', 'Line'].map(k => [k, k])) },
     './kit/useRevealBeats': { useRevealBeats: count => {
       const landed = Math.min(beat, count);
       return { landed, position: { value: landed, get: () => landed }, settled: landed === count, reduced: false };
@@ -71,6 +76,7 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
     './counting/announcements': {}, './Focus': { Caption: 'Text' }, './kit/Focus': { Caption: 'Text', Focus: 'View' },
     '@/constants/game': { GameColors: {} },
   };
+  mocks['../kit/useRevealBeats'] = mocks['./kit/useRevealBeats'];
   mocks['@/constants/puzzle-theme'] = load('constants/puzzle-theme.ts');
   for (const key of ['./Focus', './kit/Focus']) mocks[key].ProofCaption = ({ text }) => jsx('Text', { children: text });
   adapt?.(mocks, beat);
@@ -81,6 +87,7 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
     }).outputText);
     const module = { exports: {} };
     vm.runInNewContext(compiled.get(file), { module, exports: module.exports, require(id) {
+      if (id.endsWith('.png')) return id;
       if (Object.hasOwn(mocks, id)) return mocks[id];
       const base = id.startsWith('@/') ? id.slice(2) : path.join(path.dirname(file), id);
       const resolved = [base + '.tsx', base + '.ts'].find(f => fs.existsSync(f));
@@ -109,6 +116,12 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
       const layout = type === 'Text' ? { width: String(props.children).length * size * .62, height: size * 1.4 } : { width, height: 800 };
       layoutQueue.push(() => props.onLayout({ nativeEvent: { layout } }));
     }
+    if (visible && markPrefix === 'jug-tick-' && props.testID === 'jug-one-vessel') info.marks.push('one-vessel');
+    if (visible && markPrefix.endsWith('line-tick-') && props.accessibilityValue && ['play-entry-model', 'play-proof-model'].includes(props.testID)) {
+      // The focused whole-number track exposes one adjustable range, rather than a button per tick.
+      const { min, max } = props.accessibilityValue;
+      info.marks.push(...Array.from({ length: max - min + 1 }, (_, i) => min + i));
+    }
     if (visible && props.testID?.startsWith(markPrefix)) info.marks.push(props.testID.slice(markPrefix.length));
     if (visible && markPrefix === 'bar-tick-' && type === 'View' && style.position === 'absolute' &&
         style.backgroundColor === mocks['@/constants/puzzle-theme'].Quantity.amber.fill && style.bottom > 0 && style.height > 0) info.barCaps++;
@@ -118,9 +131,10 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
       assert.ok(style.width > 0 && style.height > 0 && style.backgroundColor);
       info.drawn.push([style.left, style.top, style.width, style.height, style.transform[0].rotate]);
     }
-    // Fraction tracks paint their rail and vertical ticks as native Views.
-    if (visible && markPrefix === 'line-tick-' && type === 'View' && style.position === 'absolute' &&
-        style.backgroundColor === mocks['@/constants/puzzle-theme'].Quantity.violet.onFill && style.height > style.width && style.width > 0) {
+    // Both whole-number and fraction tracks paint vertical ticks as native Views.
+    if (visible && markPrefix.endsWith('line-tick-') && type === 'View' && style.position === 'absolute' &&
+        [mocks['@/constants/puzzle-theme'].Quantity.violet.onFill, mocks['@/constants/puzzle-theme'].Quantity.teal.fill].includes(style.backgroundColor) &&
+        style.height > style.width && style.width > 0) {
       const centre = style.left + style.width / 2;
       info.drawn.push([centre, style.top, centre, style.top + style.height]);
     }
@@ -136,7 +150,8 @@ function renderer({ fontScale, locale, beat, width, markPrefix, adapt }) {
       walk(jsx(load(file)[name], componentProps), 'root', info);
       layoutQueue.splice(0).forEach(dispatch => dispatch());
       if (!dirty) {
-        if (markPrefix === 'line-tick-') {
+        if (markPrefix.endsWith('line-tick-')) {
+          assert.ok(info.marks.length > 1, 'Expected a measurable range');
           const rail = info.drawn.find(([x, y, x2, y2]) => x !== x2 && y === y2);
           const first = rail ? rail[0] : info.drawn[0]?.[0];
           const last = rail ? rail[2] : info.drawn.at(-1)?.[0];
@@ -163,7 +178,9 @@ const families = [{
   check({ model }, beat, normal, locale) {
     const portionStrip = model.task === 'servings' || model.task === 'containers';
     assert.equal(normal.vessels, portionStrip ? 0 : 1, 'Jug scenes use one receiver and portion scenes use one strip throughout');
-    if (portionStrip) {
+    if (portionStrip && beat === null) {
+      assert.deepEqual(normal.marks, ['one-vessel'], 'Only the capacity of a single vessel is given before checking');
+    } else if (portionStrip) {
       const cells = Math.ceil(model.amounts[0] / model.portion);
       assert.deepEqual(normal.marks, Array.from({ length: cells }, (_, i) => `portion-${i}`));
     }
@@ -244,7 +261,7 @@ const families = [{
 }];
 // Number lines exercise the actual Play tasks and solution route.
 const lineFixtures = {
-  NumberLineTask: ['v2-easy-subtraction-explore-10-4', 'v2-medium-subtraction-lesson-9-boss-2'],
+  NumberLineTask: ['v2-easy-subtraction-back-1', 'v2-medium-subtraction-explore-5-1'],
   FractionNumberLineTask: ['v2-easy-fractions-explore-3-2', 'v2-medium-fractions-equivalent-2'],
 };
 const adaptNumberLine = (mocks, beat) => {
@@ -277,8 +294,10 @@ for (const [component, ids] of Object.entries(lineFixtures)) {
     props: puzzle => ({ puzzle, value: fraction ? Math.min(2, puzzle.payload.divisions) : null, selectedValue: null,
       onSelectValue() {}, onChange() {}, answered: false, isCorrect: false }),
     check({ puzzle }, _, normal) {
-      const min = fraction ? 0 : puzzle.payload.min;
-      const max = fraction ? puzzle.payload.divisions : puzzle.payload.max;
+      const { start, correctValue } = puzzle.payload;
+      const forward = correctValue >= start;
+      const min = fraction ? 0 : Math.max(puzzle.payload.min, Math.min(start, correctValue) - (forward ? 1 : 3));
+      const max = fraction ? puzzle.payload.divisions : Math.min(puzzle.payload.max, Math.max(start, correctValue) + (forward ? 3 : 1));
       const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
       assert.deepEqual(normal.marks.map(Number), ticks);
       assert.deepEqual(normal.drawn, ticks);

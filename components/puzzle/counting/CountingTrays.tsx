@@ -65,7 +65,7 @@ function Piece({ model, mark, pitch, added }: {
     const height = mark.height - Shape.space.loose;
     const cellSize = height / 10;
     return <Canvas style={{ width: cellSize, height }}>
-      <UnitRunGlyph width={cellSize} height={height} count={10} columns={1} hue={i => i < 10 - added ? 'teal' : 'violet'} />
+      <UnitRunGlyph gloss width={cellSize} height={height} count={10} columns={1} hue={i => i < 10 - added ? 'teal' : 'violet'} />
     </Canvas>;
   }
   return model.object ? <DiagramIcon name={model.object} size={size} tone={added ? 'secondary' : 'primary'} /> :
@@ -119,7 +119,7 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
   const [cueHeight, setCueHeight] = useState(0);
   const editorHeight = compactEditor && modelViewport
     ? Math.max(1, modelViewport.availableModelHeight - (showCue ? cueHeight : 0)) : undefined;
-  // DiagramGlyph silhouettes span at least 47/64 of their frame; dots span 73%.
+  // Icon silhouettes span at least 47/64 of their frame; dots span 73%.
   const floor = countabilityFloor(model.object ? 'illustration' : 'cell', viewport.fontScale > 1.3, true);
   const pieceFloor = compactEditor ? 4 + Math.ceil(floor / (model.object ? 47 / 64 : .73)) : undefined;
   const rodCell = countabilityFloor('cell', viewport.fontScale > 1.3, true);
@@ -149,7 +149,8 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
   const arriving = movingTo === null ? current : frames[movingTo];
   const aWidth = Math.max(44, current.a.width, arriving.a.width), bWidth = Math.max(44, current.b.width, arriving.b.width);
   const sideBySide = current.a.y === current.b.y;
-  const trayGap = 16;
+  const trayGap = compactEditor && join && sideBySide
+    ? Math.max(16, Math.min(34, (width || viewport.width - 48) - aWidth - bWidth)) : 16;
   const contentWidth = sideBySide ? aWidth + trayGap + bWidth : Math.max(aWidth, bWidth);
   const aHeight = Math.max(44, current.a.height, arriving.a.height);
   const frame = compactEditor ? { ...current,
@@ -273,7 +274,7 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
       {tray(true)}
       {regroup && <ExchangeRod model={model} box={frame.a} phase={phase} pitch={pitch} />}
       {(!running || !join || bankCount > 0) && tray(false)}
-      {join && bankCount > 0 && <Animated.View style={[styles.operator, { left: compactEditor && sideBySide ? bankTray.left - trayGap / 2 - 14 : compactEditor ? contentWidth / 2 - 14 : layout.plus.x - 14,
+      {join && bankCount > 0 && <Animated.View style={[styles.operator, compactEditor && { transform: [{scale: Math.min(1, Math.max(12, trayGap - 2 * Shape.space.loose) / 24)}] }, { left: compactEditor && sideBySide ? bankTray.left - trayGap / 2 - 14 : compactEditor ? contentWidth / 2 - 14 : layout.plus.x - 14,
         top: compactEditor && !sideBySide ? bankTray.top - trayGap / 2 - 15 : layout.plus.y - 15 }]}>
         <View style={styles.plusAcross} /><View style={styles.plusDown} />
       </Animated.View>}
@@ -307,13 +308,14 @@ export function CountingTrays({ model, running, interactive = false, onSolutionS
       </View>
     </View></ProofWindow></View></LandingFrame>
     {running && <QuantityEquation text={equation} settled={settled} />}
-    {showCue && <View onLayout={e => setCueHeight(e.nativeEvent.layout.height)}><Caption>{t('friendlyQ.transferHint')}</Caption></View>}
+    {showCue && <View style={styles.hint} onLayout={e => setCueHeight(e.nativeEvent.layout.height)}><Caption>{t('friendlyQ.transferHint')}</Caption></View>}
   </View>;
   return running ? <RevealSurface beats={clock}>{body}</RevealSurface> : body;
 
 }
 
 const styles = StyleSheet.create({
+  hint: { paddingTop: Shape.space.group },
   foreground: { zIndex: 1 },
   tray: { position: 'absolute', borderRadius: Radius.tray, backgroundColor: Quantity.teal.soft },
   mark: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center' },

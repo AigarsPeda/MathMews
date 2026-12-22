@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Canvas, CornerPathEffect, Group, Path, Skia, useCanvasRef } from '@shopify/react-native-skia';
+import { Canvas, LinearGradient, CornerPathEffect, Group, Path, Skia, useCanvasRef } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
-import { Ink, ProofMotion, Quantity, Stroke } from '@/constants/puzzle-theme';
+import { Ink, ProofMotion, Quantity, Shape, Stroke } from '@/constants/puzzle-theme';
 import type { BoxModel } from '@/utils/puzzle-volume';
 import { canSnapshotCanvas, modelInk, useModelPaint } from './counting/useModelPaint';
 import { useProofAnnouncement } from './counting/useProofAnnouncement';
@@ -74,12 +74,28 @@ function Layer({ w, d, layer, top, project, progress, submitted }: {
   const seamWidth = Math.min(Stroke.major, Math.max(Stroke.unit, (project(w, 0, 1).x - project(w, 0, 0).x) / 4));
   const lit = useDerivedValue(() => Math.max(0, Math.min(1, progress.value - layer)));
   return <Group>
-    <Path path={paths.front} color={Quantity.teal.light}><CornerPathEffect r={3} /></Path>
-    <Path path={paths.side} color={Quantity.violet.light}><CornerPathEffect r={3} /></Path>
+    <Path path={paths.front} color={Quantity.teal.light}>
+      <CornerPathEffect r={3} />
+      <LinearGradient start={project(0, layer + 1, 0)} end={project(w, layer, 0)}
+        colors={[Quantity.teal.soft, Quantity.teal.light, Quantity.teal.light, Quantity.teal.fill]} positions={[0, .24, .76, 1]} />
+    </Path>
+    <Path path={paths.side} color={Quantity.violet.light}>
+      <CornerPathEffect r={3} />
+      <LinearGradient start={project(w, layer + 1, d)} end={project(w, layer, 0)}
+        colors={[Quantity.violet.soft, Quantity.violet.light, Quantity.violet.fill]} />
+    </Path>
     {top && <Path path={paths.roof} color={Quantity.teal.soft}><CornerPathEffect r={4} /></Path>}
     <Group opacity={lit}>
-      <Path path={paths.front} color={paths.empty ? Quantity.amber.fill : Quantity.teal.fill}><CornerPathEffect r={3} /></Path>
-      <Path path={paths.side} color={paths.empty ? Quantity.amber.light : Quantity.violet.fill}><CornerPathEffect r={3} /></Path>
+      <Path path={paths.front} color={paths.empty ? Quantity.amber.fill : Quantity.teal.fill}>
+        <CornerPathEffect r={3} />
+        {!paths.empty && <LinearGradient start={project(0, layer + 1, 0)} end={project(w, layer, 0)}
+          colors={[Quantity.teal.light, Quantity.teal.fill, Quantity.teal.edge]} />}
+      </Path>
+      <Path path={paths.side} color={paths.empty ? Quantity.amber.light : Quantity.violet.fill}>
+        <CornerPathEffect r={3} />
+        {!paths.empty && <LinearGradient start={project(w, layer + 1, d)} end={project(w, layer, 0)}
+          colors={[Quantity.violet.light, Quantity.violet.fill, Quantity.violet.edge]} />}
+      </Path>
       {top && <><Path path={paths.roof} color={Quantity.teal.light}><CornerPathEffect r={4} /></Path>
         <Path path={paths.shortage} color={Quantity.amber.fill} /></>}
     </Group>
@@ -101,10 +117,12 @@ export function VolumeBox({ model, submitted, onSolutionShown }: { model: BoxMod
   const compact = fontScale > 1.4;
   const labelWidth = (compact ? 21 : 52) * fontScale;
   // Labels live inside the canvas with 16 pt of margin: the height label to the left of the box, the others below and right of it.
-  const leftRoom = 16 + labelWidth + 6, rightRoom = 16 + labelWidth * .5;
+  const sideGap = Shape.space.group;
+  const leftRoom = 16 + labelWidth + sideGap;
+  const rightRoom = leftRoom;
   const span = .88 * w + .475 * d;
   const rise = .23 * w + .87 * h + .43 * d;
-  const labelRoom = (compact ? 20 : 26) * fontScale + 8;
+  const labelRoom = (compact ? 20 : 26) * fontScale + 8 + Shape.space.group;
   const modelRoom = viewport && viewport.availableModelHeight > 0 ? viewport.availableModelHeight - labelRoom - 12 : Infinity;
   const unit = Math.max(1, Math.min((canvasWidth - leftRoom - rightRoom) / span,
     Math.min(compact ? 156 : 216, screenHeight * .26, modelRoom) / rise));
@@ -114,9 +132,10 @@ export function VolumeBox({ model, submitted, onSolutionShown }: { model: BoxMod
     y: 4 + (.23 * x + .87 * (h - y) + .43 * (d - z)) * unit,
   }), [canvasWidth, span, unit, h, d, leftRoom, rightRoom]);
   const labels = [
-    { at: project(0, h / 2, 0), left: project(0, h / 2, 0).x - 6 - labelWidth, align: 'right' as const, dy: -13 * fontScale, value: h },
-    { at: project(w / 2, 0, 0), left: project(w / 2, 0, 0).x - labelWidth / 2, align: 'center' as const, dy: 4, value: w },
-    { at: project(w, 0, d / 2), left: project(w, 0, d / 2).x + 6, align: 'left' as const, dy: -8 * fontScale, value: d },
+    { at: project(0, h / 2, 0), left: project(0, h / 2, 0).x - sideGap - labelWidth, align: 'right' as const, dy: -13 * fontScale, value: h },
+    { at: project(w / 2, 0, 0), left: project(w / 2, 0, 0).x - labelWidth / 2, align: 'center' as const, dy: Shape.space.group, value: w },
+    // Keep the depth label level with the sloping edge, but clear of its farthest corner.
+    { at: project(w, 0, d / 2), left: project(w, 0, d).x + sideGap, align: 'left' as const, dy: -8 * fontScale, value: d },
   ];
   const solving = !!onSolutionShown;
   const beats = useRevealBeats(solving && !width ? null : solving ? h : 0, {

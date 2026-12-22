@@ -1,8 +1,10 @@
+import { Host } from '@/components/puzzle/art/details';
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { FindAllPairsTask } from './FindAllPairsTask';
 import { RouteGridSurface, ROUTE_CELL, ROUTE_GAP } from './RouteGridSurface';
 import { placeLineLabels } from './number-line/LineMarks';
 import { EquationTile, OperationEquation, PairEquation } from './OperationEquation';
-import { HINT_LANE, orderLayout } from '@/components/puzzle/OrderNumbersTask';
+import { orderLayout, useOrderHintLane } from '@/components/puzzle/OrderNumbersTask';
 import { HOP_LANE, PATTERN_GAP as PATTERN_GAP_SHARED, patternDigitSize, patternTileSize } from '@/components/puzzle/PatternNextTask';
 import { useKeepModelOrigin, useModelStage } from './kit/ModelStage';
 import { estimateScale, LandmarkLine } from './number-line/LandmarkLine';
@@ -407,8 +409,16 @@ function FixProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'fix_mis
   const plan = useMemo(() => fixPlan(puzzle, index, mode), [puzzle, index, mode]);
   const equationDetail = (useProofViewport()?.fontScale ?? 1) >= 2;
   const showSignature = !equationDetail && (mode !== 'attempt' || !!plan?.ok);
-  const beats = useProof(plan?.steps ?? [], onSolutionShown, { hasCanvas: showSignature });
-  if (!plan) return null;
+  const beats = useProof(plan?.steps ?? [], onSolutionShown, { hasCanvas: showSignature && !!plan });
+  // Some repairs compare signs, fractions or remainders rather than column sums.
+  // Show the authored work without giving away the solution on a retry.
+  if (!plan) return <RevealSurface beats={beats} replayable={false} style={proofFrameStyle}>
+    <View style={styles.claimCard}>
+      <View style={styles.signature}><Host size={30} /><Text style={styles.signatureText}>{t('puzzleTypes.minkaTried')}</Text></View>
+      <Text style={styles.eqLine}>{puzzle.payload.wrongWork.join('\n')}</Text>
+      {mode === 'worked' && <Text style={styles.repair}>{puzzle.explanation}</Text>}
+    </View>
+  </RevealSurface>;
   const { landed, settled } = beats;
   const offset = plan.op !== plan.written ? 2 : 1;
   const done = settled ? plan.work.length : Math.max(0, Math.min(plan.work.length, landed - offset));
@@ -439,7 +449,7 @@ function FixProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'fix_mis
     <View style={[styles.claimCard, equationDetail && styles.compactClaim]}>
       {showSignature && <View style={styles.signature}><DiagramIcon name="cat" size={moderateScale(26)} /><Text maxFontSizeMultiplier={1.7} style={styles.signatureText}>{t('puzzleTypes.minkaTried')}</Text></View>}
       {plan.columns ? <View style={styles.columns}>
-        <View style={styles.colRow}><View style={styles.opCell} />{cells(plan.a).map((_, k) => <View key={k} style={[styles.colCell]}>
+        <View style={styles.colRow}><View style={styles.opCell} />{cells(plan.a).map((_, k) => <View key={k} style={styles.colCell}>
           {!settled && carries.has(columnOf(k)) ? <Land><View style={styles.carry}><FaceText style={styles.carryText}>{plan.op === '+' ? '1' : '10'}</FaceText></View></Land> : null}
         </View>)}</View>
         <View style={styles.inline}><View style={styles.opCell} />{row(cells(plan.a), () => 'given', 'a')}</View>
@@ -503,12 +513,13 @@ function OrderProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofP
   const active = beats.settled || compared === 0 ? -1 : compared - 1;
   // The entry row's tiles, kept in place: the same size, the same even gaps, centred. A miss flags one tile amber and moves nothing.
   const { tile: size, gap, width: rowW } = orderLayout(screen, order.length);
+  const hintLane = useOrderHintLane();
   const left = Math.max(0, (width - rowW) / 2);
   const stopX = (i: number) => left + i * (size + gap);
   const flagged = mode === 'attempt' && !plan.ok ? plan.inversion : -1;
   return <ProofFrame finalOnly beats={beats} plan={plan} label={order.join(', ')}>
     <View style={{ alignSelf: 'stretch' }}>
-    <View style={{ height: HINT_LANE }} />
+    <View style={hintLane} />
     <View onLayout={onLayout} style={{ alignSelf: 'stretch', height: size }}>
       {active >= 0 && <FaceText style={[styles.relation, { top: (size - 28) / 2, left: stopX(active) + size + gap / 2 - 10 }]}>
         {order[active] < order[active + 1] ? '<' : order[active] > order[active + 1] ? '>' : '='}
@@ -517,7 +528,7 @@ function OrderProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofP
         <Num value={n} tone={i === flagged ? 'plain' : 'given'} fit={size} style={{ width: size, minWidth: size, height: size, minHeight: size }} />
       </View>)}
     </View>
-    <View style={{ height: HINT_LANE }} />
+    <View style={hintLane} />
     </View>
   </ProofFrame>;
 }
@@ -687,16 +698,21 @@ function BuildProof({ puzzle, answer, isCorrect, mode, onSolutionShown }: ProofP
 /* ------------------------------------------------------------------ */
 
 function ClaimProof({ puzzle, answer, mode, onSolutionShown }: ProofProps<'true_false'>) {
+  const art = usePuzzleArt();
+  const Picture = art.equalGroups?.Picture;
   const { t } = useTranslation();
   const index = proofChoice(answer, puzzle.isTrue ? 0 : 1, mode);
   const plan = useMemo(() => claimPlan(puzzle, index, t), [puzzle, index, t]);
-  const steps = plan?.steps;
+  const steps = Picture ? [{ ms: 520, hold: 60, caption: '' }, { ms: 480, hold: 240, caption: '' }] : plan?.steps;
   // The cat in the signed claim is a Skia drawing on both correct and retry paths.
   const beats = useProof(steps ?? [], onSolutionShown, { hasCanvas: true });
   const { width, onLayout } = useWidth();
   const { fontScale } = useWindowDimensions();
   const compactClaim = fontScale >= 2;
   if (!plan) return null;
+  if (Picture) return <ProofFrame finalOnly beats={beats} plan={plan} label={puzzle.question}>
+    <Picture statement={plan.statement} beats={beats} />
+  </ProofFrame>;
   const { landed, settled } = beats;
   const claim = <View style={[styles.claimCard, compactClaim && styles.compactClaim]}>
     <View style={styles.signature}><DiagramIcon name="cat" size={moderateScale(26)} /><Text maxFontSizeMultiplier={compactClaim ? 1.35 : 1.7} style={styles.signatureText}>{t('puzzleTypes.minkaSays')}</Text></View>
@@ -799,6 +815,7 @@ const styles = StyleSheet.create({
   unit: { width: moderateScale(32), height: moderateScale(32), borderRadius: Shape.tile(32), backgroundColor: amber.fill, borderBottomWidth: Shape.lip, borderBottomColor: amber.edge, alignItems: 'center', justifyContent: 'center' },
   unitText: { fontSize: moderateScale(18), fontWeight: '800', color: amber.onFill },
   shareGroup: { padding: 2, borderRadius: 8, backgroundColor: teal.soft },
+  repair: { color: Ink.text, fontSize: moderateScale(17), fontWeight: '700', textAlign: 'center' },
   eqLine: { fontSize: moderateScale(22), lineHeight: moderateScale(30), fontWeight: '800', color: Ink.text, textAlign: 'center', fontVariant: ['tabular-nums'] },
   // Estimate
   claimRail: { position: 'absolute', height: 12, borderRadius: 6, backgroundColor: teal.fill },

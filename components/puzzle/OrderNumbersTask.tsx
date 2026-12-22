@@ -20,9 +20,16 @@ type OrderNumbersTaskProps = {
   onDragStateChange: (dragging: boolean) => void;
 };
 
+const hintLine = moderateScale(24);
+const hintScale = 1.3;
+
+/** Reserve the same two lines above and below the illustrated row, including during the proof. */
+export function useOrderHintLane() {
+  const { fontScale } = useWindowDimensions();
+  return { minHeight: 2 * (Math.ceil(hintLine * Math.min(fontScale, hintScale)) + Shape.space.group), paddingVertical: Shape.space.group };
+}
+
 /** The entry row and the proof share one tile size (56–64 pt) and one even gap, filling the stage width and centred. */
-/** The lane above and below the row: the hint at entry, empty in the proof, so the row sits at the same y in every state. */
-export const HINT_LANE = moderateScale(44);
 export function orderLayout(windowWidth: number, n: number) {
   const avail = windowWidth - 44;
   const tile = Math.max(56, Math.min(64, Math.floor((avail - (n - 1) * 8) / n)));
@@ -83,6 +90,7 @@ export function OrderNumbersTask({
   const solved = answered && isCorrect;
   const { width: screen, fontScale } = useWindowDimensions();
   const { tile: col, gap, width: rowW } = orderLayout(screen, order.length);
+  const hintLane = useOrderHintLane();
   const columns = order.length;
 
   function tapSlot(index: number) {
@@ -96,7 +104,7 @@ export function OrderNumbersTask({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.hintLane} />
+      <View style={hintLane} />
       <View style={[styles.rail, { width: rowW }]}>
         <PuzzleDragBoard floatingStyle={numberTileFaces.lifted}
           onDragStateChange={onDragStateChange}
@@ -160,8 +168,8 @@ export function OrderNumbersTask({
       {!answered ? <Announce trigger={`${selectedSlot}|${order.join(",")}`}
         message={selectedSlot === null ? order.join(", ") : t("placement.orderPicked", { value: order[selectedSlot] })} /> : null}
       {/* The hint hangs in a lane below the row; an equal empty lane above keeps the row centred. */}
-      <View style={styles.hintLane}>
-        {!answered ? <Text style={styles.hint} maxFontSizeMultiplier={1.3} accessibilityLiveRegion="polite">
+      <View style={hintLane}>
+        {!answered ? <Text style={styles.hint} maxFontSizeMultiplier={hintScale} accessibilityLiveRegion="polite">
           {selectedSlot === null ? t("placement.orderCue") : t("placement.orderPicked", { value: order[selectedSlot] })}
         </Text> : null}
       </View>
@@ -194,10 +202,9 @@ const styles = StyleSheet.create({
   relations: { position: "absolute", left: 0, top: 0 },
   less: { position: "absolute", width: moderateScale(18), textAlign: "center", fontSize: moderateScale(20), lineHeight: moderateScale(26),
     fontWeight: "800", color: GameColors.success },
-  hintLane: { height: HINT_LANE, justifyContent: "center" },
   hint: {
     fontSize: moderateScale(18),
-    lineHeight: moderateScale(24),
+    lineHeight: hintLine,
     fontWeight: "600",
     color: Ink.soft,
     textAlign: "center",

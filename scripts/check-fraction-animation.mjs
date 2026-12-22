@@ -10,7 +10,7 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('utils/fraction-pie.ts', '
 }).outputText, { module: selectionModule, exports: selectionModule.exports });
 const { getFractionSliceAtPoint, toggleFractionSlice, resizeFractionSelection } = selectionModule.exports;
 
-function harness(reducedMotion = false) {
+function harness(reducedMotion = false, art = { Slice: 'PlainSlice' }) {
   let cursor = 0, now = 0, effects = [], starts = 0;
   const slots = [];
   let overlay;
@@ -68,6 +68,7 @@ function harness(reducedMotion = false) {
   const jsx = (type, props) => ({ type, props });
   const mocks = {
     react,
+    './kit/PuzzleArt': { usePuzzleArt: () => art },
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     'react-native': { View: 'View', Pressable: 'Pressable', StyleSheet: { create: styles => styles } },
     '@/utils/fraction-pie': selectionModule.exports,
@@ -96,7 +97,12 @@ function harness(reducedMotion = false) {
       const children = tree.props.children.flat().filter(Boolean);
       overlay = children.find(child => child.type === 'Pressable');
       const canvas = children.find(child => child.type === 'Canvas');
-      return module.exports.PiePieces(canvas.props.children.props).props.children.flat().filter(Boolean);
+      function layers(node) {
+        if (Array.isArray(node)) return node.flatMap(layers);
+        if (node?.type === 'Fragment') return layers(node.props.children);
+        return node ? [node] : [];
+      }
+      return layers(module.exports.PiePieces(canvas.props.children.props));
     },
     press(x, y) {
       overlay?.props.onPress({ nativeEvent: { locationX: x, locationY: y } });
@@ -108,16 +114,28 @@ function harness(reducedMotion = false) {
     starts: () => starts,
   };
 }
+// The normal chart masks illustrations. Checked answers use the same path directly.
 const filled = tree => tree.find(node => typeof node.props.path?.get === 'function');
+const fillPath = tree => tree.find(n => n.props.clip?.get)?.props.clip ?? filled(tree).props.path;
 function angle(tree) {
-  const commands = filled(tree).props.path.get().commands;
+  const commands = fillPath(tree).get().commands;
   return commands.reduce((sum, [command, , sweep]) => sum + (command === 'circle' ? 360 : command === 'arc' ? sweep : 0), 0);
 }
 const close = (a, b) => assert.ok(Math.abs(a - b) < 0.0001, `${a} should equal ${b}`);
+for (const [shaded, denominator] of [[1, 2], [5, 8], [1, 4], [2, 6], [3, 4]]) {
+  const picture = harness(false, { remainingFood: 'remainingPizza', Slice: 'Food' });
+  const layers = picture.render({ shaded, denominator });
+  assert.equal(layers.filter(n => n.type === 'Food' && !n.props.filled).length, denominator);
+  const food = layers.find(n => n.type === 'Group' && n.props.clip?.get);
+  assert.ok(food.props.children.every(n => n.type === 'Food' && n.props.filled));
+  close(angle(layers), 360 * shaded / denominator);
+  assert.equal(picture.hasOverlay(), false);
+}
 const view = harness();
 let tree = view.render({ denominator: 6, shaded: 0 });
 assert.equal(angle(tree), 0);
 assert.equal(view.starts(), 0, 'Initial rendering does not replay an entrance animation');
+assert.equal(tree.filter(n => n.type === 'PlainSlice').length, 6);
 const base = tree[1].props.path;
 assert.equal(tree[0].props.transform[0].translateY, 3, 'The pie has a 3 pt lip');
 const gapPath = tree.at(-1).props.children.props.path;
@@ -201,13 +219,13 @@ interactive.advance(90);
 assert.ok(angle(tree) > 60 && angle(tree) < 120, 'Only the removed piece retracts');
 interactive.advance(90);
 close(angle(tree), 60);
-const arcs = filled(tree).props.path.get().commands.filter(([command]) => command === 'arc');
+const arcs = fillPath(tree).get().commands.filter(([command]) => command === 'arc');
 assert.equal(arcs.length, 1);
 assert.equal(arcs[0][1], 90, 'The untapped slice stays in its original position');
 tree = interactive.render({ denominator: 6, shaded: 2, selectedSlices: [1, 3], onToggleSlice });
 interactive.advance(240);
 close(angle(tree), 120);
-assert.equal(JSON.stringify(filled(tree).props.path.get().commands.filter(([command]) => command === 'arc').map(([, start]) => start)), '[-30,90]');
+assert.equal(JSON.stringify(fillPath(tree).get().commands.filter(([command]) => command === 'arc').map(([, start]) => start)), '[-30,90]');
 interactive.render({ denominator: 6, shaded: 2, selectedSlices: [1, 3], onToggleSlice, showResult: true });
 assert.equal(interactive.isDisabled(), true);
 interactive.press(120, 50);

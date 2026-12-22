@@ -82,7 +82,7 @@ function StoryQuestion({ text, onPromptLayout, readAgain }: {
     accessibilityHint={readAgain.hint} onPress={readAgain.onPress}>{host}</Pressable> : <View {...wrapperProps}>{host}</View>;
 }
 
-export function PuzzleCard({ puzzle, stageLayout, showIdleCue = false, checked = false, checkedIndex, showObjects = true, solved = false, onSolutionShown, onPromptLayout, hideQuestion = false, writtenAnswer, submittedStoryValue }: { stageLayout?: ModelStageLayout; showIdleCue?: boolean; checked?: boolean; writtenAnswer?: ReactNode; submittedStoryValue?: string; puzzle: Puzzle; onPromptLayout?: (bottom: number) => void; hideQuestion?: boolean; checkedIndex?: number | null; showObjects?: boolean; solved?: boolean; onSolutionShown?: () => void }) {
+export function PuzzleCard({ puzzle, previewInset = false, stageLayout, showIdleCue = false, checked = false, checkedIndex, showObjects = true, solved = false, onSolutionShown, onPromptLayout, hideQuestion = false, writtenAnswer, submittedStoryValue }: { previewInset?: boolean; stageLayout?: ModelStageLayout; showIdleCue?: boolean; checked?: boolean; writtenAnswer?: ReactNode; submittedStoryValue?: string; puzzle: Puzzle; onPromptLayout?: (bottom: number) => void; hideQuestion?: boolean; checkedIndex?: number | null; showObjects?: boolean; solved?: boolean; onSolutionShown?: () => void }) {
   const { t } = useTranslation();
   // Budget prompts otherwise repeat a generic request and put the actual givens below it.
   const question = puzzle.type === 'budget_plan'
@@ -126,7 +126,7 @@ export function PuzzleCard({ puzzle, stageLayout, showIdleCue = false, checked =
           text={puzzle.everyday.model.duration == null ? question : t(puzzle.everyday.model.task === 'start' ? 'clockSolution.shortStart' : 'clockSolution.shortFinish', { minutes: puzzle.everyday.model.duration })}
           readAgain={{ label: question, hint: t('everyday.readQuestionAgain'),
             onPress: () => Alert.alert(t('play.questionLabel'), question, [{ text: t('common.close') }]) }} />
-        : storyPrompt ? <StoryQuestion key={`question:${puzzle.id}`} text={sequence?.question ?? question} onPromptLayout={onPromptLayout} /> : <Text testID="puzzle-question" style={styles.question} accessibilityRole="header"
+        : storyPrompt ? <StoryQuestion key={`question:${puzzle.id}`} text={sequence?.question ?? question} onPromptLayout={onPromptLayout} /> : <Text testID="puzzle-question" style={[styles.question, previewInset && styles.previewQuestion]} accessibilityRole="header"
         onLayout={onPromptLayout ? ({nativeEvent: {layout}}) => onPromptLayout(layout.y + layout.height) : undefined}>{sequence?.question ?? question}</Text>)}
       <ModelStage layout={stageLayout && { ...stageLayout, intrinsicWidth: sequence ? sequence.terms.length * 64 : undefined }}>
       <View collapsable={!stageLayout} testID={stageLayout ? 'play-proof-area' : undefined}>
@@ -141,6 +141,8 @@ export function PuzzleCard({ puzzle, stageLayout, showIdleCue = false, checked =
 }
 
 const styles = StyleSheet.create({
+  // Leave the last words clear of the floating Expo menu in the preview.
+  previewQuestion: { marginRight: 60 },
   card: { paddingVertical: cardPadding },
   equation: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 6 },
   example: { alignItems: "center", paddingTop: 12 },

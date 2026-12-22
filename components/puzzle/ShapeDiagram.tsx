@@ -164,7 +164,7 @@ export function ShapeDiagram({ model, submitted, onSolutionShown }: { model: Sha
       <Canvas ref={canvas} style={{width: canvasWidth, height: size}}>
         {figures.map(({ path, edges, marks, offset }, i) => {
           return <Group key={i} transform={[{translateX: offsetX + i * (size + 6)}, {scale}]}>
-            <Path path={path} color={(symmetry ? Quantity.teal.light : Quantity.teal.fill)} />
+            <Path path={path} color={symmetry ? Quantity.teal.light : Quantity.teal.fill} />
             {(solving || countMiss) && marks.map((segment, j) => symmetry ? <Axis key={j} scale={scale} axis={segment} edges={edges} progress={progress} index={offset + j} last={j === marks.length - 1} /> :
               <CountMark help={!!help} fade={helpFade} key={j} scale={scale} task={model.task} segment={segment} index={offset + j} progress={countMiss ? attemptProgress : progress} />)}
           </Group>;

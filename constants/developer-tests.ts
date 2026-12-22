@@ -5,6 +5,7 @@ export type DeveloperTest = { id: string; title: string; titleKey?: string; grou
 export const DEVELOPER_TESTS: DeveloperTest[] = __DEV__ ? [
   { id: 'room-decoration', title: '3D room decoration', titleKey: 'developer.decoration.title', group: 'Home', load: () => require('@/scripts/native/room-decoration/fixture').default },
   { id: 'result-scenes', title: 'Result animations', titleKey: 'developer.resultScenes.title', group: 'Puzzles', load: () => require('@/scripts/native/result-scenes/fixture').default },
+  { id: 'puzzle-visuals', title: 'Puzzle visuals', titleKey: 'developer.puzzleVisuals.title', group: 'Puzzles', load: () => require('@/scripts/native/puzzle-visuals/fixture').default },
   { id: 'puzzle-a11y', title: 'Puzzle accessibility', group: 'Puzzles', load: () => require('@/scripts/native/puzzle-a11y/fixture').default },
   { id: "puzzle-variants", title: "Puzzle topic preview", group: "Puzzles", load: () => require('@/scripts/native/puzzle-variants/fixture').default },
   { id: "action-motion", title: "Action motion", group: "Puzzles", load: () => require('@/scripts/native/action-motion/fixture').default },

@@ -1,3 +1,4 @@
+import { usePuzzleArt, type PuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { Motion, Quantity, Shape } from '@/constants/puzzle-theme';
 import { Group, Path, PathOp, Skia } from '@shopify/react-native-skia';
 import { getFractionSliceAtPoint } from '@/utils/fraction-pie';
@@ -8,13 +9,19 @@ import { ProofCanvas, type TrackProofCanvas } from '../ProofCanvas';
 import { useModelStage } from '../kit/ModelStage';
 import { useProofViewport } from '../PlayProofCaption';
 
-export function usePieSize(columns = 1) {
+export function usePieLayout(columns = 1) {
   // Both drawings use native dimensions so the checked stage never rescales the pie.
   useModelStage();
   const viewport = useProofViewport();
   const { width } = useWindowDimensions();
   const available = viewport?.innerWidth ?? width - 60;
-  return Math.min(160, (available - 12 * (columns - 1)) / columns);
+  // Leave the full stacked fraction visible when the proof dock appears.
+  const notation = viewport && viewport.fontScale >= 1.5 ? 46 : 84;
+  const verdictSpace = 44;
+  const gap = Shape.space.group;
+  const limit = columns === 1 && viewport
+    ? Math.max(112, Math.min(192, viewport.availableModelHeight - notation - verdictSpace - gap)) : 160;
+  return { size: Math.min(limit, (available - 12 * (columns - 1)) / columns), gap };
 }
 
 type Props = {
@@ -31,7 +38,8 @@ type Props = {
   canvasIndex?: number;
 };
 
-function Wedge({ index, parts, size, filled, lifted, amber, enter }: {
+function Wedge({ index, parts, size, filled, lifted, amber, enter, Slice }: {
+  Slice?: PuzzleArt['Slice'];
   index: number; parts: number; size: number; filled: boolean; lifted: boolean; amber: boolean; enter: boolean;
 }) {
   const center = size / 2;
@@ -81,18 +89,20 @@ function Wedge({ index, parts, size, filled, lifted, amber, enter }: {
   ]);
   const hue = amber ? Quantity.amber : Quantity.teal;
   return <Group transform={transform} origin={{ x: center, y: center }}>
-    <Path path={path} color={amber || filled ? hue.fill : Shape.empty} />
+    {Slice && !amber ? <Slice {...{ path, size, filled, index, parts }} />
+      : <Path path={path} color={amber || filled ? hue.fill : Shape.empty} />}
   </Group>;
 }
 
 export function TappableFractionPie({ denominator, shaded, selectedSlices, onToggleSlice, size = 160, showResult = false,
   enter = false, traced, discrepancies, trackCanvas, canvasIndex }: Props) {
   const center = size / 2;
+  const Slice = usePuzzleArt().Slice;
   return <View style={{ alignSelf: 'center', width: size, height: size }}>
     <ProofCanvas trackCanvas={trackCanvas} canvasIndex={canvasIndex} style={StyleSheet.absoluteFill} pointerEvents="none">
       {Array.from({ length: denominator }, (_, index) => {
         const filled = selectedSlices ? selectedSlices.includes(index) : index < shaded;
-        return <Wedge key={index} index={index} parts={denominator} size={size} filled={filled}
+        return <Wedge Slice={Slice} key={index} index={index} parts={denominator} size={size} filled={filled}
           lifted={traced?.includes(index) ?? false}
           amber={!!discrepancies?.includes(index)} enter={enter} />;
       })}

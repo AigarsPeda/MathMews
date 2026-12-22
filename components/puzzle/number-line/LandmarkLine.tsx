@@ -53,10 +53,11 @@ export function LandmarkLine({ scale, start, goal, value = start, unknown = fals
   const firstEncounter = useFirstQuantityEncounter('landmark-line', !!onSelect);
   const { t } = useTranslation();
   const reduced = useReducedMotion();
+  const help = useContext(HelpProofContext);
+  const jumpOnEdit = !help && !reduced && !route;
   const editPosition = useSharedValue(value);
   const [touched, setTouched] = useState(false);
   useEffect(() => { editPosition.set(reduced ? value : withTiming(value, { duration: 350 })); }, [editPosition, value, reduced]);
-  const help = useContext(HelpProofContext);
   const { min, max } = scale;
   const labels = help && route ? route : scale.labels;
   const landmarkFontScale = Math.min(fontScale, maxLandmarkFontScale);
@@ -75,7 +76,9 @@ export function LandmarkLine({ scale, start, goal, value = start, unknown = fals
     const i = Math.floor(beat), phase = beat - i;
     const from = route?.[i] ?? editPosition.get(), to = route?.[i + 1] ?? from;
     const lift = Math.min(arcLimit, Math.abs(to - from) * unit * .65);
-    return { n: from + (to - from) * phase, dy: -4 * lift * phase * (1 - phase), beat };
+    const step = from - Math.floor(from);
+    const jump = jumpOnEdit ? 4 * step * (1 - step) * Math.min(unit * .45, 18) : 0;
+    return { n: from + (to - from) * phase, dy: -4 * lift * phase * (1 - phase) - jump, beat };
   });
   const mover = useAnimatedStyle(() => ({ transform: [
     { translateX: inset + (frame.get().n - min) * unit - 14 }, { translateY: baseline + frame.get().dy - 14 },

@@ -1,3 +1,4 @@
+import { Glaze } from '@/components/puzzle/art/details';
 import { Ink, PuzzleColors, Shape } from '@/constants/puzzle-theme';
 import type { EverydayModel } from '@/types/everyday';
 import { gridPose, gridStops, type GridModel } from '@/utils/puzzle-grid';
@@ -95,10 +96,12 @@ function Fold({ size, beats }: { size: number; beats: Beats }) {
   return <Canvas style={{ width: size, height: size }}>
     <Group transform={[{ translateY: 4 }]}><Path path={half} color={teal.edge}><CornerPathEffect r={14} /></Path></Group>
     <Path path={half} color={teal.fill}><CornerPathEffect r={14} /></Path>
+    <Path path={half}><CornerPathEffect r={14} /><Glaze x={left} y={top} width={s} height={s} /></Path>
     <Circle cx={dot[0]} cy={dot[1]} r={14} color={PuzzleColors.background} />
     <Group origin={{ x: mid, y: mid }} transform={fold}>
       <Group transform={[{ translateY: 4 }]}><Path path={half} color={teal.fill}><CornerPathEffect r={14} /></Path></Group>
       <Path path={half} color={teal.light}><CornerPathEffect r={14} /></Path>
+      <Path path={half}><CornerPathEffect r={14} /><Glaze x={left} y={top} width={s} height={s} /></Path>
       <Circle cx={dot[0]} cy={dot[1]} r={14} color={PuzzleColors.background} />
     </Group>
     <RoundedRect x={mid - 7} y={top + s * .04} width={14} height={s * .94} r={7} color={violet.fill} opacity={crease} />
@@ -126,6 +129,7 @@ function Layer({ columns, rows, unit, bottom, layer, beats }: {
   if (!visible) return null;
   return <Group>
       <Path path={outline} color={hue.fill} />
+      <Path path={outline}><Glaze x={0} y={bottom - lid * unit} width={columns * unit} height={unit} /></Path>
       <Path path={side} color={hue.light} />
       <Path path={side} color={hue.fill} opacity={0.45} />
       <Path path={roofTile(0, 0, columns, rows)} color={hue.soft} />

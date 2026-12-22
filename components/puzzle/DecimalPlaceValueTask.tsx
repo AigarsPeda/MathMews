@@ -2,6 +2,7 @@ import { DecimalTenths, usesTenthsSquare } from './place-value/DecimalTenths';
 import { useProofViewport } from './PlayProofCaption';
 import { PuzzleText as Text } from '@/components/puzzle/PuzzleText';
 import { landTick } from '@/components/puzzle/kit/proofHaptics';
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { RevealSurface, TaskLiveControls } from '@/components/puzzle/kit/RevealSurface';
 import { useRevealBeats } from '@/components/puzzle/kit/useRevealBeats';
 import { Ink, Motion, ProofMotion, PuzzleColors as Colors, Radius, Stroke } from '@/constants/puzzle-theme';
@@ -17,6 +18,7 @@ type Props = { puzzle: DecimalPlaceValuePuzzle; value: DecimalPlaceState | null;
 export function DecimalPlaceValueTask({ puzzle, value, onChange, answered }: Props) {
   const { t } = useTranslation();
   const viewport = useProofViewport();
+  const splitTenth = usePuzzleArt().SplitTenth;
   const state = value ?? initialDecimalPlace(puzzle);
   const { mode, units, exchangeUnit } = puzzle.payload;
   const initial = initialDecimalPlace(puzzle);
@@ -76,7 +78,7 @@ export function DecimalPlaceValueTask({ puzzle, value, onChange, answered }: Pro
     {exchanged && !beats.settled ? <RevealSurface beats={beats}><Animated.View key={fade ? beats.landed : 'board'}
       entering={fade ? FadeIn.duration(Motion.fade).reduceMotion(ReduceMotion.Never) : undefined}
       exiting={fade ? FadeOut.duration(Motion.fade).reduceMotion(ReduceMotion.Never) : undefined}>{board}</Animated.View></RevealSurface> : board}
-    <TaskLiveControls playback={!beats.settled || answered}><Pressable testID="decimal-place-reset" accessibilityRole="button" accessibilityState={{ disabled: answered || value === null }}
+    <TaskLiveControls playback={!beats.settled || answered || (!!splitTenth && value === null)}><Pressable testID="decimal-place-reset" accessibilityRole="button" accessibilityState={{ disabled: answered || value === null }}
       disabled={answered || value === null} onPress={() => onChange(null)} style={styles.reset}>
       <Text style={[styles.resetText, (answered || value === null) && styles.resetDisabled]}>{t('decimalModels.reset')}</Text>
     </Pressable></TaskLiveControls>

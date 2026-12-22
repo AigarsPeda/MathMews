@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { QuantityStage } from './QuantityStage';
 import { useProofViewport } from '../PlayProofCaption';
 import { useQuantityPractice } from './QuantityPractice';
@@ -96,16 +95,17 @@ function TrayFinish({position, start, color, plate}: {position: SharedValue<numb
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, {borderRadius: plate ? 60 : 16,
     backgroundColor: color, bottom: plate ? Shape.lip : 0}, motion]} />;
 }
-function Movable({ x, y, pitch, flight, landed, muted, entryIndex, object, selected, enabled, label, hint, actions, onAction, onPick, onDrop }: {
+function Movable({ x, y, snap, pitch, flight, landed, muted, entryIndex, object, selected, enabled, label, hint, actions, onAction, onPick, onDrop }: {
   flight?: {x: number; y: number; turn: number; position: SharedValue<number>}; landed: boolean; muted: boolean;
   x: number; y: number; pitch: number; entryIndex?: number; object?: PuzzleObject; selected: boolean; enabled: boolean; label: string; hint: string;
   actions: { name: string; label: string }[]; onAction: (name: string) => void;
-  onPick: () => void; onDrop: (x: number, y: number) => void;
+  snap: boolean; onPick: () => void; onDrop: (x: number, y: number) => void;
 }) {
+  // Measuring the caption can change the grid after mount. Only animate real moves.
   const reduced = useReducedMotion();
   const dx = useSharedValue(0), dy = useSharedValue(0);
-  const left = useDerivedValue(() => withTiming(x, { duration: reduced ? 0 : ProofMotion.travel }));
-  const top = useDerivedValue(() => withTiming(y, { duration: reduced ? 0 : ProofMotion.travel }));
+  const left = useDerivedValue(() => snap ? x : withTiming(x, { duration: reduced ? 0 : ProofMotion.travel }));
+  const top = useDerivedValue(() => snap ? y : withTiming(y, { duration: reduced ? 0 : ProofMotion.travel }));
   const start = useRef({ x: 0, y: 0, localX: 0, localY: 0 });
   const [dragging, setDragging] = useState(false);
   const style = useAnimatedStyle(() => {
@@ -220,8 +220,8 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
       {help && i === 0 && beats && tintAt != null && items % groups === 0 && <TrayFinish position={beats.position} start={tintAt} color={PuzzleColors.background} plate={false} />}
       {i > 0 && beats && tintAt != null && <TrayFinish position={beats.position} start={tintAt} color={selectedGroups && i > selectedGroups ? Shape.empty : badges ? Quantity.berry.light : Quantity.violet.light} plate={object === 'cookie'} />}
       {beats && i === attemptTray && <TrayFinish position={beats.position} start={0} color={Quantity.amber.light} plate={object === 'cookie' && i > 0} />}
-      {badges && i > 0 && <View style={styles.badge}><MaterialCommunityIcons name={i <= selectedGroups ? 'flower' : 'leaf'}
-        size={34} color={i <= selectedGroups ? Quantity.berry.edge : Quantity.teal.edge} /></View>}
+      {object === 'cookie' && i > 0 && <View pointerEvents="none" style={styles.rim} />}
+      {badges && i > 0 && <View style={styles.badge}><DiagramIcon name={i <= selectedGroups ? 'plant' : 'leaf'} size={32} /></View>}
     </Pressable>)}
     {locations.map((place, id) => {
       const slot = slots[id];
@@ -229,7 +229,7 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
       const flight = flights?.[turn];
       const { x, y } = sharingSlot(boxes[place], slot);
       const actions = boxes.flatMap((_, i) => i === place ? [] : [{ name: String(i), label: t('friendlyQ.moveTo', { where: name(i), defaultValue: 'Move to {{where}}' }) }]);
-      return <Movable key={id} pitch={pitch} flight={flight && position ? {...sharingSlot(boxes[flight.destination], flight.slot), turn, position} : undefined}
+      return <Movable key={id} snap={!interacted} pitch={pitch} flight={flight && position ? {...sharingSlot(boxes[flight.destination], flight.slot), turn, position} : undefined}
         landed={!!flight && completed === turn + 1 || id === inspectedId && !!beats?.landed} muted={highlight && badges && (flight?.destination ?? place) > selectedGroups} entryIndex={buildOnEntry ? id : undefined} enabled={!disabled && (selected === null || selected === id || place === locations[selected])} {...{ x, y, object, actions }} selected={!disabled && selected === id}
         hint={object === 'cookie' ? t('friendlyQ.cookieHint') : t('friendlyQ.shareHint')}
         label={(object ? t('taskObjects.' + object) : t('countingScene.objects')) + ' ' + (id + 1) + ', ' + name(place)}
@@ -246,16 +246,19 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
         to={{ x: firstPlate.x + firstPlate.width / 2, y: firstPlate.y + firstPlate.height / 2 }} />
     </View>}
     </View></ProofWindow></View></QuantityStage>}
-    {!disabled && <View onLayout={e => setCueHeight(e.nativeEvent.layout.height)}>
+    {!disabled && <View style={styles.shareCaption} onLayout={e => setCueHeight(e.nativeEvent.layout.height)}>
       <Caption>{t(object === 'cookie' ? 'friendlyQ.cookieHint' : 'friendlyQ.shareHint')}</Caption>
     </View>}
   </View>;
 }
 
 const styles = StyleSheet.create({
+  shareCaption: { alignSelf: 'center', width: '84%' },
   wrap: { gap: 8 }, tray: { position: 'absolute', borderRadius: 16, backgroundColor: Shape.empty },
   flowerTray: {backgroundColor: Quantity.berry.soft}, flowerFinish: {backgroundColor: Quantity.berry.light},
   receivingTray: { backgroundColor: Quantity.teal.soft },
+  rim: { position: 'absolute', top: 6, right: 6, bottom: 8, left: 6, borderRadius: 56,
+    borderWidth: 1.5, borderColor: '#aed4dd', backgroundColor: 'rgba(255,255,255,0.38)' },
   dish: { borderRadius: 60, backgroundColor: 'transparent' }, subset: { backgroundColor: Quantity.violet.light },
   muted: {backgroundColor: Shape.empty}, badge: {alignSelf: 'center', height: 38, justifyContent: 'center'},
   piece: { position: 'absolute', width: cell, height: cell, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },

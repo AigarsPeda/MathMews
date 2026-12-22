@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   sortBank: { minHeight: moderateScale(96), padding: moderateScale(10), justifyContent: "center", gap: moderateScale(6), borderRadius: Radius.tray, backgroundColor: Ink.tray },
   bucketTiles: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: moderateScale(8) },
   buckets: { flexDirection: "row", gap: moderateScale(12) },
-  bucket: { flex: 1, minHeight: moderateScale(176), borderRadius: Radius.tray, padding: moderateScale(10), gap: moderateScale(10), backgroundColor: Ink.tray },
+  bucket: { flex: 1, minHeight: moderateScale(168), borderRadius: Radius.tray, padding: moderateScale(10), gap: moderateScale(10), backgroundColor: Ink.tray },
   bucketTitle: { alignItems: "center", paddingBottom: moderateScale(6) },
   bucketText: { fontSize: moderateScale(18), fontWeight: "800", color: Ink.text, textAlign: "center", fontVariant: ["tabular-nums"] },
   // Centred in its bucket: both reference strips are the same width and sit on the bucket's centre line (owner, wave 11).

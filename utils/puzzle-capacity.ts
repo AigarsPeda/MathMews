@@ -2,6 +2,20 @@ import type { EverydayModel } from '@/types/everyday';
 
 export type CapacityModel = Extract<EverydayModel, { kind: 'capacity' }>;
 
+export type PortionVessel = NonNullable<CapacityModel['portionContainer']> | 'glass';
+
+// The task determines rounding. The story determines which vessel to draw and name.
+export function portionVessel(model: CapacityModel, useGlass = false): PortionVessel {
+  const vessel = model.portionContainer ?? (model.task === 'containers' ? 'bottle' : 'cup');
+  return vessel === 'cup' && useGlass ? 'glass' : vessel;
+}
+
+export function capacitySubject(model: CapacityModel, useGlass = false) {
+  if (model.task !== 'servings' && model.task !== 'containers') return model.task;
+  const subjects = { cup: 'servings', bottle: 'containers', bowl: 'bowls', glass: 'glasses' } as const;
+  return subjects[portionVessel(model, useGlass)];
+}
+
 /** The scale always measures millilitres, even when the answer counts containers. */
 export function jugMeasure(model: CapacityModel) {
   const [first, second] = model.amounts;

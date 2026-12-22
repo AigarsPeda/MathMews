@@ -2847,7 +2847,7 @@
     "question": {
       "en": "At Max’s sports day a medal needs at least 50 points. Sort the scores: which miss out and which win?",
       "lv": "Maksa sporta dienā medaļai vajag vismaz 50 punktus. Sašķiro rezultātus: kuri nesasniedz un kuri iegūst?",
-      "ru": "На спортивном дне Макса для медали нужно хотя бы 50 очков. Разложи результаты: какие не дотягивают, а какие получают медаль?"
+      "ru": "Для медали нужно 50 очков или больше. Раздели результаты на две группы."
     },
     "hint": {
       "en": "Test the edge number itself. “More than 6” leaves 6 out, but “at least 6” lets it in. “Fewer than” and “at most” work the same way from the other side.",
@@ -18062,7 +18062,7 @@
     "question": {
       "en": "Sort Max’s six scores into 20% (1/5) and 25% (1/4). His longest round had 160 shots.",
       "lv": "Sašķiro sešus Maksa rezultātus pa 20% (1/5) un 25% (1/4). Garākajā kārtā bija 160 metieni.",
-      "ru": "Разложи шесть результатов Макса на 20% (1/5) и 25% (1/4). В самом длинном раунде было 160 бросков."
+      "ru": "Макс бросал до 160 раз. Раздели результаты на 20% (1/5) и 25% (1/4)."
     },
     "hint": {
       "en": "Write the part over the whole as a fraction, then match it to a percent. 7 out of 70 is one tenth, so it is 10%. You can also count how many tenths fit in the part.",

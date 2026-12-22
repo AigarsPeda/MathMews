@@ -1,6 +1,7 @@
 import { HelpProofContext } from './kit/HelpProofContext';
 import { useKeepModelOrigin } from './kit/ModelStage';
 import { ProofWindow, usePlaybackViewport } from './counting/ProofWindow';
+import { useProofViewport } from './PlayProofCaption';
 import { makeImageFromView } from '@shopify/react-native-skia';
 import { ProofGeometry } from './kit/ProofFeedback';
 import { modelInk, verifySnapshot } from './counting/useModelPaint';
@@ -29,6 +30,7 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const help = useContext(HelpProofContext);
   const viewport = usePlaybackViewport();
+  const modelViewport = useProofViewport();
   const available = measuredWidth || viewport?.innerWidth || 280;
   const hasCheckedModel = checkedModel != null;
   const showControls = !readOnly && !playbackOwnsControls;
@@ -59,14 +61,19 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
   const floor = countabilityFloor('cell', fontScale > 1.3, true) + Shape.space.seam;
   const pairUnits = other ? width + other.width : 0;
   const largestWidth = Math.max(width, other?.width ?? 0);
-  const compactDimensions = !!help || available < (other ? pairUnits : width) * floor + (other ? 3 : 2) * (fullSideWidth + 10);
+  const areaSide = !help && !other && mode === 'area';
+  const areaTarget = 44;
+  const compactDimensions = areaSide ? available < width * areaTarget + fullSideWidth + 10
+    : !!help || available < (other ? pairUnits : width) * floor + (other ? 3 : 2) * (fullSideWidth + 10);
   const sideWidth = compactDimensions ? Math.max(missing ? 36 : 0, Math.ceil(String(Math.max(height, other?.height ?? 0)).length * (help ? 16 : 12) * fontScale + 5)) : fullSideWidth;
   const sideSpace = sideWidth + 10;
   // A's side label sits to its left, B's to its right, so only B's wider top label needs a gap between them.
   const pairGap = 40;
   const stacked = !!other && pairUnits * floor + 2 * sideSpace + pairGap > available;
   const hasSideRoom = largestWidth * floor + 2 * sideSpace <= available;
-  const horizontal = other && !stacked ? (available - 2 * sideSpace - pairGap) / pairUnits
+  // Centre the grid and the right-hand dimension together. Its width is
+  // reserved before sizing squares, so the two axes never share an edge.
+  const horizontal = areaSide ? Math.min(68, (available - sideSpace) / width) : other && !stacked ? (available - 2 * sideSpace - pairGap) / pairUnits
     : (available - (hasSideRoom ? 2 * sideSpace : 0)) / largestWidth;
   const maxRows = Math.max(height, other?.height ?? 0);
   const proofHeight = viewport ? Math.max(1, viewport.availableModelHeight - 8) : undefined;
@@ -79,11 +86,27 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
   const tapeBar = help ? HELP_TAPE_BAR : TAPE_BAR;
   const laneHeight = perimeterTape ? tapeLaneHeight(laneRows, tapeBar) : 0;
   const widthInside = largeType && mode === 'missing_perimeter';
-  const figureBudget = (widthInside ? Math.min(78, screen * .09) : Math.min(missing ? 185 : 220, screen * .26)) - laneHeight * (largeType ? 1 : .5);
-  const cellFloor = mode === 'area' ? 44 : measure === 'perimeter' ? (mode === 'compare' && !largeType ? 28 : 24) : floor;
-  // Side-by-side pairs were chosen with `floor`, so they keep to it; the larger floor would push the side labels off screen.
-  const minimumUnit = other && !stacked ? Math.min(cellFloor, Math.max(floor, horizontal)) : cellFloor;
-  const unit = help ? Math.max(1, Math.min((available - 2 * sideSpace - 2) / width, (help.height - laneHeight - 34) / height)) : Math.max(minimumUnit, Math.min(88, figureBudget / (maxRows * figureCount), horizontal));
+  // Leave room for both the top dimension and, for an unknown side, the supplied area.
+  const givenHeight = missing
+    ? Math.ceil(styles.given.lineHeight * fontScale) + 2 * styles.givenBand.paddingVertical + styles.wrap.gap
+    : 0;
+  const gridRoom = !help && measure === 'area' && modelViewport && !viewport
+    ? modelViewport.availableModelHeight - givenHeight - Math.ceil(styles.dimension.lineHeight * fontScale) - styles.figure.gap
+    : Infinity;
+  const figureBudget = (widthInside ? Math.min(78, screen * .09) : Math.min(missing ? 185 : 220, screen * .26, gridRoom)) - laneHeight * (largeType ? 1 : .5);
+  const cellFloor = mode === 'area' ? areaTarget : measure === 'perimeter' ? (mode === 'compare' && !largeType ? 28 : 24) : floor;
+  // On narrow screens abbreviate labels first, then fit cells to the remaining width.
+  const minimumUnit = areaSide || (other && !stacked) ? Math.min(cellFloor, Math.max(floor, horizontal)) : cellFloor;
+  // Tall comparisons share one scale. Reserve the top label and the bottom gap
+  // in the actual space left by the translated question and answer controls.
+  const showPairTapes = !!other && !!(onSolutionShown || viewport || checkedResult);
+  const pairRoom = other && !stacked && modelViewport
+    ? modelViewport.availableModelHeight - Math.ceil(styles.dimension.lineHeight * fontScale) - styles.figure.gap - styles.comparison.marginBottom
+      - (showPairTapes ? laneHeight + Math.ceil(32 * fontScale) : 0)
+    : Infinity;
+  const preferredUnit = Math.max(minimumUnit, Math.min(88, figureBudget / (maxRows * figureCount), horizontal));
+  const unit = help ? Math.max(1, Math.min((available - 2 * sideSpace - 2) / width, (help.height - laneHeight - 34) / height))
+    : Math.min(preferredUnit, Math.max(showPairTapes ? 10 : floor, Math.floor(pairRoom / maxRows)));
   const tallFigure = maxRows * unit * figureCount + (stacked ? 64 * fontScale : 0) > screen * .36;
   const firstShape = useRef<View>(null), secondShape = useRef<View>(null), stageRef = useRef<View>(null);
   // Where each shape and the tape lane sit inside the stage, so the sides can lift off and slide into the tape.
@@ -150,7 +173,8 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
     const hitX = Math.max(0, (44 - box.width) / 2);
     const hitY = Math.max(0, (44 - box.height) / 2);
     const drawingWidth = paint ? Math.min(available, box.width) : box.width;
-    const sideBelow = (!other || stacked) && drawingWidth + 2 * sideSpace > available;
+    const sideBelow = areaSide ? drawingWidth + sideSpace > available + .01
+      : (!other || stacked) && drawingWidth + 2 * sideSpace > available;
     const gap = Shape.space.seam;
     const Figure = progress && !perimeterTape ? ProofGeometry : View;
     // Labels can be wider than a one-unit rectangle. Only the rectangles set the pair's width.
@@ -165,7 +189,7 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
       <View key={row} style={{height: size, alignItems: 'center', justifyContent: 'center', backgroundColor: Shape.seamColor}}>
         <UnitRun width={box.width - gap} height={size - gap} count={w} filled={row === 0 && coveredRows < h ? 0 : w} />
       </View>);
-    return <Figure style={[styles.figure, paired && {width: drawingWidth}]}>
+    return <Figure style={[styles.figure, paired && {width: drawingWidth}, areaSide && !sideBelow && { paddingRight: sideSpace }]}>
       {!widthInside && <Text style={[styles.dimension, help && styles.helpDimension, {width: topLabelWidth}]}>{name ? `${name} · ` : null}{compactDimensions ? w : dimension(w)}</Text>}
       <View style={{width: drawingWidth, alignItems: 'center', marginBottom: sideBelow ? Math.max(missing ? 36 : 0, 26 * fontScale) : 0}}>
         {paint ? <CoverGrid columns={w} rows={h} unit={size} covered={covered} onChange={setCovered} available={available} /> :
@@ -262,7 +286,8 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
     const row = mode === 'compare' && other
       ? <View style={[styles.comparison, stacked ? styles.stacked : {gap: pairGap}]}>{picture(width, height, 'A', progress, done)}{picture(other.width, other.height, 'B', otherProgress, done)}</View>
       : picture(width, height, '', progress, done, phase);
-    if (!perimeterTape) return row;
+    // Before Check a perimeter without tracing has no tape to display.
+    if (!perimeterTape || (!help && !progress && !traceEdges && !marked && !checkedResult && !onSolutionShown && !viewport)) return row;
     const miss = checkedResult === 'wrong' && !progress;
     const source = (own?: SharedValue<number>) => own ?? (miss ? fullTape : tracedTape);
     const specs: TapeSpec[] = [

@@ -1,3 +1,5 @@
+import { Glass, Handle } from '@/components/puzzle/art/details';
+import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
 import { HelpProofContext } from './kit/HelpProofContext';
 import { ProofLine } from './help/helpKit';
 import { ProofEquationSlot } from './everyday/ProofEquationSlot';
@@ -9,9 +11,9 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useProofViewport } from '@/components/puzzle/PlayProofCaption';
 import { PuzzleText } from './PuzzleText';
-import { Ink, proofTempo, Quantity } from '@/constants/puzzle-theme';
+import { Ink, proofTempo, Quantity, Shape } from '@/constants/puzzle-theme';
 import { useLocale } from '@/contexts/LocaleProvider';
-import { capacityChoiceLevel, jugMeasure, jugScale, type CapacityAttempt, type CapacityInput, type CapacityModel } from '@/utils/puzzle-capacity';
+import { capacityChoiceLevel, jugMeasure, jugScale, portionVessel, type CapacityAttempt, type CapacityInput, type CapacityModel } from '@/utils/puzzle-capacity';
 import { PaintedModel } from './everyday/PaintedModel';
 import { ProofWindow } from './everyday/ProofWindow';
 import { fitScaleLabels } from './everyday/scaleLabels';
@@ -20,7 +22,7 @@ import { DenseLabel, useMeasuredLabels, valueToken } from './kit/DenseLayout';
 import { ProofCaption } from './kit/Focus';
 import { useRevealBeats, type RevealBeats } from './kit/useRevealBeats';
 
-import { PortionStrip } from './everyday/PortionStrip';
+import { PortionGivens, PortionStrip } from './everyday/PortionStrip';
 import { JugScaleInput } from './everyday/JugScaleInput';
 
 const water = Quantity.teal;
@@ -113,7 +115,10 @@ function Vessel({
   const attemptedLevel = capacityChoiceLevel(model, attempt?.choice);
   const maximumChoice = Math.max(capacity, ...(input?.choices ?? []).map(choice => capacityChoiceLevel(model, choice) ?? 0),
     Math.min(capacity * 2, attemptedLevel ?? 0));
-  const captionSpace = !solving && model.task !== 'read' ? 26 * fontScale : 0;
+  const isRead = model.task === 'read' && (!solving || !!attempt);
+  // The movable grip can straddle the zero tick and hang below the chamber.
+  const captionGap = input && !isRead && !solving ? Shape.space.group : 0;
+  const captionSpace = !solving && model.task !== 'read' ? 26 * fontScale + captionGap : 0;
   const availableHeight = viewport && viewport.availableModelHeight > 0
     ? Math.max(0, viewport.availableModelHeight - 14 - head - axisH / 2 - 6 - captionSpace)
     : Infinity;
@@ -131,7 +136,6 @@ function Vessel({
   const eligible = candidates.filter(value => marks.includes(value));
   const priorities = solving && !attempt && model.task === 'read' && guideAt !== undefined ? [guideAt] : [...stops].reverse();
   const printed = height >= ideal ? eligible : fitScaleLabels(eligible, priorities, capacity / height, axisH + 2);
-  const isRead = model.task === 'read' && (!solving || !!attempt);
   const guideStyle = useAnimatedStyle(() => ({ top: top + height - Math.min(maximumChoice, guide?.value ?? 0) * scale - 2 }));
   const givenVolume = (value: number) => valueToken(volumeText(t, model, value));
   const volume = model.task === 'total' && !solving ? model.amounts.map(givenVolume).join(' + ') : givenVolume(amount);
@@ -152,9 +156,9 @@ function Vessel({
         accessible={solving || (!isRead && !input)}
         accessibilityRole="image"
         accessibilityLabel={solving || (!isRead && !input) ? description : undefined}
-        style={{ width: frameWidth, height: top + height + axisH / 2 + 4 }}
+        style={{ width: frameWidth, height: top + height + axisH / 2 + 4 + captionGap }}
       >
-        <View style={[styles.handle, { left: left + chamber - 10, top: top + height * 0.17, height: height * 0.42 }]} />
+        <Handle left={left + chamber - 10} top={top + height * 0.17} height={height * 0.42} />
         <View style={[styles.chamber, { top, left, width: chamber, height }]}>
           {!!retainedAmount && <View style={[styles.band, { bottom: 0, height: retainedAmount * scale, backgroundColor: water.fill }]} />}
           {progress && stops.slice(1).map((v, i) => (
@@ -167,6 +171,7 @@ function Vessel({
               tint={i % 2 ? (help ? Quantity.amber.fill : water.light) : water.fill}
             />
           ))}
+          <Glass width={chamber} />
         </View>
         <View style={[styles.lip, { left: left - 5, top: top - 2, width: chamber + 10 }, help && { height: 12, borderRadius: 6, top: top - 6, left, width: chamber }]} />
         {help && <View style={{ position: 'absolute', right: 0, top: top - axisH / 2 }}><DenseLabel role="readout">{litreReference}</DenseLabel></View>}
@@ -243,7 +248,9 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
   const proposedLevel = capacityChoiceLevel(model, capacityAttempt?.choice);
   const wrong = solving && !!capacityAttempt;
   const portionTask = model.task === 'servings' || model.task === 'containers';
-  const { start, end, capacity, portions, remainder } = jugMeasure(model);
+  const art = usePuzzleArt();
+  const vessel = portionVessel(model, art.portionGlass);
+  const { start, end, capacity, full, portions, remainder } = jugMeasure(model);
   const lower =
     jugScale(model, capacity)
       .majors.filter((v) => v < end)
@@ -311,8 +318,12 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
   else if (read) equation = lower + ' + ' + (end - lower) + ' = ' + ml(end);
   else if (litres) equation = ml(end) + ' = ' + litre(end);
   else if (space) equation = end + ' − ' + start + ' = ' + ml(end - start);
-  else if (model.task === 'containers')
-    equation = t('jugSolution.bottleCount', { full: Math.floor(end / model.portion), extra: remainder ? 1 : 0, count: portions });
+  else if (model.task === 'containers') {
+    const extra = remainder ? 1 : 0;
+    equation = vessel === 'bottle'
+      ? t('jugSolution.bottleCount', { full, extra, count: portions })
+      : `${full} + ${extra} = ${vessel === 'cup' ? t('jugSolution.cups', { count: portions }) : portions}`;
+  }
   // Equal pours of whole cups read best as repeated addition.
   else if (portionTask && model.unit === 'cups' && !remainder)
     equation = Array(portions).fill(model.portion).join(' + ') + ' = ' + ml(end);
@@ -329,12 +340,13 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
           ? ml(current)
           : ml(model.amounts[0])
         : litres ? '' : ml(start);
-  const selectedPortions = capacityInput?.selectedIndex == null ? 0 : Number(capacityInput.choices[capacityInput.selectedIndex]);
-  const editorPortions = useDerivedValue(() => reduced ? selectedPortions : withTiming(selectedPortions, { duration: 145 }));
-  const portionStrip = portionTask && <PortionStrip amount={end} unit={model.portion} available={available}
-    unitLabel={ml(model.portion)} count={Math.max(divisions, wrong ? attemptedCount : 0)} progress={solving ? value : editorPortions}
-    landed={final && solving && !wrong} vessel={model.portionContainer ?? (model.task === 'containers' ? 'bottle' : 'cup')} input={solving ? undefined : capacityInput} beats={solving ? beats : undefined}
-    ready={width > 0} label={solving && !wrong && final ? equation : ml(end)} />;
+  const portionStrip = portionTask && (!solving
+    ? <PortionGivens available={available} cups={model.unit === 'cups' ? end : 0} label={ml(end)}
+        vessel={vessel} relation={`${t(`jugSolution.portion_${vessel}`)} = ${ml(model.portion)}`} />
+    : <PortionStrip amount={end} unit={model.portion} available={available} showCups={model.unit === 'cups'}
+        count={Math.max(divisions, wrong ? attemptedCount : 0)} progress={value}
+        landed={final && !wrong} vessel={vessel} beats={beats}
+        ready={width > 0} label={!wrong && final ? equation : ml(end)} />);
   useProofAnnouncement(beats, wrong ? capacityAttempt?.choice ?? '' : final ? equation : interim, solving);
   const finalCaption = model.task === 'containers'
     ? <PuzzleText accessible accessibilityLabel={equation} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={styles.bottleEquation}>{equation}</PuzzleText>
@@ -345,7 +357,7 @@ export function JugPour({ model, onSolutionShown, capacityInput, capacityAttempt
       <DiagramSurface beats={beats} playing={solving} replayable={!stationary}>
         <View style={styles.scene}>
           {!solving ? (
-            <Animated.View style={[styles.editor, portionTask && tankSpace, arrival]}>{portionTask ? <>{portionStrip}{capacityInput && <DenseLabel role="value">{ml(end)}</DenseLabel>}</> : <StaticVessel
+            <Animated.View style={[styles.editor, arrival]}>{portionTask ? portionStrip : <StaticVessel
               input={capacityInput}
               model={model}
               capacity={total ? capacity : model.capacities[0]}
@@ -401,7 +413,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderRadius: 14,
   },
-  handle: { position: 'absolute', width: 32, borderRadius: 12, backgroundColor: water.edge },
   lip: { position: 'absolute', height: 6, borderRadius: 3, backgroundColor: water.edge },
   band: { position: 'absolute', left: 0, right: 0 },
   tick: { position: 'absolute', height: 3, borderRadius: 2, backgroundColor: water.edge },

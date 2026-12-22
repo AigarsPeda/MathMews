@@ -118,8 +118,12 @@ export function BudgetPlanTask({ puzzle, answered, onAnswerChange, onDragStateCh
     const destination = chosen ? 'shop' : 'basket';
     const face = <View style={styles.face}>
       {item.object && <MoneyDiagramIcon name={item.object} size={40} />}
-      <View style={[styles.tag, chosen && styles.chosenTag]}><Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.priceText}>{label}</Text></View>
-      {ownDiscounts && <Text style={styles.ownDiscount}>{item.discountPercent > 0 ? `−${item.discountPercent}%` : ' '}</Text>}
+      <View style={styles.tag}>
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={styles.priceText}>{label}</Text>
+      </View>
+      {ownDiscounts && <Text style={styles.priceText}>
+        {item.discountPercent > 0 ? `−${item.discountPercent}%` : ' '}
+      </Text>}
     </View>;
     const style = chosen ? [styles.tile, styles.chosen, { height: cardHeight }] : [styles.tile, { width: cardWidth, height: cardHeight }];
     if (proof) return <View key={i} style={style} accessible accessibilityLabel={`${item.label}, ${price}`}>{face}</View>;
@@ -211,9 +215,7 @@ const styles = StyleSheet.create({
   chosen: { width: '100%', backgroundColor: Quantity.teal.fill, borderColor: Quantity.teal.edge },
   fill: { width: '100%' },
   face: { alignItems: 'center', justifyContent: 'center', gap: 6 },
-  tag: { minWidth: 44, minHeight: 28, maxWidth: '100%', paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: Quantity.amber.soft },
-  chosenTag: { backgroundColor: Quantity.teal.soft },
-  ownDiscount: { fontSize: 14, fontWeight: '800', color: Quantity.amber.onFill },
+  tag: { minWidth: 44, minHeight: 28, maxWidth: '100%', paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   discount: { color: Quantity.amber.onFill, fontSize: 18, fontWeight: '900' },
   basket: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginHorizontal: -SEAM / 2 },
   slot: { paddingHorizontal: SEAM / 2, overflow: 'hidden' },

@@ -149,16 +149,18 @@ export type CountingTask = Extract<QuantityTaskModel, { kind: 'join' | 'take_awa
 
 export type ComparisonTask = Extract<QuantityTaskModel, {kind: 'compare'}>;
 
-export function comparisonLayout(model: ComparisonTask, available = width, labelHeight = 28) {
+export function comparisonLayout(model: ComparisonTask, available = width, labelHeight = 28, rowGap = 4) {
   const counts = [Math.max(model.left, model.right), Math.min(model.left, model.right)];
-  const pitch = Math.min(56, available / Math.max(1, counts[0]));
+  // Keep the paired pieces in matching columns. Only the longer set can wrap.
+  const columns = counts[0] * 30 > available ? Math.max(counts[1], Math.ceil(counts[0] / 2)) : counts[0];
+  const pitch = Math.min(56, available / Math.max(1, columns));
   const label = model.owners ? labelHeight : 0;
-  const rowHeight = label + pitch + 4;
-  const pieces = counts.flatMap((count, row) => Array.from({length: count}, (_, column) => ({
-    ...piece(point((column + .5) * pitch, row * rowHeight + label + pitch / 2), pitch - 4),
-    secondary: row === 0 && column >= counts[1],
+  const rowHeight = label + (columns < counts[0] ? 2 : 1) * pitch + rowGap;
+  const pieces = counts.flatMap((count, row) => Array.from({length: count}, (_, i) => ({
+    ...piece(point((i % columns + .5) * pitch, row * rowHeight + label + (Math.floor(i / columns) + .5) * pitch), pitch - 4),
+    secondary: row === 0 && i >= counts[1],
   })));
-  return {pieces, counts, pitch, label, rowHeight, width: counts[0] * pitch, height: 2 * rowHeight - 4, beats: 1, trays: []};
+  return {pieces, counts, pitch, columns, label, rowHeight, width: columns * pitch, height: rowHeight + label + pitch, beats: 1, trays: []};
 }
 
 export function quantityLayout(model: QuantityTaskModel, available = 284): QuantityLayout {
@@ -189,12 +191,22 @@ export function countingTrays(model: CountingTask, width: number, captionHeight 
   const received = join ? model.left + model.right : model.left;
   const inEditor = practice || editorHeight !== undefined;
   const gap = inEditor ? 16 : 28;
-  const minPitch = pieceFloor ?? (model.object ? 38 : 29);
+  // In the non-interactive proof, keep all tens in one band and the units below.
+  const showTens = grouped && !inEditor && fitColumns;
+  const minPitch = showTens ? 24 : pieceFloor ?? (model.object ? 38 : 29);
   const availableColumns = Math.max(2, Math.floor((width - 4 * trayPad - gap) / minPitch));
   const startColumns = Math.max(1, Math.min(5, model.left));
-  const editorBankColumns = Math.max(Math.floor(availableColumns / 2), availableColumns - startColumns);
-  const bankLimit = inEditor ? Math.max(1, Math.min(5, model.right, editorBankColumns)) : fitColumns ? Math.min(5, Math.floor(availableColumns / 2)) : 5;
-  const mainLimit = fitColumns || inEditor ? Math.min(5, availableColumns - bankLimit) : 5;
+  // Reserve space for the *last* ten, including one created by regrouping.
+  // Leave the donor at least two columns (or all its rods) whenever possible.
+  const reserved = grouped ? Math.min(rods(received), availableColumns - Math.max(2, rods(model.right))) : 0;
+  const editorBankColumns = reserved >= 5 ? availableColumns - reserved
+    : Math.max(Math.floor(availableColumns / 2), availableColumns - startColumns);
+  const proofColumns = Math.min(Math.max(5, rods(received)), Math.max(1, availableColumns - 2));
+  const bankLimit = showTens ? Math.max(1, Math.min(5, availableColumns - proofColumns))
+    : inEditor ? Math.max(1, Math.min(5, model.right, editorBankColumns))
+    : fitColumns ? Math.min(5, Math.floor(availableColumns / 2)) : 5;
+  const mainLimit = showTens ? proofColumns
+    : fitColumns || inEditor ? Math.min(Math.max(5, reserved), availableColumns - bankLimit) : 5;
   const mainRodRows = Math.ceil(rods(received) / mainLimit);
   const bankRodRows = Math.ceil(rods(model.right) / bankLimit);
   const stepCounts = amounts.map(n => [join ? model.left + n : model.left, join ? model.right - n : n]);
@@ -209,7 +221,19 @@ export function countingTrays(model: CountingTask, width: number, captionHeight 
   const heightPitch = editorHeight !== undefined ? (editorHeight - 3 * trayPad) / Math.max(1, Math.ceil(received / mainLimit), Math.ceil(model.right / bankLimit)) : Infinity;
   const pitch = Math.min(Math.max(minPitch, heightPitch), compact ? minPitch : grouped ? 39 : 42, stacked ? (width - 2 * trayPad) / Math.max(mainCols, bankCols) : sidePitch);
   // Four points separate rods, and the outer borders sit outside the ten counted cells.
-  const rodHeight = grouped ? rodCell * 10 + 7 : pitch;
+  const cell = showTens ? Math.min(rodCell, 17) : rodCell;
+  let rodHeight = grouped ? cell * 10 + 7 : pitch;
+  if (grouped && editorHeight !== undefined) {
+    // Use a single cell height across the transfer, reserving room for loose units on both trays.
+    const fit = (n: number, columns: number) => {
+      const bands = Math.ceil(rods(n) / columns);
+      if (!bands) return;
+      // Include both inner paddings and the space below the taller tray.
+      const room = editorHeight - 3 * trayPad - Math.ceil(ones(n) / columns) * pitch;
+      rodHeight = Math.min(rodHeight, Math.max(13 * 10 + 7, Math.floor(room / bands)));
+    };
+    for (const [main, bank] of stepCounts) { fit(main, mainLimit); fit(bank, bankLimit); }
+  }
   function rows(n: number, rodRows: number, added: number, columns: number) {
     const r = rods(n), u = ones(n);
     const incomingRods = Math.min(rods(model.right), Math.floor(added / 10));
