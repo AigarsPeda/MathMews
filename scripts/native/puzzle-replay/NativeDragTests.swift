@@ -28,10 +28,13 @@ final class NativeDragTests: XCTestCase {
  }
  func tap(_ label: String) {
   let button = app.buttons[label]
-  XCTAssertTrue(button.waitForExistence(timeout: 10), label)
+  XCTAssertTrue(button.exists || button.waitForExistence(timeout: 5), label)
   XCTAssertTrue(button.isHittable, label); button.tap()
  }
- func answer(_ value: String) { tap("Answer \(value)"); tap("Check answer") }
+ func answer(_ button: String) {
+  tap(button); tap("Check answer")
+  if app.buttons["See result"].exists || app.buttons["See result"].waitForExistence(timeout: 1) { tap("See result") }
+ }
  func shot(_ name: String) {
   let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
  }
@@ -46,31 +49,34 @@ final class NativeDragTests: XCTestCase {
  }
  func testFullReplayAndNextLevel() {
   tap("QA Replay")
-  for value in ["10", "5", "11:00", "8", "600", "2", "2"] {
+  for value in ["Answer 5", "Answer €5.00", "6", "Answer 8", "No", "4", "Answer 11:00"] {
    answer(value); tap("Next puzzle"); assertSecondOpen()
   }
   let timed = app.descendants(matching: .any)["pace-timed"]
   XCTAssertTrue(timed.waitForExistence(timeout: 5)); timed.tap(); tap("Start challenge")
-  for value in ["10:00", "4"] { answer(value); tap("Next puzzle"); assertSecondOpen() }
-  answer("3"); XCTAssertTrue(app.buttons["Next level"].waitForExistence(timeout: 10)); shot("replay-complete-next-level")
+  for value in ["Yes", "4"] { answer(value); tap("Next puzzle"); assertSecondOpen() }
+  answer("Answer 4"); XCTAssertTrue(app.buttons["Next level"].waitForExistence(timeout: 10)); shot("replay-complete-next-level")
   tap("Next level")
-  XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Make a reading corner.'")).firstMatch.waitForExistence(timeout: 5))
+  XCTAssertTrue(app.buttons["topic-level-transition"].waitForExistence(timeout: 3))
+  shot("replay-trail-crossing")
+  XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Anna reads a story'")).firstMatch.waitForExistence(timeout: 5))
+  XCTAssertTrue(app.buttons["topic-level-transition"].waitForNonExistence(timeout: 2))
   assertSecondOpen(); shot("level-two-after-replay")
  }
  func testReopenTimedReplayWithoutReplayFlag() {
-  startTimed(); answer("10:00"); tap("Next puzzle")
+  startTimed(); answer("Yes"); tap("Next puzzle")
   // Save and remount to model leaving and reopening the level.
   tap("QA Reopen")
   answer("4"); tap("Next puzzle"); assertSecondOpen()
-  answer("3"); tap("Next level"); assertSecondOpen(); shot("reopened-timed-replay-complete")
+  answer("Answer 4"); tap("Next level"); assertSecondOpen(); shot("reopened-timed-replay-complete")
  }
  func testTimeoutAndUntimedRetry() {
-  startTimed(); answer("10:00"); tap("Next puzzle")
+  startTimed(); answer("Yes"); tap("Next puzzle")
   tap("QA Expire")
   XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 5)); assertSecondOpen()
   let untimed = app.descendants(matching: .any)["pace-untimed"]
   XCTAssertTrue(untimed.waitForExistence(timeout: 5)); untimed.tap(); tap("Try again")
-  for value in ["10:00", "4"] { answer(value); tap("Next puzzle"); assertSecondOpen() }
-  answer("3"); tap("Next level"); assertSecondOpen(); shot("expired-replay-untimed-retry")
+  for value in ["Yes", "4"] { answer(value); tap("Next puzzle"); assertSecondOpen() }
+  answer("Answer 4"); tap("Next level"); assertSecondOpen(); shot("expired-replay-untimed-retry")
  }
 }

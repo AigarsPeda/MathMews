@@ -16,9 +16,21 @@ export const PUZZLE_PATHS: LearningLesson[] = LEARNING_CATALOG.lessons.map(lesso
   return { ...lesson, levels: [...practice, ...applications, ...challenge, ...review] };
 });
 const locations = new Map(PUZZLE_PATHS.flatMap(lesson => lesson.levels.map(level => [level.id, { lesson, level }] as const)));
+// Each expanded step has one puzzle. Its saved ID can differ from its navigation ID.
+const puzzleLocations = new Map(Array.from(locations.values(), location => [location.level.puzzleIds[0], location] as const));
 const lessonIds = new Set(PUZZLE_PATHS.map(lesson => lesson.id));
 type PathProgress = Pick<Progress, "completedPuzzleIds" | "attemptedPuzzleIds" | "challengeAttempt" | "completedPathLessonIds" | "unlockedPathLessonIds">;
 export const getPathLocation = (id: string) => locations.get(id);
+export const getPuzzlePathLocation = (puzzleId: string) => puzzleLocations.get(puzzleId);
+/** Keep one entry per puzzle, moving retries to the end of the history. */
+export function mergePathAttempts(previous: readonly string[] | undefined, attempts: readonly string[]) {
+  const history = new Set(previous);
+  for (const id of attempts) {
+    history.delete(id);
+    history.add(id);
+  }
+  return [...history];
+}
 export function getPathCompletedIds(progress: Pick<Progress, "completedPuzzleIds" | "challengeAttempt">): string[] {
   return [...new Set([...(progress.completedPuzzleIds ?? []),
     ...(progress.challengeAttempt?.status === "active" ? progress.challengeAttempt.solvedPuzzleIds ?? [] : [])])];
@@ -27,6 +39,11 @@ export function getChallengePathLocation(attempt: NonNullable<Progress["challeng
   const start = getPathLocation(attempt.levelId);
   const level = start?.lesson.levels.find(item => item.puzzleIds.includes(attempt.puzzleId));
   return start && level ? { lesson: start.lesson, level } : start;
+}
+function getLivePathLocation(progress: PathProgress) {
+  const run = progress.challengeAttempt;
+  return run?.status === "active" && (run.mode === "untimed" || run.deadlineAt > Date.now())
+    ? getChallengePathLocation(run) : undefined;
 }
 export const getTopicPaths = (difficulty: PuzzleDifficulty, topicId: string) => PUZZLE_PATHS.filter(l => l.difficulty === difficulty && l.topicId === topicId);
 export const getPathLesson = (difficulty: PuzzleDifficulty, id?: string) => PUZZLE_PATHS.find(l => l.difficulty === difficulty && l.id === id);
@@ -60,17 +77,15 @@ export function getPathStepState(lesson: LearningLesson, level: LearningLevel, p
 }
 export function getPathRecommendation(difficulty: PuzzleDifficulty, progress: PathProgress, topicId?: string) {
   const candidates = PUZZLE_PATHS.filter(l => l.difficulty === difficulty && (!topicId || l.topicId === topicId) && isPathAvailable(l, progress));
-  const active = progress.challengeAttempt;
-  if (active?.status === "active" && (active.mode === "untimed" || active.deadlineAt > Date.now())) {
-    const location = getChallengePathLocation(active);
-    if (location && candidates.some(l => l.id === location.lesson.id)) return { ...location, resumeChallenge: true };
-  }
+  const location = getLivePathLocation(progress);
+  if (location && candidates.some(l => l.id === location.lesson.id)) return { ...location, resumeChallenge: true };
   const unfinished = candidates.filter(l => !getPathProgress(l, progress).complete);
   const attempts = [...(progress.completedPuzzleIds ?? []), ...(progress.attemptedPuzzleIds ?? [])];
+  const unfinishedIds = new Set(unfinished.map(item => item.id));
   let lesson = unfinished[0];
   for (let i = attempts.length - 1; i >= 0; i--) {
-    const started = unfinished.find(l => l.levels.some(v => v.puzzleIds.includes(attempts[i])));
-    if (started) { lesson = started; break; }
+    const started = getPuzzlePathLocation(attempts[i])?.lesson;
+    if (started && unfinishedIds.has(started.id)) { lesson = started; break; }
   }
   lesson ??= candidates[0];
   if (!lesson) return;
@@ -84,15 +99,14 @@ export function getPathResumeRecommendation(difficulty: PuzzleDifficulty, progre
   if (recommendation.resumeChallenge) return recommendation;
   if (getPathProgress(recommendation.lesson, progress).complete) return;
   const history = [...(progress.completedPuzzleIds ?? []), ...(progress.attemptedPuzzleIds ?? [])];
-  const lessons = PUZZLE_PATHS.filter(lesson => lesson.difficulty === difficulty);
   for (let index = history.length - 1; index >= 0; index--) {
-    const last = lessons.find(lesson => lesson.levels.some(level => level.puzzleIds.includes(history[index])));
-    if (!last) continue;
+    const last = getPuzzlePathLocation(history[index])?.lesson;
+    if (last?.difficulty !== difficulty) continue;
     // Finishing a level should continue its topic, not jump to the catalog's first topic.
     const next = getPathRecommendation(difficulty, progress, last.topicId);
     return next && !getPathProgress(next.lesson, progress).complete ? next : recommendation;
   }
-  return lessons.some(lesson => progress.completedPathLessonIds?.includes(lesson.id)) ? recommendation : undefined;
+  return PUZZLE_PATHS.some(lesson => lesson.difficulty === difficulty && progress.completedPathLessonIds?.includes(lesson.id)) ? recommendation : undefined;
 }
 export function resolvePathSession(difficulty: PuzzleDifficulty, lessonId: string | undefined, levelId: string | undefined,
   phaseParam: string | undefined, progress: PathProgress): LearningSession | null {
@@ -125,16 +139,33 @@ export function getPathEntry(lesson: LearningLesson, progress: PathProgress) {
   return { lesson, level, replay: getLearningProgress(lesson.levels.flatMap(item => item.puzzleIds), progress.completedPuzzleIds ?? []).complete };
 }
 
-/** Home has no selected difficulty. Resume a live run or the player's latest topic. */
+/** Show the run being resumed, including provisional answers. A replay has its own cursor. */
+export function getPathResumeSteps(lesson: LearningLesson, progress: PathProgress) {
+  const entry = getPathEntry(lesson, progress);
+  if (entry?.replay) {
+    const current = lesson.levels.indexOf(entry.level);
+    return lesson.levels.map((_, index) => index < current);
+  }
+  const completed = new Set(getPathCompletedIds(progress));
+  return lesson.levels.map(level => level.puzzleIds.every(id => completed.has(id)));
+}
+
+function getLatestAttemptLesson(progress: PathProgress) {
+  const last = progress.attemptedPuzzleIds?.at(-1) ?? progress.completedPuzzleIds?.at(-1);
+  return last ? getPuzzlePathLocation(last)?.lesson : undefined;
+}
+
+export function getLastPlayedLesson(progress: PathProgress) {
+  return getLivePathLocation(progress)?.lesson ?? getLatestAttemptLesson(progress);
+}
+
 export function getInvitationEntry(progress: PathProgress) {
-  const run = progress.challengeAttempt;
-  if (run?.status === "active" && (run.mode === "untimed" || run.deadlineAt > Date.now())) {
-    const active = getChallengePathLocation(run);
-    const entry = active && getPathEntry(active.lesson, progress);
+  const active = getLivePathLocation(progress);
+  if (active) {
+    const entry = getPathEntry(active.lesson, progress);
     if (entry) return entry;
   }
-  const last = progress.attemptedPuzzleIds?.at(-1) ?? progress.completedPuzzleIds?.at(-1);
-  const recent = last && PUZZLE_PATHS.find(lesson => lesson.levels.some(level => level.puzzleIds.includes(last)));
+  const recent = getLatestAttemptLesson(progress);
   // Check saved answers once, including new questions in older lessons.
   // Only calculate the precise step for the selected lesson on tap.
   const solved = new Set(progress.completedPuzzleIds);

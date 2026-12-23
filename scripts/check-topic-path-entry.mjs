@@ -4,19 +4,27 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
-const layoutModule = { exports: {} };
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('utils/topic-path-layout.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-}).outputText, { module: layoutModule, exports: layoutModule.exports });
+function loadPathHelper(file) {
+  const module = { exports: {} };
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, { module, exports: module.exports });
+  return module.exports;
+}
 let viewport;
 const jsx = (type, props, key) => ({ type, props, key });
 const shared = value => ({ get: () => value, set: next => { value = next; } });
 const mocks = {
   react: { createElement: (type, { key, ...props }) => jsx(type, props, key),
-    useState: initial => [viewport ??= initial, next => { viewport = typeof next === 'function' ? next(viewport) : next; }], useMemo: fn => fn() },
+    useState: initial => initial === undefined ? [undefined, () => {}]
+      : [viewport ??= initial, next => { viewport = typeof next === 'function' ? next(viewport) : next; }],
+    useMemo: fn => fn(), useCallback: fn => fn, useEffect: fn => fn() },
   'react/jsx-runtime': { jsx, jsxs: jsx },
   'react-native': { View: 'View', Pressable: 'Pressable', StyleSheet: { create: styles => styles } },
-  'react-native-reanimated': { __esModule: true, default: { ScrollView: 'ScrollView' }, useSharedValue: shared, useAnimatedScrollHandler: fn => fn },
+  'react-native-reanimated': { __esModule: true, default: { ScrollView: 'ScrollView', View: 'View' },
+    useSharedValue: shared, useAnimatedScrollHandler: fn => fn, useReducedMotion: () => false,
+    useDerivedValue: fn => ({ get: fn }), useAnimatedStyle: fn => fn },
+  'react-native-worklets': { scheduleOnRN: fn => fn() },
   'react-i18next': { useTranslation: () => ({ t: (key, args) => key === 'puzzlePathDesign.level' ? `Level ${args.number}` : key }) },
   '@shopify/react-native-skia': { Canvas: 'Canvas', Path: 'Path', Skia: { Path: { MakeFromSVGString: value => value } } },
   '@expo/vector-icons': { Feather: 'Feather' },
@@ -26,7 +34,8 @@ const mocks = {
   '@/hooks/use-animation-activity': { useAnimationActivity: () => ({ active: false, reduceMotion: false }) },
   '@/constants/puzzle-theme': { TopicPathColors: { current: {}, locked: {}, completed: {} }, Quantity: { berry: {} } },
   '@/constants/puzzle-path': { getPathProgress: () => ({ solved: 0, total: 10, complete: false }), isPathAvailable: () => true },
-  '@/utils/topic-path-layout': layoutModule.exports,
+  '@/utils/topic-path-layout': loadPathHelper('utils/topic-path-layout.ts'),
+  '@/utils/topic-path-motion': loadPathHelper('utils/topic-path-motion.ts'),
   '@/utils/border-radius': { insetRadius: (radius, inset) => Math.max(0, radius - inset) },
   '@/utils/scale': { moderateScale: n => n },
 };
@@ -50,6 +59,7 @@ for (const topicId of topics) for (const width of [232, 276, 320, 390, 768]) for
     const mounted = root.props.children;
     const scroll = mounted.type(mounted.props);
     assert.equal(scroll.type, 'ScrollView');
+    assert.notEqual(scroll.props.scrollEnabled, false, 'Opening a topic without a level change permits immediate scrolling');
     assert.equal(scroll.props.onContentSizeChange, undefined, 'Content arrival never triggers a later scroll');
     const offset = scroll.props.contentOffset;
     const content = scroll.props.children;
@@ -73,3 +83,17 @@ for (const topicId of topics) for (const width of [232, 276, 320, 390, 768]) for
   }
 }
 console.log(`Verified ${cases} topic entries: current tile visible on the first native commit, no delayed scroll, narrow/tablet bounds, manual scrolling and immediate return positioning.`);
+
+const lessons = [1, 2, 3].map(id => ({ id: String(id), topicId: 'addition', title: { en: String(id) } }));
+viewport = { width: 276, height: 300 };
+for (const [advanceFrom, complete, reduceMotion] of [['2', true, true], ['2', false, false], ['1', true, false]]) {
+  mocks['@/hooks/use-animation-activity'].useAnimationActivity = () => ({ active: true, reduceMotion });
+  mocks['@/constants/puzzle-path'].getPathProgress = () => ({ solved: 0, total: 10, complete });
+  let arrivals = 0;
+  const mounted = module.exports.TopicLevelPath({ lessons, progress: {}, currentLessonId: '3', advanceFrom,
+    entryKey: 1, onPlay() {}, onArrive() { arrivals++; } }).props.children;
+  const scroll = mounted.type(mounted.props);
+  assert.equal(arrivals, 1, 'Reduce Motion, unfinished and nonadjacent steps settle without starting a clock');
+  assert.equal(scroll.props.scrollEnabled, true);
+  assert.ok(nodes(scroll).some(node => node.props.accessibilityLabel === 'Level 3' && node.props.accessibilityState.selected));
+}

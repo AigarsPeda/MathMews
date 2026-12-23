@@ -153,23 +153,7 @@ export type TopicAttemptStats = {
 };
 
 /** Per puzzle topic (`addition`, `fractions`, …). */
-export type TopicStatsMap = Partial<
-  Record<
-    | "addition"
-    | "subtraction"
-    | "multiplication"
-    | "logic"
-    | "patterns"
-    | "comparison"
-    | "mental_math"
-    | "operations"
-    | "fractions"
-    | "equality"
-    | "estimation"
-    | "division" | "time" | "data" | "spatial" | "money" | "capacity" | "cat-plans",
-    TopicAttemptStats
-  >
->;
+export type TopicStatsMap = Partial<Record<import("./puzzle").PuzzleTopic, TopicAttemptStats>>;
 
 export type ChallengeAttempt = {
   mode?: "timed" | "untimed";
@@ -202,7 +186,7 @@ export type Progress = {
   /** Earned completions retained for pet growth after a learning reset. */
   lifetimeCompletedPuzzleIds?: string[];
   completedPuzzleIds?: string[];
-  /** Accepted answers, including mistakes, distinguish started work from untouched tasks. */
+  /** Unique puzzle IDs ordered by last attempt, including mistakes, most recent last. */
   attemptedPuzzleIds?: string[];
   processedAttemptIds?: string[];
   lastPuzzleDay?: string;

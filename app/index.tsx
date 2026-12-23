@@ -35,7 +35,7 @@ import {
   PET_HAPPINESS_BOOST,
 } from "@/constants/game";
 import { computePetWisdom, hasIncompletePuzzles } from "@/constants/puzzles";
-import { getInvitationEntry } from "@/constants/puzzle-path";
+import { getInvitationEntry, getLastPlayedLesson } from "@/constants/puzzle-path";
 import { useSharedValue as useDrawingSharedValue } from 'react-native-worklets-core';
 import { deferInvitation, FIRST_INVITATION, resumeInvitations, type PuzzleClock } from '@/utils/household-invitation';
 import { useGame } from "@/contexts/GameProvider";
@@ -604,7 +604,10 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     triggerHaptic();
     router.push(href);
   }, [router, puzzleClock]);
-  const handlePlayPuzzle = useCallback(() => openPuzzle("/puzzles"), [openPuzzle]);
+  const handlePlayPuzzle = useCallback(() => {
+    const difficulty = getLastPlayedLesson(progress)?.difficulty;
+    openPuzzle(difficulty ? { pathname: "/puzzles", params: { difficulty } } : "/puzzles");
+  }, [openPuzzle, progress]);
   const acceptInvitation = useCallback(() => {
     const entry = getInvitationEntry(progress);
     if (!entry || openingPuzzle.current) return;

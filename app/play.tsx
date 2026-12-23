@@ -24,6 +24,7 @@ import { useFonts } from "expo-font";
 import { PuzzleLives } from "@/components/puzzle/PuzzleLives";
 import { PuzzleProgress } from "@/components/puzzle/PuzzleProgress";
 import { PuzzleContentTransition } from "@/components/puzzle/PuzzleContentTransition";
+import { TopicLevelTransition } from "@/components/puzzle/TopicLevelTransition";
 import { PuzzleTaskView } from "@/components/puzzle/PuzzleTaskView";
 import { ResultOverlay } from "@/components/puzzle/ResultOverlay";
 import { GameResultScene } from "@/components/puzzle/result-scenes/ResultScene";
@@ -47,6 +48,7 @@ import { useGame } from "@/contexts/GameProvider";
 import { useLocale } from "@/contexts/LocaleProvider";
 import { useWorldClockNow } from "@/hooks/use-world-clock-now";
 import type { PetAnimationState } from "@/types/game";
+import type { LearningLesson } from "@/types/curriculum";
 import type { MathOperator, Puzzle, PuzzleDifficulty } from "@/types/puzzle";
 import type { ChallengeAnswer } from "@/utils/challenge-puzzles";
 import { resizeFractionSelection, toggleFractionSlice } from "@/utils/fraction-pie";
@@ -172,16 +174,26 @@ function applyAnswerResult({
 }
 
 export default function PlayScreen() {
-  const { isReady } = useGame();
+  const { isReady, progress } = useGame();
+  // Keep the crossing above the route gate, which remounts when a replay
+  // leads into a new level. The next puzzle can prepare underneath it.
+  const [advance, setAdvance] = useState<LearningLesson>();
+  const finishAdvance = useCallback(() => setAdvance(undefined), []);
   const params = useLocalSearchParams<{ difficulty?: string; lesson?: string; level?: string; phase?: string; replay?: string }>();
   const { locale } = useLocale();
   if (!isReady) return <View style={styles.loading}><ActivityIndicator color={GameColors.primary} /></View>;
   const difficulty: PuzzleDifficulty = isPuzzleDifficulty(params.difficulty ?? "") ? params.difficulty as PuzzleDifficulty : "easy";
-  return <LearningPlayGate key={`${locale}-${difficulty}-${params.replay}`}
-    difficulty={difficulty} lessonId={params.lesson} levelId={params.level} phaseParam={params.phase} replaySession={params.replay === "1"} />;
+  return <>
+    <View style={{ flex: 1 }} accessibilityElementsHidden={!!advance} importantForAccessibility={advance ? "no-hide-descendants" : "auto"}>
+      <LearningPlayGate key={`${locale}-${difficulty}-${params.replay}`} onAdvance={setAdvance}
+        difficulty={difficulty} lessonId={params.lesson} levelId={params.level} phaseParam={params.phase} replaySession={params.replay === "1"} />
+    </View>
+    {advance && <TopicLevelTransition from={advance} progress={progress} onFinish={finishAdvance} />}
+  </>;
 }
 
-function LearningPlayGate({ difficulty, lessonId, levelId, phaseParam, replaySession }: {
+function LearningPlayGate({ difficulty, lessonId, levelId, phaseParam, replaySession, onAdvance }: {
+  onAdvance: (from: LearningLesson) => void;
   difficulty: PuzzleDifficulty; lessonId?: string; levelId?: string; phaseParam?: string; replaySession?: boolean;
 }) {
   const { progress, hasCompletedOnboarding } = useGame();
@@ -199,7 +211,7 @@ function LearningPlayGate({ difficulty, lessonId, levelId, phaseParam, replaySes
   const { session } = entry;
   if (!hasCompletedOnboarding) return <Redirect href="/onboarding/name-pet" />;
   if (!session) return <Redirect href={{ pathname: "/puzzles", params: { difficulty } }} />;
-  return <PlaySession session={session} replaySession={entry.replay} />;
+  return <PlaySession session={session} replaySession={entry.replay} onAdvance={onAdvance} />;
 }
 
 // Only the dock subscribes to playback controls. Updating a beat does not re-render the editor.
@@ -250,7 +262,8 @@ function PlaybackDock({ host, nativeID, reserveControls = false }: { host: Retur
 
 export type PuzzleLayoutMeasurement = { puzzleId: string; viewportHeight: number; contentHeight: number };
 
-export function PlaySession({ session, replaySession = false, onLayoutMeasured, preview, qaDraft, proofAudit }: {
+export function PlaySession({ session, replaySession = false, onLayoutMeasured, preview, qaDraft, proofAudit, onAdvance }: {
+  onAdvance?: (from: LearningLesson) => void;
   session: LearningSession; replaySession?: boolean;
   proofAudit?: PlayProofAudit;
   qaDraft?: (puzzle: Puzzle) => ReturnType<typeof puzzleQADraft>;
@@ -677,8 +690,9 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const exitPuzzle = useCallback(() => {
     if (preview) preview.onExit();
     else if (fromHome) router.back();
-    else router.dismissTo({ pathname: "/puzzles", params: { difficulty, topic: lesson.topicId } });
-  }, [difficulty, lesson.topicId, router, preview, fromHome]);
+    else router.dismissTo({ pathname: "/puzzles", params: { difficulty, topic: lesson.topicId,
+      ...(!expired && !nextPuzzleRoute && nextLevelRoute && { advanceFrom: lesson.id }) } });
+  }, [difficulty, lesson, router, preview, fromHome, expired, nextPuzzleRoute, nextLevelRoute]);
 
   const handleCheckAnswer = useCallback(() => {
     if (!canCheck || !draftAnswer || submittedAnswer.current === draftKey) return;
@@ -809,10 +823,11 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     if (isCorrect) {
       // Update this route in place after the result sheet has finished closing.
       const next = nextPuzzleRoute ?? nextLevelRoute;
+      if (!nextPuzzleRoute && nextLevelRoute && !reducedMotion) onAdvance?.(lesson);
       if (next) router.setParams({ ...next.params, phase: undefined });
       else exitPuzzle();
     }
-  }, [nextPuzzleRoute, nextLevelRoute, exitPuzzle, isCorrect, router, expired, run]);
+  }, [nextPuzzleRoute, nextLevelRoute, exitPuzzle, isCorrect, router, expired, run, reducedMotion, onAdvance, lesson]);
 
   if (!isReady) return <View style={styles.loading}><ActivityIndicator color={GameColors.primary} /></View>;
   if (!hasCompletedOnboarding) return <Redirect href="/onboarding/name-pet" />;

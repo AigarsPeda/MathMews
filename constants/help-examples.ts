@@ -147,6 +147,7 @@ export function helpTemplateFor(puzzle: Puzzle): HelpTemplate | "number_line" {
     case "comparison": return "compare";
     case "patterns": return "pattern_next";
     case "equality": return "balance";
+    case "measurement": return "geometry_area";
     case "estimation": return "estimate";
     case "mental_math": return "pair_sum";
     case "operations": return "target_build";

@@ -1,6 +1,6 @@
 import { getLearningLevelLocation } from "@/constants/curriculum";
 import { getPuzzleCoinReward, TIMED_CHALLENGE_REWARD_MULTIPLIER } from "@/constants/game";
-import { getPathLocation } from "@/constants/puzzle-path";
+import { getPathLocation, mergePathAttempts } from "@/constants/puzzle-path";
 import type { LearningLevel } from "@/types/curriculum";
 import type { ChallengeAttempt, Progress } from "@/types/game";
 import { applyLifeRegen, loseLife } from "@/utils/lives";
@@ -42,7 +42,7 @@ export function beginTimedChallenge<T extends ChallengeProgress>(progress: T, le
   const seconds = level.timeLimitSeconds;
   const lives = applyLifeRegen(synced.lives, now);
   if (level.kind !== "challenge" || level.puzzleIds.length !== 1 || !seconds || !Number.isFinite(seconds) || seconds < 1 || lives.current < 1) return null;
-  return { ...synced, lives, attemptedPuzzleIds: [...new Set([...(synced.attemptedPuzzleIds ?? []), level.puzzleIds[0]])], challengeAttempt: { id, mode, levelId: level.id, puzzleId: level.puzzleIds[0], startedAt: now,
+  return { ...synced, lives, attemptedPuzzleIds: mergePathAttempts(synced.attemptedPuzzleIds, level.puzzleIds), challengeAttempt: { id, mode, levelId: level.id, puzzleId: level.puzzleIds[0], startedAt: now,
     ...(mode === "timed" && { puzzleIds: getTimedRunPuzzleIds(level), solvedPuzzleIds: [] }),
     deadlineAt: now + seconds * 1000, status: "active" } };
 }

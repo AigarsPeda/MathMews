@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 export function checkPaths({ load }) {
+  const { getPuzzlesByDifficulty, PUZZLE_DIFFICULTIES } = load('@/constants/puzzles');
+  const { TOPIC_ICON } = load('@/constants/topics');
+  const topics = new Set(PUZZLE_DIFFICULTIES.flatMap(tier => getPuzzlesByDifficulty('en', tier).map(p => p.topic)));
   for (const locale of ['en', 'lv', 'ru']) {
-    const messages = JSON.parse(fs.readFileSync(`locales/${locale}.json`, 'utf8')).puzzlePathDesign;
+    const { puzzlePathDesign: messages, topic: labels } = JSON.parse(fs.readFileSync(`locales/${locale}.json`, 'utf8'));
+    for (const topic of topics) {
+      assert.ok(labels[topic] && TOPIC_ICON[topic], `${locale}: missing stats label or icon for ${topic}`);
+    }
     for (const key of ['topicProgress', 'topicProgressLabel']) {
       assert.ok(messages[key]?.includes('{{completed}}') && messages[key]?.includes('{{remaining}}'), `${locale}: topic counts exist in the path namespace`);
     }
@@ -12,7 +18,6 @@ export function checkPaths({ load }) {
   const legacy = load('@/constants/curriculum');
   const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
   const { applyPuzzleAnswer } = load('@/utils/game-operations');
-  const { getPuzzlesByDifficulty } = load('@/constants/puzzles');
   const timer = load('@/utils/timed-challenge');
   const clone = value => JSON.parse(JSON.stringify(value));
   const now = Date.now();
@@ -59,6 +64,53 @@ export function checkPaths({ load }) {
       first.levels[7], 'invited', now);
     const active = { ...run, attemptedPuzzleIds: recent.attemptedPuzzleIds };
     assert.equal(path.getInvitationEntry(active).level.id, first.levels[7].id, 'An active challenge takes priority across difficulties');
+    assert.equal(path.getLastPlayedLesson(active).id, first.id);
+    assert.equal(path.getLastPlayedLesson(recent).difficulty, 'hard');
+  }
+  {
+    const addition = path.getTopicPaths('easy', 'addition')[0];
+    const subtraction = path.getTopicPaths('easy', 'subtraction')[0];
+    const puzzle = lesson => getPuzzlesByDifficulty('en', 'easy').find(p => p.id === lesson.levels[0].puzzleIds[0]);
+    let save = createDefaultGameSave();
+    for (const [id, lesson, correct] of [['miss', addition, false], ['switch', subtraction, true], ['retry', addition, true]]) {
+      save = applyPuzzleAnswer(save, puzzle(lesson), correct, id, now).save;
+    }
+    const verifyResume = progress => {
+      assert.deepEqual(clone(progress.attemptedPuzzleIds), [puzzle(subtraction).id, puzzle(addition).id]);
+      assert.equal(path.getPathResumeRecommendation('easy', progress).level.id, addition.levels[1].id);
+      assert.equal(path.getInvitationEntry(progress).level.id, addition.levels[1].id);
+    };
+    verifyResume(save.progress);
+    verifyResume(parseGameSaveFromValue(clone(save)).save.progress);
+    // On replay, completion order and attempt order differ. Restoring must preserve both.
+    save = applyPuzzleAnswer(save, puzzle(subtraction), false, 'wrong-replay', now).save;
+    const restored = parseGameSaveFromValue(clone(save)).save.progress;
+    assert.deepEqual(clone(restored.completedPuzzleIds), [puzzle(subtraction).id, puzzle(addition).id]);
+    assert.equal(path.getPathResumeRecommendation('easy', restored).level.id, subtraction.levels[1].id);
+    save = applyPuzzleAnswer(save, puzzle(addition), true, 'another-replay', now).save;
+    verifyResume(parseGameSaveFromValue(clone(save)).save.progress);
+  }
+  {
+    const { getTopicPractice } = load('@/utils/topic-practice');
+    const { buildTopicStatsRows } = load('@/utils/topic-stats');
+    const lesson = path.getTopicPaths('medium', 'addition')[0];
+    const target = lesson.levels[4]; // expanded step, different puzzle and route IDs
+    const puzzle = getPuzzlesByDifficulty('en', 'medium').find(p => p.id === target.puzzleIds[0]);
+    let save = createDefaultGameSave();
+    save.progress.completedPuzzleIds = lesson.levels.slice(0, 4).flatMap(level => level.puzzleIds);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      save = applyPuzzleAnswer(save, puzzle, false, 'practice-' + attempt, now).save;
+    }
+    const rows = buildTopicStatsRows(save.progress.topicStats);
+    const review = getTopicPractice(rows, save.progress);
+    assert.equal(review.topic, puzzle.topic);
+    const { difficulty, lesson: lessonId, level } = review.params;
+    assert.equal(path.resolvePathSession(difficulty, lessonId, level, undefined, save.progress)?.level.id, target.id);
+    assert.equal(getTopicPractice([], save.progress), undefined);
+    const locked = { ...save.progress, completedPuzzleIds: [] };
+    const fallback = getTopicPractice(rows, locked).params;
+    assert.notEqual(fallback.level, target.id, 'Practice cannot jump over locked steps');
+    assert.ok(path.resolvePathSession(fallback.difficulty, fallback.lesson, fallback.level, undefined, locked));
   }
   for (const lesson of path.PUZZLE_PATHS) {
     assert.equal(lesson.levels.length, 10);
@@ -146,9 +198,17 @@ export function checkPaths({ load }) {
     let pending = applyPuzzleAnswer(timed, puzzle, true, 'timed-answer', now + 1);
     assert.equal(pending.coins,0,'Timed coins remain pending until all remaining puzzles finish');
     const resumed = parseGameSaveFromValue(pending.save).save;
+    assert.equal(path.getPathResumeSteps(lesson, resumed.progress).filter(Boolean).length, 8);
+    assert.equal(path.getPathResumeSteps(lesson, { ...resumed.progress,
+      completedPuzzleIds: lesson.levels.flatMap(level => level.puzzleIds) }).filter(Boolean).length, 8, 'Replay shows the active run');
     assert.equal(path.getPathEntry(lesson,resumed.progress).level.id,lesson.levels[8].id,'Reopening resumes the next puzzle on the same clock');
     assert.equal(resumed.progress.challengeAttempt.deadlineAt,timed.progress.challengeAttempt.deadlineAt);
     const expired = timer.settleChallengeTimeout(resumed.progress,resumed.progress.challengeAttempt.deadlineAt);
+    assert.equal(path.getPathResumeSteps(lesson, expired).filter(Boolean).length, 7);
+    assert.equal(timer.settleChallengeTimeout(expired, expired.challengeAttempt.deadlineAt, expired.challengeAttempt.id), expired,
+      'The picker and play clock can settle the same timeout only once');
+    assert.equal(timer.settleChallengeTimeout(resumed.progress, expired.challengeAttempt.deadlineAt, 'obsolete'), resumed.progress,
+      'An earlier timer cannot expire a newer attempt');
     assert.deepEqual(clone(expired.completedPuzzleIds),clone(checkpoint),'Timeout preserves every puzzle completed before choosing the timer');
     assert.equal(path.resolvePathSession(lesson.difficulty,lesson.id,lesson.levels[8].id,undefined,expired).level.id,challenge.id,'An expired later task returns to the timer choice');
     assert.equal(path.getPathEntry(lesson,expired).level.id,challenge.id);
@@ -157,6 +217,7 @@ export function checkPaths({ load }) {
       const nextPuzzle=getPuzzlesByDifficulty('en',lesson.difficulty).find(p=>p.id===id);
       pending=applyPuzzleAnswer(pending.save,nextPuzzle,true,`timed-following-${index}`,now+2+index);
       assert.equal(pending.accepted,true);
+      if (index === 0) assert.equal(path.getPathResumeSteps(lesson, pending.save.progress).filter(Boolean).length, 9);
     }
     assert.equal(pending.coins, result.coins * 2 * timed.progress.challengeAttempt.puzzleIds.length,'Successful timed runs pay twice the ordinary reward for all remaining tasks');
     assert.equal(path.getPathProgress(lesson,pending.save.progress).complete,true);

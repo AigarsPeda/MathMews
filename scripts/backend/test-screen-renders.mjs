@@ -1739,6 +1739,13 @@ test(`Topic entry targets the current level before paint, including returning fr
     assert.equal(h.props('TopicLevelPath').entryKey, entry + 1);
     assert.equal(h.count('TopicLevelPath'), beforeReturn + 1, 'Return commits only the newly positioned path');
     assert.equal(h.frameCount, 0, 'Returning never schedules a visible scroll');
+    assert.equal(h.props('TopicLevelPath').advanceFrom, undefined, 'Ordinary returns do not animate');
+    await h.setGame({ progress: { ...h.game.progress, completedPuzzleIds: track.flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds)) } });
+    await h.setParams({ advanceFrom: track[0].id });
+    assert.equal(h.props('TopicLevelPath').advanceFrom, track[0].id);
+    assert.equal(h.props('TopicLevelPath').currentLessonId, track[1].id, 'A replay moves to the adjacent stop, even on a finished topic');
+    await h.setParams({ advanceFrom: track.at(-1).id });
+    assert.equal(h.props('TopicLevelPath').advanceFrom, undefined, 'The final stop has no outgoing move');
   } finally { await h.close(); }
 });
 

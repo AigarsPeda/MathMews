@@ -5,6 +5,7 @@ import type { LearningAttemptContext } from "@/types/learning";
 import { FEED_BITES_PER_MEAL, FEED_HAPPINESS_BOOST, FEED_HUNGER_RESTORE, getPuzzleCoinReward, PUZZLE_HAPPINESS_BOOST, PUZZLE_REPLAY_HAPPINESS_BOOST } from "@/constants/game";
 import { getPuzzlesByDifficulty, PUZZLE_DIFFICULTIES, PUZZLE_CONTENT_VERSION } from "@/constants/puzzles";
 import { getTimedChallengeLevel } from "@/constants/curriculum";
+import { mergePathAttempts } from "@/constants/puzzle-path";
 import type { Progress, PuzzleProgress } from "@/types/game";
 import type { Puzzle } from "@/types/puzzle";
 import type { GameSave } from "@/types/save";
@@ -71,7 +72,7 @@ export function applyPuzzleAnswer(save: GameSave, puzzle: Puzzle, correct: boole
   let next: GameSave = {
     ...save,
     progress: { ...save.progress, puzzleContentVersion: PUZZLE_CONTENT_VERSION, completedPuzzleIds: ids, puzzlesSolved: getSolvedCounts(ids),
-      attemptedPuzzleIds: [...new Set([...(save.progress.attemptedPuzzleIds ?? []), puzzle.id])],
+      attemptedPuzzleIds: mergePathAttempts(save.progress.attemptedPuzzleIds, [puzzle.id]),
       processedAttemptIds: [...(save.progress.processedAttemptIds ?? []), attemptId].slice(-200),
       lives: correct ? lives : loseLife(lives, now),
       challengeAttempt: inTimedRun ? nextRun : correct && getTimedChallengeLevel(puzzle.id) && run

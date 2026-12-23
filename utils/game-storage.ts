@@ -3,7 +3,7 @@ import { grantCatPlanRewards } from "@/utils/cat-plan-rewards";
 import { getCatPlanReward } from "@/constants/cat-plan-rewards";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
 import { normalizeLearningEvidence } from "@/utils/learning-evidence";
-import { PUZZLE_PATHS, migratePathProgress } from "@/constants/puzzle-path";
+import { PUZZLE_PATHS, mergePathAttempts, migratePathProgress } from "@/constants/puzzle-path";
 import { PUZZLE_CONTENT_VERSION } from "@/constants/puzzles";
 import { normalizePendingWalletPurchases } from "@/services/wallet/offline-orders";
 import { grantRoomPackUpdates } from "@/services/wallet/orders";
@@ -249,6 +249,10 @@ function parseGameSave(
     const completedPuzzleIds = currentCurriculum
       ? getCompletedPuzzleIds({ completedPuzzleIds: Array.isArray(parsed.progress.completedPuzzleIds) ? parsed.progress.completedPuzzleIds.filter((id): id is string => typeof id === "string") : [] })
       : [];
+    // Older saves can have completions without history. Keep those before known attempts.
+    const attemptedPuzzleIds = currentCurriculum && Array.isArray(parsed.progress.attemptedPuzzleIds)
+      ? getCompletedPuzzleIds({ completedPuzzleIds: mergePathAttempts(completedPuzzleIds, parsed.progress.attemptedPuzzleIds) })
+      : [...completedPuzzleIds];
     const lifetimeCompletedPuzzleIds = Array.isArray(parsed.progress.lifetimeCompletedPuzzleIds) ? getCompletedPuzzleIds({ completedPuzzleIds: parsed.progress.lifetimeCompletedPuzzleIds.filter((id): id is string => typeof id === "string") }) : [];
     const puzzlesSolved = getSolvedCounts(completedPuzzleIds);
     const difficultyStats = currentCurriculum && isRecord(parsed.progress.topicStatsByDifficulty) ? parsed.progress.topicStatsByDifficulty : {};
@@ -368,7 +372,7 @@ function parseGameSave(
               : 0,
           puzzlesSolved,
         completedPuzzleIds,
-        attemptedPuzzleIds: currentCurriculum ? getCompletedPuzzleIds({ completedPuzzleIds: [...completedPuzzleIds, ...(Array.isArray(parsed.progress.attemptedPuzzleIds) ? parsed.progress.attemptedPuzzleIds.filter((id): id is string => typeof id === "string") : [])] }) : [],
+        attemptedPuzzleIds,
         processedAttemptIds: currentCurriculum && Array.isArray(parsed.progress.processedAttemptIds) ? parsed.progress.processedAttemptIds.filter((id): id is string => typeof id === "string").slice(-200) : [],
         challengeAttempt: timed.challengeAttempt,
         lastPuzzleDay: currentCurriculum && typeof parsed.progress.lastPuzzleDay === "string" ? parsed.progress.lastPuzzleDay : undefined,

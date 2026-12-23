@@ -181,6 +181,14 @@ for (const [label, route] of [['home.a11ySolve', '/puzzles'], ['home.a11ySetting
   assert.equal(test.interactions(), 0, 'Navigation does not rerender the game and retained rooms or persist a save');
 }
 {
+  const test = home();
+  const hard = load('constants/puzzle-path.ts').PUZZLE_PATHS.find(lesson => lesson.difficulty === 'hard');
+  game.progress.attemptedPuzzleIds = hard.levels[0].puzzleIds;
+  test.navigate('home.a11ySolve');
+  assert.equal(routes[0].pathname, '/puzzles');
+  assert.equal(routes[0].params.difficulty, 'hard', 'Reopening puzzles keeps the last played difficulty');
+}
+{
   const test = home(); test.stage.onOpenMathStats();
   assert.deepEqual(routes, ['/stats']);
   assert.equal(test.interactions(), 0, 'Stats navigation also avoids a game-state write');

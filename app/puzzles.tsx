@@ -9,7 +9,7 @@ import { PuzzleProgress } from "@/components/puzzle/PuzzleProgress";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
 import { getLearningTopics } from "@/constants/curriculum";
-import { getPathEntry, getPathProgress, getPathRecommendation, getPathResumeRecommendation, getTopicPaths, getTopicPathProgress } from "@/constants/puzzle-path";
+import { getNextPathLevel, getPathEntry, getPathProgress, getPathRecommendation, getPathResumeRecommendation, getPathResumeSteps, getTopicPaths, getTopicPathProgress } from "@/constants/puzzle-path";
 import { PuzzleColors as GameColors, TopicPathColors } from "@/constants/puzzle-theme";
 import { PuzzleFontAssets } from "@/constants/puzzle-fonts";
 import { PUZZLE_DIFFICULTIES, isPuzzleDifficulty } from "@/constants/puzzles";
@@ -44,7 +44,7 @@ const PuzzlesContent = memo(function PuzzlesContent({ isReady, hasCompletedOnboa
   }
   const { t } = useTranslation();
   const { locale } = useLocale();
-  const params = useLocalSearchParams<{ difficulty?: string; topic?: string; lesson?: string }>();
+  const params = useLocalSearchParams<{ difficulty?: string; topic?: string; lesson?: string; advanceFrom?: string }>();
   const difficulty: PuzzleDifficulty = isPuzzleDifficulty(params.difficulty ?? "") ? params.difficulty as PuzzleDifficulty : "easy";
   const previousDifficulty = useRef(difficulty);
   const reduceMotion = useReducedMotion();
@@ -64,19 +64,25 @@ const PuzzlesContent = memo(function PuzzlesContent({ isReady, hasCompletedOnboa
   const selectionStyle = useAnimatedStyle(() => ({ opacity: contentOpacity.get(), transform: [{ translateX: contentOffset.get() }] }));
   const topics = getLearningTopics(difficulty);
   const topic = topics.find(item => item.id === params.topic);
-  const recommendation = topic ? getPathRecommendation(difficulty, progress, topic.id)
-    : getPathResumeRecommendation(difficulty, progress);
-  const recommendedProgress = recommendation ? getPathProgress(recommendation.lesson, progress) : undefined;
   const lessons = topic ? getTopicPaths(difficulty, topic.id) : [];
+  // A replay can finish on a fully completed trail. Keep the button and the
+  // highlight on the actual next stop, even if the default would be level 1.
+  const from = lessons.find(lesson => lesson.id === params.advanceFrom);
+  const advance = from && getNextPathLevel(from, progress);
+  const recommendation = topic ? advance ?? getPathRecommendation(difficulty, progress, topic.id)
+    : getPathResumeRecommendation(difficulty, progress);
+  const resumeSteps = !topic && recommendation ? getPathResumeSteps(recommendation.lesson, progress) : [];
+  const recommendedProgress = topic && recommendation ? getPathProgress(recommendation.lesson, progress) : undefined;
   const recommendedLevel = lessons.findIndex(lesson => lesson.id === recommendation?.lesson.id) + 1;
   function play(lesson: LearningLesson) {
     const entry = getPathEntry(lesson, progress);
     if (!entry) return;
+    if (params.advanceFrom) router.setParams({ advanceFrom: undefined });
     router.push({ pathname: "/play", params: { difficulty, lesson: lesson.id, level: entry.level.id, ...(entry.replay && { replay: "1" }) } });
   }
   function back() {
     if (topic) {
-      router.setParams({ topic: undefined, lesson: undefined });
+      router.setParams({ topic: undefined, lesson: undefined, advanceFrom: undefined });
     } else if (router.canGoBack()) router.back();
     else router.replace("/");
   }
@@ -94,6 +100,7 @@ const PuzzlesContent = memo(function PuzzlesContent({ isReady, hasCompletedOnboa
         {topic ? <Text style={styles.difficultyLabel}>{t(`difficulty.${difficulty}`)}</Text> : null}
       </View>
       {topic ? <TopicLevelPath key={`${difficulty}:${topic.id}`} lessons={lessons} progress={progress}
+        advanceFrom={advance && from?.id}
         currentLessonId={recommendation?.lesson.id} onPlay={play} entryKey={focusEntry.revision} />
         : <Animated.ScrollView key={`${difficulty}:selection`} style={styles.scroll}
         contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -105,8 +112,8 @@ const PuzzlesContent = memo(function PuzzlesContent({ isReady, hasCompletedOnboa
               <Text style={styles.resumeTitle} accessibilityRole="header">{recommendation.lesson.title[locale]}</Text>
               <PuzzleProgress
                 size="slim"
-                steps={recommendation.lesson.levels.flatMap(level => level.puzzleIds.map(id => progress.completedPuzzleIds?.includes(id) ?? false))}
-                label={t("puzzlePathDesign.progress", { count: recommendedProgress?.solved ?? 0, total: recommendedProgress?.total ?? 0 })} />
+                steps={resumeSteps}
+                label={t("puzzlePathDesign.progress", { count: resumeSteps.filter(Boolean).length, total: resumeSteps.length })} />
               <PuzzleButton label={t("puzzleDesign.continue")} accessibilityHint={recommendation.lesson.title[locale]}
                 onPress={() => play(recommendation.lesson)} />
             </View> : null}

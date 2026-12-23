@@ -33,7 +33,7 @@ function enterCorrectAnswer(task) {
   }
 }
 
-function harness() {
+function harness({ reduceMotion = false } = {}) {
   const cache = new Map(), probes = new Map(), components = new Map(), routes = [];
   const gameContext = React.createContext(null);
   let now = Date.now(), params = {}, save, mounted = false, revision = 0;
@@ -54,7 +54,7 @@ function harness() {
   const contexts = {};
   const mocks = {
     '@shopify/react-native-skia': { makeImageFromView: async () => null },
-    'react-native-reanimated': { useReducedMotion: () => false },
+    'react-native-reanimated': { useReducedMotion: () => reduceMotion },
     react: React, 'react/jsx-runtime': jsxRuntime,
     '@/contexts/GameProvider': { useGame: () => React.useContext(gameContext) },
     '@/contexts/LocaleProvider': { useLocale: () => ({ locale: 'en' }) },
@@ -165,6 +165,36 @@ function complete(h, lesson) {
   h.save = h.load('@/utils/cat-plan-rewards').grantCatPlanRewards(h.save);
 }
 
+test('a completed replay returns to its own trail segment, including on an already finished topic', async () => {
+  const h = harness();
+  const track = h.paths.getTopicPaths('easy', 'addition');
+  complete(h, track.at(-1));
+  for (const index of [0, 3, track.length - 1]) {
+    const lesson = track[index];
+    await h.enter(lesson, lesson.levels.at(-1), true);
+    await h.answer();
+    const result = h.props('ResultOverlay');
+    await act(result.onGoHome ?? result.onContinue);
+    const [action, route] = h.routes.at(-1);
+    assert.equal(action, 'path');
+    assert.equal(route.params.topic, 'addition');
+    assert.equal(route.params.advanceFrom, track[index + 1] ? lesson.id : undefined);
+  }
+  await h.dispose();
+});
+
+test('reduced motion goes straight to the next puzzle without the trail overlay', async () => {
+  const h = harness({ reduceMotion: true });
+  const [lesson, second] = h.paths.getTopicPaths('easy', 'addition');
+  complete(h, lesson);
+  await h.enter(lesson, lesson.levels.at(-1), true);
+  await h.answer();
+  await h.next();
+  assert.equal(h.props('TopicLevelTransition'), undefined);
+  assert.equal(h.props('PuzzleTaskView').puzzle.id, second.levels[0].puzzleIds[0]);
+  await h.dispose();
+});
+
 for (const explicitReplay of [false, true]) test(`timed replay survives re-entry and reaches level 2, replay flag ${explicitReplay}`, async () => {
   const h = harness(), [lesson, second] = h.paths.getTopicPaths('easy', 'cat-plans');
   complete(h, lesson);
@@ -269,6 +299,7 @@ for (const replay of [false, true]) for (const mode of ['timed', 'untimed']) tes
     if (replay) assert.deepEqual(clone(h.save.progress.catPlanRewardsClaimed), rewardIds, 'Replay never duplicates a furnishing');
     await h.next();
     assert.equal(h.props('Redirect'), undefined);
+    assert.equal(h.props('TopicLevelTransition')?.from.id, index === 9 ? lesson.id : undefined);
     if (index === 6) assert.ok(h.props('TimedChallengeActions'), 'Task eight offers a pace choice');
     else {
       assert.equal(h.props('PuzzleTaskView').answered, false, 'Every next task starts with empty answer state');

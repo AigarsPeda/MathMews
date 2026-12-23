@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import CanvasKitInit from 'canvaskit-wasm';
 const module = { exports: {} };
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('utils/topic-path-layout.ts', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -79,3 +80,50 @@ for (const topic of topics) for (const width of [232, 276, 299, 300, 320, 360, 3
   cases++;
 }
 console.log(`Verified ${cases} route layouts across ${topics.length} distinct topics.`);
+
+// Measure the same SVG with Skia, including the narrow-screen detours.
+const kit = await CanvasKitInit();
+const motion = { exports: {} };
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('utils/topic-path-motion.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+}).outputText, { module: motion, exports: motion.exports });
+let crossings = 0;
+for (const topic of topics) for (const width of [232, 276, 299, 300, 320, 348, 390, 460]) {
+  const { points } = getTopicPathLayout(width, topic === 'cat-plans' ? 3 : 10, -1, topic);
+  for (const [i, to] of points.slice(1).entries()) {
+    const from = points[i];
+    const path = kit.Path.MakeFromSVGString(getTopicPathConnection(width, from, to, topic));
+    const iterator = new kit.ContourMeasureIter(path, false, 2);
+    const contour = iterator.next();
+    const { x, y, distances, times, duration } = motion.exports.getTopicPathMotion({
+      length: () => contour.length(),
+      getPosTan(distance) {
+        const [x, y, tx, ty] = contour.getPosTan(distance);
+        return [{ x, y }, { x: tx, y: ty }];
+      },
+    });
+    assert.ok(Math.hypot(x[0] - from.x, y[0] - from.y) < 0.01);
+    assert.ok(Math.hypot(x.at(-1) - to.x, y.at(-1) - to.y) < 0.01);
+    assert.ok(duration > 0 && duration < 2200 && times.at(-1) === duration);
+    const speeds = times.slice(1).map((time, j) => {
+      assert.ok(time > times[j]);
+      const [px, py] = contour.getPosTan((distances[j] + distances[j + 1]) / 2);
+      assert.ok(Math.hypot(px - (x[j] + x[j + 1]) / 2, py - (y[j] + y[j + 1]) / 2) < 0.5,
+        'Between samples the marker stays within the 4-point stroke');
+      return (distances[j + 1] - distances[j]) / (time - times[j]);
+    });
+    const peak = Math.max(...speeds);
+    // Measure the first and last 12 points, so a single slow frame isn't enough.
+    const launch = distances[3] / times[3];
+    const landing = (distances.at(-1) - distances.at(-4)) / (duration - times.at(-4));
+    assert.ok(Math.max(launch, landing) < peak * 0.16, 'Ease away and settle on arrival');
+    const bends = speeds.filter((_, j) => {
+      const [, , tx, ty] = contour.getPosTan(distances[j]);
+      return Math.abs(tx) > 0.55 && Math.abs(ty) > 0.55;
+    });
+    assert.ok(bends.length && Math.max(...bends) < peak * 0.55, `${topic} ${width} stop ${i + 1}: slow down visibly in each bend`);
+    contour.delete(); iterator.delete(); path.delete();
+    crossings++;
+  }
+}
+console.log(`Verified ${crossings} animated connections for path alignment, acceleration, turns and landing.`);

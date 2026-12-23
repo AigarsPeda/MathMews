@@ -374,6 +374,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
       return progress === current.progress ? current : { ...current, progress };
     });
   }, [setSave]);
+  // The play clock unmounts on exit. Expire provisional progress on the picker
+  // at the same deadline, without waiting for the next pet-care tick.
+  const challenge = save.progress.challengeAttempt;
+  useEffect(() => {
+    if (!isReady || challenge?.status !== "active" || challenge.mode === "untimed") return;
+    const timer = setTimeout(() => expireChallenge(challenge.id), Math.max(0, challenge.deadlineAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [challenge, expireChallenge, isReady]);
   const feedPet = useCallback(() => {
     const next = applyFeed(saveRef.current);
     if (!next) return false;

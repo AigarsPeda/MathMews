@@ -15,6 +15,7 @@ export type PuzzleTopic =
   | "operations"
   | "fractions"
   | "equality"
+  | "measurement"
   | "estimation"
   | "division";
 

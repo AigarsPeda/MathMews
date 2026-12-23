@@ -2,8 +2,7 @@ import { triggerHaptic } from "@/utils/haptics";
 import { IconText as Text } from "@/components/ui/IconText";
 import { ScreenBackButton } from "@/components/ui/ScreenBackButton";
 import { AppIcon } from "@/components/ui/AppIcon";
-import { getPuzzlesByDifficulty, PUZZLE_DIFFICULTIES } from "@/constants/puzzles";
-import { useLocale } from "@/contexts/LocaleProvider";
+import { getTopicPractice } from "@/utils/topic-practice";
 import { TOPIC_ICON } from "@/constants/topics";
 import { GameColors } from "@/constants/game";
 import { useGame } from "@/contexts/GameProvider";
@@ -78,7 +77,6 @@ export default function StatsScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { progress, recordInteraction } = useGame();
-  const { locale } = useLocale();
 
   const rows = useMemo(
     () => buildTopicStatsRows(progress.topicStats),
@@ -90,17 +88,7 @@ export default function StatsScreen() {
   );
   const toughestRows = useMemo(() => findToughestTopicRows(rows), [rows]);
 
-  const review = (() => {
-    const candidates = rows.filter(row => row.recentAttempts >= 3 && (row.recentAccuracy ?? 1) < 0.8)
-      .sort((a, b) => (a.recentAccuracy ?? 1) - (b.recentAccuracy ?? 1));
-    for (const row of candidates) for (const difficulty of PUZZLE_DIFFICULTIES) {
-      const puzzles = getPuzzlesByDifficulty(locale, difficulty);
-      const index = puzzles.findIndex((puzzle, i) => puzzle.topic === row.topic &&
-        (progress.completedPuzzleIds?.includes(puzzle.id) || i <= progress.puzzlesSolved[difficulty]));
-      if (index >= 0) return { topic: row.topic, difficulty, index };
-    }
-    return null;
-  })();
+  const review = useMemo(() => getTopicPractice(rows, progress), [rows, progress]);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
@@ -159,7 +147,7 @@ export default function StatsScreen() {
           accessibilityRole="button"
           onPress={() => {
             recordInteraction(); triggerHaptic();
-            router.push({ pathname: "/play", params: { difficulty: review.difficulty, index: String(review.index) } });
+            router.push({ pathname: "/play", params: review.params });
           }}
         ><Text style={styles.reviewText}>{t("stats.reviewTopic", { topic: t(`topic.${review.topic}`) })}</Text></Pressable> : null}
 
