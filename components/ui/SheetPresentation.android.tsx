@@ -1,10 +1,10 @@
 import { Column, Host, ModalBottomSheet, type ModalBottomSheetRef } from "@expo/ui/jetpack-compose";
-import { fillMaxHeight } from "@expo/ui/jetpack-compose/modifiers";
+import { fillMaxHeight, height } from "@expo/ui/jetpack-compose/modifiers";
 import { GameColors } from "@/constants/game";
 import { useEffect, useRef, useState } from "react";
 import type { SheetPresentationProps } from "./SheetPresentation.types";
 
-export function SheetPresentation({ visible, expanded, onClose, onDismissComplete, children, backgroundColor = GameColors.background }: SheetPresentationProps) {
+export function SheetPresentation({ visible, expanded, preferredHeight, onClose, onDismissComplete, children, backgroundColor = GameColors.background }: SheetPresentationProps) {
   const sheetRef = useRef<ModalBottomSheetRef>(null);
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
@@ -32,7 +32,7 @@ export function SheetPresentation({ visible, expanded, onClose, onDismissComplet
         skipPartiallyExpanded={expanded}
         containerColor={backgroundColor}
       >
-        <Column modifiers={expanded ? [fillMaxHeight()] : []}>{children}</Column>
+        <Column modifiers={preferredHeight ? [height(preferredHeight)] : expanded ? [fillMaxHeight()] : []}>{children}</Column>
       </ModalBottomSheet>
     </Host>
   );

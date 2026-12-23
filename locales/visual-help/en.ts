@@ -1,4 +1,5 @@
 export const visualHelpEn = {
+  "countByRows": "Count by {{step}}s. {{totals}}",
   examples: {
     bars_missing: {"title": "Find the missing bar", "question": "The total is 12. How many in C?", "rule": "Subtract the known bars from the total."},
     bars_mean: {"title": "Level the bars", "question": "What is the mean of 2, 6 and 4?", "rule": "Share the blocks until every bar is level."},
@@ -42,6 +43,10 @@ export const visualHelpEn = {
     target: { title: "How to make a target", question: "Which two tiles make 13?", rule: "Pick a tile. Add what’s missing.", pick: "Pick {{a}}.", missing: "{{target}} − {{a}} = {{b}} is missing.", find: "Find the {{b}} tile.", place: "Put the {{b}} in." },
     add: { title: "How to add", question: "4 ribbons and 6 more. How many?", rule: "Put them together, then count all." },
     subtract: { title: "How to take away", question: "9 stars, take 4. How many left?", rule: "Take some away. Count what is left." },
+    times_fours: { title: "How to multiply", question: "What does 3 × 4 mean?", rule: "The first number tells us there are 3 rows. The second tells us each row has 4 stars." },
+    factor_fours: { title: "Find the missing factor", question: "3 × ? = 12. How many per row?", rule: "Count one row. Each row has 4 stars, so 3 rows make 12." },
+    times_fives: { title: "How to multiply", question: "What does 2 × 5 mean?", rule: "The first number tells us there are 2 rows. The second tells us each row has 5 stars." },
+    factor_fives: { title: "Find the missing factor", question: "2 × ? = 10. How many per row?", rule: "Count one row. Each row has 5 stars, so 2 rows make 10." },
     multiply: { title: "How to multiply", question: "3 rows of 3 mice. How many mice?", rule: "Same in every row. Add up the rows." },
     divide: { title: "How to share equally", question: "Share 6 cookies on 3 plates.", rule: "One for each plate, again and again." },
     machine: { title: "Use a rule machine", question: "5 in, 10 out. Which rule?", rule: "Do the rule to the number that goes in.", inName: "In", ruleName: "Rule", outName: "Out" },

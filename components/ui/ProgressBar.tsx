@@ -9,6 +9,7 @@ type ProgressBarProps = {
   progress: number;
   fillColor?: string;
   trackColor?: string;
+  height?: number;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 };
@@ -17,17 +18,18 @@ export function ProgressBar({
   progress,
   fillColor = GameColors.primary,
   trackColor = GameColors.background,
+  height = PROGRESS_BAR_HEIGHT,
   style,
   accessibilityLabel,
 }: ProgressBarProps) {
   const clamped = Math.max(0, Math.min(1, progress));
-  const radius = PROGRESS_BAR_HEIGHT / 2;
+  const radius = height / 2;
 
   return (
     <View
       style={[
         styles.track,
-        { backgroundColor: trackColor, borderRadius: radius },
+        { backgroundColor: trackColor, height, borderRadius: radius },
         style,
       ]}
       accessibilityRole="progressbar"
@@ -56,7 +58,6 @@ export function ProgressBar({
 const styles = StyleSheet.create({
   track: {
     width: "100%",
-    height: PROGRESS_BAR_HEIGHT,
     overflow: "hidden",
   },
   fill: {

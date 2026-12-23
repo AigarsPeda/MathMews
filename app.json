@@ -18,7 +18,7 @@
     "android": {
       "package": "com.mathmews.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FFF5EB",
+        "backgroundColor": "#EDFAF5",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -48,9 +48,9 @@
         {
           "image": "./assets/images/splash-brand.png",
           "resizeMode": "contain",
-          "backgroundColor": "#FFF5EB",
+          "backgroundColor": "#EDFAF5",
           "dark": {
-            "backgroundColor": "#FFF5EB"
+            "backgroundColor": "#EDFAF5"
           },
           "imageWidth": 240,
           "ios": {

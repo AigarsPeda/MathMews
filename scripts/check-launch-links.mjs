@@ -12,7 +12,7 @@ for (const platform of ['ios', 'android', 'web']) {
   let cached = 'mathmews://puzzles?topic=numbers&lesson=easy-numbers-small', listener, removed = 0;
   const jsx = (type, props) => ({ type, props });
   const mocks = {
-    react: { useEffect: effect => effects.push(effect) },
+    react: { useEffect: effect => effects.push(effect), useState: initial => [initial, () => {}] },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-native': { Platform: { OS: platform }, useColorScheme: () => 'light', Dimensions: { get: () => ({ width: 390, height: 844 }) }, View: 'View' },
     'expo-router': { DarkTheme: { colors: {} }, DefaultTheme: { colors: {} }, Stack: { Screen: 'Screen' }, ThemeProvider: 'ThemeProvider' },

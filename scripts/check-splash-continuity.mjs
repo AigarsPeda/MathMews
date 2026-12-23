@@ -5,10 +5,13 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
 import ts from 'typescript';
+import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 
 const brandingSource = JSON.parse(fs.readFileSync('scripts/3d/branding-source.json'));
 const requiredSources = [
+  'docs/art/launcher-cat.png', 'docs/art/launcher-details.svg',
+  'components/branding/media/paslepes.webp', 'components/branding/media/paslepes-idle.webp', 'components/branding/media/paslepes-still.webp',
   'docs/art/startup-cat-native.png', 'assets/3d/cat-preview.png', 'assets/3d/cat-splash.png',
   ...['orange', 'grey', 'white'].flatMap(skin => [`assets/3d/native/cat-${skin}.glb`, `assets/3d/cat-shop-${skin}.png`]),
   ...['icon', 'android-icon-foreground', 'android-icon-monochrome', 'splash-brand', 'splash-launch'].map(name => `assets/images/${name}.png`),
@@ -18,7 +21,31 @@ for (const file of requiredSources) {
 }
 for (const [file, expected] of Object.entries(brandingSource)) {
   assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'), expected,
-    `${file} is stale. Run npm run assets:cat-stills to regenerate stills from the shipped cat GLBs`);
+    `${file} is stale. Run npm run assets:cat-stills to regenerate launch art and portraits`);
+}
+
+// The launcher and the first loading frame share the same background.
+const { expo } = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+const adaptive = expo.android.adaptiveIcon;
+const splash = expo.plugins.find(entry => entry[0] === 'expo-splash-screen')[1];
+assert.equal(adaptive.backgroundColor, splash.backgroundColor);
+const launcher = await sharp(expo.icon).raw().toBuffer({ resolveWithObject: true });
+assert.deepEqual([launcher.info.width, launcher.info.height, launcher.info.channels], [1024, 1024, 3]);
+assert.equal(launcher.data.subarray(0, 3).toString('hex'), adaptive.backgroundColor.slice(1).toLowerCase());
+for (const file of [adaptive.foregroundImage, adaptive.monochromeImage]) {
+  const { data, info } = await sharp(file).extractChannel('alpha').raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height], [1024, 1024]);
+  // Keep the entire portrait within the 66 dp safe circle on a 108 dp layer.
+  const radius = info.width * 33 / 108;
+  let visible = 0;
+  for (let i = 0; i < data.length; i++) {
+    if (data[i] === 0) continue;
+    const x = i % info.width + .5 - info.width / 2;
+    const y = Math.floor(i / info.width) + .5 - info.height / 2;
+    assert.ok(x*x + y*y <= radius*radius, `${file} may clip on round launchers`);
+    visible++;
+  }
+  assert.ok(visible > 100_000, `${file} needs a readable portrait`);
 }
 
 // Hold the system splash before loading the rest of the React tree. Removing
@@ -69,8 +96,8 @@ if (process.argv[2]) {
   console.log('Verified packaged native launch configuration and all three PNG resources.');
 }
 
-let texture = null, playing = false, slots = [], cursor = 0, effects = [];
-let nextId = 1, readyCalls = 0;
+let slots = [], cursor = 0, effects = [];
+let nextId = 1;
 const frames = new Map();
 function memo(fn, deps) {
   const index = cursor++;
@@ -100,203 +127,305 @@ const React = {
 };
 React.useMemo = memo;
 React.useRef = initial => memo(() => ({ current: initial }), []);
-const mocks = {
-  react: React,
-  "@/components/pet/native/NativeCatDisplay": { NativeCatDisplay: "NativeCatDisplay" },
-  "@/pet-display/registry/cat-model-registry": { catModelRegistry: ({ getSegment: () => ({ assetKey: "idle", loop: true, model: { duration: 4, rate: 1 } }) }) },
-  'react-native': { View: 'View', StyleSheet: { create: value => value, absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } } },
-  'react-native-reanimated': { useDerivedValue: fn => ({ get: fn }) },
-  '@shopify/react-native-skia': { Canvas: 'Canvas', Group: 'Group', Image: 'SkiaImage', FilterMode: { Linear: 1 }, MipmapMode: { None: 0 }, useImage: () => texture },
-  '@/constants/game': { GameColors: { background: '#FFF5EB' } },
-  '@/utils/scale': { moderateScale: value => value },
-};
-const module = { exports: {} };
-const code = ts.transpileModule(fs.readFileSync('components/branding/AnimatedSplashCat.tsx', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
-}).outputText;
-vm.runInNewContext(code, { module, exports: module.exports, React,
-  require: id => { assert.ok(id in mocks, id); return mocks[id]; },
-  requestAnimationFrame: fn => { const id = nextId++; frames.set(id, fn); return id; },
-  cancelAnimationFrame: id => frames.delete(id),
-});
-const onReady = () => { readyCalls++; playing = true; };
-function render() {
-  cursor = 0; effects = [];
-  const result = module.exports.AnimatedSplashCat({ size: 192, playing, onReady });
-  effects.forEach(fn => fn());
-  return result;
-}
-function paint() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(fn => fn()); }
-const pending = render();
-assert.equal(pending.type, 'NativeCatDisplay');
-assert.equal(pending.props.playing, false, 'The rig holds its first pose beneath the portrait');
-assert.equal(readyCalls, 0, 'A missing native drawing must retain the portrait');
-pending.props.onReady();
-paint();
-assert.equal(readyCalls, 0, 'The native surface gets a drawing turn before handoff');
-paint();
-assert.equal(readyCalls, 1);
-assert.equal(render().props.playing, true, 'Playback starts after the portrait handoff');
-slots.forEach(slot => slot.cleanup?.());
-assert.equal(frames.size, 0);
-slots = [];frames.clear();readyCalls = 0;playing = false;
-render().props.onReady();paint();
-assert.equal(frames.size, 1, 'A drawing callback is pending');
-slots.forEach(slot => slot.cleanup?.());paint();
-assert.equal(readyCalls, 0, 'Unmount cancels an outgoing native portrait handoff');
-console.log('Verified native rig first-frame readiness, delayed playback and interrupted startup cleanup.');
 
-// If the Canvas wins the decode race, the removed fallback must not leave the
-// gate waiting forever for that Image's onLoad callback.
-slots = []; frames.clear();
-React.useRef = initial => memo(() => ({ current: initial }), []);
-React.useSyncExternalStore = (_subscribe, get) => get();
+const clip = 'components/branding/media/paslepes.webp';
+const { pages, delay, loop, hasAlpha, width, pageHeight } = await sharp(clip, { animated: true }).metadata();
+assert.equal(pages, 144);
+assert.equal(loop, 1, 'The introduction must play only once');
+assert.ok(Math.abs(delay.reduce((a,b) => a+b, 0) - 4800) <= 1);
+assert.ok(hasAlpha);
+assert.deepEqual([width, pageHeight], [720,516]);
+async function visiblePixels(page) {
+  const alpha = await sharp(clip, { page, pages: 1 }).extractChannel(3).raw().toBuffer();
+  return alpha.filter(value => value > 0).length;
+}
+assert.equal(await visiblePixels(0),0,'The intro starts with no characters');
+assert.ok(await visiblePixels(2) > 0,'The ears begin to peek over the edge');
+assert.ok(await visiblePixels(2) < await visiblePixels(8),'The cat rises into the frame');
+for (const name of ['splash-brand','splash-launch']) {
+  const alpha = await sharp('assets/images/' + name + '.png').extractChannel('alpha').raw().toBuffer();
+  assert.ok(alpha.every(value => value === 0), `${name} must show only the native background`);
+}
+
+const idle = 'components/branding/media/paslepes-idle.webp';
+const cycle = await sharp(idle, {animated:true}).metadata();
+assert.deepEqual([cycle.loop, cycle.hasAlpha, cycle.width, cycle.pageHeight], [0, true, width, pageHeight]);
+assert.ok(Math.abs(cycle.delay.reduce((a,b)=>a+b,0)-6000) <= 1);
+const pose = (file,page) => sharp(file, {page, pages:1}).flatten({background:'#fbfefd'}).raw().toBuffer();
+const first = await pose(idle,0);
+const difference = image => image.reduce((sum,value,i)=>sum+Math.abs(value-first[i]),0) / first.length;
+assert.ok(difference(await pose(clip,pages-1)) < 1, 'The idle loop must begin on the final group pose');
+assert.ok(difference(await pose(idle,cycle.pages-1)) < 2, 'The loop should close with a small movement');
+assert.ok(difference(await pose(idle,38)) > 3, 'The group should move while waiting');
+
 const timers = new Map();
 let hidden = 0;
-let authReady = true, localReady = true, cloudReady = true;
-let assetSnapshot = { mayContinue: true, completed: 1, failed: 0, total: 1 };
-const gateMocks = {
-  ...mocks,
-  '@/constants/puzzle-theme': { PuzzleColors: { primary: '#C32468' } },
-  'react-native': { ...mocks['react-native'], Image: 'NativeImage' },
-  '@/components/branding/AnimatedSplashCat': { AnimatedSplashCat: 'AnimatedSplashCat', SplashBackdrop: 'SplashBackdrop' },
-  '@/components/ui/ProgressBar': { ProgressBar: 'ProgressBar' },
-  '@/contexts/AuthProvider': { useAuth: () => ({ isAuthReady: authReady }) },
-  '@/contexts/GameProvider': { useGame: () => ({ isReady: localReady, cloudRestoreCheckComplete: cloudReady }) },
-  '@/contexts/StartupVisualContext': { StartupVisualContext: { Provider: 'StartupVisualProvider' } },
-  '@/lib/init-game-asset-prefetch': { subscribeGameAssetLoading: () => () => {}, getGameAssetLoadingSnapshot: () => assetSnapshot },
-  'expo-constants': { default: { expoConfig: { name: 'Math Mews' } } },
+const statusBarStyles = [];
+let catalogLoaded = true;
+let authReady = true, localReady = true, cloudReady = true, fontsLoaded = true;
+let assetSnapshot = { finished: true, mayContinue: true, completed: 1, failed: 0, total: 1 };
+let reduced = false, signedIn = false, walletReady = false;
+const warmed = [];
+const mocks = {
+  react: { ...React, memo: fn => fn, useSyncExternalStore: (_subscribe, get) => get() },
+  'react-native': { View: 'View', Text: 'Text', Image: {resolveAssetSource: () => ({uri:'bundled_idle'})}, StyleSheet: { create: value => value },
+    Platform: { OS: 'android' }, StatusBar: { setBarStyle: style => statusBarStyles.push(style) },
+    useWindowDimensions: () => ({width:390,height:844}) },
+  'react-native-reanimated': { default: {View:'AnimatedView'}, FadeIn:{duration:ms=>ms}, useReducedMotion: () => reduced, useSharedValue: value => ({value}) },
+  'react-native-safe-area-context': { useSafeAreaInsets: () => ({left:0,right:0,top:59,bottom:34}) },
+  'expo-image': { Image: 'ExpoImage' },
+  'expo-font': { useFonts: () => [fontsLoaded, null] },
   'expo-splash-screen': { hideAsync: async () => { hidden++; } },
   'react-i18next': { useTranslation: () => ({ t: value => value }) },
-  '@/assets/images/splash-brand.png': 'logo',
-  '@/assets/3d/cat-splash.png': 'portrait',
+  '@/components/branding/LoadingScreen': { LoadingScreen: 'LoadingScreen' },
+  '@/components/puzzle/result-scenes/FramePlayer': { FramePlayer: 'FramePlayer' },
+  './media/paslepes-idle.webp': 'idle',
+  '@/components/ui/ProgressBar': { ProgressBar: 'ProgressBar' },
+  '@/constants/puzzle-theme': { PuzzleColors: { primary: '#C32468' } },
+  '@/constants/puzzle-fonts': { PuzzleFontAssets: {} },
+  '@/constants/puzzles': { PUZZLE_DIFFICULTIES: ['easy','medium','hard'],
+    getPuzzlesByDifficulty: (locale, level) => warmed.push([locale,level]) },
+  '@/contexts/AuthProvider': { useAuth: () => ({ isAuthReady: authReady, userId: signedIn ? "player" : null }) },
+  '@/contexts/LocaleProvider': { useLocale: () => ({locale:'lv', isReady:true}) },
+  '@/contexts/GameProvider': { useGame: () => ({ isReady: localReady, cloudRestoreCheckComplete: cloudReady, hasCompletedOnboarding: signedIn, isWalletReady: walletReady }) },
+  '@/contexts/StartupVisualContext': { StartupVisualContext: { Provider: 'StartupVisualProvider' } },
+  '@/lib/app-diagnostics': {reportAppError: (_, error) => { throw error; }},
+  '@/lib/init-game-asset-prefetch': { subscribeGameAssetLoading: () => () => {}, getGameAssetLoadingSnapshot: () => assetSnapshot },
+  './media/paslepes.webp': 'animation',
+  './media/paslepes-still.webp': 'poster',
 };
-const gateModule = { exports: {} };
-const gateCode = ts.transpileModule(fs.readFileSync('components/branding/SplashGate.tsx', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
-}).outputText;
-vm.runInNewContext(gateCode, { module: gateModule, exports: gateModule.exports, React,
-  require: id => { assert.ok(id in gateMocks, id); return gateMocks[id]; },
-  requestAnimationFrame: fn => { const id = nextId++; frames.set(id, fn); return id; },
-  cancelAnimationFrame: id => frames.delete(id),
-  setTimeout: (fn, delay) => { const id = nextId++; timers.set(id, { fn, delay }); return id; },
-  clearTimeout: id => timers.delete(id),
-});
-function renderGate() {
+function load(name) {
+  const module = { exports: {} };
+  const code = ts.transpileModule(fs.readFileSync('components/branding/' + name + '.tsx', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.React },
+  }).outputText;
+  vm.runInNewContext(code, { module, exports: module.exports, React,
+    require: id => { assert.ok(id in mocks, id); return mocks[id]; },
+    requestAnimationFrame: fn => { const id = nextId++; frames.set(id, fn); return id; },
+    cancelAnimationFrame: id => frames.delete(id),
+    setTimeout: (fn, delay) => { const id = nextId++; timers.set(id, { fn, delay }); return id; },
+    clearTimeout: id => timers.delete(id),
+  });
+  return module.exports[name];
+}
+const flatten = node => !node || typeof node !== 'object' ? [] : [node, ...node.props.children.flat().flatMap(flatten)];
+const find = (tree, type) => flatten(tree).find(node => node.type === type);
+const LoadingScreen = load('LoadingScreen');
+const SplashGate = load('SplashGate');
+function reset() {
+  slots.forEach(slot => slot.cleanup?.());
+  slots = []; hidden = 0; warmed.length = 0; statusBarStyles.length = 0;
+  assert.equal(timers.size, 0, 'Unmount releases every deadline');
+  assert.equal(frames.size, 0, 'Unmount releases every drawing callback');
+}
+function paint() { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(fn => fn()); }
+function render() {
   cursor = 0; effects = [];
-  const result = gateModule.exports.SplashGate({ children: 'gameplay' });
+  const result = SplashGate({children: 'gameplay',catalogLoaded});
   effects.forEach(fn => fn());
   return result;
 }
-const flatten = node => !node || typeof node !== 'object' ? [] : [node, ...node.props.children.flat().flatMap(flatten)];
-let gateTree = renderGate();
-let nodes = flatten(gateTree);
-assert.ok(!nodes.some(node => node.props.children.includes('gameplay')), 'Gameplay must not mount during initial loading');
-const progressBar = nodes.find(node => node.type === 'ProgressBar');
-assert.ok(Math.abs(progressBar.props.progress - .75) < 1e-9, 'Downloaded assets and restored data leave room-rendering progress unfinished');
-nodes.find(node => node.type === 'AnimatedSplashCat').props.onReady();
-renderGate(); paint();
-assert.equal(hidden, 0, 'Native launch must wait for its replacement logo');
-nodes.find(node => node.props.source === 'logo').props.onLoad();
-gateTree.props.onLayout();
-renderGate(); paint();
-assert.equal(hidden, 0, 'Native splash must cover the first React drawing turn');
-paint();
-assert.equal(hidden, 1, 'A ready Canvas can replace a portrait whose onLoad never fired');
-for (const [id, timer] of [...timers]) if (timer.delay === 1200) { timers.delete(id); timer.fn(); }
-renderGate();
-for (const [id, timer] of [...timers]) if (timer.delay === 250) { timers.delete(id); timer.fn(); }
-function finishGameHandoff() {
-  gateTree = renderGate();
-  nodes = flatten(gateTree);
-  const provider = nodes.find(node => node.type === 'StartupVisualProvider');
-  const game = nodes.find(node => node.props.children.includes(provider));
-  assert.ok(game, 'A ready game must mount beneath the loading cover');
-  assert.equal(game.props.accessibilityElementsHidden, true);
-  assert.equal(game.props.pointerEvents, 'none');
-  assert.ok(nodes.some(node => node.props.accessibilityViewIsModal), 'Mounting gameplay alone must not remove the loading screen');
-  paint();
-  assert.ok(flatten(renderGate()).some(node => node.props.accessibilityViewIsModal), 'A game without native layout must remain covered');
-  const release = provider.props.value();
-  const releaseRoom = provider.props.value();
-  game.props.onLayout();
-  renderGate(); paint(); paint();
-  assert.ok(flatten(renderGate()).some(node => node.props.accessibilityViewIsModal), 'Undecoded first cat texture must retain the loading cover');
-  const visualTimer = [...timers.values()].find(timer => timer.delay === 25_000);
-  assert.ok(visualTimer, 'Visual loading has its own stall deadline independent of cloud setup');
-  const waitingProgress = flatten(renderGate()).find(node => node.type === 'ProgressBar').props.progress;
-  assert.ok(waitingProgress < .95, 'Pending room frames must not fill the progress bar');
-  release(); release();
-  const partialProgress = flatten(renderGate()).find(node => node.type === 'ProgressBar').props.progress;
-  assert.ok(![...timers.values()].includes(visualTimer), 'Finishing one room renews the remaining scenes’ deadline');
-  assert.ok(partialProgress > waitingProgress && partialProgress < .95, 'Each painted scene advances actual startup progress');
-  paint(); paint();
-  assert.ok(flatten(renderGate()).some(node => node.props.accessibilityViewIsModal), 'Another unfinished room must keep gameplay covered');
-  releaseRoom();
-  renderGate(); paint();
-  assert.ok(flatten(renderGate()).some(node => node.props.accessibilityViewIsModal), 'The first gameplay drawing turn must remain covered');
-  assert.ok(flatten(renderGate()).find(node => node.type === 'ProgressBar').props.progress <= .95, 'Even the final drawing handoff keeps progress below 100%');
-  paint();
-  gateTree = renderGate();
-  nodes = flatten(gateTree);
-  assert.ok(!nodes.some(node => node.props.accessibilityViewIsModal), 'Painted gameplay must replace loading exactly once');
-  const readyProvider = nodes.find(node => node.type === 'StartupVisualProvider');
-  assert.equal(nodes.find(node => node.props.children.includes(readyProvider)).props.pointerEvents, 'auto');
+const screen = () => find(render(), 'LoadingScreen')?.props;
+const provider = () => find(render(), 'StartupVisualProvider')?.props;
+const game = () => flatten(render()).find(node => node.props.pointerEvents)?.props;
+const timeout = ms => [...timers.values()].find(timer => timer.delay === ms);
+function start() {
+  const root = render();
+  assert.ok(!find(root, 'StartupVisualProvider'));
+  root.props.onLayout();
+  render(); paint();
+  assert.equal(hidden, 0);
+  screen().onReady();
+  render(); paint();
+  assert.equal(hidden, 0, 'Keep the system cover for one drawing turn');
+  assert.deepEqual(statusBarStyles, mocks['react-native'].Platform.OS === 'android' ? ['dark-content'] : [],
+    'Only Android needs dark status icons set before the mint handoff');
+  paint(); render();
+  assert.equal(hidden, 1);
 }
-finishGameHandoff();
-slots.forEach(slot => slot.cleanup?.());
-console.log('Verified loading covers and drawing turns before both startup handoffs.');
 
-// The portrait can win the race while the Canvas or network takes much longer.
-// Reveal usable branding early, but never open gameplay without the local save.
-slots = []; frames.clear(); timers.clear(); hidden = 0;
-authReady = false; localReady = false; cloudReady = false;
-assetSnapshot = { mayContinue: false, completed: 0, failed: 0, total: 4 };
-nodes = flatten(renderGate());
-assert.ok(nodes.some(node => node.props.source === 'portrait'), 'The very first React render must contain the static cat');
-assert.equal(nodes.find(node => node.type === 'ProgressBar').props.progress, 0);
-nodes.find(node => node.props.source === 'logo').props.onLoad();
-renderGate().props.onLayout();
-renderGate(); paint();
-assert.equal(hidden, 0, 'Layout and title alone must not expose an empty cat window');
-nodes.find(node => node.props.source === 'portrait').props.onLoad();
-nodes = flatten(renderGate()); paint(); paint();
-assert.equal(hidden, 1, 'The static cat must replace the native splash even before Canvas or data readiness');
-assert.equal(nodes.find(node => node.type === 'AnimatedSplashCat').props.playing, false);
-assert.ok(nodes.some(node => node.props.source === 'portrait'), 'A slow Canvas must retain the exact still cat');
+for (const mode of ['normal', 'reduced', 'intro-failure', 'loop-failure', 'poster-failure']) {
+  reduced = mode === 'reduced' || mode === 'poster-failure';
+  const props = {percent:12,phase:'room',fontsLoaded:true, visible:false, onReady() {}};
+  cursor=0;
+  const view = LoadingScreen(props);
+  assert.equal(find(view,'Text'), undefined, 'The launch frame contains no wordmark');
+  assert.equal(view.props.style.backgroundColor,'#EDFAF5');
+  assert.equal(view.props.onLayout, props.onReady, 'The mint background can release the OS cover before the bar exists');
+  assert.equal(find(view, 'ProgressBar'), undefined, 'No bar on the first React frame');
+  assert.equal(view.props.accessibilityViewIsModal, true);
+  const intro = flatten(view).find(n => typeof n.type === 'function');
+  const parentSlots = cursor;
+  props.visible = true;
+  props.percent = 81;
+  cursor = 0;
+  assert.equal(find(LoadingScreen(props), 'ProgressBar'), undefined, 'Loading progress stays hidden while the first frame decodes');
+  function art(visible = false) {
+    cursor=parentSlots; effects=[];
+    const tree = intro.type({...intro.props, visible});
+    effects.forEach(run => run());
+    return tree;
+  }
+  assert.equal(find(art(),mocks['react-native'].Image), undefined);
+  assert.equal(find(art(),'ExpoImage'), undefined, 'No portrait before the system cover closes');
+  if (reduced) {
+    assert.equal(find(art(true),'FramePlayer'), undefined);
+    assert.equal(find(art(true),'ExpoImage').props.source, 'poster');
+    assert.equal(find(art(true),'ExpoImage').props.autoplay, false);
+  } else {
+    assert.equal(find(art(),'FramePlayer').props.playing,false,'Nothing plays behind the system cover');
+    const introPlayer = find(art(true),'FramePlayer').props;
+    assert.equal(introPlayer.source,'animation');
+    assert.equal(introPlayer.playing,true);
+    assert.equal(introPlayer.times.length,pages+1);
+    assert.equal(introPlayer.times.at(-1),4800);
+    if (mode === 'intro-failure') {
+      introPlayer.onError();
+    } else {
+      introPlayer.onFirstFrame();
+      cursor = 0;
+      assert.equal(find(LoadingScreen(props),'Text').props.accessibilityLabel,'Math Mews');
+      assert.equal(find(art(true),'ExpoImage'),undefined);
+      introPlayer.onEnd();
+    }
+    const breathing = find(art(true),'FramePlayer').props;
+    assert.equal(breathing.source,'idle');
+    assert.equal(breathing.playing,true);
+    assert.equal(breathing.times.length, cycle.pages + 1);
+    assert.equal(breathing.times.at(-1),6000);
+    assert.equal(find(art(true),'ExpoImage'),undefined,'The loop must stay on the original canvas');
+    breathing.onFirstFrame();
+    breathing.onEnd();
+    const replay = find(art(true),'FramePlayer').props;
+    assert.equal(replay.source,'idle');
+    assert.equal(replay.replayKey,breathing.replayKey + 1,'Restart only the decoder after each breathing cycle');
+    if (mode === 'loop-failure') {
+      replay.onError();
+      assert.equal(find(art(true),'FramePlayer'),undefined);
+    }
+  }
+  if (reduced || mode === 'loop-failure') {
+    const poster = find(art(true),'ExpoImage').props;
+    assert.equal(poster.source,'poster');
+    assert.equal(poster.autoplay,false);
+    if (mode === 'poster-failure') poster.onError();
+    else poster.onDisplay();
+  }
+  cursor = 0;
+  const started = LoadingScreen(props);
+  assert.equal(find(started,'Text').props.accessibilityLabel,'Math Mews');
+  const bar = find(started, 'ProgressBar');
+  assert.equal(bar.props.progress, .81, 'The bar starts at the latest actual progress');
+  assert.equal(bar.props.height, 14);
+  assert.ok(bar.props.accessibilityLabel.includes('loading.room'));
+  assert.ok(!flatten(started).some(node => node.props.children.includes('loading.room') || node.props.children.includes('%')),
+    'The status and percentage are available to screen readers only');
+  reset();
+}
+console.log('Verified background-only launch, progress on first artwork, seamless wait loop, decoder fallbacks and reduced motion.');
 
-for (const [id, timer] of [...timers]) if (timer.delay === 1200 || timer.delay === 12000) { timers.delete(id); timer.fn(); }
-assetSnapshot = { mayContinue: true, completed: 4, failed: 1, total: 4 };
-nodes = flatten(renderGate());
-assert.ok(![...timers.values()].some(timer => timer.delay === 250), 'Even after the deadline, gameplay must wait for the local save');
-localReady = true;
-nodes = flatten(renderGate());
-assert.ok(Math.abs(nodes.find(node => node.type === 'ProgressBar').props.progress - .475) < 1e-9, 'Failed assets and timed-out remote checks must not claim full progress');
-nodes.find(node => node.type === 'AnimatedSplashCat').props.onReady();
-nodes = flatten(renderGate()); paint();
-assert.equal(hidden, 1, 'Canvas readiness must not hide the native splash twice');
-assert.equal(nodes.find(node => node.type === 'AnimatedSplashCat').props.playing, true);
-assert.ok(!nodes.some(node => node.props.source === 'portrait'), 'Only a ready Canvas can remove the portrait');
-for (const [id, timer] of [...timers]) if (timer.delay === 250) { timers.delete(id); timer.fn(); }
-finishGameHandoff();
-slots.forEach(slot => slot.cleanup?.());
-assert.equal(timers.size, 0, 'Unmount must release loading timers');
-assert.equal(frames.size, 0, 'Unmount must release pending drawing callbacks');
-console.log('Verified immediate static branding, delayed animation, local-save gating and honest progress after failure or timeout.');
-
-// A reload can unmount startup between its drawing turns. It must not execute
-// a stale hide callback over the next startup screen.
-slots = []; frames.clear(); timers.clear(); hidden = 0;
-nodes = flatten(renderGate());
-nodes.find(node => node.props.source === 'logo').props.onLoad();
-nodes.find(node => node.props.source === 'portrait').props.onLoad();
-renderGate().props.onLayout();
-renderGate(); paint();
-assert.equal(hidden, 0);
-assert.equal(frames.size, 1, 'The native cover handoff must still be pending');
-slots.forEach(slot => slot.cleanup?.());
+start();
+assert.equal(screen().phase, 'puzzles');
+assert.equal(game().pointerEvents, 'none');
+assert.equal(game().collapsable,false,'The native game surface needs a stable parent while loading');
+assert.equal(game().accessibilityElementsHidden, true);
+const release = provider().value();
+const releaseRoom = provider().value();
+for (let i=0;i<3;i++) { paint(); render(); }
+assert.deepEqual(warmed,[['lv','easy'],['lv','medium'],['lv','hard']]);
+assert.equal(screen().percent, 75);
+assert.equal(screen().phase, 'room');
+assert.equal(hidden, 1);
+assert.ok(screen(), 'Navigator must lay out before reveal');
+game().onLayout();
+const waiting = screen().percent;
+const visualTimer = timeout(25000);
+assert.ok(visualTimer);
+release(); release();
+const partial = screen().percent;
+assert.ok(partial > waiting && partial < 95, 'Each painted room advances progress exactly once');
+assert.notEqual(timeout(25000),visualTimer,'Finishing a room renews the remaining scenes’ deadline');
+const late = provider().value();
+assert.equal(screen().percent, partial, 'Discovering a late portrait cannot move the bar backwards');
+releaseRoom();
+render(); paint(); paint();
+assert.ok(screen(), 'Do not expose an unpainted last portrait');
+late();
+render(); paint();
+assert.equal(screen().percent, 95, 'Leave credit for the final paint');
 paint();
-assert.equal(hidden, 0, 'Reloading must cancel the outgoing screen’s native-hide callback');
-assert.equal(frames.size, 0);
-assert.equal(timers.size, 0);
-console.log('Verified interrupted startup cancels its native-hide callback.');
+assert.equal(screen().percent, 100, 'Only painted content earns 100%');
+assert.equal(screen().phase,'ready');
+paint();
+assert.equal(screen(), undefined);
+assert.equal(game().pointerEvents, 'auto');
+assert.equal(game().collapsable,false,'Revealing the game must not reparent Android texture views');
+assert.equal(game().accessibilityElementsHidden, false);
+reset();
+
+mocks['react-native'].Platform.OS = 'ios';
+catalogLoaded = null;
+authReady = false; localReady = false; cloudReady = false; fontsLoaded = false;
+assetSnapshot = { finished:false, mayContinue:false, completed:0, failed:0, total:4 };
+assert.equal(screen().percent, 0);
+start();
+timeout(12000).fn();
+assetSnapshot = { finished:true, mayContinue:true, completed:4, failed:1, total:4 };
+assert.equal(screen().percent, 30, 'Only the three downloaded assets earn credit');
+assert.equal(provider(), undefined,'Deadlines never bypass the local save');
+localReady = true;
+render();
+const cleanup = provider().value();
+game().onLayout();
+render(); paint(); render(); paint(); render(); paint();
+assert.ok(screen(),'Cloud timeout must not bypass visual readiness');
+timeout(25000).fn();
+render(); paint(); paint();
+assert.ok(screen().percent < 100,'A stalled scene and failed downloads must not report success');
+paint();
+assert.equal(screen(), undefined);
+cleanup();
+reset();
+
+catalogLoaded = true;
+localReady = true; authReady = true; cloudReady = true; fontsLoaded = true;
+assetSnapshot = {finished:true, mayContinue:true, completed:1,failed:0,total:1};
+start();
+game().onLayout();
+for(let i=0;i<3;i++) { paint(); render(); }
+paint(); paint();
+assert.equal(screen().percent,100,'Onboarding can finish with no 3D scenes registered');
+paint();
+assert.equal(screen(),undefined);
+reset();
+
+catalogLoaded = null;
+start();
+game().onLayout();
+for(let i=0;i<6;i++) { paint(); render(); }
+assert.ok(screen().percent < 100,'Wait for the first catalog sync even when assets and the navigator are ready');
+catalogLoaded = false;
+render(); paint(); paint();
+assert.ok(screen().percent < 100,'A failed first sync may use fallback prices without claiming full progress');
+paint();
+assert.equal(screen(), undefined);
+reset();
+
+catalogLoaded = true;
+signedIn = true;
+start();
+game().onLayout();
+for(let i=0;i<6;i++) { paint(); render(); }
+assert.ok(screen().percent < 100,'A returning player waits for the account balance while the room prepares');
+walletReady = true;
+render(); paint(); paint();
+assert.equal(screen().percent,100);
+reset();
+
+render().props.onLayout();
+screen().onReady();
+render(); paint();
+assert.equal(frames.size, 1);
+reset(); paint();
+assert.equal(hidden, 0, 'Interrupted startup cancels the old native hide');
+console.log('Verified puzzle warming, no minimum wait, layout and scene gating, bounded failures and interrupted startup.');

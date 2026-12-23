@@ -1,10 +1,16 @@
 # Topic based puzzle learning
 
-Math Mews uses difficulty → topic → lesson → puzzle. Each difficulty has eleven regular topics with ten lessons each, plus three Cat plans. The current catalog has 339 lessons and 3,390 puzzles per language in English, Latvian and Russian. Lessons follow ten-step paths with a timed or untimed final stretch at step eight. The original puzzle identities and earned progress are preserved. Earlier sections below describe the historical story-mission structure; `constants/puzzle-path.ts` defines current navigation.
+Math Mews uses difficulty → topic → lesson → puzzle. Easy and Medium each have twelve regular topics. Hard has eleven. Each regular topic has ten lessons, and each difficulty also has three Cat plans. The catalog has 359 lessons and 3,590 puzzles per language in English, Latvian and Russian. Lessons follow ten-step paths with a timed or untimed final stretch at step eight. The original puzzle identities and earned progress are preserved. Earlier sections below describe the historical story-mission structure; `constants/puzzle-path.ts` defines current navigation.
 
-## Current rewards and task kinds, November 8, 2026
+## Times tables
 
-The current catalog has 339 ten-task lessons and 3,390 puzzles per language. All untimed puzzles use ordinary difficulty rewards: 4/7/9 coins for a first clear and 2/3/4 for a replay, in Easy/Medium/Hard order. Choosing the timer at step eight and finishing the remaining three tasks before the deadline pays twice those ordinary rates. Choosing untimed play never grants the timer bonus. Pending timed progress pays only after the entire run succeeds; expiry clears the pending reward.
+Times tables (Reizrēķins, Таблица умножения) follows Equal groups in Easy and Medium and can be started independently. Easy covers all 100 ordered products from 1 × 1 through 10 × 10. Medium mixes tables and uses a balance to practise finding missing factors. The question mark opens a separate animated example. Its factors and running totals exclude the number the player needs to find.
+
+Edit `scripts/puzzles/times-tables.mjs` and run `npm run puzzles:build`. The catalog keeps the existing content version. The additive migration `supabase/migrations/20261223201400_times_tables.sql` registers 200 rewards and 20 timed runs. Apply it before releasing this catalog to players using the server wallet.
+
+## Rewards and task kinds, November 8, 2026
+
+The November catalog had 339 ten-task lessons and 3,390 puzzles per language. All untimed puzzles use ordinary difficulty rewards: 4/7/9 coins for a first clear and 2/3/4 for a replay, in Easy/Medium/Hard order. Choosing the timer at step eight and finishing the remaining three tasks before the deadline pays twice those ordinary rates. Choosing untimed play never grants the timer bonus. Pending timed progress pays only after the entire run succeeds; expiry clears the pending reward.
 
 The shipped catalog contains only practice and challenge kinds. Retired mission labels, story metadata, scene components, collection/share helpers and their localized messages are removed from the app. Original puzzle IDs and grouped-route IDs remain for saved progress and old links. Historical authoring/art sources and previously applied database migrations remain archival material.
 
@@ -24,8 +30,8 @@ Children choose Easy, Medium or Hard, then a topic and a lesson. Every topic sta
 
 | Difficulty | Topics |
 | --- | --- |
-| Easy | Addition, subtraction, numbers and order, patterns, equal groups, fractions |
-| Medium | Addition, subtraction, equal groups, sharing and division, fractions, number routes |
+| Easy | Addition, subtraction, numbers and order, patterns, equal groups, times tables, fractions |
+| Medium | Addition, subtraction, equal groups, times tables, sharing and division, fractions, number routes |
 | Hard | Number routes, fractions, patterns, percentages, measurement and estimation, reasoning |
 
 Puzzle interactions vary by lesson. Introductory number lines appear in Easy and Medium. Expression building appears in Medium and Hard. Estimation appears in Hard's measurement lessons. New topics do not require every interaction, or a corresponding topic at every difficulty.

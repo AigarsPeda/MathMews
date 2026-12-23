@@ -8,6 +8,7 @@ export type PuzzleTopic =
   | "addition"
   | "subtraction"
   | "multiplication"
+  | "times-tables"
   | "logic"
   | "patterns"
   | "comparison"
@@ -24,6 +25,7 @@ export type PuzzleType = NonNullable<Puzzle["type"]>;
 export type MathOperator = "+" | "-" | "×" | "÷";
 
 export type HelpTemplate =
+  | 'times_fours' | 'times_fives' | 'factor_fours' | 'factor_fives'
   | 'fraction_unit_set' | 'fraction_decimal_link' | 'fraction_compare_common' | 'fraction_compare_unit'
   | 'fraction_compare_same_numerator' | 'fraction_compare_half' | 'easy_fraction_half' | 'easy_fraction_compare'
   | 'ratio_table' | 'bridge_positive' | 'signed_line' | 'equation_board'
@@ -49,7 +51,7 @@ export type QuantityTaskModel = { object?: PuzzleObject } & (
   | { kind: "join" | "take_away"; left: number; right: number }
   | { kind: "compare"; left: number; right: number; owners?: readonly ["anna" | "max", "anna" | "max"] }
   | { kind: "make_up"; have: number; target: number; object: PuzzleObject }
-  | { kind: "array"; rows: number; columns: number }
+  | { kind: "array"; rows: number; columns: number; table?: boolean }
   | { kind: "share"; items: number; groups: number });
 
 export type OperationPathStep = {

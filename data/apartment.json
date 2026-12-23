@@ -1,12 +1,12 @@
 {
   "zones": {
-    "bedroom":   { "bounds": [0, -5.7, 6.65, 0],       "mount": "NW", "entry": [5.83, 0, "S"] },
-    "kidsRoom":  { "bounds": [-6.15, -1.35, 0, 6.55],  "mount": "NW", "entry": [0, 5.79, "E"] },
-    "bathroom":  { "bounds": [6.65, -2.95, 11.9, 2.45], "mount": "N", "entry": [7.46, 2.45, "S"] },
-    "office":    { "bounds": [-5.3, 6.55, 0, 13.1],    "mount": "W", "entry": [0, 12.28, "E"] },
-    "diningRoom":{ "bounds": [0, 0, 6.65, 5.5],         "mount": "NW" },
-    "kitchen":   { "bounds": [0, 5.5, 6.65, 13.1],      "mount": "NW", "inset": [0, 1.05], "backWidth": 4.02 },
-    "livingRoom":{ "bounds": [6.65, 4.25, 14.2, 11.2],  "mount": "N", "inset": [1.65, 0] }
+    "bedroom":   { "bounds": [0, -5.7, 6.65, 0], "entry": [5.83, 0, "S"] },
+    "kidsRoom":  { "bounds": [-6.15, -1.35, 0, 6.55], "entry": [0, 5.79, "E"] },
+    "bathroom":  { "bounds": [6.65, -2.95, 11.9, 2.45], "entry": [7.46, 2.45, "S"] },
+    "office":    { "bounds": [-5.3, 6.55, 0, 13.1], "entry": [0, 12.28, "E"] },
+    "diningRoom":{ "bounds": [0, 0, 6.65, 5.5] },
+    "kitchen":   { "bounds": [0, 5.5, 6.65, 13.1], "inset": [0, 1.05], "backWidth": 4.02 },
+    "livingRoom":{ "bounds": [6.65, 4.25, 14.2, 11.2], "inset": [1.65, 0] }
   },
   "cutaways": [
     { "target": "bedroom", "room": "diningRoom", "side": "N" },

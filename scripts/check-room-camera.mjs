@@ -89,7 +89,7 @@ pinch.handlers.onStart({ focalX: 160, focalY: 200 });
 pinch.handlers.onUpdate({ scale: 2.36 / 3, focalX: 160, focalY: 200 });
 assert.ok(Math.abs(camera.scale.get()-2.36)<1e-8,'Pinching inward from the cap preserves fractional zoom');
 pinch.handlers.onFinalize(); camera = render();
-const modeFrame = load('@/utils/room-camera').roomEditingFrame(220,74,48,66);
+const modeFrame = load('@/utils/room-camera').roomEditingFrame(220,74,66);
 const modeCamera = render(false, modeFrame.scale, modeFrame.y);
 assert.equal(modeCamera.zoom, 2.36, 'Entering decoration mode keeps the selected zoom');
 assert.equal(modeCamera.scale.get() * modeFrame.scale, 2.36, 'The displayed room keeps that zoom');
@@ -103,7 +103,8 @@ console.log('Verified fractional focal-point pinch zoom, bounded panning, four-p
 const { roomEditingFrame, clampRoomEditingCamera, clampRoomCamera } = load('@/utils/room-camera');
 for (const [width, height] of [[320, 380], [390, 460], [768, 700]]) {
   const dock = Math.min(260, Math.max(160, height * .55));
-  const frame = roomEditingFrame(dock, 74, 48, 66);
+  const frame = roomEditingFrame(dock, 74, 66);
+  assert.equal(frame.overlap, dock - 74 - 8, 'The dock overlaps the scene above the stats and gap');
   // The editor may cover part of the room on short screens, but opening it
   // cannot silently change the user's chosen zoom level.
   const top = height / 2 + frame.y - width * frame.scale / 2;

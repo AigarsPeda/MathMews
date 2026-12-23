@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="990" height="1190" viewBox="0 0 990 1190">
+  <!-- Negative space in Android's themed icon. Coordinates follow launcher-cat.png. -->
+  <path d="M155 257 Q143 153 197 65 Q229 77 284 231 Z M700 249 Q754 111 802 88 Q853 164 825 277 Z"/>
+  <ellipse cx="327" cy="540" rx="60" ry="76"/>
+  <ellipse cx="654" cy="545" rx="60" ry="76"/>
+  <path d="M452 622 Q495 606 541 622 Q548 633 496 667 Q444 635 452 622 Z"/>
+  <g fill="none" stroke="black" stroke-width="26" stroke-linecap="round">
+    <path d="M496 651 V672 M427 671 Q452 707 496 672 Q537 709 566 672"/>
+    <path d="M216 775 Q483 898 760 776" stroke-width="40"/>
+    <circle cx="492" cy="908" r="44" stroke-width="31"/>
+  </g>
+</svg>

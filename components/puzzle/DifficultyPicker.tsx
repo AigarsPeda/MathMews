@@ -23,10 +23,12 @@ type DifficultyPickerProps = {
 function DifficultyTab({
   difficulty,
   isSelected,
+  measured,
   onSelect,
 }: {
   difficulty: PuzzleDifficulty;
   isSelected: boolean;
+  measured: boolean;
   onSelect: (difficulty: PuzzleDifficulty) => void;
 }) {
   const { t } = useTranslation();
@@ -36,7 +38,7 @@ function DifficultyTab({
   return (
     <Pressable
       onPress={() => onSelect(difficulty)}
-      style={styles.tab}
+      style={[styles.tab, isSelected && !measured && styles.initialSelection]}
       accessibilityRole="button"
       accessibilityState={{ selected: isSelected }}
       accessibilityLabel={t("difficultyPicker.a11y", {
@@ -73,6 +75,7 @@ export function DifficultyPicker({
           key={difficulty}
           difficulty={difficulty}
           isSelected={selected === difficulty}
+          measured={width > 0}
           onSelect={onSelect}
         />
       ))}
@@ -99,6 +102,7 @@ const styles = StyleSheet.create({
     paddingVertical: moderateScale(8),
     gap: moderateScale(2),
   },
+  initialSelection: { backgroundColor: GameColors.primary },
   highlight: {
     position: "absolute",
     top: PICKER_INSET, bottom: PICKER_INSET, left: PICKER_INSET,

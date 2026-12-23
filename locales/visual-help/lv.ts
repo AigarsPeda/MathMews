@@ -1,4 +1,5 @@
 export const visualHelpLv = {
+  "countByRows": "Skaiti pa {{step}}. {{totals}}",
   examples: {
     bars_missing: {"title": "Atrodi trūkstošo vērtību", "question": "Kopā ir 12. Cik ir C stabiņā?", "rule": "No summas atņem zināmās vērtības."},
     bars_mean: {"title": "Izlīdzini stabiņus", "question": "Kāds ir skaitļu 2, 6 un 4 vidējais?", "rule": "Pārliec klucīšus, līdz stabiņi ir vienādi."},
@@ -42,6 +43,10 @@ export const visualHelpLv = {
     target: { title: "Kā iegūt vajadzīgo summu", question: "Kuras divas kartītes dod 13?", rule: "Izvēlies kartīti. Pieskaiti tik, cik trūkst.", pick: "Izvēlies {{a}}.", missing: "Trūkst {{target}} − {{a}} = {{b}}.", find: "Atrodi kartīti {{b}}.", place: "Ieliec {{b}}." },
     add: { title: "Kā saskaitīt", question: "4 lentes un vēl 6. Cik kopā?", rule: "Saliec kopā un saskaiti visu." },
     subtract: { title: "Kā atņemt", question: "9 zvaigznes, atņem 4. Cik palika?", rule: "Paņem nost. Saskaiti, kas palicis." },
+    times_fours: { title: "Kā reizināt", question: "Ko nozīmē 3 × 4?", rule: "Pirmais skaitlis rāda, ka ir 3 rindas. Otrais rāda, ka katrā rindā ir 4 zvaigznes." },
+    factor_fours: { title: "Atrodi trūkstošo reizinātāju", question: "3 × ? = 12. Cik zvaigžņu ir katrā rindā?", rule: "Saskaiti zvaigznes vienā rindā. Katrā ir 4, tātad 3 rindās kopā ir 12." },
+    times_fives: { title: "Kā reizināt", question: "Ko nozīmē 2 × 5?", rule: "Pirmais skaitlis rāda, ka ir 2 rindas. Otrais rāda, ka katrā rindā ir 5 zvaigznes." },
+    factor_fives: { title: "Atrodi trūkstošo reizinātāju", question: "2 × ? = 10. Cik zvaigžņu ir katrā rindā?", rule: "Saskaiti zvaigznes vienā rindā. Katrā ir 5, tātad 2 rindās kopā ir 10." },
     multiply: { title: "Kā reizināt", question: "3 rindas pa 3 pelēm. Cik peļu?", rule: "Katrā rindā vienādi. Saskaiti rindas." },
     divide: { title: "Kā dalīt vienādi", question: "Sadali 6 cepumus uz 3 šķīvjiem.", rule: "Pa vienam katram šķīvim, vēl un vēl." },
     machine: { title: "Lieto noteikumu mašīnu", question: "Iekšā 5, ārā 10. Kāds noteikums?", rule: "Izpildi noteikumu ar skaitli, kas ieiet.", inName: "Iekšā", ruleName: "Likums", outName: "Ārā" },

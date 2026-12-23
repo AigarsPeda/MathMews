@@ -9,6 +9,19 @@ export function getTopicReview(lesson: LearningLesson, day: number, stage: numbe
   const key = `${lesson.id}/${day}`, v = reviewHash(`${key}/values`), mode = (day + reviewHash(lesson.id)) % 3;
   const ask = (prompt: ReviewQuestion['prompt'], answer: number, detail: string, wrong: number[] = [], min = 0, max = Infinity) =>
     numericReview(prompt, answer, detail, key, wrong, min, max);
+  if (lesson.topicId === 'times-tables' && lesson.tables?.length) {
+    const table = lesson.tables[v % lesson.tables.length];
+    const other = 1 + Math.floor(v / lesson.tables.length) % 10;
+    const total = other * table;
+    if (lesson.difficulty === 'medium' && (mode === 1 || (stage >= 5 && mode === 2))) {
+      const prompt = `${table} × ? = ${total}`;
+      return ask({ en: `Find the missing factor. ${prompt}`, lv: `Atrodi trūkstošo reizinātāju. ${prompt}`,
+        ru: `Найди пропущенный множитель. ${prompt}` }, other, `${table} × ${other} = ${total}.`, [], 1, 10);
+    }
+    const prompt = `${other} × ${table}`;
+    return ask({ en: `What is ${prompt}?`, lv: `Cik ir ${prompt}?`, ru: `Сколько будет ${prompt}?` }, total, `${prompt} = ${total}.`,
+      [total - table, total + table], 1, 100);
+  }
   if (lesson.topicId === 'operations') return getOperationsReview(lesson.id, v, mode, ask);
   if (lesson.topicId === 'patterns') {
     const hard = lesson.difficulty === 'hard', factor = 2 + v % 2;

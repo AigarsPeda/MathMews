@@ -41,7 +41,12 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       calls.push([name, ...args]);
       return name.startsWith('purchase') ? Promise.resolve('unavailable') : false;
     }]));
-  const router = { back() {}, replace() {}, dismissTo() {}, push() {}, canGoBack: () => true };
+  const routes = [{ name: 'index' }, { name: screen }];
+  const router = { replace() {}, dismissTo() {}, canGoBack: () => routes.length > 1,
+    back() { routes.pop(); calls.push(['back']); },
+    push(route) { routes.push({ name: (route.pathname ?? route).slice(1) }); calls.push(['push', route]); },
+    setParams: params => calls.push(['setParams', params]) };
+  const backHandlers = new Set();
   let translate = (key, values) => values ? `${key}:${JSON.stringify(values)}` : key;
   const translationContext = React.createContext(null);
   const dimensions = { width: 390, height: 844 }, insets = { top: 0, bottom: 0 };
@@ -53,6 +58,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
         return () => props.set('meal-progress-visible', false);
       }, [p.testID]);
       props.set(name, p); counts.set(name, (counts.get(name) ?? 0) + 1);
+      if (screen === 'puzzles' && name === 'Pressable' && p.accessibilityValue) props.set(`topic:${p.accessibilityLabel}`, p);
       if (p.testID) { props.set(p.testID, p); counts.set(p.testID, (counts.get(p.testID) ?? 0) + 1); }
       if (name === 'Group') {
         const first = React.Children.toArray(p.children)[0];
@@ -142,12 +148,18 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     react: React, 'react/jsx-runtime': await import('react/jsx-runtime'),
     'react/compiler-runtime': await import('react/compiler-runtime'),
     'react-native': { View: view('View'), Image: view('Image'), Pressable: view('Pressable'), Text: view('Text'), ScrollView: view('ScrollView'),
-      ActivityIndicator: view('ActivityIndicator'), FlatList, Platform: { OS: 'web' },
+      ActivityIndicator: view('ActivityIndicator'), FlatList, Platform: { OS: screen === 'puzzles' ? 'android' : 'web' },
+      BackHandler: { addEventListener(event, handler) {
+        assert.equal(event, 'hardwareBackPress');
+        backHandlers.add(handler);
+        return { remove: () => backHandlers.delete(handler) };
+      } },
       StyleSheet: { create: x => x }, PanResponder: { create: handlers => ({ panHandlers: handlers }) }, useWindowDimensions: () => dimensions,
       Dimensions: { get: () => dimensions }, PixelRatio: { roundToNearestPixel: x => x } },
     'react-native-safe-area-context': { SafeAreaView: view('SafeAreaView'), useSafeAreaInsets: () => insets },
     'expo-router': { useRouter: () => router, useLocalSearchParams: () => React.useContext(paramsContext), Redirect: view('Redirect'), useFocusEffect: fn => { const { active } = React.useContext(activityContext); React.useEffect(() => active ? fn() : undefined, [active, fn]); } },
-    'expo-router/react-navigation': { useIsFocused: () => React.useContext(activityContext).active },
+    'expo-router/react-navigation': { useIsFocused: () => React.useContext(activityContext).active,
+      useNavigationState: select => select({ routes, index: routes.length - 1 }) },
     'expo-haptics': { ImpactFeedbackStyle: { Light: 'light' } },
     'react-i18next': { useTranslation: () => ({ t: React.useContext(translationContext) }) },
     '@/contexts/GameProvider': { useGame: () => { counts.set('gameReads', (counts.get('gameReads') ?? 0) + 1); return React.useContext(gameContext); }, useGameActions: () => actions },
@@ -242,7 +254,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     if (id in mocks) return mocks[id];
     if ((id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) && !id.endsWith('/GameHeaderStats') && !id.endsWith('/HomePuzzleHint') && !id.endsWith('/HomeRoomStage') && !id.endsWith('/ApartmentViewport') && !(screen === 'native-scene' && id.endsWith('/NativeRoomScene')) && !(nativeEffect && /\/Native(ContactShadows|LampLight|WallWeather)$/.test(id)) && !(screen === 'colliders' && id.endsWith('/NativeRoomColliders')) && !(screen === 'drag-target' && id.endsWith('/DraggableRoomPet')) && !(screen === 'overlay' && id.endsWith('/RoomPlacementOverlay')) && !((screen === 'stage' || screen === 'home-stage') && /\/(PetStage|FeatherDragSurface|CatPettingSurface)$/.test(id))) {
       const name = id.split('/').at(-1);
-      return new Proxy({ [name]: view(name) }, { get: (target, key) => key === 'ROOM_NAVIGATION_HEIGHT' ? 52 : key === 'MEAL_RING_SIZE' ? 28 : target[key] ?? view(key) });
+      return new Proxy({ [name]: view(name) }, { get: (target, key) => key === 'MEAL_RING_SIZE' ? 28 : target[key] ?? view(key) });
     }
     let file = id.startsWith('@/') ? path.resolve(id.slice(2)) : path.resolve(base, id);
     if (/\.(png|webp|mp4|glb|ttf)$/.test(file)) return file;
@@ -347,6 +359,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
           })))))), root, null, null));
   await render();
   return { drawFrames, sceneEntities, props: name => props.get(name), count: name => counts.get(name) ?? 0, calls, load, update,
+    get hardwareBack() { return [...backHandlers].at(-1); },
     get now() { return clock; },
     get timerCount() { return timers.size; },
     get frameCount() { return frames.size; },
@@ -667,6 +680,28 @@ test(`furniture menus retain their actions across visibility changes but call cu
     assert.deepEqual(events.at(-1), ['current-return'], 'Closing occupied furniture still uses the latest safe-exit handler');
     await h.setStage({ roomActivityBlocked: true });
     assert.equal(h.props('room-object:bowl').menuActions, undefined, 'Blocked interaction state must still update the menus');
+  } finally { await h.close(); }
+});
+
+test(`the apartment updates finishes independently of furniture and animation (${mode})`, async () => {
+  const h = await harness('home', compiled);
+  try {
+    const store = h.load('@/components/home/ApartmentViewport').createApartmentViewport();
+    const publish = (id, roomId, floorId) => store.publish(id, { scene: { roomId, floorId, world: {} } });
+    publish('kitchen', 'room3', 'room26');
+    publish('bedroom', 'room5', 'room5');
+    const before = store.readFinishes();
+    publish('kitchen', 'room3', 'room26');
+    assert.equal(store.readFinishes(), before, 'Republishing a world leaves the same finishes in place');
+    publish('kitchen', 'room3', 'room35');
+    const updated = store.readFinishes();
+    assert.equal(before.kitchen.floorId, 'room26');
+    assert.equal(updated.kitchen.floorId, 'room35');
+    assert.equal(updated.kitchen.wallId, 'room3');
+    assert.equal(updated.bedroom, before.bedroom);
+    store.remove('bedroom');
+    assert.equal(store.readFinishes().bedroom, undefined);
+    assert.equal(store.readFinishes().kitchen, updated.kitchen);
   } finally { await h.close(); }
 });
 
@@ -1720,23 +1755,72 @@ test(`Puzzles skips furniture navigation updates but refreshes learning progress
   } finally { await h.close(); }
 });
 
+test(`Topic rows keep completed levels when the next puzzle counter resets (${mode})`, async () => {
+  const h = await harness('puzzles', compiled);
+  try {
+    const { getTopicPaths } = h.load('@/constants/puzzle-path');
+    const ids = topic => getTopicPaths('easy', topic).flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds));
+    const label = topic => h.props(`topic:${topic}`).accessibilityValue.text;
+    const solve = completedPuzzleIds => h.setGame({ progress: { ...h.game.progress, completedPuzzleIds } });
+    const addition = ids('addition');
+    assert.equal(label('Addition'), 'puzzlePathDesign.levelCount:{"count":10}');
+    await solve(addition.slice(0, 10));
+    assert.equal(label('Addition'), 'puzzlePathDesign.levelProgress:{"count":1,"total":10}');
+    assert.equal(h.count('PuzzleProgress'), 0, 'No empty puzzle bar at the start of level two');
+    await solve(addition.slice(0, 12));
+    assert.equal(label('Addition'), 'puzzlePathDesign.levelProgress:{"count":1,"total":10}');
+    assert.equal(h.props('PuzzleProgress').steps.filter(Boolean).length, 2, 'The resume card counts only this level’s puzzles');
+    await solve([...addition, ...ids('subtraction').slice(0, 5), ...ids('cat-plans').slice(0, 20)]);
+    assert.equal(label('Addition'), 'puzzlePathDesign.topicDone');
+    assert.equal(label('Subtraction'), 'puzzlePathDesign.topicStarted');
+    assert.equal(label('Cat plans'), 'puzzlePathDesign.planProgress:{"count":2,"total":3}');
+  } finally { await h.close(); }
+});
+
+test(`Topic rows use a single native push and return to the existing picker (${mode})`, async () => {
+  const h = await harness('puzzles', compiled);
+  try {
+    const open = h.props('topic:Subtraction').onPress;
+    open(); open();
+    assert.equal(h.calls.length, 1, 'Rapid taps open one trail');
+    const [action, route] = h.calls[0];
+    assert.equal(action, 'push');
+    assert.equal(route.pathname, '/puzzles');
+    assert.deepEqual({ ...route.params }, { difficulty: 'easy', topic: 'subtraction' });
+    await h.setParams(route.params);
+    assert.equal(h.hardwareBack, undefined, 'Android can pop the trail natively');
+    h.props('Pressable').onPress();
+    assert.deepEqual(h.calls.at(-1), ['back'], 'The header pops the trail instead of duplicating the picker');
+    await h.setParams({ topic: undefined });
+    await h.setReducedMotion(true);
+    h.props('topic:Addition').onPress();
+    assert.equal(h.calls.at(-1)[0], 'setParams', 'Reduce Motion opens a topic in place');
+    assert.equal(h.calls.at(-1)[1].topic, 'addition');
+  } finally { await h.close(); }
+});
+
 test(`Topic entry targets the current level before paint, including returning from play (${mode})`, async () => {
   const h = await harness('puzzles', compiled);
   try {
+    assert.equal(h.hardwareBack, undefined, 'The topic picker uses normal stack navigation');
     const track = h.load('@/constants/puzzle-path').getTopicPaths('easy', 'addition');
     const completed = track.slice(0, 6).flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds));
     await h.setGame({ progress: { ...h.game.progress, completedPuzzleIds: completed } });
     await h.setParams({ difficulty: 'easy', topic: 'addition' });
+    assert.equal(h.hardwareBack(), true, 'Android Back on the trail returns to the topic picker');
+    assert.deepEqual({ ...h.calls.at(-1)[1] }, { topic: undefined, lesson: undefined, advanceFrom: undefined });
     assert.equal(h.props('TopicLevelPath').currentLessonId, track[6].id);
     assert.equal(h.frameCount, 0, 'Opening never schedules a scroll for a later frame');
     const entry = h.props('TopicLevelPath').entryKey;
     await h.setActive(false);
+    assert.equal(h.hardwareBack, undefined, 'The hidden trail cannot intercept Back while playing');
     assert.equal(h.props('TopicLevelPath').entryKey, entry, 'The outgoing path stays mounted during navigation');
     await h.setGame({ progress: { ...h.game.progress, completedPuzzleIds: [...completed, ...track[6].levels.flatMap(level => level.puzzleIds)] } });
     const beforeReturn = h.count('TopicLevelPath');
     await h.setActive(true);
     assert.equal(h.props('TopicLevelPath').currentLessonId, track[7].id);
     assert.equal(h.props('TopicLevelPath').entryKey, entry + 1);
+    assert.equal(typeof h.hardwareBack, 'function');
     assert.equal(h.count('TopicLevelPath'), beforeReturn + 1, 'Return commits only the newly positioned path');
     assert.equal(h.frameCount, 0, 'Returning never schedules a visible scroll');
     assert.equal(h.props('TopicLevelPath').advanceFrom, undefined, 'Ordinary returns do not animate');

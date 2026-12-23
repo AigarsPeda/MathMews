@@ -525,7 +525,7 @@ for (const [columns, rows] of [[10, 1], [1, 10], [5, 2]]) {
   assert.equal(units.length, 10);
   const bases = units.map(unit => unit.props.children[0].props);
   for (const [i, unit] of units.entries()) {
-    const [lip, face] = unit.props.children.map(shape => shape.props);
+    const [{ props: lip }, { props: face }] = unit.props.children;
     const nativeUnit = native.props.children[i];
     const nativeBase = nativeUnit.props.style;
     const nativeFace = nativeUnit.props.children.props.style;

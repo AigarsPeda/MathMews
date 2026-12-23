@@ -1,4 +1,4 @@
-"""Loft seating and side pieces. The shop, floor plan and GLBs share these meshes."""
+"""Loft seating and side pieces. The shop and GLBs share these meshes."""
 import math
 import numpy as np
 

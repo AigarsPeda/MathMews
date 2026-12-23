@@ -9,7 +9,6 @@ const { createRoomPlacementDraft, houseFurnitureInventory, applyRoomObjectEdits 
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
 const { switchHomeRoom } = load('@/utils/home-rooms');
 const { buildNativeRoomWorld } = load('@/utils/native-room-world');
-const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
 const { DECORATION_IDS_BY_STORE_TAB } = load('@/utils/decoration-store-sections');
 
 const save = createDefaultGameSave();
@@ -41,8 +40,7 @@ const world = buildNativeRoomWorld({ width:350, height:350, petSize:70, sizeScal
   bedId:back.bedId, bedColor:back.bedColor, decorations:back.placedDecorations });
 assert.equal(world.objects.find(item => item.instanceId === 'bed').furnitureColor,'oak');
 assert.equal(world.objects.find(item => item.instanceId === second).furnitureColor,undefined);
-const plan = projectPlanRoom(PLAN_ROOMS[2],world,25,false);
-assert.equal(plan.items.find(item => item.id === first.instanceId).color, 'rose');
+assert.equal(world.objects.find(item => item.instanceId === first.instanceId).furnitureColor, 'rose');
 const bed = createRoomPlacementDraft({ kind:'bed', id:'brown', furnitureColor:'navy' }, back);
 assert.equal(applyRoomObjectEdits(back, [], [], bed).bedColor, 'navy');
 assert.equal(applyRoomObjectEdits(back, [], ['bed']).bedColor, undefined);
@@ -139,7 +137,8 @@ assert.equal(plantItems.length, 5);
 
 const surfaces = load('@/constants/furniture-colors.json');
 const masks = load('@/constants/furniture-masks.json');
-const planModels = load('@/constants/floor-plan-models').FLOOR_PLAN_MODELS;
+assert.deepEqual(Object.keys(masks.index).sort(), Object.keys(surfaces).sort());
+assert.equal(new Set(Object.values(masks.index)).size, Object.keys(surfaces).length);
 for (const [model, groups] of Object.entries(surfaces)) {
   const bytes = fs.readFileSync('assets/3d/native/'+model+'.glb');
   const gltf = JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)));
@@ -151,8 +150,8 @@ for (const [model, groups] of Object.entries(surfaces)) {
       assert.ok(gltf.meshes[node?.mesh]?.primitives[index], model+' / '+name);
     }
   }
-  assert.ok(Number.isInteger(masks.index[model]), model);
-  if (planModels[model]) assert.ok(Number.isInteger(masks.index['plan:'+model]),model);
+  const frame = masks.index[model];
+  assert.ok(Number.isInteger(frame) && frame >= 0 && frame < masks.columns * masks.rows, model);
 }
 const ids = [...new Set(Object.values(DECORATION_IDS_BY_STORE_TAB).flat())];
 for (const key of ids) {

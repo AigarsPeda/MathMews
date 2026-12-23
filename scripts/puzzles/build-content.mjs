@@ -2,6 +2,7 @@ import { lvCount } from './count-forms.mjs';
 import { applyPuzzleClarity } from './puzzle-clarity.mjs';
 import { applyBridgePilot, BRIDGE_PLANS } from "./bridge-pilot.mjs";
 import { appendEverydayTopics } from './everyday-topics.mjs';
+import { appendTimesTables } from './times-tables.mjs';
 import { appendCatPlans } from './cat-plans.mjs';
 import { applyGeometryPilot } from "./geometry-pilot.mjs";
 import { applyHardReasoning } from './hard-reasoning.mjs';
@@ -472,6 +473,8 @@ applyPatternsPath({ puzzles, lessons, pathExtras, everydayReviews });
 applyMeasurementPath({ puzzles, lessons, pathExtras });
 applyPuzzleClarity({ puzzles });
 applyActivityMix({ puzzles, lessons, pathExtras });
+// The tables have their own balanced verdicts. Keep existing answers unchanged.
+appendTimesTables({ topics, lessons, puzzles, pathExtras });
 applyFixMistakeWording({ puzzles });
 applyRussianDash({ puzzles, everydayReviews });
 assert.equal(new Set(lessons.map(lesson => lesson.id)).size, lessons.length, "Lesson IDs must be unique");

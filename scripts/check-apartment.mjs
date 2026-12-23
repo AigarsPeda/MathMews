@@ -7,10 +7,9 @@ const { ROOM_PACK_IDS } = load('@/constants/store-packs');
 const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
 const { buildNativeRoomWorld, FLOOR_Y, projectWorld, unprojectFloor, nativeWallPlacementBounds } = load('@/utils/native-room-world');
 const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
-const { FURNISHED, WEST, NORTH, PARTITIONS, RETURNS, PLAN_ROOMS, OUTLINE } = load('@/constants/apartment-layout');
+const { FURNISHED, PARTITIONS, RETURNS, PLAN_ROOMS, OUTLINE } = load('@/constants/apartment-layout');
 const { hasApartmentWall, cutawayStops, cutawayForWall, cutawayProgress, wallProgressAt, wallHeight, mountedScale, corniceScale } = load('@/utils/apartment-walls');
-const { projectPlanRoom, publishRoom, watchFloorPlan } = load('@/utils/home-floor-plan');
-const { apartmentCamera, apartmentHit, apartmentRoomAt, apartmentWalls, buildApartment, focusApartment } = load('@/utils/home-apartment');
+const { apartmentRoomAt, buildApartment } = load('@/utils/home-apartment');
 const { apartmentBoundary, dragApartment, nearestApartmentStop, APARTMENT_ZOOM } = load('@/utils/room-camera');
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} does not match ${b}`);
 
@@ -56,13 +55,9 @@ assert.equal(panels.nodes.length, 3);
 
 for (const id of Object.keys(home)) for (const [packId, pack] of Object.entries(packs)) {
   const plan = { ...home, [id]: pack };
-  const rooms = buildApartment(plan);
-  const top = PLAN_ROOMS.map(room => projectPlanRoom(room, plan[room.id], 1, false));
-  for (const [index, slot] of PLAN_ROOMS.entries()) {
+  for (const slot of PLAN_ROOMS) {
     const door = slot.door;
-    if (!door) { assert.ok(slot.social && !top[index].door); continue; }
-    close(top[index].door.x, door.x - WEST + .25);
-    close(top[index].door.z, door.z - NORTH + .25);
+    if (!door) { assert.ok(slot.social); continue; }
     for (const [x0, z0, x1, z1] of PARTITIONS) {
       const dx = Math.max(x0 - door.x, door.x - x1, 0), dz = Math.max(z0 - door.z, door.z - z1, 0);
       assert.ok(Math.hypot(dx, dz) >= door.width / 2 - 1e-6);
@@ -75,20 +70,11 @@ for (const id of Object.keys(home)) for (const [packId, pack] of Object.entries(
       assert.ok(Math.hypot(dx, dz) > .43, 'Entrance of ' + slot.id + ' / ' + packId + ' at ' + o.modelId);
     }
   }
-  for (const [i, room] of rooms.entries()) for (const entry of room.entries) {
-    const item = top[i].items.find(o => o.id === entry.object.instanceId);
-    if (!item) continue;
-    close(item.left + item.size / 2, entry.position[0] - room.area.left);
-    close(item.top + item.size / 2, entry.position[2] - room.area.top);
-    close(item.rotation, -entry.heading);
-    assert.equal(item.color, entry.object.furnitureColor);
-  }
 }
-assert.equal(JSON.stringify(packs), before, 'Overview must not modify a saved pack');
-console.log('Verified all shared doorways, joined floors, meshes and plan alignment for all ' + ROOM_PACK_IDS.length * PLAN_ROOMS.length + ' pack placements.');
+console.log('Verified shared doorways, joined floors and meshes for all ' + ROOM_PACK_IDS.length * PLAN_ROOMS.length + ' pack placements.');
 
 const rooms = buildApartment(home);
-assert.deepEqual(Array.from(rooms.filter(r => r.social), r => r.id), ['diningRoom', 'kitchen', 'livingRoom']);
+assert.deepEqual(Array.from(rooms.filter(r => r.area.social), r => r.id), ['diningRoom', 'kitchen', 'livingRoom']);
 const dining = PLAN_ROOMS.find(room => room.id === 'diningRoom');
 const kitchen = PLAN_ROOMS.find(room => room.id === 'kitchen');
 const living = PLAN_ROOMS.find(room => room.id === 'livingRoom');
@@ -138,8 +124,8 @@ for (const slot of PLAN_ROOMS.filter(slot => slot.social)) {
   assert.ok(slot.width >= FURNISHED && slot.depth >= FURNISHED);
   assert.ok(!slot.door);
   for (const axis of [0, 2]) {
-    const side = axis === 0 ? 'W' : 'N';
-    assert.equal(hasApartmentWall(slot.onlyWall, axis), room.walls.some(w => w.side === side), slot.id);
+    const wall = axis === 0 ? 'Left' : 'Back';
+    assert.equal(hasApartmentWall(slot.onlyWall, axis), room.walls.includes(wall), slot.id);
   }
   if (slot.onlyWall === undefined) continue;
   for (const id of ROOM_PACK_IDS) {
@@ -208,8 +194,8 @@ for (const origin of PLAN_ROOMS) {
       assert.deepEqual([cut?.target, cut?.span?.id].filter(Boolean).sort(), expected.sort(), wall + ' from ' + origin.id);
     }
   }
-  for (const room of buildApartment(home, 14, origin.id)) {
-    const sides = Array.from(room.walls, wall => wall.side);
+  for (const room of rooms) {
+    const sides = Array.from(room.walls, wall => wall === 'Back' ? 'N' : 'W');
     assert.deepEqual(sides, room.id === 'livingRoom' ? ['N'] : ['N', 'W'],
       'Neighbor and focused walls must match for ' + room.id + ' from ' + origin.id);
     for (const side of sides) {
@@ -256,54 +242,28 @@ for (let frame = 1; frame <= 36; frame++) {
 }
 close(progress, 1);
 close(corniceScale(progress), 1);
-for (let quarter = 0; quarter < 4; quarter++) {
-  for (const zoom of [1, 1.8, 3]) {
-    const camera = apartmentCamera(390, 475, { quarter, zoom, dx: 120, dy: -75 });
-    const { cx, cy, c, s, unit, up, depth, target } = camera;
-    for (const room of rooms) {
-      const x = cx + (room.x * c - room.z * s) * unit;
-      const y = cy + ((room.x * s + room.z * c) * up + (target[1] - FLOOR_Y) * depth) * unit;
-      assert.equal(apartmentHit(camera, x, y), room.id);
-    }
-    assert.equal(apartmentHit(camera, -10000, 0), undefined);
-    assert.deepEqual([...apartmentWalls(quarter)].sort(), [s > 0 ? 'W' : 'E', c > 0 ? 'N' : 'S'].sort());
-  }
-}
-for (const room of rooms) {
-  const { anchor, neighbors } = focusApartment(rooms, room.id);
-  assert.equal(anchor, room);
-  assert.equal(neighbors.length, PLAN_ROOMS.length - 1);
+for (const anchor of rooms) {
+  assert.equal(apartmentRoomAt(anchor.x, anchor.z), anchor.id);
   const stops = rooms.map(other => {
     const p = projectWorld([anchor.x - other.x, .9, anchor.z - other.z], 380);
     return { id: other.id, x: p.x * APARTMENT_ZOOM, y: p.y * APARTMENT_ZOOM };
   });
-  assert.equal(nearestApartmentStop(stops, 0, 0).id, room.id);
-  for (const neighbor of neighbors) {
-    const projected = projectWorld([neighbor.x, .9, neighbor.z], 380);
+  assert.equal(nearestApartmentStop(stops, 0, 0).id, anchor.id);
+  for (const neighbor of rooms) {
+    if (neighbor === anchor) continue;
+    const projected = projectWorld([neighbor.x - anchor.x, .9, neighbor.z - anchor.z], 380);
     const point = dragApartment(apartmentBoundary(stops), -projected.x * APARTMENT_ZOOM, -projected.y * APARTMENT_ZOOM);
     assert.equal(nearestApartmentStop(stops, point.x, point.y).id, neighbor.id);
-    const original = rooms.find(other => other.id === neighbor.id);
-    for (const [i, entry] of neighbor.entries.entries()) {
-      close(anchor.x + entry.position[0], original.entries[i].position[0]);
-      close(anchor.z + entry.position[2], original.entries[i].position[2]);
-      close(entry.heading, original.entries[i].heading);
-    }
   }
 }
-
-const ref = { current: home };
-let events = 0;
-const stop = watchFloorPlan(ref, () => events++);
-publishRoom(ref, 'bedroom', packs.suitePoppyKids);
-assert.equal(ref.current.bedroom, packs.suitePoppyKids);
-assert.equal(home.bedroom, packs.suiteBedroom);
-assert.equal(ref.current.kitchen, home.kitchen);
-stop();
-publishRoom(ref, 'bedroom');
-assert.equal(events, 1);
-assert.ok(!ref.current.bedroom);
-assert.equal(buildApartment(ref.current).length, PLAN_ROOMS.length);
-console.log('Verified apartment camera, active-room transforms, panning and isolated snapshot changes.');
+assert.equal(apartmentRoomAt(-10000, 0), undefined);
+assert.equal(JSON.stringify(packs), before, 'Building the apartment must not modify a saved pack');
+const finishes = buildApartment({ kitchen: { wallId: 'room3', floorId: 'room26' }, bedroom: { wallId: 'room5' } });
+assert.equal(finishes.find(r => r.id === 'kitchen').floorId, 'room26');
+assert.equal(finishes.find(r => r.id === 'kitchen').wallId, 'room3');
+assert.equal(finishes.find(r => r.id === 'bedroom').floorId, 'room5');
+assert.equal(finishes.find(r => r.id === 'office').floorId, 'room1');
+console.log('Verified room selection, panning and independent wall and floor finishes.');
 
 const { normalizeApartmentLayouts } = load('@/utils/home-rooms');
 const { windowSides, isWindowFixture } = load('@/utils/apartment-windows');
@@ -458,7 +418,6 @@ const { isFree: freeInRoom } = load('@/utils/native-room-collisions');
 const layoutFor = id => apartmentObjects(home, id);
 const snapshot = layout => layout.objects.map(o => [layout.targets.get(o.instanceId), o.modelId, o.position]);
 const fixed = snapshot(layoutFor('diningRoom'));
-assert.ok(buildApartment(home, 0, APARTMENT_ORIGIN).every(room => !room.entries.length));
 const { clear } = apartmentClearance(home, home.kitchen.catScale);
 const cameraStop = id => ({ ...roomOffset(APARTMENT_ORIGIN, id, APARTMENT_ZOOM), scale: APARTMENT_ZOOM });
 for (const from of PLAN_ROOMS) {

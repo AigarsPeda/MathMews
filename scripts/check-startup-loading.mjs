@@ -11,30 +11,45 @@ function execute(file, require, extra = {}) {
 }
 const cachePolicies = [];
 const assetMocks = {
-  '@/constants/cat-decorations': { CAT_DECORATION_CATALOG: { a: { source: 1 }, b: { source: 2 }, c: { source: 3 } } },
   '@/constants/cat-skins': { CAT_SKIN_PREVIEWS: {} },
-  '@/constants/cat-beds': { CAT_BED_SOURCES: { duplicate: 1 } },
-  '@/constants/cat-rooms': { CAT_ROOM_SOURCES: {} },
   '@/assets/3d/native/cat-orange.glb': 1,
-  '@/constants/cat-toys': { CAT_TOY_SOURCES: {} },
   'react-native': { Platform: { OS: 'ios' }, Image: {resolveAssetSource:id=>({uri:String(id)})} },
-  'expo-asset': { Asset: { fromModule: id => ({ downloaded: false, uri: String(id), width: id === 1 ? 256 : 2048, height: id === 1 ? 256 : 2048, downloadAsync: async () => { if (id === 2) throw Error('offline'); } }) } },
+  'expo-asset': { Asset: { fromModule: id => ({ type: 'png', downloaded: false, uri: String(id), width: id === 1 ? 256 : 2048, height: id === 1 ? 256 : 2048, downloadAsync: async () => { if (id === 2) throw Error('offline'); } }) } },
   'expo-image': { Image: { prefetch: async (uri, policy) => { cachePolicies.push([uri, policy]); return uri !== '3'; } } },
 };
-const assets = execute('utils/prefetch-game-assets.ts', id => { assert.ok(id in assetMocks, id); return assetMocks[id]; });
+let ids = [1,2,3,1];
+const mockRequire = id => { assert.ok(id in assetMocks, id); return assetMocks[id]; };
+const paths = new Set();
+mockRequire.context = (path, recursive, filter) => {
+  paths.add(path);
+  const items = path === '../assets/3d' ? ids : [];
+  const catalog = name => items[name];
+  catalog.keys = () => Object.keys(items);
+  return catalog;
+};
+let transform;
+assetMocks['react-native'].Image.resolveAssetSource.addCustomSourceTransformer = fn => { transform = fn; };
+const assets = execute('utils/prefetch-game-assets.ts', mockRequire);
 const reports = [];
 await assets.prefetchGameAssets(progress => reports.push(progress));
 const final = reports.at(-1);
+assert.equal(paths.size,4);
+assert.ok(paths.has('../assets/video') && paths.has('../assets/icons') && paths.has('../components/puzzle/result-scenes/media'));
 assert.equal(final.total, 3, 'Duplicate asset modules must not inflate progress');
 assert.equal(final.completed, 3, 'Failed downloads must settle rather than hang startup');
 assert.equal(final.failed, 2, 'Only successful assets count as ready');
 assert.equal(final.completed - final.failed, 1);
 assert.deepEqual(cachePolicies, [["1", "memory-disk"], ["3", "disk"]], "Small thumbnails warm memory while large images stay on disk");
 
+const coats = assetMocks['@/constants/cat-skins'];
+coats.CAT_SKIN_PREVIEWS = { orange: 4, grey: 5, white: 6 };
+assert.deepEqual([...assets.collectGameAssetModules()].slice(0,4), [1,4,5,6],
+  'The model and the three onboarding portraits must precede store items');
+coats.CAT_SKIN_PREVIEWS = {};
+
 // A growing catalog must not turn startup into an unbounded decoded-image cache.
-assetMocks['@/constants/cat-decorations'].CAT_DECORATION_CATALOG = Object.fromEntries(
-  Array.from({length:250},(_,i)=>['item'+i,{source:i+10}]));
-assetMocks['expo-asset'].Asset.fromModule = id => ({downloaded:true,uri:String(id),width:256,height:256});
+ids = Array.from({length:250},(_,i)=>i+10);
+assetMocks['expo-asset'].Asset.fromModule = id => ({type:'png',downloaded:true,uri:String(id),width:256,height:256});
 let inFlight=0,maxInFlight=0;
 cachePolicies.length=0;
 assetMocks['expo-image'].Image.prefetch = async (uri,policy) => {
@@ -47,6 +62,23 @@ assert.ok(memoryCount*256*256<=12_000_000,'Catalog growth cannot exceed the deco
 assert.ok(cachePolicies.some(([,policy])=>policy==='disk'),'Remaining assets still prefetch on disk');
 assert.ok(maxInFlight<=12,'Startup image work stays in bounded batches');
 
+// Exercise the URL paths used in Metro and in a bundled Android build.
+assetMocks['react-native'].Platform.OS = 'android';
+ids = [1,2,3,4,5];
+assetMocks['react-native'].Image.resolveAssetSource = id => ({uri:id===2 ? 'http://localhost/preview.png' : id>=4 ? 'http://localhost/'+id : 'drawable_name'});
+const downloads=[];
+assetMocks['expo-asset'].Asset.fromModule = id => ({
+  type:id===1?'glb':id===4?'webp':id===5?'mp4':'png',hash:'asset'+id,width:128,height:128,downloaded:false,
+  async downloadAsync(){ downloads.push(id); this.downloaded=true; this.localUri='file://cache/'+id; },
+});
+cachePolicies.length=0;
+await assets.prefetchGameAssets(progress => reports.push(progress));
+assert.deepEqual(downloads,[3,4,5],'Open packaged models in place, download remote media once, and skip duplicate image transfers');
+assert.equal(transform({asset:{hash:'asset4'},fromSource:uri=>uri}),'file://cache/4');
+assert.equal(transform({asset:{hash:'unknown'}}),undefined);
+assert.deepEqual(cachePolicies,[['http://localhost/preview.png','memory-disk']]);
+assert.equal(reports.at(-1).failed,0,'Local resources need no network URL');
+
 let report, finish, timeout, cleared = false;
 const gate = execute('lib/init-game-asset-prefetch.ts', () => ({ prefetchGameAssets: callback => {
   report = callback;
@@ -55,7 +87,10 @@ const gate = execute('lib/init-game-asset-prefetch.ts', () => ({ prefetchGameAss
 } }), { setTimeout: callback => { timeout = callback; return 1; }, clearTimeout: () => { cleared = true; } });
 let events = 0;
 const unsubscribe = gate.subscribeGameAssetLoading(() => events++);
+const firstDeadline = timeout;
 report({ completed: 1, total: 3, failed: 0 });
+assert.notEqual(firstDeadline,timeout,'A completed file renews the stall deadline');
+assert.equal(gate.getGameAssetLoadingSnapshot().mayContinue,false);
 timeout();
 const partial = gate.getGameAssetLoadingSnapshot();
 assert.equal(partial.mayContinue, true, 'Slow downloads must not block gameplay forever');

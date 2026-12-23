@@ -378,80 +378,22 @@ assert.equal(normalizePlacedDecorations([{ ...bathDoor, doorDestination: 'outsid
 assert.equal(normalizePlacedDecorations([{ ...bathDoor, decorationId: 'plantPotted' }])[0].doorDestination, undefined, 'Only door sprites can connect rooms');
 assert.equal(parseGameSaveFromValue(start).save.pet.homeRoomId, 'livingRoom', 'Old saves retain their room as the living room');
 {
-  const { renameHomeRoom, homeRoomName, ROOM_NAME_LIMIT } = load('@/utils/home-room-names');
-  const studio = renameHomeRoom(reopenedHouse, 'bathroom', '  Mākslas\n  studija  ');
-  assert.equal(studio.homeRoomNames.bathroom, 'Mākslas studija');
-  assert.equal(studio.homeRooms, reopenedHouse.homeRooms);
-  assert.equal(studio.homeRoomId, reopenedHouse.homeRoomId);
-  assert.equal(studio.catHomeRoomId, reopenedHouse.catHomeRoomId);
-  assert.equal(reopenedHouse.homeRoomNames, undefined);
-  const named = renameHomeRoom(studio, 'bedroom', 'Bērnu istaba');
+  const { homeRoomName, ROOM_NAME_LIMIT } = load('@/utils/home-room-names');
+  const named = { ...reopenedHouse, homeRoomNames: { bedroom: 'Bērnu istaba', bathroom: '  Mākslas\n  studija  ' } };
   const saved = parseGameSaveFromValue({ ...start, pet: switchHomeRoom(named, 'bedroom') }).save.pet;
   assert.deepEqual({ ...saved.homeRoomNames }, { bedroom: 'Bērnu istaba', bathroom: 'Mākslas studija' });
   assert.equal(previewHomeRoom(saved, 'livingRoom').homeRoomNames, saved.homeRoomNames);
-  assert.equal(renameHomeRoom(saved, 'hall', 'Invalid'), saved);
-  const reset = renameHomeRoom(saved, 'bedroom', '');
-  assert.equal(homeRoomName('bedroom', reset.homeRoomNames, () => 'Bedroom'), 'Bedroom');
-  assert.equal(homeRoomName('bedroom', reset.homeRoomNames, () => 'Guļamistaba'), 'Guļamistaba');
-  assert.equal(homeRoomName('bathroom', reset.homeRoomNames, () => 'Bathroom'), 'Mākslas studija');
-  assert.equal(renameHomeRoom(reset, 'bathroom', '  ').homeRoomNames, undefined);
+  assert.equal(homeRoomName('kitchen', saved.homeRoomNames, () => 'Kitchen'), 'Kitchen');
+  assert.equal(homeRoomName('kitchen', saved.homeRoomNames, () => 'Virtuve'), 'Virtuve');
+  assert.equal(homeRoomName('bathroom', saved.homeRoomNames, () => 'Bathroom'), 'Mākslas studija');
   const invalid = { bedroom: 7, hallway: '???', kitchen: '   ', bathroom: 'a'.repeat(ROOM_NAME_LIMIT - 1) + '🐱' };
   const clean = parseGameSaveFromValue({ ...start, pet: { ...start.pet, homeRoomNames: invalid } }).save.pet;
   assert.deepEqual({ ...clean.homeRoomNames }, { bathroom: 'a'.repeat(ROOM_NAME_LIMIT - 1) });
-  console.log('Verified custom room names, independent resets, translated defaults and save normalization.');
+  console.log('Verified legacy room names, translated defaults and save normalization.');
 }
 const { getPlacedDecorationWallFlipped } = load('@/constants/decoration-variants');
 const { updatePlacedDecorationOffsetByInstance, updatePlacedDecorationWallFlipByInstance } = load('@/utils/room-placement');
 const { CAT_DECORATION_CATALOG, isImageDecorationEntry } = load('@/constants/cat-decorations');
-{
-  const { buildNativeRoomWorld } = load('@/utils/native-room-world');
-  const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
-  const { FLOOR_PLAN_MODELS } = load('@/constants/floor-plan-models');
-  const room = buildNativeRoomWorld({ width: 360, height: 390, petSize: 48, sizeScale: 1.15,
-    bedId: 'green', bedRotationDegrees: 30, decorations: [
-      { instanceId: 'seat', decorationId: 'sofaA', rotationIndex: 1, rotationDegrees: 35, scale: 1.3, offset: { x: .2, y: .1 } },
-      { instanceId: 'mat', decorationId: 'carpetRound', scale: 3, offset: { x: 0, y: .24 } },
-      { instanceId: 'window', decorationId: 'windowOakWide', offset: { x: .1, y: -.3 } },
-      { instanceId: 'books', decorationId: 'booksPile', offset: { x: .4, y: .2 } },
-    ], toys: [{ instanceId: 'ball', toyId: 'blueBall', offset: { x: 0, y: .3 } }],
-  });
-  const before = JSON.stringify(room);
-  for (const slot of PLAN_ROOMS) {
-    const empty = projectPlanRoom(slot, undefined, 32, false);
-    assert.equal(empty.items.length, 0);
-    assert.equal(empty.depth, slot.depth * 32);
-    assert.equal(empty.cat, false);
-    const plan = projectPlanRoom(slot, { ...room, floorId: 'room34' }, 32, true);
-    assert.ok(plan.cat);
-    assert.equal(!!plan.door, !slot.social);
-    assert.ok(plan.floor.endsWith('floor34.webp'));
-    assert.deepEqual(Array.from(plan.items, item => item.id), ['mat', 'bed', 'seat']);
-    const seat = room.objects.find(o => o.instanceId === 'seat'), item = plan.items[2];
-    assert.ok(item.source.endsWith('/sofaB.webp'), 'Use the actual rotated model variant');
-    assert.equal(item.size, FLOOR_PLAN_MODELS.sofaB.span * seat.scale * 32);
-    assert.equal(item.rotation, -seat.heading);
-    const [x, , z] = seat.position;
-    assert.ok(Math.abs(item.left + item.size / 2 - (x + slot.x - slot.left) * 32) < 1e-6);
-    assert.ok(Math.abs(item.top + item.size / 2 - (z + slot.z - slot.top) * 32) < 1e-6);
-  }
-  assert.equal(JSON.stringify(room), before, 'Projecting the floor plan must not move or reorder real objects');
-  const obstacle = (left, top, right, bottom) => ({
-    ...room.objects[0], solid: true, min: [left, 0, top], max: [right, 1, bottom],
-  });
-  const entrance = (...objects) => projectPlanRoom(PLAN_ROOMS[0], { ...room, objects }, 1, false);
-  const atDoor = obstacle(-1.3, 1.2, .5, 2.5);
-  const clear = entrance();
-  for (const blocker of [atDoor, { ...atDoor, modelId: 'bedroomRug' },
-    obstacle(-2.5, 1.4, 2.5, 2.5), obstacle(-2.5, -2.5, 2.5, 2.5)]) {
-    const filled = entrance(blocker);
-    assert.deepEqual(filled.door, clear.door, 'A saved layout cannot rotate the apartment or move a shared door');
-    assert.ok(filled.door.x - filled.left - filled.door.width / 2 > 5, 'Door lies outside even a fully occupied furnishing area');
-    assert.ok(filled.door.x - filled.left + filled.door.width / 2 < PLAN_ROOMS[0].width, 'The entire door fits the shared wall');
-    assert.equal(filled.left, clear.left);
-    assert.equal(filled.top, clear.top);
-  }
-  console.log('Verified the live floor plan, floor finishes, scales, rotations, clear doorways and overfilled layouts.');
-}
 {
   const { buildNativeRoomWorld, FLOOR_Y } = load('@/utils/native-room-world');
   const { buildRugSurfaces, rollingToyPosition } = load('@/utils/native-ground-support');

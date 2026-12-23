@@ -1121,11 +1121,15 @@ mocks['@/hooks/use-filament-shared-value'] = { useFilamentSharedValue: value => 
 mocks['@/components/recovery/RecoveryBoundary'] = { RecoveryBoundary: 'RecoveryBoundary' };
 mocks['@/components/recovery/SceneLoadGuard'] = { SceneLoadGuard: 'SceneLoadGuard' };
 mocks['@/lib/graphics-mode'] = { enableSimpleGraphicsForSession() {} };
-const { NativeRoomSurface: NativeRoomScene } = load('@/components/pet/native/NativeRoomScene');
+const { NativeRoomSurface: NativeRoomScene, NativeRoomScene: GuardedRoom } = load('@/components/pet/native/NativeRoomScene');
 const bowlRoom = w.buildNativeRoomWorld({ ...base, decorations: [{ decorationId: 'bowlBlue', instanceId: 'meal', offset: { x: .2, y: .3 } }] });
 slots = []; cursor = 0;
-NativeRoomScene({ world: { ...bowlRoom, width: 0 } });
-assert.equal(startupVisualReadiness.at(-1), false, 'An unmeasured room must reserve its startup hold before mounting Filament');
+for (const width of [0, 390]) {
+  cursor = 0;
+  const guard = GuardedRoom({ world: { ...bowlRoom, width } }).props.children;
+  guard.type(guard.props);
+  assert.equal(startupVisualReadiness.at(-1), false, 'The same startup hold spans layout and asynchronous engine initialization');
+}
 function sceneChildren(props) {
   slots = []; cursor = 0;
   const scene = NativeRoomScene(props).props.children.props.children;
@@ -1222,7 +1226,8 @@ function renderCachedScene(props) {
   effects.forEach(fn => fn()); return children;
 }
 function paintFrame() { sceneRender({ timeSinceLastFrame: 1 / 60 }); }
-const cachedProps = { ...sceneMeal, paused: true, catPresent: false, onSceneReady,
+const warmupStages = [];
+const cachedProps = { ...sceneMeal, paused: true, catPresent: false, onSceneReady, onLoadStage: stage => warmupStages.push(stage),
   worldClock: { worldMs: 23 * 3_600_000, realMs: Date.now(), speed: 60 } };
 preparedCat.state='loading';
 let cached = renderCachedScene(cachedProps);
@@ -1239,10 +1244,13 @@ paintFrame();paintFrame();paintFrame();renderCachedScene(cachedProps);
 assert.equal(sceneReady,0,'A cached empty room must also finish preparing its incoming cat asset');
 preparedCat.state='loaded';
 renderCachedScene(cachedProps);
+const loadedStage = warmupStages.at(-1);
 assert.equal(sceneReady, 0, 'Loading the room asset is not a drawn frame');
 paintFrame(); renderCachedScene(cachedProps);
+assert.equal(warmupStages.at(-1), loadedStage + 1, 'The first GPU drawing turn renews the stall deadline');
 assert.equal(sceneReady, 0, 'One drawing turn still retains the outgoing scene');
 paintFrame(); renderCachedScene(cachedProps);
+assert.equal(warmupStages.at(-1), loadedStage + 2, 'The second warmup frame counts as progress too');
 assert.equal(sceneReady, 0, 'Startup remains covered until the native scene has drawn twice');
 paintFrame(); renderCachedScene(cachedProps);
 assert.equal(sceneReady, 1);

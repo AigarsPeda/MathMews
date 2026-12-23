@@ -60,9 +60,9 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: GameColors.text,
   },
-  shortcut: { alignItems: "center", minWidth: moderateScale(64), gap: moderateScale(4) },
+  shortcut: { alignItems: "center", minWidth: moderateScale(48), flexShrink: 1, gap: moderateScale(4) },
   shortcutCircle: { width: moderateScale(48), height: moderateScale(48), borderRadius: moderateScale(24),
     borderWidth: 1, borderColor: GameColors.cardBorder, backgroundColor: GameColors.background,
     alignItems: "center", justifyContent: "center" },
-  shortcutLabel: { fontSize: moderateScale(11), lineHeight: moderateScale(16), fontWeight: "600", color: GameColors.textMuted },
+  shortcutLabel: { fontSize: moderateScale(11), lineHeight: moderateScale(16), fontWeight: "600", textAlign: "center", color: GameColors.textMuted },
 });

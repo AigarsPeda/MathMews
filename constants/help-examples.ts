@@ -7,9 +7,16 @@ import type { HelpTemplate, Puzzle } from '@/types/puzzle';
  * puzzle of that kind uses, so help explains the method and never shows the current puzzle's answer.
  * The help sheet plays the fixture's correct-answer proof (puzzleQADraft → CheckedPuzzleReveal 'worked').
  */
-export const MIGRATED_HELP_KEYS = ['coordinates', 'ratio', 'order_sort', 'route', 'area', 'perimeter', 'shapes', 'place_value', 'decimals', 'percent', 'measure_share', 'bars_total', 'bars_missing', 'bars_mean', 'multi_step', 'estimate', 'unit_price', 'discount', 'bars', 'capacity', 'grid_turn', 'grid_turn_back', 'grid_flip', 'grid_flip_across', 'symmetry', 'volume', 'grid_moves', 'clock', 'money', 'fraction_of_set', 'fraction_line', 'fraction_parts', 'fraction_sort', 'fraction_equivalent', 'fraction_compare', 'pattern', 'compare', 'number_line', 'target', 'add', 'subtract', 'multiply', 'divide', 'machine', 'balance', 'check_work'] as const;
+export const MIGRATED_HELP_KEYS = ['coordinates', 'ratio', 'order_sort', 'route', 'area', 'perimeter', 'shapes', 'place_value', 'decimals', 'percent', 'measure_share', 'bars_total', 'bars_missing', 'bars_mean', 'multi_step', 'estimate', 'unit_price', 'discount', 'bars', 'capacity', 'grid_turn', 'grid_turn_back', 'grid_flip', 'grid_flip_across', 'symmetry', 'volume', 'grid_moves', 'clock', 'money', 'fraction_of_set', 'fraction_line', 'fraction_parts', 'fraction_sort', 'fraction_equivalent', 'fraction_compare', 'pattern', 'compare', 'number_line', 'target', 'add', 'subtract', 'multiply', 'times_fours', 'times_fives', 'factor_fours', 'factor_fives', 'divide', 'machine', 'balance', 'check_work'] as const;
 export type MigratedHelpKey = (typeof MIGRATED_HELP_KEYS)[number];
 const base = { difficulty: 'easy' as const, ageRange: [5, 7] as [number, number], hint: '', explanation: '' };
+
+function tableExample(key: MigratedHelpKey & HelpTemplate, rows: number, columns: number): Puzzle {
+  return { ...base, id: `help-example-${key}`, topic: 'times-tables', type: 'multiple_choice',
+    helpTemplate: key, question: `${rows} × ${columns} = ?`,
+    choices: [rows * columns, (rows - 1) * columns, (rows + 1) * columns].map(String), correctIndex: 0,
+    taskVisual: { kind: 'array', rows, columns, object: 'star', table: true } };
+}
 
 export const HELP_EXAMPLES: Record<MigratedHelpKey, Puzzle> = {
   coordinates: { ...base, id: 'help-example-coordinates', topic: 'spatial', type: 'coordinate_map', question: 'Where is (3, 2)?',
@@ -116,6 +123,10 @@ export const HELP_EXAMPLES: Record<MigratedHelpKey, Puzzle> = {
     choices: ['10', '9', '11'], correctIndex: 0, taskVisual: { kind: 'join', left: 4, right: 6, object: 'ribbon' } },
   subtract: { ...base, id: 'help-example-subtract', topic: 'subtraction', type: 'multiple_choice', question: 'There are 9 stars. Take away 4. How many are left?',
     choices: ['5', '6', '4'], correctIndex: 0, taskVisual: { kind: 'take_away', left: 9, right: 4, object: 'star' } },
+  times_fours: tableExample('times_fours', 3, 4),
+  times_fives: tableExample('times_fives', 2, 5),
+  factor_fours: tableExample('factor_fours', 3, 4),
+  factor_fives: tableExample('factor_fives', 2, 5),
   multiply: { ...base, id: 'help-example-multiply', topic: 'multiplication', type: 'multiple_choice', question: '3 rows of 3 mice. How many mice?',
     choices: ['9', '6', '12'], correctIndex: 0, taskVisual: { kind: 'array', rows: 3, columns: 3, object: 'mouse' } },
   divide: { ...base, id: 'help-example-divide', topic: 'division', type: 'fair_share', question: 'Share 6 cookies equally on 3 plates.',
@@ -141,7 +152,7 @@ export function helpTemplateFor(puzzle: Puzzle): HelpTemplate | "number_line" {
   switch (puzzle.topic) {
     case "addition": return "addition";
     case "subtraction": return "subtraction";
-    case "multiplication": return "multiplication";
+    case "times-tables": case "multiplication": return "multiplication";
     case "division": return "division";
     case "fractions": return "fraction_build";
     case "comparison": return "compare";
@@ -157,6 +168,7 @@ export function helpTemplateFor(puzzle: Puzzle): HelpTemplate | "number_line" {
 }
 
 const MIGRATED_TEMPLATES: Partial<Record<HelpTemplate | 'number_line', MigratedHelpKey>> = {
+  times_fours: 'times_fours', times_fives: 'times_fives', factor_fours: 'factor_fours', factor_fives: 'factor_fives',
   coordinate_map: 'coordinates', ratio_table: 'ratio', rate: 'ratio', order_numbers: 'order_sort', sort_buckets: 'order_sort', route_grid: 'route',
   bridge_positive: 'number_line', budget_plan: 'multi_step', multiply_subtract: 'multi_step', estimate: 'estimate',
   base_ten_build: 'place_value', base_ten_add: 'place_value', base_ten_subtract: 'place_value',

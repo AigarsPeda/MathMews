@@ -303,7 +303,7 @@ for (const destination of ['kitchen', 'bathroom', 'kidsRoom', 'office', 'diningR
   assert.equal(stages.filter(node => node.props.puzzleInvite).length, 1);
   assert.equal(visibleStage(house).props.puzzleInvite.clock, puzzleClock);
   assert.equal(visibleStage(house).props.homeRoomId, destination);
-  assert.equal(getCatHomeRoomId(game.pet), 'livingRoom', 'Arrow navigation does not carry the cat');
+  assert.equal(getCatHomeRoomId(game.pet), 'livingRoom', 'Browsing rooms does not carry the cat');
   assert.equal(new Set(stages.map(node => node.props.homeRoomId)).size, stages.length, 'Each room has only one native scene host');
   assert.equal(stages.length, 7, 'First visits reuse the seven preloaded scene hosts');
 }

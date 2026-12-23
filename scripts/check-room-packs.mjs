@@ -41,7 +41,7 @@ for (const id of ROOM_PACK_IDS) {
     for (const model of ['sofaLoft', 'livingDuo', 'livingPouf', 'chairSling', 'livingLowTable']) {
       assert.ok(spec.items.some(item => item.id === model));
       assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose');
-      assert.ok(Number.isInteger(index[model]) && Number.isInteger(index['plan:' + model]));
+      assert.ok(Number.isInteger(index[model]));
     }
   }
   if (id === 'suiteNursery') {
@@ -113,8 +113,6 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(spec.items.some(item => item.id === model));
       assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose');
       assert.ok(Number.isInteger(index[model]), model);
-      if (!['curtainLoft', 'bedroomLoftPanel', 'lampTableReading'].includes(model))
-        assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
   if (id === 'suiteModernBath') {
@@ -130,8 +128,6 @@ for (const id of ROOM_PACK_IDS) {
       if (model === 'bathroomWcAni' || model === 'plantB') continue;
       assert.equal(normalizeFurnitureColor(model, 'sage'), 'sage', model);
       assert.ok(Number.isInteger(index[model]), model);
-      if (/^(bathroomBathSpa|bathroomShowerSpa|bathroomSpaVanity)$/.test(model))
-        assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
   if (id === 'suiteModernKitchen') {
@@ -144,8 +140,6 @@ for (const id of ROOM_PACK_IDS) {
     for (const { id: model } of spec.items) {
       assert.equal(normalizeFurnitureColor(model, 'rose'), 'rose', model);
       assert.ok(Number.isInteger(index[model]), model);
-      if (/^kitchen(BarStool|Loft(Range|Sink|Pantry|Island))/.test(model))
-        assert.ok(Number.isInteger(index['plan:' + model]), model);
     }
   }
   if (id === 'suiteGraphiteKitchen') {
@@ -278,10 +272,6 @@ for (const id of ROOM_PACK_IDS) {
     assert.equal(world.objects.length, items.length);
     if (id === 'suiteNursery') {
       const piece = model => world.objects.find(item => item.modelId === model);
-      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
-      const floorPlan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.ok(floorPlan.door);
-      assert.equal(floorPlan.items.length, 6);
       assert.equal(piece('kidsChangingTable').wallAxis, undefined);
       assert.equal(piece('kidsTeddyShelf').wallAxis, 0);
       assert.equal(piece('lampCloud').wallAxis, 2);
@@ -315,10 +305,6 @@ for (const id of ROOM_PACK_IDS) {
     }
     if (id === 'suiteLilacKids') {
       const piece = model => world.objects.find(item => item.modelId === model);
-      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
-      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.ok(plan.door);
-      assert.equal(plan.items.length, 8);
       for (const model of ['computerMeadow', 'kidsPencils', 'lampTableMushroom'])
         assert.equal(piece(model).supportId, piece('deskStudio').instanceId);
       for (const model of ['windowOakWide', 'curtainLoft']) {
@@ -331,10 +317,6 @@ for (const id of ROOM_PACK_IDS) {
     }
     if (id === 'suitePoppyKids') {
       const piece = model => world.objects.find(item => item.modelId === model);
-      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
-      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.ok(plan.door);
-      assert.equal(plan.items.length, 7);
       assert.equal(piece('kidsSketchbook').supportId, piece('tablePoppy').instanceId);
       for (const model of ['computerStudio', 'plantPotted'])
         assert.equal(piece(model).supportId, piece('deskStudio').instanceId);
@@ -346,10 +328,6 @@ for (const id of ROOM_PACK_IDS) {
     }
     if (id === 'suiteCitrusKids') {
       const piece = model => world.objects.find(item => item.modelId === model);
-      const { PLAN_ROOMS, projectPlanRoom } = load('@/utils/home-floor-plan');
-      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.ok(plan.door);
-      assert.equal(plan.items.length, 10);
       const screen = piece('computerDual');
       assert.equal(screen.supportId, piece('deskCitrus').instanceId);
       assert.ok(screen.poweredOn && screen.max[1] < piece('kidsBookCubby').min[1]);
@@ -364,12 +342,8 @@ for (const id of ROOM_PACK_IDS) {
       assert.ok(items.every(item => Math.max(Math.abs(item.offset.x), Math.abs(item.offset.y)) <= 1));
     }
     if (id === 'suiteModernBath') {
-      const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
       const { buildRoomActivity } = load('@/utils/room-activities');
       const { catScreenPoint, prepareNativeStep, hasNativeArrived } = load('@/utils/native-room-world');
-      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.equal(plan.items.length, 6);
-      assert.ok(plan.door);
       for (const model of ['bathroomLightLedge', 'bathroomMirrorSpa'])
         assert.ok(world.objects.find(o => o.modelId === model).poweredOn);
       const options = { ...frame, petSize, decorations: saved.placedDecorations, toys: [], ownedToyIds: [],
@@ -412,10 +386,6 @@ for (const id of ROOM_PACK_IDS) {
     }
     if (id === 'suiteModernKitchen') {
       const piece = model => world.objects.find(item => item.modelId === model);
-      const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
-      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.equal(plan.items.length, 6, 'The plan includes three units, the island and two stools');
-      assert.ok(plan.social && !plan.door, 'The kitchen opens onto the living space');
       const sink = piece('kitchenLoftSink'), island = piece('kitchenLoftIsland');
       const cooker = piece('kitchenLoftRange'), pantry = piece('kitchenLoftPantry');
       for (const cabinet of [cooker, pantry]) {
@@ -439,10 +409,6 @@ for (const id of ROOM_PACK_IDS) {
     }
     if (id === 'suiteGraphiteKitchen') {
       const piece = model => world.objects.find(item => item.modelId === model);
-      const { projectPlanRoom, PLAN_ROOMS } = load('@/utils/home-floor-plan');
-      const plan = projectPlanRoom(PLAN_ROOMS.find(slot => slot.id === target), world, 32, true);
-      assert.equal(plan.items.length, 7);
-      assert.ok(plan.social && !plan.door);
       const counter = piece('kitchenGraphiteCounter'), sink = piece('kitchenGraphiteSink');
       const oven = piece('kitchenGraphiteOven'), pantry = piece('kitchenGraphitePantry');
       const island = piece('kitchenGraphiteIsland'), hood = piece('kitchenGraphiteHood');

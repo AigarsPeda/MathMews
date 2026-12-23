@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { Image, StyleSheet } from 'react-native';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
+import { CAT_SKIN_PREVIEWS, resolveCatSkinId } from '@/constants/cat-skins';
 import { useAnimationActivity } from '@/hooks/use-animation-activity';
 import type { PetPlaybackState } from '@/pet-display/types';
 
-type Props = { playback: PetPlaybackState; loop?: boolean; playing?: boolean; onReady?: () => void;
+type Props = { playback: PetPlaybackState; skinId?: string; loop?: boolean; playing?: boolean; onReady?: () => void;
   onAnimationComplete?: () => void; onStepComplete?: (index: number) => void };
 /** Care commands still finish when native animation is unavailable. */
 export function StaticCatDisplay(props: Props) {
@@ -30,5 +31,6 @@ export function StaticCatDisplay(props: Props) {
     }
     return () => timers.forEach(clearTimeout);
   }, [active, props.playback, props.loop, props.playing]);
-  return <Image source={require('@/assets/3d/cat-preview.png')} resizeMode="contain" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} />;
+  const source = props.skinId ? CAT_SKIN_PREVIEWS[resolveCatSkinId(props.skinId)] : require('@/assets/3d/cat-preview.png');
+  return <Image source={source} resizeMode="contain" style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} />;
 }

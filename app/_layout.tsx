@@ -1,8 +1,7 @@
 import "@/lib/init-splash-screen";
 import "@/lib/init-error-reporting";
 import "@/lib/init-game-asset-prefetch";
-import "@/components/branding/AnimatedSplashCat";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { addEventListener, clearInitialURL } from "expo-linking";
 import { RecoveryBoundary } from "@/components/recovery/RecoveryBoundary";
 import { AppRecoveryScreen } from "@/components/recovery/AppRecoveryScreen";
@@ -41,6 +40,7 @@ const GAME_DARK_THEME = { ...DarkTheme, colors: { ...DarkTheme.colors, backgroun
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const [catalogLoaded, setCatalogLoaded] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== "ios") return;
@@ -55,9 +55,9 @@ export default function RootLayout() {
       <SafeAreaProvider initialMetrics={INITIAL_SAFE_AREA}>
       <LocaleProvider>
         <AuthProvider>
-        <StoreCatalogSync />
+        <StoreCatalogSync onInitialSync={setCatalogLoaded} />
         <GameProvider>
-          <RecoveryBoundary scope="app-screen" fallback={(_, retry) => <AppRecoveryScreen retry={retry}/>}><SplashGate>
+          <RecoveryBoundary scope="app-screen" fallback={(_, retry) => <AppRecoveryScreen retry={retry}/>}><SplashGate catalogLoaded={catalogLoaded}>
             <IAPProvider>
             <PetDisplayProvider>
               <ExpoUIHost>
@@ -77,7 +77,8 @@ export default function RootLayout() {
                       statusBarStyle: colorScheme === "dark" ? "light" : "dark",
                     }}
                   >
-                    <Stack.Screen name="index" options={{ headerShown: false }} />
+                    {/* Both entry screens have a light safe area even in dark mode. */}
+                    <Stack.Screen name="index" options={{ headerShown: false, statusBarStyle: "dark" }} />
                     <Stack.Screen
                       name="puzzles"
                       options={{ headerShown: false, statusBarStyle: "dark", contentStyle: { backgroundColor: "#FFFFFF" } }}
@@ -93,7 +94,7 @@ export default function RootLayout() {
                     <Stack.Screen name="store" options={{ headerShown: false, animationDuration: 220 }} />
                     <Stack.Screen
                       name="onboarding/name-pet"
-                      options={{ headerShown: false }}
+                      options={{ headerShown: false, statusBarStyle: "dark" }}
                     />
                   </Stack>
                   <WalletSyncNotice />

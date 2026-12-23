@@ -69,7 +69,8 @@ try {
   // A cold JS load includes the freshly created Expo Router route. An existing
   // runtime can otherwise keep a cached route manifest and show Unmatched Route.
   await run('xcrun', ['simctl', 'terminate', device, 'com.mathmews.app']).catch(() => {});
-  await run('xcrun', ['simctl', 'launch', device, 'com.mathmews.app']);
+  // Keep the floating Expo menu from intercepting puzzle drags and taps during this launch.
+  await run('xcrun', ['simctl', 'launch', device, 'com.mathmews.app', '-EXDevMenuShowFloatingActionButton', 'NO']);
   // A native readiness check avoids racing the root's launch-URL reset and
   // loading gate. Send the isolated fixture link after Home is interactive.
   if (teachingTests || layoutTests || catPlanTests || actionMotionTests || everydayTests || bridgeFeedbackTests || bridgeTests || geometryTests || placeValueTests || fractionModelTests || decimalModelTests || pathTests) {

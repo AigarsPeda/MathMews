@@ -225,20 +225,85 @@ const boundary=new RecoveryBoundary({scope:'room',children:'game',fallback:(_,re
 boundary.state=RecoveryBoundary.getDerivedStateFromError(new Error('Scene failure'));
 boundary.componentDidCatch(boundary.state.error,{componentStack:'Room'});assert.equal(reports.length,1);
 boundary.render().retry();assert.equal(boundary.render(),'game','Retry preserves parent game state');
-let timeout, sceneActive = true;
+let timeout, sceneActive = true, fallbacks = 0;
+const sceneReports=[];
 const h=hookHarness();const {SceneLoadGuard}=execute('components/recovery/SceneLoadGuard.tsx',{
   react:h.react,'react/jsx-runtime':{jsx},
   "@/hooks/use-animation-activity": { useAnimationActivity: () => ({active:sceneActive}) },
+  '@/lib/app-diagnostics':{reportAppError:(...args)=>sceneReports.push(args)},
 },{setTimeout:fn=>{timeout=fn;return 1;},clearTimeout(){}});
-h.render(()=>SceneLoadGuard({ready:false,children:'loading'}));h.mount();timeout();
-assert.throws(()=>h.render(()=>SceneLoadGuard({ready:false,children:'loading'})),/20 seconds/);
-assert.equal(h.render(()=>SceneLoadGuard({ready:false,stage:1,children:'furnishing'})),'furnishing','A loaded shell gives the other six rooms a fresh deadline');
-assert.equal(h.render(()=>SceneLoadGuard({ready:true,children:'ready'})),'ready');h.unmount();
+const scene=(children,stage=0,ready=false)=>h.render(()=>SceneLoadGuard({ready,stage,children,scope:'room',onStall:()=>fallbacks++}));
+scene('loading');h.mount();timeout();
+assert.equal(scene('loading'),null,'Release the stalled renderer without throwing a render error');h.mount();
+assert.equal(fallbacks,1);assert.equal(sceneReports[0][0],'room');assert.match(sceneReports[0][1],/20 seconds/);
+assert.equal(scene('furnishing',1),'furnishing','A loaded shell gives the other six rooms a fresh deadline');
+assert.equal(scene('ready',1,true),'ready');h.unmount();
 sceneActive = false;
-assert.equal(h.render(()=>SceneLoadGuard({ready:false,children:'covered'})),'covered','Covered scenes must not trigger recovery');
+assert.equal(scene('covered'),'covered','Covered scenes must not trigger recovery');
 h.mount();h.unmount();sceneActive=true;
-assert.equal(h.render(()=>SceneLoadGuard({ready:false,children:'resuming'})),'resuming','Returning to Home gets a fresh loading deadline');
+assert.equal(scene('resuming'),'resuming','Returning to Home gets a fresh loading deadline');
+assert.equal(fallbacks,1);
 
+// Exercise the real preview and timer while the engine, model or first frame stalls.
+for (const stage of [0,1,2,'paint']) {
+  const preview=hookHarness(), holds=[], notes=[];
+  preview.react.useCallback=(fn,deps)=>preview.react.useMemo(()=>fn,deps);
+  const activity={useAnimationActivity:()=>({active:true})};
+  let expire;
+  const guard=execute('components/recovery/SceneLoadGuard.tsx',{
+    react:preview.react,'@/hooks/use-animation-activity':activity,
+    '@/lib/app-diagnostics':{reportAppError:scope=>notes.push(scope)},
+  },{setTimeout:(fn,ms)=>{assert.equal(ms,20000);expire=fn;return 1;},clearTimeout(){}});
+  const {NativeCatDisplay}=execute('components/pet/native/NativeCatDisplay.tsx',{
+    react:preview.react,'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':{Pressable:'Pressable',StyleSheet:{flatten:value=>value}},
+    'react-native-filament':{FilamentScene:'Scene',useFilamentContext:()=>({camera:{lookAt(){},setOrthographicProjection(){}}})},
+    './NativeCatActor':{useCatModel:()=>({state:'loaded'}),NativeCatActor:'Actor'},
+    'react-native-worklets-core':{useSharedValue:value=>preview.react.useMemo(()=>({value}),[]),Worklets:{createRunOnJS:fn=>fn}},
+    '@/components/recovery/RecoveryBoundary':{RecoveryBoundary:'Boundary'},
+    '@/components/recovery/SceneLoadGuard':guard,'@/hooks/use-animation-activity':activity,
+    '@/contexts/StartupVisualContext':{useStartupVisualReady:value=>holds.push(value)},
+    '@/lib/graphics-mode':{useGraphicsMode:()=>'3d',enableSimpleGraphicsForSession:()=>assert.fail('The room must retain 3D')},
+    './StaticCatDisplay':{StaticCatDisplay:'Still'},
+  });
+  let readyCount=0;
+  const display=()=>NativeCatDisplay({width:64,skinId:'grey',playback:{kind:'segment'},onReady:()=>readyCount++});
+  preview.render(display).props.onLayout();
+  const render=()=>preview.render(()=>{
+    const surface=display().props.children.props.children;
+    return surface.type(surface.props);
+  });
+  const engine=render();preview.mount();
+  if(stage==='paint'){
+    const portrait=()=>preview.render(()=>{
+      const surface=display().props.children.props.children;
+      const scene=surface.type(surface.props).props.children;
+      return scene.type(scene.props);
+    });
+    const first=portrait();
+    first.props.renderCallback();
+    first.props.children[1].props.onReady();
+    const draw=portrait().props.renderCallback;
+    draw(); draw();
+    assert.equal(readyCount,0,'An actor pose alone is too early to reveal the preview');
+    draw(); draw();
+    assert.equal(readyCount,1,'Release the cover once, after three rendered frames');
+    portrait();
+    assert.equal(holds.at(-1),true);
+    preview.unmount();
+    continue;
+  }
+  if(stage){
+    engine.props.children.props.onLoadStage(stage);
+    expire();
+    assert.equal(render().type,'Scene','A previous deadline cannot discard a progressing portrait');
+    preview.mount();
+  }
+  expire();
+  const still=render();preview.mount();
+  assert.equal(still.type,'Still');assert.equal(still.props.skinId,'grey');
+  assert.equal(holds.at(-1),true,'A slow portrait releases the startup cover');
+  assert.deepEqual(notes,['cat-preview']);preview.unmount();
+}
 
 // A root failure during startup must expose the recovery controls, not leave a native splash on top.
 const ah=hookHarness();let hideSplash=0,recoveryFrame;
@@ -298,6 +363,7 @@ const clips=JSON.parse(fs.readFileSync('scripts/3d/clips.json','utf8'));
 const {StaticCatDisplay}=execute('components/pet/native/StaticCatDisplay.tsx',{
  react:sh.react,'react/jsx-runtime':{jsx},'react-native':{Image:'Image',StyleSheet:{absoluteFill:{}}},
  '@/constants/cat-animation-clips':{CAT_ANIMATION_CLIPS:clips},'@/hooks/use-animation-activity':{useAnimationActivity:()=>({active:true})},
+ '@/constants/cat-skins':{CAT_SKIN_PREVIEWS:{grey:2,white:3},resolveCatSkinId:id=>id},
  '@/assets/3d/cat-preview.png':1,
 },{setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){}});
 const playback={kind:'scenario',steps:[{assetKey:'excited'},{assetKey:'eating'}]};
@@ -305,6 +371,9 @@ const portrait=sh.render(()=>StaticCatDisplay({playback,onReady:()=>ready++,onSt
 assert.equal(portrait.props.style[1].width,"100%","Intrinsic PNG dimensions must not overflow the cat slot");
 assert.equal(ready,1);timers.forEach(({fn})=>fn());assert.equal(steps.join(','),'0,1');assert.equal(completed,1);
 assert.ok(timers[1].ms>timers[0].ms,'Fallback care scenarios preserve step ordering');sh.unmount();
+for (const [skinId,source] of [['grey',2],['white',3]]) {
+  assert.equal(sh.render(()=>StaticCatDisplay({playback,skinId})).props.source,source,'Fallback previews preserve the chosen coat');
+}
 console.log('Verified rejected/synchronous loads, cancelled resources, frame stop/recovery, late surfaces, retry, stalled scenes, bounded local reports, graphics persistence, engine limits and fallback care completion.');
 
 for (const staleBeforeLoad of [false,true]) {

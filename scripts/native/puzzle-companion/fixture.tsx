@@ -65,7 +65,7 @@ function CompanionPage({ pageNumber, onReset }: { pageNumber: number; onReset: (
     </ScrollView>
     <ResultOverlay key={puzzleNumber} visible={visible} correct={correct} petType={pet.type} catSkinId={pet.catSkinId} petName="Minka"
       petMood={correct ? "correct" : "incorrect"} catReaction={reaction ?? message.reaction} encouragement={language.t(`puzzleCompanion.${message.key}`,{count:message.count})}
-      message={language.t(lessonFinal ? "learning.bossComplete" : correct ? "play.greatJob" : "play.goodTry")}
+      message={language.t(lessonFinal ? "learning.practiceComplete" : correct ? "play.greatJob" : "play.goodTry")}
       detail={scenario === "long" ? "Count each group once, then put them together. ".repeat(18) + "End of the clue." : correct ? "4 + 3 = 7." : "Count each group once, then put them together."}
       continueLabel={scenario === "stage" ? language.t("learning.nextStage") : undefined}
       coinsEarned={correct ? 4 : 0} onContinue={()=>{setContinued(n=>n+1);setVisible(false);if(advancing)router.replace({pathname:pathname as "/play",params:{puzzle:String(puzzleNumber+1)}});}}

@@ -12,7 +12,7 @@ import type { PuzzleCatReaction } from "@/constants/puzzle-cat-reactions";
 import { moderateScale } from "@/utils/scale";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 
 type ResultOverlayProps = {
   visible: boolean;
@@ -26,6 +26,8 @@ type ResultOverlayProps = {
   artwork?: ReactNode;
   challengeClock?: ReactNode;
   message: string;
+  /** The animation already celebrates ordinary correct answers. */
+  praiseOnly?: boolean;
   detail: string;
   summary?: string;
   decorationLessonId?: string;
@@ -53,6 +55,7 @@ export function ResultOverlay({
   artwork,
   challengeClock,
   message,
+  praiseOnly,
   detail,
   summary,
   decorationLessonId,
@@ -68,9 +71,12 @@ export function ResultOverlay({
   coins = 0,
 }: ResultOverlayProps) {
   const { t } = useTranslation();
+  const { fontScale } = useWindowDimensions();
   const actionHandled = useRef(false);
   const pendingAction = useRef<"continue" | "home" | null>(null);
   const [closing, setClosing] = useState(false);
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [actionsHeight, setActionsHeight] = useState(0);
   if (!visible && closing) setClosing(false);
   useEffect(() => {
     if (visible) {
@@ -99,58 +105,63 @@ export function ResultOverlay({
     else if (action === "continue") onContinue();
   };
 
+  const pending = correct && pendingCoins > 0;
+  const measuredHeight = bodyHeight && actionsHeight ? bodyHeight + actionsHeight : undefined;
+  const planReward = !!decorationLessonId && !!onGoHome;
   return (
-    <AppBottomSheet backgroundColor={GameColors.background} visible={visible && !closing} onClose={continueOnce} onDismissComplete={handleDismissComplete} expanded>
-      {contentHeight => <View style={[styles.screen, contentHeight !== undefined && { height: contentHeight, flex: 0 }]}>
+    <AppBottomSheet backgroundColor={GameColors.background} visible={visible && !closing} onClose={continueOnce}
+      onDismissComplete={handleDismissComplete} expanded preferredContentHeight={artwork ? measuredHeight : undefined}>
+      {/* A live Dynamic Type change can leave the presented sheet's text at its previous bounds. */}
+      {contentHeight => <View key={fontScale} style={[styles.screen, contentHeight !== undefined && { height: contentHeight, flex: 0 }]}>
         <PuzzleHeaderGlow color={GameColors.rewardGlow} />
-        <ScrollView style={styles.body} nestedScrollEnabled={Platform.OS === "android"} contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.body} nestedScrollEnabled={Platform.OS === "android"} contentContainerStyle={styles.card}
+          onContentSizeChange={(_, height) => setBodyHeight(height)}>
           {artwork}
-          {decorationLessonId ? <CatPlanDecoration lessonId={decorationLessonId} earned /> : !artwork && <PuzzleCatCompanion key={`${visible}-${petMood}-${catReaction}-${encouragement}`} petType={petType}
+          {!artwork && !decorationLessonId && <PuzzleCatCompanion key={`${visible}-${petMood}-${catReaction}-${encouragement}`} petType={petType}
             catSkinId={catSkinId} mood={petMood} reaction={catReaction} petName={petName} message={encouragement} portraitSize={180} />}
 
-          <Text
-            accessibilityRole="header"
-            style={[
-              styles.title,
-              correct ? styles.titleSuccess : styles.titleHint,
-            ]}
-          >
-            {message}
-          </Text>
-          <Text style={styles.detail}>{detail}</Text>
-          {summary ? <Text style={styles.summary}>{summary}</Text> : null}
-          {correct && pendingCoins > 0 ? <View style={styles.pendingReward}>
-            <Text style={styles.coinText}>{t("timedChallenge.pendingCoins", { count: pendingCoins })}</Text>
-            <Text style={styles.detail}>{t("timedChallenge.collectOnFinish")}</Text>
-          </View> : null}
+          {praiseOnly ? (
+            <View accessible accessibilityRole="header" accessibilityLabel={`${message} ${detail}`} style={styles.solution}>
+              <AppIcon name="check" size={moderateScale(24)} />
+              <Text style={[styles.detail, styles.answer]}>{detail}</Text>
+            </View>
+          ) : <>
+            <Text accessibilityRole="header" accessibilityLabel={summary ? `${message} ${summary}` : undefined}
+              style={summary ? styles.summary : [styles.title, correct ? styles.titleSuccess : styles.titleHint]}>
+              {summary || message}
+            </Text>
+            <Text style={styles.detail}>{detail}</Text>
+          </>}
 
-          {correct && coinsEarned > 0 && (
+          {correct && (coinsEarned > 0 || decorationLessonId) && (
             <View
               style={[
                 styles.coinRow,
+                planReward && styles.planReward,
                 coinType === "sparkle" && styles.sparkleCoinRow,
               ]}
             >
               <PuzzleGradient colors={[GameColors.rewardSurface, "#FFE393"]} />
-              <AppIcon name={coinType === "sparkle" ? "sparkle" : "coin"} size={moderateScale(28)} />
-              <Text
-                style={[
-                  styles.coinText,
-                  coinType === "sparkle" && styles.sparkleCoinText,
-                ]}
-              >
-                +{coinsEarned}{" "}
-                {coinType === "sparkle"
-                  ? t("play.sparkleCoinsLabel")
-                  : t("play.coinsLabel")}
-              </Text>
+              {decorationLessonId && <CatPlanDecoration lessonId={decorationLessonId} earned compact />}
+              {coinsEarned > 0 && <>
+                <AppIcon name={coinType === "sparkle" ? "sparkle" : "coin"} size={moderateScale(28)} />
+                <Text style={[styles.coinText, coinType === "sparkle" && styles.sparkleCoinText]}
+                  accessibilityLabel={decorationLessonId ? t("play.coinsEarned", { count: coinsEarned }) : undefined}>
+                  +{coinsEarned}{!decorationLessonId && ` ${t(coinType === "sparkle" ? "play.sparkleCoinsLabel" : "play.coinsLabel")}`}
+                </Text>
+              </>}
             </View>
           )}
 
         </ScrollView>
-        <View style={styles.actions}>
-          {challengeClock}
+        <View style={[styles.actions, planReward && styles.planActions]} onLayout={event => setActionsHeight(event.nativeEvent.layout.height)}>
+          {pending ? <View style={styles.pendingReward}>
+            <AppIcon name="coin" size={moderateScale(24)} />
+            <Text style={styles.coinText}>{t("timedChallenge.pendingCoins", { count: pendingCoins })}</Text>
+            {challengeClock}
+          </View> : challengeClock}
           <PuzzleButton
+            style={planReward ? styles.planButton : undefined}
             label={continueLabel ?? (correct ? t("play.nextPuzzle") : t("play.tryAgain"))}
             onPress={continueOnce}
             disabled={closing}
@@ -163,7 +174,7 @@ export function ResultOverlay({
 
           {onGoHome && (
             <Pressable
-              style={styles.secondaryButton}
+              style={[styles.secondaryButton, planReward && styles.planButton]}
               onPress={goHomeOnce}
               disabled={closing}
               accessibilityRole="button"
@@ -194,17 +205,25 @@ export function ResultOverlay({
 }
 
 const styles = StyleSheet.create({
-  pendingReward: { width: "100%", gap: moderateScale(6), alignItems: "center", padding: moderateScale(14),
-    borderRadius: moderateScale(16), backgroundColor: GameColors.rewardSurface },
+  pendingReward: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: moderateScale(8),
+    paddingHorizontal: moderateScale(12),
+    paddingVertical: moderateScale(3),
+    borderRadius: moderateScale(16),
+    backgroundColor: GameColors.rewardSurface,
+  },
   screen: { flex: 1, width: "100%", backgroundColor: GameColors.background },
   body: { flex: 1, minHeight: 0 },
   card: {
     width: "100%",
     paddingTop: moderateScale(20),
     paddingHorizontal: moderateScale(20),
-    paddingBottom: moderateScale(16),
+    paddingBottom: moderateScale(6),
     alignItems: "center",
-    gap: moderateScale(10),
+    gap: moderateScale(8),
   },
   title: {
     fontSize: moderateScale(22),
@@ -217,6 +236,8 @@ const styles = StyleSheet.create({
   titleHint: {
     color: "#99501A",
   },
+  solution: { flexDirection: "row", alignItems: "center", gap: moderateScale(6) },
+  answer: { flexShrink: 1, fontWeight: "700" },
   detail: {
     fontSize: moderateScale(16),
     fontWeight: "500",
@@ -224,7 +245,10 @@ const styles = StyleSheet.create({
     textAlign: "center",
     lineHeight: moderateScale(24),
   },
-  summary: { fontSize: moderateScale(16), lineHeight: moderateScale(24), fontWeight: "700", textAlign: "center", color: GameColors.text },
+  summary: { fontSize: moderateScale(16), lineHeight: moderateScale(22), fontWeight: "800", textAlign: "center", color: GameColors.text },
+  planReward: { paddingVertical: moderateScale(6) },
+  planActions: { flexDirection: "row-reverse", alignItems: "stretch" },
+  planButton: { flex: 1, width: undefined },
   coinRow: {
     width: "100%",
     overflow: "hidden",
@@ -234,13 +258,15 @@ const styles = StyleSheet.create({
     gap: moderateScale(6),
     backgroundColor: GameColors.rewardSurface,
     borderRadius: moderateScale(16),
-    paddingVertical: moderateScale(16),
+    paddingVertical: moderateScale(10),
     paddingHorizontal: moderateScale(12),
   },
   sparkleCoinRow: {
     backgroundColor: "#F3EEFF",
   },
   coinText: {
+    flexShrink: 1,
+    textAlign: "center",
     fontSize: moderateScale(16),
     fontWeight: "700",
     color: GameColors.coinText,
@@ -253,7 +279,7 @@ const styles = StyleSheet.create({
     width: "100%",
     gap: moderateScale(10),
     paddingHorizontal: moderateScale(20),
-    paddingTop: moderateScale(12),
+    paddingTop: moderateScale(6),
     backgroundColor: GameColors.background,
   },
   secondaryButton: {
@@ -266,6 +292,7 @@ const styles = StyleSheet.create({
     paddingVertical: moderateScale(12),
   },
   secondaryButtonText: {
+    textAlign: "center",
     fontSize: moderateScale(16),
     fontWeight: "700",
     color: GameColors.primary,

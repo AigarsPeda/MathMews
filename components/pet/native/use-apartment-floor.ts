@@ -22,15 +22,15 @@ export function useApartmentFloor(asset: FilamentAsset | undefined, area?: Apart
 
 // An open zone uses the same finish as the editable room. Its UVs follow
 // the whole apartment, avoiding the painted shadows of the two removed walls.
-export function OpenFloor({ asset, area, hidden, x = 0, z = 0 }: {
-  asset?: FilamentAsset; area: ApartmentFloor; hidden?: boolean; x?: number; z?: number;
+export function OpenFloor({ asset, area, x = 0, z = 0 }: {
+  asset?: FilamentAsset; area: ApartmentFloor; x?: number; z?: number;
 }) {
   const { scene, transformManager, renderableManager } = useFilamentContext();
   const model = useModel(floorSource, { addToScene: false });
   const panels = model.state === 'loaded' ? model.asset : undefined;
   useWorkletEffect(() => {
     'worklet';
-    if (!asset?.isValid || !panels?.isValid || hidden) return;
+    if (!asset?.isValid || !panels?.isValid) return;
     const floor = asset.getFirstEntityByName('Cream floor');
     const panel = panels.getFirstEntityByName(area.id);
     if (!floor || !panel) return;

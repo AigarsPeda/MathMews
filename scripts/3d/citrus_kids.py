@@ -1,4 +1,4 @@
-"""Tangerine study and sleep furniture, shared by room, store and plan."""
+"""Tangerine study and sleep furniture, shared by room and store."""
 import math
 
 from bedroom_additions import add_bed_quilt

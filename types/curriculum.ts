@@ -24,6 +24,8 @@ export type LearningLesson = {
   completion?: LearningText;
   /** New paths have seven practice tasks, a challenge and two path reviews. */
   format?: "path";
+  /** Factors practised in this times-table lesson and its daily review. */
+  tables?: number[];
   skillId?: string;
   prerequisiteSkillIds?: string[];
   review?: boolean;

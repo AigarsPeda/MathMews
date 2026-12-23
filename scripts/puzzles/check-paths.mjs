@@ -10,8 +10,12 @@ export function checkPaths({ load }) {
     for (const topic of topics) {
       assert.ok(labels[topic] && TOPIC_ICON[topic], `${locale}: missing stats label or icon for ${topic}`);
     }
-    for (const key of ['topicProgress', 'topicProgressLabel']) {
-      assert.ok(messages[key]?.includes('{{completed}}') && messages[key]?.includes('{{remaining}}'), `${locale}: topic counts exist in the path namespace`);
+    for (const [key, fields] of Object.entries({
+      levelCount_other: ['count'], planCount_other: ['count'], topicStarted: [], topicDone: [],
+      levelProgress: ['count', 'total'], planProgress: ['count', 'total'],
+      resumeContext: ['topic', 'number'], resumeCount: ['count', 'total'],
+    })) {
+      assert.ok(messages[key] && fields.every(field => messages[key].includes(`{{${field}}}`)), `${locale}: ${key}`);
     }
   }
   const path = load('@/constants/puzzle-path');
@@ -29,13 +33,30 @@ export function checkPaths({ load }) {
       const track = path.getTopicPaths(difficulty, topic.id);
       const ids = track.flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds));
       const counts = progress => path.getTopicPathProgress(difficulty, topic.id, progress);
+      const state = progress => clone(path.getTopicSelectionState(difficulty, topic.id, progress));
+      assert.deepEqual(state(fresh), { state: 'new', levelCount: track.length });
+      assert.deepEqual(state({ ...fresh, attemptedPuzzleIds: [ids[0]] }),
+        { state: 'started', count: 0, total: track.length }, 'A first mistake still starts the topic');
+      for (const solved of [1, 5, 9, 10, 11, 12, 20, ids.length - 1]) {
+        assert.deepEqual(state({ ...fresh, completedPuzzleIds: ids.slice(0, solved) }),
+          { state: 'started', count: Math.floor(solved / 10), total: track.length },
+          'Moving to a new level keeps all completed levels in the topic count');
+      }
+      assert.deepEqual(state({ ...fresh, completedPuzzleIds: ids }), { state: 'completed' });
       assert.deepEqual(clone(counts(fresh)), { solved: 0, total: ids.length, complete: false }, 'Topic counts include all ten puzzles in every level');
       const elsewhere = path.PUZZLE_PATHS.filter(lesson => lesson.difficulty !== difficulty || lesson.topicId !== topic.id)
         .flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds));
+      assert.equal(state({ ...fresh, completedPuzzleIds: elsewhere, attemptedPuzzleIds: elsewhere }).state, 'new');
       const partial = { ...fresh, completedPuzzleIds: [...ids.slice(0, 9), ids[0], ...elsewhere], attemptedPuzzleIds: [ids[9]] };
       assert.equal(counts(partial).solved, 9, 'Count challenges and reviews once; ignore other topics, difficulties, replays and incorrect attempts');
       assert.equal(counts(partial).total - counts(partial).solved, ids.length - 9);
       const inherited = { ...fresh, completedPathLessonIds: track.map(lesson => lesson.id), completedPuzzleIds: ids.slice(0, 7) };
+      assert.equal(state(inherited).state, 'completed', 'Legacy badges agree with the trail without crediting new puzzles');
+      const unlocked = { ...fresh, unlockedPathLessonIds: [track[2].id], completedPuzzleIds: [ids[0], ids[20]], attemptedPuzzleIds: [ids[0], ids[20]] };
+      assert.deepEqual(state(unlocked), { state: 'started', count: 0, total: track.length },
+        'An unlocked level is not a completed level');
+      assert.deepEqual(state({ ...unlocked, completedPathLessonIds: [track[2].id], completedPuzzleIds: ids.slice(0, 10) }),
+        { state: 'started', count: 2, total: track.length }, 'Count legacy and newly completed levels even with gaps');
       assert.equal(counts(inherited).solved, 7, 'Legacy level completion never invents solved answers for newly added puzzles');
       assert.deepEqual(clone(counts({ ...fresh, completedPuzzleIds: ids })), { solved: ids.length, total: ids.length, complete: true });
     }
@@ -199,6 +220,8 @@ export function checkPaths({ load }) {
     assert.equal(pending.coins,0,'Timed coins remain pending until all remaining puzzles finish');
     const resumed = parseGameSaveFromValue(pending.save).save;
     assert.equal(path.getPathResumeSteps(lesson, resumed.progress).filter(Boolean).length, 8);
+    assert.deepEqual(clone(path.getTopicSelectionState(lesson.difficulty, lesson.topicId, resumed.progress)),
+      { state: 'started', count: 0, total: track.length }, 'An active timer advances the puzzle bar but earns no level yet');
     assert.equal(path.getPathResumeSteps(lesson, { ...resumed.progress,
       completedPuzzleIds: lesson.levels.flatMap(level => level.puzzleIds) }).filter(Boolean).length, 8, 'Replay shows the active run');
     assert.equal(path.getPathEntry(lesson,resumed.progress).level.id,lesson.levels[8].id,'Reopening resumes the next puzzle on the same clock');

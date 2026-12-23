@@ -59,7 +59,6 @@ import { getPlacedToyDisplaySize } from "@/constants/cat-toys";
 import { canScaleDecorationDown, canScaleDecorationUp, getPlacedDecorationDragSize, getPlacedDecorationHitSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped, supportsWallFit } from "@/constants/decoration-variants";
 import { GameColors } from "@/constants/game";
 import { ROOM_OBJECT_SCALE } from "@/constants/room-scale";
-import { RoomNavigation, ROOM_NAVIGATION_HEIGHT } from "@/components/pet/RoomNavigation";
 import { PetDisplay } from "@/pet-display/components/PetDisplay";
 import type { PetPlaybackState } from "@/pet-display/types";
 import type { PetType } from "@/types/game";
@@ -134,7 +133,7 @@ export function PetStage(props: PetStageProps) {
     petMode, viewport, careView, sceneX, sceneY, sceneScale, editingFrame, speechHeight, zoom, avatarWidth,
     setAvatarWidth, simpleGraphics, handleSceneReady, t, canSendCatToRoom, snap, clearLivePosition, layerOrder,
     bedSource, bedSize, nativeHitPositions, decorationsById, toysById, movingItem, releasedRoomDrag, editingObject,
-    draggingRoomItem, dragPosition, roomGesture, hasRoomNavigation, setViewport, petControls, featherTouch,
+    draggingRoomItem, dragPosition, roomGesture, setViewport, petControls, featherTouch,
     guidingFeather, nativePicker, previewReset, dragMotion, dragBase, spotlightAim, measureDrag, tapToMove,
     groupIds, setOverlapChoices, cameraZoom, editingToolbarHeight, waitingToDecorate, setSelectedMoveItem,
     setEditorTab, setRotationPreview, setSpotlightPreview, setWaitingToDecorate, setDecorating, spotlightPreview,
@@ -202,17 +201,16 @@ export function PetStage(props: PetStageProps) {
     && catPresent && !decorating && !sceneSlide && !reduceMotion;
   const petting = petMode && !roomActivity;
   const care = petting || (canFocus && eating);
-  const apartmentRef = hasRoomNavigation && nativeRendering ? props.floorPlanRef : undefined;
-  const apartment = !!apartmentRef && !decorating && !guidingFeather && !care;
+  const apartmentStore = nativeSceneMounted ? stage.apartmentStore : undefined;
+  const apartment = !!apartmentStore && !decorating && !guidingFeather && !care;
   const apartmentArea = apartment ? PLAN_ROOMS.find(slot => slot.id === homeRoomId) : undefined;
-  const apartmentStore = apartmentRef && nativeSceneMounted && compact && usesNativeCat ? props.apartmentStore : undefined;
   const surroundings = useMemo<React.ComponentProps<typeof NativeRoomScene>['surroundings']>(() => {
-    if (!apartmentRef || !apartmentStore) return;
-    return function renderSurroundings(onReady) {
-      return <ApartmentSurroundings planRef={apartmentRef}
-        id={APARTMENT_ORIGIN} onReady={onReady}/>;
+    if (!apartmentStore) return;
+    return function renderSurroundings(onReady, onProgress) {
+      return <ApartmentSurroundings store={apartmentStore}
+        id={APARTMENT_ORIGIN} onReady={onReady} onProgress={onProgress}/>;
     };
-  }, [apartmentRef, apartmentStore]);
+  }, [apartmentStore]);
   const feeder = eating ? nativeWorld.objects.find(object => object.instanceId === playingId) : undefined;
   const bowlPoint = feeder && projectWorld(feeder.position, viewport.width);
   const bowlX = bowlPoint?.x, bowlY = bowlPoint?.y;
@@ -629,7 +627,7 @@ export function PetStage(props: PetStageProps) {
               (sceneSlide || apartmentStore) && styles.transparentScene,
             ]}
           >
-            <Animated.View style={[compact ? StyleSheet.absoluteFill : { width: "100%", minHeight: displayWidth }, hasRoomNavigation && styles.roomSceneInset, !apartmentStore && { backgroundColor: GameColors.background }]}
+            <Animated.View style={[compact ? StyleSheet.absoluteFill : { width: "100%", minHeight: displayWidth }, !apartmentStore && { backgroundColor: GameColors.background }]}
               onLayout={event => {
                 const { width, height } = event.nativeEvent.layout;
                 setViewport({ width, height });
@@ -727,13 +725,6 @@ export function PetStage(props: PetStageProps) {
               <AppIcon name="paw" size={18}/><Text style={styles.ballHintText}>{t('home.ballSwipeHint')}</Text>
             </View>}
             {petting && <CatPettingSurface petting={petControls} camera={projectedCamera} reduceMotion={reduceMotion} />}
-            {hasRoomNavigation && !petting && !sceneSlide?.outgoing && <RoomControlsTransition visible={!decorating}
-              instant={reduceMotion || !roomVisible || (compact && usesNativeCat)} offsetY={8} style={StyleSheet.absoluteFill}>
-              <RoomNavigation enableApartment={nativeRendering} roomId={homeRoomId} catRoomId={catHomeRoomId} catName={name} catSkinId={catSkinId}
-                floorPlanRef={props.floorPlanRef} homeRoomNames={homeRoomNames} onRename={props.onRenameHomeRoom}
-                disabled={!roomVisible || decorating || !!sceneSlide || !!roomActivityBlocked || roomActivity?.plan.kind === "roomTravel"}
-                onVisit={onVisitHomeRoom!} />
-            </RoomControlsTransition>}
             {compact && usesNativeCat && !petting && !sceneSlide?.outgoing && !roomToolbar ? (
               onOpenStore && !decorating ? <Pressable style={styles.decorateButton}
                 disabled={!!sceneSlide || waitingToDecorate}
@@ -901,7 +892,6 @@ const styles = StyleSheet.create({
   graphicsHint: { position: "absolute", bottom: 8, alignSelf: "center", color: GameColors.textMuted, fontSize: 12 },
   transparentScene: { backgroundColor: 'transparent' },
   // Hidden stats keep the viewport identical in play and decoration mode.
-  // The taller editing dock borrows the navigation strip above the stats.
   roomControls: { width: "100%" },
   // Clip the shadow to the gap beneath the room, excluding its top and sides.
   roomBottomShadowClip: {
@@ -924,7 +914,6 @@ const styles = StyleSheet.create({
   ballHint: { position: 'absolute', top: 10, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
     gap: 6, maxWidth: '70%', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, backgroundColor: GameColors.background },
   ballHintText: { flexShrink: 1, fontSize: 13, fontWeight: '700', color: GameColors.text },
-  roomSceneInset: { bottom: ROOM_NAVIGATION_HEIGHT },
   decorateButton: {
     position: "absolute", top: moderateScale(10), left: moderateScale(10),
     zIndex: ROOM_MENU_OPEN_Z_INDEX + 4,

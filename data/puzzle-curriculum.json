@@ -72,6 +72,20 @@
       "icon": "multiplication"
     },
     {
+      "id": "times-tables",
+      "icon": "multiplication",
+      "title": {
+        "en": "Times tables",
+        "lv": "Reizrēķins",
+        "ru": "Таблица умножения"
+      },
+      "description": {
+        "en": "Practise multiplication facts from 1 to 10.",
+        "lv": "Apgūsti reizrēķinu no 1 līdz 10.",
+        "ru": "Учи таблицу умножения от 1 до 10."
+      }
+    },
+    {
       "id": "division",
       "title": {
         "en": "Sharing and division",
@@ -48222,6 +48236,3266 @@
             "v2-hard-cat-plans-cat-party-8"
           ],
           "timeLimitSeconds": 300
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-1",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 1",
+        "lv": "Reizini ar 1",
+        "ru": "Умножение на 1"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 1.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+        "ru": "Умножай числа от 1 до 10 на 1."
+      },
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "tables": [
+        1
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-1-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-1-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 1",
+            "lv": "Reizini ar 1",
+            "ru": "Умножение на 1"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 1.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 1.",
+            "ru": "Умножай числа от 1 до 10 на 1."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-1-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-2",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 2",
+        "lv": "Reizini ar 2",
+        "ru": "Умножение на 2"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 2.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+        "ru": "Умножай числа от 1 до 10 на 2."
+      },
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "tables": [
+        2
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-2-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-2-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 2",
+            "lv": "Reizini ar 2",
+            "ru": "Умножение на 2"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 2.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 2.",
+            "ru": "Умножай числа от 1 до 10 на 2."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-2-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-5",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 5",
+        "lv": "Reizini ar 5",
+        "ru": "Умножение на 5"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 5.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+        "ru": "Умножай числа от 1 до 10 на 5."
+      },
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "tables": [
+        5
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-5-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-5-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 5",
+            "lv": "Reizini ar 5",
+            "ru": "Умножение на 5"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 5.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 5.",
+            "ru": "Умножай числа от 1 до 10 на 5."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-5-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-10",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 10",
+        "lv": "Reizini ar 10",
+        "ru": "Умножение на 10"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 10.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+        "ru": "Умножай числа от 1 до 10 на 10."
+      },
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "tables": [
+        10
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-10-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-10-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 10",
+            "lv": "Reizini ar 10",
+            "ru": "Умножение на 10"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 10.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 10.",
+            "ru": "Умножай числа от 1 до 10 на 10."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-10-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-3",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 3",
+        "lv": "Reizini ar 3",
+        "ru": "Умножение на 3"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 3.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+        "ru": "Умножай числа от 1 до 10 на 3."
+      },
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "tables": [
+        3
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-3-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-3-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 3",
+            "lv": "Reizini ar 3",
+            "ru": "Умножение на 3"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 3.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 3.",
+            "ru": "Умножай числа от 1 до 10 на 3."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-3-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-4",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 4",
+        "lv": "Reizini ar 4",
+        "ru": "Умножение на 4"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 4.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+        "ru": "Умножай числа от 1 до 10 на 4."
+      },
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "tables": [
+        4
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-4-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-4-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 4",
+            "lv": "Reizini ar 4",
+            "ru": "Умножение на 4"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 4.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 4.",
+            "ru": "Умножай числа от 1 до 10 на 4."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-4-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-6",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 6",
+        "lv": "Reizini ar 6",
+        "ru": "Умножение на 6"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 6.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+        "ru": "Умножай числа от 1 до 10 на 6."
+      },
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "tables": [
+        6
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-6-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-6-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 6",
+            "lv": "Reizini ar 6",
+            "ru": "Умножение на 6"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 6.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 6.",
+            "ru": "Умножай числа от 1 до 10 на 6."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-6-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-7",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 7",
+        "lv": "Reizini ar 7",
+        "ru": "Умножение на 7"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 7.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+        "ru": "Умножай числа от 1 до 10 на 7."
+      },
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "tables": [
+        7
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-7-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-7-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 7",
+            "lv": "Reizini ar 7",
+            "ru": "Умножение на 7"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 7.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 7.",
+            "ru": "Умножай числа от 1 до 10 на 7."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-7-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-8",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 8",
+        "lv": "Reizini ar 8",
+        "ru": "Умножение на 8"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 8.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+        "ru": "Умножай числа от 1 до 10 на 8."
+      },
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "tables": [
+        8
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-8-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-8-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 8",
+            "lv": "Reizini ar 8",
+            "ru": "Умножение на 8"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 8.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 8.",
+            "ru": "Умножай числа от 1 до 10 на 8."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-8-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "easy-times-tables-by-9",
+      "difficulty": "easy",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Multiply by 9",
+        "lv": "Reizini ar 9",
+        "ru": "Умножение на 9"
+      },
+      "description": {
+        "en": "Multiply each number from 1 to 10 by 9.",
+        "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+        "ru": "Умножай числа от 1 до 10 на 9."
+      },
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "tables": [
+        9
+      ],
+      "levels": [
+        {
+          "id": "easy-times-tables-by-9-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-1"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-2"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-3"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-4"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-5"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-6"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-7"
+          ]
+        },
+        {
+          "id": "easy-times-tables-by-9-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Multiply by 9",
+            "lv": "Reizini ar 9",
+            "ru": "Умножение на 9"
+          },
+          "description": {
+            "en": "Multiply each number from 1 to 10 by 9.",
+            "lv": "Reizini skaitļus no 1 līdz 10 ar 9.",
+            "ru": "Умножай числа от 1 до 10 на 9."
+          },
+          "puzzleIds": [
+            "v2-easy-times-tables-by-9-8"
+          ],
+          "timeLimitSeconds": 180
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-1",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Mixed tables · 2, 5, 10",
+        "lv": "Reizini ar 2, 5 un 10",
+        "ru": "Умножение на 2, 5 и 10"
+      },
+      "description": {
+        "en": "Practise multiplying by 2, 5 and 10.",
+        "lv": "Trenējies reizināt ar 2, 5 un 10.",
+        "ru": "Тренируйся умножать на 2, 5 и 10."
+      },
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "tables": [
+        2,
+        5,
+        10
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-1-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-1-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Mixed tables · 2, 5, 10",
+            "lv": "Reizini ar 2, 5 un 10",
+            "ru": "Умножение на 2, 5 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 2, 5 and 10.",
+            "lv": "Trenējies reizināt ar 2, 5 un 10.",
+            "ru": "Тренируйся умножать на 2, 5 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-1-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-2",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Mixed tables · 3, 4",
+        "lv": "Reizini ar 3 un 4",
+        "ru": "Умножение на 3 и 4"
+      },
+      "description": {
+        "en": "Practise multiplying by 3 and 4.",
+        "lv": "Trenējies reizināt ar 3 un 4.",
+        "ru": "Тренируйся умножать на 3 и 4."
+      },
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "tables": [
+        3,
+        4
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-2-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-2-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Mixed tables · 3, 4",
+            "lv": "Reizini ar 3 un 4",
+            "ru": "Умножение на 3 и 4"
+          },
+          "description": {
+            "en": "Practise multiplying by 3 and 4.",
+            "lv": "Trenējies reizināt ar 3 un 4.",
+            "ru": "Тренируйся умножать на 3 и 4."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-2-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-3",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Mixed tables · 5, 6",
+        "lv": "Reizini ar 5 un 6",
+        "ru": "Умножение на 5 и 6"
+      },
+      "description": {
+        "en": "Practise multiplying by 5 and 6.",
+        "lv": "Trenējies reizināt ar 5 un 6.",
+        "ru": "Тренируйся умножать на 5 и 6."
+      },
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "tables": [
+        5,
+        6
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-3-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-3-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Mixed tables · 5, 6",
+            "lv": "Reizini ar 5 un 6",
+            "ru": "Умножение на 5 и 6"
+          },
+          "description": {
+            "en": "Practise multiplying by 5 and 6.",
+            "lv": "Trenējies reizināt ar 5 un 6.",
+            "ru": "Тренируйся умножать на 5 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-3-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-4",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Mixed tables · 7, 8",
+        "lv": "Reizini ar 7 un 8",
+        "ru": "Умножение на 7 и 8"
+      },
+      "description": {
+        "en": "Practise multiplying by 7 and 8.",
+        "lv": "Trenējies reizināt ar 7 un 8.",
+        "ru": "Тренируйся умножать на 7 и 8."
+      },
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "tables": [
+        7,
+        8
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-4-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-4-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Mixed tables · 7, 8",
+            "lv": "Reizini ar 7 un 8",
+            "ru": "Умножение на 7 и 8"
+          },
+          "description": {
+            "en": "Practise multiplying by 7 and 8.",
+            "lv": "Trenējies reizināt ar 7 un 8.",
+            "ru": "Тренируйся умножать на 7 и 8."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-4-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-5",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Mixed tables · 9, 10",
+        "lv": "Reizini ar 9 un 10",
+        "ru": "Умножение на 9 и 10"
+      },
+      "description": {
+        "en": "Practise multiplying by 9 and 10.",
+        "lv": "Trenējies reizināt ar 9 un 10.",
+        "ru": "Тренируйся умножать на 9 и 10."
+      },
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "tables": [
+        9,
+        10
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-5-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-5-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Mixed tables · 9, 10",
+            "lv": "Reizini ar 9 un 10",
+            "ru": "Умножение на 9 и 10"
+          },
+          "description": {
+            "en": "Practise multiplying by 9 and 10.",
+            "lv": "Trenējies reizināt ar 9 un 10.",
+            "ru": "Тренируйся умножать на 9 и 10."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-5-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-6",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Missing factors · 2, 3, 5",
+        "lv": "Atrodi reizinātāju · 2, 3, 5",
+        "ru": "Найди множитель · 2, 3, 5"
+      },
+      "description": {
+        "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+        "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+        "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+      },
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "tables": [
+        2,
+        3,
+        5
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-6-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-6-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Missing factors · 2, 3, 5",
+            "lv": "Atrodi reizinātāju · 2, 3, 5",
+            "ru": "Найди множитель · 2, 3, 5"
+          },
+          "description": {
+            "en": "Find the missing factor in the 2, 3 and 5 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 2, 3 un 5, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 2, 3 и 5."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-6-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-7",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Missing factors · 4, 6",
+        "lv": "Atrodi reizinātāju · 4, 6",
+        "ru": "Найди множитель · 4, 6"
+      },
+      "description": {
+        "en": "Find the missing factor in the 4 and 6 times tables.",
+        "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+        "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+      },
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "tables": [
+        4,
+        6
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-7-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-7-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Missing factors · 4, 6",
+            "lv": "Atrodi reizinātāju · 4, 6",
+            "ru": "Найди множитель · 4, 6"
+          },
+          "description": {
+            "en": "Find the missing factor in the 4 and 6 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 4 un 6, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 4 и 6."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-7-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-8",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Missing factors · 7, 8, 9",
+        "lv": "Atrodi reizinātāju · 7, 8, 9",
+        "ru": "Найди множитель · 7, 8, 9"
+      },
+      "description": {
+        "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+        "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+        "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+      },
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "tables": [
+        7,
+        8,
+        9
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-8-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-8-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Missing factors · 7, 8, 9",
+            "lv": "Atrodi reizinātāju · 7, 8, 9",
+            "ru": "Найди множитель · 7, 8, 9"
+          },
+          "description": {
+            "en": "Find the missing factor in the 7, 8 and 9 times tables.",
+            "lv": "Atrodi, ar ko jāreizina 7, 8 un 9, lai iegūtu doto rezultātu.",
+            "ru": "Найди пропущенный множитель в примерах на умножение на 7, 8 и 9."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-8-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-9",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "Tricky products",
+        "lv": "Grūtākie reizinājumi",
+        "ru": "Сложные примеры"
+      },
+      "description": {
+        "en": "Check the missing factors by multiplying.",
+        "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+        "ru": "Проверь найденные множители умножением."
+      },
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "tables": [
+        3,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-9-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-9-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "Tricky products",
+            "lv": "Grūtākie reizinājumi",
+            "ru": "Сложные примеры"
+          },
+          "description": {
+            "en": "Check the missing factors by multiplying.",
+            "lv": "Pārbaudi atrastos reizinātājus reizinot.",
+            "ru": "Проверь найденные множители умножением."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-9-8"
+          ],
+          "timeLimitSeconds": 240
+        }
+      ]
+    },
+    {
+      "format": "path",
+      "id": "medium-times-tables-mix-10",
+      "difficulty": "medium",
+      "topicId": "times-tables",
+      "title": {
+        "en": "All tables together",
+        "lv": "Viss reizrēķins",
+        "ru": "Вся таблица умножения"
+      },
+      "description": {
+        "en": "Find both products and missing factors across the tables.",
+        "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+        "ru": "Находи произведения и пропущенные множители по всей таблице."
+      },
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "tables": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "levels": [
+        {
+          "id": "medium-times-tables-mix-10-step-1",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-1"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-2",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-2"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-3",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-3"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-4",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-4"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-5",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-5"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-6",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-6"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-7",
+          "kind": "practice",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-7"
+          ]
+        },
+        {
+          "id": "medium-times-tables-mix-10-step-8",
+          "kind": "challenge",
+          "title": {
+            "en": "All tables together",
+            "lv": "Viss reizrēķins",
+            "ru": "Вся таблица умножения"
+          },
+          "description": {
+            "en": "Find both products and missing factors across the tables.",
+            "lv": "Atrodi gan reizinājumus, gan trūkstošos reizinātājus.",
+            "ru": "Находи произведения и пропущенные множители по всей таблице."
+          },
+          "puzzleIds": [
+            "v2-medium-times-tables-mix-10-8"
+          ],
+          "timeLimitSeconds": 240
         }
       ]
     }

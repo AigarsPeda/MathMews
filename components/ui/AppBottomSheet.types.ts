@@ -11,4 +11,6 @@ export type AppBottomSheetProps = {
   children: ReactNode | ((contentHeight: number | undefined) => ReactNode);
   /** Taller sheets for picture help, previews and puzzle results. */
   expanded?: boolean;
+  /** Measured body and actions, excluding the sheet's own bottom padding. */
+  preferredContentHeight?: number;
 };

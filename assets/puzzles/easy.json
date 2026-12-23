@@ -61402,5 +61402,4685 @@
       "representation": "bars",
       "reasoningSteps": 2
     }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 1 = 1.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 1?",
+      "lv": "Cik ir 1 × 1?",
+      "ru": "Сколько будет 1 × 1?"
+    },
+    "choices": [
+      "1",
+      "2",
+      "3"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 1 = 2.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 1?",
+      "lv": "Cik ir 2 × 1?",
+      "ru": "Сколько будет 2 × 1?"
+    },
+    "choices": [
+      "2",
+      "3",
+      "1"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 1 = 3.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 1?",
+      "lv": "Cik ir 3 × 1?",
+      "ru": "Сколько будет 3 × 1?"
+    },
+    "choices": [
+      "1",
+      "2",
+      "3"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "3",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 1 = 4.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 1?",
+      "lv": "Cik ir 4 × 1?",
+      "ru": "Сколько будет 4 × 1?"
+    },
+    "choices": [
+      "5",
+      "6",
+      "4"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "4"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 1 = 5.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 1?",
+      "lv": "Cik ir 5 × 1?",
+      "ru": "Сколько будет 5 × 1?"
+    },
+    "choices": [
+      "4",
+      "5",
+      "6"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 1 = 6.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 1?",
+      "lv": "Cik ir 6 × 1?",
+      "ru": "Сколько будет 6 × 1?"
+    },
+    "choices": [
+      "5",
+      "6",
+      "4"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "6",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 1 = 7.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 1?",
+      "lv": "Cik ir 7 × 1?",
+      "ru": "Сколько будет 7 × 1?"
+    },
+    "choices": [
+      "7",
+      "8",
+      "9"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "8 × 1 = 8.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 1?",
+      "lv": "Cik ir 8 × 1?",
+      "ru": "Сколько будет 8 × 1?"
+    },
+    "choices": [
+      "8",
+      "9",
+      "7"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "8",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 1 = 9.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 1?",
+      "lv": "Cik ir 9 × 1?",
+      "ru": "Сколько будет 9 × 1?"
+    },
+    "choices": [
+      "7",
+      "8",
+      "9"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "7"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-1-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 1 = 10.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 1?",
+      "lv": "Cik ir 10 × 1?",
+      "ru": "Сколько будет 10 × 1?"
+    },
+    "choices": [
+      "9",
+      "10",
+      "8"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 1,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "10",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-1",
+      "prerequisiteSkillIds": [],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 2 = 2.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 2?",
+      "lv": "Cik ir 1 × 2?",
+      "ru": "Сколько будет 1 × 2?"
+    },
+    "choices": [
+      "4",
+      "6",
+      "2"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "2 × 2 = 4.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 2?",
+      "lv": "Cik ir 2 × 2?",
+      "ru": "Сколько будет 2 × 2?"
+    },
+    "choices": [
+      "4",
+      "6",
+      "8"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 2 = 6.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 2?",
+      "lv": "Cik ir 3 × 2?",
+      "ru": "Сколько будет 3 × 2?"
+    },
+    "choices": [
+      "6",
+      "8",
+      "4"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "6",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 2 = 8.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 2?",
+      "lv": "Cik ir 4 × 2?",
+      "ru": "Сколько будет 4 × 2?"
+    },
+    "choices": [
+      "4",
+      "6",
+      "8"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "4"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 2 = 10.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 2?",
+      "lv": "Cik ir 5 × 2?",
+      "ru": "Сколько будет 5 × 2?"
+    },
+    "choices": [
+      "12",
+      "14",
+      "10"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "6 × 2 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 2?",
+      "lv": "Cik ir 6 × 2?",
+      "ru": "Сколько будет 6 × 2?"
+    },
+    "choices": [
+      "10",
+      "12",
+      "14"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "12",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 2 = 14.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 2?",
+      "lv": "Cik ir 7 × 2?",
+      "ru": "Сколько будет 7 × 2?"
+    },
+    "choices": [
+      "12",
+      "14",
+      "10"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 2 = 16.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 2?",
+      "lv": "Cik ir 8 × 2?",
+      "ru": "Сколько будет 8 × 2?"
+    },
+    "choices": [
+      "16",
+      "18",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "16",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 2 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 2?",
+      "lv": "Cik ir 9 × 2?",
+      "ru": "Сколько будет 9 × 2?"
+    },
+    "choices": [
+      "18",
+      "20",
+      "16"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "18"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-2-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 2 = 20.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 2?",
+      "lv": "Cik ir 10 × 2?",
+      "ru": "Сколько будет 10 × 2?"
+    },
+    "choices": [
+      "16",
+      "18",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "20",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-2",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-1"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 5 = 5.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 5?",
+      "lv": "Cik ir 1 × 5?",
+      "ru": "Сколько будет 1 × 5?"
+    },
+    "choices": [
+      "5",
+      "10",
+      "15"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 5 = 10.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 5?",
+      "lv": "Cik ir 2 × 5?",
+      "ru": "Сколько будет 2 × 5?"
+    },
+    "choices": [
+      "10",
+      "15",
+      "5"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 5 = 15.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 5?",
+      "lv": "Cik ir 3 × 5?",
+      "ru": "Сколько будет 3 × 5?"
+    },
+    "choices": [
+      "15",
+      "20",
+      "25"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "15",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 5 = 25.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 5?",
+      "lv": "Cik ir 5 × 5?",
+      "ru": "Сколько будет 5 × 5?"
+    },
+    "choices": [
+      "25",
+      "30",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "20"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 5 = 20.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 5?",
+      "lv": "Cik ir 4 × 5?",
+      "ru": "Сколько будет 4 × 5?"
+    },
+    "choices": [
+      "10",
+      "15",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 5 = 30.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 5?",
+      "lv": "Cik ir 6 × 5?",
+      "ru": "Сколько будет 6 × 5?"
+    },
+    "choices": [
+      "35",
+      "40",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "30",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 5 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 5?",
+      "lv": "Cik ir 8 × 5?",
+      "ru": "Сколько будет 8 × 5?"
+    },
+    "choices": [
+      "35",
+      "40",
+      "45"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 5 = 35.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 5?",
+      "lv": "Cik ir 7 × 5?",
+      "ru": "Сколько будет 7 × 5?"
+    },
+    "choices": [
+      "30",
+      "35",
+      "25"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "35",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 5 = 50.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 5?",
+      "lv": "Cik ir 10 × 5?",
+      "ru": "Сколько будет 10 × 5?"
+    },
+    "choices": [
+      "40",
+      "45",
+      "50"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "50"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-5-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 5 = 45.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 5?",
+      "lv": "Cik ir 9 × 5?",
+      "ru": "Сколько будет 9 × 5?"
+    },
+    "choices": [
+      "45",
+      "50",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "45",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-5",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-2"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 10 = 10.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 10?",
+      "lv": "Cik ir 1 × 10?",
+      "ru": "Сколько будет 1 × 10?"
+    },
+    "choices": [
+      "20",
+      "30",
+      "10"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 10 = 20.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 10?",
+      "lv": "Cik ir 2 × 10?",
+      "ru": "Сколько будет 2 × 10?"
+    },
+    "choices": [
+      "10",
+      "20",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 10 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 10?",
+      "lv": "Cik ir 4 × 10?",
+      "ru": "Сколько будет 4 × 10?"
+    },
+    "choices": [
+      "30",
+      "40",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "40",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 10 = 30.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 10?",
+      "lv": "Cik ir 3 × 10?",
+      "ru": "Сколько будет 3 × 10?"
+    },
+    "choices": [
+      "30",
+      "40",
+      "50"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "30"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 10 = 50.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 10?",
+      "lv": "Cik ir 5 × 10?",
+      "ru": "Сколько будет 5 × 10?"
+    },
+    "choices": [
+      "50",
+      "60",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 10 = 70.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 10?",
+      "lv": "Cik ir 7 × 10?",
+      "ru": "Сколько будет 7 × 10?"
+    },
+    "choices": [
+      "50",
+      "60",
+      "70"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "70",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 10 = 60.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 10?",
+      "lv": "Cik ir 6 × 10?",
+      "ru": "Сколько будет 6 × 10?"
+    },
+    "choices": [
+      "70",
+      "80",
+      "60"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 10 = 90.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 10?",
+      "lv": "Cik ir 9 × 10?",
+      "ru": "Сколько будет 9 × 10?"
+    },
+    "choices": [
+      "80",
+      "90",
+      "100"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "90",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 10 = 80.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 10?",
+      "lv": "Cik ir 8 × 10?",
+      "ru": "Сколько будет 8 × 10?"
+    },
+    "choices": [
+      "70",
+      "80",
+      "60"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "70"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-10-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 10 = 100.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 10?",
+      "lv": "Cik ir 10 × 10?",
+      "ru": "Сколько будет 10 × 10?"
+    },
+    "choices": [
+      "80",
+      "90",
+      "100"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "100",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-10",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-5"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "1 × 3 = 3.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 3?",
+      "lv": "Cik ir 1 × 3?",
+      "ru": "Сколько будет 1 × 3?"
+    },
+    "choices": [
+      "3",
+      "6",
+      "9"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "2 × 3 = 6.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 3?",
+      "lv": "Cik ir 2 × 3?",
+      "ru": "Сколько будет 2 × 3?"
+    },
+    "choices": [
+      "9",
+      "12",
+      "6"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 3 = 9.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 3?",
+      "lv": "Cik ir 3 × 3?",
+      "ru": "Сколько будет 3 × 3?"
+    },
+    "choices": [
+      "6",
+      "9",
+      "12"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "9",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "5 × 3 = 15.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 3?",
+      "lv": "Cik ir 5 × 3?",
+      "ru": "Сколько будет 5 × 3?"
+    },
+    "choices": [
+      "12",
+      "15",
+      "9"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "15"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 3 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 3?",
+      "lv": "Cik ir 4 × 3?",
+      "ru": "Сколько будет 4 × 3?"
+    },
+    "choices": [
+      "12",
+      "15",
+      "18"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "6 × 3 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 3?",
+      "lv": "Cik ir 6 × 3?",
+      "ru": "Сколько будет 6 × 3?"
+    },
+    "choices": [
+      "18",
+      "21",
+      "15"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "18",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "8 × 3 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 3?",
+      "lv": "Cik ir 8 × 3?",
+      "ru": "Сколько будет 8 × 3?"
+    },
+    "choices": [
+      "18",
+      "21",
+      "24"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "7 × 3 = 21.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 3?",
+      "lv": "Cik ir 7 × 3?",
+      "ru": "Сколько будет 7 × 3?"
+    },
+    "choices": [
+      "24",
+      "27",
+      "21"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "21",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "10 × 3 = 30.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 3?",
+      "lv": "Cik ir 10 × 3?",
+      "ru": "Сколько будет 10 × 3?"
+    },
+    "choices": [
+      "24",
+      "27",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "30"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-3-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "9 × 3 = 27.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 3?",
+      "lv": "Cik ir 9 × 3?",
+      "ru": "Сколько будет 9 × 3?"
+    },
+    "choices": [
+      "24",
+      "27",
+      "21"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "27",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-3",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-10"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "1 × 4 = 4.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 4?",
+      "lv": "Cik ir 1 × 4?",
+      "ru": "Сколько будет 1 × 4?"
+    },
+    "choices": [
+      "8",
+      "12",
+      "4"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "2 × 4 = 8.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 4?",
+      "lv": "Cik ir 2 × 4?",
+      "ru": "Сколько будет 2 × 4?"
+    },
+    "choices": [
+      "4",
+      "8",
+      "12"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 4 = 16.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 4?",
+      "lv": "Cik ir 4 × 4?",
+      "ru": "Сколько будет 4 × 4?"
+    },
+    "choices": [
+      "20",
+      "24",
+      "16"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "16",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 4 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 4?",
+      "lv": "Cik ir 3 × 4?",
+      "ru": "Сколько будет 3 × 4?"
+    },
+    "choices": [
+      "8",
+      "12",
+      "16"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "16"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "5 × 4 = 20.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 4?",
+      "lv": "Cik ir 5 × 4?",
+      "ru": "Сколько будет 5 × 4?"
+    },
+    "choices": [
+      "16",
+      "20",
+      "12"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "7 × 4 = 28.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 4?",
+      "lv": "Cik ir 7 × 4?",
+      "ru": "Сколько будет 7 × 4?"
+    },
+    "choices": [
+      "28",
+      "32",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "28",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "6 × 4 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 4?",
+      "lv": "Cik ir 6 × 4?",
+      "ru": "Сколько будет 6 × 4?"
+    },
+    "choices": [
+      "24",
+      "28",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "9 × 4 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 4?",
+      "lv": "Cik ir 9 × 4?",
+      "ru": "Сколько будет 9 × 4?"
+    },
+    "choices": [
+      "28",
+      "32",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "8 × 4 = 32.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 4?",
+      "lv": "Cik ir 8 × 4?",
+      "ru": "Сколько будет 8 × 4?"
+    },
+    "choices": [
+      "36",
+      "40",
+      "32"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "40"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-4-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "10 × 4 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 4?",
+      "lv": "Cik ir 10 × 4?",
+      "ru": "Сколько будет 10 × 4?"
+    },
+    "choices": [
+      "32",
+      "36",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "40",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-4",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-3"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 6 = 6.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 6?",
+      "lv": "Cik ir 1 × 6?",
+      "ru": "Сколько будет 1 × 6?"
+    },
+    "choices": [
+      "6",
+      "12",
+      "18"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "2 × 6 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 6?",
+      "lv": "Cik ir 2 × 6?",
+      "ru": "Сколько будет 2 × 6?"
+    },
+    "choices": [
+      "12",
+      "18",
+      "6"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 6 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 6?",
+      "lv": "Cik ir 3 × 6?",
+      "ru": "Сколько будет 3 × 6?"
+    },
+    "choices": [
+      "6",
+      "12",
+      "18"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "18",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 6 = 30.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 6?",
+      "lv": "Cik ir 5 × 6?",
+      "ru": "Сколько будет 5 × 6?"
+    },
+    "choices": [
+      "36",
+      "42",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "42"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 6 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 6?",
+      "lv": "Cik ir 4 × 6?",
+      "ru": "Сколько будет 4 × 6?"
+    },
+    "choices": [
+      "18",
+      "24",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 6 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 6?",
+      "lv": "Cik ir 6 × 6?",
+      "ru": "Сколько будет 6 × 6?"
+    },
+    "choices": [
+      "30",
+      "36",
+      "24"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 6 = 48.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 6?",
+      "lv": "Cik ir 8 × 6?",
+      "ru": "Сколько будет 8 × 6?"
+    },
+    "choices": [
+      "48",
+      "54",
+      "60"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 6 = 42.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 6?",
+      "lv": "Cik ir 7 × 6?",
+      "ru": "Сколько будет 7 × 6?"
+    },
+    "choices": [
+      "42",
+      "48",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "42",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 6 = 60.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 6?",
+      "lv": "Cik ir 10 × 6?",
+      "ru": "Сколько будет 10 × 6?"
+    },
+    "choices": [
+      "48",
+      "54",
+      "60"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "60"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-6-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 6 = 54.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 6?",
+      "lv": "Cik ir 9 × 6?",
+      "ru": "Сколько будет 9 × 6?"
+    },
+    "choices": [
+      "54",
+      "60",
+      "48"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "54",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-6",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-4"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 7 = 7.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 7?",
+      "lv": "Cik ir 1 × 7?",
+      "ru": "Сколько будет 1 × 7?"
+    },
+    "choices": [
+      "14",
+      "21",
+      "7"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 7 = 14.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 7?",
+      "lv": "Cik ir 2 × 7?",
+      "ru": "Сколько будет 2 × 7?"
+    },
+    "choices": [
+      "14",
+      "21",
+      "28"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 7 = 28.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 7?",
+      "lv": "Cik ir 4 × 7?",
+      "ru": "Сколько будет 4 × 7?"
+    },
+    "choices": [
+      "28",
+      "35",
+      "21"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "28",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 7 = 21.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 7?",
+      "lv": "Cik ir 3 × 7?",
+      "ru": "Сколько будет 3 × 7?"
+    },
+    "choices": [
+      "7",
+      "14",
+      "21"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "21"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 7 = 35.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 7?",
+      "lv": "Cik ir 5 × 7?",
+      "ru": "Сколько будет 5 × 7?"
+    },
+    "choices": [
+      "42",
+      "49",
+      "35"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 7 = 49.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 7?",
+      "lv": "Cik ir 7 × 7?",
+      "ru": "Сколько будет 7 × 7?"
+    },
+    "choices": [
+      "42",
+      "49",
+      "56"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "49",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 7 = 42.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 7?",
+      "lv": "Cik ir 6 × 7?",
+      "ru": "Сколько будет 6 × 7?"
+    },
+    "choices": [
+      "35",
+      "42",
+      "28"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 7 = 63.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 7?",
+      "lv": "Cik ir 9 × 7?",
+      "ru": "Сколько будет 9 × 7?"
+    },
+    "choices": [
+      "56",
+      "63",
+      "70"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "63",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 7 = 56.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 7?",
+      "lv": "Cik ir 8 × 7?",
+      "ru": "Сколько будет 8 × 7?"
+    },
+    "choices": [
+      "56",
+      "63",
+      "49"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "49"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-7-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 7 = 70.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 7?",
+      "lv": "Cik ir 10 × 7?",
+      "ru": "Сколько будет 10 × 7?"
+    },
+    "choices": [
+      "56",
+      "63",
+      "70"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "70",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-7",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-6"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "1 × 8 = 8.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 8?",
+      "lv": "Cik ir 1 × 8?",
+      "ru": "Сколько будет 1 × 8?"
+    },
+    "choices": [
+      "8",
+      "16",
+      "24"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 8 = 16.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 8?",
+      "lv": "Cik ir 2 × 8?",
+      "ru": "Сколько будет 2 × 8?"
+    },
+    "choices": [
+      "16",
+      "24",
+      "8"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 8 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 8?",
+      "lv": "Cik ir 3 × 8?",
+      "ru": "Сколько будет 3 × 8?"
+    },
+    "choices": [
+      "24",
+      "32",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "24",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 8 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 8?",
+      "lv": "Cik ir 5 × 8?",
+      "ru": "Сколько будет 5 × 8?"
+    },
+    "choices": [
+      "40",
+      "48",
+      "32"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "32"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 8 = 32.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 8?",
+      "lv": "Cik ir 4 × 8?",
+      "ru": "Сколько будет 4 × 8?"
+    },
+    "choices": [
+      "16",
+      "24",
+      "32"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 8 = 48.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 8?",
+      "lv": "Cik ir 6 × 8?",
+      "ru": "Сколько будет 6 × 8?"
+    },
+    "choices": [
+      "56",
+      "64",
+      "48"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "48",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 8 = 64.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 8?",
+      "lv": "Cik ir 8 × 8?",
+      "ru": "Сколько будет 8 × 8?"
+    },
+    "choices": [
+      "56",
+      "64",
+      "72"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 8 = 56.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 8?",
+      "lv": "Cik ir 7 × 8?",
+      "ru": "Сколько будет 7 × 8?"
+    },
+    "choices": [
+      "48",
+      "56",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "56",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 8 = 80.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 8?",
+      "lv": "Cik ir 10 × 8?",
+      "ru": "Сколько будет 10 × 8?"
+    },
+    "choices": [
+      "64",
+      "72",
+      "80"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": false,
+      "proposed": "64"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-8-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 8 = 72.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 8?",
+      "lv": "Cik ir 9 × 8?",
+      "ru": "Сколько будет 9 × 8?"
+    },
+    "choices": [
+      "72",
+      "80",
+      "64"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "72",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-8",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-7"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-1",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "1 × 9 = 9.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 1 × 9?",
+      "lv": "Cik ir 1 × 9?",
+      "ru": "Сколько будет 1 × 9?"
+    },
+    "choices": [
+      "18",
+      "27",
+      "9"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 1,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-2",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 9 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 9?",
+      "lv": "Cik ir 2 × 9?",
+      "ru": "Сколько будет 2 × 9?"
+    },
+    "choices": [
+      "9",
+      "18",
+      "27"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-3",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 9 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 9?",
+      "lv": "Cik ir 4 × 9?",
+      "ru": "Сколько будет 4 × 9?"
+    },
+    "choices": [
+      "27",
+      "36",
+      "18"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-4",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 9 = 27.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 9?",
+      "lv": "Cik ir 3 × 9?",
+      "ru": "Сколько будет 3 × 9?"
+    },
+    "choices": [
+      "27",
+      "36",
+      "45"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "27"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-5",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 9 = 45.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 9?",
+      "lv": "Cik ir 5 × 9?",
+      "ru": "Сколько будет 5 × 9?"
+    },
+    "choices": [
+      "45",
+      "54",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-6",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 9 = 63.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 9?",
+      "lv": "Cik ir 7 × 9?",
+      "ru": "Сколько будет 7 × 9?"
+    },
+    "choices": [
+      "45",
+      "54",
+      "63"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "63",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-7",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 9 = 54.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 9?",
+      "lv": "Cik ir 6 × 9?",
+      "ru": "Сколько будет 6 × 9?"
+    },
+    "choices": [
+      "63",
+      "72",
+      "54"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-8",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 9 = 81.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 9?",
+      "lv": "Cik ir 9 × 9?",
+      "ru": "Сколько будет 9 × 9?"
+    },
+    "choices": [
+      "72",
+      "81",
+      "90"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "81",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-9",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 9 = 72.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 9?",
+      "lv": "Cik ir 8 × 9?",
+      "ru": "Сколько будет 8 × 9?"
+    },
+    "choices": [
+      "63",
+      "72",
+      "54"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "judge",
+      "isCorrect": true,
+      "proposed": "72"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-easy-times-tables-by-9-10",
+    "difficulty": "easy",
+    "ageRange": [
+      5,
+      7
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "10 × 9 = 90.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 10 × 9?",
+      "lv": "Cik ir 10 × 9?",
+      "ru": "Сколько будет 10 × 9?"
+    },
+    "choices": [
+      "72",
+      "81",
+      "90"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 10,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "90",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "easy.times-tables.by-9",
+      "prerequisiteSkillIds": [
+        "easy.times-tables.by-8"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
   }
 ]

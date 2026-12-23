@@ -39,8 +39,8 @@ test('the audit distinguishes same-level, neighboring-level and spaced practice'
 
 for (const locale of ['en', 'lv', 'ru']) test(`${locale}: every level and its immediate predecessor have distinct tasks`, () => {
   const audit = readRepetitionAudit(locale);
-  assert.equal(audit.levels, 339);
-  assert.equal(audit.puzzles, 3390);
+  assert.equal(audit.levels, 359);
+  assert.equal(audit.puzzles, 3590);
   assert.deepEqual(audit.withinLevel, [], 'A level must not ask the same question twice');
   assert.deepEqual(audit.neighboringLevels, [], 'A new level must have fresh examples');
 });

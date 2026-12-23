@@ -330,6 +330,10 @@ for (const lesson of LEARNING_CATALOG.lessons) {
   }
   assert.equal(practice.length, lesson.format === 'path' ? 7 : 4);
   if (lesson.format === 'path') {
+    if (lesson.topicId === 'times-tables') {
+      assert.ok(practice.every(p => p.topic === 'times-tables' && (p.taskVisual?.kind === 'array' || p.type === 'balance')));
+      continue;
+    }
     // Wave 6 and 8: a few time and money tasks are told in words and numbers only, such as a bus list or a best buy.
     assert.ok(practice.every(p => p.everyday || p.type === 'coordinate_map' || ['time', 'money'].includes(p.topic) && p.learning.representation === 'symbols'
       // Wave 9: filling, holding more and box riddles are everyday stories the capacity pictures cannot draw honestly.

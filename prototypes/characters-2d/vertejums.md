@@ -8,6 +8,23 @@ Katrai ainai visos septiņos kritērijos jāsaņem vismaz 96 no 100 punktiem pir
 
 [Android pārbaude visām 52 ainām](parbaude-android.md) · [Ieraksts ar 52 nodaļām](ikdiena/parbaude-android-lv.mp4)
 
+## Ielādes ekrāns
+
+Šīs abas ainas seko spēles ielādei. Ievadu rāda vienu reizi, un lēnākas ielādes laikā turpina tikai grupas kustību. Dialoga un atkārtošanas pogas nav. Kad spēle gatava, tai var piekļūt jebkurā kadrā.
+
+| Aina | Stils | Sižets | Kustība | Emocijas | Mijiedarbība | Redzamība | Ritms | Vidēji |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Paslēpes](../../components/branding/media/paslepes.webp) | 98 | 98 | 96 | 98 | 97 | 97 | 97 | 97,3 |
+| [Elpa](../../components/branding/media/paslepes-idle.webp) | 98 | 97 | 97 | 97 | 96 | 98 | 97 | 97,1 |
+
+**Paslēpes** ilgst 4,8 sekundes. Pirmais kadrs ir pilnīgi caurspīdīgs. 2.–5. kadrā parādās ausis. 8. kadrā var redzēt acis. Kaķis paātrina kustību, 13. kadrā paceļas līdz augstākajam punktam un 14.–18. kadrā pamirkšķina un mazliet nosēžas. Skatiens pa kreisi un pēc tam pa labi ievada Aleksa un Mijas parādīšanos. 31. un 61. kadrā ūsas nesaplūst ar brillēm un auskariem. 84.–95. kadrā kaķis pieliecas, un Maple paceļ galvu starp tā ausīm. 113.–123. kadrā kaķis apmierināti aizver acis. Liektā mala aizsedz ķermeņa lejasdaļu, kaķis aizsedz Maple krūtis. Salīdzinājumā ar “Kopbildi” draugi seko cits citam ar garākām pauzēm.
+
+**Elpa** ilgst sešas sekundes. Kadru numuri attiecas uz 15 kadru sekundē eksportu. 1. kadrs turpina ievada 144. kadru. Ap 12. kadru kaķis ieklausās, Mija nedaudz noliecas un 18. kadrā Maple mirkšķina acis. 33.–40. kadrā kaķis pamirkšķina un Alekss pamāj. Ap 57. kadru pakustas kaķa auss, 75.–77. kadrā seko lēnāks mirkšķis. Pie 90. un 1. kadra savienojuma galvas paliek vienā augstumā un elpošana turpinās. Ievada uznācieni beidzas, skatieni un nelielie galvas pagriezieni atšķiras gan no tiem, gan no abu cilvēku kopīgā žesta ainā “Alekss un Mija”. Nav paredzēta fiziska saskare. Saglabājas tāds pats kadrējums un seju redzamība kā ievada beigās.
+
+**iPhone 15 simulators, angļu valoda.** Izstrādes versijas ierakstā laiku skaitu no ielādes fragmenta sākuma. Redzams piparmētru krāsas fons un tukša josla. Ap 0,35 s parādās ausis un virsraksts, ap 0,55 s acis, ap 0,95 s kaķis pamirkšķina. Aiz tā vispirms parādās Alekss, tad Mija un Maple. Ap 7,1 s spēle atveras ar trim aizpildītām izvēles kartītēm. Iepriekšējā pārbaudē ar saglabātu spēli pēc ielādes uzreiz bija redzama istaba. Ievada plūdumu vērtēju ar 96, gaidīšanas ciklu ar 97 un pāreju ar 98 no 100. Abās platformās ievads atsākas tikai nākamajā palaišanas reizē. Dialoga un atkārtošanas pogas laiks te nav jāvērtē.
+
+**Android, pirmā palaišana angļu valodā.** Pixel 9 emulatorā ar programmatūras grafiku pārbaudīju lietotnes laidiena versiju. Laiks skaitīts no sistēmas ieraksta sākuma. Iepriekš 12,61 s brīdī pazuda kopbilde un 25,61 s brīdī kaķu izvēle vēl bija tukša. Tagad 2,85 s brīdī redzama kaķa seja, ap 8,8 s uz tā paša zīmēšanas laukuma sākas gaidīšanas cikls. Pārbaudot 730 kadrus, no kaķa parādīšanās līdz izvēlei neatradu tukšu kadru. Tieši 29,81 s brīdī jau pirmajā izvēles kadrā redzamas visas trīs kažoka krāsas. Tēli turpina elpot arī tad, kad josla vairs nekustas. Ap 24,4 s emulatora ierakstā redzama īsa aizture. Ievada plūdumu vērtēju ar 96, gaidīšanas ciklu ar 96 un pāreju ar 98 no 100. Fiziskā ierīcē ātrums vēl nav mērīts.
+
 ## Lietotnes 52 ainas
 
 | Aina | Stils | Sižets | Kustība | Emocijas | Mijiedarbība | Redzamība | Ritms | Vidēji |

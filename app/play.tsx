@@ -183,13 +183,10 @@ export default function PlayScreen() {
   const { locale } = useLocale();
   if (!isReady) return <View style={styles.loading}><ActivityIndicator color={GameColors.primary} /></View>;
   const difficulty: PuzzleDifficulty = isPuzzleDifficulty(params.difficulty ?? "") ? params.difficulty as PuzzleDifficulty : "easy";
-  return <>
-    <View style={{ flex: 1 }} accessibilityElementsHidden={!!advance} importantForAccessibility={advance ? "no-hide-descendants" : "auto"}>
-      <LearningPlayGate key={`${locale}-${difficulty}-${params.replay}`} onAdvance={setAdvance}
-        difficulty={difficulty} lessonId={params.lesson} levelId={params.level} phaseParam={params.phase} replaySession={params.replay === "1"} />
-    </View>
-    {advance && <TopicLevelTransition from={advance} progress={progress} onFinish={finishAdvance} />}
-  </>;
+  return <TopicLevelTransition from={advance} progress={progress} onFinish={finishAdvance}>
+    <LearningPlayGate key={`${locale}-${difficulty}-${params.replay}`} onAdvance={setAdvance}
+      difficulty={difficulty} lessonId={params.lesson} levelId={params.level} phaseParam={params.phase} replaySession={params.replay === "1"} />
+  </TopicLevelTransition>;
 }
 
 function LearningPlayGate({ difficulty, lessonId, levelId, phaseParam, replaySession, onAdvance }: {
@@ -848,7 +845,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const staticQuantityMiss = playback && !playback.correct && puzzle.type === 'multiple_choice' && !puzzle.response &&
     (puzzle.taskVisual?.kind === 'compare' || puzzle.taskVisual?.kind === 'join' || puzzle.taskVisual?.kind === 'take_away' || puzzle.taskVisual?.kind === 'array' || sharingScene);
   const challengeClock = run?.status === "active" && run.mode !== "untimed" && (atChallenge || inTimedRun)
-    ? <ChallengeClock milliseconds={run.deadlineAt - now} compact={!showingResult || compactQuestion} /> : null;
+    ? <ChallengeClock milliseconds={run.deadlineAt - now} compact /> : null;
   const challengeIntroProps = { level, title: lesson.topicId === 'cat-plans' ? lesson.title[locale] : undefined,
     description: lesson.topicId === 'cat-plans' ? lesson.description[locale] : undefined,
     mode: challengeMode, onModeChange: setChallengeMode, expired: !!expired, lifeLost: !!run?.lifeLost, hasLives, otherActive,
@@ -1149,6 +1146,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             catReaction={companionMessage.reaction}
             petName={pet.name}
             encouragement={t(`puzzleCompanion.${companionMessage.key}`, { count: companionMessage.count })}
+            praiseOnly={isCorrect && !expired && !lessonFinished && !isReplay}
             message={t(expired ? "timedChallenge.expired" : inTimedRun && run?.status === "completed" ? "timedChallenge.completed" : isCorrect ? lessonFinished ? "puzzlePathDesign.levelComplete" : isReplay ? "play.crackedAgain" : "play.greatJob" : "play.goodTry")}
             detail={expired ? t(run?.lifeLost ? "timedChallenge.lifeUsed" : "timedChallenge.attemptEnded") : puzzle.explanation}
             summary={isCorrect && !expired && lessonFinished ? lesson.completion?.[locale] : undefined}

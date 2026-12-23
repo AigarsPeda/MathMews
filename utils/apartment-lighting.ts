@@ -1,6 +1,6 @@
 import { OUTLINE, PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
 import type { NativeRoomObject, Vec3 } from '@/utils/native-room-geometry';
-import type { FloorPlanRooms } from '@/utils/home-floor-plan';
+import type { HomeRoomId } from '@/constants/home-rooms';
 import { isWindowFrame } from '@/constants/window-decorations';
 import { isLampDecorationId } from '@/constants/decoration-motion';
 import { windowCurtains } from '@/utils/native-curtains';
@@ -50,7 +50,7 @@ export function relativePoint([x, y, z]: Vec3, origin: Origin): Vec3 {
 
 // Source selection is independent of the distance-based mesh budget. The
 // active room supplies its own interactive lights, including live drag poses.
-export function neighboringLights(plan: FloorPlanRooms, origin: ApartmentFloor) {
+export function neighboringLights(plan: Partial<Record<HomeRoomId, { objects: readonly NativeRoomObject[] }>>, origin: ApartmentFloor) {
   const lamps: NativeRoomObject[] = [];
   const windows: { object: NativeRoomObject; curtains: ReturnType<typeof windowCurtains> }[] = [];
   for (const room of PLAN_ROOMS) {

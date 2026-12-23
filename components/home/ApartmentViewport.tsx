@@ -6,7 +6,7 @@ import type { RoomActivityOptions } from '@/utils/room-activities';
 import type { ApartmentTarget } from '@/utils/apartment-world';
 import { GameColors } from '@/constants/game';
 import { APARTMENT_ORIGIN, apartmentObjects, apartmentOffset, decorationFocus, roomOffset, followJourney } from '@/utils/apartment-world';
-import { apartmentRoomAt } from '@/utils/home-apartment';
+import { apartmentRoomAt, type ApartmentFinishes } from '@/utils/home-apartment';
 import { behindRoomWall } from '@/utils/apartment-walls';
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
 import { unprojectApartmentFloor, zoomApartmentPoint, type ApartmentLens } from '@/utils/native-room-camera';
@@ -33,6 +33,8 @@ type Rooms = Partial<Record<HomeRoomId, Room>>;
 // publish their inputs without re-rendering each other or the Home screen.
 export function createApartmentViewport() {
   let rooms: Rooms = {};
+  // Keep the architecture stable when only furniture or animation changes.
+  let finishes: ApartmentFinishes = {};
   let worlds: Partial<Record<HomeRoomId, Scene['world']>> = {};
   let snapshot = { rooms, worlds };
   const listeners = new Set<() => void>();
@@ -43,6 +45,7 @@ export function createApartmentViewport() {
   return {
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     read: () => snapshot,
+    readFinishes: () => finishes,
     decorationRoom(id: HomeRoomId) {
       const scene = rooms[id]?.scene;
       if (!scene?.careView || scene.editing) return id;
@@ -51,12 +54,19 @@ export function createApartmentViewport() {
     remove(id: HomeRoomId) {
       rooms = { ...rooms };
       delete rooms[id];
+      finishes = { ...finishes };
+      delete finishes[id];
       worlds = { ...worlds };
       delete worlds[id];
       notify();
     },
     publish(id: HomeRoomId, room: Room) {
       rooms = { ...rooms, [id]: room };
+      const { roomId: wallId, floorId } = room.scene;
+      const previous = finishes[id];
+      if (!previous || previous.wallId !== wallId || previous.floorId !== floorId) {
+        finishes = { ...finishes, [id]: { wallId, floorId } };
+      }
       if (worlds[id] !== room.scene.world) worlds = { ...worlds, [id]: room.scene.world };
       notify();
     },

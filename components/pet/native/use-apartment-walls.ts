@@ -72,7 +72,7 @@ export function useApartmentWalls(asset?: FilamentAsset, motion?: WallMotion) {
 
 // Each movable section is a separate mesh in the shared apartment shell.
 // The facade retracts into its sill. Interior steps rise from the half-wall.
-export function useShellCutaways(asset: FilamentAsset | undefined, cuts: Cutaways, hidden?: boolean) {
+export function useShellCutaways(asset: FilamentAsset | undefined, cuts: Cutaways) {
   const { transformManager } = useFilamentContext();
   const parts = useMemo(() => cuts.flatMap(({ mesh, progress, side, exterior }) => {
     const entity = mesh && asset?.getFirstEntityByName(mesh);
@@ -80,7 +80,7 @@ export function useShellCutaways(asset: FilamentAsset | undefined, cuts: Cutaway
   }), [asset, cuts]);
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
-    if (!asset?.isValid || hidden) return;
+    if (!asset?.isValid) return;
     for (const { entity, progress, side, exterior, last } of parts) {
       const height = wallHeight(progress.value, side === 'N' ? 2 : 0);
       if (last.value === height) continue;
@@ -90,5 +90,5 @@ export function useShellCutaways(asset: FilamentAsset | undefined, cuts: Cutaway
       transformManager.setTransform(entity, transformManager.createIdentityMatrix()
         .scaling([1, scale, 1]).translate([0, base * (1 - scale), 0]));
     }
-  }, [asset, hidden, parts, transformManager]);
+  }, [asset, parts, transformManager]);
 }

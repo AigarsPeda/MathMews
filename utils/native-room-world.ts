@@ -338,12 +338,12 @@ function findReachableApproach(start: Vec3, points: Vec3[], world: NativeRoomWor
   if (!points.length) return;
   const preferred = findRoomPath(start, points[0], world);
   if (pathLength([preferred.at(-1)!, points[0]]) < .001) return preferred;
-  return approachOverFurniture(start, points, world);
+  return findApproachPath(start, points, world);
 }
 
-function approachOverFurniture(start: Vec3, points: Vec3[], world: NativeRoomWorld) {
+function findApproachPath(start: Vec3, points: Vec3[], world: NativeRoomWorld, floorOnly = false) {
   if (!points.length) return;
-  const route = searchRoomRoute(start, points[0], world, catRouteLinks(world), points);
+  const route = searchRoomRoute(start, points[0], world, floorOnly ? [] : catRouteLinks(world), points);
   return route.path.length > 1 ? route.path : undefined;
 }
 /** A nearby three-quarter view is as good as facing the viewer head-on. */
@@ -650,7 +650,9 @@ export function findSeatApproach(start: Vec3, object: NativeRoomObject, world: N
     if (!takeoffs.length && hasNativeArrived(findRoomPath(origin, point, world).at(-1)!, point)) return point;
     takeoffs.push(point);
   }
-  return approachOverFurniture(origin, takeoffs, world)?.at(-1);
+  // A transfer needs an exit on foot. Hopping back across the destination
+  // itself would make an isolated floor pocket appear reachable.
+  return findApproachPath(origin, takeoffs, world, fromSupport)?.at(-1);
 }
 
 /** Kitchen passages need the head/torso envelope, rather than a circle large
@@ -950,7 +952,7 @@ function findKitchenFloorApproach(start: Vec3, object: NativeRoomObject, world: 
     const path = findRoomPath(start, point, world);
     if (hasNativeArrived(path.at(-1)!, point)) return point;
   }
-  return approachOverFurniture(start, candidates, world)?.at(-1);
+  return findApproachPath(start, candidates, world)?.at(-1);
 }
 
 export function findInvestigateApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
@@ -1018,7 +1020,7 @@ export function findBathroomApproach(start: Vec3, object: NativeRoomObject, worl
     if (!takeoffs.length && hasNativeArrived(findRoomPath(start, point, world).at(-1)!, point)) return point;
     takeoffs.push(point);
   }
-  return approachOverFurniture(start, takeoffs, world)?.at(-1);
+  return findApproachPath(start, takeoffs, world)?.at(-1);
 }
 
 // The two mittens meet roughly .7 rig units in front of the root. Prefer

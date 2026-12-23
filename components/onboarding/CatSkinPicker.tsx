@@ -4,16 +4,39 @@ import { PetDisplay } from "@/pet-display/components/PetDisplay";
 import { GameColors } from "@/constants/game";
 import {
   CAT_SKIN_IDS,
+  CAT_SKIN_PREVIEWS,
   type CatSkinId,
 } from "@/constants/cat-skins";
+import { StartupVisualContext, useStartupVisualReady } from "@/contexts/StartupVisualContext";
 import { moderateScale } from "@/utils/scale";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 type CatSkinPickerProps = {
   value: CatSkinId;
   onChange: (skinId: CatSkinId) => void;
 };
+
+// Register each preview before layout. Load its portrait and live model together
+// so the first screen can open on a drawn frame even on a slow renderer.
+function CoatPreview({ skinId }: { skinId: CatSkinId }) {
+  const [playing, setPlaying] = useState(false);
+  const showModel = useCallback(() => setPlaying(true), []);
+  useStartupVisualReady(playing);
+  const size = moderateScale(64);
+  return (
+    <View style={{ width: size, height: size }} pointerEvents="none">
+      {/* This preview already holds the cover, so don't count its nested surface twice. */}
+      <StartupVisualContext.Provider value={null}>
+        <PetDisplay petType="cat" catSkinId={skinId} mood="idle" width={size}
+          loop transparentBackground onModelReady={showModel} />
+      </StartupVisualContext.Provider>
+      {!playing && <Image source={CAT_SKIN_PREVIEWS[skinId]} resizeMode="contain" fadeDuration={0}
+        accessible={false} style={[StyleSheet.absoluteFill, { width: size, height: size }]} />}
+    </View>
+  );
+}
 
 export function CatSkinPicker({ value, onChange }: CatSkinPickerProps) {
   const { t } = useTranslation();
@@ -38,14 +61,7 @@ export function CatSkinPicker({ value, onChange }: CatSkinPickerProps) {
               accessibilityLabel={t(`onboarding.catSkin.${skinId}`)}
             >
               <View style={styles.preview}>
-                <PetDisplay
-                  petType="cat"
-                  catSkinId={skinId}
-                  mood="idle"
-                  width={moderateScale(64)}
-                  loop
-                  transparentBackground
-                />
+                <CoatPreview skinId={skinId} />
               </View>
               <View style={styles.optionFooter}>
                 <Text

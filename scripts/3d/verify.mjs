@@ -24,27 +24,10 @@ function load(relative){
 const inventory=JSON.parse(fs.readFileSync('scripts/3d/inventory.json','utf8')).entries;
 assert.equal(new Set(inventory.map(entry => entry.id)).size, inventory.length, 'Inventory IDs must be unique');
 const decor=load('constants/cat-decorations.ts'),beds=load('constants/cat-beds.ts'),toys=load('constants/cat-toys.ts'),rooms=load('constants/cat-rooms.ts');
-const planModels = load('constants/floor-plan-models.ts').FLOOR_PLAN_MODELS;
-const catalog = load('assets/3d/native/catalog.json');
-for (const [id, { source, span }] of Object.entries(planModels)) {
-  const model = catalog[id];
-  assert.ok(model && span > 0 && source === 'assets/3d/plan/' + id + '.webp', 'Missing plan model ' + id);
-  const data = await sharp(source).metadata();
-  assert.ok(data.hasAlpha && data.width === data.height, 'Invalid overhead view ' + id);
-}
-for (const entry of inventory.filter(e => e.kind === 'bed' || /carpet|rug/i.test(e.id))) {
-  assert.ok(planModels[entry.id], 'Missing bed or rug in floor plan ' + entry.id);
-}
 for (const weather of ['clear', 'rain', 'snow', 'leaves']) {
   const overlay = await sharp(`assets/3d/wall-weather/${weather}.webp`).metadata();
   assert.ok(overlay.hasAlpha && overlay.width === overlay.height, 'Invalid wall weather overlay ' + weather);
 }
-const door = await sharp('assets/3d/plan/entry.webp').metadata();
-assert.ok(door.hasAlpha && door.width === door.height, 'Invalid floor plan doorway');
-const planImages = fs.readdirSync('assets/3d/plan').filter(name => name.endsWith('.webp'));
-assert.deepEqual(planImages.sort(), ['entry.webp', ...Object.keys(planModels).map(id => id + '.webp')].sort(),
-  'Floor plan images must match the doorway and furniture used by the app');
-console.log(`Verified the entry and ${Object.keys(planModels).length} floor plan models.`);
 for(const entry of inventory){
  const source=entry.kind==='decoration'?decor.CAT_DECORATION_CATALOG[entry.id]?.source:entry.kind==='room'?rooms.CAT_ROOM_SOURCES[entry.id]:entry.kind==='bed'?beds.CAT_BED_SOURCES[entry.id.slice(4)]:toys.getCatToySource(entry.id.slice(4));
  assert.ok(source?.startsWith('assets/3d/'),`Unmigrated ${entry.id}`);

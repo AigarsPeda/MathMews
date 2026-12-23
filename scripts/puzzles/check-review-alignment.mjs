@@ -66,6 +66,8 @@ function solveNumberDivisionReview(p, choices) {
 export function solveAlignedReview(q) {
   const p = q.prompt.en, ns = p.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
   let m;
+  if ((m = p.match(/^What is (\d+) × (\d+)\?$/))) return +m[1] * +m[2];
+  if ((m = p.match(/^Find the missing factor\. (\d+) × \? = (\d+)$/))) return only(q.choices, c => +m[1] * +c === +m[2]);
   // Pattern reviews (wave 11): rows, machines and square numbers.
   const patterns = solvePatternReview(p, q.choices);
   if (patterns !== undefined) return patterns;

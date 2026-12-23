@@ -87,7 +87,7 @@ type Props = {
   apartmentEditor?: ApartmentEditor;
   followCat?: boolean;
   journey?: Parameters<typeof journeyFrame>[0];
-  surroundings?: (onReady: () => void) => React.ReactNode;
+  surroundings?: (onReady: () => void, onProgress: (count: number) => void) => React.ReactNode;
   apartmentArea?: ApartmentFloor;
   careView?: SharedValue<CareView>;
   manualScale?: SharedValue<number>;
@@ -1010,20 +1010,23 @@ function Scene(props: Props) {
     'worklet';
     if (fur) furState.value = undefined;
   });
-  const [paintedFor, setPaintedFor] = useState<string | null>(null);
+  const [drawn, setDrawn] = useState<{ key: string; frames: number }>();
   const [surroundingsReady, setSurroundingsReady] = useState(false);
+  const [surroundingsLoaded, setSurroundingsLoaded] = useState(0);
   const markSurroundingsReady = useCallback(() => setSurroundingsReady(true), []);
   const ready = (hasSurroundings ? surroundingsReady : roomReady) && catModel.state === 'loaded' && objectKeys.every(key => readyObjects[key]) && (!catPresent || catReadyFor === catKey);
-  const painted = paintedFor === visualKey;
+  const drawnFrames = drawn?.key === visualKey ? drawn.frames : 0;
+  const painted = drawnFrames === 3;
   const { onLoadStage } = props;
-  const stage = Object.keys(readyObjects).length + Number(surroundingsReady) + Number(catModel.state === 'loaded') + Number(ready);
+  // The engine, individual walls and floors, furniture and the cat load independently.
+  const stage = 1 + surroundingsLoaded + Object.keys(readyObjects).length
+    + Number(hasSurroundings ? surroundingsReady : roomReady) + Number(catModel.state === 'loaded') + Number(ready) + drawnFrames;
   useEffect(() => {
-    if (hasSurroundings && !painted) onLoadStage?.(stage);
-  }, [hasSurroundings, painted, onLoadStage, stage]);
+    if (!painted) onLoadStage?.(stage);
+  }, [painted, onLoadStage, stage]);
   const handleRoomReady = useCallback(() => setRoomReady(true), []);
-  useStartupVisualReady(painted);
   const warmup = useSharedValue({ key: '', frames: 0 });
-  const finishWarmup = useCallback((key: string) => setPaintedFor(key), [setPaintedFor]);
+  const finishWarmup = useCallback((key: string, frames: number) => setDrawn({ key, frames }), [setDrawn]);
   const reportPainted = useMemo(() => Worklets.createRunOnJS(finishWarmup), [finishWarmup]);
   const { onSceneReady } = props;
   // An already painted apartment can acknowledge a new focus immediately.
@@ -1123,8 +1126,8 @@ function Scene(props: Props) {
         const frame = warmup.value;
         if (frame.key !== current.visualKey || frame.frames < 3) {
           const frames = frame.key === current.visualKey ? frame.frames + 1 : 1;
-          // Two prior native drawing turns have uploaded and rendered the scene.
-          if (frames === 3) reportPainted(current.visualKey);
+          // Slow GPU uploads still make progress. Only the third frame releases the cover.
+          reportPainted(current.visualKey, frames);
           warmup.value = { key: current.visualKey, frames };
         }
       }
@@ -1234,7 +1237,7 @@ function Scene(props: Props) {
     lightning={lightning} curtainProgress={curtainProgress} clock={props.worldClock} objects={objects} editingObject={scenePreview} active={lightingActive}/> : <DefaultLight/>}
   {objects.filter(object => isLampDecorationId(object.modelId)).map(object =>
     <NativeLampLight key={`lamp:${objectKey(object)}`} castShadows={!apartment && shadowLights.has(object.instanceId)} object={object} editingObject={scenePreview} spotlightPose={spotlightPose} active={lightingActive}/>)}
-  {props.surroundings ? props.surroundings(markSurroundingsReady) : props.floorId && props.floorId !== (props.roomId ?? 'room1')
+  {props.surroundings ? props.surroundings(markSurroundingsReady, setSurroundingsLoaded) : props.floorId && props.floorId !== (props.roomId ?? 'room1')
     ? <MixedRoom motion={motion} area={props.apartmentArea} wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
     : <RoomModel motion={motion} area={props.apartmentArea} id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
   <NativeWallWeather viewport={apartment ? lastFocus : undefined} origin={hasSurroundings ? slot : undefined} showNeighbors={apartment} clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
@@ -1269,9 +1272,6 @@ function Scene(props: Props) {
  </FilamentView>;
 }
 export const NativeRoomSurface = memo(function NativeRoomSurface(props: Props) {
-  // Reserve the startup hold before native layout can mount the renderer.
-  // Scene's own hold takes over in the same commit once dimensions are known.
-  useStartupVisualReady(props.world.width > 0);
   if (props.world.width <= 0)
     return <View style={styles.loading}><ActivityIndicator color={GameColors.primary}/></View>;
   // At care zoom fine hairs can be thinner than a pixel. Limit temporal
@@ -1284,9 +1284,17 @@ export const NativeRoomSurface = memo(function NativeRoomSurface(props: Props) {
 function GuardedRoomSurface(props: Props) {
   const [ready, setReady] = useState(false);
   const [stage, setStage] = useState(0);
+  // Filament initializes asynchronously between measurement and mounting Scene.
+  // Keep the same hold through that gap until the first frame is painted.
+  useStartupVisualReady(ready);
   const notifyReady = props.onSceneReady;
   const onReady = useCallback(() => { setReady(true); notifyReady?.(); }, [notifyReady]);
-  return <SceneLoadGuard ready={ready} stage={stage}><NativeRoomSurface {...props} onLoadStage={ready ? undefined : setStage} onSceneReady={onReady}/></SceneLoadGuard>;
+  return <SceneLoadGuard ready={ready} stage={stage} scope={`room:${props.roomId ?? 'room1'}`} onStall={enableSimpleGraphicsForSession}>
+    <NativeRoomSurface {...props} onLoadStage={ready ? undefined : setStage} onSceneReady={onReady}/>
+    {!ready && props.world.width > 0 && <View pointerEvents="none" style={styles.loading}>
+      <ActivityIndicator color={GameColors.primary}/>
+    </View>}
+  </SceneLoadGuard>;
 }
 export const NativeRoomScene = memo(function NativeRoomScene(props: Props) {
   return <RecoveryBoundary scope={`room:${props.roomId ?? 'room1'}`} onError={enableSimpleGraphicsForSession}

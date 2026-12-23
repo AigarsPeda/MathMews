@@ -150,6 +150,22 @@ export function getPathResumeSteps(lesson: LearningLesson, progress: PathProgres
   return lesson.levels.map(level => level.puzzleIds.every(id => completed.has(id)));
 }
 
+/** Count the same completed levels as the trail, regardless of which puzzle resumes next. */
+export function getTopicSelectionState(difficulty: PuzzleDifficulty, topicId: string, progress: PathProgress) {
+  const lessons = getTopicPaths(difficulty, topicId);
+  const ids = new Set(lessons.flatMap(lesson => lesson.levels.flatMap(level => level.puzzleIds)));
+  const completedPuzzleIds = progress.completedPuzzleIds?.filter(id => ids.has(id));
+  const started = completedPuzzleIds?.length || progress.attemptedPuzzleIds?.some(id => ids.has(id))
+    || lessons.some(lesson => progress.completedPathLessonIds?.includes(lesson.id))
+    || (progress.challengeAttempt && ids.has(progress.challengeAttempt.puzzleId));
+  if (!started) return { state: "new", levelCount: lessons.length } as const;
+
+  const scoped = { ...progress, completedPuzzleIds };
+  const count = lessons.filter(lesson => getPathProgress(lesson, scoped).complete).length;
+  if (count === lessons.length) return { state: "completed" } as const;
+  return { state: "started", count, total: lessons.length } as const;
+}
+
 function getLatestAttemptLesson(progress: PathProgress) {
   const last = progress.attemptedPuzzleIds?.at(-1) ?? progress.completedPuzzleIds?.at(-1);
   return last ? getPuzzlePathLocation(last)?.lesson : undefined;

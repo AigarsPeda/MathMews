@@ -1,7 +1,6 @@
 import { fitApartment, visibleHome } from '@/utils/apartment-world';
 import type { PetAreas, PetStroke } from '@/utils/cat-petting';
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
-import { publishRoom, type FloorPlanRooms } from '@/utils/home-floor-plan';
 import type { HomeRoomNames } from '@/utils/home-room-names';
 import type { FeatherTouch } from '@/utils/guided-feather';
 import { registerRoomDragLatency } from '@/utils/room-drag-latency';
@@ -31,12 +30,11 @@ import type { WorldClock, WorldPeriod } from '@/utils/world-clock';
 import { useWorldPeriod } from '@/hooks/use-world-period';
 import { getBedDisplaySize, getCatBedSource, getEquippedBedScale } from "@/constants/cat-beds";
 import { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } from "@/constants/room-scale";
-import { ROOM_NAVIGATION_HEIGHT } from "@/components/pet/RoomNavigation";
 import type { PetPlaybackState } from "@/pet-display/types";
 import type { PetStats, PetType, PlacedDecoration, PlacedToy, RoomItemOffset, RoomLayerItem } from "@/types/game";
 import { isSameRoomLayerItem, normalizeRoomLayerOrder } from "@/utils/room-layer-order";
 import { moderateScale } from "@/utils/scale";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDerivedValue, useReducedMotion, useSharedValue } from "react-native-reanimated";
 
@@ -77,9 +75,7 @@ export type PetStageProps = {
   roomEditor?: RoomEditorControls;
   homeRoomId?: HomeRoomId;
   homeRoomNames?: HomeRoomNames;
-  onRenameHomeRoom?: (roomId: HomeRoomId, name: string) => void;
   apartmentStore?: import("@/components/home/ApartmentViewport").ApartmentStore;
-  floorPlanRef?: RefObject<FloorPlanRooms>;
   onVisitHomeRoom?: (roomId: HomeRoomId) => void;
   catHomeRoomId?: HomeRoomId;
   roomVisible?: boolean;
@@ -263,21 +259,22 @@ export function useStageRoom(props: PetStageProps) {
     setSpotlightPreview(null);
   }
   const displayWidth = avatarWidth;
-  const hasRoomNavigation = compact && usesNativeCat && !!onVisitHomeRoom;
+  const isHomeRoom = compact && usesNativeCat && !!onVisitHomeRoom;
   useLayoutEffect(() => {
-    if (hasRoomNavigation && roomVisible) measureHomeRoom(viewport.width, viewport.height);
-  }, [hasRoomNavigation, roomVisible, viewport.width, viewport.height]);
+    if (isHomeRoom && roomVisible) measureHomeRoom(viewport.width, viewport.height);
+  }, [isHomeRoom, roomVisible, viewport.width, viewport.height]);
   const editingDockHeight = Math.min(moderateScale(260), Math.max(160, viewport.height * .55));
   const editingToolbarHeight = moderateScale(roomToolbar ? 66 : 116);
   const editingFrame = decorating && compact && usesNativeCat
-    ? roomEditingFrame(editingDockHeight, moderateScale(74), hasRoomNavigation ? ROOM_NAVIGATION_HEIGHT : 0, editingToolbarHeight)
+    ? roomEditingFrame(editingDockHeight, moderateScale(74), editingToolbarHeight)
     : { overlap: 0, scale: 1, y: 0 };
   const ballHit = useSharedValue<BallHit | undefined>(undefined);
   const ballHandler = useRef<BallSwipe | undefined>(undefined);
   const bindBallSwipe = useCallback((handler?: BallSwipe) => { ballHandler.current = handler; }, []);
   const handleBallSwipe = useCallback<BallSwipe>((...args) => ballHandler.current?.(...args), []);
   const careView = useSharedValue<CareView>({ x: 0, y: 0, scale: 1 });
-  const explore = hasRoomNavigation && nativeRendering && roomVisible && !!props.floorPlanRef
+  const apartmentStore = isHomeRoom && nativeRendering ? props.apartmentStore : undefined;
+  const explore = !!apartmentStore && roomVisible
     && !props.roomActivityBlocked && !decorating && !sceneSlide && !guidingFeather && !petMode;
   const stops = useMemo(() => {
     if (!explore || !viewport.width) return;
@@ -287,10 +284,9 @@ export function useStageRoom(props: PetStageProps) {
       return { id, x: offset.x * APARTMENT_ZOOM, y: offset.y * APARTMENT_ZOOM };
     });
   }, [explore, homeRoomId, viewport.width]);
-  const fit = useMemo(() => stops && props.apartmentStore && viewport.height > 0
+  const fit = useMemo(() => stops && viewport.height > 0
     ? fitApartment(homeRoomId, viewport.width, viewport.height) : undefined,
-  [stops, props.apartmentStore, homeRoomId, viewport.width, viewport.height]);
-  const { apartmentStore } = props;
+  [stops, homeRoomId, viewport.width, viewport.height]);
   const arrive = useCallback((id: HomeRoomId, zoom: number) => {
     // The incoming room is already mounted and may still have the detail
     // zoom and pan from an earlier visit. Match the last frame of the swipe.
@@ -315,7 +311,7 @@ export function useStageRoom(props: PetStageProps) {
   const canFeed = canFeedForEffect(stats, asleep);
   const canSendCatToRoom = !!onSendCatToRoom;
   const period = useWorldPeriod(worldClock, (roomVisible || catPresent) && !decorating);
-  const slot = hasRoomNavigation && props.floorPlanRef && nativeRendering
+  const slot = apartmentStore
     ? PLAN_ROOMS.find(room => room.id === homeRoomId) : undefined;
   const nativeWorldOptions = useMemo(() => ({
       onlyWall: slot?.onlyWall, backWallEnd: slot?.backWallEnd, leftWindowEnd: slot?.leftWindowEnd, windowSides: slot?.windowSides,
@@ -327,16 +323,6 @@ export function useStageRoom(props: PetStageProps) {
     const world = buildNativeRoomWorld(nativeWorldOptions);
     return props.apartmentStore ? visibleHome(world) : world;
   }, [nativeWorldOptions, props.apartmentStore]);
-  // All stages already resolve placement, including the 2D fallback.
-  // Share the results without rebuilding navigation or re-rendering sibling rooms.
-  const { floorPlanRef, floorId, roomId } = props;
-  useLayoutEffect(() => {
-    if (!floorPlanRef || !viewport.width || !viewport.height) return;
-    publishRoom(floorPlanRef, homeRoomId, { wallId: roomId, floorId: floorId ?? roomId, objects: savedNativeWorld.objects, home: savedNativeWorld.home });
-  }, [floorPlanRef, homeRoomId, floorId, roomId, savedNativeWorld, viewport.width, viewport.height]);
-  useLayoutEffect(() => () => {
-    if (floorPlanRef) publishRoom(floorPlanRef, homeRoomId);
-  }, [floorPlanRef, homeRoomId]);
 
   return {
     t, usesNativeCat, graphicsMode, nativeRendering, simpleGraphics, nativeHitPositions, setNativeHitPositions,
@@ -349,7 +335,7 @@ export function useStageRoom(props: PetStageProps) {
     selectedMoveItem, placementFeedback, setPlacementFeedback, setEditNotice, editNotice, setPendingMove,
     pendingMove, setDraggingRoomItem, draggingRoomItem, setTapToMove, tapToMove, groupIds, setGroupIds,
     setOverlapChoices, overlapChoices, setSpotlightPreview, spotlightPreview, rotationPreview, setRotationPreview,
-    rotationOrigin, setRotationOrigin, movingItem, displayWidth, hasRoomNavigation, editingDockHeight,
+    rotationOrigin, setRotationOrigin, movingItem, displayWidth, apartmentStore, editingDockHeight,
     editingToolbarHeight, editingFrame, ballHit, bindBallSwipe, careView, sceneX, sceneY, sceneScale, roomGesture, centerAtZoom,
     cameraZoom, zoom, petSceneX, petSceneY, speechHeight, hungry, asleep, canFeed, canSendCatToRoom, period,
     nativeWorldOptions, savedNativeWorld,

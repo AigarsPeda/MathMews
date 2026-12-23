@@ -60930,5 +60930,4440 @@
       "representation": "money",
       "reasoningSteps": 3
     }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 5 = 10.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 5?",
+      "lv": "Cik ir 2 × 5?",
+      "ru": "Сколько будет 2 × 5?"
+    },
+    "choices": [
+      "10",
+      "15",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 2 = 6.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 2?",
+      "lv": "Cik ir 3 × 2?",
+      "ru": "Сколько будет 3 × 2?"
+    },
+    "choices": [
+      "6",
+      "8",
+      "4"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "6",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 10 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 10?",
+      "lv": "Cik ir 4 × 10?",
+      "ru": "Сколько будет 4 × 10?"
+    },
+    "choices": [
+      "20",
+      "30",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "5 × 6 = 30.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "5 × ?",
+      "rightValue": 30,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "5 × ? = 30. Which factor is missing?",
+      "lv": "5 × ? = 30. Kura reizinātāja trūkst?",
+      "ru": "5 × ? = 30. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 2 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 2?",
+      "lv": "Cik ir 9 × 2?",
+      "ru": "Сколько будет 9 × 2?"
+    },
+    "choices": [
+      "16",
+      "18",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "18",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 10 = 80.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 10?",
+      "lv": "Cik ir 8 × 10?",
+      "ru": "Сколько будет 8 × 10?"
+    },
+    "choices": [
+      "70",
+      "80",
+      "60"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "2 × 7 = 14.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "2 × ?",
+      "rightValue": 14,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "2 × ? = 14. Which factor is missing?",
+      "lv": "2 × ? = 14. Kura reizinātāja trūkst?",
+      "ru": "2 × ? = 14. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 5 = 45.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 5?",
+      "lv": "Cik ir 9 × 5?",
+      "ru": "Сколько будет 9 × 5?"
+    },
+    "choices": [
+      "45",
+      "50",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "45",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "10 × 6 = 60.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "10 × ?",
+      "rightValue": 60,
+      "choices": [
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "10 × ? = 60. Which factor is missing?",
+      "lv": "10 × ? = 60. Kura reizinātāja trūkst?",
+      "ru": "10 × ? = 60. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-1-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 5 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 5?",
+      "lv": "Cik ir 8 × 5?",
+      "ru": "Сколько будет 8 × 5?"
+    },
+    "choices": [
+      "45",
+      "50",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "40",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-1",
+      "prerequisiteSkillIds": [],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "2 × 3 = 6.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 3?",
+      "lv": "Cik ir 2 × 3?",
+      "ru": "Сколько будет 2 × 3?"
+    },
+    "choices": [
+      "6",
+      "9",
+      "3"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 4 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 4?",
+      "lv": "Cik ir 3 × 4?",
+      "ru": "Сколько будет 3 × 4?"
+    },
+    "choices": [
+      "12",
+      "16",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "12",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "5 × 3 = 15.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 3?",
+      "lv": "Cik ir 5 × 3?",
+      "ru": "Сколько будет 5 × 3?"
+    },
+    "choices": [
+      "15",
+      "18",
+      "12"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fives",
+    "explanation": "4 × 4 = 16.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "4 × ?",
+      "rightValue": 16,
+      "choices": [
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    "question": {
+      "en": "4 × ? = 16. Which factor is missing?",
+      "lv": "4 × ? = 16. Kura reizinātāja trūkst?",
+      "ru": "4 × ? = 16. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "7 × 3 = 21.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 3?",
+      "lv": "Cik ir 7 × 3?",
+      "ru": "Сколько будет 7 × 3?"
+    },
+    "choices": [
+      "24",
+      "27",
+      "21"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "21",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "6 × 4 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 4?",
+      "lv": "Cik ir 6 × 4?",
+      "ru": "Сколько будет 6 × 4?"
+    },
+    "choices": [
+      "20",
+      "24",
+      "28"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "3 × 8 = 24.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "3 × ?",
+      "rightValue": 24,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "3 × ? = 24. Which factor is missing?",
+      "lv": "3 × ? = 24. Kura reizinātāja trūkst?",
+      "ru": "3 × ? = 24. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "9 × 4 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 4?",
+      "lv": "Cik ir 9 × 4?",
+      "ru": "Сколько будет 9 × 4?"
+    },
+    "choices": [
+      "32",
+      "36",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fives",
+    "explanation": "3 × 6 = 18.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "3 × ?",
+      "rightValue": 18,
+      "choices": [
+        "6",
+        "7",
+        "5"
+      ]
+    },
+    "question": {
+      "en": "3 × ? = 18. Which factor is missing?",
+      "lv": "3 × ? = 18. Kura reizinātāja trūkst?",
+      "ru": "3 × ? = 18. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-2-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "8 × 4 = 32.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 4?",
+      "lv": "Cik ir 8 × 4?",
+      "ru": "Сколько будет 8 × 4?"
+    },
+    "choices": [
+      "24",
+      "28",
+      "32"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "32",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-2",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-1"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 5 = 15.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 5?",
+      "lv": "Cik ir 3 × 5?",
+      "ru": "Сколько будет 3 × 5?"
+    },
+    "choices": [
+      "10",
+      "15",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "2 × 6 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 6?",
+      "lv": "Cik ir 2 × 6?",
+      "ru": "Сколько будет 2 × 6?"
+    },
+    "choices": [
+      "12",
+      "18",
+      "6"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "12",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 6 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 6?",
+      "lv": "Cik ir 4 × 6?",
+      "ru": "Сколько будет 4 × 6?"
+    },
+    "choices": [
+      "24",
+      "30",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "5 × 5 = 25.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "5 × ?",
+      "rightValue": 25,
+      "choices": [
+        "5",
+        "6",
+        "4"
+      ]
+    },
+    "question": {
+      "en": "5 × ? = 25. Which factor is missing?",
+      "lv": "5 × ? = 25. Kura reizinātāja trūkst?",
+      "ru": "5 × ? = 25. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 6 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 6?",
+      "lv": "Cik ir 6 × 6?",
+      "ru": "Сколько будет 6 × 6?"
+    },
+    "choices": [
+      "24",
+      "30",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 5 = 35.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 5?",
+      "lv": "Cik ir 7 × 5?",
+      "ru": "Сколько будет 7 × 5?"
+    },
+    "choices": [
+      "40",
+      "45",
+      "35"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "6 × 8 = 48.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 48,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 48. Which factor is missing?",
+      "lv": "6 × ? = 48. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 48. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 6 = 54.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 6?",
+      "lv": "Cik ir 9 × 6?",
+      "ru": "Сколько будет 9 × 6?"
+    },
+    "choices": [
+      "48",
+      "54",
+      "42"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "54",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fives",
+    "explanation": "5 × 8 = 40.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "5 × ?",
+      "rightValue": 40,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "5 × ? = 40. Which factor is missing?",
+      "lv": "5 × ? = 40. Kura reizinātāja trūkst?",
+      "ru": "5 × ? = 40. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-3-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 6 = 42.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 6?",
+      "lv": "Cik ir 7 × 6?",
+      "ru": "Сколько будет 7 × 6?"
+    },
+    "choices": [
+      "42",
+      "48",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "42",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-3",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-2"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 7 = 14.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 7?",
+      "lv": "Cik ir 2 × 7?",
+      "ru": "Сколько будет 2 × 7?"
+    },
+    "choices": [
+      "21",
+      "28",
+      "14"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 8 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 8?",
+      "lv": "Cik ir 3 × 8?",
+      "ru": "Сколько будет 3 × 8?"
+    },
+    "choices": [
+      "16",
+      "24",
+      "32"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "24",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 7 = 28.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 7?",
+      "lv": "Cik ir 4 × 7?",
+      "ru": "Сколько будет 4 × 7?"
+    },
+    "choices": [
+      "21",
+      "28",
+      "14"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "8 × 5 = 40.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "8 × ?",
+      "rightValue": 40,
+      "choices": [
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    "question": {
+      "en": "8 × ? = 40. Which factor is missing?",
+      "lv": "8 × ? = 40. Kura reizinātāja trūkst?",
+      "ru": "8 × ? = 40. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 7 = 42.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 7?",
+      "lv": "Cik ir 6 × 7?",
+      "ru": "Сколько будет 6 × 7?"
+    },
+    "choices": [
+      "42",
+      "49",
+      "35"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "42",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 8 = 32.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 8?",
+      "lv": "Cik ir 4 × 8?",
+      "ru": "Сколько будет 4 × 8?"
+    },
+    "choices": [
+      "16",
+      "24",
+      "32"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "7 × 7 = 49.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "7 × ?",
+      "rightValue": 49,
+      "choices": [
+        "8",
+        "9",
+        "7"
+      ]
+    },
+    "question": {
+      "en": "7 × ? = 49. Which factor is missing?",
+      "lv": "7 × ? = 49. Kura reizinātāja trūkst?",
+      "ru": "7 × ? = 49. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 8 = 48.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 8?",
+      "lv": "Cik ir 6 × 8?",
+      "ru": "Сколько будет 6 × 8?"
+    },
+    "choices": [
+      "40",
+      "48",
+      "56"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "48",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fours",
+    "explanation": "7 × 9 = 63.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "7 × ?",
+      "rightValue": 63,
+      "choices": [
+        "8",
+        "9",
+        "7"
+      ]
+    },
+    "question": {
+      "en": "7 × ? = 63. Which factor is missing?",
+      "lv": "7 × ? = 63. Kura reizinātāja trūkst?",
+      "ru": "7 × ? = 63. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-4-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 8 = 64.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 8?",
+      "lv": "Cik ir 8 × 8?",
+      "ru": "Сколько будет 8 × 8?"
+    },
+    "choices": [
+      "64",
+      "72",
+      "80"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "64",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-4",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-3"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "2 × 9 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 2 × 9?",
+      "lv": "Cik ir 2 × 9?",
+      "ru": "Сколько будет 2 × 9?"
+    },
+    "choices": [
+      "9",
+      "18",
+      "27"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 2,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 10 = 40.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 10?",
+      "lv": "Cik ir 4 × 10?",
+      "ru": "Сколько будет 4 × 10?"
+    },
+    "choices": [
+      "50",
+      "60",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "40",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 9 = 27.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 9?",
+      "lv": "Cik ir 3 × 9?",
+      "ru": "Сколько будет 3 × 9?"
+    },
+    "choices": [
+      "18",
+      "27",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fours",
+    "explanation": "10 × 5 = 50.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "10 × ?",
+      "rightValue": 50,
+      "choices": [
+        "4",
+        "5",
+        "3"
+      ]
+    },
+    "question": {
+      "en": "10 × ? = 50. Which factor is missing?",
+      "lv": "10 × ? = 50. Kura reizinātāja trūkst?",
+      "ru": "10 × ? = 50. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 9 = 54.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 9?",
+      "lv": "Cik ir 6 × 9?",
+      "ru": "Сколько будет 6 × 9?"
+    },
+    "choices": [
+      "54",
+      "63",
+      "72"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "54",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 10 = 70.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 10?",
+      "lv": "Cik ir 7 × 10?",
+      "ru": "Сколько будет 7 × 10?"
+    },
+    "choices": [
+      "70",
+      "80",
+      "60"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fives",
+    "explanation": "9 × 8 = 72.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "9 × ?",
+      "rightValue": 72,
+      "choices": [
+        "6",
+        "7",
+        "8"
+      ]
+    },
+    "question": {
+      "en": "9 × ? = 72. Which factor is missing?",
+      "lv": "9 × ? = 72. Kura reizinātāja trūkst?",
+      "ru": "9 × ? = 72. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 9 = 63.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 9?",
+      "lv": "Cik ir 7 × 9?",
+      "ru": "Сколько будет 7 × 9?"
+    },
+    "choices": [
+      "72",
+      "81",
+      "63"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "63",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "10 × 8 = 80.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "10 × ?",
+      "rightValue": 80,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "10 × ? = 80. Which factor is missing?",
+      "lv": "10 × ? = 80. Kura reizinātāja trūkst?",
+      "ru": "10 × ? = 80. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-5-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 9 = 81.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 9?",
+      "lv": "Cik ir 9 × 9?",
+      "ru": "Сколько будет 9 × 9?"
+    },
+    "choices": [
+      "72",
+      "81",
+      "63"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "81",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-5",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-4"
+      ],
+      "role": "review",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "5 × 3 = 15.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 3?",
+      "lv": "Cik ir 5 × 3?",
+      "ru": "Сколько будет 5 × 3?"
+    },
+    "choices": [
+      "15",
+      "18",
+      "12"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fives",
+    "explanation": "3 × 7 = 21.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "3 × ?",
+      "rightValue": 21,
+      "choices": [
+        "5",
+        "6",
+        "7"
+      ]
+    },
+    "question": {
+      "en": "3 × ? = 21. Which factor is missing?",
+      "lv": "3 × ? = 21. Kura reizinātāja trūkst?",
+      "ru": "3 × ? = 21. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 2 = 16.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 2?",
+      "lv": "Cik ir 8 × 2?",
+      "ru": "Сколько будет 8 × 2?"
+    },
+    "choices": [
+      "18",
+      "20",
+      "16"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 2,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "16",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fours",
+    "explanation": "2 × 9 = 18.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "2 × ?",
+      "rightValue": 18,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "2 × ? = 18. Which factor is missing?",
+      "lv": "2 × ? = 18. Kura reizinātāja trūkst?",
+      "ru": "2 × ? = 18. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 6 = 30.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 6?",
+      "lv": "Cik ir 5 × 6?",
+      "ru": "Сколько будет 5 × 6?"
+    },
+    "choices": [
+      "24",
+      "30",
+      "18"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 3 = 12.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 3?",
+      "lv": "Cik ir 4 × 3?",
+      "ru": "Сколько будет 4 × 3?"
+    },
+    "choices": [
+      "12",
+      "15",
+      "18"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "12",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fives",
+    "explanation": "3 × 9 = 27.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "3 × ?",
+      "rightValue": 27,
+      "choices": [
+        "9",
+        "10",
+        "8"
+      ]
+    },
+    "question": {
+      "en": "3 × ? = 27. Which factor is missing?",
+      "lv": "3 × ? = 27. Kura reizinātāja trūkst?",
+      "ru": "3 × ? = 27. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 5 = 35.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 5?",
+      "lv": "Cik ir 7 × 5?",
+      "ru": "Сколько будет 7 × 5?"
+    },
+    "choices": [
+      "25",
+      "30",
+      "35"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "35",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "2 × 6 = 12.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "2 × ?",
+      "rightValue": 12,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "2 × ? = 12. Which factor is missing?",
+      "lv": "2 × ? = 12. Kura reizinātāja trūkst?",
+      "ru": "2 × ? = 12. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-6-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "5 × 8 = 40.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "5 × ?",
+      "rightValue": 40,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "5 × ? = 40. Which factor is missing?",
+      "lv": "5 × ? = 40. Kura reizinātāja trūkst?",
+      "ru": "5 × ? = 40. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-6",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-5"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 6 = 18.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 6?",
+      "lv": "Cik ir 3 × 6?",
+      "ru": "Сколько будет 3 × 6?"
+    },
+    "choices": [
+      "18",
+      "24",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "4 × 5 = 20.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "4 × ?",
+      "rightValue": 20,
+      "choices": [
+        "5",
+        "6",
+        "4"
+      ]
+    },
+    "question": {
+      "en": "4 × ? = 20. Which factor is missing?",
+      "lv": "4 × ? = 20. Kura reizinātāja trūkst?",
+      "ru": "4 × ? = 20. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "7 × 4 = 28.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 4?",
+      "lv": "Cik ir 7 × 4?",
+      "ru": "Сколько будет 7 × 4?"
+    },
+    "choices": [
+      "20",
+      "24",
+      "28"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "28",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "6 × 6 = 36.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 36,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 36. Which factor is missing?",
+      "lv": "6 × ? = 36. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 36. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 4 = 16.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 4?",
+      "lv": "Cik ir 4 × 4?",
+      "ru": "Сколько будет 4 × 4?"
+    },
+    "choices": [
+      "12",
+      "16",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 6 = 48.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 6?",
+      "lv": "Cik ir 8 × 6?",
+      "ru": "Сколько будет 8 × 6?"
+    },
+    "choices": [
+      "42",
+      "48",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "48",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fours",
+    "explanation": "6 × 9 = 54.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 54,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 54. Which factor is missing?",
+      "lv": "6 × ? = 54. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 54. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "8 × 4 = 32.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 4?",
+      "lv": "Cik ir 8 × 4?",
+      "ru": "Сколько будет 8 × 4?"
+    },
+    "choices": [
+      "32",
+      "36",
+      "28"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 4,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "32",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "4 × 10 = 40.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "4 × ?",
+      "rightValue": 40,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "4 × ? = 40. Which factor is missing?",
+      "lv": "4 × ? = 40. Kura reizinātāja trūkst?",
+      "ru": "4 × ? = 40. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-7-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "6 × 7 = 42.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 42,
+      "choices": [
+        "8",
+        "9",
+        "7"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 42. Which factor is missing?",
+      "lv": "6 × ? = 42. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 42. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-7",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-6"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "5 × 7 = 35.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 5 × 7?",
+      "lv": "Cik ir 5 × 7?",
+      "ru": "Сколько будет 5 × 7?"
+    },
+    "choices": [
+      "28",
+      "35",
+      "21"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 5,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fives",
+    "explanation": "8 × 3 = 24.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "8 × ?",
+      "rightValue": 24,
+      "choices": [
+        "3",
+        "4",
+        "5"
+      ]
+    },
+    "question": {
+      "en": "8 × ? = 24. Which factor is missing?",
+      "lv": "8 × ? = 24. Kura reizinātāja trūkst?",
+      "ru": "8 × ? = 24. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 9 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 9?",
+      "lv": "Cik ir 4 × 9?",
+      "ru": "Сколько будет 4 × 9?"
+    },
+    "choices": [
+      "36",
+      "45",
+      "27"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 9,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "7 × 6 = 42.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "7 × ?",
+      "rightValue": 42,
+      "choices": [
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "7 × ? = 42. Which factor is missing?",
+      "lv": "7 × ? = 42. Kura reizinātāja trūkst?",
+      "ru": "7 × ? = 42. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 5 = 45.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 5?",
+      "lv": "Cik ir 9 × 5?",
+      "ru": "Сколько будет 9 × 5?"
+    },
+    "choices": [
+      "45",
+      "50",
+      "40"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 8 = 48.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 8?",
+      "lv": "Cik ir 6 × 8?",
+      "ru": "Сколько будет 6 × 8?"
+    },
+    "choices": [
+      "40",
+      "48",
+      "56"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "48",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "8 × 8 = 64.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "8 × ?",
+      "rightValue": 64,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "8 × ? = 64. Which factor is missing?",
+      "lv": "8 × ? = 64. Kura reizinātāja trūkst?",
+      "ru": "8 × ? = 64. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 7 = 56.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 7?",
+      "lv": "Cik ir 8 × 7?",
+      "ru": "Сколько будет 8 × 7?"
+    },
+    "choices": [
+      "56",
+      "63",
+      "70"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "56",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "9 × 6 = 54.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "9 × ?",
+      "rightValue": 54,
+      "choices": [
+        "6",
+        "7",
+        "5"
+      ]
+    },
+    "question": {
+      "en": "9 × ? = 54. Which factor is missing?",
+      "lv": "9 × ? = 54. Kura reizinātāja trūkst?",
+      "ru": "9 × ? = 54. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-8-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "8 × 10 = 80.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "8 × ?",
+      "rightValue": 80,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "8 × ? = 80. Which factor is missing?",
+      "lv": "8 × ? = 80. Kura reizinātāja trūkst?",
+      "ru": "8 × ? = 80. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-8",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-7"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 6 = 24.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 6?",
+      "lv": "Cik ir 4 × 6?",
+      "ru": "Сколько будет 4 × 6?"
+    },
+    "choices": [
+      "18",
+      "24",
+      "30"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "3 × 8 = 24.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "3 × ?",
+      "rightValue": 24,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "3 × ? = 24. Which factor is missing?",
+      "lv": "3 × ? = 24. Kura reizinātāja trūkst?",
+      "ru": "3 × ? = 24. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 7 = 49.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 7?",
+      "lv": "Cik ir 7 × 7?",
+      "ru": "Сколько будет 7 × 7?"
+    },
+    "choices": [
+      "49",
+      "56",
+      "63"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "49",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "6 × 5 = 30.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 30,
+      "choices": [
+        "5",
+        "6",
+        "4"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 30. Which factor is missing?",
+      "lv": "6 × ? = 30. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 30. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fives",
+    "explanation": "4 × 7 = 28.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 4 × 7?",
+      "lv": "Cik ir 4 × 7?",
+      "ru": "Сколько будет 4 × 7?"
+    },
+    "choices": [
+      "14",
+      "21",
+      "28"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 4,
+      "columns": 7,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "9 × 3 = 27.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 3?",
+      "lv": "Cik ir 9 × 3?",
+      "ru": "Сколько будет 9 × 3?"
+    },
+    "choices": [
+      "27",
+      "30",
+      "24"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 3,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "27",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "7 × 8 = 56.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "7 × ?",
+      "rightValue": 56,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "7 × ? = 56. Which factor is missing?",
+      "lv": "7 × ? = 56. Kura reizinātāja trūkst?",
+      "ru": "7 × ? = 56. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "8 × 6 = 48.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 8 × 6?",
+      "lv": "Cik ir 8 × 6?",
+      "ru": "Сколько будет 8 × 6?"
+    },
+    "choices": [
+      "42",
+      "48",
+      "36"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 8,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "48",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fours",
+    "explanation": "6 × 9 = 54.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 54,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 54. Which factor is missing?",
+      "lv": "6 × ? = 54. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 54. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-9-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "9 × 9 = 81.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "9 × ?",
+      "rightValue": 81,
+      "choices": [
+        "9",
+        "10",
+        "8"
+      ]
+    },
+    "question": {
+      "en": "9 × ? = 81. Which factor is missing?",
+      "lv": "9 × ? = 81. Kura reizinātāja trūkst?",
+      "ru": "9 × ? = 81. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-9",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-8"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-1",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "7 × 5 = 35.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 7 × 5?",
+      "lv": "Cik ir 7 × 5?",
+      "ru": "Сколько будет 7 × 5?"
+    },
+    "choices": [
+      "40",
+      "45",
+      "35"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 7,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-2",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "4 × 8 = 32.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "4 × ?",
+      "rightValue": 32,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "4 × ? = 32. Which factor is missing?",
+      "lv": "4 × ? = 32. Kura reizinātāja trūkst?",
+      "ru": "4 × ? = 32. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-3",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "6 × 6 = 36.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 6 × 6?",
+      "lv": "Cik ir 6 × 6?",
+      "ru": "Сколько будет 6 × 6?"
+    },
+    "choices": [
+      "30",
+      "36",
+      "24"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 6,
+      "columns": 6,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "36",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "practice",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-4",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "factor_fours",
+    "explanation": "9 × 7 = 63.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "9 × ?",
+      "rightValue": 63,
+      "choices": [
+        "7",
+        "8",
+        "9"
+      ]
+    },
+    "question": {
+      "en": "9 × ? = 63. Which factor is missing?",
+      "lv": "9 × ? = 63. Kura reizinātāja trūkst?",
+      "ru": "9 × ? = 63. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "practice",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-5",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 0,
+    "helpTemplate": "times_fives",
+    "explanation": "3 × 10 = 30.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 3 × 10?",
+      "lv": "Cik ir 3 × 10?",
+      "ru": "Сколько будет 3 × 10?"
+    },
+    "choices": [
+      "30",
+      "40",
+      "20"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 3,
+      "columns": 10,
+      "object": "star",
+      "table": true
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-6",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 5 = 45.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 5?",
+      "lv": "Cik ir 9 × 5?",
+      "ru": "Сколько будет 9 × 5?"
+    },
+    "choices": [
+      "35",
+      "40",
+      "45"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 5,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "45",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-7",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "7 × 6 = 42.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "7 × ?",
+      "rightValue": 42,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "7 × ? = 42. Which factor is missing?",
+      "lv": "7 × ? = 42. Kura reizinātāja trūkst?",
+      "ru": "7 × ? = 42. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "application",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-8",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "times_fours",
+    "explanation": "9 × 8 = 72.",
+    "type": "multiple_choice",
+    "question": {
+      "en": "What is 9 × 8?",
+      "lv": "Cik ir 9 × 8?",
+      "ru": "Сколько будет 9 × 8?"
+    },
+    "choices": [
+      "64",
+      "72",
+      "80"
+    ],
+    "hint": {
+      "en": "The first number tells you how many rows there are. Count by the number in each row.",
+      "lv": "Pirmais skaitlis rāda, cik ir rindu. Skaiti uz priekšu pa tik, cik ir katrā rindā.",
+      "ru": "Первое число показывает, сколько рядов. Считай с шагом, равным числу предметов в ряду."
+    },
+    "taskVisual": {
+      "kind": "array",
+      "rows": 9,
+      "columns": 8,
+      "object": "star",
+      "table": true
+    },
+    "response": {
+      "kind": "write",
+      "answer": "72",
+      "format": "number"
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "application",
+      "representation": "objects",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-9",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 1,
+    "helpTemplate": "factor_fives",
+    "explanation": "8 × 8 = 64.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "8 × ?",
+      "rightValue": 64,
+      "choices": [
+        "7",
+        "8",
+        "6"
+      ]
+    },
+    "question": {
+      "en": "8 × ? = 64. Which factor is missing?",
+      "lv": "8 × ? = 64. Kura reizinātāja trūkst?",
+      "ru": "8 × ? = 64. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
+  },
+  {
+    "id": "v2-medium-times-tables-mix-10-10",
+    "difficulty": "medium",
+    "ageRange": [
+      7,
+      10
+    ],
+    "topic": "times-tables",
+    "correctIndex": 2,
+    "helpTemplate": "factor_fours",
+    "explanation": "6 × 10 = 60.",
+    "type": "balance",
+    "payload": {
+      "leftDisplay": "6 × ?",
+      "rightValue": 60,
+      "choices": [
+        "8",
+        "9",
+        "10"
+      ]
+    },
+    "question": {
+      "en": "6 × ? = 60. Which factor is missing?",
+      "lv": "6 × ? = 60. Kura reizinātāja trūkst?",
+      "ru": "6 × ? = 60. Какой множитель пропущен?"
+    },
+    "hint": {
+      "en": "Try the same number in each space. Multiply it by the number of spaces to check the total.",
+      "lv": "Katrā lodziņā liec vienu un to pašu skaitli. Reizini to ar lodziņu skaitu un pārbaudi rezultātu.",
+      "ru": "Поставь одно и то же число в каждое окошко. Умножь его на число окошек и проверь результат."
+    },
+    "learning": {
+      "skillId": "medium.times-tables.mix-10",
+      "prerequisiteSkillIds": [
+        "medium.times-tables.mix-9"
+      ],
+      "role": "review",
+      "representation": "model",
+      "reasoningSteps": 1
+    }
   }
 ]

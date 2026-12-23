@@ -25,7 +25,7 @@ const code = ts.transpileModule(fs.readFileSync('app/_layout.tsx', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 vm.runInNewContext(code, { module, exports: module.exports, require: id => {
-  if (id === 'react') return { useEffect() {} };
+  if (id === 'react') return { useEffect() {}, useState: initial => [initial, () => {}] };
   if (id === 'react/jsx-runtime') return {
     jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }),
   };
@@ -51,6 +51,11 @@ for (const os of ['ios', 'android']) for (const [theme, expectedStyle] of [['lig
   const stack = nodes(module.exports.default()).find(node => node.type?.Screen === 'Screen');
   assert.equal(stack.props.screenOptions.statusBarStyle, expectedStyle,
     'Native-stack status-bar text must follow the system theme');
+  for (const route of ['index', 'onboarding/name-pet']) {
+    const screen = nodes(stack).find(node => node.props.name === route);
+    assert.equal(screen.props.options.statusBarStyle, 'dark',
+      `${os}/${theme}: ${route} must keep status icons readable over the mint cover and light safe area`);
+  }
   assert.equal(stack.props.screenOptions.animation, os === 'ios' ? 'simple_push' : 'slide_from_right',
     'iOS must use a transition that supports a custom duration');
   assert.equal(stack.props.screenOptions.animationDuration, 220);

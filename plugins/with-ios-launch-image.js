@@ -18,7 +18,7 @@ module.exports = function withIosLaunchImage(config) {
       UIImageRespectsSafeAreaInsets: false,
     };
     // Expo still loads SplashScreen.storyboard by its default name to cover
-    // the React root until SplashGate's matching cat and title have painted.
+    // the React root until the matching mint background has painted.
     return config;
   });
 

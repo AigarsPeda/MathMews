@@ -10,17 +10,15 @@ Room items retain their saved anchors in React Native layout; animated transform
 
 See [Adding cat animations and room interactions](cat-animations.md) for clip registration, shared command menus, rebuilding and validation.
 
-## Home floor plan
+## Home apartment
 
-Tap the room name to open the apartment view or floor plan. Selecting a zone moves the camera. The checkmark follows the viewed room and the cat marker follows `catHomeRoomId`. Browsing leaves the cat and furnishings in place.
+Pan or zoom the 3D scene to browse the apartment. Tap a room in the zoomed-out view to focus it. Browsing leaves the cat and furnishings in place.
 
-The seven mounted stages share their resolved objects, home point and floor finish with Home. The plan uses their positions, model variants, scale and yaw. It leaves out small accessories, supported items, loose toys and wall decor.
+The seven mounted stages publish their scenes to `ApartmentViewport`. The shared renderer draws furniture and the cat. `ApartmentSurroundings` reads the wall and floor finishes separately so a furniture edit leaves the architecture unchanged.
 
-`HomeFloorPlan.tsx` draws the perimeter, partitions, kitchen return and doorways from `data/apartment.json` via `constants/apartment-layout.ts`. After changing the layout, rebuild the 3D shell with `scripts/3d/apartment.py` and run `node scripts/check-apartment.mjs`.
+The shell and camera use the geometry in `data/apartment.json` via `constants/apartment-layout.ts`. After changing the layout, rebuild the 3D shell with `scripts/3d/apartment.py` and run `node scripts/check-apartment.mjs`.
 
-`scripts/3d/render-floor-plan.py` renders the doorway and individual overhead views in `assets/3d/plan/`. It generates `constants/floor-plan-models.ts` with each model's framing span in world units. Rebuild after changing models or adding large items to the script's furniture list. Use `-- --frame-only` to rebuild just the doorway.
-
-The furniture and shop previews share finishes from `scripts/3d/interior_details.py`. To rebuild them along with all room finishes and the plan, run these commands from the project root in zsh or bash.
+The furniture and shop previews share finishes from `scripts/3d/interior_details.py`. To rebuild them along with all room finishes, run these commands from the project root in zsh or bash.
 
 ```bash
 export BRAINPET_BLENDER_ASSET_DIR=/tmp/brainpet-native-blends
@@ -28,12 +26,11 @@ blender=/Applications/Blender.app/Contents/MacOS/Blender
 "$blender" --background --python-exit-code 1 --python scripts/3d/export-native.py -- --items --interiors --id=room{1..36}
 "$blender" --background --python-exit-code 1 --python scripts/3d/render_assets.py -- --only rooms --refresh
 npm run assets:3d -- --only interiors --refresh
-"$blender" --background --python-exit-code 1 --python scripts/3d/render-floor-plan.py
 node scripts/check-room-decoration-motion.mjs
 node scripts/check-placement-bounds.mjs
 ```
 
-For just the rounded furniture in `SOFT_IDS`, run the native export with `-- --items --soft`, then the plan script with `-- --soft` and `npm run assets:3d -- --only soft --refresh`. The furniture keeps its original camera framing and seat heights. The mesh generator rounds the outline separately from the edge profile so a thin tabletop can have broad corners.
+For just the rounded furniture in `SOFT_IDS`, run the native export with `-- --items --soft`, then `npm run assets:3d -- --only soft --refresh`. The furniture keeps its original camera framing and seat heights. The mesh generator rounds the outline separately from the edge profile so a thin tabletop can have broad corners.
 
 ## Large windows
 

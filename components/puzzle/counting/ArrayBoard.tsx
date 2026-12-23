@@ -19,8 +19,8 @@ import { modelInk, useModelPaint } from './useModelPaint';
 /** Picture help keeps this much clear of the row band's edge on each side. */
 const HELP_SIDE = 8;
 
-export function ArrayBoard({ model, measuredWidth, landed, running, beats, tiled = false, interactive = false }: {
-  model: Extract<QuantityTaskModel, { kind: 'array' }>; measuredWidth: number; landed: number; running: boolean; tiled?: boolean; beats?: RevealBeats; interactive?: boolean;
+export function ArrayBoard({ model, description, measuredWidth, landed, running, beats, tiled = false, interactive = false }: {
+  model: Extract<QuantityTaskModel, { kind: 'array' }>; description: string; measuredWidth: number; landed: number; running: boolean; tiled?: boolean; beats?: RevealBeats; interactive?: boolean;
 }) {
   const { t } = useTranslation();
   const { fontScale, width: screenWidth } = useWindowDimensions();
@@ -38,24 +38,28 @@ export function ArrayBoard({ model, measuredWidth, landed, running, beats, tiled
   const plates = showPlates && diameter >= 80
     ? Array.from({ length: rows }, (_, i) => plateCookies(diameter, i, columns)) : undefined;
   const Illustration = object && icons[object];
-  const gap = tiled ? 0 : help ? 4 : Shape.space.loose;
+  const gap = tiled ? 0 : help || model.table ? 4 : Shape.space.loose;
+  // A times-table row must stay on one line even for 10 × 10 with a keypad.
+  const tableSize = Math.max(12, Math.min(64, Math.floor((width - (help ? 2 * HELP_SIDE : 12)) / columns - gap),
+    Math.floor((help ? help.height : budget ?? 300) / rows - gap)));
   // Picture help fills the sheet width with big pieces; Play keeps its compact pieces.
   const tileSize = Math.max(1, Math.floor(Math.min(44, width / columns, (budget ?? (help ? help.height : 260)) / rows)));
   const compact = fontScale >= 2 ? 34 : 38;
   const pieceSize = Illustration && fontScale < 2
     ? Math.max(compact, Math.min(60, Math.floor((width - 12) / columns - gap), Math.floor((budget ?? 260) / rows - gap)))
     : compact;
-  const size = plates ? plates[0].size : tiled ? tileSize : help ? Math.max(36, Math.min(96, Math.floor((width - 2 * HELP_SIDE - (columns - 1) * gap) / columns), Math.floor(help.height / rows) - gap)) : pieceSize;
-  const across = tiled ? columns : Math.max(1, Math.min(columns, Math.floor((width - (help ? 2 * HELP_SIDE : 12) + gap) / (size + gap))));
+  const size = model.table ? tableSize : plates ? plates[0].size : tiled ? tileSize : help ? Math.max(36, Math.min(96, Math.floor((width - 2 * HELP_SIDE - (columns - 1) * gap) / columns), Math.floor(help.height / rows) - gap)) : pieceSize;
+  const across = tiled || model.table ? columns : Math.max(1, Math.min(columns, Math.floor((width - (help ? 2 * HELP_SIDE : 12) + gap) / (size + gap))));
   const lines = Math.ceil(columns / across);
   // The mouse's drawing spans 59 of its 64 units: picture help draws it a little larger so it fills the cell.
   const zoom = !tiled && help && object ? 1.08 : 1;
   const step = size + gap;
   // Picture help gives each row room to breathe, up to what the model area allows.
-  const rowHeight = plates ? diameter : tiled ? size : help ? Math.max(lines * step, Math.min(Math.round(lines * step * 1.3), Math.floor(help.height / rows))) : Math.max(44, lines * step);
+  const rowHeight = model.table ? step : plates ? diameter : tiled ? size : help ? Math.max(lines * step, Math.min(Math.round(lines * step * 1.3), Math.floor(help.height / rows))) : Math.max(44, lines * step);
   const rowWidth = plates ? diameter : tiled ? columns * size : Math.min(width, across * step - (help ? gap : 0) + (help ? 2 * HELP_SIDE : 12));
   const insetX = (rowWidth - across * step + gap) / 2, insetY = (rowHeight - lines * step) / 2;
   const canvasHeight = rowHeight * (plates ? plateRows : rows), canvasWidth = rowWidth * (plates ? plateColumns : 1);
+  const canMark = interactive && (!model.table || rowHeight >= 44);
   const canvas = useCanvasRef();
   const practice = useQuantityPractice();
   const [marked, setMarked] = useState(() => practice.snapshot.rows);
@@ -64,11 +68,11 @@ export function ArrayBoard({ model, measuredWidth, landed, running, beats, tiled
   const [hintVisible, showHint] = useState(false);
   const [pressedRow, pressRow] = useState<number | null>(null);
   useEffect(() => {
-    if (!interactive || running || touched || marked.size) return;
+    if (!canMark || running || touched || marked.size) return;
     const start = setTimeout(() => showHint(true), 4000);
     const end = setTimeout(() => showHint(false), 5200);
     return () => { clearTimeout(start); clearTimeout(end); };
-  }, [interactive, running, touched, marked.size]);
+  }, [canMark, running, touched, marked.size]);
   const active = running ? Math.min(rows - 1, Math.max(0, landed - 1)) : inspected;
   const focus = (active + .5) / rows;
   const Tray = plates ? Plate : RoundedRect;
@@ -92,7 +96,7 @@ export function ArrayBoard({ model, measuredWidth, landed, running, beats, tiled
   return <ProofWindow height={budget} focus={focus} persistent>
     <ProofGeometry style={{ alignSelf: 'center', width: canvasWidth, height: canvasHeight }}>
       <QuantityEntryBuild editing={interactive && !running} ready={measuredWidth > 0}>
-        <Canvas ref={canvas} accessible={false} style={{width: canvasWidth, height: canvasHeight}}>
+        <Canvas ref={canvas} accessible={interactive && !canMark} accessibilityLabel={interactive && !canMark ? description : undefined} style={{width: canvasWidth, height: canvasHeight}}>
           {rowList.map(({ i, x, y, cells }) => <Group key={i} transform={[{ translateX: x }, { translateY: y }]}>
             {tiled ? <>
               <Rect x={0} y={0} width={rowWidth} height={size} color={Quantity.teal.grid} />
@@ -114,7 +118,7 @@ export function ArrayBoard({ model, measuredWidth, landed, running, beats, tiled
           </Group>)}
         </Canvas>
       </QuantityEntryBuild>
-      {interactive && rowList.map(({ i, x, y }) => <Pressable key={i} accessibilityRole="togglebutton" accessibilityState={{ checked: marked.has(i) }}
+      {canMark && rowList.map(({ i, x, y }) => <Pressable key={i} accessibilityRole="togglebutton" accessibilityState={{ checked: marked.has(i) }}
         accessibilityLabel={t(plates ? 'puzzleVisuals.plateNumber' : 'objectScenes.rowNumber', { row: i + 1 })} style={{ position: 'absolute', left: x, top: y, width: rowWidth, height: rowHeight }}
         onPressIn={() => { setTouched(true); pressRow(i); }} onPressOut={() => pressRow(null)} onPress={() => { landTick(); inspect(i); setMarked(previous => { const next = new Set(previous); if (next.has(i)) next.delete(i); else next.add(i); practice.saveRows(next); return next; }); }} />)}
     </ProofGeometry>

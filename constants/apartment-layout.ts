@@ -2,7 +2,7 @@ import type { HomeRoomId } from '@/constants/home-rooms';
 import { WALL_PLACEMENT_MAX } from '@/constants/room-geometry';
 import layout from '@/data/apartment.json';
 
-// The plan, shell, picking and swipe targets all use the same metre coordinates.
+// The shell, picking and swipe targets all use the same metre coordinates.
 // Furniture keeps its local 5 x 5 frame, independent of the floor's actual outline.
 export const FURNISHED = 5;
 const extrema = (axis: number) => layout.outline.map(point => point[axis]);
@@ -53,7 +53,7 @@ export const PLAN_ROOMS = (Object.keys(layout.zones) as HomeRoomId[]).map(id => 
     x: Number(zone.entry[0]), z: Number(zone.entry[1]), vertical: zone.entry[2] === 'E', width: 1.22,
   } : undefined;
   return {
-    id, left, top, windowSides, leftWindowEnd, width: right - left, depth: bottom - top, door, social: !door, mount: zone.mount,
+    id, left, top, windowSides, leftWindowEnd, width: right - left, depth: bottom - top, door, social: !door,
     x: x0 + FURNISHED / 2, z: z0 + FURNISHED / 2, wallSpans,
     onlyWall: id === 'livingRoom' ? 2 as const : undefined,
     // Preserve the rounded-edge clearance used on a full wall.

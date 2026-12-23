@@ -61,13 +61,13 @@ function strongestFire(position: Vec3, id: string | undefined, fires: NativeRoom
   return fire;
 }
 
-export function StaticShadows({ poses, hidden }: { hidden?: boolean; poses: ReturnType<typeof contactShadowPose>[] }) {
+function StaticShadows({ poses }: { poses: ReturnType<typeof contactShadowPose>[] }) {
   const { scene, transformManager, renderableManager } = useFilamentContext();
   const model = useModel(source, { instanceCount: poses.length, addToScene: false });
   const asset = model.state === 'loaded' ? model.asset : undefined;
   useWorkletEffect(() => {
     'worklet';
-    if (!asset?.isValid || hidden) return;
+    if (!asset?.isValid) return;
     const instances = asset.getAssetInstances();
     if (instances.length !== poses.length) return;
     for (let i = 0; i < instances.length; i++) {
@@ -79,7 +79,7 @@ export function StaticShadows({ poses, hidden }: { hidden?: boolean; poses: Retu
   // Keep the entire batch attached when furniture or the activity owner changes.
   useWorkletEffect(() => {
     'worklet';
-    if (!asset?.isValid || hidden) return;
+    if (!asset?.isValid) return;
     // getRenderableEntities only reports the first instance in gltfio.
     const shadows: Entity[] = [];
     for (const instance of asset.getAssetInstances()) {

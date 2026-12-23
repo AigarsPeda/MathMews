@@ -19,6 +19,7 @@ type PetDisplayProps = {
   /** Convenience — builds a single-segment playback from a mood. */
   mood?: PetAnimationState;
   playback?: PetPlaybackState;
+  onModelReady?: () => void;
   onPress?: () => void;
   onAnimationComplete?: () => void;
   onStepComplete?: (stepIndex: number) => void;
@@ -29,6 +30,7 @@ export function PetDisplay({
   petType,
   catSkinId,
   playback,
+  onModelReady,
   onPress,
   onStepComplete,
   onAnimationComplete,
@@ -55,6 +57,7 @@ export function PetDisplay({
         width={width}
         skinId={catSkinId}
         playback={resolvedPlayback}
+        onReady={onModelReady}
         loop={loop}
         onPress={onPress}
         onAnimationComplete={onAnimationComplete}

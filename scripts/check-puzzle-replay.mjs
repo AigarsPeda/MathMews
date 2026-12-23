@@ -35,13 +35,14 @@ function enterCorrectAnswer(task) {
 
 function harness({ reduceMotion = false } = {}) {
   const cache = new Map(), probes = new Map(), components = new Map(), routes = [];
+  const slides = [];
   const gameContext = React.createContext(null);
   let now = Date.now(), params = {}, save, mounted = false, revision = 0;
   class ClockDate extends Date { static now() { return now; } }
   function view(name) {
     if (!components.has(name)) components.set(name, props => {
       probes.set(name, props);
-      if (props.testID === 'play-navigation') probes.set(props.testID, props);
+      if (props.testID === 'play-navigation' || props.testID === 'topic-level-transition') probes.set(props.testID, props);
       return React.createElement(React.Fragment, null, ...React.Children.toArray(props.children).filter(React.isValidElement));
     });
     return components.get(name);
@@ -54,7 +55,23 @@ function harness({ reduceMotion = false } = {}) {
   const contexts = {};
   const mocks = {
     '@shopify/react-native-skia': { makeImageFromView: async () => null },
-    'react-native-reanimated': { useReducedMotion: () => reduceMotion },
+    'react-native-reanimated': {
+      __esModule: true, default: { View: view('AnimatedView') }, useReducedMotion: () => reduceMotion,
+      Easing: { out: curve => curve, cubic: 'cubic' }, ReduceMotion: { System: 'system' },
+      useAnimatedStyle: fn => fn,
+      useSharedValue(initial) {
+        const value = React.useRef(initial);
+        return React.useMemo(() => ({
+          get: () => value.current,
+          set(next) {
+            if (typeof next === 'number') value.current = next;
+            else slides.push({ ...next, sample: position => { value.current = position; } });
+          },
+        }), []);
+      },
+      withTiming: (to, options, finish) => ({ to, options, finish }),
+    },
+    'react-native-worklets': { scheduleOnRN: fn => fn() },
     react: React, 'react/jsx-runtime': jsxRuntime,
     '@/contexts/GameProvider': { useGame: () => React.useContext(gameContext) },
     '@/contexts/LocaleProvider': { useLocale: () => ({ locale: 'en' }) },
@@ -73,7 +90,7 @@ function harness({ reduceMotion = false } = {}) {
   function load(id) {
     if (id in mocks) return mocks[id];
     // Components render as named views; *Context exports are real contexts; lower-case helpers are false predicates.
-    if (id.startsWith('@/components/') && id !== '@/components/puzzle/result-scenes/catalog') return new Proxy({}, { get: (_, name) => {
+    if (id.startsWith('@/components/') && !['@/components/puzzle/result-scenes/catalog', '@/components/puzzle/TopicLevelTransition'].includes(id)) return new Proxy({}, { get: (_, name) => {
       const key = String(name);
       if (key.endsWith('Context')) return (contexts[key] ??= React.createContext({}));
       return /^[a-z]/.test(key) ? () => false : view(name);
@@ -118,7 +135,7 @@ function harness({ reduceMotion = false } = {}) {
       React.createElement(PlayScreen, { key: revision })), root, null, null);
   }
   const api = {
-    load, paths, timer, storage, operations, puzzles, routes,
+    load, paths, timer, storage, operations, puzzles, routes, slides,
     get save() { return save; }, set save(next) { save = next; }, get now() { return now; },
     async enter(lesson, level, replay) {
       params = { difficulty: lesson.difficulty, lesson: lesson.id, level: level.id, replay: replay ? '1' : undefined };
@@ -190,7 +207,9 @@ test('reduced motion goes straight to the next puzzle without the trail overlay'
   await h.enter(lesson, lesson.levels.at(-1), true);
   await h.answer();
   await h.next();
-  assert.equal(h.props('TopicLevelTransition'), undefined);
+  assert.equal(h.props('TopicLevelPath'), undefined);
+  assert.equal(h.slides.length, 0);
+  assert.equal(h.props('AnimatedView').pointerEvents, 'auto');
   assert.equal(h.props('PuzzleTaskView').puzzle.id, second.levels[0].puzzleIds[0]);
   await h.dispose();
 });
@@ -299,7 +318,7 @@ for (const replay of [false, true]) for (const mode of ['timed', 'untimed']) tes
     if (replay) assert.deepEqual(clone(h.save.progress.catPlanRewardsClaimed), rewardIds, 'Replay never duplicates a furnishing');
     await h.next();
     assert.equal(h.props('Redirect'), undefined);
-    assert.equal(h.props('TopicLevelTransition')?.from.id, index === 9 ? lesson.id : undefined);
+    assert.equal(h.props('TopicLevelPath')?.advanceFrom, index === 9 ? lesson.id : undefined);
     if (index === 6) assert.ok(h.props('TimedChallengeActions'), 'Task eight offers a pace choice');
     else {
       assert.equal(h.props('PuzzleTaskView').answered, false, 'Every next task starts with empty answer state');
@@ -309,6 +328,27 @@ for (const replay of [false, true]) for (const mode of ['timed', 'untimed']) tes
   }
   assert.equal(h.props('PuzzleTaskView').puzzle.id, second.levels[0].puzzleIds[0]);
   assert.equal(h.props('ResultOverlay'), undefined);
+  const play = () => h.props('AnimatedView');
+  const offset = () => play().style.at(-1)().transform[0].translateX;
+  assert.equal(play().pointerEvents, 'none');
+  assert.equal(play().accessibilityElementsHidden, true);
+  assert.equal(offset(), 393, 'The prepared level waits offscreen until the trail finishes');
+  assert.equal(h.slides.length, 0);
+  const arrive = h.props('TopicLevelPath').onArrive;
+  const skip = h.props('topic-level-transition').onPress;
+  await act(replay ? skip : arrive);
+  await act(() => { arrive(); skip(); });
+  assert.equal(h.slides.length, 1, 'Arrival and skip cannot start competing transitions');
+  const [slide] = h.slides;
+  assert.equal(slide.options.reduceMotion, 'system');
+  assert.equal(slide.to, 1);
+  slide.sample(0.5);
+  assert.equal(offset(), 393 / 2);
+  slide.sample(slide.to);
+  await act(() => slide.finish(true));
+  assert.equal(offset(), 0);
+  assert.equal(play().pointerEvents, 'auto');
+  assert.equal(play().accessibilityElementsHidden, false);
   assert.ok(h.routes.every(([kind]) => kind === 'params'), 'Next stays on the same screen throughout');
   await h.dispose();
 });

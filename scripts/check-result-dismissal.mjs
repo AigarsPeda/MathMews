@@ -34,7 +34,7 @@ function harness(file, extraMocks = {}) {
   const mocks = {
     react,
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'react-native': { Platform: { OS: 'ios' }, StyleSheet: { create: styles => styles }, View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView' },
+    'react-native': { Platform: { OS: 'ios' }, useWindowDimensions: () => ({ height: 852 }), StyleSheet: { create: styles => styles }, View: 'View', Pressable: 'Pressable', ScrollView: 'ScrollView' },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
     '@/utils/scale': { moderateScale: value => value },
     '@/constants/game': { GameColors: { background: '#FFF5EB' }, LIFE_BUY_COST: 10 },
@@ -143,6 +143,30 @@ const ios = harness('components/ui/SheetPresentation.ios.tsx', {
   '@expo/ui/swift-ui': { Host: 'Host', BottomSheet: 'BottomSheet', Group: 'Group' },
   '@expo/ui/swift-ui/modifiers': modifiers,
 });
+{
+  const view = harness('components/puzzle/ResultOverlay.tsx');
+  const artwork = { type: 'GameResultScene', props: {} };
+  const challengeClock = { type: 'ChallengeClock', props: { compact: true } };
+  const timed = { visible: true, correct: true, artwork, challengeClock, pendingCoins: 16,
+    message: 'Great job!', praiseOnly: true, detail: '9 × 1 = 9.', onGoHome() {} };
+  const render = () => view.render('ResultOverlay', timed);
+  const [, body, actions] = render().props.children(600).props.children;
+  assert.ok(nodes(body).includes(artwork));
+  assert.ok(nodes(body).some(node => node.props.accessibilityLabel === 'Great job! 9 × 1 = 9.'));
+  assert.ok(!nodes(body).some(node => node.props.children === timed.message));
+  const [reward] = actions.props.children;
+  assert.ok(nodes(reward).includes(challengeClock), 'The timer and provisional reward share the fixed row');
+  assert.ok(nodes(reward).some(node => node.props.children === 'timedChallenge.pendingCoins'));
+  body.props.onContentSizeChange(376, 380);
+  actions.props.onLayout({ nativeEvent: { layout: { height: 174 } } });
+  const presented = () => appSheet.render('AppBottomSheet', render().props).props;
+  const group = nodes(ios.render('SheetPresentation', presented())).find(node => node.type === 'Group');
+  const detent = group.props.modifiers.find(m => m.name === 'presentationDetents').value[0];
+  assert.equal(detent.height, 380 + 174 + 12, 'A short result uses its content plus the bottom inset');
+  body.props.onContentSizeChange(376, 920);
+  assert.ok(presented().preferredHeight <= 852 * 0.8, 'Long results leave part of the puzzle visible on iPhone 15');
+  assert.equal(appSheet.render('AppBottomSheet', { expanded: true }).props.preferredHeight, undefined);
+}
 const events = [];
 const props = { visible: true, expanded: true, onClose: () => events.push('close'), onDismissComplete: () => events.push('dismissed') };
 const sheet = nodes(ios.render('SheetPresentation', props)).find(node => node.type === 'BottomSheet');
@@ -232,9 +256,11 @@ for (const [kind, nextId] of [['practice', 'two'], ['practice', 'challenge'], ['
 }
 console.log('Production puzzle routes update in place only after dismissal.');
 
-for (const action of ['next-level', 'path']) {
+for (const [action, reducedMotion] of [['next-level', false], ['next-level', true], ['path', false]]) {
   const routes = [];
+  const advances = [];
   const env = { expired: false, isCorrect: true, lessonFinished: true, difficulty: 'easy', lesson: { id: 'finished' },
+    reducedMotion, onAdvance: from => advances.push(from.id),
     progress: {}, entryCompleted: ['earlier'], puzzle: { id: 'last' }, nextPuzzleRoute: undefined,
     getNextPathLevel: () => ({ lesson: { id: 'next-lesson' }, level: { id: 'next-first' }, replay: false }),
     router: { setParams: params => routes.push(['params', params]) }, exitPuzzle: () => routes.push(['path']) };
@@ -249,14 +275,18 @@ for (const action of ['next-level', 'path']) {
   const buttons = nodes(sheet.props.children(600)).filter(node => ['Pressable', 'PuzzleButton'].includes(node.type));
   buttons[action === 'next-level' ? 0 : 1].props.onPress();
   assert.equal(routes.length, 0, 'Both completion actions wait for the sheet to close');
+  assert.deepEqual(advances, [], 'The level transition waits for dismissal');
   sheet = view.render('ResultOverlay', props);
   sheet.props.onDismissComplete();
+  assert.deepEqual(advances, action === 'next-level' && !reducedMotion ? [env.lesson.id] : [],
+    'Only Next level with motion enabled animates from the finished lesson');
   assert.equal(routes.length, 1);
   assert.equal(routes[0][0], action === 'next-level' ? 'params' : 'path', 'Completion actions have distinct destinations');
+  if (action === 'next-level') assert.equal(routes[0][1].level, 'next-first', 'Both motion settings open the same puzzle');
   env.lessonFinished = false;
   assert.equal(callback(nextLevelFactory, env)(), undefined, 'An incomplete level cannot offer the next level');
 }
-console.log('Next level opens the next puzzle after dismissal; View path returns separately.');
+console.log('Verified Next level after dismissal with and without motion, plus the separate View path action.');
 
 const layoutSource = ts.createSourceFile('app/_layout.tsx', fs.readFileSync('app/_layout.tsx', 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const layoutMocks = {};
@@ -271,7 +301,7 @@ for (const platform of ['ios', 'android']) {
     const theme = { colors: { background: platform === 'ios' ? '#fff' : '#000' } };
     const layout = harness('app/_layout.tsx', {
       ...layoutMocks,
-      react: { useEffect() {} },
+      react: { useEffect() {}, useState: initial => [initial, () => {}] },
       'react-native': { View: 'View', Platform: { OS: platform }, Dimensions: { get: () => ({ width: 400, height: 900 }) }, useColorScheme: () => colorScheme },
       'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', initialWindowMetrics: null },
       'expo-router': { Stack: Object.assign(() => {}, { Screen: 'Screen' }), ThemeProvider: 'ThemeProvider', DefaultTheme: theme, DarkTheme: theme },

@@ -40,7 +40,16 @@ assert.equal(offset(fill) + 320, offset(badge) + badge.props.style[0].width / 2,
 render(4);
 assert.equal(bar.requests[0].from, .625, 'An interrupted update continues from the visible fill');
 assert.equal(bar.requests[0].to, 1);
-assert.equal(offset(material(render(1, { size: 'slim', animated: false }))), -240);
+const resume = mountMotion('PuzzleProgress');
+for (const count of [2, 0, 7, 10]) {
+  const card = resume.render({ steps: Array.from({ length: 10 }, (_, i) => i < count), size: 'slim', animated: false });
+  assert.equal(card.props.onLayout, undefined);
+  assert.equal(material(card).props.style.at(-1).width, `${count * 10}%`, 'Saved fraction is correct on the first frame and when switching topics');
+  assert.equal(card.props.children[0].props.children[1][6].props.style.at(-1).left, '70%');
+  assert.equal(card.props.accessibilityValue.now, count);
+  assert.equal(resume.requests.length, 0);
+}
+assert.equal(offset(material(render(1, { size: 'regular', animated: false }))), -234);
 assert.equal(bar.requests.length, 0);
 render(0, { steps: [] });
 assert.equal(bar.requests[0].to, 0);

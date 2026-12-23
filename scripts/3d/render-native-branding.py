@@ -172,6 +172,8 @@ def regenerate(skins):
                 outputs.append(filename)
     if 'orange' in skins:
         subprocess.run(['node', str(ROOT/'scripts/generate-branding.mjs')], cwd=ROOT, check=True)
+        outputs.extend(['docs/art/launcher-cat.png', 'docs/art/launcher-details.svg'])
+        outputs.extend(f'components/branding/media/paslepes{suffix}.webp' for suffix in ('', '-still', '-idle'))
         outputs.extend(['assets/3d/cat-splash.png', *[f'assets/images/{name}.png' for name in
                         ('icon', 'android-icon-foreground', 'android-icon-monochrome', 'splash-brand', 'splash-launch')]])
     for filename, expected in models.items():

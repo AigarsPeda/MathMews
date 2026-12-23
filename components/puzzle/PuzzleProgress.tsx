@@ -20,6 +20,9 @@ export function PuzzleProgress({ steps, label, total = steps.length, size = "reg
   const completed = Math.min(total, steps.filter(Boolean).length);
   const progress = total > 0 ? completed / total : 0;
   const slim = size === "slim";
+  // The resume card already knows its fraction. Paint it before onLayout and
+  // avoid a transient full bar while Android attaches the animated transform.
+  const snapshot = slim && !animated;
   const inset = slim ? 0 : BADGE / 2;
   const [width, setWidth] = useState(0);
   const fill = useSharedValue(progress);
@@ -36,11 +39,12 @@ export function PuzzleProgress({ steps, label, total = steps.length, size = "reg
   const fillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: inset + fill.get() * travel - width }] }));
   const badgeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: fill.get() * travel }, { scale: pop.get() }] }));
   return <View style={slim ? styles.slimFrame : styles.frame} accessible accessibilityRole="progressbar" accessibilityLabel={label}
-    accessibilityValue={{ min: 0, max: total, now: completed }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+    accessibilityValue={{ min: 0, max: total, now: completed }} onLayout={snapshot ? undefined : event => setWidth(event.nativeEvent.layout.width)}>
     <View pointerEvents="none" style={[styles.rail, slim && styles.slimRail]}>
-      {width > 0 ? <Animated.View style={[styles.fill, { width }, fillStyle]} /> : null}
-      {width > 0 && total > 1 ? Array.from({ length: total - 1 }, (_, index) =>
-        <View key={index} style={[styles.tick, slim && styles.slimTick, { left: inset + travel * (index + 1) / total - 1 }]} />) : null}
+      {snapshot ? <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+        : width > 0 ? <Animated.View style={[styles.fill, { width }, fillStyle]} /> : null}
+      {(snapshot || width > 0) && total > 1 ? Array.from({ length: total - 1 }, (_, index) =>
+        <View key={index} style={[styles.tick, slim && styles.slimTick, { left: snapshot ? `${100 * (index + 1) / total}%` : inset + travel * (index + 1) / total, marginLeft: -1 }]} />) : null}
     </View>
     {!slim && width > 0 ? <Animated.View pointerEvents="none" style={[styles.badge, badgeStyle]}><PawMark size={moderateScale(15)} color={PuzzleColors.progress} /></Animated.View> : null}
   </View>;

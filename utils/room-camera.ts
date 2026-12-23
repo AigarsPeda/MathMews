@@ -23,8 +23,8 @@ export function pinchRoomCamera(start: { x: number; y: number; scale: number; fo
 
 /** Keep the room at the same zoom while centering it above the editing dock.
  * Saved coordinates and drag anchors must not change with the dock's height. */
-export function roomEditingFrame(dockHeight: number, slotHeight: number, navigationHeight: number, toolbarHeight: number) {
-  const overlap = Math.max(0, dockHeight - slotHeight - navigationHeight - 8);
+export function roomEditingFrame(dockHeight: number, slotHeight: number, toolbarHeight: number) {
+  const overlap = Math.max(0, dockHeight - slotHeight - 8);
   return { overlap, scale: 1, y: (toolbarHeight - overlap) / 2 };
 }
 
