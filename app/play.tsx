@@ -343,6 +343,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const manuallyScrolledAttempt = useRef<string | undefined>(undefined);
   const [fractionSelectedSlices, setFractionSelectedSlices] = useState<number[]>(() => [...(fixture?.arrangement.selectedSlices ?? [])]);
   const showingSolution = answered && !openResult;
+  const showingResult = answered && openResult;
   // A worked solution stays on screen, with Watch again available, until the child taps
   // "See result" themselves (council decision): no automatic deadline can interrupt a replay.
   const [lastAttempt, setLastAttempt] = useState<{ key: string; hint: string } | null>(null);
@@ -831,6 +832,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     ['coordinate_map', 'route_grid', 'fraction_build', 'fraction_equivalent', 'fraction_match', 'number_line', 'signed_line'].includes(kind));
   const staticQuantityMiss = playback && !playback.correct && puzzle.type === 'multiple_choice' && !puzzle.response &&
     (puzzle.taskVisual?.kind === 'compare' || puzzle.taskVisual?.kind === 'join' || puzzle.taskVisual?.kind === 'take_away' || puzzle.taskVisual?.kind === 'array' || sharingScene);
+  const challengeClock = run?.status === "active" && run.mode !== "untimed" && (atChallenge || inTimedRun)
+    ? <ChallengeClock milliseconds={run.deadlineAt - now} compact={!showingResult || compactQuestion} /> : null;
   const challengeIntroProps = { level, title: lesson.topicId === 'cat-plans' ? lesson.title[locale] : undefined,
     description: lesson.topicId === 'cat-plans' ? lesson.description[locale] : undefined,
     mode: challengeMode, onModeChange: setChallengeMode, expired: !!expired, lifeLost: !!run?.lifeLost, hasLives, otherActive,
@@ -957,9 +960,9 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
             <PuzzleProgress steps={progressSteps} total={position.total}
               label={t("play.puzzleOf", { number: position.current, total: position.total })} />
           </View>}
+          {!showingResult && challengeClock}
           <PuzzleLives lives={lives} onPress={() => { recordInteraction(); setShowLives(true); }} />
         </View>}
-        {run?.status === "active" && run.mode !== "untimed" && (atChallenge || inTimedRun) ? <ChallengeClock milliseconds={run.deadlineAt - now} /> : null}
 
         {practiceScene && <GameResultScene key={practiceScene.submissionId} result={practiceScene} preview={!!preview} compact />}
 
@@ -1112,9 +1115,10 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
 
         {!scrollDenseProof && answerDock}
 
-        {answered && !showingSolution ? (
+        {showingResult ? (
           <ResultOverlay
             visible
+            challengeClock={challengeClock}
             artwork={<GameResultScene key={timeoutId ?? snapshot?.submissionId} preview={!!preview} result={{
               ...sceneContext, correct: isCorrect && !expired, levelComplete: lessonFinished,
               submissionId: timeoutId ?? snapshot?.submissionId,

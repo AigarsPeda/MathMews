@@ -24,6 +24,7 @@ type ResultOverlayProps = {
   petName: string;
   encouragement: string;
   artwork?: ReactNode;
+  challengeClock?: ReactNode;
   message: string;
   detail: string;
   summary?: string;
@@ -50,6 +51,7 @@ export function ResultOverlay({
   petName,
   encouragement,
   artwork,
+  challengeClock,
   message,
   detail,
   summary,
@@ -147,6 +149,7 @@ export function ResultOverlay({
 
         </ScrollView>
         <View style={styles.actions}>
+          {challengeClock}
           <PuzzleButton
             label={continueLabel ?? (correct ? t("play.nextPuzzle") : t("play.tryAgain"))}
             onPress={continueOnce}

@@ -41,6 +41,7 @@ function harness() {
   function view(name) {
     if (!components.has(name)) components.set(name, props => {
       probes.set(name, props);
+      if (props.testID === 'play-navigation') probes.set(props.testID, props);
       return React.createElement(React.Fragment, null, ...React.Children.toArray(props.children).filter(React.isValidElement));
     });
     return components.get(name);
@@ -251,7 +252,15 @@ for (const replay of [false, true]) for (const mode of ['timed', 'untimed']) tes
   for (let index = 0; index < 10; index++) {
     if (index === 7) await h.start(mode);
     assert.equal(h.props('PuzzleTaskView').puzzle.id, lesson.levels[index].puzzleIds[0]);
+    const timed = mode === 'timed' && index >= 7;
+    assert.equal(!!h.props('ChallengeClock'), timed);
+    if (timed) {
+      const header = React.Children.toArray(h.props('play-navigation').children);
+      const clock = header.find(child => child.type === h.load('@/components/puzzle/TimedChallenge').ChallengeClock);
+      assert.equal(clock?.props.compact, true, 'The countdown shares the navigation row without taking height from the puzzle');
+    }
     await h.answer();
+    assert.equal(!!h.props('ResultOverlay').challengeClock, timed && index < 9);
     const expected = index === (mode === 'timed' ? 9 : 7) ? 'challenge'
       : index === 9 ? 'level' : (index + 1) % 3 === 0 ? 'milestone' : 'solved';
     assert.equal(h.scene()?.moment, expected, 'Unexpected result scene for task ' + (index + 1));
@@ -279,7 +288,11 @@ test('expiry beneath an open replay result retries the checkpoint and retains le
   const baseline = clone(h.save.progress.completedPuzzleIds), coins = h.save.wallet.coins;
   await h.enter(lesson, lesson.levels[7], true); await h.start(); await h.answer();
   const previousKey = h.props('ResultOverlay').artwork.key;
-  await h.advance(180000);
+  await h.advance(150000);
+  assert.equal(h.props('ChallengeClock'), undefined, 'The timer moves into the result sheet');
+  assert.equal(h.props('ResultOverlay').challengeClock.props.milliseconds, 30000);
+  await h.advance(30000);
+  assert.ok(!h.props('ResultOverlay').challengeClock);
   assert.notEqual(h.props('ResultOverlay').artwork.key, previousKey, 'Expiry replaces an open success scene');
   assert.equal(h.scene()?.moment, 'retry');
   assert.equal(h.props('ResultOverlay').continueLabel, 'timedChallenge.retry');

@@ -8,12 +8,12 @@ import { moderateScale } from "@/utils/scale";
 import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, View } from "react-native";
 
-export function ChallengeClock({ milliseconds }: { milliseconds: number }) {
+export function ChallengeClock({ milliseconds, compact }: { milliseconds: number; compact: boolean }) {
   const { t } = useTranslation();
   const time = formatChallengeTime(milliseconds);
   return <View style={styles.clock} accessible accessibilityRole="timer" accessibilityLabel={t("timedChallenge.remaining", { time })}>
     <AppIcon name="challenge-timer" size={moderateScale(24)} />
-    <Text style={styles.clockLabel}>{t("timedChallenge.timeLeft")}</Text>
+    {!compact && <Text style={styles.clockLabel}>{t("timedChallenge.timeLeft")}</Text>}
     <Text style={[styles.clockTime, milliseconds <= 30000 && styles.urgent]}>{time}</Text>
   </View>;
 }
@@ -58,8 +58,8 @@ const styles = StyleSheet.create({
   mode: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", padding: 10, backgroundColor: GameColors.progressTrack, borderBottomWidth: 3, borderColor: GameColors.cardBorder, borderRadius: 16 },
   selectedMode: { borderColor: GameColors.primary, backgroundColor: "#FFF0F6" },
   modeText: { color: GameColors.text, fontSize: moderateScale(17), fontWeight: "800" },
-  clock: { flexDirection: "row", alignItems: "center", gap: moderateScale(8), paddingVertical: moderateScale(6) },
-  clockLabel: { flex: 1, color: GameColors.textMuted, fontSize: moderateScale(14), fontWeight: "600" },
+  clock: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: moderateScale(8), paddingVertical: moderateScale(6) },
+  clockLabel: { flexShrink: 1, color: GameColors.textMuted, fontSize: moderateScale(14), fontWeight: "600" },
   clockTime: { color: "#5D408C", fontSize: moderateScale(20), fontWeight: "800", fontVariant: ["tabular-nums"] },
   urgent: { color: GameColors.primary },
   intro: { alignItems: "center", gap: moderateScale(20), paddingVertical: moderateScale(24) },
