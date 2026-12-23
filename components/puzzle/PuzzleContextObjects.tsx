@@ -4,7 +4,7 @@ import { PuzzleObjectImage } from './PuzzleObjectImage';
 import { PuzzleText as Text } from './PuzzleText';
 import { Ink, Motion, Quantity, Radius } from '@/constants/puzzle-theme';
 import type { Puzzle } from '@/types/puzzle';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
@@ -30,6 +30,23 @@ export function PuzzleContextObjects({ idle = false, objects, solved = false, re
   if (!givens.length) return null;
   const [start, change] = givens;
   if (isDifferenceTape(givens)) return <DifferenceTape idle={idle} attemptValue={attemptValue} writtenAnswer={writtenAnswer} start={start} change={change} solved={solved} revealing={revealing} landed={landed} />;
+  if (givens.length === 3 && start.role === 'start') {
+    const countable = givens.every(item => item.count! <= 6);
+    const terms = givens.map(item => item.count!.toString());
+    const expression = terms.map((value, i) => i === 0 ? value : `${givens[i].role === 'remove' ? '−' : '+'} ${value}`).join(' ');
+    return <View style={styles.model} accessible accessibilityLabel={expression}>
+      {!countable && <View style={styles.symbol}><PuzzleObjectImage object={start.object} size={44} /></View>}
+      <View style={styles.chain}>{givens.map((item, index) => <Fragment key={index}>
+        {index > 0 && <Text style={styles.label}>{item.role === 'remove' ? '−' : '+'}</Text>}
+        <View style={styles.term}>
+          {countable && <View style={styles.counters}>
+            {Array.from({ length: item.count! }, (_, n) => <PuzzleObjectImage key={n} object={item.object} size={20} />)}
+          </View>}
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.label}>{terms[index]}</Text>
+        </View>
+      </Fragment>)}</View>
+    </View>;
+  }
   return <View ref={drawing} collapsable={false} nativeID={beats ? "play-proof-model" : undefined} testID={beats ? "play-proof-model" : undefined} style={styles.model}>
     <ProofWindow focus={0}><View style={styles.row}>{givens.map((item, index) => {
       const role = item.role ? t(`objectGivens.${item.role}`) : '';
@@ -85,6 +102,10 @@ function DifferenceTape({ idle, start, change, solved, revealing, landed, writte
 }
 
 const styles = StyleSheet.create({
+  symbol: { alignSelf: 'center', marginBottom: 4 },
+  chain: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  term: { flex: 1, maxWidth: 96, gap: 4, paddingVertical: 8, alignItems: 'center', borderRadius: Radius.piece, backgroundColor: Quantity.teal.soft },
+  counters: { flexDirection: 'row', flexWrap: 'wrap', width: '100%', maxWidth: 68, gap: 3, justifyContent: 'center' },
   equation: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   model: { alignSelf: 'stretch', marginVertical: 8, gap: 6, justifyContent: 'center' },
   row: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: 12 },

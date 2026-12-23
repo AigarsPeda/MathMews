@@ -133,7 +133,8 @@ export function VolumeBox({ model, submitted, onSolutionShown }: { model: BoxMod
   }), [canvasWidth, span, unit, h, d, leftRoom, rightRoom]);
   const labels = [
     { at: project(0, h / 2, 0), left: project(0, h / 2, 0).x - sideGap - labelWidth, align: 'right' as const, dy: -13 * fontScale, value: h },
-    { at: project(w / 2, 0, 0), left: project(w / 2, 0, 0).x - labelWidth / 2, align: 'center' as const, dy: Shape.space.group, value: w },
+    // The front edge slopes down. Clear its lowest point, even with a wide two-digit label.
+    { at: project(w, 0, 0), left: project(w / 2, 0, 0).x - labelWidth / 2, align: 'center' as const, dy: sideGap, value: w },
     // Keep the depth label level with the sloping edge, but clear of its farthest corner.
     { at: project(w, 0, d / 2), left: project(w, 0, d).x + sideGap, align: 'left' as const, dy: -8 * fontScale, value: d },
   ];

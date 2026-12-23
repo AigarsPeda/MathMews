@@ -33,7 +33,8 @@ function TransferPiece({ from, to, turn, size, model, progress, entry, index, la
     return { transform: [{translateX: (to.x - from.x) * t}, {translateY: (to.y - from.y) * t - 8 * Math.sin(Math.PI * t)}] };
   });
   const secondary = moving && model.kind === 'join';
-  const face = model.object ? <DiagramIcon name={model.object} size={size} tone={secondary ? 'secondary' : 'primary'} /> :
+  // A measured tray can change the initial pitch. Don't crop a stale Skia picture into a smaller slot.
+  const face = model.object ? <DiagramIcon key={size} name={model.object} size={size} tone={secondary ? 'secondary' : 'primary'} /> :
     <CountingCounter diameter={size * .73} hue={secondary ? 'violet' : 'teal'} />;
   return <Animated.View style={[styles.piece, {left: from.x, top: from.y, width: size, height: size}, motion]}>
     <ProofLanding landed={landed}>{entry ? <EntryBuild index={index}>{face}</EntryBuild> : face}</ProofLanding>
@@ -152,7 +153,7 @@ export function TransferBoard({ model, running, interactive = false, onSolutionS
       style={{alignSelf: 'center', width: boardWidth, height}}>
       {merge ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, centre]}>{tray(true)}</Animated.View> : tray(true)}
       {merge ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, fade]}>{tray(false)}</Animated.View> : tray(false)}
-      {!join && model.object === 'star' && <Canvas pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
+      {!join && model.object === 'star' && <Canvas key={`${size}:${boardWidth}`} pointerEvents="none" accessible={false} style={StyleSheet.absoluteFill}>
         {Array.from({length: model.right}, (_, turn) => {
           if (turn < moved) return null;
           const point = destination(turn);

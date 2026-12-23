@@ -59,6 +59,7 @@ export function CoordinateGrid({ moveChip, min, max, side: preferredSide, points
   const side = span * cell;
   const helpInset = AXIS_GUTTER + 10;
   const pitchX = help ? Math.max(1, (availableWidth - 2 * helpInset) / Math.max(1, span)) : cell;
+  const tickWidth = help ? Math.max(cell, 28) : cell < 26 ? Math.min(28, 2 * cell) : cell;
   const left = help ? helpInset : AXIS_GUTTER + cell / 2;
   const top = TOP_GUTTER + cell / 2;
   const px = (p: Point) => ({ x: left + (p.x - min) * pitchX, y: top + (max - p.y) * cell });
@@ -176,7 +177,7 @@ export function CoordinateGrid({ moveChip, min, max, side: preferredSide, points
         // Tight cells (a keypad under a long question) label every second line so the numbers never collide.
         if (!help && cell < 26 && n % 2 !== 0) return null;
         return <View key={n} pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <NativeText numberOfLines={1} allowFontScaling={false} style={[styles.tick, help && styles.helpTick, { left: left + i * pitchX - Math.max(cell, 28) / 2, width: Math.max(cell, 28), height: help ? 30 : BOTTOM_GUTTER, top: top + side + cell / 2 }]}>{n}</NativeText>
+          <NativeText numberOfLines={1} allowFontScaling={false} adjustsFontSizeToFit style={[styles.tick, help && styles.helpTick, { left: left + i * pitchX - tickWidth / 2, width: tickWidth, height: help ? 30 : BOTTOM_GUTTER, top: top + side + cell / 2 }]}>{n}</NativeText>
           <NativeText numberOfLines={1} allowFontScaling={false} style={[styles.tick, help && styles.helpTick, styles.yTick, { left: 0, top: top + (max - n) * cell - (help || compact ? 15 : 12) }]}>{n}</NativeText>
         </View>;
       })}

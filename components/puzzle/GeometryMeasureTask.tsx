@@ -179,7 +179,8 @@ export function GeometryMeasureTask({ puzzle, value, onChange, answered, readOnl
     const Figure = progress && !perimeterTape ? ProofGeometry : View;
     // Labels can be wider than a one-unit rectangle. Only the rectangles set the pair's width.
     const paired = !!other && !stacked;
-    const topLabelWidth = paired ? Math.max(drawingWidth, compactDimensions ? 150 : 124) : undefined;
+    const labelRoom = compactDimensions ? Math.min(150, drawingWidth + 2 * sideSpace) : 124;
+    const topLabelWidth = paired ? Math.max(drawingWidth, labelRoom) : undefined;
     const sideLeft = paired && name === 'A';
     const editableFigure = mode === 'compare' && showControls && !locked;
     const selectedFigure = mode === 'compare' && (editableFigure || checkedResult === 'wrong') &&

@@ -69,6 +69,11 @@ export function GridDiagram({ model, onSolutionShown, instruction, cellCue, rend
     return whole + time * time * (3 - 2 * time);
   });
   const mirrorAcross = model.task === 'reflect' && model.axis === 'horizontal';
+  // Even grids have a seam between two rows or columns. Keep the mirror
+  // inside it so adjacent tokens and their raised edges stay clear.
+  const betweenCells = n % 2 === 0;
+  const mirrorWidth = betweenCells ? Shape.space.seam - 1 : 14;
+  const mirrorColor = betweenCells ? Quantity.violet.fill : Quantity.violet.light;
   // Equal distances on either side of the mirror, drawn along the start row, or the start column for a horizontal mirror.
   const distances = useMemo(() => {
     const path = Skia.Path.Make();
@@ -134,8 +139,8 @@ export function GridDiagram({ model, onSolutionShown, instruction, cellCue, rend
         })}
         <Group>
           {model.task === 'reflect' && (mirrorAcross
-            ? <RoundedRect x={pad} y={centre - 7 - Shape.lip / 2} width={board} height={14} r={7} color={Quantity.violet.light} />
-            : <RoundedRect x={centre - 7} y={pad} width={14} height={board} r={7} color={Quantity.violet.light} />)}
+            ? <RoundedRect x={pad} y={centre - mirrorWidth / 2 - (betweenCells ? 0 : Shape.lip / 2)} width={board} height={mirrorWidth} r={mirrorWidth / 2} color={mirrorColor} />
+            : <RoundedRect x={centre - mirrorWidth / 2} y={pad} width={mirrorWidth} height={board} r={mirrorWidth / 2} color={mirrorColor} />)}
           {/* friendly-ok: a soft radius band connects the rotating mark to its pivot. */}
           {model.task === 'rotate' && <Line p1={pivot} p2={tip} color={Quantity.amber.light} strokeWidth={10} strokeCap="round" />}
           {/* friendly-ok: a moving path shows the translation or the rotation around its pivot. */}

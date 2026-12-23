@@ -42,9 +42,9 @@ import { PuzzleText } from "./PuzzleText";
 // Bar labels are 20 pt bold navy on every axis and group, kept near 20 pt at accessibility sizes too.
 const LABEL_PT = 20;
 const HELP_LABEL_PT = 22;
-const labelStyle = (fontScale: number, help = false) => ({
+const labelStyle = (fontScale: number, help = false, scale = 1) => ({
   color: Ink.text,
-  fontSize: (help ? HELP_LABEL_PT : LABEL_PT) / Math.max(1, fontScale),
+  fontSize: (help ? HELP_LABEL_PT : LABEL_PT) * scale / Math.max(1, fontScale),
   fontWeight: "800" as const,
   fontVariant: ["tabular-nums" as const],
 });
@@ -253,12 +253,21 @@ export function BarChart({
       : model.values
     ).map(String),
   );
-  const letters = useBarLabels(names);
+  const lines = names.map(name => name.split(/\s+/));
+  const letters = useBarLabels(lines.flat());
   const measured =
     measuredWidth > 0 && axis.ready && amounts.ready && letters.ready;
   const reveal = useBarReveal(count, onSolutionShown);
   const { beats, position, landed, progress, settled } = reveal;
-  const labelHeight = Math.max(letters.height, 24) + 8;
+  const axisWidth = axis.width + 8;
+  const plotLeft = axisWidth + 8;
+  const plotRight = 8;
+  // A compound label should not push the last bar off screen. Keep the
+  // original group names for selection, speech and the solution.
+  const columnRoom = (available - plotLeft - plotRight) / names.length;
+  const lineCount = Math.max(...lines.map(words => words.length));
+  const labelScale = lineCount > 1 ? Math.min(1, Math.max(.75, (columnRoom - 6) / Math.max(1, letters.width))) : 1;
+  const labelHeight = Math.max(letters.height, 24) * lineCount + 8;
   // The chart fills the model area. The room Play gives is read at entry and kept through Check and both verdicts
   // (Play keeps the stage on a miss), so the plot never changes size and the chart never reflows.
   const captionReserve = fontScale > 1.3 ? 150 : 16; // XL: two caption lines plus the story line a miss brings back // the proof caption sits under the chart; reserved at entry too
@@ -313,15 +322,12 @@ export function BarChart({
       !mean ||
       Math.abs(y(value) - y(low)) >= meanChipHeight / 2 + axis.height / 2,
   );
-  const axisWidth = axis.width + 8;
-  const plotLeft = axisWidth + 8;
-  const plotRight = 8;
   const chartWidth = Math.max(
     available,
     plotLeft +
       plotRight +
       model.values.length *
-        Math.max(amounts.width + 12, letters.width + 12, 48),
+        Math.max(amounts.width + 12, lineCount > 1 ? letters.width * labelScale + 6 : letters.width + 12, 48),
   );
   const plotWidth = chartWidth - plotLeft - plotRight;
   const title =
@@ -450,6 +456,14 @@ export function BarChart({
                       marginBottom: 0,
                     }}
                   >
+                    {/* Carry the numbered marks across dense scales so distant columns
+                        can be read without labelling the answer on the column. */}
+                    {divisions.length > numberedTicks.length && numberedTicks.map(value =>
+                      value > 0 && <View key={'guide-' + value} pointerEvents="none" style={{
+                        position: 'absolute', left: plotLeft, right: plotRight,
+                        bottom: labelHeight + y(value) - 0.5, height: 1, backgroundColor: Ink.guide,
+                      }} />
+                    )}
                     {divisions.map(value => {
                       const major = numberedTicks.includes(value);
                       return <View key={value} testID={major ? undefined : 'bar-tick-minor-' + value} accessible={false} pointerEvents="none" style={{
@@ -567,7 +581,19 @@ export function BarChart({
                             <View
                               style={[styles.letter, { height: labelHeight }]}
                             >
-                              <BarLabel>{names[i]}</BarLabel>
+                              {lineCount > 1 ? lines[i].map((word, line) => (
+                                <PuzzleText
+                                  key={line}
+                                  numberOfLines={1}
+                                  adjustsFontSizeToFit
+                                  style={[labelStyle(fontScale, !!help, labelScale), {
+                                    width: plotWidth / names.length - 4,
+                                    textAlign: "center",
+                                  }]}
+                                >
+                                  {word}
+                                </PuzzleText>
+                              )) : <BarLabel>{names[i]}</BarLabel>}
                             </View>
                           </View>
                         );

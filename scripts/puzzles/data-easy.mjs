@@ -1,4 +1,4 @@
-import { W, N, chart, read, most, least, diff, total, words, row, rowChart, tallyChart, mixedLine, seen } from './data-makers.mjs';
+import { W, N, chart, read as readBar, most, least, diff as compareBars, total, words, row, rowChart, tallyChart, mixedLine, seen } from './data-makers.mjs';
 
 /** Easy data: sort, count, read bars, compare, add, tallies, picture rows and a small survey. Questions stay within 12 words. */
 const id = n => `easy-data-lesson-${n}`;
@@ -15,6 +15,9 @@ const HINT = {
   read: q('Find the name under the bar. Go to its top and look across to the numbers.',
     'Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.',
     'Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку.'),
+  barDifference: q('Read both bar heights on the scale. Count the steps from the smaller number to the larger one.',
+    'Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.',
+    'Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего.'),
   more: q('Match the two one to one. Count only the extra ones that have no partner.',
     'Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.',
     'Составь пары. Считай только те, кому пары не хватило.'),
@@ -38,6 +41,9 @@ const HINT = {
     'Прочитай вопрос дважды. Реши, нужна одна группа, самая большая или все.'),
 };
 
+// Reviews can show bars even in lessons about tally marks or picture rows.
+const read = (...args) => ({ hint: HINT.read, ...readBar(...args) });
+const diff = (...args) => ({ hint: HINT.barDifference, ...compareBars(...args) });
 const sortChart = values => chart('sort', ['apple', 'banana', 'plum'], values);
 const toyChart = values => chart('toys', ['ball', 'kite', 'car'], values);
 const fruit = values => chart('fruit', ['apple', 'banana', 'plum'], values);

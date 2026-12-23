@@ -23,6 +23,13 @@ for (const p of all) {
   }
   if (p.contextObjects) {
     stories++;
+    const amounts = (p.question.match(/\d+/g) ?? []).map(Number);
+    if (amounts.length === 3 && p.contextObjects.some(item => item.count !== undefined)) {
+      assert.deepEqual(p.contextObjects.map(item => item.count), amounts, p.id + ' must show all three givens in order');
+      const total = p.contextObjects.reduce((sum, item) =>
+        sum + (item.role === 'remove' ? -item.count : item.count), 0);
+      assert.equal(total, Number(p.choices[p.correctIndex]), p.id + ' pictured operations must match the answer');
+    }
     for (const item of p.contextObjects) {
       for (const locale of ['en','lv','ru']) assert.ok(JSON.parse(fs.readFileSync(`locales/${locale}.json`)).taskObjects[item.object]);
       if (item.count !== undefined) assert.ok(Number.isInteger(item.count) && item.count >= 0);

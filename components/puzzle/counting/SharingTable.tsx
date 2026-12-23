@@ -246,14 +246,14 @@ export function SharingTable({ items, groups, object, disabled = false, onDistri
         to={{ x: firstPlate.x + firstPlate.width / 2, y: firstPlate.y + firstPlate.height / 2 }} />
     </View>}
     </View></ProofWindow></View></QuantityStage>}
-    {!disabled && <View style={styles.shareCaption} onLayout={e => setCueHeight(e.nativeEvent.layout.height)}>
+    {/* Play scales this whole model to the width of the trays, including the hint. */}
+    {!disabled && <View style={{ alignSelf: 'center', width: boardWidth }} onLayout={e => setCueHeight(e.nativeEvent.layout.height)}>
       <Caption>{t(object === 'cookie' ? 'friendlyQ.cookieHint' : 'friendlyQ.shareHint')}</Caption>
     </View>}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  shareCaption: { alignSelf: 'center', width: '84%' },
   wrap: { gap: 8 }, tray: { position: 'absolute', borderRadius: 16, backgroundColor: Shape.empty },
   flowerTray: {backgroundColor: Quantity.berry.soft}, flowerFinish: {backgroundColor: Quantity.berry.light},
   receivingTray: { backgroundColor: Quantity.teal.soft },

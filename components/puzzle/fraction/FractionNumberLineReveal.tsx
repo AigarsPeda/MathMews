@@ -26,6 +26,7 @@ export function FractionNumberLineReveal({ puzzle, submitted, onSolutionShown }:
   const axis = useMeasuredLabels(['0', String(divisions)], 'readout');
   const endpointWidth = (axis.width || String(divisions).length * 13 * fontScale) + denseSpacing.label;
   const spacing = fractionLineSpacing(width, divisions + 1, endpointWidth);
+  const chipWidth = Math.min(44, spacing - 4);
   const height = baseline + fractionLineLabelOffset + (help ? 40 * Math.max(1, fontScale) : axis.height || 24 * Math.max(1, fontScale)) + denseSpacing.mark;
   const count = submitted === undefined ? goal : 0;
   const beats = useRevealBeats(width ? count : null, { awaitInitialPaint: true, lead: 120, minTotal: 0, reducedSteps: true,
@@ -72,7 +73,7 @@ export function FractionNumberLineReveal({ puzzle, submitted, onSolutionShown }:
           <Path path={arcs} color={Quantity.violet.fill} style="stroke" strokeWidth={help ? 12 : 10} strokeCap="round" />
         </ProofCanvas>
         {Array.from({ length: Math.min(count, landed + 1) }, (_, i) => <View key={i}
-          style={[styles.chip, help && { height: 34 }, { left: fractionLineX(spacing, i) + spacing / 2 - 22 }]}><PuzzleText numberOfLines={1}
+          style={[styles.chip, help && { height: 34 }, { width: chipWidth, left: fractionLineX(spacing, i) + (spacing - chipWidth) / 2 }]}><PuzzleText numberOfLines={1}
           adjustsFontSizeToFit maxFontSizeMultiplier={1.15} style={[styles.text, help && styles.helpDigit]}>{`1/${divisions}`}</PuzzleText></View>)}
         <Animated.View style={[styles.marker, marker]}><FractionLineMarker amber={!!help || submitted !== undefined} /></Animated.View>
       </View>
@@ -86,7 +87,7 @@ export function FractionNumberLineReveal({ puzzle, submitted, onSolutionShown }:
 const styles = StyleSheet.create({
   helpDigit: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: Ink.text, textAlign: 'center' },
   marker: { position: 'absolute', top: 0, left: 0 },
-  chip: { position: 'absolute', top: 4, width: 44, height: 28, borderRadius: 12, justifyContent: 'center', backgroundColor: Quantity.violet.soft },
+  chip: { position: 'absolute', top: 4, height: 28, borderRadius: 12, justifyContent: 'center', backgroundColor: Quantity.violet.soft },
   text: { fontSize: 20, fontWeight: '800', textAlign: 'center', color: Ink.text },
   gap: { position: 'absolute', top: baseline - 6, height: 12, borderRadius: 6, backgroundColor: Quantity.amber.fill },
 });

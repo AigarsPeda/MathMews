@@ -135,7 +135,7 @@ export const HARD_LOGIC = {
       claim('40 > 40', false, W('Minka needs a number between 30 and 40, not counting 30 or 40. She picks 40. Is that allowed?', 'Minkai vajag skaitli starp 30 un 40, neskaitot pašus 30 un 40. Viņa izvēlas 40. Vai tā drīkst?', 'Минке нужно число между 30 и 40, не считая самих 30 и 40. Она выбирает 40. Так можно?'),
         W('The end numbers are left out here, so 40 does not count. The choices run from 31 to 39.', 'Šeit galus neskaita, tāpēc 40 neder. Derīgi ir skaitļi no 31 līdz 39.', 'Концы здесь не считаются, поэтому 40 не подходит. Годятся числа от 31 до 39.'), TWO),
     ],
-    stretch: sortRange(50, [50, 49, 53, 41, 60, 48], W('At Max’s sports day a medal needs at least 50 points. Sort the scores: which miss out and which win?', 'Maksa sporta dienā medaļai vajag vismaz 50 punktus. Sašķiro rezultātus: kuri nesasniedz un kuri iegūst?', 'Для медали нужно 50 очков или больше. Раздели результаты на две группы.'), TWO),
+    stretch: sortRange(50, [50, 49, 53, 41, 60, 48], W('At Max’s sports day, 50 points or more wins a medal. Sort the scores into two groups.', 'Maksa sporta dienā medaļai vajag vismaz 50 punktus. Sašķiro rezultātus divās grupās.', 'Для медали нужно 50 очков или больше. Раздели результаты на две группы.'), TWO),
     boss: [
       pick(W('The number is odd and greater than 44. Which is it: 43, 46 or 47?', 'Skaitlis ir nepāra un lielāks nekā 44. Kurš tas ir: 43, 46 vai 47?', 'Число нечётное и больше 44. Какое оно: 43, 46 или 47?'),
         [43, 46, 47], all(odd, n => n > 44), W('43 is not greater than 44 and 46 is not odd. That leaves 47.', 'Skaitlis 43 nav lielāks nekā 44, bet 46 nav nepāra. Paliek 47.', 'Число 43 не больше 44, а 46 не нечётное. Остаётся 47.'), { help: 'number_range', review: ONE_CLUE, ...TWO }),
@@ -267,7 +267,7 @@ export const HARD_LOGIC = {
         W('Undo the taking away: 27 + 5 = 32. Half of 32 is 16, so 16 went in, not 11.', 'Atcel atņemšanu: 27 + 5 = 32. Puse no 32 ir 16, tātad ielika 16, nevis 11.', 'Отмени вычитание: 27 + 5 = 32. Половина от 32 — это 16, значит, положили 16, а не 11.'), TWO),
     ],
     stretch: route(14, [['×', 3], ['+', 8], ['+', 6], ['×', 2], ['-', 4]], [0, 1, 2, 5], (start, target) =>
-      W(`Walk the cat through the machines: start with ${start} and reach the exit with ${target} in exactly 3 moves.`, `Izved kaķi cauri mašīnām: sāc ar ${start} un sasniedz izeju ar ${target} tieši 3 gājienos.`, `Проведи кота через машины: начни с ${start} и дойди до выхода с числом ${target} ровно за 3 хода.`), { hint: HINT.walk, ...TWO }),
+      W(`Start at ${start}. Guide the cat to the flag in 3 moves so the final result is ${target}.`, `Sāc ar ${start}. Aizved kaķi līdz karodziņam 3 gājienos tā, lai iegūtu ${target}.`, `Начни с ${start}. Доведи кота до флажка за 3 хода так, чтобы получилось ${target}.`), { hint: HINT.walk, ...TWO }),
     boss: [
       always(W('Anna adds 30 to a whole number. How often is the result less than 30?', 'Anna veselam skaitlim pieskaita 30. Cik bieži rezultāts ir mazāks nekā 30?', 'Анна прибавляет к целому числу 30. Как часто результат меньше 30?'),
         n => n + 30 < 30, W('A whole number is zero or more, so the result is always 30 or more. It is never less.', 'Vesels skaitlis ir nulle vai vairāk, tāpēc rezultāts vienmēr ir vismaz 30. Mazāks tas nav nekad.', 'Целое число — это ноль или больше, поэтому результат всегда не меньше 30. Меньше не бывает никогда.'), { help: 'addition', hint: HINT.often, review: OFTEN, ...TWO }),

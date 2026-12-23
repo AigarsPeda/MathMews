@@ -85,7 +85,16 @@ export function applyPuzzleClarity({ puzzles }) {
         // Skip a closing place-value line such as "3 × 10 + 3 = 33": its 10 and 3 are not the story's amounts.
         const arithmetic = source.explanation.match(/^(\d+)\s*([+−-])\s*(\d+)\s*=/) ?? source.explanation.match(/(?<![×÷]\s?)\b(\d+)\s*([+−-])\s*(\d+)\s*=\s*\d+\.?$/)
           ?? source.explanation.match(/(?<![×÷]\s?)\b(\d+)\s*([+−-])\s*(\d+)\s*=\s*\d+/);
-        if (arithmetic) { const object = contextObjects[0].object; contextObjects = [{object, count:Number(arithmetic[1]), role:'start', primary:true}, {object, count:Number(arithmetic[3]), role:arithmetic[2] === '+' ? 'add' : 'remove'}]; }
+        // A worked solution may also split a single addend into tens and ones.
+        // Only use a three-term expression if all three amounts are in the story.
+        const chain = source.explanation.match(/\b(\d+)\s*([+−-])\s*(\d+)\s*([+−-])\s*(\d+)\s*=/);
+        const stated = displayedQuestion.match(/\d+/g) ?? [];
+        if (chain && stated.length === 3 && stated.every((n, i) => n === chain[2 * i + 1])) {
+          const object = displayedQuestion.includes('€') ? 'coin' : contextObjects[0].object;
+          contextObjects = stated.map((n, i) => i === 0
+            ? { object, count: Number(n), role: 'start', primary: true }
+            : { object, count: Number(n), role: chain[2 * i] === '+' ? 'add' : 'remove' });
+        } else if (arithmetic) { const object = contextObjects[0].object; contextObjects = [{object, count:Number(arithmetic[1]), role:'start', primary:true}, {object, count:Number(arithmetic[3]), role:arithmetic[2] === '+' ? 'add' : 'remove'}]; }
       }
     }
     for (const locale of ['en', 'lv', 'ru']) {

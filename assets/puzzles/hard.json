@@ -91,9 +91,9 @@
     "type": "fix_mistake",
     "topic": "operations",
     "question": {
-      "en": "Minka worked out (53 − 8) × 2, and her first line is wrong. Which answer is right?",
-      "lv": "Minka rēķināja (53 − 8) × 2 un pirmajā rindā kļūdījās. Kura atbilde ir pareiza?",
-      "ru": "Минка вычисляла (53 − 8) × 2 и в первой строке ошиблась. Какой ответ верный?"
+      "en": "Minka made a mistake in the first step of (53 − 8) × 2. What is 53 − 8?",
+      "lv": "Minka kļūdījās izteiksmes (53 − 8) × 2 pirmajā solī. Cik ir 53 − 8?",
+      "ru": "Минка ошиблась в первом действии выражения (53 − 8) × 2. Сколько будет 53 − 8?"
     },
     "hint": {
       "en": "Redo each line yourself in the right order, and find the first line where your result differs. With 2 + 3 × 4, the slip is often adding first.",
@@ -2845,8 +2845,8 @@
     "type": "sort_buckets",
     "topic": "logic",
     "question": {
-      "en": "At Max’s sports day a medal needs at least 50 points. Sort the scores: which miss out and which win?",
-      "lv": "Maksa sporta dienā medaļai vajag vismaz 50 punktus. Sašķiro rezultātus: kuri nesasniedz un kuri iegūst?",
+      "en": "At Max’s sports day, 50 points or more wins a medal. Sort the scores into two groups.",
+      "lv": "Maksa sporta dienā medaļai vajag vismaz 50 punktus. Sašķiro rezultātus divās grupās.",
       "ru": "Для медали нужно 50 очков или больше. Раздели результаты на две группы."
     },
     "hint": {
@@ -4329,9 +4329,9 @@
     "type": "fix_mistake",
     "topic": "operations",
     "question": {
-      "en": "Minka worked out 40 − 6 × 5, and her first line is wrong. Which answer is right?",
-      "lv": "Minka rēķināja 40 − 6 × 5 un pirmajā rindā kļūdījās. Kura atbilde ir pareiza?",
-      "ru": "Минка вычисляла 40 − 6 × 5 и в первой строке ошиблась. Какой ответ верный?"
+      "en": "Minka made a mistake in the first step of 40 − 6 × 5. What is 6 × 5?",
+      "lv": "Minka kļūdījās izteiksmes 40 − 6 × 5 pirmajā solī. Cik ir 6 × 5?",
+      "ru": "Минка ошиблась в первом действии выражения 40 − 6 × 5. Сколько будет 6 × 5?"
     },
     "hint": {
       "en": "Check each step against the rule for that operation. Redo the first step that does not follow.",
@@ -6131,9 +6131,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Anna’s telescope zooms: 8, 80, ?, 8000.",
-      "lv": "Annas teleskopa palielinājumi: 8, 80, ?, 8000.",
-      "ru": "Увеличения телескопа Анны: 8, 80, ?, 8000."
+      "en": "Anna’s telescope zooms: 8, 80, ?, 8000. Which number is missing?",
+      "lv": "Annas teleskopa palielinājumi: 8, 80, ?, 8000. Kurš skaitlis trūkst?",
+      "ru": "Увеличения телескопа Анны: 8, 80, ?, 8000. Какого числа не хватает?"
     },
     "hint": {
       "en": "Find the factor from two neighbours, then multiply into the gap.",
@@ -7513,9 +7513,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Mend the trail that runs from 5 to 405.",
-      "lv": "Salabo taku no 5 līdz 405.",
-      "ru": "Почини тропу от 5 до 405."
+      "en": "The trail goes from 5 to 405. Which two numbers are missing?",
+      "lv": "Virkne sākas ar 5 un beidzas ar 405. Kuri divi skaitļi trūkst?",
+      "ru": "Ряд начинается с 5 и заканчивается на 405. Каких двух чисел не хватает?"
     },
     "hint": {
       "en": "Decide the rule from two neighbours before moving any tile.",
@@ -12982,9 +12982,9 @@
     "type": "route_grid",
     "topic": "operations",
     "question": {
-      "en": "Start at 12. Make exactly 3 moves to the exit and finish with 166.",
-      "lv": "Sāc ar 12. Ar tieši 3 gājieniem nonāc līdz izejai, kurā ir 166.",
-      "ru": "Начни с 12. Ровно за 3 хода дойди до выхода и получи 166."
+      "en": "Start at 12. Reach the flag in exactly 3 moves so the final result is 166.",
+      "lv": "Sāc ar 12. Izvēlies tieši 3 gājienus līdz karodziņam tā, lai iegūtu 166.",
+      "ru": "Начни с 12. Дойди до флажка ровно за 3 хода так, чтобы получилось 166."
     },
     "hint": {
       "en": "Work backwards from the target with inverse operations, or test a route forwards and compare the result.",
@@ -15324,9 +15324,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Pages left in Anna’s book: 310, 275, ?, 205, 170.",
-      "lv": "Annas grāmatā atlikušās lappuses: 310, 275, ?, 205, 170.",
-      "ru": "Страницы в книге Анны: 310, 275, ?, 205, 170."
+      "en": "Pages left in Anna’s book: 310, 275, ?, 205, 170. Which number is missing?",
+      "lv": "Annas grāmatā atlikušās lappuses: 310, 275, ?, 205, 170. Kurš skaitlis trūkst?",
+      "ru": "Страницы в книге Анны: 310, 275, ?, 205, 170. Какого числа не хватает?"
     },
     "hint": {
       "en": "Work out the step from two known neighbours, then use it on the hole.",
@@ -15442,9 +15442,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Anna folds a long ribbon: 128, 64, ?, 16, 8.",
-      "lv": "Anna loka garu lenti: 128, 64, ?, 16, 8.",
-      "ru": "Анна складывает длинную ленту: 128, 64, ?, 16, 8."
+      "en": "Anna folds a long ribbon: 128, 64, ?, 16, 8. Which number is missing?",
+      "lv": "Anna loka garu lenti: 128, 64, ?, 16, 8. Kurš skaitlis trūkst?",
+      "ru": "Анна складывает длинную ленту: 128, 64, ?, 16, 8. Какого числа не хватает?"
     },
     "hint": {
       "en": "Check if each number is double or half of its neighbour.",
@@ -15570,9 +15570,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "The beanstalk starts at 1. Mend it up to 81.",
-      "lv": "Pupas kāts sākas ar 1. Salabo to līdz 81.",
-      "ru": "Бобовый стебель начинается с 1. Почини его до 81."
+      "en": "The beanstalk grew from 1 cm to 81 cm. Fill in the two missing heights.",
+      "lv": "Pupa izauga no 1 cm līdz 81 cm. Ieliec virknē abus trūkstošos augstumus.",
+      "ru": "Фасоль выросла с 1 до 81 см. Вставь в ряд два пропущенных значения высоты."
     },
     "hint": {
       "en": "Multiply forwards, or divide to step back. Both show the same factor.",
@@ -15623,9 +15623,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Max’s snow pile shrinks in the sun: 486, 162, ?, 18, 6.",
-      "lv": "Maksa sniega kaudze saulē kūst: 486, 162, ?, 18, 6.",
-      "ru": "Сугроб Макса тает на солнце: 486, 162, ?, 18, 6."
+      "en": "Max’s snow pile shrinks in the sun: 486, 162, ?, 18, 6. Which number is missing?",
+      "lv": "Maksa sniega kaudze saulē kūst: 486, 162, ?, 18, 6. Kurš skaitlis trūkst?",
+      "ru": "Сугроб Макса тает на солнце: 486, 162, ?, 18, 6. Какого числа не хватает?"
     },
     "hint": {
       "en": "Find the factor from two neighbours, then multiply into the gap.",
@@ -20769,9 +20769,9 @@
     "type": "route_grid",
     "topic": "logic",
     "question": {
-      "en": "Walk the cat through the machines: start with 14 and reach the exit with 46 in exactly 3 moves.",
-      "lv": "Izved kaķi cauri mašīnām: sāc ar 14 un sasniedz izeju ar 46 tieši 3 gājienos.",
-      "ru": "Проведи кота через машины: начни с 14 и дойди до выхода с числом 46 ровно за 3 хода."
+      "en": "Start at 14. Guide the cat to the flag in 3 moves so the final result is 46.",
+      "lv": "Sāc ar 14. Aizved kaķi līdz karodziņam 3 gājienos tā, lai iegūtu 46.",
+      "ru": "Начни с 14. Доведи кота до флажка за 3 хода так, чтобы получилось 46."
     },
     "hint": {
       "en": "Try one route and work out the number after every step. You can also start from the exit number and undo the steps one by one.",
@@ -21865,9 +21865,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Max counts the steps of the beanstalk: 45, 100, 155, ?, 265.",
-      "lv": "Makss skaita pupas kāta soļus: 45, 100, 155, ?, 265.",
-      "ru": "Макс считает ступени бобового стебля: 45, 100, 155, ?, 265."
+      "en": "Max counts the steps of the beanstalk: 45, 100, 155, ?, 265. Which number is missing?",
+      "lv": "Makss skaita pupas kāta soļus: 45, 100, 155, ?, 265. Kurš skaitlis trūkst?",
+      "ru": "Макс считает ступени бобового стебля: 45, 100, 155, ?, 265. Какого числа не хватает?"
     },
     "hint": {
       "en": "Work out the step from two known neighbours, then use it on the hole.",
@@ -21949,9 +21949,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Anna’s shelf of coins: 60, 105, ?, 195, 240.",
-      "lv": "Annas monētu plaukts: 60, 105, ?, 195, 240.",
-      "ru": "Полка с монетами Анны: 60, 105, ?, 195, 240."
+      "en": "Anna’s shelf of coins: 60, 105, ?, 195, 240. Which number is missing?",
+      "lv": "Annas monētu plaukts: 60, 105, ?, 195, 240. Kurš skaitlis trūkst?",
+      "ru": "Полка с монетами Анны: 60, 105, ?, 195, 240. Какого числа не хватает?"
     },
     "hint": {
       "en": "Work out the step from two known neighbours, then use it on the hole.",
@@ -23974,9 +23974,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Max counts the snowballs in his row: 9, 18, 36, ?, 144.",
-      "lv": "Makss skaita sniega pikas savā rindā: 9, 18, 36, ?, 144.",
-      "ru": "Макс считает снежки в своём ряду: 9, 18, 36, ?, 144."
+      "en": "Max counts the snowballs in his row: 9, 18, 36, ?, 144. Which number is missing?",
+      "lv": "Makss skaita sniega pikas savā rindā: 9, 18, 36, ?, 144. Kurš skaitlis trūkst?",
+      "ru": "Макс считает снежки в своём ряду: 9, 18, 36, ?, 144. Какого числа не хватает?"
     },
     "hint": {
       "en": "Check if each number is double or half of its neighbour.",
@@ -24062,9 +24062,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Bacteria in Anna’s dish at science club: 4, 20, ?, 500.",
-      "lv": "Baktērijas Annas traukā dabaszinību pulciņā: 4, 20, ?, 500.",
-      "ru": "Бактерии в чашке Анны на кружке естествознания: 4, 20, ?, 500."
+      "en": "Bacteria in Anna’s dish at science club: 4, 20, ?, 500. Which number is missing?",
+      "lv": "Baktērijas Annas traukā dabaszinību pulciņā: 4, 20, ?, 500. Kurš skaitlis trūkst?",
+      "ru": "Бактерии в чашке Анны на кружке естествознания: 4, 20, ?, 500. Какого числа не хватает?"
     },
     "hint": {
       "en": "Find the factor from two neighbours, then multiply into the gap.",
@@ -24319,9 +24319,9 @@
     "type": "multiple_choice",
     "topic": "patterns",
     "question": {
-      "en": "Max’s drum count: 5, 8, 14, ?, 35.",
-      "lv": "Maksa bungu sitienu skaits: 5, 8, 14, ?, 35.",
-      "ru": "Удары барабана Макса: 5, 8, 14, ?, 35."
+      "en": "Max’s drum count: 5, 8, 14, ?, 35. Which number is missing?",
+      "lv": "Maksa bungu sitienu skaits: 5, 8, 14, ?, 35. Kurš skaitlis trūkst?",
+      "ru": "Удары барабана Макса: 5, 8, 14, ?, 35. Какого числа не хватает?"
     },
     "hint": {
       "en": "Find the pattern of the jumps first, then the missing jump.",

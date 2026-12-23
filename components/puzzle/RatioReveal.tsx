@@ -29,7 +29,7 @@ export function RatioReveal({ puzzle, submitted, onSolutionShown }: { puzzle: Ra
   const caption = beats.settled ? final : '';
   return <RevealSurface beats={beats}>
     <View ref={modelRef} collapsable={false} nativeID="play-proof-model" testID="play-proof-model" accessible accessibilityLabel={t('bridge.ratioGroup', { count: groups * bottles, litres: t('bridge.litreAmount', { count: groups * litres }) })}>
-      <RatioBottles puzzle={puzzle} filled={groups} settled={beats.settled} submitted={attempted}
+      <RatioBottles puzzle={puzzle} filled={groups} revealing settled={beats.settled} submitted={attempted}
         answer={<PuzzleText style={{ fontSize: 20, fontWeight: '800', color: Ink.text }}>{beats.landed === 0 ? '?' : amount(attempted ?? groups * litres)}</PuzzleText>} />
     </View>
     <PlayProofCaption><View testID={beats.settled ? "play-proof-equation" : undefined} nativeID={beats.settled ? "play-proof-equation" : undefined}><ProofCaption text={caption} /></View></PlayProofCaption>

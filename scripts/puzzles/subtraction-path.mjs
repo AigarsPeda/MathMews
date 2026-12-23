@@ -256,7 +256,7 @@ function pvBuild(n) {
 }
 function pvSplit(n) {
   const t = tens(n) - 1, o = ones(n) + 10;
-  return { type: 'place_value', topic: 'subtraction', hint: HINT.split, helpTemplate: 'base_ten_split', q: W('Exchange 1 ten for 10 ones.', 'Samaini 1 desmitu pret 10 vieniem.', 'Обменяй 1 десяток на 10 единиц.'),
+  return { type: 'place_value', topic: 'subtraction', hint: HINT.split, helpTemplate: 'base_ten_split', q: W('Tap the bottom bar to split one ten into 10 ones.', 'Pieskaries apakšējai joslai, lai sadalītu vienu desmitu 10 vienos.', 'Нажми на нижнюю полоску, чтобы разбить десяток на 10 единиц.'),
     exp: W(`1 ten is 10 ones, so ${n} is ${t} tens and ${o} ones. ${t} × 10 + ${o} = ${n}.`, `1 desmits ir 10 vieni, tāpēc ${n} ir ${t} ${lvCount(t, 'desmits', 'desmiti')} un ${o} ${lvCount(o, 'viens', 'vieni')}. ${t} × 10 + ${o} = ${n}.`,
       `1 десяток — это 10 единиц, поэтому ${n} состоит из ${t} ${ruForm(t, 'десятка', 'десятков', 'десятков')} и ${o} ${ruForm(o, 'единицы', 'единиц', 'единиц')}. ${t} × 10 + ${o} = ${n}.`),
     payload: { mode: 'split', start: n, guided: true }, rep: 'objects', steps: 1 };

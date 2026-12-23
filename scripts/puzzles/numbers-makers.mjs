@@ -390,11 +390,11 @@ export function gap(row, kind = 'row') {
 }
 const SORT = {
   boxes: [
-    n => W(`Sort the boxes: smaller than ${n}, or at least ${n}.`, `Sašķiro: mazāk par ${n} vai vismaz ${n}.`, `Разложи: меньше ${n} или не меньше ${n}.`),
-    n => W(`The cat fills two boxes: below ${n}, or ${n} and more.`, `Kaķis pilda divas kastes: zem ${n} vai ${n} un vairāk.`, `Кот раскладывает по двум коробкам: меньше ${n} или ${n} и больше.`),
-    n => W(`Anna sorts her number cards: below ${n}, or ${n} and more.`, `Anna šķiro savas skaitļu kartītes: zem ${n} vai ${n} un vairāk.`, `Анна раскладывает свои карточки: меньше ${n} или ${n} и больше.`),
+    n => W(`Sort numbers below ${n} and numbers ${n} or higher.`, `Sašķiro skaitļus divās grupās. Mazāk par ${n} vai vismaz ${n}?`, `Разложи числа по группам. Меньше ${n} или не меньше ${n}?`),
+    n => W(`Help the cat sort numbers below ${n} and numbers ${n} or higher.`, `Palīdzi kaķim sašķirot skaitļus. Mazāk par ${n} vai vismaz ${n}?`, `Помоги коту разложить карточки. Меньше ${n} или не меньше ${n}?`),
+    n => W(`Sort Anna’s cards. Put numbers below ${n} on the left.`, `Sašķiro Annas kartītes. Skaitļus zem ${n} liec pa kreisi.`, `Разложи карточки Анны. Числа меньше ${n} положи слева.`),
   ],
-  cards: [n => W(`Max sorts cards: below ${n}, or ${n} and more.`, `Makss šķiro: zem ${n} vai ${n} un vairāk.`, `Макс раскладывает: меньше ${n} или ${n} и больше.`)],
+  cards: [n => W(`Help Max sort the cards. Put numbers below ${n} on the left.`, `Palīdzi Maksam sašķirot kartītes. Skaitļus zem ${n} liec pa kreisi.`, `Помоги Максу разложить карточки. Числа меньше ${n} положи слева.`)],
 };
 export function sort(boundary, numbers, kind = 'boxes', extra = {}) {
   assert.ok(numbers.includes(boundary), 'the boundary number is one of the tiles');

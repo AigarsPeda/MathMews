@@ -32,7 +32,10 @@ export function SequenceGivens({ idle = false, terms, solution, attemptValue, se
   const measure = useMeasuredLabels([...terms, ...(solution ? [solution] : [])], 'sequence');
   const answer = revealing && landed >= 2 ? solution : attemptValue;
   const drawing = useModelPaint(measure.ready && width > 0, beats);
-  const columns = Math.max(1, Math.min(terms.length, Math.floor((width + 4) / (Math.max(56, measure.width + 24) + 4))));
+  // Keep the missing number in sequence. Allow narrow padding and modest
+  // type fitting before wrapping, and avoid a single orphan on the last row.
+  const capacity = Math.max(1, Math.floor((width + 4) / (Math.max(56, measure.width * .75 + 8) + 4)));
+  const columns = Math.ceil(terms.length / Math.ceil(terms.length / capacity));
   const tileWidth = Math.min(width, Math.max(64, measure.width + 24), (width - 4 * (columns - 1)) / columns);
   const rows = Array.from({ length: Math.ceil(terms.length / columns) }, (_, i) => terms.slice(i * columns, (i + 1) * columns));
   const known = terms.map((term, i) => ({ i, n: Number(term.replace('−', '-')) })).filter(term => Number.isFinite(term.n));
@@ -68,7 +71,7 @@ export function SequenceGivens({ idle = false, terms, solution, attemptValue, se
             </View></EntryBuild>;
           }
           const palette = term !== '?' ? Quantity.teal : revealing && answer ? Quantity.violet : Quantity.amber;
-          const label = <DenseLabel role="sequence">{term === '?' ? answer ?? '?' : term}</DenseLabel>;
+          const label = <DenseLabel role="sequence" adjustsFontSizeToFit minimumFontScale={.75}>{term === '?' ? answer ?? '?' : term}</DenseLabel>;
           return <EntryBuild key={i} index={start + i}><View style={[styles.termLip, {width: tileWidth, backgroundColor: palette.edge}]}>
             <View style={[styles.termFace, {backgroundColor: palette.fill}]}>
               {label}
@@ -211,7 +214,7 @@ const styles = StyleSheet.create({
   sequenceRow: {alignSelf: 'center', marginVertical: 2},
   terms: {flexDirection: 'row', gap: 4, justifyContent: 'center'},
   termLip: {paddingBottom: 3, borderRadius: 14},
-  termFace: {minHeight: 57, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', borderRadius: 14},
+  termFace: {minHeight: 57, paddingHorizontal: 4, justifyContent: 'center', alignItems: 'center', borderRadius: 14},
   rateTape: {flexDirection: 'row', flexWrap: 'wrap', gap: 4, justifyContent: 'center'},
   rateTile: {height: 64, borderRadius: 10},
   bagLabel: {fontSize: 20, fontWeight: '800', textAlign: 'center'},

@@ -74,6 +74,19 @@ const slots = [], animations = [];
 let cursor = 0, effects = [], shared = [], markerStyle, reducedMotion = false;
 const hook = create => { const index = cursor++; return slots[index] ??= create(); };
 const strings = JSON.parse(fs.readFileSync('locales/en.json', 'utf8'));
+const fractionRail = {};
+vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/puzzle/number-line/FractionLineRail.tsx', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
+}).outputText, { exports: fractionRail, require: id => {
+  if (id === 'react-native') return { StyleSheet: { create: styles => styles } };
+  if (id === '@/constants/puzzle-theme') return { Ink: {}, Quantity: { teal: {} } };
+  return {};
+} });
+for (const viewport of [320, 348, 380]) {
+  const pitch = fractionRail.fractionLineSpacing(viewport, 9, 26);
+  assert.ok(pitch > fractionRail.fractionMarkerSize, 'The marker must clear adjacent eighths');
+  assert.ok(fractionRail.fractionLineWidth(pitch, 9) <= viewport, 'Both endpoints must fit without scrolling');
+}
 const trackModule = { exports: {} };
 const path = () => ({ moveTo() {}, lineTo() {}, quadTo() {}, close() {} });
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/puzzle/NumberLineTrack.tsx', 'utf8'), {
@@ -104,10 +117,7 @@ vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/puzzle/NumberL
   };
   if (id === './number-line/LineMarks') return { LineDot: 'LineDot' };
   if (id === './number-line/LandmarkLine') return { LandmarkLine: 'LandmarkLine' };
-  if (id === './number-line/FractionLineRail') return {
-    FractionLineMarker: 'FractionLineMarker', FractionLineRail: 'FractionLineRail', fractionLineBaseline: 76,
-    fractionLineLabelOffset: 19, fractionMarkerSize: 30, fractionLineSpacing: (width, count) => Math.max(44, width / count),
-  };
+  if (id === './number-line/FractionLineRail') return fractionRail;
   if (id === './kit/PracticeAffordances') return { EntryBuild: 'EntryBuild' };
   if (id === '@/utils/number-line-reveal') return { lineValue: n => String(n).replace('-', '−') };
   if (id === '@/components/puzzle/PuzzleText') return { PuzzleText: 'Text' };

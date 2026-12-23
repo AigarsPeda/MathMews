@@ -83,7 +83,7 @@ function PracticeLineTrack({
   const centered = useRef(false);
   const available = Math.max(1, Math.floor(viewport / moderateScale(46)));
   const journey = focusEnd === undefined ? 0 : Math.abs(focusEnd - start) + 1;
-  // Never squeeze ticks below a 44 pt touch target; the line scrolls instead.
+  // Integer lines scroll when their individual 44 pt targets cannot fit.
   const visibleCount = Math.min(count, Math.max(available, Math.min(focusEnd === undefined ? 0 : journey + 4, Math.floor(viewport / 44))));
   const labelWidth = (axisLabels.width || Math.max(lineValue(min).length, lineValue(max).length) * 13 * fontScale) + denseSpacing.label;
   const minSpacing = Math.max(onSelect ? 44 : 12, fractionDivisions ? labelWidth + 10 : labelWidth / labelEvery);
@@ -238,7 +238,7 @@ function PracticeLineTrack({
                   {selectable && !fractionDivisions ? <View style={[styles.selectableTick,
                     (pressed || isCurrent && value !== start) && styles.pressedTick]} /> : null}
                   {fractionDivisions && labeled ? <DenseLabel role="readout">{label}</DenseLabel> :
-                    (labeled || (fractionDivisions && isCurrent)) && labelEvery === 1 ? <Text numberOfLines={fractionDivisions ? undefined : 1} style={[
+                    (labeled || (fractionDivisions && isCurrent)) && labelEvery === 1 ? <Text numberOfLines={1} adjustsFontSizeToFit={!!fractionDivisions} style={[
                   styles.number,
                   isCurrent && styles.currentNumber,
                   fractionDivisions && isCurrent && !labeled ? styles.currentFraction : undefined,
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
   selectableTick: { position: 'absolute', top: -16, width: 10, height: 10, borderRadius: 5, backgroundColor: Quantity.teal.fill },
   pressedTick: { backgroundColor: GameColors.primary },
   scaleNumber: { position: "absolute", textAlign: "center" },
-  currentFraction: { paddingHorizontal: 5, borderRadius: Radius.piece, backgroundColor: Quantity.violet.soft },
+  currentFraction: { paddingHorizontal: 2, maxWidth: '100%', borderRadius: Radius.piece, backgroundColor: Quantity.violet.soft },
   currentNumber: { fontWeight: "800" },
   correctNumber: { color: GameColors.success },
   wrongNumber: { color: GameColors.primaryDark },

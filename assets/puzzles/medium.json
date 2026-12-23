@@ -394,9 +394,9 @@
       10
     ],
     "question": {
-      "en": "Exchange 1 ten for 10 ones.",
-      "lv": "Samaini 1 desmitu pret 10 vieniem.",
-      "ru": "Обменяй 1 десяток на 10 единиц."
+      "en": "Tap the bottom bar to split one ten into 10 ones.",
+      "lv": "Pieskaries apakšējai joslai, lai sadalītu vienu desmitu 10 vienos.",
+      "ru": "Нажми на нижнюю полоску, чтобы разбить десяток на 10 единиц."
     },
     "hint": {
       "en": "Trading one ten for ten ones keeps the same amount.",
@@ -5822,13 +5822,18 @@
     },
     "contextObjects": [
       {
-        "object": "book",
-        "count": 30,
+        "object": "coin",
+        "count": 75,
         "role": "start",
         "primary": true
       },
       {
-        "object": "book",
+        "object": "coin",
+        "count": 30,
+        "role": "remove"
+      },
+      {
+        "object": "coin",
         "count": 25,
         "role": "remove"
       }
@@ -5876,9 +5881,14 @@
     "contextObjects": [
       {
         "object": "book",
-        "count": 34,
+        "count": 90,
         "role": "start",
         "primary": true
+      },
+      {
+        "object": "book",
+        "count": 34,
+        "role": "remove"
       },
       {
         "object": "book",
@@ -10023,9 +10033,9 @@
     "type": "decimal_place_value",
     "topic": "fractions",
     "question": {
-      "en": "Anna ran 0.7 km in 10 minutes. Build her distance with blocks.",
-      "lv": "Anna noskrēja 0,7 km 10 minūtēs. Saliec viņas noskrieto attālumu no klucīšiem.",
-      "ru": "Анна пробежала 0,7 км за 10 минут. Покажи блоками, сколько километров она пробежала."
+      "en": "Anna ran 0.7 km in 10 minutes. Use the + buttons to show her distance in km.",
+      "lv": "Anna noskrēja 0,7 km 10 minūtēs. Ar pogām “+” parādi attālumu kilometros.",
+      "ru": "Анна пробежала 0,7 км за 10 минут. Кнопками «+» покажи расстояние в километрах."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",
@@ -13586,6 +13596,11 @@
         "object": "book",
         "count": 28,
         "role": "add"
+      },
+      {
+        "object": "book",
+        "count": 19,
+        "role": "add"
       }
     ]
   },
@@ -15156,13 +15171,18 @@
     },
     "contextObjects": [
       {
-        "object": "book",
-        "count": 35,
+        "object": "coin",
+        "count": 90,
         "role": "start",
         "primary": true
       },
       {
-        "object": "book",
+        "object": "coin",
+        "count": 35,
+        "role": "add"
+      },
+      {
+        "object": "coin",
         "count": 60,
         "role": "remove"
       }
@@ -19138,9 +19158,9 @@
     "type": "decimal_place_value",
     "topic": "fractions",
     "question": {
-      "en": "Minka pours 0.8 L into a 10 L bucket. Build the amount she poured with blocks.",
-      "lv": "Minka ielej 0,8 l ūdens 10 l spainī. Ar klucīšiem parādi, cik litru viņa ielēja.",
-      "ru": "Минка налила 0,8 л воды в ведро на 10 л. Покажи блоками, сколько литров она налила."
+      "en": "Minka pours 0.8 L into a 10 L bucket. Use the + buttons to show how many litres she poured.",
+      "lv": "Minka ielej 0,8 l ūdens 10 l spainī. Ar pogām “+” parādi, cik litru viņa ielēja.",
+      "ru": "Минка налила 0,8 л воды в ведро на 10 л. Кнопками «+» покажи, сколько литров она налила."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",
@@ -19185,9 +19205,9 @@
     "type": "decimal_grid",
     "topic": "fractions",
     "question": {
-      "en": "Shade 0.9 of the cat's blanket. It has 10 equal squares.",
-      "lv": "Iekrāso 0,9 kaķa sedziņas. Tajā ir 10 vienādi kvadrātiņi.",
-      "ru": "Закрась 0,9 коврика кота. В нём 10 равных квадратов."
+      "en": "The cat's blanket has 10 equal parts. Shade 0.9 of the blanket.",
+      "lv": "Kaķa sedziņa sadalīta 10 vienādās daļās. Iekrāso 0,9 no sedziņas.",
+      "ru": "Коврик кота разделён на 10 равных частей. Закрась 0,9 коврика."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",
@@ -19267,9 +19287,9 @@
     "type": "decimal_place_value",
     "topic": "fractions",
     "question": {
-      "en": "Max has saved 2/10 of a euro. Build that as a decimal.",
-      "lv": "Makss iekrājis 2/10 eiro. Izveido to kā decimāldaļskaitli.",
-      "ru": "Макс накопил 2/10 евро. Собери это в виде десятичной дроби."
+      "en": "The whole grid is worth €1. Shade the 2/10 of a euro Max saved.",
+      "lv": "Viss režģis ir 1 eiro. Makss iekrājis 2/10 eiro. Iekrāso šo daļu.",
+      "ru": "Вся сетка — это 1 евро. Макс накопил 2/10 евро. Закрась эту часть сетки."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",
@@ -19313,9 +19333,9 @@
     "type": "decimal_place_value",
     "topic": "fractions",
     "question": {
-      "en": "Anna writes 0.60 on a price tag. Build it. Which place does the zero hold?",
-      "lv": "Anna uz cenu zīmes uzraksta 0,60. Izveido to. Kuru vietu aizņem nulle?",
-      "ru": "Анна пишет на ценнике 0,60. Собери это число. Какое место занимает нуль?"
+      "en": "Anna writes 0.60 on a price tag. Use the + buttons to build that number.",
+      "lv": "Anna uz cenu zīmes uzraksta 0,60. Ar pogām “+” saliec šo skaitli.",
+      "ru": "Анна пишет на ценнике 0,60. Собери это число с помощью кнопок «+»."
     },
     "hint": {
       "en": "A hundred small squares make one whole. The first digit after the point counts tenths and the second counts hundredths.",
@@ -19401,9 +19421,9 @@
     "type": "decimal_place_value",
     "topic": "fractions",
     "question": {
-      "en": "The cat's tail is 0.4 m long. Build it with ones and tenths.",
-      "lv": "Kaķa aste ir 0,4 m gara. Izveido to ar vieniem un desmitdaļām.",
-      "ru": "Хвост кота длиной 0,4 м. Собери это из целых и десятых."
+      "en": "The grid shows 1 metre. Shade 0.4 m to show the length of the cat's tail.",
+      "lv": "Režģis attēlo 1 metru. Kaķa aste ir 0,4 m gara. Iekrāso atbilstošo daļu.",
+      "ru": "Вся сетка — это 1 метр. Длина хвоста кота — 0,4 м. Закрась эту часть сетки."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",
@@ -20138,9 +20158,9 @@
     "type": "route_grid",
     "topic": "operations",
     "question": {
-      "en": "Max starts at 4. Take 3 moves to the bottom-right square and finish with 25.",
-      "lv": "Makss sāk ar 4. Ar 3 gājieniem aizved viņu uz apakšējo labo lauciņu ar 25.",
-      "ru": "Макс начинает с 4. За 3 хода дойди до правой нижней клетки и получи 25."
+      "en": "Max starts at 4. Reach the flag in 3 moves so the final result is 25.",
+      "lv": "Makss sāk ar 4. Izvēlies 3 gājienus līdz karodziņam tā, lai iegūtu 25.",
+      "ru": "Макс начинает с 4. Дойди до флажка за 3 хода так, чтобы получилось 25."
     },
     "hint": {
       "en": "Do one step at a time, in the order you meet them. Say the new number before you take the next step.",
@@ -20800,9 +20820,9 @@
     "type": "route_grid",
     "topic": "operations",
     "question": {
-      "en": "Start at 5. Take 3 moves to the bottom-right square and finish with 24.",
-      "lv": "Sāc ar 5. Ar 3 gājieniem nonāc apakšējā labajā lauciņā ar skaitli 24.",
-      "ru": "Начни с 5. За 3 хода дойди до правой нижней клетки и получи 24."
+      "en": "Start at 5. Which 3 moves lead to the flag and give a result of 24?",
+      "lv": "Sāc ar 5. Kuri 3 gājieni aizved līdz karodziņam un dod rezultātu 24?",
+      "ru": "Начни с 5. Какие 3 хода приведут к флажку и дадут в итоге 24?"
     },
     "hint": {
       "en": "Try one sign and see where it takes you. Compare your answer with the target, then change the sign if you need to.",
@@ -22866,6 +22886,11 @@
       {
         "object": "book",
         "count": 18,
+        "role": "add"
+      },
+      {
+        "object": "book",
+        "count": 36,
         "role": "add"
       }
     ]
@@ -25443,9 +25468,9 @@
     "type": "decimal_grid",
     "topic": "fractions",
     "question": {
-      "en": "The cat has licked 1/10 of the ice cream. Shade it as a decimal.",
-      "lv": "Kaķis nolaizījis 1/10 saldējuma. Iekrāso to kā decimāldaļu.",
-      "ru": "Кот слизал 1/10 мороженого. Закрась это как десятичную дробь."
+      "en": "The cat ate 1/10 of the ice cream. Shade that fraction of the grid.",
+      "lv": "Kaķis apēda 1/10 saldējuma. Iekrāso tikpat lielu režģa daļu.",
+      "ru": "Кот съел 1/10 мороженого. Закрась такую же часть сетки."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",
@@ -25484,9 +25509,9 @@
     "type": "decimal_place_value",
     "topic": "fractions",
     "question": {
-      "en": "Anna has finished 10/10 of a jigsaw. Build that as a decimal.",
-      "lv": "Anna salikusi 10/10 puzles. Izveido to kā decimāldaļskaitli.",
-      "ru": "Анна собрала 10/10 пазла. Запиши это десятичной дробью."
+      "en": "Anna finished 10/10 of a jigsaw. Use the + buttons to show that fraction as a decimal.",
+      "lv": "Anna salika 10/10 puzles. Ar pogām “+” izveido atbilstošo decimāldaļu.",
+      "ru": "Анна собрала 10/10 пазла. Кнопками «+» запиши эту часть десятичной дробью."
     },
     "hint": {
       "en": "Ten equal parts make one whole, so each part is one tenth. The first digit after the point counts tenths.",

@@ -24,32 +24,55 @@ function bottleLayout(groups: number, bottles: number, width: number) {
 }
 
 /** Keep the same bottle groups in their places while the known amount grows or shrinks. */
-export function RatioBottles({ puzzle, filled, answer, settled = false, submitted }: {
-  puzzle: RatioTablePuzzle; filled: number; answer: ReactNode; settled?: boolean; submitted?: number;
+export function RatioBottles({ puzzle, filled, answer, settled = false, submitted, revealing = false }: {
+  puzzle: RatioTablePuzzle; filled: number; answer: ReactNode; settled?: boolean; submitted?: number; revealing?: boolean;
 }) {
   const viewport = useProofViewport();
   const { width } = useWindowDimensions();
   const { t } = useTranslation();
   const { start, end, bottles, litres } = ratioGroups(puzzle.payload);
   const groups = Math.max(start, end);
-  const layout = start === 1 && bottles > 1
+  const amount = t('jugSolution.litres', { value: puzzle.payload.b });
+  const result = start === 1 && settled && submitted === undefined ? <View style={{ minHeight: 48 }} /> : <View style={styles.result}>{answer}</View>;
+  // When the known quantity isn't a whole group of the target, keep it
+  // visible as a reference. The second row alone changes during the proof.
+  if (start > 1) {
+    const available = viewport?.innerWidth ?? width - 48;
+    const count = revealing ? Math.max(filled, end) : end;
+    const gap = seam * (groups * bottles - 1);
+    const fixedWidth = 80 + Shape.space.group + 2 * seam + gap;
+    const bottleWidth = Math.max(1, Math.min(36, Math.floor((available - fixedWidth) / (groups * bottles))));
+    const row = (n: number, active: number, value: ReactNode, attempt?: number) =>
+      <View style={styles.comparison}>
+        <View style={styles.bottles} accessibilityLabel={t('bridge.bottleCount', { count: n * bottles })}>
+          {Array.from({ length: n }, (_, i) =>
+            <View key={i} style={i >= active && styles.unfilled}>
+              <BottleRow count={bottles} size={bottleWidth * BOTTLE_H / BOTTLE_W}
+                submittedFraction={attempt === undefined ? undefined : Math.max(0, attempt) / (end * litres)} />
+            </View>)}
+        </View>
+        <View style={styles.rowValue}>{value}</View>
+      </View>;
+    return <View style={[styles.model, { width: fixedWidth + bottleWidth * groups * bottles, alignSelf: 'center' }]}>
+      {row(start, start, <View style={styles.given}><PuzzleText style={styles.amount}>{amount}</PuzzleText></View>)}
+      {row(count, revealing ? filled : end, result, submitted)}
+    </View>;
+  }
+  const layout = bottles > 1
     ? bottleLayout(end, bottles, viewport?.innerWidth ?? width - 48)
     : undefined;
   const size = layout?.size ?? (groups > 5 ? 64 : undefined);
   return <View style={styles.model}>
     <View style={[styles.groups, layout && { maxWidth: layout.maxWidth }]} accessibilityLabel={t('bridge.bottleCount', { count: puzzle.payload.targetA })}>
       {Array.from({ length: groups }, (_, i) =>
-        <View key={i} style={[styles.group, i < filled ? styles.full : styles.waiting, end < start && i < end && styles.kept]}>
+        <View key={i} style={[styles.group, i < filled ? styles.full : styles.waiting]}>
           <BottleRow count={bottles} size={size} submittedFraction={i < end && submitted !== undefined ? Math.max(0, submitted) / (end * litres) : undefined} />
           {/* Every group reserves the tag lane, so all groups are the same height and the bottles share one baseline. */}
-          {start === 1 && <View accessibilityElementsHidden={i !== 0} importantForAccessibility={i === 0 ? 'auto' : 'no-hide-descendants'}
-            style={[styles.given, !layout && styles.firstBottleTag, i !== 0 && styles.hidden]}><PuzzleText style={styles.amount}>{t('jugSolution.litres', { value: puzzle.payload.b })}</PuzzleText></View>}
+          <View accessibilityElementsHidden={i !== 0} importantForAccessibility={i === 0 ? 'auto' : 'no-hide-descendants'}
+            style={[styles.given, !layout && styles.firstBottleTag, i !== 0 && styles.hidden]}><PuzzleText style={styles.amount}>{amount}</PuzzleText></View>
         </View>)}
     </View>
-    {settled && submitted === undefined ? <View style={{ minHeight: 48 }} /> : <View style={[styles.values, { gap: Shape.space.group }]}>
-      {start > 1 && <View style={styles.given}><PuzzleText style={styles.amount}>{t('jugSolution.litres', { value: puzzle.payload.b })}</PuzzleText></View>}
-      <View style={styles.result}>{answer}</View>
-    </View>}
+    {result}
   </View>;
 }
 
@@ -73,9 +96,11 @@ const styles = StyleSheet.create({
   group: { padding: seam, borderRadius: 10, rowGap: Shape.space.group },
   full: { backgroundColor: Quantity.teal.soft },
   waiting: { backgroundColor: '#F2F4F8', opacity: .5 },
-  kept: { backgroundColor: Quantity.violet.soft },
+  comparison: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: Shape.space.group },
+  bottles: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: seam, padding: seam, backgroundColor: Quantity.teal.soft, borderRadius: 10 },
+  rowValue: { width: 80, alignItems: 'center' },
+  unfilled: { opacity: .5 },
   hidden: { opacity: 0 },
-  values: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, flexWrap: 'wrap' },
   given: { backgroundColor: Quantity.amber.fill, borderRadius: 9, alignSelf: 'center', minWidth: 44, minHeight: 32, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   firstBottleTag: { alignSelf: 'flex-start', width: 48 },
   amount: { textAlign: 'center', color: Ink.text, fontSize: 20, fontWeight: '800' },

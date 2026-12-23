@@ -14,7 +14,9 @@ export const fractionLineLabelOffset = 19;
 /** The rail fills the model: end ticks sit one gutter from each side, ticks are evenly pitched between. */
 export const fractionLineGutter = 20;
 export function fractionLineSpacing(viewport: number, count: number, endpointWidth: number) {
-  return Math.max(44, endpointWidth, (viewport - 2 * fractionLineGutter) / Math.max(1, count - 1));
+  // Keep the entire unit visible for eighths. The marker's 44 pt drag handle
+  // and the step buttons remain independent of the distance between marks.
+  return Math.max(fractionMarkerSize + 6, endpointWidth, (viewport - 2 * fractionLineGutter) / Math.max(1, count - 1));
 }
 export const fractionLineWidth = (spacing: number, count: number) => 2 * fractionLineGutter + (count - 1) * spacing;
 export function fractionLineX(spacing: number, index: number) { 'worklet'; return fractionLineGutter + index * spacing; }

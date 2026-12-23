@@ -3276,9 +3276,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Two stones sank. Mend the row up to 9.",
-      "lv": "Divi akmeņi nogrima. Salabo rindu līdz 9.",
-      "ru": "Два камня утонули. Почини ряд до 9."
+      "en": "Two numbered stones sank. Fill in the two missing numbers.",
+      "lv": "Nogrima divi akmeņi ar skaitļiem. Ieliec trūkstošos skaitļus virknē.",
+      "ru": "Два камня с числами утонули. Вставь пропущенные числа в ряд."
     },
     "hint": {
       "en": "Find two neighbours that are still there. Their hop works everywhere.",
@@ -3847,9 +3847,9 @@
     "type": "sort_buckets",
     "topic": "comparison",
     "question": {
-      "en": "Sort the boxes: smaller than 10, or at least 10.",
-      "lv": "Sašķiro: mazāk par 10 vai vismaz 10.",
-      "ru": "Разложи: меньше 10 или не меньше 10."
+      "en": "Sort numbers below 10 and numbers 10 or higher.",
+      "lv": "Sašķiro skaitļus divās grupās. Mazāk par 10 vai vismaz 10?",
+      "ru": "Разложи числа по группам. Меньше 10 или не меньше 10?"
     },
     "hint": {
       "en": "Take one number. If you count it before the border number, it is smaller.",
@@ -8522,9 +8522,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Two stones floated off. Mend them up to 50.",
-      "lv": "Divi akmeņi aizpeldēja. Salabo rindu līdz 50.",
-      "ru": "Два камня уплыли. Почини ряд до 50."
+      "en": "Two stones are missing. Which numbers go in the gaps?",
+      "lv": "Taciņā trūkst divu akmeņu. Kuri skaitļi der tukšajās vietās?",
+      "ru": "На дорожке не хватает двух камней. Какие числа нужно вставить?"
     },
     "hint": {
       "en": "Start with the two neighbours that stayed, then walk back to the holes.",
@@ -9448,9 +9448,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Minka switched off two lamps. Mend from 3.",
-      "lv": "Minka izslēdza divas lampas. Salabo no 3.",
-      "ru": "Минка погасила две лампы. Почини ряд от 3."
+      "en": "Minka hid two numbers. Put the missing numbers back in the row.",
+      "lv": "Minka paslēpa divus skaitļus. Ieliec tos pareizajās vietās virknē.",
+      "ru": "Минка спрятала два числа. Верни их на свои места в ряду."
     },
     "hint": {
       "en": "Use two neighbours that stayed. Their jump fixes both lamps.",
@@ -13853,9 +13853,9 @@
     "type": "sort_buckets",
     "topic": "comparison",
     "question": {
-      "en": "Anna sorts her number cards: below 50, or 50 and more.",
-      "lv": "Anna šķiro savas skaitļu kartītes: zem 50 vai 50 un vairāk.",
-      "ru": "Анна раскладывает свои карточки: меньше 50 или 50 и больше."
+      "en": "Sort Anna’s cards. Put numbers below 50 on the left.",
+      "lv": "Sašķiro Annas kartītes. Skaitļus zem 50 liec pa kreisi.",
+      "ru": "Разложи карточки Анны. Числа меньше 50 положи слева."
     },
     "hint": {
       "en": "Take one number. If you count it before the border number, it is smaller.",
@@ -17509,9 +17509,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Two jar labels fell off. Put them back from 5.",
-      "lv": "Divas burku uzlīmes nokrita. Uzlīmē tās atpakaļ, sākot no 5.",
-      "ru": "С банок упали две наклейки. Верни их, начиная с 5."
+      "en": "Two labels fell off the jars. Which numbers are missing?",
+      "lv": "Divām burkām nokrita uzlīmes. Kuri skaitļi trūkst virknē?",
+      "ru": "С двух банок отклеились этикетки. Каких чисел не хватает в ряду?"
     },
     "hint": {
       "en": "Check two neighbours first. Their jump tells you every missing label.",
@@ -17703,9 +17703,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "The savings jar empties. Mend it from 40.",
-      "lv": "Krājburka tukšojas. Salabo rindu no 40.",
-      "ru": "Копилка пустеет. Почини ряд от 40."
+      "en": "The savings jar is getting lighter. Fill in the missing amounts.",
+      "lv": "Krājburkā paliek arvien mazāk naudas. Ieliec trūkstošās summas.",
+      "ru": "В копилке всё меньше денег. Вставь пропущенные суммы."
     },
     "hint": {
       "en": "Read the row from left to right. Each step takes away the same.",
@@ -18030,9 +18030,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "The +10 machine lost two numbers. Mend the row from 4.",
-      "lv": "Mašīna +10 pazaudēja divus skaitļus. Salabo rindu no 4.",
-      "ru": "Машина +10 потеряла два числа. Почини ряд от 4."
+      "en": "The machine adds 10 each time. Fill in the two missing numbers.",
+      "lv": "Mašīna ikreiz pieskaita 10. Ieliec abus trūkstošos skaitļus.",
+      "ru": "Машина каждый раз прибавляет 10. Вставь два пропущенных числа."
     },
     "hint": {
       "en": "Two numbers are still side by side. See how much one grew.",
@@ -18212,9 +18212,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "The −2 machine ate two. Mend from 20.",
-      "lv": "Mašīna −2 apēda divus skaitļus. Salabo no 20.",
-      "ru": "Машина −2 съела два числа. Почини ряд от 20."
+      "en": "The machine subtracts 2 each time. Which numbers are missing?",
+      "lv": "Mašīna ikreiz atņem 2. Kuru skaitļu trūkst virknē?",
+      "ru": "Машина каждый раз вычитает 2. Каких чисел не хватает в ряду?"
     },
     "hint": {
       "en": "Each number is smaller by the same amount. Use two neighbours.",
@@ -18398,9 +18398,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Two planks fell. Mend the bridge from 2.",
-      "lv": "Divi dēļi nokrita. Salabo tiltu no 2.",
-      "ru": "Упали две доски. Почини мост от 2."
+      "en": "Two numbers are missing from the bridge. Put them back in order.",
+      "lv": "No tilta pazuduši divi skaitļi. Ieliec tos pareizajās vietās.",
+      "ru": "На мосту пропали два числа. Верни их на свои места."
     },
     "hint": {
       "en": "Fill one hole, then check it before you fill the other one.",
@@ -18575,9 +18575,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "The rule is hidden. Mend the row from 15.",
-      "lv": "Likums ir paslēpies. Salabo rindu no 15.",
-      "ru": "Правило спряталось. Почини ряд от 15."
+      "en": "Find the rule and fill in the two missing numbers.",
+      "lv": "Atrodi virknes likumu un ieliec abus trūkstošos skaitļus.",
+      "ru": "Найди правило и вставь два пропущенных числа."
     },
     "hint": {
       "en": "Name the rule from two neighbours, then follow it along.",
@@ -23320,9 +23320,9 @@
     "type": "sort_buckets",
     "topic": "comparison",
     "question": {
-      "en": "The cat fills two boxes: below 15, or 15 and more.",
-      "lv": "Kaķis pilda divas kastes: zem 15 vai 15 un vairāk.",
-      "ru": "Кот раскладывает по двум коробкам: меньше 15 или 15 и больше."
+      "en": "Help the cat sort numbers below 15 and numbers 15 or higher.",
+      "lv": "Palīdzi kaķim sašķirot skaitļus. Mazāk par 15 vai vismaz 15?",
+      "ru": "Помоги коту разложить карточки. Меньше 15 или не меньше 15?"
     },
     "hint": {
       "en": "Take one number. If you count it before the border number, it is smaller.",
@@ -23658,9 +23658,9 @@
     "type": "sort_buckets",
     "topic": "comparison",
     "question": {
-      "en": "Max sorts cards: below 40, or 40 and more.",
-      "lv": "Makss šķiro: zem 40 vai 40 un vairāk.",
-      "ru": "Макс раскладывает: меньше 40 или 40 и больше."
+      "en": "Help Max sort the cards. Put numbers below 40 on the left.",
+      "lv": "Palīdzi Maksam sašķirot kartītes. Skaitļus zem 40 liec pa kreisi.",
+      "ru": "Помоги Максу разложить карточки. Числа меньше 40 положи слева."
     },
     "hint": {
       "en": "Take one number. If you count it before the border number, it is smaller.",
@@ -24443,9 +24443,14 @@
     "contextObjects": [
       {
         "object": "shell",
-        "count": 4,
+        "count": 6,
         "role": "start",
         "primary": true
+      },
+      {
+        "object": "shell",
+        "count": 4,
+        "role": "add"
       },
       {
         "object": "shell",
@@ -25676,9 +25681,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "The −2 machine dropped two. Mend from 14.",
-      "lv": "Mašīna −2 izmeta divus skaitļus. Salabo no 14.",
-      "ru": "Машина −2 уронила два числа. Почини ряд от 14."
+      "en": "Start at 14 and subtract 2 each time. Fill in both gaps.",
+      "lv": "Sāc ar 14 un ikreiz atņem 2. Aizpildi abas tukšās vietas.",
+      "ru": "Начни с 14 и каждый раз вычитай 2. Заполни оба пропуска."
     },
     "hint": {
       "en": "Each number is smaller by the same amount. Use two neighbours.",
@@ -25769,9 +25774,9 @@
     "type": "repair_pattern",
     "topic": "patterns",
     "question": {
-      "en": "Two planks fell again. Mend from 13.",
-      "lv": "Atkal nokrita divi dēļi. Salabo no 13.",
-      "ru": "Снова упали две доски. Почини ряд от 13."
+      "en": "The bridge starts at 13. Which two numbers belong in the gaps?",
+      "lv": "Tilts sākas ar 13. Kuri divi skaitļi der tukšajās vietās?",
+      "ru": "Мост начинается с 13. Какие два числа нужно вставить?"
     },
     "hint": {
       "en": "Fill one hole, then check it before you fill the other one.",
@@ -32969,9 +32974,9 @@
       "ru": "Анна разложила фрукты. Сколько яблок?"
     },
     "hint": {
-      "en": "Look for one kind at a time. Touch each one as you count it.",
-      "lv": "Meklē tikai vienu veidu. Skaitot pieskaries katram.",
-      "ru": "Ищи только один вид. Считай и показывай пальцем на каждый."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Apples” bar: it lines up with 5.",
@@ -33183,9 +33188,9 @@
       "ru": "Кот сложил фрукты в кучки. Сколько бананов?"
     },
     "hint": {
-      "en": "Look for one kind at a time. Touch each one as you count it.",
-      "lv": "Meklē tikai vienu veidu. Skaitot pieskaries katram.",
-      "ru": "Ищи только один вид. Считай и показывай пальцем на каждый."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Bananas” bar: it lines up with 6.",
@@ -33266,9 +33271,9 @@
       "ru": "Макс разложил фрукты. Сколько слив?"
     },
     "hint": {
-      "en": "Look for one kind at a time. Touch each one as you count it.",
-      "lv": "Meklē tikai vienu veidu. Skaitot pieskaries katram.",
-      "ru": "Ищи только один вид. Считай и показывай пальцем на каждый."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Plums” bar: it lines up with 7.",
@@ -33441,9 +33446,9 @@
       "ru": "Кот убрал игрушки. Сколько мячей?"
     },
     "hint": {
-      "en": "Look for one kind at a time. Touch each one as you count it.",
-      "lv": "Meklē tikai vienu veidu. Skaitot pieskaries katram.",
-      "ru": "Ищи только один вид. Считай и показывай пальцем на каждый."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Balls” bar: it lines up with 6.",
@@ -33524,9 +33529,9 @@
       "ru": "Макс прибрал свою коробку с игрушками. Сколько воздушных змеев?"
     },
     "hint": {
-      "en": "Look for one kind at a time. Touch each one as you count it.",
-      "lv": "Meklē tikai vienu veidu. Skaitot pieskaries katram.",
-      "ru": "Ищи только один вид. Считай и показывай пальцем на каждый."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Kites” bar: it lines up with 5.",
@@ -33791,9 +33796,9 @@
       "ru": "Анна смотрела на кормушку. Сколько синиц прилетело?"
     },
     "hint": {
-      "en": "The tallest bar means the most. The shortest bar means the fewest.",
-      "lv": "Augstākais stabiņš nozīmē visvairāk. Zemākais nozīmē vismazāk.",
-      "ru": "Самый высокий столбик означает больше всего. Самый низкий означает меньше всего."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Tits” bar: it lines up with 6.",
@@ -34051,9 +34056,9 @@
       "ru": "Макс на этой неделе читал книги. Сколько он дочитал?"
     },
     "hint": {
-      "en": "The tallest bar means the most. The shortest bar means the fewest.",
-      "lv": "Augstākais stabiņš nozīmē visvairāk. Zemākais nozīmē vismazāk.",
-      "ru": "Самый высокий столбик означает больше всего. Самый низкий означает меньше всего."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Max” bar: it lines up with 7.",
@@ -34136,9 +34141,9 @@
       "ru": "Сколько голов Анна забила в школьном матче?"
     },
     "hint": {
-      "en": "The tallest bar means the most. The shortest bar means the fewest.",
-      "lv": "Augstākais stabiņš nozīmē visvairāk. Zemākais nozīmē vismazāk.",
-      "ru": "Самый высокий столбик означает больше всего. Самый низкий означает меньше всего."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Anna” bar: it lines up with 8.",
@@ -34313,9 +34318,9 @@
       "ru": "Сколько раз кот спал во вторник?"
     },
     "hint": {
-      "en": "The tallest bar means the most. The shortest bar means the fewest.",
-      "lv": "Augstākais stabiņš nozīmē visvairāk. Zemākais nozīmē vismazāk.",
-      "ru": "Самый высокий столбик означает больше всего. Самый низкий означает меньше всего."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Tue” bar: it lines up with 9.",
@@ -34398,9 +34403,9 @@
       "ru": "Кот сторожит кучки с фруктами. Сколько яблок?"
     },
     "hint": {
-      "en": "Look for one kind at a time. Touch each one as you count it.",
-      "lv": "Meklē tikai vienu veidu. Skaitot pieskaries katram.",
-      "ru": "Ищи только один вид. Считай и показывай пальцем на каждый."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Apples” bar: it lines up with 8.",
@@ -35408,9 +35413,9 @@
       "ru": "Макс считал голоса. На сколько голосов яблоки обогнали бананы?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Apples” shows 6 and “Bananas” shows 4. Take the smaller from the bigger: 6 − 4 = 2.",
@@ -35492,9 +35497,9 @@
       "ru": "На сколько книг больше прочитала Анна, чем Макс?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Anna” shows 7 and “Max” shows 4. Take the smaller from the bigger: 7 − 4 = 3.",
@@ -35581,9 +35586,9 @@
       "ru": "Кот считал птиц. На сколько ворон больше, чем синиц?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Crows” shows 9 and “Tits” shows 4. Take the smaller from the bigger: 9 − 4 = 5.",
@@ -35745,9 +35750,9 @@
       "ru": "Анна вела диаграмму погоды. На сколько солнечных дней больше, чем дождливых?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Sun” shows 9 and “Rain” shows 5. Take the smaller from the bigger: 9 − 5 = 4.",
@@ -35834,9 +35839,9 @@
       "ru": "Кот много спит. На сколько раз больше во вторник, чем в среду?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Tue” shows 8 and “Wed” shows 5. Take the smaller from the bigger: 8 − 5 = 3.",
@@ -35923,9 +35928,9 @@
       "ru": "Минка забила больше голов, чем Анна. На сколько больше?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Minka” shows 10 and “Anna” shows 2. Take the smaller from the bigger: 10 − 2 = 8.",
@@ -36007,9 +36012,9 @@
       "ru": "Макс разложил фрукты. На сколько яблок больше, чем слив?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Apples” shows 8 and “Plums” shows 1. Take the smaller from the bigger: 8 − 1 = 7.",
@@ -36484,9 +36489,9 @@
       "ru": "Класс Анны голосовал. На сколько у яблок голосов больше, чем у бананов?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Apples” shows 9 and “Bananas” shows 4. Take the smaller from the bigger: 9 − 4 = 5.",
@@ -36903,9 +36908,9 @@
       "ru": "На сколько голов Макс забил больше Минки?"
     },
     "hint": {
-      "en": "Match the two one to one. Count only the extra ones that have no partner.",
-      "lv": "Saliec abus pa pāriem. Skaiti tikai tos, kuriem pāra nav.",
-      "ru": "Составь пары. Считай только те, кому пары не хватило."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Max” shows 10 and “Minka” shows 6. Take the smaller from the bigger: 10 − 6 = 4.",
@@ -37122,9 +37127,9 @@
       "ru": "Кот поставит по палочке за каждую синицу. Сколько палочек?"
     },
     "hint": {
-      "en": "One line is one thing. Four lines with one across make five, so count bundles first.",
-      "lv": "Viena svītriņa ir viena lieta. Četras svītriņas un viena pāri ir pieci, tāpēc vispirms skaiti saišķus.",
-      "ru": "Одна палочка — это одна вещь. Четыре палочки и одна поперёк — это пять, поэтому сначала считай пучки."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Tits” bar: it lines up with 6.",
@@ -37352,9 +37357,9 @@
       "ru": "Макс поставит палочку за каждый дождливый день. Сколько палочек?"
     },
     "hint": {
-      "en": "One line is one thing. Four lines with one across make five, so count bundles first.",
-      "lv": "Viena svītriņa ir viena lieta. Četras svītriņas un viena pāri ir pieci, tāpēc vispirms skaiti saišķus.",
-      "ru": "Одна палочка — это одна вещь. Четыре палочки и одна поперёк — это пять, поэтому сначала считай пучки."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Rain” bar: it lines up with 8.",
@@ -37437,9 +37442,9 @@
       "ru": "Минка поставит палочку за каждый гол Анны. Сколько палочек?"
     },
     "hint": {
-      "en": "One line is one thing. Four lines with one across make five, so count bundles first.",
-      "lv": "Viena svītriņa ir viena lieta. Četras svītriņas un viena pāri ir pieci, tāpēc vispirms skaiti saišķus.",
-      "ru": "Одна палочка — это одна вещь. Четыре палочки и одна поперёк — это пять, поэтому сначала считай пучки."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Anna” bar: it lines up with 9.",
@@ -37587,9 +37592,9 @@
       "ru": "Кот поставит палочку за каждый сон в понедельник. Сколько палочек?"
     },
     "hint": {
-      "en": "One line is one thing. Four lines with one across make five, so count bundles first.",
-      "lv": "Viena svītriņa ir viena lieta. Četras svītriņas un viena pāri ir pieci, tāpēc vispirms skaiti saišķus.",
-      "ru": "Одна палочка — это одна вещь. Четыре палочки и одна поперёк — это пять, поэтому сначала считай пучки."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Mon” bar: it lines up with 7.",
@@ -37913,9 +37918,9 @@
       "ru": "Анна нарисует картинку за каждую прочитанную книгу. Сколько картинок?"
     },
     "hint": {
-      "en": "Here each picture stands for one thing. Count the pictures in the right row.",
-      "lv": "Šeit katrs attēls nozīmē vienu lietu. Saskaiti attēlus pareizajā rindā.",
-      "ru": "Здесь каждая картинка означает одну вещь. Посчитай картинки в нужном ряду."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Anna” bar: it lines up with 6.",
@@ -38140,9 +38145,9 @@
       "ru": "Картинка — это гол. Сколько картинок у Макса?"
     },
     "hint": {
-      "en": "Here each picture stands for one thing. Count the pictures in the right row.",
-      "lv": "Šeit katrs attēls nozīmē vienu lietu. Saskaiti attēlus pareizajā rindā.",
-      "ru": "Здесь каждая картинка означает одну вещь. Посчитай картинки в нужном ряду."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Max” bar: it lines up with 7.",
@@ -38225,9 +38230,9 @@
       "ru": "Кот нарисует картинку за каждую ворону. Сколько картинок?"
     },
     "hint": {
-      "en": "Here each picture stands for one thing. Count the pictures in the right row.",
-      "lv": "Šeit katrs attēls nozīmē vienu lietu. Saskaiti attēlus pareizajā rindā.",
-      "ru": "Здесь каждая картинка означает одну вещь. Посчитай картинки в нужном ряду."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Crows” bar: it lines up with 8.",
@@ -38387,9 +38392,9 @@
       "ru": "Макс нарисует картинку за каждую машинку. Сколько картинок?"
     },
     "hint": {
-      "en": "Here each picture stands for one thing. Count the pictures in the right row.",
-      "lv": "Šeit katrs attēls nozīmē vienu lietu. Saskaiti attēlus pareizajā rindā.",
-      "ru": "Здесь каждая картинка означает одну вещь. Посчитай картинки в нужном ряду."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Cars” bar: it lines up with 9.",
@@ -38472,9 +38477,9 @@
       "ru": "Анна поставит палочку за каждое яблоко. Сколько палочек?"
     },
     "hint": {
-      "en": "One line is one thing. Four lines with one across make five, so count bundles first.",
-      "lv": "Viena svītriņa ir viena lieta. Četras svītriņas un viena pāri ir pieci, tāpēc vispirms skaiti saišķus.",
-      "ru": "Одна палочка — это одна вещь. Четыре палочки и одна поперёк — это пять, поэтому сначала считай пучки."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Apples” bar: it lines up with 9.",
@@ -38750,9 +38755,9 @@
       "ru": "Сколько ворон не хватает, чтобы сравняться с синицами?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Tits” shows 6 and “Crows” shows 4. Take the smaller from the bigger: 6 − 4 = 2.",
@@ -38982,9 +38987,9 @@
       "ru": "Сколько голов нужно Максу, чтобы догнать Анну?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Anna” shows 8 and “Max” shows 3. Take the smaller from the bigger: 8 − 3 = 5.",
@@ -39071,9 +39076,9 @@
       "ru": "Сколько голосов нужно сливам, чтобы догнать яблоки?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: both show 7. Take one from the other: 7 − 7 = 0, so there is no difference.",
@@ -39160,9 +39165,9 @@
       "ru": "Анна хочет догнать Макса. Сколько книг не хватает?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Max” shows 9 and “Anna” shows 2. Take the smaller from the bigger: 9 − 2 = 7.",
@@ -39244,9 +39249,9 @@
       "ru": "Кот в среду спал меньше. Сколько раз не хватает до понедельника?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Mon” shows 9 and “Wed” shows 6. Take the smaller from the bigger: 9 − 6 = 3.",
@@ -39333,9 +39338,9 @@
       "ru": "Макс нарисует картинку за каждую прочитанную книгу. Сколько картинок?"
     },
     "hint": {
-      "en": "Here each picture stands for one thing. Count the pictures in the right row.",
-      "lv": "Šeit katrs attēls nozīmē vienu lietu. Saskaiti attēlus pareizajā rindā.",
-      "ru": "Здесь каждая картинка означает одну вещь. Посчитай картинки в нужном ряду."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Max” bar: it lines up with 8.",
@@ -39562,9 +39567,9 @@
       "ru": "Макс спрашивает про бананы. Сколько голосов?"
     },
     "hint": {
-      "en": "A chart knows only what was counted. Check that your question is about those numbers.",
-      "lv": "Diagramma zina tikai to, kas saskaitīts. Pārbaudi, vai jautājums ir par šiem skaitļiem.",
-      "ru": "Диаграмма знает только то, что посчитали. Проверь, что вопрос именно об этих числах."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Bananas” bar: it lines up with 7.",
@@ -39699,9 +39704,9 @@
       "ru": "Анна и Макс сравнивают книги. На сколько больше прочитала Анна?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Anna” shows 8 and “Max” shows 5. Take the smaller from the bigger: 8 − 5 = 3.",
@@ -39868,9 +39873,9 @@
       "ru": "Макс спрашивает: на сколько больше голосов у яблок, чем у слив?"
     },
     "hint": {
-      "en": "A chart knows only what was counted. Check that your question is about those numbers.",
-      "lv": "Diagramma zina tikai to, kas saskaitīts. Pārbaudi, vai jautājums ir par šiem skaitļiem.",
-      "ru": "Диаграмма знает только то, что посчитали. Проверь, что вопрос именно об этих числах."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Apples” shows 9 and “Plums” shows 4. Take the smaller from the bigger: 9 − 4 = 5.",
@@ -40009,9 +40014,9 @@
       "ru": "Анна спрашивает про Минку. Сколько голов?"
     },
     "hint": {
-      "en": "A chart knows only what was counted. Check that your question is about those numbers.",
-      "lv": "Diagramma zina tikai to, kas saskaitīts. Pārbaudi, vai jautājums ir par šiem skaitļiem.",
-      "ru": "Диаграмма знает только то, что посчитали. Проверь, что вопрос именно об этих числах."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Minka” bar: it lines up with 9.",
@@ -40094,9 +40099,9 @@
       "ru": "Макс увидел больше ворон, чем голубей. Сколько голубей не хватает?"
     },
     "hint": {
-      "en": "Compare the two. Count how many steps the smaller one needs to catch up.",
-      "lv": "Salīdzini abus. Skaiti, cik soļu mazākajam trūkst līdz lielākajam.",
-      "ru": "Сравни два. Посчитай, сколько шагов не хватает меньшему."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Crows” shows 10 and “Doves” shows 7. Take the smaller from the bigger: 10 − 7 = 3.",
@@ -40344,9 +40349,9 @@
       "ru": "Опрос в классе Анны закончен. Сколько выбрали яблоки?"
     },
     "hint": {
-      "en": "Read the question twice. Decide if you need one answer, a bigger one or all of them.",
-      "lv": "Izlasi jautājumu divreiz. Izdomā, vai vajag vienu grupu, lielāko vai visas.",
-      "ru": "Прочитай вопрос дважды. Реши, нужна одна группа, самая большая или все."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Apples” bar: it lines up with 8.",
@@ -40573,9 +40578,9 @@
       "ru": "Анна посчитала голоса. На сколько больше выбрали яблоки, чем киви?"
     },
     "hint": {
-      "en": "Read the question twice. Decide if you need one answer, a bigger one or all of them.",
-      "lv": "Izlasi jautājumu divreiz. Izdomā, vai vajag vienu grupu, lielāko vai visas.",
-      "ru": "Прочитай вопрос дважды. Реши, нужна одна группа, самая большая или все."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Apples” shows 9 and “Kiwis” shows 5. Take the smaller from the bigger: 9 − 5 = 4.",
@@ -40827,9 +40832,9 @@
       "ru": "Макс сделал опрос о погоде. На сколько солнечных дней больше, чем снежных?"
     },
     "hint": {
-      "en": "Read the question twice. Decide if you need one answer, a bigger one or all of them.",
-      "lv": "Izlasi jautājumu divreiz. Izdomā, vai vajag vienu grupu, lielāko vai visas.",
-      "ru": "Прочитай вопрос дважды. Реши, нужна одна группа, самая большая или все."
+      "en": "Read both bar heights on the scale. Count the steps from the smaller number to the larger one.",
+      "lv": "Nolasi abu stabiņu augstumu pēc skalas. Saskaiti soļus no mazākā skaitļa līdz lielākajam.",
+      "ru": "Посмотри на шкалу и найди высоту каждого столбика. Сосчитай шаги от меньшего числа до большего."
     },
     "explanation": {
       "en": "Read both bars: “Sun” shows 10 and “Snow” shows 3. Take the smaller from the bigger: 10 − 3 = 7.",
@@ -40916,9 +40921,9 @@
       "ru": "Анна хочет узнать про киви. Сколько голосов?"
     },
     "hint": {
-      "en": "A chart knows only what was counted. Check that your question is about those numbers.",
-      "lv": "Diagramma zina tikai to, kas saskaitīts. Pārbaudi, vai jautājums ir par šiem skaitļiem.",
-      "ru": "Диаграмма знает только то, что посчитали. Проверь, что вопрос именно об этих числах."
+      "en": "Find the name under the bar. Go to its top and look across to the numbers.",
+      "lv": "Atrodi nosaukumu zem stabiņa. Ej līdz tā augšai un paskaties uz skaitļiem sānā.",
+      "ru": "Найди название под столбиком. Поднимись до его верха и посмотри на числа сбоку."
     },
     "explanation": {
       "en": "Look across from the top of the “Kiwis” bar: it lines up with 7.",

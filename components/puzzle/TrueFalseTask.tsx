@@ -1,11 +1,10 @@
 import { usePuzzleArt } from '@/components/puzzle/kit/PuzzleArt';
-import { LineDot } from './number-line/LineMarks';
 import { DiagramIcon } from "@/components/puzzle/kit/DiagramIcon";
 import { ModelTray } from "@/components/puzzle/kit/PuzzleKit";
 import { PuzzleText as Text } from "@/components/puzzle/PuzzleText";
 import { FeedbackTile } from "@/components/puzzle/tiles/TileMotion";
-import { OpenLineCheck, openLinePlan } from "@/components/puzzle/tiles/OpenLineCheck";
-import { Ink, PuzzleColors as GameColors, Quantity } from "@/constants/puzzle-theme";
+import { OpenLineCheck } from "@/components/puzzle/tiles/OpenLineCheck";
+import { Ink, PuzzleColors as GameColors } from "@/constants/puzzle-theme";
 import type { TrueFalsePuzzle } from "@/types/puzzle";
 import { moderateScale } from "@/utils/scale";
 import { Fragment, type ComponentType, type ReactNode } from "react";
@@ -61,7 +60,6 @@ export function TrueFalseTask({
   const Picture = art.equalGroups?.Picture;
   // Allow one line for the claim itself, after screen and tray padding.
   const claimWidth = statement.length * moderateScale(28) * fontScale * 0.65;
-  const line = arithmeticModel ? openLinePlan(statement) : null;
   const pinClaim = !Picture && !arithmeticModel && AnswerRow !== Fragment && !/[\r\n]/.test(statement) && claimWidth <= width - moderateScale(72);
   const askLine = ask ? t("puzzleTypes.minkaRight") : null;
   const signedClaim = Picture ? null : showStatement && (statementLabel || claimHeading) ? (
@@ -94,7 +92,6 @@ export function TrueFalseTask({
         <View accessible accessibilityLabel={statement} style={styles.mathClaim}>
           <DiagramIcon name="cat" size={28} /><Text maxFontSizeMultiplier={1.4} style={styles.mathText}>{statement}</Text>
         </View>
-        {line && <View style={styles.track}><View style={[styles.start, line.hops[0] < 0 ? { right: 0 } : { left: 0 }]}><LineDot /></View></View>}
       </View> : !pinClaim && signedClaim}
       <AnswerRow>
         {pinClaim && signedClaim}
@@ -139,8 +136,6 @@ const styles = StyleSheet.create({
   claimModel: { alignSelf: 'stretch', alignItems: 'center', gap: 28, paddingVertical: 12 },
   mathClaim: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 8, backgroundColor: Ink.tray },
   mathText: { flexShrink: 1, fontSize: 24, fontWeight: '800', color: Ink.text, textAlign: 'center' },
-  track: { alignSelf: 'stretch', marginHorizontal: 14, height: 12, borderRadius: 6, backgroundColor: Quantity.teal.fill },
-  start: { position: 'absolute', top: -8, width: 28, height: 31 },
   wrap: { gap: moderateScale(12) },
   // The claim is a given: flat, printed, never shaped like a button. Signature and claim share one line
   // (the claim wraps below when it is long), so the answer row stays well above the dock.
