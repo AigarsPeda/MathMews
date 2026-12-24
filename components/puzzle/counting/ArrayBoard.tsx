@@ -51,8 +51,12 @@ export function ArrayBoard({ model, description, measuredWidth, landed, running,
   const size = model.table ? tableSize : plates ? plates[0].size : tiled ? tileSize : help ? Math.max(36, Math.min(96, Math.floor((width - 2 * HELP_SIDE - (columns - 1) * gap) / columns), Math.floor(help.height / rows) - gap)) : pieceSize;
   const across = tiled || model.table ? columns : Math.max(1, Math.min(columns, Math.floor((width - (help ? 2 * HELP_SIDE : 12) + gap) / (size + gap))));
   const lines = Math.ceil(columns / across);
-  // The mouse's drawing spans 59 of its 64 units: picture help draws it a little larger so it fills the cell.
-  const zoom = !tiled && help && object ? 1.08 : 1;
+  // The star's lower points and shadow put its visual center near y=35 on the 64-unit canvas.
+  // Leave room for the tip when lifting it, including in picture help.
+  const zoom = object === 'star' ? .95 : !tiled && help && object ? 1.08 : 1;
+  const scale = size * zoom / 64;
+  const iconInset = size * (1 - zoom) / 2;
+  const iconTop = iconInset - (object === 'star' ? 3 * scale : 0);
   const step = size + gap;
   // Picture help gives each row room to breathe, up to what the model area allows.
   const rowHeight = model.table ? step : plates ? diameter : tiled ? size : help ? Math.max(lines * step, Math.min(Math.round(lines * step * 1.3), Math.floor(help.height / rows))) : Math.max(44, lines * step);
@@ -105,7 +109,7 @@ export function ArrayBoard({ model, description, measuredWidth, landed, running,
             </> : <>
               <Tray x={0} y={0} width={rowWidth} height={rowHeight - (help ? Shape.space.loose : gap)} r={Radius.piece}
                 color={running && i < landed ? help ? Quantity.teal.soft : Quantity.teal.light : (interactive && (pressedRow === i || hintVisible && !touched && i === 0)) || marked.has(i) ? Quantity.violet.light : Ink.tray} />
-              {cells.map((cell, col) => <Group key={col} transform={[{ translateX: cell.x + size * (1 - zoom) / 2 }, { translateY: cell.y + size * (1 - zoom) / 2 }, { scale: size * zoom / 64 }]}>
+              {cells.map((cell, col) => <Group key={col} transform={[{ translateX: cell.x + iconInset }, { translateY: cell.y + iconTop }, { scale }]}>
                 {Illustration ? <Illustration tone="primary" index={i * columns + col} /> : <>
                   <Oval x={6} y={6} width={52} height={52} color={Quantity.teal.edge} />
                   <Oval x={6} y={6} width={52} height={52 - Shape.lip * 64 / size} color={Quantity.teal.fill} />
