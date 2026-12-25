@@ -2,11 +2,13 @@
 
 [Desmit ainas pirms un pēc labojumiem](ikdiena/ritms-pirms-un-tagad.mp4) · [Visas 52 ainas un abi prototipi](ikdiena/ritms-visas.mp4) · [Vērtējumi septiņos kritērijos](vertejums.md)
 
-Šajos arhīva video redzams kustību ritms ar iepriekšējām sejām. Aktuālais izskats redzams [spēles ainu tabulā](vertejums.md#aleksa-un-mijas-atjaunotās-ainas). Kreisajā pusē salīdzinājumā ir iepriekšējā versija, labajā pusē redzami labojumi. Lietotnē visas ainas ir ar caurspīdīgu fonu. Zemāk pie atsevišķām ainu grupām saglabāti arī agrākie ieraksti.
+[Aktuālās ainas ar Aleksu un Miju](cafe/README.md) · [Reakciju un ielādes kopskats](cafe/ainas.png)
 
-## Aleksa un Mijas portreti
+Agrāko prototipu video saglabāti kā kustību izstrādes vēsture. Spēlē visas ainas ir ar caurspīdīgu fonu.
 
-[Rediģējamie modeļi](../household/faces.blend) ir kopīgi dzīvoklim, izvēlnēm un animācijām. Ainu avotfailos saglabāti iepriekšējie kustību vadības objekti. [Portretu skripts](portrait-cast.py) izpildes laikā pārņem mīmiku, aizstāj galvas, pielāgo kaklus un saglabā rekvizītus. Cepure parādās tikai ainā “Vēja brāzma”. “Piena ūsās” putas seko augšlūpai, un ainā “Kā divas ūdens lāses” Maple atdarina Aleksa frizūru. Iepriekšējo prototipu video zemāk rāda kustību izstrādes vēsturi.
+## Alekss un Mija
+
+Dzīvoklis, izvēlnes, rezultātu ainas un ielāde izmanto [vienu tēlu avotu](../../scripts/3d/cafe_models.py). [Eksporta skripts](cafe-cast.py) saglabā skatuves rekvizītus, dzīvniekus un kustību vadību. Tas aizstāj cilvēku ģeometriju pirms renderēšanas. Piedurknes un bikšu staras lokās līdzi elkoņiem un ceļiem. “Vēja brāzmā” Aleksa cepure aizlido pie Maple. “Piena ūsās” putas seko Mijas augšlūpai, un ainā “Kā divas ūdens lāses” Maple pielaiko Aleksa cepuri un apaļās brilles.
 
 Lai atjaunotu spēles failus, palaid no projekta saknes. Nepieciešams Blender 5, FFmpeg ar libwebp un projekta Node.js atkarības. Izpildfailu ceļus var norādīt ar `BLENDER` un `FFMPEG`. Ielādes ainai ir [papildu instrukcijas](loading/README.md).
 
@@ -15,7 +17,7 @@ dir=prototypes/characters-2d
 out=$(mktemp -d)
 node "$dir/render-reactions.cjs" "$out/results" --all
 bash "$dir/loading/render-loading.sh" "$out/loading"
-"${BLENDER:-blender}" -b --factory-startup --python-exit-code 1 -P scripts/3d/render-household-faces.py -- --humans-only
+node "$dir/review-cafe.cjs" "$out/parbaude" "$out/results/media/alekss-mija.webp"
 ```
 
 Vienas ainas pārbaudei aizstāj `--all` ar tās ID. Ar `--check` var pārbaudīt avotus bez renderēšanas. Pārskati video un nekustīgos kadrus pirms attiecīgo WebP pāru pārnešanas no `results/media` uz `components/puzzle/result-scenes/media` un ielādes failu pārnešanas uz `components/branding/media`. Skripti pēc noklusējuma izmanto 16 paraugus vienam pikselim. Kopā tie atjauno 31 rezultātu animāciju ar cilvēkiem un abas ielādes ainas. Atjauno palaišanas resursu kontrolsummas [reģistrā](../../scripts/3d/branding-source.json) un pārbaudi ar `npm run test:startup` un `node scripts/check-result-scenes.mjs`.
@@ -108,7 +110,7 @@ Sesijā katrs rezultāta veids izmanto visas savas ainas, tad atgriežas pie sen
 
 Diviem desmit uzdevumu līmeņiem bez kļūdām vajag līdz 12 parastajām un sešām katra trešā uzdevuma ainām. Bez taimera izaicinājums noslēdzas astotajā solī un līmenis desmitajā. Ar taimeri izaicinājums aptver pēdējos trīs uzdevumus. Tā noslēgumā ir viena izaicinājuma aina, un līmeņa balvas saglabājas. Ja bieži jālabo kļūdas vai beidzas laiks, attiecīgā īsā grupa atkārtojas ātrāk.
 
-[Blender ainu ģenerators](ikdiena/serija.py) izmanto esošos tēlus, saglabā katrai ainai atsevišķu rediģējamu failu ar laika atzīmēm un atstāj sākotnējo skatuvi neskartu. Katra aina sākas ar 1. kadru, attēla izmērs ir 640 × 480 ar caurspīdīgu fonu, ātrums ir 30 kadri sekundē.
+[Blender ainu ģenerators](ikdiena/serija.py) saglabā sākotnējo skatuvi neskartu. Ja pēc ainas ID norāda izvades mapi, tajā tiek saglabāta rediģējama laika josla ar vadības objektiem, dzīvniekiem un rekvizītiem. Pirms renderēšanas [cafe-cast.py](cafe-cast.py) pievieno Aleksu un Miju. Katra aina sākas ar 1. kadru, attēla izmērs ir 640 × 480 ar caurspīdīgu fonu, ātrums ir 30 kadri sekundē.
 
 | Aina | ID | Kadru skaits | Galerijas kadrs |
 | --- | --- | ---: | ---: |
@@ -131,11 +133,8 @@ Palaid no projekta saknes, aizstājot `treneris` ar vajadzīgo ID un norādot Bl
 ```sh
 base=prototypes/characters-2d
 out=$(mktemp -d)
-"${BLENDER:-blender}" -b "$base/pilna-auguma/pilna-auguma.blend" --python-exit-code 1 \
-  --python "$base/ikdiena/serija.py" -- treneris "$out"
-"${BLENDER:-blender}" -b "$out/treneris.blend" --python-exit-code 1 -P "$base/portrait-cast.py" -o "$out/kadri/####" -a
-node .agents/skills/brainpet-2d-animation/scripts/pack_scene.mjs \
-  --frames "$out/kadri" --out "$out/media" --range 1-114 --still 79 --id treneris
+node "$base/render-reactions.cjs" "$out" treneris
+node "$base/review-cafe.cjs" "$out/parbaude" "$out/media/treneris.webp"
 ```
 
 ### Pilnā augumā un ikdienas ainas

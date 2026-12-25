@@ -146,7 +146,7 @@ for (const language of ['lv', 'en', 'ru']) {
     assert.ok(target, language + ' ' + person + ' ' + action);
     const portraits = nodes(target).filter(node => node.type === 'Image');
     const people = person === 'both' ? ['alex', 'mia'] : [person];
-    assert.deepEqual(portraits.map(node => node.props.source), people.map(who => load('@/assets/3d/household/' + who + '-face.png')));
+    assert.deepEqual(portraits.map(node => node.props.source), people.map(who => load('@/assets/3d/household/cafe/' + who + '-face.png')));
     assert.ok(portraits.every(node => node.props.accessible === false && fs.existsSync(node.props.source)));
     assert.ok(!menu.tree.some(node => node.type === 'Text' && [strings.cat, strings.alex, strings.mia, strings.both].includes(node.props.children)));
     target.props.onPress();

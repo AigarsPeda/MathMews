@@ -179,7 +179,7 @@ const study = { alex: [], mia: [] };
 enableActorCrossfade();
 for (const id of ['alex', 'mia']) {
   const suffix = id === 'alex' ? '' : '.001';
-  const { asset, transforms, rootEntity, animator } = openAnimatedModel('assets/3d/household/' + id + '.glb');
+  const { asset, transforms, rootEntity, animator } = openAnimatedModel('assets/3d/household/cafe/' + id + '.glb');
   const rig = householdLegs(asset, transforms, suffix);
   const arms = householdArms(asset, transforms, suffix);
   assert.ok(rig && arms);

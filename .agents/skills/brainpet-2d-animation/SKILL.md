@@ -17,12 +17,12 @@ The approved look is the live transparent artwork in [ResultScene](../../../comp
 
 ## Match the cast
 
-Use the current [portrait sheet](../../../docs/art/household-face-profiles.webp) for the people and the original reference sheets for the pets. Compare their silhouettes at equal head height in front, three-quarter and profile views. The reference sheets are stills for proportions and materials. Exclude any captured interface marks from the art.
+Use the current [Alex](../../../prototypes/household/cafe/alex-views.png) and [Mia](../../../prototypes/household/cafe/mia-views.png) sheets and the original reference sheets for the pets. Compare their silhouettes at equal head height in front, three-quarter and profile views. The reference sheets are stills for proportions and materials. Exclude any captured interface marks from the art.
 
 - [Cat](../../../prototypes/characters-2d/references/cat.png) — a gently rounded forehead between upright triangular ears, softly curved cheeks narrowing to the chin, white blaze and socks, red collar with a small bell. Keep short, fine, straight ginger fur with irregular length and direction. Preserve the tabby markings. Watch for a flat chin, square cheek corners and a hard strip of colour below the jaw.
 - [Maple](../../../prototypes/characters-2d/references/maple.png) — rounded crown, compact muzzle, small dark eyes nestled within dense apricot curls and ears hanging down the cheeks. Check that the nose and muzzle leave both eye lines readable. Use gaze, brow angle and asymmetric ear movement to distinguish uncertainty, listening and relief. A wag alone is ambiguous.
-- Alekss wears a dark jacket and a high knit collar. Leave his eyes and swept quiff visible. The flying cap is a prop in `cepure` only. In `dvini` Maple imitates the quiff.
-- Mija has a side fringe, ponytail, gold hoops, honey knit with daisies and cuffed denim. Check the hairline, earring clearance and sweater neckline in a nod. Neither person wears glasses.
+- Alekss wears a charcoal jacket, a high knit collar, a dark cap and round sunglasses. The cap flies off in `cepure`. In `dvini` Maple wears matching glasses and a cap.
+- Mija wears a cream cap over a dark bob, round tinted glasses, gold hoops, an olive-grey jacket and wide terracotta trousers. Check earring and collar clearance in a nod.
 
 Preserve the quiet, warm, tactile style across ages. Prefer a diffuse key, subtle rim light and contact shadow. For a new 2D drawing match the same volumes and texture scale. Use jointed or separately drawn poses where the silhouette changes. Avoid warping one finished still across a turn.
 
@@ -68,7 +68,7 @@ If any criterion scores below 96, identify the visible issue for each failing cr
 
 ## Reuse the 2D stage
 
-The timeline heads still drive the original poses and smiles. Fit the game faces from [faces.blend](../../../prototypes/household/faces.blend) with [portrait-cast.py](../../../prototypes/characters-2d/portrait-cast.py) after building the action and before rendering. Always start with the source timeline. Check the chin and collar at the deepest nod and the mouth against the cup and foam in `usas`. Check the ball against the quiff in `futbols`. For changes to the common face, follow [the export instructions](../../../prototypes/characters-2d/README.md#aleksa-un-mijas-portreti) to rebuild the reactions, posters, launch sequence and menu icons. Also regenerate both apartment models using [the 3D guide](../../../prototypes/household/README.md).
+Use [cafe-cast.py](../../../prototypes/characters-2d/cafe-cast.py) after building the action and before rendering. It fits the current apartment models to the animated controls. Always start with the source timeline. Check the chin and collar at the deepest nod, the mouth against the cup and foam in `usas`, and the ball against the cap in `futbols`. For changes to the common model, follow the [2D export instructions](../../../prototypes/characters-2d/README.md#alekss-un-mija) and the [3D guide](../../../prototypes/household/cafe/README.md) to regenerate reactions, posters, launch artwork, menu portraits and apartment models.
 
 The editable stages use orthographic cameras at 30 fps. Use timeline markers and preserve hard cuts. Each actor has position, body and head controls.
 

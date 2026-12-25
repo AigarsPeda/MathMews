@@ -95,7 +95,7 @@ function plan(objects, id, visitor = cat, targetId) {
 let seats = 0,
   climbs = 0;
 for (const id of ['alex', 'mia']) {
-  const { asset, transforms, animator, rootEntity } = openAnimatedModel('assets/3d/household/' + id + '.glb');
+  const { asset, transforms, animator, rootEntity } = openAnimatedModel('assets/3d/household/cafe/' + id + '.glb');
   const rig = householdLegs(asset, transforms, id === 'mia' ? '.001' : '');
   const arms = householdArms(asset, transforms, id === 'mia' ? '.001' : '');
   const identity = transforms.createIdentityMatrix();

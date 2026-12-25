@@ -3,8 +3,8 @@
  *   node prototypes/characters-2d/render-reactions.cjs /path/to/preview --check
  *   node prototypes/characters-2d/render-reactions.cjs /path/to/preview alekss-mija gramata
  *   node prototypes/characters-2d/render-reactions.cjs /path/to/preview --all
- * BLENDER and FFMPEG may specify executable paths. PORTRAIT_SOURCE may override
- * the apartment's faces.blend. Rendered frames remain in the output directory.
+ * BLENDER and FFMPEG may specify executable paths. The café cast uses the same model
+ * generator as the apartment. Rendered frames remain in the output directory.
  * --encode-only reuses an existing export of PNG sequences from the same model.
  * All output is staged. This script never installs files in the live catalog.
  */
@@ -106,9 +106,9 @@ function render(id, frames) {
   if (timeline===duo) script.push('s.render.resolution_x=768','s.render.resolution_y=432')
   const args = ['-t','3','-b',source,'--python-exit-code','1']
   if (generated[id]) args.push('-P',path.join(project,'ikdiena/serija.py'))
-  args.push('-P',path.join(project,'portrait-cast.py'),'--python-expr',script.join(';'),
+  args.push('-P',path.join(project,'cafe-cast.py'),'--python-expr',script.join(';'),
     '-o',path.join(frames,'####'),'-f',first+'..'+last)
-  if (generated[id]) args.push('--',id,path.join(stage,'built'))
+  if (generated[id]) args.push('--',id)
   fs.mkdirSync(frames,{recursive:true})
   run(process.env.BLENDER || 'blender',args,path.join(stage,id+'.log'))
 }

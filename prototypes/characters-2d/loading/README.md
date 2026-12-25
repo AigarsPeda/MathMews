@@ -1,6 +1,6 @@
 # Ielādes ainas pārbaude
 
-No BrainPet projekta saknes palaidiet `bash prototypes/characters-2d/loading/render-loading.sh <tukša-izvades-mape>`. Vajadzīgs Blender 5, Node.js, sharp 0.35 un @napi-rs/canvas. Blender komandas ceļu var norādīt ar BLENDER, citu seju modeļa failu ar PORTRAIT_SOURCE. Atsevišķi uzstādītiem Node.js moduļiem var iestatīt NODE_PATH. Lai audekla bibliotēku uzstādītu atsevišķi, projekta saknē izpildi
+No BrainPet projekta saknes palaidiet `bash prototypes/characters-2d/loading/render-loading.sh <tukša-izvades-mape>`. Vajadzīgs Blender 5, Node.js, sharp 0.35 un @napi-rs/canvas. Blender komandas ceļu var norādīt ar `BLENDER`. Tēlus ģenerē [tas pats skripts](../cafe-cast.py), ko izmanto rezultātu ainām. [Attēli un pārbaudes](../cafe/README.md). Atsevišķi uzstādītiem Node.js moduļiem var iestatīt NODE_PATH. Lai audekla bibliotēku uzstādītu atsevišķi, projekta saknē izpildi
 
 ```sh
 dir=$(mktemp -d)

@@ -1,7 +1,8 @@
-"""Create one editable, self-contained result scene from pilna-auguma.blend.
-Run in Blender background mode. The two arguments after -- are the scene ID
-and output directory. Coordinates are Blender units, angles are in degrees,
-and the frame numbers in the timing curves are local (30 fps, starting at 1).
+"""Build a scene timeline on pilna-auguma.blend in Blender background mode.
+
+Pass the scene ID after --. An optional output directory saves the reusable
+timeline, props and animals. Run cafe-cast.py before rendering people.
+Frame numbers are local (30 fps, starting at 1). Angles are in degrees.
 """
 
 import math
@@ -13,9 +14,10 @@ import bpy
 from mathutils import Matrix
 from mathutils import Vector as V
 
-scene_id, output = sys.argv[sys.argv.index("--") + 1 :]
-D = Path(output).resolve()
-D.mkdir(exist_ok=True, parents=True)
+args = sys.argv[sys.argv.index("--") + 1 :]
+if len(args) not in (1, 2):
+    raise ValueError("Expected a scene ID and an optional timeline directory")
+scene_id = args[0]
 if Path(bpy.data.filepath).name != "pilna-auguma.blend":
     raise ValueError("Open pilna-auguma.blend as the source stage")
 
@@ -33,6 +35,10 @@ def remove(o):
 
 
 sc.frame_set(1)
+# The shared model supplies the geometry. Keep only the stage controls.
+bpy.data.batch_remove(ids=[o for c in "AM" for o in bpy.data.collections[co[c]].objects if o.type == "MESH"])
+for c in "AM":
+    rig(c, "galva")["smile"] = 0.0
 sc.timeline_markers.clear()
 for o in list(sc.objects):
     if o.name.startswith(("Fons", "Sola kāja", "Sēdeklis", "Līste")):
@@ -147,7 +153,10 @@ def human(c, d):
         loc=True,
         rot=True,
     )
-    morph(c, "Vaigi", d["smile"])
+    head = rig(c, "galva")
+    head["smile"] = d["smile"]
+    if bake:
+        head.keyframe_insert(data_path='["smile"]', frame=F)
 
 
 def dogface(s, st, blink, slit, lift, gaze, up, yaw, brow):
@@ -404,7 +413,6 @@ def actor(
     joint(c, "galva", x=hx, z=hz, rx=down, ry=tilt - lean, rz=yaw - turn, rot=True, loc=True)
     if c in "AM":
         human(c, locals())
-        morph(c, "Smaids", smile)
         joint(c, "krūze", z=cup, ry=-lean * 0.5, rx=-cup * 0.22, loc=True, rot=True)
         if c == "M":
             for s in (-1, 1):
@@ -833,61 +841,6 @@ berry = material("Avene", (0.78, 0.087, 0.19))
 blue = plain("Melleņu zils", (0.063, 0.197, 0.43))
 grass = plain("Lapa", (0.096, 0.358, 0.098))
 tyre = plain("Riepa", (0.016, 0.022, 0.032))
-# The trouser fabric follows two rigid leg segments through a rounded bend.
-trouser = {}
-
-
-def pants(c):
-    for s in (-1, 1):
-        thigh = rig(c, "Thigh" + str(s))
-        old = next(o for o in thigh.children if o.type == "MESH" and o.name.startswith(("Trouser", "Denim")))
-        mat = old.data.materials[0]
-        remove(old)
-        h = -rig(c, "Shin" + str(s)).location.z
-        end = h - rig(c, "Foot" + str(s)).location.z - (38 if c == "A" else 35)
-        w = 27 if c == "A" else 24.7
-
-        def profile(k, h=h, end=end, w=w):
-            bend = radians(k)
-
-            def ring(y, z, a, r):
-                return [
-                    (cos(j * pi / 18) * r, y + sin(j * pi / 18) * r * cos(a), z + sin(j * pi / 18) * r * sin(a))
-                    for j in range(36)
-                ]
-
-            vs = []
-            for r, z in [(0.005, 13), (0.67, 11), (0.95, 1), (1.05, -18), (1.04, -64), (1, -h + 39)]:
-                vs += ring(0, z, 0, r * w)
-            for i in range(1, 11):
-                u = i / 10
-                a = u * bend
-                rad = 39 / math.tan(bend / 2) if k else 0
-                vs += ring(
-                    rad * (1 - cos(a)) if k else 0,
-                    -h + 39 - (rad * sin(a) if k else 78 * u),
-                    a,
-                    w * (1 - 0.025 * u),
-                )
-            for r, l in [(0.962, end - h - 6), (0.958, end - h - 1), (0.90, end - h), (0.01, end - h)]:
-                vs += ring(l * sin(bend), -h - l * cos(bend), bend, r * w)
-            return vs
-
-        vs = profile(0)
-        fs = [
-            (36 * i + j, 36 * (i + 1) + j, 36 * (i + 1) + (j + 1) % 36, 36 * i + (j + 1) % 36)
-            for i in range(len(vs) // 36 - 1)
-            for j in range(36)
-        ]
-        item = newmesh(c + " · Staras locījums", thigh, vs, fs, [mat])
-        item.shape_key_add(name="Taisni")
-        arr = []
-        for a in range(10, 131, 10):
-            shape = item.shape_key_add(name=str(a) + "°")
-            for p, v in zip(shape.data, profile(a)):
-                p.co = v
-            arr.append(shape)
-        trouser[c, s] = arr
 
 
 def leg(c, s, a, b, f=0):
@@ -895,8 +848,6 @@ def leg(c, s, a, b, f=0):
     turn(rig(c, "Thigh" + str(s)), a)
     turn(rig(c, "Shin" + str(s)), b)
     turn(rig(c, "Foot" + str(s)), f - a - b, 0, 3 * s)
-    for j, shape in enumerate(trouser[c, s]):
-        put(shape, "value", max(0, 1 - abs((j + 1) - b / 10)))
 
 
 def foot(c, s, h, dist, lift=0, angle=0):
@@ -940,7 +891,6 @@ def mark(name, cnt, fn, *beats):
 
 
 def build_treneris():
-    pants("A")
     gym = root("Trenažieris")
     cube(gym, "Trenažieris", teal, 0, 0, 33, 535, 136, 51, 24)
     cube(gym, "Slīdlente", tyre, 0, 0, 48, 502, 144, 36, 17)
@@ -994,10 +944,10 @@ def build_treneris():
             -42,
             yaw=at(t, 1, 4, 29, -9, 41, 4, 53, 16, 67, 10, 72, -2, 89, -6, 99, 15, 113, 8),
             tilt=at(t, 1, 4, 24, -3, 37, 8, 58, 14, 87, -8, 110, -4),
-            down=at(t, 1, 8, 23, 1, 40, 9, 51, 4, 61, 25, 70, 21, 83, 27, 91, 24, 101, 10, 114, 21),
+            down=at(t, 1, 8, 23, 1, 40, 9, 51, 4, 61, 38, 70, 32, 83, 42, 91, 37, 101, 10, 114, 31),
             blink=max(blink(t, 20, 39), at(t, 51, 0, 60, 1, 91, 1, 97, 0, 110, 1)),
             ear=0.15 * sin(t * 0.2) - 0.5 * sm((t - 50) / 16),
-            hz=at(t, 48, 0, 63, -7, 84, -8, 97, 1, 112, -6),
+            hz=at(t, 48, 0, 63, -13, 84, -16, 97, 1, 112, -10),
             tail=-12,
             curl=0.35 * sin(t * 0.15),
         )
@@ -1008,7 +958,6 @@ def build_treneris():
 
 
 def build_aukla():
-    pants("M")
     playground = root("Lecamaukla")
     handles = []
     for sgn in [-1, 1]:
@@ -1081,7 +1030,7 @@ def build_aukla():
             down=-16 - 7 * petjump,
             tilt=7 * sin(t * 0.17),
             blink=blink(t, 20, 47, 70, 94),
-            ear=2 + petjump * (14 + 27 * sm((t - 32) / 42)),
+            ear=2 + petjump * (27 + 41 * sm((t - 32) / 42)),
             rise=petjump * 4,
             other=2 * sin(0.25 * t),
             happy=at(t, 1, 0.02, 20, 0.17, 36, 0.52, 70, 0.97, 86, 0.88, 111, 1),
@@ -1094,7 +1043,6 @@ def build_aukla():
 
 
 def build_taksometrs():
-    pants("M")
     cart = root("Taksometrs")
     carrier = jointAt(cart, "Ratiņi", 0, 0, 0)
     cube(carrier, "Kaste", red, 0, 0, 76, 293, 119, 70, 18)
@@ -1106,7 +1054,7 @@ def build_taksometrs():
     wheels = [wheel(carrier, x, -67, 32, 32) for x in [-94, 94]]
     stamp(carrier, 0, -61, 66, 2.4, milk)
     handle = jointAt(cart, "Rokturis", 0, 0, 0)
-    cube(handle, "Rokturis", coal, 0, 0, -0.5, 10, 10, 1, 0.28)
+    cube(handle, "Rokturis", teal, 0, 0, -0.5, 10, 10, 1, 0.28)
     knob = oval(cart, "Koka bumba", red, 0, 0, 0, 14, 15, 12)
     for side in [-1, 1]:
         cube(carrier, "Rumba", teal, side * 97, 27, 42, 19, 41, 17, 5)
@@ -1116,7 +1064,7 @@ def build_taksometrs():
         phase = (t + 3) / 33
         x = 44 + t * 1.95
         stride = 249
-        hip = 224 - 8 * cos(4 * pi * phase - 0.2)
+        hip = 230 - 5 * cos(4 * pi * phase - 0.2)
         humanbody(
             "M",
             t,
@@ -1139,14 +1087,14 @@ def build_taksometrs():
                 f = 0
             else:
                 v = at(u, 0.56, -69.72, 0.62, -78, 0.76, -5, 0.93, 76, 1, 69.72)
-                h = at(u, 0.56, 0, 0.64, 26, 0.76, 36, 0.9, 18, 1, 0)
+                h = at(u, 0.56, 0, 0.64, 19, 0.76, 24, 0.9, 14, 1, 0)
                 f = at(u, 0.56, 0, 0.66, 28, 0.76, 12, 0.9, -8, 1, 0)
             foot("M", s, hip, v, h, f)
             arm(
                 "M",
                 s,
                 2,
-                reach=(12 + 23 * cos((u - 0.04) * 2 * pi) if s == -1 else 29 + 2 * sin(2 * pi * u)),
+                reach=(12 + 23 * cos((u - 0.04) * 2 * pi) if s == -1 else 36 + 2 * sin(2 * pi * u)),
                 elbow=-20 if s == -1 else -6,
             )
         bpy.context.view_layer.update()
@@ -1432,8 +1380,6 @@ def seated_feet(c, hip):
 
 
 def build_snauda():
-    pants("A")
-    pants("M")
     park = root("Soliņš")
     seat = 110
     for s in [-1, 1]:
@@ -1498,7 +1444,8 @@ def build_snauda():
             tilt=at(t, 1, 2, 27, -11, 52, -2, 73, 4, 85, 11, 96, 6, 110, -12, 119, -7),
             ear=at(t, 1, 0.1, 61, -0.3, 96, -0.27, 103, 0.6, 120, 0.32),
             lift=at(t, 73, 0.93, 90, 0.81, 102, 1.15, 121, 1.08),
-            tail=5,
+            tail=at(t, 90, 5, 102, -32, 111, 6, 119, -25),
+            foldR=at(t, 95, 0, 104, 0.91, 112, 0.74, 118, 0.96, 122, 0.82),
             other=0.15,
             brow=at(t, 1, 0.2, 88, 0.03, 109, 0.9),
         )
@@ -1867,7 +1814,6 @@ def build_pele():
 
 
 def build_soma():
-    pants("M")
     store = root("Iepirkumi")
     bags = []
     kraft = material("Papīrs", (0.658, 0.318, 0.098))
@@ -1938,7 +1884,7 @@ def build_soma():
             arm(
                 "M",
                 s,
-                at(t, 1, 38, 26, 36, 35, 43, 42, 38, 55, 51, 60, 48, 82, 50, 104, 44) if s < 0 else 31 + h,
+                at(t, 1, 38, 26, 36, 35, 43, 42, 38, 53, 51, 61, 43, 69, 49, 82, 47, 104, 44) if s < 0 else 31 + h,
                 elbow=-19,
                 reach=-7,
             )
@@ -1946,7 +1892,7 @@ def build_soma():
             anchor = gpos("M", "Palma" + str(s), (0, 0, -18))
             swing = 2.1 * cos(t * 0.142) + 1.4 * s
             if s < 0:
-                swing += at(t, 1, 1, 29, -1, 42, 2, 51, -5, 57, 3, 68, -2, 83, 0.4, 100, 0)
+                swing += at(t, 1, 1, 29, -1, 42, 2, 51, -6, 58, 7, 68, -4, 83, 0.4, 100, 0)
             pivot = Matrix.Rotation(radians(swing), 3, "Y")
             pos = anchor - pivot @ V((57 if s < 0 else -34, 0, 1))
             place(bags[i], pos, swing)
@@ -2003,7 +1949,6 @@ def build_soma():
 
 
 def build_futbols():
-    pants("A")
     field = root("Futbols")
     cube(field, "Statīvs", teal, 213, 0, 9, 131, 109, 18, 8)
     cube(field, "Kāts", teal, 213, 0, 165, 22, 32, 317, 10)
@@ -2036,7 +1981,7 @@ def build_futbols():
             yaw=q(1, -11, 19, 4, 36, 2, 56, -4, 75, -18, 91, -64, 108, -61),
             down=q(1, 8, 18, 23, 27, 19, 42, 6, 56, -19, 65, -23, 72, 8, 80, 0, 98, 0),
             tilt=q(1, 0, 28, 5, 50, 0, 68, 0, 76, 2, 96, 0),
-            smile=q(1, 0.7, 36, 0.86, 53, -0.34, 76, -0.22, 98, 0.86),
+            smile=q(1, 0.7, 36, 0.86, 53, -0.34, 76, -0.22, 94, 1, 114, 0.96),
         )
         foot("A", 1, hip, -13)
         foot(
@@ -2060,14 +2005,20 @@ def build_futbols():
             z = 323 + 253 * u + 493 * u * (1 - u)
             u = cap((t - 70) / 15)
             z += 201 * u * (1 - u) + 11 * u
-            # Settle on the swept hair. At the first bounce the head is
-            # still ducking, then Alex turns and balances the ball.
-            z -= at(t, 55, 0, 70, 4.35, 78, 0, 85, 1.86, 87, 1.04, 90, .22, 98, .12, 105, .29, 114, .31)
-        place(soccer, (x, -33, z), max(0, min(16, t - 29)) * 16 - min(40, max(0, t - 45)) * 9, 27)
+        depth = -33
+        if t >= 60:
+            # Bounce once, then balance at the crown as the head turns.
+            bpy.context.view_layer.update()
+            crown = gpos("A", "galva", (0, 0, 69))
+            blend = sm((t - 60) / 10)
+            depth += blend * (crown.y - depth)
+            x += blend * (crown.x + 160)
+            z += blend * (crown.z + 35.5 - (576 + 11 * u))
+        place(soccer, (x, depth, z), max(0, min(16, t - 29)) * 16 - min(40, max(0, t - 45)) * 9, 27)
         shade("A", -148, 150, 13, 1.31, 0)
         shade("B", 215, 96, 10, 1.41, 0)
 
-    mark("Piespēle", 114, kick, (29, "Sitiens"), (45, "Desmitnieks"), (70, "Uz matiem"), (95, "Līdzsvars"))
+    mark("Piespēle", 114, kick, (29, "Sitiens"), (45, "Desmitnieks"), (70, "Uz cepures"), (95, "Līdzsvars"))
 
 
 def build_tornis():
@@ -2472,7 +2423,6 @@ def build_draugs():
 
 
 def build_gramata():
-    pants("M")
     library = root("Lasītava")
     cloth = material("Mīksts samts", (0.018, 0.285, 0.27))
     velour = material("Velūrs", (0.043, 0.393, 0.352))
@@ -2597,7 +2547,7 @@ def build_kakao():
             at(t, 1, 3, 15, 7, 29, 17, 40, 11, 52, -9, 70, 9, 83, 3, 99, -4),
             smile=at(t, 1, 0.6, 25, 0.03, 44, -0.15, 59, 0.28, 80, 0.97, 102, 0.84),
         )
-        z = at(t, 1, 35, 16, 41, 27, 53, 35, 46, 43, 59, 54, 96, 64, 83, 73, 92, 84, 87, 96, 91, 106, 89)
+        z = at(t, 1, 35, 14, 43, 24, 62, 33, 54, 41, 65, 52, 96, 64, 83, 73, 92, 84, 87, 96, 91, 106, 89)
         place(
             bear,
             (61, -124, z),
@@ -2774,7 +2724,7 @@ def build_margrietinas():
         lambda i: 3 if i > 6 else 2 if i == 3 else 1 if i in (0, 1, 4, 5, 6) else 0,
     )
     sprigs = []
-    for j, (x, z) in enumerate([(-53, 100), (52, 93), (-39, 147), (43, 139), (-11, 119), (17, 104), (1, 183)]):
+    for j, (x, z) in enumerate([(-53, 100), (52, 93), (-39, 147), (43, 139), (-15, 123), (21, 104), (1, 183)]):
         y = -6 if j in (4, 5) else j * 2
         twig = jointAt(pot, "Kāts", 0.22 * x, y, 42)
         tube(twig, "Stublājs", grass, [(0, 0, 0), (x * 0.18 - 4, 0, (z - 42) * 0.55), (0.78 * x, 0, z - 42)], 2)
@@ -2815,7 +2765,7 @@ def build_margrietinas():
                 at(k, 7, 32, 21, -3, 29, 0, 34, -27, 44, -13) if j == 6 else 0,
             )
 
-    mark("Margrietiņas", 119, grow, (15, "Zied!"), (56, "Uz džempera"), (75, "Septītā"), (99, "Pagrieziens"))
+    mark("Margrietiņas", 119, grow, (15, "Zied!"), (56, "Saskaiti ziedus"), (75, "Septītā"), (99, "Pagrieziens"))
 
 
 def build_cipari():
@@ -3590,17 +3540,17 @@ def build_ielade():
         shade("K",1800,1,1,0)
 
         for c,sg,delay in [("A",1,22),("M",-1,50)]:
-            k = t-delay
+            k = t - delay + 2
             x = -sg*at(k,1,132, 8,128, 12,125, 19,118, 25,119, 38,116, 52,119, 68,115, 93,117)
-            level = (114 if c=="A" else 109)
-            z = level+at(k,1,-238, 6,-116, 12,-4, 16,8, 23,-2, 29,0) + at(t-(4 if c=="M" else 0), 83,0, 93,4, 99,0, 110,1, 118,-5, 126,2, 135,0)
+            level = 119 if c == "A" else 114
+            z = level+at(k,1,-238, 5,-120, 9,-7, 14,8, 22,-2, 29,0) + at(t-(4 if c=="M" else 0), 83,0, 93,4, 99,0, 110,1, 118,-5, 126,2, 135,0)
             actorhead(c,t,x,z,110,head=sg*6,
                 yaw=sg*(at(k,1,-2, 9,6, 17,19, 26,15, 38,16, 47,21)+at(t,100,0, 110,-8, 119,-13, 130,-6, 139,-16)),
                 tilt=sg*(at(k,1,-9, 13,12, 20,7, 28,10, 40,7)+at(t,79,0, 95,-11, 104,-5, 114,6, 124,1, 139,-1)),
                 down=at(k,1,-11, 12,6, 18,14, 26,9, 36,12)+at(t-(2 if c=="A" else 0),77,0, 89,-17, 99,-16, 106,-8, 116,6, 126,-7, 135,-10),
                 lean=sg*at(k,1,-2, 15,4, 21,2.4, 32,4), smile=at(k,1,.43, 13,.84, 23,.64, 45,.88, 70,1),
                 bell=sg*at(k,2,-9, 14,12, 22,-6, 33,1, 42,0))
-            scaled(c,.87 if c=="A" else .91)
+            scaled(c, .94 if c == "A" else .97)
         # Maple peeks between the cat's ears, with a delayed ear flop.
         animal("D", t, at(t, 77,0, 94,-3, 103,3, 120,0, 135,1),
             at(t,1,-207, 72,-207, 81,-93, 88,18, 95,48, 102,39, 109,44, 117,39, 127,47, 135,43, 144,44),
@@ -3649,13 +3599,13 @@ def build_elpa():
         for c,sg in [("A",1),("M",-1)]:
             man=c=="A"
             nod=curve(0,0,52,0,77,1,89,.85,117,0) if man else curve(0,0,4,0,27,1,47,.75,69,0)
-            actorhead(c,t,-sg*117,114 if man else 109,110,head=sg*6,
-                yaw=sg*(5+4.4*nod+.7*wave(1,.32*sg)),
-                tilt=sg*(6+1.6*nod+1.37*wave(1,1.1*sg)),
-                down=2+3.1*nod+.8*wave(2,sg*.7),
-                lean=sg*(4+.34*wave(1,.84*sg)), smile=1, bell=.9*wave(2,.17),
+            actorhead(c,t,-sg*117,119 if man else 114,110,head=sg*6,
+                yaw=sg*(5+13*nod+.7*wave(1,.32*sg)),
+                tilt=sg*(6+5.4*nod+1.37*wave(1,1.1*sg)),
+                down=2+8.8*nod+.8*wave(2,sg*.7),
+                lean=sg*(4+.34*wave(1,.84*sg)+1.4*nod), smile=1-.28*nod, bell=.9*wave(2,.17),
                 rise=1.6*sin(.1*t)+.96*wave(2,sg*1.7)+.3*wave(1,sg))
-            scaled(c,.87 if man else .91)
+            scaled(c, .94 if man else .97)
         animal("D", t, 1,44,18, yaw=-3+2.6*wave(1,-.2),
             down=curve(0,0,46,-1.6,72,2.4,86,1.9,114,-.7,147,1,180,0),
             tilt=curve(0,7,22,6,56,-3.6,75,-4.6,107,2.6,125,1.3,161,7.4,180,7),
@@ -3744,7 +3694,10 @@ for area in bpy.context.screen.areas:
         sp.camera = sc.camera
         sp.region_3d.view_perspective = "CAMERA"
         sp.region_3d.view_camera_zoom = 6
-bpy.ops.outliner.orphans_purge(do_recursive=True)
-bpy.ops.file.pack_all()
-bpy.ops.file.report_missing_files()
-bpy.ops.wm.save_as_mainfile(filepath=str(D / (scene_id + ".blend")), compress=True)
+if len(args) == 2:
+    output = Path(args[1]).resolve()
+    output.mkdir(exist_ok=True, parents=True)
+    bpy.ops.outliner.orphans_purge(do_recursive=True)
+    bpy.ops.file.pack_all()
+    bpy.ops.file.report_missing_files()
+    bpy.ops.wm.save_as_mainfile(filepath=str(output / (scene_id + ".blend")), compress=True)

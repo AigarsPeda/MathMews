@@ -16,11 +16,11 @@ export type HouseholdOutfit = { person: Person; source: number; surface: string;
 const outfits: Record<Person, HouseholdOutfit> = {
   alex: {
     person: 'alex',
-    source: require('@/assets/3d/household/alex.glb'),
+    source: require('@/assets/3d/household/cafe/alex.glb'),
     surface: 'Blazer surface',
     release: 0.068,
   },
-  mia: { person: 'mia', source: require('@/assets/3d/household/mia.glb'), surface: 'Pullover surface', release: 0.094 },
+  mia: { person: 'mia', source: require('@/assets/3d/household/cafe/mia.glb'), surface: 'Pullover surface', release: 0.094 },
 };
 
 export type RegisterResident = (id: string, entities: { id: number }[]) => () => void;

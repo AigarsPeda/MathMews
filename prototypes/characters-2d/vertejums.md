@@ -1,5 +1,7 @@
 # 2D animāciju vērtējums
 
+[Aleksa un Mijas reakciju un ielādes vērtējums](cafe/README.md) aptver spēles pašreizējos tēlus. Zemāk saglabāti agrāko versiju vērtējumi.
+
 Katrai ainai visos septiņos kritērijos jāsaņem vismaz 96 no 100 punktiem pirms noapaļošanas. Vidējais vērtējums apkopo rezultātu. Ja kaut viens kritērijs nesasniedz 96, aina vēl jālabo.
 
 Šis ir vizuāls pašvērtējums pēc [projekta vadlīnijām](../../.agents/skills/brainpet-2d-animation/SKILL.md). Bultiņa rāda, kā atzīme mainījās pēc labojuma. Laiks skaitīts no katras ainas sākuma. Vērtējums par redzamību aptver sejas, ķepas, rokas un to saskari ar priekšmetiem kadrā. Ritmā vērtēju ieskrējienu, palēninājumu, pauzes un reakcijas laiku. Kadru skaits vai ilgums pats par sevi nenosaka atzīmi.

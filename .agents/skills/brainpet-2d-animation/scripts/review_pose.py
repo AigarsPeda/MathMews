@@ -1,8 +1,8 @@
 """Render selected BrainPet 2D poses in a separate Blender process. No scene save."""
 import argparse
+import sys
 from math import radians
 from pathlib import Path
-import sys
 
 import bpy
 from mathutils import Matrix, Vector
@@ -56,6 +56,7 @@ def review(args):
     scene = bpy.context.scene
     if min(args.frames) < scene.frame_start or max(args.frames) > scene.frame_end:
         raise ValueError("Requested frames outside this timeline")
+    cast = dict(CAST, A="Alex", M="Mia") if scene.get("cafe_cast") else CAST
     if args.planted:
         check_feet(scene, args.planted, min(args.frames), max(args.frames))
     camera = scene.camera
@@ -80,7 +81,7 @@ def review(args):
         wall = objects.get("Fons · siena")
         home = wall.matrix_world.copy() if wall else None
         if view != "shot":
-            for identifier, label in CAST.items():
+            for identifier, label in cast.items():
                 collection = bpy.data.collections.get(label)
                 if identifier != args.actor and collection and not collection.hide_render:
                     collection.hide_render = True

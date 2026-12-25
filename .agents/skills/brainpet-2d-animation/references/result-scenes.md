@@ -25,11 +25,11 @@ Use [Martinsen's walk breakdown](https://www.animationmentor.com/blog/tutorial-a
 
 ## Build a new everyday scene
 
-Use [serija.py](../../../../prototypes/characters-2d/ikdiena/serija.py) with the **original** [Pilnā augumā](../../../../prototypes/characters-2d/pilna-auguma/pilna-auguma.blend) file. The generator clears its input animation in memory and saves a separate Blender file. Reopening the generated file as the source would lose the shared rig setup.
+Use [serija.py](../../../../prototypes/characters-2d/ikdiena/serija.py) with the **original** [Pilnā augumā](../../../../prototypes/characters-2d/pilna-auguma/pilna-auguma.blend) file. The generator clears its input animation in memory. An optional output directory saves a separate Blender timeline containing controls, animals and props. Run `cafe-cast.py` to attach the people when rendering it. Reopening the generated file as the source would lose the shared rig setup.
 
 1. Pick a stable lowercase ID. Add a `build_<id>()` beside a related shot and register it in `builders`. Choose the outcome and speaker from the table below. Plan a visual setup, action and delayed response that work with captions hidden. Look at adjacent scenes for pose, pace and cast variety.
 2. Build props under `root()` once. In the per-frame callback use `setScene(chars, cameraWidth, cameraCenterZ, prop)`. A, M, D and K stand for Alekss, Mija, Maple and the cat. X runs across the frame, Z points up, negative Y is closer to the camera. Angles in the pose helpers are degrees. Use `at(t, frame, value, ...)` on independent channels. Call `mark(title, frameCount, callback, (frame, beat), ...)` to bake and label the shot.
-3. For bending legs call `pants(c)` once per human before baking. Drive the hips with `humanbody`, then solve planted feet with `foot` or `seated_feet`. See `build_snauda` for the different hip offsets. In `build_gramata`, hands drive the book. Update the view layer before reading a moving control with `gpos`. Use `animal` for seated pets and adjust their support and shadow together.
+3. The cast script bends each trouser leg at the knee. Drive the hips with `humanbody`, then solve planted feet with `foot` or `seated_feet`. See `build_snauda` for the different hip offsets. In `build_gramata`, hands drive the book. Update the view layer before reading a moving control with `gpos`. Use `animal` for seated pets and adjust their support and shadow together.
 4. Save the editable change in the builder. Test the first, contact, extreme and last poses, then play the entire export. Keep the generated blend, raw frames and trial exports in scratch. For shared multi-shot timelines, retain the edited Blender source and preserve neighboring shots.
 
 From the project root, this example rebuilds the reading scene. Use Blender and FFmpeg on PATH or set `BLENDER` and `FFMPEG`. Substitute the correct ID, last frame, poster and review poses from the index. The optional `--planted` checks both shoes over **every** frame between the first and last requested pose. Use it only for actors whose soles are planted on the zero-height floor for that interval. Omit it for running, jumps and close-ups.
@@ -41,8 +41,8 @@ helpers=.agents/skills/brainpet-2d-animation/scripts
 "${BLENDER:-blender}" -b "$base/pilna-auguma/pilna-auguma.blend" --python-exit-code 1 \
   --python "$base/ikdiena/serija.py" -- gramata "$scratch"
 "${BLENDER:-blender}" -b "$scratch/gramata.blend" --python-exit-code 1 \
-  --python "$base/portrait-cast.py" --python "$helpers/review_pose.py" -- --frames 1 64 83 112 --planted M --out "$scratch/review"
-"${BLENDER:-blender}" -b "$scratch/gramata.blend" --python-exit-code 1 -P "$base/portrait-cast.py" -o "$scratch/frames/####" -a
+  --python "$base/cafe-cast.py" --python "$helpers/review_pose.py" -- --frames 1 64 83 112 --planted M --out "$scratch/review"
+"${BLENDER:-blender}" -b "$scratch/gramata.blend" --python-exit-code 1 -P "$base/cafe-cast.py" -o "$scratch/frames/####" -a
 node "$helpers/pack_scene.mjs" --frames "$scratch/frames" --range 1-112 \
   --still 83 --id gramata --out "$scratch/sample"
 ```
@@ -62,7 +62,7 @@ Use Film → Transparent, PNG RGBA and 30 fps. In the original close-up stage hi
 ```sh
 scratch=$(mktemp -d)
 stage=prototypes/characters-2d/pilna-auguma/pilna-auguma.blend
-"${BLENDER:-blender}" -b "$stage" --python-exit-code 1 -P prototypes/characters-2d/portrait-cast.py -o "$scratch/####" -s 103 -e 204 -a
+"${BLENDER:-blender}" -b "$stage" --python-exit-code 1 -P prototypes/characters-2d/cafe-cast.py -o "$scratch/####" -s 103 -e 204 -a
 node .agents/skills/brainpet-2d-animation/scripts/pack_scene.mjs \
   --frames "$scratch" --range 103-204 --still 145 --id dod-pieci --out "$scratch/sample"
 ```

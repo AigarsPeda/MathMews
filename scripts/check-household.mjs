@@ -111,6 +111,17 @@ function checkAdultMotion(id, gltf, file) {
       return read(POSITION);
     });
     for (const sign of [-1, 1]) {
+      // Round lenses cover both eyes in the daytime outfit only. Check
+      // the forward surface at the centre and around each lens separately.
+      const lens = vertices.filter(([x, y, z]) =>
+        z > 37 && Math.hypot(sign * x - 16.3, y - pivotBelowEyes + 0.5) < 14
+      );
+      if (key.startsWith('Night ')) {
+        assert.equal(lens.length, 0, id + ' glasses still visible at night');
+      } else {
+        const extent = lens.map(([x, y]) => Math.hypot(sign * x - 16.3, y - pivotBelowEyes + 0.5));
+        assert.ok(Math.min(...extent) < 2 && Math.max(...extent) > 13, id + ' missing lens or rim ' + sign);
+      }
       assert.ok(vertices.some(([x, y], i) =>
         sign * x > 8 && Math.abs(y - mouthY) < 3 && sign * smile[i][0] > 1 && smile[i][1] > 1
       ), key + ' smile corner ' + sign);
@@ -246,7 +257,9 @@ function checkAdultMotion(id, gltf, file) {
     // frame. The rear collar sits higher and should not affect this gap.
     const rim = base.filter(([x, , z]) => Math.abs(x) < 4 && z > 10).map(([, y]) => y);
     const gap = jawHeight.get(name.startsWith('Night ')) - pivot.translation[1] - Math.max(...rim);
-    assert.ok(gap > 10.5 && gap < 13.4, id + ' chin to collar ' + name + ' ' + gap);
+    // The café coats have different necklines. Both sleep shirts sit higher.
+    const clearance = name.startsWith('Night ') ? 12 : id === 'alex' ? 29 : 16;
+    assert.ok(Math.abs(gap - clearance) < 1.4, id + ' chin to collar ' + name + ' ' + gap);
     for (const [i, target] of primitive.targets.entries()) {
       // Filament needs dense morph buffers on the iOS player.
       assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
@@ -316,7 +329,7 @@ function checkAdultMotion(id, gltf, file) {
 }
 
 for (const id of ids) {
-  const file = fs.readFileSync('assets/3d/household/' + id + '.glb');
+  const file = fs.readFileSync('assets/3d/household/' + (id === 'maple' ? '' : 'cafe/') + id + '.glb');
   assert.equal(file.readUInt32LE(0), 0x46546c67);
   const gltf = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
   assert.equal(gltf.animations.length, 1);

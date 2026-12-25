@@ -1415,7 +1415,7 @@ def duvet_folds(piece, mia):
         draw.data[i].co.z+=.044*arch*hem*sin(8*y+3*across)*(1-.68*tail)
 
 
-def export(name,root,index,col,rig):
+def export(name,root,index,col,rig,output=Path('assets/3d/household')):
     # A single vertex-coloured primitive per moving joint keeps draw calls
     # independent of the number of buttons, curls, laces and other details.
     bpy.context.view_layer.update()
@@ -1544,7 +1544,7 @@ def export(name,root,index,col,rig):
     for o in col.objects:
         o.select_set(True)
     bpy.context.view_layer.objects.active=root
-    dest=Path('assets/3d/household')/(name.lower()+'.glb')
+    dest=output/(name.lower()+'.glb')
     dest.parent.mkdir(exist_ok=True,parents=True)
     # Filament on iOS reads the shape weights but ignores sparse deltas.
     bpy.ops.export_scene.gltf(filepath=str(dest.resolve()),use_selection=True,

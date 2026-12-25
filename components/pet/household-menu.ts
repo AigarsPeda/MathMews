@@ -5,8 +5,8 @@ import type { HomeRoomId } from '@/constants/home-rooms';
 import type { RoomCommandKind } from '@/constants/room-commands';
 import { seatId, type HouseholdControls, type HouseholdTask, type SoloAction } from '@/utils/household-tasks';
 
-const alex = require('@/assets/3d/household/alex-face.png');
-const mia = require('@/assets/3d/household/mia-face.png');
+const alex = require('@/assets/3d/household/cafe/alex-face.png');
+const mia = require('@/assets/3d/household/cafe/mia-face.png');
 const portraits = {
   alex: { tone: 'mint', faces: [alex] },
   mia: { tone: 'honey', faces: [mia] },

@@ -61,7 +61,7 @@ function sectionArea(points) {
 }
 
 function geometry(name) {
-  const file = fs.readFileSync('assets/3d/household/' + name + '.glb');
+  const file = fs.readFileSync('assets/3d/household/' + (name === 'props' ? '' : 'cafe/') + name + '.glb');
   const end = 20 + file.readUInt32LE(12);
   const model = JSON.parse(file.subarray(20, end));
   function positions(index, width = 3) {
@@ -287,7 +287,7 @@ for (const id of ['alex', 'mia']) {
   const mia = id === 'mia',
     suffix = mia ? '.001' : '',
     label = mia ? 'Mia' : 'Alex';
-  const { asset, transforms: m, rootEntity, animator } = openAnimatedModel('assets/3d/household/' + id + '.glb');
+  const { asset, transforms: m, rootEntity, animator } = openAnimatedModel('assets/3d/household/cafe/' + id + '.glb');
   const mesh = geometry(id);
   const legs = householdLegs(asset, m, suffix),
     arms = householdArms(asset, m, suffix);

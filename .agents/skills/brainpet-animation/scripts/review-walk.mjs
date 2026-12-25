@@ -52,7 +52,7 @@ function lowestPoint(m, vertices) {
 enableActorCrossfade();
 console.log('actor,cm,hz,firstClip,ready_s,peak_m_s,lifts_minus,lifts_plus,lowest_mm,max_gap_both_mm');
 for (const id of ['alex', 'mia']) {
-  const file = 'assets/3d/household/' + id + '.glb';
+  const file = 'assets/3d/household/cafe/' + id + '.glb';
   const { asset, transforms, animator, rootEntity } = openAnimatedModel(file);
   const rig = householdLegs(asset, transforms, id === 'alex' ? '' : '.001');
   assert(rig, 'Missing leg pivots for ' + id);
