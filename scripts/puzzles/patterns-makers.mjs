@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { W } from './addition-path.mjs';
-import { ruForm } from './count-forms.mjs';
 
 /**
  * Puzzle makers for the patterns path (wave 11). Every term, answer and wrong choice is computed from a rule.
@@ -185,5 +184,3 @@ export const typed = spec => ({ ...spec, format: 'w' });
 export const judged = spec => ({ ...spec, format: 'j' });
 /** A task that practises the lesson before; it keeps that lesson's hint and counts as review. */
 export const review = (lesson, spec) => ({ ...spec, review: lesson });
-
-export const times = k => ruForm(k, 'раз', 'раза', 'раз');

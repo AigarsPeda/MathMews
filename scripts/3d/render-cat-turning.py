@@ -4,7 +4,6 @@ Run Blender --background --python scripts/3d/render-cat-turning.py.
 Frames are written to /tmp/brainpet-turn-review for contact-sheet or GIF review.
 """
 import json
-import math
 import struct
 import sys
 from pathlib import Path

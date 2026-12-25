@@ -1,5 +1,4 @@
 """Six acted notification moments, baked onto the weighted cat rig in Blender."""
-import math
 from cat_model import pulse, smooth_window
 
 SUCCESS_REACTIONS = ('puzzleHighPaw', 'puzzleProud', 'puzzleBounce')

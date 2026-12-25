@@ -1,5 +1,5 @@
 """Original Math Mews 3D assets. Run with Blender --background --python this_file -- --only preview."""
-import bpy, bmesh, math, json, os, sys, random
+import bpy, bmesh, math, json, os, sys
 from mathutils import Vector
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -10,7 +10,7 @@ from cat_acting import ball_toss, feather_location, BITE_CONTACTS, meal_motion
 from cat_feeders import CAT_FEEDER_IDS, build_cat_feeder
 from bathroom_suite import BATH_SUITE_IDS
 from bathroom_additions import build_bathroom_addition, add_bathroom_controls
-from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, pulse, care_action_time
+from cat_model import create_cat, pose_cat, configure_cat_camera, animated_parts, key_cat_geometry, smoothstep, smooth_window, care_action_time
 from room_finishes import wall_material, floor_material, map_surface
 from room_pack_furniture import PACK_MODELS, build_pack_model
 import living_room

@@ -184,7 +184,7 @@ export function ShapeDiagram({ model, submitted, onSolutionShown }: { model: Sha
     </View>
     </View>
     {solving && <DiagramSurface playing beats={beats}><View nativeID={equationID} testID={equationID}><View accessible accessibilityLabel={unit + ', ' + answer} testID="shape-count" style={styles.count}>
-      {help ? <Digit size={28}>{settled ? t('visualHelp.examples.shapes.total', { count: total }) : answer || ' '}</Digit> : <ProofCaption text={answer} reserveTexts={[figures.map(f => f.marks.length).join(' + ') + ' = ' + total]} />}
+      {help ? <Digit size={28}>{settled ? t('visualHelp.examples.shapes.total', { count: total }) : answer || ' '}</Digit> : <ProofCaption text={answer} />}
     </View></View></DiagramSurface>}
   </View>;
 }

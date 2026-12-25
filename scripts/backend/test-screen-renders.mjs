@@ -668,7 +668,8 @@ test(`furniture menus retain their actions across visibility changes but call cu
     await h.setStage({ roomVisible: false });
     assert.equal(h.props('room-object:bowl').menuActions, menu, 'Visibility-dependent handlers must not rebuild furniture actions');
     await h.update(() => menu.find(item => item.label === 'home.catCommands.bowlEat').onPress());
-    assert.deepEqual(events.at(-1), ['latest-start', 'bowlEat', 'bowl', 123]);
+    assert.deepEqual(events.at(-1), ['latest-start', 'bowlEat', 'bowl', 123, undefined, undefined],
+      'A meal started from the menu has no ambient period or reserved seat');
 
     await h.setRoomActivity({ activity: { plan: { kind: 'cupboardHide', targetInstanceId: 'closet', steps: [{ mood: 'idle' }] }, stepIndex: 0 } });
     await h.setStage({ roomVisible: true });

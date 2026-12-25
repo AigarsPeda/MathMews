@@ -99,7 +99,7 @@ export function GeometryMeasureReveal({ puzzle, measured, confirmPaint, viewport
   const model = children(first, settled || (mode === 'missing_area' && landed === stops.length), second, area ? rowsAt(landed) : landed);
   return <RevealSurface beats={beats}><View nativeID="play-proof-model" testID="play-proof-model" collapsable={false}>{viewportHeight == null ? model : <ProofWindow height={viewportHeight} focus={focus}>{model}</ProofWindow>}</View>
     <View testID="geometry-measure-total" style={styles.caption}>
-      <View nativeID={equationID} testID={equationID}>{help ? <Digit size={26}>{caption(landed, settled) || ' '}</Digit> : <ProofCaption text={caption(landed, settled)} reserveTexts={[...stops.map((_, i) => caption(i + 1, false)), caption(0, false), caption(stops.length, true)]} />}</View>
+      <View nativeID={equationID} testID={equationID}>{help ? <Digit size={26}>{caption(landed, settled) || ' '}</Digit> : <ProofCaption text={caption(landed, settled)} />}</View>
     </View>
   </RevealSurface>;
 }

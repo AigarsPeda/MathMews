@@ -1,6 +1,6 @@
 """Assemble the native gait review renders; requires Pillow. No game assets change."""
 from pathlib import Path
-import argparse, json
+import argparse
 from PIL import Image, ImageDraw
 parser=argparse.ArgumentParser()
 parser.add_argument('--output',default='/tmp/brainpet-cat-gaits')

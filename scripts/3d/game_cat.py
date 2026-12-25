@@ -16,7 +16,7 @@ JUMP = __import__('json').loads((ROOT/'constants/cat-jump.json').read_text())
 from original_cat import create_cat as create_original_cat, EAR, join
 from cat_gaits import GAITS, pose_gait
 from box_play import arrival as box_arrival, build_box, pose_box, pose_box_cat
-from cat_acting import performance, meal_motion, hold, accent
+from cat_acting import performance, meal_motion, hold
 from cat_playful import (build_butterfly, pose_butterfly, chase_insect, chase_tail,
                          spin_phase, spin_paw, sideways, roll_pose)
 from cat_collar import add_collar, SkinSurface

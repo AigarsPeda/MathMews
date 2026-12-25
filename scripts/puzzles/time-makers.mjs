@@ -93,7 +93,6 @@ export const phrase = (item, a, b, d, long) => {
 };
 let wording = 0;
 const nextWording = () => wording++ % 3;
-export const forHours = n => W(`${n} ${n === 1 ? 'hour' : 'hours'}`, `${n} ${lvCount(n, 'stundu', 'stundas')}`, `${n} ${ruForm(n, 'час', 'часа', 'часов')}`);
 
 // ---------- clock explanations ----------
 function readReason(n, spoken) {

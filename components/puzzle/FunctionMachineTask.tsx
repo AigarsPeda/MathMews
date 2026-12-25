@@ -23,20 +23,10 @@ type FunctionMachineTaskProps = {
   onSelect: (index: number | null) => void;
 };
 
-/** Apply a rule such as "×4" or "+4−3" left to right; null if it does not parse. */
-export function applyRule(input: number, rule: string): number | null {
-  const steps = [...rule.replace(/\s/g, '').matchAll(/([+\-−×÷])(\d+)/g)];
-  if (!steps.length || steps.map(m => m[0]).join('') !== rule.replace(/\s/g, '')) return null;
-  return steps.reduce((value, [, op, n]) => {
-    const k = Number(n);
-    return op === '+' ? value + k : op === '×' ? value * k : op === '÷' ? value / k : value - k;
-  }, input);
-}
-
 const RULE_ACTIONS: Record<string, string> = { '+': 'add', '-': 'subtract', '−': 'subtract', '×': 'multiply', '÷': 'divide' };
 
 /** "×4" read as "Multiply by 4", "+4−3" as "Add 4, then subtract 3": a choice names its action in words. */
-export function ruleWords(rule: string, t: (key: string, options?: Record<string, unknown>) => string): string {
+function ruleWords(rule: string, t: (key: string, options?: Record<string, unknown>) => string): string {
   const steps = [...rule.replace(/\s/g, '').matchAll(/([+\-−×÷])(\d+)/g)];
   if (!steps.length || steps.map(m => m[0]).join('') !== rule.replace(/\s/g, '')) return rule;
   return steps.map(([, op, n]) => t(`bridge.action_${RULE_ACTIONS[op]}`, { amount: n }))

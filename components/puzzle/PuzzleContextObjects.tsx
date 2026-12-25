@@ -1,6 +1,6 @@
 import { differenceBarWidths } from './kit/difference-bar';
 import { ProofWindow } from './counting/ProofWindow';
-import { PuzzleObjectImage } from './PuzzleObjectImage';
+import { DiagramIcon } from './kit/DiagramIcon';
 import { PuzzleText as Text } from './PuzzleText';
 import { Ink, Motion, Quantity, Radius } from '@/constants/puzzle-theme';
 import type { Puzzle } from '@/types/puzzle';
@@ -35,12 +35,12 @@ export function PuzzleContextObjects({ idle = false, objects, solved = false, re
     const terms = givens.map(item => item.count!.toString());
     const expression = terms.map((value, i) => i === 0 ? value : `${givens[i].role === 'remove' ? '−' : '+'} ${value}`).join(' ');
     return <View style={styles.model} accessible accessibilityLabel={expression}>
-      {!countable && <View style={styles.symbol}><PuzzleObjectImage object={start.object} size={44} /></View>}
+      {!countable && <View style={styles.symbol}><DiagramIcon name={start.object} size={44} /></View>}
       <View style={styles.chain}>{givens.map((item, index) => <Fragment key={index}>
         {index > 0 && <Text style={styles.label}>{item.role === 'remove' ? '−' : '+'}</Text>}
         <View style={styles.term}>
           {countable && <View style={styles.counters}>
-            {Array.from({ length: item.count! }, (_, n) => <PuzzleObjectImage key={n} object={item.object} size={20} />)}
+            {Array.from({ length: item.count! }, (_, n) => <DiagramIcon key={n} name={item.object} size={20} />)}
           </View>}
           <Text numberOfLines={1} adjustsFontSizeToFit style={styles.label}>{terms[index]}</Text>
         </View>
@@ -54,7 +54,7 @@ export function PuzzleContextObjects({ idle = false, objects, solved = false, re
       const counted = t(`taskObjectCount.${item.object}`, { count });
       return <View key={index} style={styles.group} accessible accessibilityLabel={[role, counted].filter(value => value !== '').join(' ')}>
         <View style={styles.pictures} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {Array.from({ length: count > 12 ? 1 : count }, (_, i) => <PuzzleObjectImage key={i} object={item.object}
+          {Array.from({ length: count > 12 ? 1 : count }, (_, i) => <DiagramIcon key={i} name={item.object}
             tone={index ? 'secondary' : 'primary'} size={count > 12 ? 34 : 26} />)}
         </View>
         {count > 12 && <Text style={styles.label}>{counted}</Text>}

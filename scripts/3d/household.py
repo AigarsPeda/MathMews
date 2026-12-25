@@ -59,16 +59,19 @@ def mat(name, rgb, rough=.62, metal=0, cloth=0):
 
 skin = mat('Peach', 'e7936b', .58)
 skin2 = mat('Peach light', 'f7aa86')
-graphite = mat('Ink cashmere', '242426', .72, cloth=.12)
-fold = mat('Ink facing', '303033', .66, cloth=.12)
-merino = mat('Honey merino', 'eda136', .76, cloth=.105)
-ochre = mat('Honey trim', 'ce7924', .76, cloth=.105)
+wool = mat('Olive cable knit', '796444', .78, cloth=.12)
+rib = mat('Rib knit', '69563a', .75, cloth=.12)
+olive = mat('Moss wool', '676a42', .82, cloth=.1)
+ochre = mat('Ochre lapels', 'de8f32', .78, cloth=.1)
+caramel = mat('Caramel', 'b66625', .8, cloth=.11)
+chocolate = mat('Chocolate twill', '58372b', .72, cloth=.09)
+espresso = mat('Espresso', '422d23', .72, cloth=.09)
+seam_brown = mat('Chestnut leather', '382117', .48)
+nickel = mat('Warm nickel', 'bfb8a9', .34, .77)
 cotton = mat('Almond cotton', 'fff2dc', .76, cloth=.105)
-indigo = mat('Ink denim', '283f55', .76, cloth=.105)
-turnup = mat('Denim turn up', '48677c', .76, cloth=.105)
+turnup = mat('Chocolate cuff', '492c20', .76, cloth=.105)
 saffron = mat('Saffron thread', 'ecc586')
 sage = mat('Olive facing', '50524a', .72, cloth=.11)
-black = mat('Black twill', '1d1d1f', .72, cloth=.09)
 cap = mat('Peak', '14151a', .44)
 oat = mat('Almond knit', 'cdbba6', .78, cloth=.16)
 cream = mat('Salt knit', 'f4e3cc', .80, cloth=.16)
@@ -229,7 +232,7 @@ def face(f, z, night=False):
         if part.type != 'MESH':
             continue
         surface = part['surface']
-        if surface == 'sample' or (night and surface == 'earring'):
+        if surface == 'sample' or (mobile and surface == 'lens') or (night and surface in ('glasses','earring')):
             continue
         # The eyelids and eyes remain visible through outfit changes.
         # Only one copy of their Blink shape is exported.
@@ -331,6 +334,8 @@ def neck(f, h):
         crest = 1.27+(p.z+36)*.034
         relief = .95*taper(a-crest,.31)*taper(p.z+43,17)
         p.xy *= 1+relief/16
+        if not f:
+            p.x *= 1-.17*taper(p.z+50,21)
         shade = 1-.41*taper(p.z+32,15.2)*(.89+.11*cos(a))+(.082 if f else .116)*taper(p.z+21.4,6.6)*taper(a-1.89,.84)
         colors.append(tuple(v*shade for v in base[:3])+(1,))
     vertex_tint(ob,colors)
@@ -375,105 +380,148 @@ def shape_yoke(f, h, night=False):
         part.data.update()
 
 
-def blazer(b):
-    coat, lapel = graphite,fold
-    top = b+211
-    neck(False,HEAD['alex']['eyes'] if mobile else b+288)
-    if mobile:
-        pivot('Blazer',(0,0,b+167),parent)
-    # One continuous wool shell. The shirt inset, facing and lapel fold
-    # follow the same chest sections, meeting at the working button.
-    collar_slope(loft('Rib collar',oat,(0,0,top+2),[(-5,26,24),(6,24,23),(12,23,22),(14,22,21.5)]))
-    chest = [(0,57,38),(4,60,40),(23,59,39.6),(50,58,39),(64,57,38.5),(82,55,38),(101,54,37),(148,57,38),
-             (174,59,36),(192,58,34),(202,54,31),(210,43,27),(216,29,23),(220,18,18)]
-    loft('Tailored jacket',coat,(0,0,b),sample(chest,2) if mobile else chest,.79,n=20 if mobile else 36)
-
-    def cut(z):
-        for (lo,w,d),(hi,W,H) in zip(chest,chest[1:]):
+def tailor(b,sections,power):
+    """Fit the inset and both facings to the same horizontal cuts as the outer shell."""
+    def front(x,z,extra=0):
+        for (lo,w,d),(hi,W,H) in zip(sections,sections[1:]):
             if z<=hi:
-                t=(z-lo)/(hi-lo)
-                return (w+(W-w)*t),d+(H-d)*t
-        return 18,18
+                u=max(0,(z-lo)/(hi-lo))
+                w,d=w+(W-w)*u,d+(H-d)*u
+                break
+        else:
+            _,w,d=sections[-1]
+        return (x,-extra-d*max(.001,1-abs(x/w)**(2/power))**(power/2),b+z)
 
-    def cloth(x,z,extra):
-        w,d=cut(z)
-        return (x, -extra-d*max(.001,1-abs(x/w)**(2/.79))**(.79/2), b+z)
-
-    def panel(label,ma,sections,side):
+    def panel(label,ma,pattern,side=1,lift=1.6):
         rows=[]
-        for z,start,end in sections:
-            line=[start+(end-start)*i/6 for i in range(7)]
-            front=[cloth(side*x,z,2.1+1.6*sin(i*pi/6)) for i,x in enumerate(line)]
-            back=[cloth(side*x,z,-1.7) for x in reversed(line)]
-            rows.append((front+back)[::side])
-        rings(label,ma,rows)
+        for z,start,end in pattern:
+            line=[side*(start+(end-start)*i/8) for i in range(9)]
+            outside=[front(x,z,lift+.94*sin(i*pi/8)) for i,x in enumerate(line)]
+            inside=[front(x,z,-1.55) for x in reversed(line)]
+            rows.append((outside+inside)[::side])
+        return rings(label,ma,rows)
+    return front,panel
 
-    chestline=[(68,.1),(84,2.8),(101,5),(132,9),(148,11),(174,13.5),
-               (191,15),(207,15.3),(213,14),(220,12)]
-    panel('Inset knit',oat,[(z,-w,w) for z,w in chestline],1)
-    pipe('Knit binding',oat,[cloth(x,219-2*(1-(x/13)**2),2.6) for x in (-13,-7,0,7,13)],1.9)
-    for s in (-1,1):
-        panel('Notched lapel',lapel,[(68,.05,1),(84,2.8,7.5),(101,5,14),(132,9,24),
-            (148,11,30),(170,13,35),(175,13.6,35),(180,14,26),
-            (184,14.4,32),(191,15,28),(207,15.3,21),(220,11,16)],s)
-        pipe('Fold',lapel,[cloth(s*w,z,2.4) for z,w in chestline],1.2)
+
+def fluting(ob,count,depth):
+    # Sculpt the ribbed bands into the surface, including the back and cuffs.
+    for v in ob.data.vertices:
+        a=math.atan2(v.co.y,v.co.x)
+        v.co.xy*=1+depth*math.cos(count*a)
+    ob.data.update()
+    return ob
+
+
+def quarter_zip(b):
+    h=HEAD['alex']['eyes'] if mobile else b+288
+    neck(False,h)
+    if mobile:
+        # Keep the exported slot and its 16 folds for both clothing layers.
+        pivot('Blazer',(0,0,b+167),parent)
+    chest=[(11,53,36),(17,56,39),(23,59,40),(29,58,39),(39,55,37),(62,53,36),
+           (89,51,35),(118,51,35),(148,53,36),(173,55,35),(189,54,32),
+           (197,47,29),(203,36,25),(207,26,21),(210,18,17)]
+    p=(0,0,b)
+    # A bias in the rib direction makes alternating cable columns. Bake both
+    # height and shade into the mobile garment so the folds also move the knit.
+    rows=sample(chest,3 if mobile else 9)
+    n=96 if mobile else 240
+    coat=loft('Cable knit',wool,p,rows,.88,detail=1,n=n)
+    colors=[]
+    base=wool.diffuse_color
+    for v in coat.data.vertices:
+        x,y,z=v.co
+        a=math.atan2(x,-y)
+        braid=math.cos(24*a+1.25*math.sin(z*.39)*math.sin(12*a))
+        seam=math.cos(12*a)
+        height=.52*braid-.37*seam
+        v.co.xy*=1+height*.015
+        light=.97+.073*braid-.043*seam
+        colors.append((*[k*light for k in base[:3]],1))
+    coat.data.update()
+    vertex_tint(coat,colors)
+    fluting(loft('Elastic waist',rib,p,[(0,51,36),(3,54,37),(17,55,38),(20,54,37)],
+                 .91,n=132),44,.013)
+    front,panel=tailor(b,chest,.88)
+    # Lower the front under the jaw and roll the ribbing up around the nape.
+    band=fluting(loft('Funnel collar',rib,p,[(198,32,28),(205,29,25),(215,24,22),
+                       (219,23,21),(221,21,19)],n=96),32,.024)
+    for vertex in band.data.vertices:
+        q=vertex.co
+        q.z-=max(0,(q.z-198)/23)*max(0,-q.y/20)*(7+11*taper(q.x,13))
+    band.data.update()
+    collar_slope(loft('Cotton collar',cotton,p,[(202,20,19),(208,20,19),
+                                               (215,17.4,17.6),(217,16.3,17)],n=32))
+    panel('Shirt placket',cotton,[(176,-1,1),(190,-8,8),(198,-15,15),
+                                  (204,-18,18),(210,-14,14)],lift=2.8)
+    for side in (-1,1):
+        panel('Collar point',porcelain,[(189,9,10),(201,3,18),(209,5,16),(215,10,14)],side,4.3)
+        panel('Turned ribbing',rib,[(176,.2,2),(189,5,15),(199,11,26),(205,14,30),
+                                    (209,15,25),(215,14,21),(219,16,19)],side,4.5)
+        pipe('Zip tape',seam_brown,[front(side*x,z,5) for x,z in
+             [(1.2,156),(1.2,176),(6,190),(11,199),(14,205),(15,210),(15,215)]],1.28)
+        pipe('Nickel track',nickel,[front(side*x,z,6) for x,z in
+             [(.78,156),(.78,176),(5.5,190),(10.5,199),(13.5,205),(14.6,210),(14.6,215)]],.59)
+    for i in range(11):
+        z=157+i*1.86
+        pipe('Zip tooth',nickel,[front(x,z,6.1) for x in (-1.36,1.36)],.46,n=5)
+    box('Slider',nickel,front(0,177,6.2),(4.5,2.1,5),.66)
+    pipe('Zip pull',nickel,[front(x,z,8) for x,z in
+         [(-1,177),(-1.3,170),(1.3,170),(1,177)]],.76)
+    oval('Pearl button',porcelain,front(0,191,4),(1.6,.7,1.6))
+
+
+def autumn_jacket(b):
+    neck(True,HEAD['mia']['eyes'] if mobile else b+247)
+    if mobile:
+        pivot('Pullover',(0,0,b+167),parent)
+    hem=34 if sitting else -3
+    p=(0,0,b)
+    chest=[(hem,51,37),(hem+4,53,38.5),(46,51.5,38),(62,48,36),(72,46,34),
+           (84,45,33),(96,46,35),(112,49,39),(126,51,40.5),(140,51,38.5),
+           (153,51,34),(165,49,30),(174,42,26),(180,28,21),(183,14,14)]
+    # Keep a continuous lining under the open front. The band and both
+    # lapels follow the same garment folds through a sit or a long reach.
+    loft('Lower jacket',caramel,p,chest[:4],.9,n=32)
+    loft('Olive jacket',olive,p,sample(chest[3:],2),.9,n=32)
+    front,panel=tailor(b,chest,.9)
+    panel('High waist',chocolate,[(z,-w,w) for z,w in
+          [(hem,26),(46,22),(62,20),(72,20),(78,19)]])
+    panel('Fine merino',cream,[(z,-w,w) for z,w in
+          [(75,21),(84,22),(96,21),(112,20),(126,20),(140,20),
+           (153,19),(165,18),(174,17),(180,16),(183,13)]])
+    fluting(loft('Roll neck',cream,p,[(172,22,22),(179,20,20),(183,19.5,19),
+                   (188,19,18.9),(191,18,18)],.96,n=96),32,.015)
+    panel('Belt',seam_brown,[(68,-22,22),(70,-22,22),(78,-22,22),(80,-22,22)],lift=3.1)
+    hoop('Buckle',gold,front(0,74,5.1),6.5,.9)
+    pipe('Buckle pin',gold,[front(x,74,5.5) for x in (-7,-2)],.68)
+    for side in (-1,1):
+        panel('Belt keeper',chocolate,[(67,13,16),(81,13,16)],side,5)
+        panel('Facing',ochre,[(hem,24,30),(46,20,26),(62,18,25),(79,17,26),
+                              (95,17,27),(110,18,29)],side,3.8)
+        panel('Notched lapel',ochre,[(80,17,22),(96,17,27),(112,17,31),(126,17,35),
+              (140,17,38),(145,16,38),(153,15,26),(155,15,33),
+              (165,15,32),(174,13,26),(180,12,22),(185,11,14)],side,4.2)
+        seam=[(26,96),(30,112),(34,126),(37,140),(37,144),(26,151)]
+        pipe('Lapel topstitch',caramel,[front(side*x,z,4.67) for x,z in seam],.36)
         if not sitting:
-            pipe('Pocket welt',lapel,[cloth(s*x,38+(x-21)*.39,.9) for x in (21,28,36,43)],1.35)
-    for z in (33,66):
-        oval('Horn button',cap,cloth(0,z,1.3),(3.1,1.6,3.1))
-    pipe('Front seam',lapel,[cloth(-4,z,.15) for z in (1,4,33,50,62,69)],.53)
+            panel('Patch pocket',ochre,[(19,30,46),(22,28,48),(36,28,48),(39,30,46)],side,2.4)
+            pipe('Pocket welt',caramel,[front(side*x,37,3.9) for x in (29,35,41,46)],.45)
+        for z in (51,84):
+            oval('Horn button',caramel,front(side*22,z,5.9),(3.1,1.4,3.1))
+            oval('Inset',ochre,front(side*22,z,6.96),(1.7,.45,1.7),n=8)
+        chain=[(0,154),(8,157),(14,162),(17,168),(18,174),(17,178),(15,182)]
+        pipe('Gold chain',gold,[front(side*x,z,3.5) for x,z in chain],.46)
+    oval('Pendant',gold,front(0,153,3.9),(1.72,1.12,2.45))
 
 
 def ribbing(ma, centre, width, depth, height, count):
-    # Fine raised stitches are only visible in the studio close-up.
     if mobile:
         return
     x,y,z = centre
     for i in range(count):
         a = i*tau/count
         pipe('Knit rib',ma,[(x+width*cos(a),y+depth*sin(a),h) for h in (z,z+height)],.52,1,6)
-
-
-def medus(b):
-    # Pattern heights are measured from the hip. The hem gathers over the
-    # lap in the seated portrait. All five appliqués move with the sweater.
-    gather = 46 if sitting else 0
-    p = (0,0,b)
-    neck(True,HEAD['mia']['eyes'] if mobile else b+247)
-    if mobile:
-        # Knit and flowers gather together below the shoulder line.
-        pivot('Pullover',(0,0,b+167),parent)
-    body = [(13+gather,49,36),(16+gather,53,38.8),(23+gather,54,39),
-            (46+.65*gather,52,39),(60+.44*gather,50.5,38),(76+.23*gather,49,37),(96+.1*gather,50,37.5),(122,51,38),
-            (153,50,34),(165,48,31),(174,42,27),(180,28,21),(183,14,14)]
-    loft('Honey pullover',merino,p,sample(body,2) if mobile else body,.9,detail=4,n=20 if mobile else 48)
-    loft('Rib waist',ochre,(0,0,b+gather),[(-3,49,36),(-1,51,37.5),(15,51,37.5),(17,49,36)],.9,n=20 if mobile else 48)
-    ribbing(ochre,(0,0,b+gather-1),51,37.5,16,68)
-    collar_slope(loft('Neckband',merino,p,[(167,27,24),(176,24,22),
-                                            (188,21,20),(191,19.4,18.8)],.9))
-    ribbing(merino,(0,0,b+178),23.6,21.7,8,36)
-
-    def surface(x,z):
-        for (lo,w,d),(hi,W,H) in zip(body,body[1:]):
-            if z<=hi:
-                u=(z-lo)/(hi-lo)
-                return -(d+(H-d)*u)*(1-abs(x/(w+(W-w)*u))**(2/.9))**.45
-        return 0
-
-    # Place each petal on the local tangent so the side flowers wrap
-    # around the knit rather than floating off its curved surface.
-    for x,z,size in [(-23,125,.74),(6,95,1),(24,141,.65),(-21,58,.58),(24,45,.62)]:
-        if sitting:
-            z=75+(z-45)*.7
-        yaw=math.atan((surface(x+1,z)-surface(x-1,z))*.5)
-        for i in range(8):
-            angle=i*tau/8
-            px=x+size*7.3*sin(angle)*cos(yaw)
-            pz=z+size*7.3*cos(angle)
-            oval('Daisy petal',cotton,(px,surface(px,pz)-.9*size,b+pz),
-                 (2.8*size,2.1*size,5.3*size),(0,angle,yaw),n=7 if mobile else 24)
-        oval('Daisy centre',ochre,(x,surface(x,z)-2.5*size,b+z),
-             (4.5*size,1.8*size,4.5*size),(0,0,yaw),n=8 if mobile else 24)
 
 
 # Raise the shoulder inside the deltoid. Split the extra length between
@@ -516,10 +564,10 @@ def sleeve(s,f,elbow,fabric,night=False):
         lower=[(z*r,a*r,b*r,s*x,y) for z,a,b,x,y in lower]
         width=17.5*r
     elif f:
-        lower=[(-63,10,11,6*s,-12),(-54,13,14,6*s,-12),(-47,18,19,7*s,-12),(-39,19,20,7*s,-10)]
+        lower=[(-51,13,14,6*s,-12),(-46,18,19,7*s,-12),(-41,20,21,7*s,-12),(-38,18,19,7*s,-10)]
         width=18.5
     else:
-        lower=[(-74,13.4,14,0,-14),(-70,15,15,0,-14),(-61,15,16,0,-13),(-45,17,18,s*2,-10)]
+        lower=[(-62,12,13,0,-13),(-55,18,19,s,-12),(-48,19,20,s,-12),(-44,16,17,s,-11),(-41,18,19,s,-10)]
         width=17.5
     # Keep the cuff anchored above the hand when relocating the hinge.
     lower=[(z-elbow_rise(r),a,b,x,y) for z,a,b,x,y in lower]
@@ -530,6 +578,8 @@ def sleeve(s,f,elbow,fabric,night=False):
         offset=s*(max(-z,0)*(.18 if f else .045)-max(z-8,0)*.087)
         w=width+(.7 if z<0 and f else 0)+max(z,0)*.042
         belly=max(0,1-((z-34)/31)**2) if z>0 else max(0,1-((z+23)/22)**2)
+        if not night and z<0:
+            w+=1.38*math.sin(z*.42+.3*s)
         depth=w+.65+1.25*belly*r
         elbow_rows.append((z*r,w+.55*belly*r,depth,offset,-abs(z)*(.215 if z<0 else .022)))
     if f and not night:
@@ -560,24 +610,33 @@ def trousers(s,f,x,b,fabric,night=False):
     loft('Trouser leg',fabric,(x,0,0),hem+rows+hip,.9,n=16)
 
 
-def medus_sleeve(side,arm,b,elbow):
+def jacket_sleeve(side,arm,b,elbow):
     x=elbow[0]
     if mobile:
-        sleeve(side,True,elbow,merino)
+        sleeve(side,True,elbow,olive)
     else:
-        loft('Raglan shoulder',merino,(x,0,b),[(68,5,6,0,-1),(73,13,14,side,-1),(78,16,17,side*2,-1),
+        loft('Raglan shoulder',olive,(x,0,b),[(68,5,6,0,-1),(73,13,14,side,-1),(78,16,17,side*2,-1),
             (86,18,19,side*3,-1),(119,19,20,side*6,0),(139,20,21,side*2,0),
             (152,19,20,-side*3,-1),(161,16,17,-side*7,-2),
             (166,11,13,-side*10,-3),(169,5,6,-side*13,-3)],.93,n=16 if mobile else 36)
     pivot('Forearm'+str(side),elbow,arm)
     wrist=x+side*6
     if not mobile:
-        loft('Balloon sleeve',merino,(x,0,b),[(23,10,11,side*6,-12),(32,13,14,side*6,-12),
+        loft('Balloon sleeve',olive,(x,0,b),[(23,10,11,side*6,-12),(32,13,14,side*6,-12),
             (39,18,19,side*7,-12),(51,19,20,side*8,-10),(59,19,20,side*8,-9),
             (68,19,20,side*7,-7),(76,19,20,side*5,-4),(85,18,19,side*3,-1),
             (94,15,16,side*2,0),(100,9,10,side,0),(103,4,5,0,0)],.93,n=16 if mobile else 36)
-    loft('Rib cuff',ochre,(wrist,-12,b),[(13,11,11),(16,13,13),(31,13,13),(33,12,12)],.9)
-    ribbing(ochre,(wrist,-12,b+15),13,13,17,22)
+    roll=32 if mobile else 21
+    loft('Turned cuff',ochre,(wrist,-12,b+roll),[(-2,14,14),(0,16,16),(16,18,18),(18,17,17)],.9,n=24)
+    if mobile:
+        pipe('Forearm',skin2,[(wrist,-14,b+15),(wrist,-12,b+36)],[7.5,10],n=14)
+        if side==1:
+            loft('Watch strap',seam_brown,(wrist,-13,b),[(18,9,10),(24,9.5,10.5)],n=16)
+            oval('Watch bezel',gold,(wrist,-23,b+21),(5.8,2,5.8),n=18)
+            oval('Dial',cream,(wrist,-24.4,b+21),(4.5,.96,4.5),n=18)
+            pipe('Hands',seam_brown,[(wrist-2,-25.5,b+23),(wrist,-25.5,b+21),(wrist+3,-25.5,b+22)],.46)
+    else:
+        ribbing(ochre,(wrist,-12,b+21),16,16,16,22)
     if side==1 and not mobile:
         # Keep the mug and its original wrist pivot for the studio sip loop.
         cp=(x,-48,b+3.36)
@@ -592,18 +651,18 @@ def medus_sleeve(side,arm,b,elbow):
         oval('Thumb',skin2,(wrist-side*6,-21,b+7),(4,5,8))
 
 
-def turned_jeans(side,x,b,root):
+def pleated_trousers(side,x,b,root):
     thigh=pivot('Thigh'+str(side),(x,0,b+32),root)
     knee=b*.58
     if mobile:
-        trousers(side,True,x,b,indigo)
+        trousers(side,True,x,b,chocolate)
     else:
-        loft('Denim',indigo,(x,0,0),[(knee-23,6,6),(knee-16,18,18),(knee,24,24),
+        loft('Pleated trouser',chocolate,(x,0,0),[(knee-23,6,6),(knee-16,18,18),(knee,24,24),
              (180,26,28,-side),(203,25,27,-2*side),(221,24,26,-4*side),
              (241,23,26,-5*side),(258,21,24,-6*side)],.9)
     pivot('Shin'+str(side),(x,0,knee),thigh)
     if not mobile:
-        loft('Denim leg',indigo,(x,0,0),[(49,20,20),(76,22,22),(knee-42,23,23),
+        loft('Creased leg',chocolate,(x,0,0),[(49,20,20),(76,22,22),(knee-42,23,23),
              (knee-30,23.5,23.5),(knee-19,24,24),(knee-10,24,24),(knee,24,24),
              (knee+16,18,18),(knee+23,6,6)],.9)
     loft('Folded turnup',turnup,(x,0,0),[(49,22,23),(50,23,24),(66,23,24),(67,22,23)],.9)
@@ -615,27 +674,23 @@ def turned_jeans(side,x,b,root):
 
 
 def shoe(x,y,yaw, f):
-    # Shoe, stitched quarter, low rubber sole and a ribbed ankle sock.
+    # Keep the original sole and toe contact patch for the walk solver.
     p=(x,y,0)
     def local(px,py,pz):
         return V(p)+Euler((0,0,yaw)).to_matrix()@V((px,py,pz))
     rot=(0,0,yaw)
-    loft('Crew sock',cream,p,[(11,9,10),(25,9,10),(31,10,10),(36,9.5,10),(48,10,10),(49,10,10)],rot=rot)
+    loft('Boot shaft',seam_brown,p,[(11,9,10),(25,9,10),(31,10,10),(36,9.5,10),(48,10,10),(49,10,10)],rot=rot)
     for j in range(2):
-        hoop('Ribbing',leather,local(0,0,42+4*j),9.9,.8,(pi/2,0,0))
-    loft('Outsole',porcelain,p,[(0,13,31,0,-17),(1,15,33,0,-17),(5,15,34,0,-17),(6,14,33,0,-17)],.71,rot)
-    loft('Sneaker',leather,p,[(5,14.7,33,0,-17),(11,14.9,32,0,-16),(16,14,29,0,-14),
+        hoop('Ribbing',espresso,local(0,0,42+4*j),9.9,.8,(pi/2,0,0))
+    loft('Outsole',seam_brown,p,[(0,13,31,0,-17),(1,15,33,0,-17),(5,15,34,0,-17),(6,14,33,0,-17)],.71,rot)
+    loft('Laced derby',chocolate,p,[(5,14.7,33,0,-17),(11,14.9,32,0,-16),(16,14,29,0,-14),
         (20,13,21,0,-6),(25,12.5,16,0,-2),(28,11,13,0,-1)],.77,rot)
     for i in range(4):
-        pipe('Lace',porcelain,[local(u,-33+4*i,19.15+1.91*i-(u/9)**2*1.6) for u in (-9,0,9)],1.19)
+        pipe('Lace',seam_brown,[local(u,-33+4*i,19.15+1.91*i-(u/9)**2*1.6) for u in (-9,0,9)],1.19)
     if not mobile:
         for s in (-1,1):
-            pipe('Quarter seam',stitch,[local(s*14,-22,13),local(s*14,-14,9),local(s*14,-5,13),local(s*12,6,25)],.58)
-    if f:
-        loft('Rubber foxing',ochre,p,[(2,15.2,33.6,0,-17),(4,15.2,34.2,0,-17)],.71,rot)
-        for side in (-1,1):
-            pipe('Trainer mark',ochre,[local(side*14.35,-20,11),local(side*14.55,-13,14),local(side*14,-7,15)],1.26)
-    box('Heel loop',stitch,local(0,13,24),(5,4,13),1.2,rot)
+            pipe('Quarter seam',espresso,[local(s*14,-22,13),local(s*14,-14,9),local(s*14,-5,13),local(s*12,6,25)],.58)
+    box('Heel loop',espresso,local(0,13,24),(5,4,13),1.2,rot)
 
 
 pine = mat('Juniper poplin', '236568', .76, cloth=.12)
@@ -712,7 +767,7 @@ def nightwear(f,b,h):
 
 
 def bedtime_props(root,base):
-    for name,color,day in [('Alex',pine,graphite),('Mia',rose,merino)]:
+    for name,color,day in [('Alex',pine,wool),('Mia',rose,olive)]:
         pivot('Brush'+name,base,root)
         pipe('Handle',color,[base+V((0,0,t)) for t in (-18,-14,8,17,33,40)],[2.5,4,3.8,2.2,2,3])
         oval('Tip',color,base+V((0,0,40)),(3.5,2.8,5.3))
@@ -900,13 +955,13 @@ def human(f):
     b = 108 if sitting else (210 if f else 240)
     h = HEAD['mia' if f else 'alex']['eyes'] if mobile else b+(247 if f else 288)
     r = .84 if f else 1
-    coat, cuff, pants = (merino,ochre,indigo) if f else (graphite,fold,black)
+    coat, cuff, pants = (olive,ochre,chocolate) if f else (wool,rib,espresso)
     root = pivot('Body',(0,0,b+35))
     chest = pivot('Chest',(0,0,b+35),root) if mobile else root
     if f:
-        medus(b)
+        autumn_jacket(b)
     else:
-        blazer(b)
+        quarter_zip(b)
     if mobile:
         shape_yoke(f,h)
     # Approximate the paired occipital condyles below and behind the ears.
@@ -937,7 +992,7 @@ def human(f):
             pipe('Cuff',cuff,[elbow.lerp(wrist,.91),wrist],[16*r,14*r],n=angular)
             hands(s,f,x,y,z)
         elif f:
-            medus_sleeve(s,arm,b,(s*62*r,0,b+102*r+(elbow_rise(r) if mobile else 0)))
+            jacket_sleeve(s,arm,b,(s*62*r,0,b+102*r+(elbow_rise(r) if mobile else 0)))
         else:
             elbow=(s*62,0,b+102+(elbow_rise(1) if mobile else 0))
             if mobile:
@@ -954,7 +1009,10 @@ def human(f):
                     (-42,17,18,s*2,-10),(-34,17,18,s*2,-9),(-25,17.5,18,s,-7),
                     (-16,17.8,18,0,-4),(-9,17.6,18,0,-2),(-4,17.4,18,0,-1),
                     (5,16,16),(12,11,12),(16,4,5)],n=16 if mobile else 36)
-            loft('Shirt cuff',oat,(ox,0,b+102),[(-77,12,12,0,-14),(-73,13,13,0,-14),(-69,12,12,0,-13)])
+            edge=48 if mobile else 26
+            fluting(loft('Rib cuff',rib,(ox,-13,b+edge),[(-2,12,12),(1,14,14),(16,15,15),(18,14,14)],n=60),20,.022)
+            if mobile:
+                pipe('Forearm',skin,[(ox,-16,b+22),(ox,-13,b+53)],[8.5,11],n=14)
             if mobile:
                 mobile_hand(s,ox,-16,b+11,False)
                 if s==1:
@@ -996,11 +1054,11 @@ def human(f):
                     lift = max(0,1-c.z/64)
                     c.z -= lift*((c.y+28)*.30 + (-c.x*.22 if f and s>0 else 0))
             if not f:
-                pipe('Turnup',fold,[(cuffX+27*cos(i*pi/20),-101-28*sin(i*pi/20),
+                pipe('Turnup',espresso,[(cuffX+27*cos(i*pi/20),-101-28*sin(i*pi/20),
                         cuffZ+11-6*(1-sin(i*pi/20))) for i in range(21)],.6)
             shoe(ankle[0],ankle[1],(-.07 if s<0 else 1.10) if f else s*.78,f)
         elif f:
-            turned_jeans(s,s*24,b,root)
+            pleated_trousers(s,s*24,b,root)
         else:
             x=s*29
             thigh=pivot('Thigh'+str(s),(x,0,b+32),root)

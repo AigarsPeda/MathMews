@@ -1,6 +1,6 @@
 import { balanceTruthValues } from './progression-revisions.mjs';
 const tr=(en,lv,ru)=>({en,lv,ru});
-export const BRIDGE_TEXT={
+const BRIDGE_TEXT={
  ratio_table:tr('Complete the missing amount in the ratio table.','Aizpildi trūkstošo daudzumu attiecību tabulā.','Заполни пропущенное количество в таблице отношений.'),
  signed_place:tr('Place the number on the number line.','Atzīmē skaitli uz skaitļu taisnes.','Отметь число на числовой прямой.'),
  signed_move:tr('Start at the first number. Find where the move ends.','Sāc no pirmā skaitļa. Atrodi pārvietojuma beigas.','Начни с первого числа. Найди, где закончится перемещение.'),
@@ -87,4 +87,3 @@ export function applyBridgePilot({puzzles,lessons,pathExtras}){
  // Removed comparison slots must not reintroduce a side or answer-rank shortcut.
  for(const locale of ['en','lv'])for(const tier of ['easy','medium','hard'])puzzles[locale][tier].filter(p=>p.type==='compare').forEach((p,i)=>{if(p.correctIndex!==i%2){[p.payload.optionA,p.payload.optionB]=[p.payload.optionB,p.payload.optionA];p.correctIndex=i%2;}});
 }
-export const BRIDGE_TRANSLATIONS=[...Object.values(BRIDGE_TEXT),...Object.values(titles).flat()];

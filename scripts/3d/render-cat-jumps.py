@@ -1,6 +1,6 @@
 """Render actual sofa jumps before and after correction."""
 from pathlib import Path
-import bpy, math, json, struct, sys
+import bpy, json, struct, sys
 from mathutils import Vector, Matrix, Quaternion
 ROOT=Path(__file__).resolve().parents[2]
 profile=next((Path(a.split('=',1)[1]) for a in sys.argv if a.startswith('--profile=')),None)

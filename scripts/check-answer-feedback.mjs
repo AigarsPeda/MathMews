@@ -15,7 +15,6 @@ const mocks = {
   'react-native': { useWindowDimensions: () => ({ width: 393, height: 852, fontScale: 1 }), Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: styles => styles } },
   'react-i18next': { useTranslation: () => ({ t: key => key }) },
   './PlayProofCaption': { useProofViewport: () => null },
-  './PuzzleObjectImage': { PuzzleObjectCollection: 'PuzzleObjectCollection' },
   '@/constants/puzzle-theme': { PuzzleColors: colors, Ink: {}, Shape: { lip: 3 }, Quantity: new Proxy({}, { get: () => ({}) }), Stroke: { outline: 2, major: 1.5, unit: 1, active: 2.5, unknown: 1.5 }, Radius: { control: 16, tray: 12, piece: 6 }, Motion: {} },
   '@/components/puzzle/PuzzleText': { PuzzleText: 'Text' },
   '@/utils/scale': { moderateScale: value => value },

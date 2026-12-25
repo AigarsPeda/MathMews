@@ -1,9 +1,7 @@
 import { PuzzleText } from '@/components/puzzle/PuzzleText';
-import { Ink, Quantity } from '@/constants/puzzle-theme';
-import { useContext, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type TextProps } from 'react-native';
-import { ProofPlaybackContext } from './ProofFeedback';
-import { Caption } from './Focus';
+import { Ink } from '@/constants/puzzle-theme';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, type TextProps } from 'react-native';
 
 export const denseSpacing = { label: 8, mark: 4, loosePiece: 4 } as const;
 type LabelRole = 'axis' | 'value' | 'title' | 'readout' | 'sequence';
@@ -48,35 +46,6 @@ export function countabilityFloor(kind: 'cell' | 'illustration', accessibilitySi
   return moving ? 20 : 18;
 }
 
-/** @deprecated For legacy editors with group selection. Proofs show only their overview.
- * New models can replace the overview in place when a learner requests magnification. */
-export function LinkedDetail<T>({ groups, active, onSelect, renderOverview, renderGroup, groupLabel, detailLabel, detailHeight }: {
-  groups: readonly T[]; active: number; onSelect?: (index: number) => void;
-  renderOverview: (groups: ReactNode[]) => ReactNode;
-  renderGroup: (group: T, size: 'overview' | 'detail') => ReactNode;
-  groupLabel: (group: T) => string; detailLabel: string; detailHeight: number;
-}) {
-  const { playback } = useContext(ProofPlaybackContext);
-  if (playback) return <>{renderOverview(groups.map((group, index) => <View key={index}>{renderGroup(group, 'overview')}</View>))}</>;
-  if (active < 0 || active >= groups.length) return null;
-  return <View style={styles.detailStack}>
-    {renderOverview(groups.map((group, index) => <View key={index} style={index === active && styles.link}>
-      {renderGroup(group, 'overview')}
-    </View>))}
-    <View style={[styles.detail, { minHeight: detailHeight }]}>
-      <Caption strong>{detailLabel} · {groupLabel(groups[active])}</Caption>
-      <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {renderGroup(groups[active], 'detail')}
-      </View>
-    </View>
-    {onSelect && groups.length > 1 && <View style={styles.selectorRow}>{groups.map((group, index) =>
-      <Pressable key={index} accessibilityRole="button" accessibilityState={{ selected: active === index }}
-        style={[styles.selector, index === active && styles.link]} onPress={() => onSelect(index)}>
-        <Caption strong>{groupLabel(group)}</Caption>
-      </Pressable>)}</View>}
-  </View>;
-}
-
 const styles = StyleSheet.create({
   axis: { color: Ink.soft, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   value: { color: Ink.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
@@ -86,9 +55,4 @@ const styles = StyleSheet.create({
   readout: { color: Ink.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
   probe: { position: 'absolute', top: 0, left: 0, width: '100%', opacity: 0 },
   samples: { flexDirection: 'row', alignItems: 'flex-start' },
-  detailStack: { gap: 8 },
-  link: { backgroundColor: Quantity.teal.soft, borderRadius: 8 },
-  detail: { gap: 8, padding: 8, backgroundColor: Ink.tray, borderRadius: 8 },
-  selectorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  selector: { minHeight: 48, minWidth: 48, paddingHorizontal: 8, justifyContent: 'center', alignItems: 'center' },
 });

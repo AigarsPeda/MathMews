@@ -24,7 +24,7 @@ for (const locale of ['en', 'lv']) {
     if (id === 'react-i18next') return { useTranslation: () => ({ t: translate }) };
     if (id === 'react-native') return { Pressable: 'Pressable', Text: 'Text', View: 'View', StyleSheet: { create: s => s } };
     if (id === '@/utils/scale') return { moderateScale: value => value };
-    if (id === '@/constants/puzzle-theme') return { PuzzleColors: {}, DiagramColors: {} };
+    if (id === '@/constants/puzzle-theme') return { PuzzleColors: {} };
     if (id === '@/components/puzzle/PuzzleText') return { PuzzleText: 'Text' };
     if (id === '@/components/puzzle/kit/PuzzleKit') return { ValueChip: 'ValueChip' };
     if (id === '@/components/puzzle/number-line/LineStepButton') return {

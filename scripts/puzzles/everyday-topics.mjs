@@ -17,7 +17,6 @@ const definitions = [
   ['money', T('Money and shopping', 'Nauda un iepirkšanās', 'Деньги и покупки'), 'store', T('Count money and plan pretend purchases.', 'Skaiti naudu un plāno izdomātus pirkumus.', 'Считай деньги и планируй учебные покупки.')],
   ['capacity', T('Capacity and volume', 'Ietilpība un tilpums', 'Вместимость и объём'), 'cooking-pot', T('Measure liquids and explore volume.', 'Mēri šķidrumus un izpēti tilpumu.', 'Измеряй жидкости и исследуй объём.')],
 ];
-export const EVERYDAY_TOPIC_IDS = definitions.map(([id]) => id);
 const titles = {
   time: [
     [T('Whole hours', 'Pilnas stundas', 'Полные часы'), T('Half past', 'Pusstundas', 'Половина часа'), T('Quarter hours', 'Ceturtdaļstundas', 'Четверти часа'), T('Hours between events', 'Stundas starp notikumiem', 'Часы между событиями'), T('Later on the clock', 'Vēlāk pulkstenī', 'Время позже')],

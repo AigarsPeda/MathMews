@@ -388,8 +388,7 @@ function FractionParts({ plan, onSolutionShown }: { plan: FractionRevealPlan; on
             <View style={[styles.equationSlot, { minHeight: Math.max(34, (viewport ? 36 : 60) * fontScale) }]} testID="fraction-solution-equation">
               {stripReading ? <ProofCaption text={final} /> : <StackedEquation value={final} />}
             </View>
-          </ProofFinale> : null : <ProofCaption text={running}
-            reserveTexts={[cutCaption, shadeCaption]} />}
+          </ProofFinale> : null : <ProofCaption text={running} />}
         </View>
       </PlayProofCaption> : null}
     </View>

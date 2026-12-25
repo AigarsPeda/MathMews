@@ -2,7 +2,6 @@
 import sys
 from pathlib import Path
 import bpy
-from mathutils import Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 sys.path.insert(0,str(Path(__file__).parent))

@@ -23,7 +23,7 @@ export function Caption({ strong = false, style, ...props }: TextProps & { stron
 }
 
 /** One current caption. Let native text wrap the full phrase or equation at Dynamic Type sizes. */
-export function ProofCaption({ text }: { text: string; /** @deprecated The current caption measures itself. */ reserveTexts?: readonly string[] }) {
+export function ProofCaption({ text }: { text: string }) {
   const { settled } = useContext(ProofPlaybackContext);
   const line = text.replace(/[\r\n]+/g, ' ').trim();
   return <View accessible={!!line} accessibilityRole="text" accessibilityLabel={line} style={styles.lane}>

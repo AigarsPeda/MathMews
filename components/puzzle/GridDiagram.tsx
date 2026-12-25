@@ -4,7 +4,7 @@ import { MoveChips, VisitedFaces, moveChips } from './help/HelpGridMoves';
 import { useModelStage } from './kit/ModelStage';
 import { UnknownWell } from './kit/PuzzleKit';
 import { GridPoint } from './GridPoint';
-import { PuzzleObjectImage } from './PuzzleObjectImage';
+import { DiagramIcon } from './kit/DiagramIcon';
 import { canSnapshotCanvas, useModelPaint } from './counting/useModelPaint';
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -94,6 +94,7 @@ export function GridDiagram({ model, onSolutionShown, instruction, cellCue, rend
     x: pad + pitch * pose.value.x, y: pad + pitch * pose.value.y - Shape.lip / 2,
   }));
   const diameter = pitch - Shape.space.seam - Shape.lip;
+  const tokenSize = Math.round(diameter * .72);
   const marker = useAnimatedStyle(() => ({ transform: [
     { translateX: pad + pitch * pose.value.x - diameter / 2 }, { translateY: pad + pitch * pose.value.y - (Shape.lip + diameter) / 2 },
     { rotate: `${pose.value.angle}rad` }, { scaleX: pose.value.scaleX }, { scaleY: pose.value.scaleY },
@@ -160,7 +161,7 @@ export function GridDiagram({ model, onSolutionShown, instruction, cellCue, rend
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, width: diameter, height: diameter }, marker]}>
         {/* A story object sits on a white face with the usual teal rim, so a teal ball or a violet mouse stays visible. */}
         <GridPoint diameter={diameter} hue={help && done ? Quantity.amber : !help && model.token ? TOKEN_FACE : Quantity.teal} label={help || model.token ? undefined : "→"}>
-          {!help && model.token && <PuzzleObjectImage object={model.token} size={Math.round(diameter * .72)} />}
+          {!help && model.token && tokenSize > 0 && <DiagramIcon name={model.token} size={tokenSize} />}
         </GridPoint>
       </Animated.View>
       {/* The cell numbers sit above the marker, so a number is always readable, on the board or on the token. */}

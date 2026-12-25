@@ -236,8 +236,7 @@ function FractionLineProof({ route, onSolutionShown }: { route: HopRoute & { div
       {settled && !fractionAttempt ? <PlayProofCaption>
         <View nativeID="play-proof-equation" testID="play-proof-equation" style={styles.equationSlot}>
           {divisions ? fractionEquation : <View testID="line-solution-equation">
-            <ProofCaption text={landingEquation(route, landed, settled)}
-              reserveTexts={stops.flatMap((_, index) => [landingEquation(route, index), landingEquation(route, index, false)])} />
+            <ProofCaption text={landingEquation(route, landed, settled)} />
           </View>}
         </View>
       </PlayProofCaption> : null}

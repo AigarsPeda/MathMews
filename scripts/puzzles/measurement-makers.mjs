@@ -6,13 +6,7 @@ import { lvCount, ruForm } from './count-forms.mjs';
  * Puzzle makers for the hard measurement path (wave 7). Every answer and wrong choice is computed from the quantities.
  * `r` asks for another way to answer: 'c' three new choices, 'w' typed, 'j' judge Minka's value.
  */
-export { W, lvCount, ruForm };
-
-/** "6 squares" as a nominative count in each language. */
-export const squares = n => ({ en: `${n} ${n === 1 ? 'square' : 'squares'}`, lv: `${n} ${lvCount(n, 'rūtiņa', 'rūtiņas')}`, ru: `${n} ${ruForm(n, 'клетка', 'клетки', 'клеток')}` });
-export const units = n => ({ en: `${n} ${n === 1 ? 'unit' : 'units'}`, lv: `${n} ${lvCount(n, 'vienība', 'vienības')}`, ru: `${n} ${ruForm(n, 'единица', 'единицы', 'единиц')}` });
-/** A decimal is written with a comma in Latvian and Russian. */
-export const dec = n => ({ en: String(n), lv: String(n).replace('.', ','), ru: String(n).replace('.', ',') });
+export { W };
 
 /** Three different answers, the right one first. */
 function list(answer, wrong, where) {

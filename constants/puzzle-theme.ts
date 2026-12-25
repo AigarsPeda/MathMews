@@ -116,37 +116,6 @@ export const Motion = {
 
 /** Landing character for pieces that arrive (coins, tiles, markers, pans). */
 export const LandSpring = { damping: 14, stiffness: 220, mass: 0.8 } as const;
-/** Shared materials for learning diagrams; geometry and scales remain exact. */
-export const DiagramColors = {
-  highlight: '#FFFFFF00',
-  empty: Ink.guide,
-  glass: Quantity.teal.soft,
-  glassEdge: Quantity.teal.edge,
-  waterTop: Quantity.teal.fill,
-  waterLine: Quantity.teal.edge,
-  gold: Quantity.amber.fill,
-  goldLight: Quantity.amber.light,
-  goldEdge: Quantity.amber.edge,
-  geometrySurface: Quantity.teal.soft,
-  geometryGrid: Quantity.teal.grid,
-  geometryFill: Quantity.teal.fill,
-  geometryEdge: Quantity.teal.edge,
-  // Stable family colors apply to both the model and its worked examples.
-  fractionSurface: Quantity.violet.soft,
-  fractionGrid: Quantity.violet.grid,
-  fractionFill: Quantity.violet.fill,
-  fractionEdge: Quantity.violet.edge,
-  decimalSurface: Quantity.amber.soft,
-  decimalGrid: Quantity.amber.grid,
-  decimalFill: Quantity.amber.fill,
-  decimalEdge: Quantity.amber.edge,
-  solidTop: '#E4D8F2',
-  solidFront: '#B89AD5',
-  solidSide: '#9070B2',
-} as const;
-
-/** Nested model corners share a centre: inner radius = outer radius − inset. */
-export const DiagramFrameMetrics = { outerRadius: 12, inset: 6 } as const;
 
 /** The topic trail's tabletop palette; other puzzle screens retain their own surfaces. */
 export const TopicPathColors = {

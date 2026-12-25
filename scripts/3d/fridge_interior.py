@@ -1,5 +1,4 @@
 """Hinged main fridge door and recessed interior, shared by native/shop builders."""
-import bpy
 
 
 def add_fridge_interior(h, width, depth, bottom, top, front, hinge_x, door_parts):

@@ -9,7 +9,7 @@ import { useProofAnnouncement } from '../counting/useProofAnnouncement';
 import { ProofCaption } from '../kit/Focus';
 import { EntryBuild } from '../kit/PracticeAffordances';
 import { useRevealBeats } from '../kit/useRevealBeats';
-import { PuzzleObjectImage } from '../PuzzleObjectImage';
+import { DiagramIcon } from '../kit/DiagramIcon';
 import { PuzzleText as Text } from '../PuzzleText';
 import { DiagramSurface } from './DiagramSurface';
 import { ProofWindow } from './ProofWindow';
@@ -87,7 +87,7 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
   const pictureSize = Math.round(cell * .86);
   const picture = (row: number, at: number, index: number) => <View key={`${row}-${at}`} style={{ width: cell }}>
     <View style={[styles.picture, { height: cell, opacity: stepsBack(row, at) ? .25 : 1 }]}>
-      <EntryBuild index={index}><PuzzleObjectImage object={model.rows[row].object!} size={pictureSize} /></EntryBuild>
+      <EntryBuild index={index}><DiagramIcon name={model.rows[row].object!} size={pictureSize} /></EntryBuild>
     </View>
     <CountNumber value={numberAt(row, at)} />
   </View>;
@@ -106,7 +106,7 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
 
   const chart = <View ref={drawing} collapsable={false} nativeID={modelID} testID={modelID} style={[styles.tray, compactProof && styles.tightTray]}>
     {model.key !== undefined && model.rows[0].object && <View accessible accessibilityLabel={t('pictograph.key', { value: model.key })} style={styles.key}>
-      <PuzzleObjectImage object={model.rows[0].object} size={pictureSize} />
+      <DiagramIcon name={model.rows[0].object} size={pictureSize} />
       <Text style={styles.keyText}>= {model.key}</Text>
     </View>}
     {width > 0 && (mixed ? <View accessible accessibilityRole="image"
@@ -115,7 +115,7 @@ export function PictureChart({ model, submitted, onSolutionShown }: { model: Pic
       <View {...hidden} style={[styles.pictures, styles.mixed, { width: columns * cell }]}>{places.map((place, i) => picture(place.row, place.at, i))}
         {repeats && <View testID="pattern-next-place" style={{ width: cell }}>
           {settled && solving ? <View style={[styles.nextFilled, { height: cell }]}>
-            <PuzzleObjectImage object={model.rows[nextRow!].object!} size={pictureSize} />
+            <DiagramIcon name={model.rows[nextRow!].object!} size={pictureSize} />
           </View> : <UnknownWell style={{ minWidth: 0, minHeight: cell, marginHorizontal: 1 }} />}
           <CountNumber value={settled && solving ? line.length % (model.unit ?? 1) + 1 : undefined} />
         </View>}

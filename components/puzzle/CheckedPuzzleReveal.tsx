@@ -59,7 +59,7 @@ function AnswerCaption({ snapshot, mode, onSolutionShown }: Props) {
   const label = submittedLabel(snapshot, t, i18n?.language?.split('-')[0]);
   const checked = mode === 'worked' ? snapshot.puzzle.explanation : t('play.answerLabel', { answer: label });
   const puzzle: typeof snapshot.puzzle & { fullnessPicture?: FullnessModel } = snapshot.puzzle;
-  return <RevealSurface beats={beats}>{puzzle.fullnessPicture && <FullnessPicture model={puzzle.fullnessPicture} />}<ProofCaption text={beats.landed ? checked : label} reserveTexts={[label, checked]} /></RevealSurface>;
+  return <RevealSurface beats={beats}>{puzzle.fullnessPicture && <FullnessPicture model={puzzle.fullnessPicture} />}<ProofCaption text={beats.landed ? checked : label} /></RevealSurface>;
 }
 
 function CheckedLimit({ snapshot, onSolutionShown }: Props) {

@@ -1,5 +1,6 @@
 // Run via render-loading.sh from the project root, with @napi-rs/canvas and sharp >= 0.34 installed.
 const assert = require('node:assert/strict');
+const { Buffer } = require('node:buffer');
 const path = require('node:path');
 const fs = require('node:fs');
 const { createRequire } = require('node:module');

@@ -222,7 +222,6 @@ export type DeskDecorationId = keyof typeof DESK_DECORATION_CATALOG;
 export type ComputerDecorationId = keyof typeof COMPUTER_DECORATION_CATALOG;
 export type ConsoleDecorationId = keyof typeof CONSOLE_DECORATION_CATALOG;
 export type LavaLampDecorationId = keyof typeof LAVA_LAMP_DECORATION_CATALOG;
-export type JapaneseDecorationId = keyof typeof JAPANESE_DECORATION_CATALOG;
 export type AnimatedDecorationId = keyof typeof ANIMATED_DECORATION_CATALOG;
 export type CatDecorationId = keyof typeof CAT_DECORATION_CATALOG;
 

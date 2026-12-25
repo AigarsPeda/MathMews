@@ -546,7 +546,7 @@ for (const [columns, rows] of [[10, 1], [1, 10], [5, 2]]) {
 }
 const { ProofCaption } = loadKitComponent('Focus');
 for (const text of ['8', '12', '10:15 − 45 minutes = 09:30', '08:45 + 30 minutes = 09:15']) {
-  const lane = ProofCaption({ text, reserveTexts: ['8', '12'] });
+  const lane = ProofCaption({ text });
   const visible = lane.props.children;
   assert.equal(lane.props.accessibilityLabel, text);
   assert.equal(visible.type, 'View', 'Replace the caption in place at landing');
@@ -558,8 +558,4 @@ for (const text of ['8', '12', '10:15 − 45 minutes = 09:30', '08:45 + 30 minut
 }
 console.log('Verified layout preparation before playback, same-render captions, and ten equal pieces with four-point gaps and three-point bottom lips.');
 
-const { LinkedDetail } = loadKitComponent('DenseLayout', { './ProofFeedback': { ProofPlaybackContext: { playback: true } }, './Focus': {} });
-const drawings = [];
-LinkedDetail({ groups: [0, 1], active: 0, renderOverview: groups => groups, renderGroup: (i, size) => drawings.push([i, size]) });
-assert.deepEqual(drawings, [[0, 'overview'], [1, 'overview']]);
-console.log('Verified per-attempt and replay paint gates, stale acknowledgements, wrapping caption and overview-only checked proofs.');
+console.log('Verified per-attempt and replay paint gates, stale acknowledgements and wrapping captions.');

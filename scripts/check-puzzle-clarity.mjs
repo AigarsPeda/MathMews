@@ -84,7 +84,7 @@ assert.equal(packNodes[0].props.accessibilityLabel, '4 apples in one pack. The w
 assert.match(fs.readFileSync('components/puzzle/everyday/MoneyPurse.tsx','utf8'),/model\.task === 'unit' \? formatPriceTicket\(model\.prices\[0\]/,'Show the whole pack price once, in the lane above the purse');
 assert.ok(!packNodes.some(n=>['50c','€0.50'].includes(n.props.children)),'Do not print the unit-price answer');
 const contextNodes=nodes(render('components/puzzle/PuzzleContextObjects.tsx','PuzzleContextObjects',{objects:[{object:'ribbon',count:8,role:'start'},{object:'ribbon',count:5,role:'add'}]}));
-assert.equal(contextNodes.filter(n=>n.type==='PuzzleObjectImage').length,13,'Show every object in small given groups');
+assert.equal(contextNodes.filter(n=>n.type==='DiagramIcon' && n.props.name==='ribbon').length,13,'Show every object in small given groups');
 assert.ok(contextNodes.some(n=>n.props.accessibilityLabel==='At the start 8 ribbons'));
 assert.ok(contextNodes.some(n=>n.props.accessibilityLabel==='Added 5 ribbons'));
 assert.ok(!contextNodes.some(n=>n.props.accessibilityLabel?.includes('13')),'Do not label the solved sum');

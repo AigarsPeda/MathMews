@@ -395,14 +395,8 @@ export function BarChart({
   const { traceRead, extremeGuide, gapInset, remainder } = useBarGuides(reveal, plan, {
     plotLeft, axisWidth, plotWidth, plotHeight, labelHeight, readIndex,
   });
-  const captions = Array.from({ length: count + 1 }, (_, n) =>
-    n === count ? solution.caption : "",
-  );
-  useProofAnnouncement(
-    beats,
-    landed === count ? solution.caption : "",
-    solving,
-  );
+  const caption = landed === count ? solution.caption : "";
+  useProofAnnouncement(beats, caption, solving);
   return (
     <DiagramSurface beats={beats} playing={solving}>
       <View style={styles.wrap}>
@@ -850,10 +844,7 @@ export function BarChart({
                 testID="bar-solution-caption"
                 style={{ alignSelf: "stretch" }}
               >
-                <ProofCaption
-                  text={settled ? solution.caption : captions[landed]}
-                  reserveTexts={[...captions, solution.caption]}
-                />
+                <ProofCaption text={settled ? solution.caption : caption} />
               </View>
             </ProofEquationSlot>
           )

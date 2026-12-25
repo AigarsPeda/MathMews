@@ -328,7 +328,7 @@ export function ClockDiagram({ model, clockInput, clockAttempt, elapsedUnit, onS
           <ProofEquationSlot settled={settled}>
             <View testID="clock-solution-caption" style={styles.caption}>
               <View testID={read ? 'clock-solution-time' : 'clock-solution-duration'}>
-                {help ? <ProofLine readout caption={caption} equation={settled ? final : undefined} /> : <ProofCaption text={caption} reserveTexts={[final]} />}
+                {help ? <ProofLine readout caption={caption} equation={settled ? final : undefined} /> : <ProofCaption text={caption} />}
               </View>
             </View>
           </ProofEquationSlot>

@@ -1,3 +1,4 @@
+import { createGameLoader } from './game-loader.mjs';
 import { readPuzzles } from './puzzles/catalog.mjs';
 /** The pictures must represent the authored quantities without overlap or answer hints. */
 import assert from 'node:assert/strict';
@@ -6,9 +7,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 const en=['easy','medium','hard'].flatMap(t=>readPuzzles('en', t));
 const lv=['easy','medium','hard'].flatMap(t=>readPuzzles('lv', t));
-const module={exports:{}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('utils/quantity-task-scene.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports});
-const {getQuantityTaskTokens,getQuantityTaskHeight}=module.exports;
+const load = createGameLoader();
+const { getQuantityTaskTokens, getQuantityTaskHeight } = load('@/utils/quantity-task-scene');
 let illustrated=0;
 for(const puzzle of en){
  const counterpart=lv.find(p=>p.id===puzzle.id);
@@ -49,26 +49,52 @@ for(const puzzle of en){
   for(const value of [puzzle.payload.optionA,puzzle.payload.optionB])assert.ok(Number.isInteger(Number(value))&&Number(value)>=0&&Number(value)<=24);
  }
 }
-// Render the actual tray component. Empty cells stay present on both choices.
-const jsx=(type,props)=>({type,props});
-const component={exports:{}};
-vm.runInNewContext(ts.transpileModule(fs.readFileSync('components/puzzle/PuzzleObjectImage.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{
- module:component,exports:component.exports,require:id=>{
-  if(id==='react/jsx-runtime')return{jsx,jsxs:jsx};
-  if(id==='react')return{useState:initial=>[initial,()=>{}]};
-  if(id==='react-native')return{View:'View',StyleSheet:{create:s=>s,absoluteFill:{}}};
-  if(id==='./kit/PracticeAffordances')return{EntryBuild:'EntryBuild'};
-  if(id==='./kit/DiagramIcon')return{DiagramIcon:'DiagramIcon'};
-  throw new Error(id);
- }
-});
-function nodes(node){return Array.isArray(node)?node.flatMap(nodes):node?.props?[node,...nodes(node.props.children)]:[];}
-const {PuzzleObjectCollection,PuzzleObjectImage}=component.exports;
-for(const [a,b] of [[3,8],[7,19],[12,18]]){
- const trays=[a,b].map(count=>PuzzleObjectCollection({object:'mouse',count,capacity:Math.max(a,b)}));
- assert.deepEqual(trays[0].props.style,trays[1].props.style,'Different quantities use identical object sizes');
- assert.ok(trays.every(tray=>!nodes(tray).some(n=>n.type==='Image')),'No extra frame image around the counted objects');
- for(const [i,count]of [a,b].entries())assert.equal(nodes(trays[i]).filter(n=>n.type===PuzzleObjectImage).length,count);
+// Exercise the Skia trays used by both the question and its worked solution.
+const jsx = (type, props) => ({ type, props });
+const mocks = {
+  'react/jsx-runtime': { jsx, jsxs: jsx },
+  react: { useState: initial => [initial, () => {}] },
+  'react-native': { View: 'View', Image: 'Image', StyleSheet: { absoluteFill: {} }, useWindowDimensions: () => ({ width: 320 }) },
+  'react-native-reanimated': { useSharedValue: value => ({ value }) },
+  'react-i18next': { useTranslation: () => ({ t: key => key }) },
+  '@shopify/react-native-skia': { Canvas: 'Canvas', Group: 'Group', RoundedRect: 'RoundedRect', useCanvasRef: () => null },
+  '@/components/puzzle/art/icons': { icons: { mouse: 'Mouse' } },
+  '@/constants/puzzle-theme': load('@/constants/puzzle-theme'),
+  './QuantityPractice': { QuantityEntryBuild: 'Entry', useFirstQuantityEncounter: () => false },
+  './QuantityStage': { QuantityStage: 'Stage' },
+  './useModelPaint': { useModelPaint() {} },
+  '../kit/PracticeAffordances': { IdleHint: 'IdleHint' },
+  '../kit/proofHaptics': { landTick() {} },
+};
+const component = { exports: {} };
+const source = fs.readFileSync('components/puzzle/counting/CompareTrays.tsx', 'utf8');
+vm.runInNewContext(ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+}).outputText, { module: component, exports: component.exports, require: id => mocks[id] });
+function nodes(node) {
+  if (Array.isArray(node)) return node.flatMap(nodes);
+  return node?.props ? [node, ...nodes(node.props.children)] : [];
+}
+for (const counts of [[3, 8], [19, 7], [12, 18]]) {
+  for (const worked of [false, true]) {
+    const tree = component.exports.CompareTrays({ counts, object: 'mouse', selected: null, worked,
+      beats: worked ? { settled: true } : undefined });
+    const canvas = nodes(tree).find(n => n.type === 'Canvas');
+    const trays = canvas.props.children;
+    assert.equal(trays.length, 2);
+    const sizes = new Set();
+    for (const [i, count] of counts.entries()) {
+      const pieces = nodes(trays[i]).filter(n => n.props.children?.type === 'Mouse');
+      assert.equal(pieces.length, count, `Tray ${i} must show ${count} objects`);
+      for (const piece of pieces) {
+        const scale = piece.props.transform.find(t => 'scale' in t)?.scale;
+        assert.ok(scale > 0, 'Illustrations must be visible');
+        sizes.add(scale);
+      }
+    }
+    assert.equal(sizes.size, 1, 'Both trays use the same object size');
+    assert.ok(!nodes(tree).some(n => n.type === 'Image'), 'No extra frame image around the counted objects');
+  }
 }
 // Every authored object has a vector illustration; models never fall back to bitmaps.
 const objectType=fs.readFileSync('types/puzzle-object.ts','utf8');
