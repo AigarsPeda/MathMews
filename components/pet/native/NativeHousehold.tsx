@@ -5,11 +5,12 @@ import { RenderCallbackContext, useFilamentContext, useModel } from 'react-nativ
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
 import { residentLanes } from '@/utils/native-cat-traffic';
-import { residents, type Floor, type Scene } from '@/utils/household';
+import { residents, roomAt, type Floor, type Scene } from '@/utils/household';
 import type { LeafFall } from '@/utils/household-attention';
 import { outfitAt } from '@/utils/household-bedtime';
 import { rearrangeHousehold } from '@/utils/household-layout';
-import { nextBeat, type Schedule } from '@/utils/household-routine';
+import { householdActions, seatId, sharedChoices, type HouseholdControls } from '@/utils/household-tasks';
+import { nextBeat, queueHouseholdTask, type Schedule } from '@/utils/household-routine';
 import { advanceInvitation, type Invitation, type PuzzleClock } from '@/utils/household-invitation';
 import { handTargets, propsAt, pieces, nightPieces, type Appliance } from '@/utils/household-props';
 import {
@@ -17,12 +18,14 @@ import {
   avoidOccupant,
   beginScene,
   residentPoint,
+  sofaClock,
   speakingPerson,
   type Playback,
 } from '@/utils/household-motion';
 import {
   blendFingers,
   eyelids,
+  facialPose,
   fingerWeights,
   followAction,
   invitePlayer,
@@ -35,11 +38,13 @@ import { braceOnSeat, clearWaist, climbPosture, reachHouseholdProps } from '@/ut
 import { feetForPose, plantHouseholdFeet, residentRise } from '@/utils/native-household-legs';
 import type { Vec3 } from '@/utils/native-room-geometry';
 import { worldTime, type WorldClock } from '@/utils/world-clock';
-import { useHouseholdActor, type HouseholdOutfit } from './use-household-actor';
+import { useHouseholdActor, type HouseholdOutfit, type RegisterResident } from './use-household-actor';
 import { useModelShadows } from './use-model-shadows';
 
 export type HouseholdLine = { key: string; point: Vec3; puzzle?: boolean };
 type Props = {
+  controls?: HouseholdControls;
+  registerPickEntities?: RegisterResident;
   outfits?: Partial<Record<HouseholdOutfit['person'], HouseholdOutfit>>;
   viewport?: ISharedValue<RoomViewport>;
   puzzleClock?: ISharedValue<PuzzleClock>;
@@ -63,6 +68,8 @@ function hasDishes(trip: Scene['trips']['alex']) {
 
 export const NativeHousehold = memo(function NativeHousehold({
   outfits,
+  controls,
+  registerPickEntities,
   floor,
   trafficLanes,
   viewport,
@@ -78,8 +85,8 @@ export const NativeHousehold = memo(function NativeHousehold({
 }: Props) {
   'use no memo';
   const { rugs } = floor;
-  const alex = useHouseholdActor('alex', outfits?.alex);
-  const mia = useHouseholdActor('mia', outfits?.mia);
+  const alex = useHouseholdActor('alex', outfits?.alex, registerPickEntities);
+  const mia = useHouseholdActor('mia', outfits?.mia, registerPickEntities);
   const maple = useHouseholdActor('maple');
   const ball = useModel(require('@/assets/3d/native/toy-orangeBall.glb'));
   const toy = ball.state === 'loaded' ? ball.rootEntity : undefined;
@@ -141,11 +148,11 @@ export const NativeHousehold = memo(function NativeHousehold({
   // Planning is infrequent and happens on JS. Camera changes, clock ticks
   // and a cat crossing a room boundary do not interrupt a scene.
   const plan = useCallback(
-    (reset = false) => {
+    (reset = false, tapped = false) => {
       const before = playback.value;
       const old = currentScene.current;
-      if (!reset && !before?.request) return;
-      if (!reset && old && before?.request && before.request !== 'next') {
+      if (!reset && !tapped && !before?.request) return;
+      if (!reset && !tapped && old && before?.request && before.request !== 'next') {
         const result = avoidOccupant(layout.current, old, before, before.request, cat.value);
         currentScene.current = result.scene;
         command.value = result.scene;
@@ -160,15 +167,22 @@ export const NativeHousehold = memo(function NativeHousehold({
         reset ? undefined : old,
         reset ? undefined : before
       );
+      if (reset && schedule.current?.requests?.length) next.schedule.requests = schedule.current.requests;
       schedule.current = next.schedule;
       const scene = next.scene;
+      for (const { task, success } of next.results) controls?.notify(task, success ? 'finished' : 'blocked');
+      for (const id of ['alex', 'mia'] as const) {
+        const task = scene?.trips[id].errand?.task;
+        if (task && !(task.person === 'both' && id === 'mia') && task !== old?.trips[id].errand?.task)
+          controls?.notify(task, 'started');
+      }
       currentScene.current = scene;
       command.value = scene;
-      playback.value = scene && beginScene(scene, reset ? undefined : playback.value);
+      playback.value = scene && beginScene(scene, reset ? undefined : before);
       still.value = false;
       placed.value = false;
     },
-    [cat, command, playback, placed, still]
+    [cat, command, controls, playback, placed, still]
   );
   const request = useMemo(() => Worklets.createRunOnJS(plan), [plan]);
   useEffect(() => {
@@ -186,17 +200,79 @@ export const NativeHousehold = memo(function NativeHousehold({
     playback.value = updated.playback;
   }, [cat, command, floor, plan, playback]);
 
-  // Reduced motion still follows the game clock, in static snapshots.
   useEffect(() => {
-    if (!active || !reduceMotion || !clock) return;
+    if (!controls) return;
+    controls.current = {
+      options(room, id) {
+        const person = id === 'resident:alex' ? 'alex' : id === 'resident:mia' ? 'mia' : undefined;
+        const targetId = person ? undefined : id;
+        const at = person && playback.value?.actors[person].position;
+        if (at) room = roomAt(at)?.id ?? room;
+        const current = schedule.current;
+        const actions = current
+          ? householdActions(room, layout.current, current.layout, currentScene.current?.inventory.stations, targetId)
+          : [];
+        return {
+          room,
+          targetId,
+          person,
+          actions,
+          shared: current ? sharedChoices(room, layout.current, targetId) : [],
+        };
+      },
+      seats() {
+        const trips = currentScene.current?.trips;
+        return trips ? [trips.alex, trips.mia].flatMap((trip) => (trip.sit && trip.support && !trip.rise ? [trip.support] : [])) : [];
+      },
+      assign(order) {
+        if (!schedule.current) return;
+        const catSeat = seatId(order) ? controls.catSeat() : undefined;
+        const task = catSeat ? { ...order, catSeat } : order;
+        schedule.current = queueHouseholdTask(schedule.current, task, currentScene.current);
+        plan(false, true);
+        if (schedule.current.requests?.includes(task)) {
+          const waking = (['alex', 'mia'] as const).some(
+            (id) =>
+              (task.person === id || task.person === 'both') &&
+              currentScene.current?.trips[id].errand?.night?.kind === 'wake'
+          );
+          controls.notify(task, waking ? 'waking' : 'rising');
+        }
+      },
+    };
+    return () => {
+      controls.current = undefined;
+    };
+  }, [controls, plan, playback]);
+
+  // With motion reduced, render only static stops. Advance the same routes
+  // and hand-offs in small batches on JS while a command is outstanding.
+  useEffect(() => {
+    if (!active || !reduceMotion) return;
     const sync = () => {
-      const hour = (worldTime(clock) / 3600000) % 24;
-      if ((hour < 6 || hour >= 23) !== currentScene.current?.night) plan(true);
+      const scene = currentScene.current;
+      let frame = playback.value;
+      if (!scene || !frame) return;
+      const assigned = scene.trips.alex.errand?.task || scene.trips.mia.errand?.task;
+      const hour = clock ? (worldTime(clock) / 3600000) % 24 : 9;
+      if (
+        !scene.overnight &&
+        !assigned &&
+        !schedule.current?.requests?.length &&
+        (hour < 6 || hour >= 23) !== scene.night
+      )
+        return plan(true);
+      if ((scene.night && !schedule.current?.requests?.length) || (!assigned && !schedule.current?.requests?.length))
+        return;
+      const point = cat.value;
+      for (let i = 0; i < 60 && !frame.request; i++) frame = advanceScene(scene, frame, 1 / 15, point);
+      playback.value = frame;
+      if (frame.request) plan();
     };
     sync();
-    const timer = setInterval(sync, 1000);
+    const timer = setInterval(sync, 250);
     return () => clearInterval(timer);
-  }, [active, reduceMotion, clock, plan]);
+  }, [active, reduceMotion, clock, plan, playback, cat]);
   RenderCallbackContext.useRenderCallback(
     ({ timeSinceLastFrame }) => {
       'worklet';
@@ -256,13 +332,23 @@ export const NativeHousehold = memo(function NativeHousehold({
       };
       const evening = !!(a.errand?.night || b.errand?.night);
       const placements =
-        all || evening || a.carrying || b.carrying || a.errand?.item || b.errand?.item
+        all ||
+        evening ||
+        a.screen ||
+        b.screen ||
+        a.contact ||
+        b.contact ||
+        a.carrying ||
+        b.carrying ||
+        a.errand?.item ||
+        b.errand?.item
           ? propsAt(scene, frame, rise, rugs)
           : undefined;
       const view = active && !reduceMotion ? viewport?.value : undefined;
       const prior = invitation.value;
       const cue = advanceInvitation(prior, puzzleClock, scene, frame, points, view, timeSinceLastFrame);
       if (cue || prior) invitation.value = cue;
+      const speaker = active && !reduceMotion ? speakingPerson(scene, frame) : undefined;
       for (const id of residents) {
         const { root, animator, hidden, legs, arms, garment, folds, layers, wearing } = models[id];
         if (!root || !animator) continue;
@@ -300,7 +386,8 @@ export const NativeHousehold = memo(function NativeHousehold({
               transformManager.setTransform(pair.day, outfit & pair.mask ? off : identity);
               transformManager.setTransform(pair.night, outfit & pair.mask ? identity : off);
             }
-            transformManager.setTransform(layers.eyes, outfit & 1 && !(outfit & 8) ? identity : off);
+            // Both outfits share the same eyes and deforming eyelids.
+            transformManager.setTransform(layers.eyes, identity);
             wearing.value = outfit;
           }
         }
@@ -316,21 +403,21 @@ export const NativeHousehold = memo(function NativeHousehold({
           const origin: Vec3 = [p[0], y, p[2]];
           if (actor.turn) lookIntoTurn(transformManager, arms, actor.turn);
           const item = trip.errand?.item;
-          followAction(transformManager, arms, actor, item && placements?.result[item]?.p);
+          followAction(transformManager, arms, actor, item && placements?.result[item]?.p, trip);
           if (cue?.id === id) invitePlayer(transformManager, arms, actor, cue.elapsed, cue.reply);
-          if (scene.sofaChat || actor.relaxed || actor.clip === 'eat') {
+          if (scene.sofaChat || trip.screen || actor.relaxed || actor.clip === 'eat') {
             const partner = id === 'alex' ? 'mia' : 'alex';
             const peer = points[partner];
             const side = (peer[0] - p[0]) * Math.cos(actor.heading) - (peer[2] - p[2]) * Math.sin(actor.heading);
             quietPosture(transformManager, arms, id, actor, trip, Math.max(-1, Math.min(1, side)));
-            if (scene.sofaChat)
+            if (scene.sofaChat && !trip.screen)
               seatedConversation(
                 transformManager,
                 arms,
                 id,
                 side > 0 ? 1 : -1,
-                actor.elapsed,
-                frame.actors[partner].elapsed
+                sofaClock(frame, id),
+                sofaClock(frame, partner)
               );
           }
           const holding =
@@ -362,7 +449,7 @@ export const NativeHousehold = memo(function NativeHousehold({
             );
         }
         if (id !== 'maple') {
-          const { fingers, grip, eyes, blink } = models[id];
+          const { fingers, grip, eyes, faces, expression } = models[id];
           const trip = scene.trips[id];
           if (fingers) {
             const previous = grip.value;
@@ -382,19 +469,29 @@ export const NativeHousehold = memo(function NativeHousehold({
             }
             if (changed) grip.value = next;
           }
-          if (eyes && wearing.value & 1 && !(wearing.value & 8)) {
-            const value = reduceMotion ? 0 : eyelids(id, actor, trip);
-            if (value !== blink.value || reappeared || all) {
-              renderableManager.setMorphWeights(eyes, [value], 0);
-              blink.value = value;
+          if (eyes) {
+            const asleep = !!(wearing.value & 8);
+            const blink = asleep ? 1 : reduceMotion ? 0 : eyelids(id, actor, trip);
+            const head = faces?.[wearing.value & 1];
+            const fresh = reappeared || all || !!((previousOutfit ^ wearing.value) & 1);
+            const was = expression.value;
+            const pose = facialPose(
+              actor, speaker === id, cue?.id === id, asleep, reduceMotion, reappeared ? [] : was, timeSinceLastFrame
+            );
+            const changed = fresh || pose.some((weight, i) => weight !== was[i]);
+            if (head && changed) renderableManager.setMorphWeights(head, pose, 0);
+            if (fresh || blink !== was[4] || pose[1] !== was[1]) {
+              const lids = head ? [blink, (1 - blink) * pose[1]] : [blink];
+              renderableManager.setMorphWeights(eyes, lids, 0);
             }
+            if (changed || blink !== was[4]) expression.value = [...pose, blink];
           }
         }
         // The hem responds to the final world motion, including turns and steps.
         transformManager.setTransform(root, identity.rotate(actor.heading, [0, 1, 0]).translate([p[0], y, p[2]]));
         if (garment && legs) {
           // A new activity can start mid-stride. Preserve the fabric's
-          // momentum across the blend, including changes to eyes or glasses.
+          // momentum across the blend, including changes to the head layer.
           const fresh = reappeared || !!((previousOutfit ^ wearing.value) & 6) || reduceMotion || !active;
           const hem = models[id].hem;
           const job = scene.trips[id].errand?.night;
@@ -443,7 +540,6 @@ export const NativeHousehold = memo(function NativeHousehold({
       // Send two lines per exchange. The view projects the speaker's head
       // independently of the camera so panning doesn't restart a conversation.
       if (cue || scene.topic || spoken.value) {
-        const speaker = active && !reduceMotion ? speakingPerson(scene, frame) : undefined;
         const id = cue?.id ?? speaker ?? 'alex';
         const key = cue?.key ?? (speaker ? scene.topic + '.' + speaker : '');
         // A speaker can resume walking before an invitation expires.

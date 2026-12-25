@@ -63,7 +63,7 @@ const mocks = {
 const cache = new Map();
 function load(id) {
   if (id in mocks) return mocks[id];
-  if (id.startsWith('@/components/') || id.startsWith('@/pet-display/components/')) {
+  if ((id.startsWith('@/components/') && id !== '@/components/pet/household-menu') || id.startsWith('@/pet-display/components/')) {
     return new Proxy({}, { get: (_, name) => name });
   }
   if (!id.startsWith('@/') && !path.isAbsolute(id)) return new Proxy({}, { get: (_, name) => name });
@@ -694,6 +694,63 @@ assert.equal(emptyView.some(({ node }) => node.type === 'PetSpeechBubble'), fals
 const remoteCommands=[];
 const remoteProps={...travelProps,...mealProps,homeRoomId:'bedroom',placedToys:[ball],
   onRequestRoomCommand:(...args)=>remoteCommands.push(args)};
+// Open a second copy through the same apartment menu as the 3D picker.
+const residentTasks = [], promised = [], occupied = [];
+const furnished = render([sofa, { ...sofa, instanceId: 'other-sofa', offset: { x: -.3, y: .1 } }], {
+  ...remoteProps,
+  apartmentStore: { household: { catSeat: () => undefined, reserveCat: seat => promised.push(seat), current: {
+    options: (room, targetId) => ({ room, targetId, actions: ['rest', 'lie'], shared: [] }),
+    seats: () => occupied, assign: task => residentTasks.push(task),
+  } } },
+});
+const seatMenu = furnished.find(({ node }) => node.type === 'ApartmentRoom').node.props.menu('other-sofa');
+assert.equal(seatMenu.actions.length, 2);
+const [sit, lie] = seatMenu.actions;
+assert.deepEqual(Array.from(sit.choices, c => c.label), ['cat', 'alex', 'mia'].map(id => 'home.residents.' + id));
+assert.equal(lie.choices.length, 3);
+sit.choices[0].onPress();
+assert.deepEqual(remoteCommands.at(-1).slice(0, 3), ['bedroom', 'sofaSit', 'other-sofa']);
+assert.equal(residentTasks.length, 0);
+// The cat leaves the other end free, and that place is known at once.
+const place = remoteCommands.at(-1)[4];
+assert.ok(place.seatPosition);
+assert.ok(Math.abs(promised.at(-1)[1] - place.seatPosition[1]) < 1e-9);
+// With someone already there it takes the opposite end.
+const { apartmentOffset, translated } = load('@/utils/apartment-world');
+occupied.push(translated(place.seatPosition, apartmentOffset('bedroom')));
+sit.choices[0].onPress();
+const opposite = remoteCommands.at(-1)[4].seatPosition;
+assert.ok(Math.hypot(opposite[0] - place.seatPosition[0], opposite[2] - place.seatPosition[2]) > .43);
+remoteCommands.pop();
+occupied.length = 0;
+sit.choices[1].onPress();
+assert.equal(residentTasks.at(-1).person, 'alex');
+assert.equal(residentTasks.at(-1).targetId, 'other-sofa');
+assert.equal(remoteCommands.length, 1);
+// The TV can be selected in a room the cat has yet to travel to. The
+// residents use the screen ID while the cat gets that sofa and its heading.
+{
+  const selected = { ...sofa, decorationId: 'sofaBlueClassic', instanceId: 'wide', scale: 1.4 };
+  const tv = { decorationId: 'tvBigAniA', instanceId: 'screen', offset: { x: -.2, y: .2 } };
+  const requests = [];
+  const room = render([sofa, selected, tv], {
+    ...remoteProps, onRequestRoomCommand: (...args) => requests.push(args),
+    apartmentStore: { household: { catSeat: () => undefined, reserveCat() {}, current: {
+      seats: () => [], options: (room, targetId) => ({ room, targetId, actions: [],
+        shared: [{ action: 'watch', sofaId: selected.instanceId, screenId: tv.instanceId }] }),
+      assign: task => residentTasks.push(task),
+    } } },
+  });
+  const menu = room.find(({ node }) => node.type === 'ApartmentRoom').node.props.menu(tv.instanceId);
+  const watch = menu.actions.find(row => row.label === 'home.residents.watch');
+  assert.deepEqual(Array.from(watch.choices, c => c.label), ['cat', 'alex', 'mia'].map(id => 'home.residents.' + id));
+  watch.choices[0].onPress();
+  watch.choices[1].onPress();
+  assert.equal(residentTasks.at(-1).screenId, tv.instanceId);
+  assert.deepEqual(requests[0].slice(0, 3), ['bedroom', 'sofaSit', selected.instanceId]);
+  assert.ok(Number.isFinite(requests[0][4].seatHeading));
+  assert.equal(requests[0][4].seatPosition.length, 3);
+}
 const callableRoom=render([bowl,sofa],remoteProps);
 for(const [id,kind] of [['bowl','bowlEat'],['sofa','sofaSleep']]) {
   const object=decorationNode(callableRoom,id).node;

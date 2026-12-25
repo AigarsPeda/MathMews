@@ -8,6 +8,54 @@ Katrai ainai visos septiņos kritērijos jāsaņem vismaz 96 no 100 punktiem pir
 
 [Android pārbaude visām 52 ainām](parbaude-android.md) · [Ieraksts ar 52 nodaļām](ikdiena/parbaude-android-lv.mp4)
 
+## Aleksa un Mijas atjaunotās ainas
+
+Vērtēju jaunā eksporta kadrus un nekustīgos attēlus. Šajā tabulā ir mans vizuālais vērtējums par animācijām. Piecu AI vērtētāju padome atsevišķi vērtēja abu seju modeļus. Kadri skaitīti no 1 katras ainas sākumā. Ielādes ievadam ir 30 kadri sekundē un turpinājumam 15. Rezultātu ainās atsevišķu kadru ilgums atšķiras.
+
+iPhone 17 simulatorā latviešu valodā pārbaudīju spēles ielādes skatu, izvēlni un visas 31 rezultātu animācijas ar Aleksu vai Miju. Testa skatā palaidu spēles komponentus ar testa datiem. Katrai ainai XCTest sagaidīja pogu “Atskaņot vēlreiz”, nospieda to un pārbaudīja, vai poga pazūd un pēc atkārtojuma atgriežas. Visas 31 pārbaudes izdevās. Šī pārbaude attiecas uz atskaņotāju. Puzles atrisināšanu, līmeņa pabeigšanu un pāreju starp ainām pārbauda atsevišķi automatizētie testi.
+
+Visiem eksportiem pārbaudīti izmēri, caurspīdīgums, kadru skaits, atskaņošanas ilgumi un atkārtošanās režīms. Visiem rezultātu klipiem saglabāts sākotnējais katra kadra ilgums. Tādējādi replikas sākas tajos pašos animācijas kadros. Atsevišķi teksta parādīšanās laiku telefonā šajā pārbaudē nemērīju. Spēlē ir vēl 21 aina ar dzīvniekiem un rekvizītiem. To faili nav mainīti. Iepriekšējo Android pārbaudi šajā reizē neatkārtoju.
+
+| Aina | Stils | Sižets | Kustība | Emocijas | Mijiedarbība | Redzamība | Ritms | Vidēji | Pārbaudītā darbība |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| [Paslēpes](../../components/branding/media/paslepes.webp) | 98 | 98 | 96 | 98 | 97 | 98 | 97 | 97,4 | Kaķa ausis parādās ievadā. Pēc kārtas pievienojas Alekss un Mija, tad Maple. 136. kadrā salasāmas visas četras sejas. |
+| [Elpa](../../components/branding/media/paslepes-idle.webp) | 98 | 97 | 97 | 98 | 96 | 98 | 97 | 97,3 | 1. kadrs turpina ievada 144. kadru. Gaidot katrs mirkšķina citā laikā. Mijas zirgaste paliek aiz pleca. |
+| [Alekss un Mija](../../components/puzzle/result-scenes/media/alekss-mija.webp) | 98 | 98 | 98 | 98 | 99 | 99 | 98 | 98,3 | Ap 45. kadru abi saskatās. Pēc īsas pauzes Mija atsāk skatīties uz spēlētāju. Nekustīgais attēls pārcelts uz 45. kadru. |
+| [Mija un Maple](../../components/puzzle/result-scenes/media/mija-maple.webp) | 98 | 96 | 97 | 98 | 97 | 98 | 97 | 97,3 | Ap 48. kadru Mija liec galvu pret Maple. Zods neskārās apkaklei, stāvus viņa atgriežas līdz 95. kadram. |
+| [Alekss un kaķis](../../components/puzzle/result-scenes/media/alekss-kakis.webp) | 98 | 97 | 97 | 98 | 97 | 97 | 97 | 97,3 | Ap 48. kadru kaķis aizver acis un pieglaužas. Ausis un matu līnija saglabā savu kontūru. |
+| [Alekss un Maple](../../components/puzzle/result-scenes/media/alekss-maple.webp) | 98 | 97 | 97 | 98 | 97 | 98 | 97 | 97,4 | Ap 75. kadru abi noliec galvu. Starp sejām paliek neliela atstarpe. |
+| [Mija un kaķis](../../components/puzzle/result-scenes/media/mija-kakis.webp) | 98 | 97 | 97 | 98 | 97 | 97 | 97 | 97,3 | Ap 53. kadru Mija un kaķis saskatās virs galda. Aiz galda apzināti redzama tikai ķermeņa augšdaļa. |
+| [Dod pieci!](../../components/puzzle/result-scenes/media/dod-pieci.webp) | 98 | 99 | 97 | 98 | 98 | 98 | 98 | 98,0 | Plaukstas saskaras 43. kadra tuvumā. Pēc sitiena rokas atdalās, pēdas paliek uz zemes. |
+| [Mājiens](../../components/puzzle/result-scenes/media/majiens.webp) | 97 | 97 | 97 | 98 | 97 | 98 | 97 | 97,3 | Ap 28. kadru Mija paskatās uz Maple un ap 55. kadru pamāj. Plauksta neaizsedz acis. |
+| [Dod ķepu!](../../components/puzzle/result-scenes/media/kepa.webp) | 97 | 98 | 97 | 98 | 98 | 97 | 97 | 97,4 | Ap 60. kadru Maple uzliek ķepu uz Aleksa plaukstas. Noliecoties viņš skatās uz ķepu. |
+| [Vēl vienu glāstu](../../components/puzzle/result-scenes/media/glasts.webp) | 98 | 98 | 97 | 98 | 98 | 97 | 97 | 97,6 | Ap 30. kadru Mija noglāsta kaķa galvu. Ap 89. kadru kaķis pats sniedzas pēc nākamā glāsta. |
+| [Kopbilde](../../components/puzzle/result-scenes/media/kopbilde.webp) | 98 | 98 | 97 | 98 | 98 | 97 | 97 | 97,6 | Ap 60. kadru kaķis ienāk abu tēlu vidū un aizsedz plecus. 107. kadrā visas sejas ir redzamas. |
+| [Brokastis](../../components/puzzle/result-scenes/media/brokastis.webp) | 98 | 98 | 96 | 97 | 97 | 98 | 98 | 97,4 | 40. kadra tuvumā Alekss seko maizes šķēlei ar skatienu. Pēc kritiena abi skatās uz bļodu. |
+| [Pastaiga?](../../components/puzzle/result-scenes/media/pavada.webp) | 97 | 98 | 97 | 98 | 97 | 98 | 97 | 97,4 | Ap 33. kadru Maple pazūd aiz apakšmalas un ap 65. kadru atgriežas ar pavadu. Mija seko ar skatienu. |
+| [Vēl piecas minūtes](../../components/puzzle/result-scenes/media/modinatajs.webp) | 98 | 98 | 97 | 98 | 97 | 98 | 98 | 97,7 | Ap 63. kadru Alekss skatās uz kaķi. Līdz 94. kadram kaķis atkal guļ. Pulksteņa cipari paliek redzami. |
+| [Mačbumba](../../components/puzzle/result-scenes/media/teniss.webp) | 98 | 99 | 97 | 98 | 98 | 96 | 97 | 97,6 | Ap 70. kadru bumba sasniedz Maple purnu. Abi cilvēki tai seko ar galvu. Raketes un bumba neaizsedz cilvēku sejas. |
+| [Vēja brāzma](../../components/puzzle/result-scenes/media/cepure.webp) | 98 | 98 | 97 | 98 | 98 | 97 | 98 | 97,7 | 1. kadrā cepure ir rekvizīts. Kad ventilators to nopūš, atsedzas Aleksa frizūra. Ap 68. kadru cepure nolaižas uz Maple acīm. |
+| [Piena ūsas](../../components/puzzle/result-scenes/media/usas.webp) | 98 | 98 | 97 | 98 | 97 | 97 | 97 | 97,4 | Ap 81. kadru krūze uz īsu brīdi aizsedz muti. 97. un 108. kadrā putas seko lūpai. Iepriekš tās pacēlās līdz acīm, redzamību vērtēju ar 81. |
+| [Miegainais treneris](../../components/puzzle/result-scenes/media/treneris.webp) | 97 | 99 | 96 | 97 | 97 | 97 | 97 | 97,1 | Ap 58. kadru Alekss ritmiski turpina skrējienu, kamēr kaķim aizkrīt acis. Pagriežoties rokas paliek zem sejas. |
+| [Lēciens ar ausīm](../../components/puzzle/result-scenes/media/aukla.webp) | 98 | 97 | 96 | 97 | 96 | 97 | 96 | 96,7 | 55. kadrā redzama auklas aizmugurējā daļa. 74. kadra lēcienā zirgaste un aukla atdalās, Mijas skatiens paliek redzams. |
+| [Pastaiga uz riteņiem](../../components/puzzle/result-scenes/media/taksometrs.webp) | 98 | 98 | 96 | 98 | 97 | 98 | 97 | 97,4 | Ap 59. kadru Mija atskatās uz pasažieriem un turpina vilkt ratiņus. Skatiens atgriežas kustības virzienā. |
+| [Klusā stunda](../../components/puzzle/result-scenes/media/snauda.webp) | 98 | 98 | 97 | 99 | 97 | 97 | 98 | 97,7 | Ap 62. kadru abi jau snauž, galvas sasvērtas viena pret otru. Zodi paliek virs apkaklēm un abi silueti ir nošķirami. |
+| [Kā divas ūdens lāses](../../components/puzzle/result-scenes/media/dvini.webp) | 99 | 99 | 97 | 98 | 98 | 98 | 98 | 98,1 | 27. kadrā virs avīzes parādās matu gali. 53. un 78. kadrā abi ar līdzīgajām frizūrām pamīšus noliec galvu. Pirms labojuma brilles bija tikai Maple, tāpēc salīdzinājums ar spoguli īsti nederēja. |
+| [Lieks pirkums](../../components/puzzle/result-scenes/media/soma.webp) | 98 | 98 | 96 | 97 | 97 | 97 | 97 | 97,1 | Ap 57. kadru Mija skatās uz kaķi, kas izslējies no somas. Nākamajā kustībā somas izšūpojas un kaķis mazliet iegrimst. |
+| [Piespēle sev](../../components/puzzle/result-scenes/media/futbols.webp) | 98 | 99 | 97 | 98 | 97 | 97 | 98 | 97,7 | 58. kadrā bumba ir augstu gaisā. Pēc pieskāriena 70. kadrā tā nostājas uz matiem. 87. kadrā vairs nav redzama agrākā sprauga. |
+| [Kur ir augša?](../../components/puzzle/result-scenes/media/glezna.webp) | 98 | 99 | 98 | 99 | 98 | 99 | 97 | 98,3 | Ap 26. kadru Mija skatās uz apgriezto gleznu un sasver galvu. Kad glezna nostājas taisni, viņa pagriežas un pasmaida. |
+| [Ar ieskrējienu](../../components/puzzle/result-scenes/media/vilciens.webp) | 98 | 98 | 97 | 98 | 97 | 98 | 98 | 97,7 | Ap 29. kadru lokomotīve pirmajā piegājienā netiek pāri kalnam. Otrajā mēģinājumā ap 85. kadru Aleksa skatiens seko tai lejup. |
+| [Vēl vienu lappusi](../../components/puzzle/result-scenes/media/gramata.webp) | 98 | 98 | 97 | 99 | 98 | 98 | 97 | 97,9 | Ap 57. kadru Mija nolaiž grāmatu un pievēršas kaķim. 83. kadrā zods skaidri redzams virs grāmatas, kaķis jau snauž. |
+| [Lācis krūzē](../../components/puzzle/result-scenes/media/kakao.webp) | 98 | 98 | 98 | 99 | 97 | 99 | 98 | 98,1 | Ap 27. kadru Alekss ieskatās krūzē. Kad 54. kadrā iznirst lācis, skatieni satiekas. Beigās abi pagriežas uz priekšu. |
+| [Margrietiņas](../../components/puzzle/result-scenes/media/margrietinas.webp) | 98 | 99 | 97 | 98 | 97 | 98 | 97 | 97,7 | No 60. līdz 90. kadram Mija paceļ zodu, sekojot garākajam ziedam. Auskari paliek zem ausīm, smaids turpinās pēc acu atvēršanas. |
+| [Divi cipari](../../components/puzzle/result-scenes/media/cipari.webp) | 98 | 99 | 97 | 98 | 99 | 98 | 98 | 98,1 | 57. kadrā deviņnieku nomainījusi nulle. 85. kadrā jau ir desmit, un abi saskatās virs cipariem. |
+| [Ķirsis uz tortes](../../components/puzzle/result-scenes/media/torte.webp) | 98 | 99 | 98 | 98 | 98 | 97 | 97 | 97,9 | Ap 34. kadru ķirsis uzlec starp abām sejām, līdz 67. kadram nonāk Maple uz galvas. Abi pagriežas ķirša virzienā. |
+| [Simt dienu izrāde](../../components/puzzle/result-scenes/media/simts.webp) | 97 | 99 | 97 | 98 | 98 | 97 | 97 | 97,6 | 1. kadrā skatuvi aizsedz aizkars. 83. kadrā abi dzīvnieki parādās nullēs. Nekustīgo attēlu no 151. kadra ar Aleksa mirkšķi pārcēlu uz 160. kadru. Gaismā uz sejām paliek smalks grauds. |
+
+## Iepriekšējo versiju pārbaudes
+
+Turpmākās sadaļas dokumentē agrākos salīdzinājumus un ierakstus. Tajos redzams arī tālaika tēlu izskats. Saites uz spēles WebP failiem vienmēr atver aktuālo versiju.
+
 ## Ielādes ekrāns
 
 Šīs abas ainas seko spēles ielādei. Ievadu rāda vienu reizi, un lēnākas ielādes laikā turpina tikai grupas kustību. Dialoga un atkārtošanas pogas nav. Kad spēle gatava, tai var piekļūt jebkurā kadrā.

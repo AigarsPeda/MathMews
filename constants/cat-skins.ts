@@ -22,3 +22,9 @@ export const CAT_SKIN_PREVIEWS = {
   grey: require("@/assets/3d/cat-shop-grey.png"),
   white: require("@/assets/3d/cat-shop-white.png"),
 } as const;
+
+export const CAT_FACES = {
+  orange: require("@/assets/3d/household/cat-orange-face.png"),
+  grey: require("@/assets/3d/household/cat-grey-face.png"),
+  white: require("@/assets/3d/household/cat-white-face.png"),
+} as const satisfies Record<CatSkinId, number>;

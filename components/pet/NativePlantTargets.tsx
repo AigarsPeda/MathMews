@@ -1,5 +1,4 @@
-import type { RoomItemMenuAction } from '@/components/pet/RoomActionMenu';
-import { ActionPopover } from '@/components/ui/AppActionMenu';
+import { ActionPopover, type ActionMenuRow } from '@/components/ui/AppActionMenu';
 import { type NativeRoomWorld, NATIVE_MODEL_CATALOG, projectWorld, ROOM_SPAN, elevation } from '@/utils/native-room-geometry';
 import type { CareView } from '@/utils/room-camera';
 import type { RoomPoint } from '@/utils/room-coordinates';
@@ -11,7 +10,7 @@ type Props = {
   world: NativeRoomWorld;
   careView: { get: () => CareView };
   pick: (point: RoomPoint) => Promise<string | undefined>;
-  menuFor: (id: string) => { actions: RoomItemMenuAction[]; label: string } | undefined;
+  menuFor: (id: string) => { actions: ActionMenuRow[]; label: string } | undefined;
 };
 
 // A pot is narrower than its leaves. Keep the extra touch area off the floor

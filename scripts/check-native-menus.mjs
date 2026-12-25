@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { createGameLoader } from './game-loader.mjs';
 
 let hooks, index;
 const element = (type, props) => ({ type, props });
@@ -17,7 +18,7 @@ const mocks = {
     useRef(initial) { const slot = index++; return hooks[slot] ??= { current: initial }; },
   },
   'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
-  'react-native': { Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: styles => styles } },
+  'react-native': { Image: 'Image', Modal: 'Modal', Pressable: 'Pressable', ScrollView: 'ScrollView', Text: 'Text', View: 'View', StyleSheet: { create: styles => styles } },
   'react-i18next': { useTranslation: () => ({ t: key => key }) },
   'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 40, bottom: 30, left: 0, right: 0 }) },
   'expo-font': { useFonts: () => [true] },
@@ -30,12 +31,12 @@ const { outputText } = ts.transpileModule(fs.readFileSync('components/ui/AppActi
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX },
 });
 vm.runInNewContext(outputText, { exports, require: id => { assert.ok(id in mocks, id); return mocks[id]; } });
+function nodes(node) {
+  if (Array.isArray(node)) return node.flatMap(nodes);
+  return node?.props ? [node, ...nodes(node.props.children)] : [];
+}
 function render(component, props, slots) {
   hooks = slots; index = 0;
-  function nodes(node) {
-    if (Array.isArray(node)) return node.flatMap(nodes);
-    return node?.props ? [node, ...nodes(node.props.children)] : [];
-  }
   return nodes(component(props));
 }
 
@@ -108,6 +109,121 @@ const grouped = openAt(12, 68, {
 assert.deepEqual(grouped.tree.filter(node => node.props.accessibilityRole === 'header').map(node => node.props.children), ['Care', 'Tools']);
 assert.deepEqual(grouped.items.map(node => node.props.accessibilityState.selected), [false, true, false]);
 assert.deepEqual(grouped.tree.filter(node => node.type === 'AppIcon').map(node => node.props.name), ['check']);
+
+// A furniture row has one visible title and a separate, unambiguous
+// accessibility target for each resident. Use the same callbacks as the game.
+const load = createGameLoader();
+const { householdMenu } = load('@/components/pet/household-menu');
+const { CAT_FACES, CAT_SKIN_IDS, resolveCatSkinId } = load('@/constants/cat-skins');
+for (const language of ['lv', 'en', 'ru']) {
+  const { residents: strings, catCommands } = load('@/locales/' + language + '.json').home;
+  const assigned = [];
+  function tasks(id, actions, shared = [], person, items = [], seating) {
+    return householdMenu({ current: {
+      options: (room, targetId) => ({ room, targetId, person, actions, shared }),
+      assign: task => assigned.push(task),
+    } }, 'diningRoom', id, key => strings[key.split('.').at(-1)], items, seating).actions;
+  }
+  const commands = [];
+  function cat(kind, skin) {
+    return {
+      label: catCommands[kind], catCommand: kind, icon: 'paw',
+      actor: { label: strings.cat, tone: 'sky', faces: [CAT_FACES[resolveCatSkinId(skin)]] },
+      onPress: () => commands.push(kind),
+    };
+  }
+  const tree = tasks('tree-4', ['tree', 'sweep', 'photo'], [], undefined, [cat('investigate')]);
+  const menu = openAt(310, 120, { actions: tree });
+  assert.equal(menu.position.left + menu.position.width, 352);
+  assert.equal(menu.items.length, 7);
+  assert.equal(menu.items[0].props.accessibilityLabel, strings.cat + ' · ' + strings.tree);
+  assert.equal(tree.length, 3);
+  for (const action of ['tree', 'sweep', 'photo']) {
+    assert.equal(menu.tree.filter(node => node.type === 'Text' && node.props.children === strings[action]).length, 1);
+  }
+  const choose = (menu, person, action) => {
+    const target = menu.items.find(item => item.props.accessibilityLabel === strings[person] + ' · ' + strings[action]);
+    assert.ok(target, language + ' ' + person + ' ' + action);
+    const portraits = nodes(target).filter(node => node.type === 'Image');
+    const people = person === 'both' ? ['alex', 'mia'] : [person];
+    assert.deepEqual(portraits.map(node => node.props.source), people.map(who => load('@/assets/3d/household/' + who + '-face.png')));
+    assert.ok(portraits.every(node => node.props.accessible === false && fs.existsSync(node.props.source)));
+    assert.ok(!menu.tree.some(node => node.type === 'Text' && [strings.cat, strings.alex, strings.mia, strings.both].includes(node.props.children)));
+    target.props.onPress();
+    assert.equal(assigned.at(-1).person, person);
+    assert.equal(assigned.at(-1).action, action);
+    assert.ok(!menu.room().some(node => typeof node.type === 'function'));
+  };
+  choose(menu, 'mia', 'tree');
+  menu.items[1].props.onPress();
+  assert.equal(assigned.length, 1);
+  assert.equal(assigned[0].targetId, 'tree-4');
+  const tv = { action: 'watch', sofaId: 'seat', screenId: 'screen' };
+  // Everyone is sent to the sofa separately. There are no pair or group
+  // portraits, and the cat moves over before a resident sits down.
+  const events = [];
+  const seating = {
+    join: (seat, screen) => ({ label: strings.cat, tone: 'sky', faces: [CAT_FACES.grey], onPress: () => events.push(['join', seat, screen]) }),
+    makeRoom: seat => events.push(['room', seat, assigned.length]),
+  };
+  const sofaActions = tasks('seat', ['rest', 'lie'], [tv], undefined, [cat('sofaSit'), cat('sofaSleep')], seating);
+  assert.equal(sofaActions.length, 3);
+  for (const row of sofaActions) assert.deepEqual(Array.from(row.choices, c => c.label), [strings.cat, strings.alex, strings.mia]);
+  const sofaMenu = () => openAt(10, 260, { actions: sofaActions });
+  for (const person of ['alex', 'mia']) {
+    for (const action of ['watch', 'rest']) {
+      const before = assigned.length;
+      choose(sofaMenu(), person, action);
+      assert.equal(assigned.length, before + 1);
+      assert.deepEqual(events.pop(), ['room', 'seat', before]);
+      if (action === 'watch') assert.equal(assigned.at(-1).screenId, 'screen');
+    }
+    choose(sofaMenu(), person, 'lie');
+    assert.equal(events.length, 0);
+  }
+  assert.equal(commands.length, 0);
+  sofaActions.find(row => row.label === strings.watch).choices[0].onPress();
+  assert.deepEqual(events.pop(), ['join', 'seat', 'screen']);
+  const table = tasks('table', [], [{ action: 'dine' }]);
+  assert.deepEqual(Array.from(table[0].choices, c => c.label), [strings.alex, strings.mia]);
+  const count = assigned.length;
+  for (const [command, action] of [
+    ['sofaSit', 'rest'], ['sofaSleep', 'lie'], ['bedSleep', 'sleep'], ['bathWash', 'bath'],
+    ['showerWash', 'bath'], ['toyPlay', 'play'], ['mouseChase', 'play'], ['investigate', 'tree'],
+  ]) {
+    for (const skin of CAT_SKIN_IDS) {
+      const actions = tasks('target', [action], [], undefined, [cat(command, skin)]);
+      assert.equal(actions.length, 1);
+      const row = openAt(0, 60, { actions });
+      assert.equal(row.items.length, 3);
+      const label = command === 'showerWash' ? catCommands.showerWash : strings[action];
+      const target = row.items.find(item => item.props.accessibilityLabel === strings.cat + ' · ' + label);
+      const face = nodes(target).find(node => node.type === 'Image');
+      assert.equal(face.props.source, load('@/assets/3d/household/cat-' + skin + '-face.png'));
+      assert.ok(fs.existsSync(face.props.source) && !face.props.accessible);
+      target.props.onPress();
+      assert.equal(commands.pop(), command);
+      assert.ok(!row.room().some(node => typeof node.type === 'function'));
+    }
+  }
+  assert.equal(assigned.length, count);
+  const disabled = openAt(0, 60, { actions: tasks('bath', ['bath'], [], undefined, [{ ...cat('bathWash'), disabled: true }]) });
+  disabled.items[0].props.onPress();
+  assert.equal(commands.length, 0);
+  choose(disabled, 'alex', 'bath');
+  const items = tasks('bowl', ['sweep'], [], undefined, [cat('bowlEat'), props.actions[0]]);
+  const separate = openAt(0, 60, { actions: items });
+  assert.equal(separate.items[0].props.accessibilityLabel, strings.cat + ' · ' + catCommands.bowlEat);
+  assert.equal(nodes(separate.items[0]).find(node => node.type === 'Image').props.source, CAT_FACES.orange);
+  assert.equal(separate.items[1].props.accessibilityLabel, 'Sleep');
+  separate.items[0].props.onPress();
+  assert.equal(commands.pop(), 'bowlEat');
+  choose(openAt(10, 260, { actions: tasks(undefined, ['wave'], [{ action: 'talk' }], 'alex') }), 'both', 'talk');
+  const direct = tasks(undefined, ['sweep'], [], 'alex');
+  assert.equal(direct[0].label, strings.sweep);
+  direct[0].onPress();
+  assert.equal(assigned.at(-1).person, 'alex');
+}
 
 const edge = openAt(312, 600);
 assert.equal(edge.position.bottom, 106);

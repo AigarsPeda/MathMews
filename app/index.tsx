@@ -187,10 +187,10 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
 
   const [requestedRoomCommand, setRequestedRoomCommand] = useState<{ roomId: HomeRoomId; command: RoomActivityCommand } | null>(null);
   const roomCommandSequence = useRef(0);
-  const handleRoomCommand = useCallback((roomId: HomeRoomId, kind: RoomActivityKind, instanceId?: string, interactionAt?: number) => {
+  const handleRoomCommand = useCallback((roomId: HomeRoomId, kind: RoomActivityKind, instanceId?: string, interactionAt?: number, groupSeat?: RoomActivityCommand['groupSeat']) => {
     if (isCareBlocked || isCareAnimationPlaying) return;
     setRoomFailure(null);
-    setRequestedRoomCommand({ roomId, command: { id: ++roomCommandSequence.current, kind, instanceId, interactionAt } });
+    setRequestedRoomCommand({ roomId, command: { id: ++roomCommandSequence.current, kind, instanceId, interactionAt, groupSeat } });
   }, [isCareAnimationPlaying, isCareBlocked]);
   const handleRoomCommandAccepted = useCallback((id: number) => {
     setRequestedRoomCommand(current => current?.command.id === id ? null : current);

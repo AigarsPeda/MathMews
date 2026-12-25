@@ -14,6 +14,7 @@ from item_interactions import rig_item_interactions, PROFILES as INTERACTION_PRO
 from native_gltf import normalize_animation_times, compact_buffer_views
 from furniture_batches import batch_furniture
 from feeding_effects import FEEDING_EFFECT_IDS, build_feeding_effect, pose_feeding_effect
+from meal_bowl import fill_bowl, pose_portion, spilled_biscuits, pose_spill
 OUT=ROOT/'assets/3d/native';OUT.mkdir(parents=True,exist_ok=True)
 scope={'__file__':str(ROOT/'scripts/3d/render_assets.py'),'__name__':'__native_assets__'}
 exec(compile((ROOT/'scripts/3d/render_assets.py').read_text(),scope['__file__'],'exec'),scope)
@@ -112,9 +113,7 @@ def window_area_lightmap(objects):
   shader.inputs['Emission Strength'].default_value=1
  bpy.data.objects.remove(light,do_unlink=True)
 def animate_meal_bowl(objects,root):
- pieces=scope['bowl_kibble'](0,.183)
- for piece in pieces:piece.parent=root
- objects.extend(pieces)
+ fill_bowl(objects,root,scope)
  parts=[obj for obj in objects if obj!=root]
  count,fps=scope['CAT_CLIPS']['eating']
  frames=round(count/fps*24)
@@ -123,7 +122,7 @@ def animate_meal_bowl(objects,root):
  scene.frame_start,scene.frame_end=1,frames+1
  for frame in range(frames+1):
   t=frame/frames
-  scope['pose_bowl'](parts,0,scope['care_action_time']('eating',t),scope['smoothstep']((t-.875)/.125))
+  pose_portion(parts,scope['care_action_time']('eating',t),scope['smoothstep']((t-.875)/.125),scope['smoothstep'])
   for obj in parts:
    for prop in ('location','rotation_euler','scale'):obj.keyframe_insert(data_path=prop,frame=frame+1)
  for obj in parts:
@@ -200,7 +199,12 @@ def items():
     if o.animation_data and o.animation_data.action:
      action=o.animation_data.action;action.name=id+' motion';track=o.animation_data.nla_tracks.new();track.name='Motion';track.strips.new('Motion',1,action);o.animation_data.action=None
   meal_bowl=id in ('bowlTan','bowlBlue','bowlPurple','bowlPink')
-  if meal_bowl:animate_meal_bowl(objects,root)
+  if meal_bowl:
+   animate_meal_bowl(objects,root)
+   # Retain the saved centre and preview framing, including the full
+   # portion in the physical bounds used by the placement editor.
+   lo,hi=bounds(objects)
+   prior_framing=existing_metadata.get(id)
   export(OUT/(id+'.glb'),objects,animated or meal_bowl)
   def yup(v):return [v[0],v[2],-v[1]]
   metadata[id]={'kind':kind,'renderScale':render_scale,'center':yup(center),'min':[lo[0],lo[2],-hi[1]],'max':[hi[0],hi[2],-lo[1]],'animated':animated,'wind':wind}
@@ -295,7 +299,7 @@ def airflow():
 def food_spill():
  clear()
  scene=scope['setup'](256)
- pieces=scope['eating_food']()
+ pieces=spilled_biscuits(scope)
  for obj in list(scene.objects):
   if obj.type=='MESH' and obj not in pieces:bpy.data.objects.remove(obj,do_unlink=True)
  root=scope['empty']('Placed bowl food spill')
@@ -307,7 +311,7 @@ def food_spill():
  for frame in range(frames+1):
   t=frame/frames
   contact_time=scope['care_action_time']('eating',t)
-  scope['pose_eating_food'](pieces,contact_time,center_y=0)
+  pose_spill(pieces,contact_time,scope['smoothstep'])
   for piece in pieces:
    piece.scale*=1-scope['smoothstep']((t-.875)/.125)
    for prop in ('location','rotation_euler','scale'):piece.keyframe_insert(data_path=prop,frame=frame+1)

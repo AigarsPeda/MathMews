@@ -2,6 +2,7 @@ import { catPassage, type CatPassage } from '@/utils/native-cat-traffic';
 import { catFloorRoute, catPassageMap, type Floor } from '@/utils/household';
 import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
 import { catPropGroups, drawCatProps } from '@/utils/native-cat-props';
+import { applyBowlMeal, bowlMealPose } from '@/utils/native-cat-meal';
 import { translated } from '@/utils/apartment-world';
 import { seatPressure, type SeatPressure } from '@/utils/native-soft-contact';
 /* eslint-disable react-hooks/immutability */
@@ -199,6 +200,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
     feather: undefined as FeatherResponse | undefined,
     playTargets: [null,null] as (Vec3 | null)[], playTime: 0, playId: -1,
     turnElapsed: 0, turnDuration: 0, turnFrom: 0, turnAngle: 0,
+    bowlStepHeading: undefined as number | undefined,
     turnFeet: [] as Vec3[], turnNeutral: [] as Vec3[], turnLeg: -1,
     turnSoles: [] as number[][], turnHead: 0, turnSpineHeight: 0, turnCrouch: 0,
     turnInitialSoles: [] as number[][],
@@ -387,6 +389,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       frameState.complete = false;
       frameState.roomComplete = false;
       if (!request.travel?.path.length) {
+        frameState.bowlStepHeading = undefined;
         frameState.landingPending = false;
         frameState.standingPending = false;frameState.launchFromStanding = false;
         frameState.launchFromLanding = false;
@@ -502,6 +505,13 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
           frameState.standingPending=rebase && !journey.legs?.length && !incoming && !frameState.landingPending
             && !journey.bed && !journey.bathroom && (frameState.gaitSpeed<.15 || frameState.clip===clips.idle?.index)
             && request.segments[0]?.name==='walk';
+          // A half-step can be sideways or backwards. Turn to the food once,
+          // then place each paw in the eating stance without turning away.
+          const bowl = journey.bowlApproach && journey.targetPosition;
+          const goal = route.path[1];
+          frameState.bowlStepHeading = bowl && frameState.standingPending && route.path.length === 2
+            && cost <= WALK_STRIDE * .5 * (request.world?.catScale ?? 1)
+            ? Math.atan2(bowl[0] - goal[0], bowl[2] - goal[2]) : undefined;
           frameState.routeCost=cost;
           frameState.routeEndRate=journey.through?catWalkExitRate(frameState.routeDuration,frameState.routeRamp,frameState.routeStartRate):0;
           if(journey.through && frameState.routeLegs.length) {
@@ -517,14 +527,15 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
               const point = route.path[i];
               if (Math.hypot(point[0] - frameState.position[0], point[2] - frameState.position[2]) > .01) { next = point; break; }
             }
-            const facing = next ? Math.atan2(next[0] - frameState.position[0], next[2] - frameState.position[2])
+            const facing = frameState.bowlStepHeading ?? (next ? Math.atan2(next[0] - frameState.position[0], next[2] - frameState.position[2])
               : napSegment?.name === 'wakeStretch' && !journey.bed && frameState.position[1] > FLOOR_Y+.05*(request.world?.catScale ?? 1)
-                ? frameState.heading : journey.heading;
+                ? frameState.heading : journey.heading);
             if (facing !== undefined) {
               const angle = Math.atan2(Math.sin(facing - frameState.heading), Math.cos(facing - frameState.heading));
               if (!frameState.ready || incoming) frameState.heading = facing;
               else if (Math.abs(angle) > (frameState.landingPending && frameState.position[1] <= FLOOR_Y+.001 && frameState.landingFeet?.length ? Math.PI/4 : .35) && !request.steering) {
-                frameState.landingPending = false;frameState.standingPending = false;
+                frameState.landingPending = false;
+                frameState.standingPending = frameState.bowlStepHeading !== undefined;
                 frameState.turnFrom = frameState.heading;
                 frameState.turnAngle = angle;
                 frameState.turnDuration = catTurnDuration(angle);
@@ -534,7 +545,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
                   frameState.jumpOffset = CAT_JUMP_PREPARE;
                   frameState.routeDuration = (1-CAT_JUMP_PREPARE)*frameState.jumpDuration;
                 }
-                if (next && !journey.bed && !journey.jump) {
+                if (next && !journey.bed && !journey.jump && !frameState.standingPending) {
                   frameState.turnOverlap = Math.min(.20, frameState.turnDuration * .14, (floorLeg?.duration ?? journey.duration) * .4);
                   let distance = 0;
                   for (let i = 1; i < route.path.length; i++) distance += Math.hypot(...route.path[i].map((v, k) => v - route.path[i - 1][k]));
@@ -585,6 +596,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       if (request.id === alternative.id && frameState.passage?.speed === 0 &&
           Math.hypot(start[0]-frameState.position[0], start[2]-frameState.position[2]) < .001) {
         frameState.routePath = alternative.path;
+        frameState.bowlStepHeading = undefined;
         frameState.routePaces = alternative.paces;
         const costs = catPathCosts(alternative.path, alternative.paces);
         frameState.routeCosts = costs;
@@ -750,7 +762,10 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       ? Math.atan2(lookAhead[0] - frameState.position[0], lookAhead[2] - frameState.position[2])
       : moved > .0001 ? Math.atan2(frameState.position[0] - previousPosition[0], frameState.position[2] - previousPosition[2]) : journey?.heading ?? frameState.heading);
     const arrivalAim = journey?.bowlApproach ? journey.targetPosition : journey?.prepareJump?.target;
-    if (walking && journey && arrivalAim && !request.reduceMotion && frameState.elapsed > frameState.routeDuration - .55) {
+    if (walking && frameState.bowlStepHeading !== undefined) {
+      desiredHeading = frameState.bowlStepHeading;
+      gazeAhead = arrivalAim;
+    } else if (walking && journey && arrivalAim && !request.reduceMotion && frameState.elapsed > frameState.routeDuration - .55) {
       // In a tight approach the body can start facing the seat during the last
       // stride. Leave a larger remaining angle for a supported pivot.
       const path = frameState.routePath, end = path[path.length-1], before = path[path.length-2];
@@ -762,12 +777,18 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       const t = Math.min(1,(frameState.elapsed-frameState.routeDuration+.55)/.43);
       desiredHeading += Math.atan2(Math.sin(aim-desiredHeading),Math.cos(aim-desiredHeading))*t*t*(3-2*t);
     }
+    let bowlPivot = 0;
     if (journey?.bowlApproach && arrivalAim && !walking && !turning && frameState.elapsed >= frameState.routeDuration) {
       const toward = Math.atan2(arrivalAim[0]-frameState.position[0], arrivalAim[2]-frameState.position[2]);
       const residual = toward - frameState.heading;
-      // Complete small corrections while planting. Larger reversals need
-      // the normal supported pivot rather than a spin on the spot.
-      if (Math.abs(Math.atan2(Math.sin(residual), Math.cos(residual))) <= .35) desiredHeading = toward;
+      const angle = Math.atan2(Math.sin(residual), Math.cos(residual));
+      // Complete small corrections while planting. Save a larger turn until
+      // all four feet have settled, before the meal camera moves in.
+      if (Math.abs(angle) <= .35) desiredHeading = toward;
+      else {
+        desiredHeading = frameState.heading;
+        bowlPivot = angle;
+      }
     }
     const previousHeading=frameState.heading;
     const turn = Math.atan2(Math.sin(desiredHeading - frameState.heading), Math.cos(desiredHeading - frameState.heading));
@@ -848,7 +869,8 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
     const launchProgress = (frameState.distance - frameState.launchDistance) / (frameState.launchStride * scale);
     // A full cycle would pick up the leading pair twice on a tiny move.
     // Approach, handoff and pivot steps keep their own alignment rules.
-    const shortMove = walking && frameState.launchStarted && frameState.launchFromStanding && !arrivalAim && !journey?.through
+    const shortMove = walking && frameState.launchStarted && frameState.launchFromStanding
+      && (!arrivalAim || frameState.bowlStepHeading !== undefined) && !journey?.through
       && frameState.routePath.length === 2 && frameState.routeCost <= WALK_STRIDE * .5 * scale;
     // These placements already interpolate from the last displayed pose.
     // Applying the idle recovery a second time erases the first toe lift.
@@ -865,7 +887,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       frameState.walkStride+=Math.max(-deltaSeconds*1.1,Math.min(deltaSeconds*1.1,target-frameState.walkStride));
       frameState.walkOffset=phase-frameState.distance/(frameState.walkStride*scale);
     }
-    const strideCorrection = frameState.launchStarted && frameState.walkStride < WALK_STRIDE - .0001
+    const strideCorrection = frameState.bowlStepHeading === undefined && frameState.launchStarted && frameState.walkStride < WALK_STRIDE - .0001
       && (walking || arrivedWalk && frameState.elapsed - frameState.routeDuration < .12);
     const posingFeet = steppingTurn || launching || strideCorrection;
     const rawSpeed = (walking || arrivedWalk && journey.through) && deltaSeconds > 0 ? moved / (deltaSeconds * scale) : 0;
@@ -895,7 +917,10 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
     const brushBlend=brushing ? Math.max(0,Math.min(1,
       (Math.hypot(frameState.position[0]-brushStart[0],frameState.position[2]-brushStart[2])/scale-1)/.35,
       (Math.hypot(frameState.position[0]-brushEnd[0],frameState.position[2]-brushEnd[2])/scale-1)/.35)) : 0;
-    const walkClip = crawling ? 'crawl' : brushing ? journey.brushSide! > 0 ? 'rubLeft' : 'rubRight' : frameState.gait;
+    // Keep the standing torso through the placement. Compressing a full gait
+    // into a few centimetres would bob the head and trigger a second stop.
+    const placingAtBowl = shortMove && frameState.bowlStepHeading !== undefined;
+    const walkClip = placingAtBowl ? 'idle' : crawling ? 'crawl' : brushing ? journey.brushSide! > 0 ? 'rubLeft' : 'rubRight' : frameState.gait;
     const clipName = arrivedWalk ? journey.through ? frameState.gait : journey.bed ? 'crawl' : 'idle' : walking && frameState.launchStarted ? walkClip : routeAnimation ?? (turnPhase !== undefined ? 'turn' : hopPhase !== undefined ? 'hop' : walking ? walkClip : perched && segment.name === 'batToy' ? 'sit' : segment.name);
     const lightJump=journey?.jump && (hopPhase!==undefined || frameState.preparedJump) && catJumpEffort(frameState.jumpFrom,journey.path[journey.path.length-1],scale,frameState.jumpArcHeight)<.8;
     const wakingNap = !!journey?.sleepPose && clipName === 'curlUp' && segment.reverse && !frameState.napReverseEntry;
@@ -938,7 +963,7 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       if (stroke.zone) time = stroke.elapsed % clip.duration;
       else if (petClip === 'idle') time = frameState.elapsed % clip.duration;
     }
-    if (steppingTurn && !walking) time = 0;
+    if ((steppingTurn && !walking) || placingAtBowl) time = 0;
     // A tucked hind paw pushes off from its actual spot on the seat.
     if (hopPhase === undefined || hopPhase >= CAT_JUMP_TAKEOFF+.18) {
       if (frameState.pushFeet?.length) frameState.pushFeet = [];
@@ -1288,8 +1313,8 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
         if(drop>0)transformManager.setTransform(turningRig.spine,transformManager.getTransform(turningRig.spine).translate([0,-Math.min(frameState.launchFromStanding?.10:.01,drop/scale),0]));
       }
       const destination = frameState.routePath[1];
-      const finalHeading = shortMove ? Math.atan2(destination[0] - frameState.routeStart[0],
-        destination[2] - frameState.routeStart[2]) : frameState.heading;
+      const finalHeading = frameState.bowlStepHeading ?? (shortMove ? Math.atan2(destination[0] - frameState.routeStart[0],
+        destination[2] - frameState.routeStart[2]) : frameState.heading);
       const headRecovery=Math.max(0,Math.min(1,launchProgress/.55));
       const headAngle = launching && (frameState.launchFromLanding || frameState.launchFromStanding)
         ? frameState.turnHead*(1-headRecovery*headRecovery*(3-2*headRecovery)) : turnPose.head;
@@ -1948,6 +1973,13 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
         }
       }
     }
+    if (turningRig && selectedClip === 'eating' && journey?.bowlScale && journey.targetPosition && !request.reduceMotion) {
+      const bowl = journey.targetPosition;
+      const distance = Math.hypot(bowl[0] - renderedPosition[0], bowl[2] - renderedPosition[2]);
+      const pose = bowlMealPose(time / clip.duration, journey.bowlScale / scale, distance / scale,
+        (bowl[1] - renderedPosition[1]) / scale, frameState.heading);
+      applyBowlMeal(transformManager, turningRig.legs[0].parent, turningRig.neck, turningRig.head, frameState.heading, pose);
+    }
     if (tail && request.world) {
       const points = tail.joints.map(joint => transformManager.getWorldTransform(joint).translation);
       const bathroom = journey?.bathroom;
@@ -1979,9 +2011,14 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
         mask |= propGroups.byClip[frameState.previous] ?? 0;
         for (const fade of frameState.interruptedFades) mask |= propGroups.byClip[fade.clip] ?? 0;
       }
-      if (request.travel?.hideEatingProps) mask &= ~propGroups.meal;
       // A freshly added asset starts with all its renderables attached.
-      const before = frameState.ready ? frameState.propMask : -1;
+      let before = frameState.ready ? frameState.propMask : -1;
+      if (request.travel?.hideEatingProps) {
+        mask &= ~propGroups.meal;
+        // Filament can attach the whole asset after the first idle frame.
+        // Recheck the embedded bowl once before its slide-in starts.
+        if (newCommand && clipName === 'eating') before |= propGroups.meal;
+      }
       if (before !== mask) drawCatProps(scene, propGroups, before, mask);
       frameState.propMask = mask;
     }
@@ -2018,9 +2055,19 @@ export function NativeCatActor({ viewport, household, trafficLanes, apartmentOff
       frameState.ready = true;
       notify('ready', 0);
     }
-    // Let both diagonal pairs plant before replacing the walk with eating.
-    // Starting the zoom during the interrupted stop magnifies a one-frame paw snap.
-    const landingAtBowl = journey?.bowlApproach && arrivedWalk && frameState.stopFeet.length > 0;
+    // A blocked approach can end side-on. Keep the supported pivot in the
+    // approach step so the close-up always starts with the cat facing the food.
+    const atBowl = journey?.bowlApproach && arrivedWalk && !request.reduceMotion;
+    if (atBowl && bowlPivot && !frameState.stopFeet.length && !frameState.roomComplete) {
+      frameState.turnFrom = frameState.heading;
+      frameState.turnAngle = bowlPivot;
+      frameState.turnDuration = catTurnDuration(bowlPivot);
+      frameState.turnElapsed = frameState.turnOverlap = 0;
+      frameState.turnFeet = [];
+      frameState.turnNeutral = [];
+      frameState.launchStarted = false;
+    }
+    const landingAtBowl = atBowl && (turning || bowlPivot !== 0 || frameState.stopFeet.length > 0);
     if (request.activityKey && request.travel?.awaitCompletion && !frameState.roomComplete && !landingAtBowl
       && (frameState.elapsed >= (request.reduceMotion ? .6 : frameState.routeDuration)
         || !request.reduceMotion && request.travel.jump && request.travel.walkAfterLanding && frameState.jumpPhase >= CAT_LANDING_WALK_PHASE)

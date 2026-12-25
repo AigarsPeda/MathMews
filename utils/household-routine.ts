@@ -1,9 +1,15 @@
+import clips from '@/constants/household-clips.json';
+import gaits from '@/constants/household-gaits.json';
+import { KIDS_CABINET, PLAN_ROOMS } from '@/constants/apartment-layout';
+import { seatId, taskAvailable, taskTools, type HouseholdTask } from '@/utils/household-tasks';
 import { settledCat } from '@/utils/household-traffic';
 import {
   facingPoint,
   fridgeApproach,
   planScene,
   roomAt,
+  sharedTask,
+  standingPoint,
   withinReach,
   type Floor,
   type Fixture,
@@ -12,7 +18,7 @@ import {
   type Scene,
   type Trip,
 } from '@/utils/household';
-import { nightStations, pyjamas, type NightStations, type NightTask } from '@/utils/household-bedtime';
+import { bedPhase, nightStations, pyjamas, type NightStations, type NightTask } from '@/utils/household-bedtime';
 import { nextAgenda, type Activity, type Agenda, type Person, type Stop } from '@/utils/household-day';
 import { apartmentOffset } from '@/utils/apartment-world';
 import { isFridgeDecorationId } from '@/constants/decoration-motion';
@@ -35,6 +41,7 @@ export type Item =
   | 'Sketchpad';
 export type Spot = {
   room: Stop[0];
+  id?: string;
   point: Vec3;
   goal: Vec3;
   front: number;
@@ -51,6 +58,8 @@ export type Inventory = {
   rack?: Spot;
 };
 export type Errand = {
+  task?: HouseholdTask;
+  unavailable?: boolean;
   night?: NightTask;
   stop: Stop;
   item?: Item;
@@ -61,21 +70,42 @@ export type Errand = {
   extra?: number;
 };
 type Beat = Record<Person, Errand> & { maple: Stop; miaFirst?: boolean };
-export type HouseholdTask =
-  | {
-      person: Person;
-      room: Stop[0];
-      action: 'look' | 'jump' | 'stretch' | 'rest' | 'water' | 'sketch' | 'phone' | 'read' | 'sweep';
-    }
-  | { person: 'both'; room: Stop[0]; action: 'rest' | 'talk' };
-export type Schedule = { agenda: Agenda; queue: Beat[]; layout: ReturnType<typeof furnishing>; requests?: HouseholdTask[] };
+export type { HouseholdTask } from '@/utils/household-tasks';
+export type Schedule = {
+  agenda: Agenda;
+  queue: Beat[];
+  layout: ReturnType<typeof furnishing>;
+  requests?: HouseholdTask[];
+};
 
-// A UI command joins the routine at a safe boundary. Don't interrupt a
-// pickup, strand a dish, or advance the clock's story to run the request.
-export function queueHouseholdTask(schedule: Schedule, task: HouseholdTask): Schedule {
-  return { ...schedule, requests: [...(schedule.requests ?? []), task] };
-}
 const people: Person[] = ['alex', 'mia'];
+
+function reservedItem(task: HouseholdTask, layout: Schedule['layout']) {
+  if (task.person === 'both') return;
+  // A fixed monitor does not reserve the portable laptop.
+  if (task.action === 'work' && task.targetId && task.targetId !== layout.homes.Laptop?.id) return;
+  return taskTools[task.action];
+}
+
+// A request only stays here while someone is getting up. Each resident
+// has one current instruction, including when a pair splits up.
+export function queueHouseholdTask(schedule: Schedule, task: HouseholdTask, scene?: Scene): Schedule {
+  // Someone stretched out on the sofa sits up to make room.
+  const peer = task.person === 'alex' ? 'mia' : 'alex';
+  const lying = task.person !== 'both' && scene?.trips[peer].errand?.task;
+  if (lying && lying.action === 'lie' && lying.room === task.room && lying.targetId === seatId(task)) {
+    const { room, targetId, catSeat } = { ...task, targetId: seatId(task) };
+    schedule = queueHouseholdTask(schedule, { person: peer, action: 'rest', room, targetId, catSeat });
+  }
+  const other = schedule.requests?.filter((pending) => {
+    if (task.person === 'both' || pending.person === 'both' || task.person === pending.person) return false;
+    // The pair cannot both pick up the single broom while waking.
+    const tool = reservedItem(task, schedule.layout);
+    if (tool && tool === reservedItem(pending, schedule.layout)) return false;
+    return task.action !== 'brush' || pending.action !== 'brush';
+  });
+  return { ...schedule, requests: [...(other ?? []), task] };
+}
 
 // Each person can leave the shelf, use an item and return it at their
 // own pace. Shared stations, meals and fetch still have explicit cues.
@@ -159,18 +189,12 @@ function nearbyJob(
 }
 
 const tools: Partial<Record<Activity, Item>> = {
-  phone: 'Phone',
-  photo: 'Phone',
-  sketch: 'Sketchpad',
+  ...taskTools,
   read: 'Paper',
-  coffee: 'Mug',
-  sweep: 'Broom',
-  water: 'Can',
+  cook: undefined,
   throw: 'Ball',
-  work: 'Laptop',
   take: 'Book',
   put: 'Book',
-  book: 'Book',
 };
 
 // Offset from the actual furniture pivot, in apartment metres. Keep the standing
@@ -178,7 +202,15 @@ const tools: Partial<Record<Activity, Item>> = {
 function place(f: Fixture, depth: number, side: number, y: number, gap = 0.52, appliance?: Spot['appliance']): Spot {
   const point = facingPoint(f.position, f.front, depth, side);
   point[1] = y;
-  return { point, goal: facingPoint(point, f.front, gap), front: f.front, room: f.room, appliance, base: f.position };
+  return {
+    id: f.id,
+    point,
+    goal: facingPoint(point, f.front, gap),
+    front: f.front,
+    room: f.room,
+    appliance,
+    base: f.position,
+  };
 }
 
 export function furnishing(floor: Floor, cat?: Vec3) {
@@ -337,7 +369,29 @@ export function furnishing(floor: Floor, cat?: Vec3) {
           singleFile: cookingIsland || !!blocked,
         }
       : undefined;
-  return { homes, meal, rack };
+  // The built-in low cabinet remains in an unfurnished apartment. A spare
+  // broom and props appear there only when the player needs them.
+  const spares: Stock = {};
+  if (!homes.Broom || !homes.Book || !homes.Can) {
+    const room = PLAN_ROOMS.find((r) => r.id === 'kidsRoom')!;
+    const center = apartmentOffset(room.id);
+    for (const side of [1, -1]) {
+      const x = (side === 1 ? KIDS_CABINET[0] : KIDS_CABINET[2]) + side * 0.32;
+      const point: Vec3 = [center[0] + x - room.x, FLOOR_Y, center[2] + KIDS_CABINET[3] - room.z + 0.12];
+      const goal = standingPoint(floor, facingPoint(point, 0, 0.58), 0.12);
+      if (goal) {
+        spares.Broom ??= { room: room.id, point, goal, front: 0 };
+        const top = facingPoint(point, 0, -0.31, 0.43 * side);
+        const approach = standingPoint(floor, facingPoint(top, 0, 0.64), 0.12);
+        if (!approach) continue;
+        const key = spares.Book ? 'Can' : 'Book';
+        top[1] = 0.715 + 0.085 + 0.032 + (key === 'Book' ? 35 * gaits.unit : 0.141);
+        spares[key] = { room: room.id, point: top, goal: approach, front: 0 };
+      }
+    }
+  }
+  if (!homes.Bowl && stove && fit(stove)) spares.Bowl = stove;
+  return { homes, meal, rack, spares, stove: stove && fit(stove) ? stove : undefined };
 }
 
 export function offset(spot: Spot, forward: number, side: number) {
@@ -573,7 +627,7 @@ function bedtime(stations: NightStations, agenda: Agenda, old?: Scene): Beat {
       stop: [basin.fixture.room, 'stretch'],
       night: { person, kind: 'brush', station: basin, duration: small ? 19.9 : 18.6 },
     };
-    if (!settled) {
+    if (!settled && (waking || !old?.overnight)) {
       const first = small !== waking;
       const ordered = first ? [change, brush] : [brush, change];
       if (!ordered[0] && ordered[1]) steps.push({ stop: ['bedroom', 'stretch', 1.2, 1.8] });
@@ -604,7 +658,7 @@ function finish(scene: Scene, state: Playback): Inventory {
     const { activity, errand } = scene.trips[id];
     if (errand?.night && state.actors[id].done)
       nightwear[id] = pyjamas(!!nightwear[id], errand.night, state.actors[id].elapsed);
-    if (!state.actors[id].done || !errand?.item) continue;
+    if (!state.actors[id].done || !errand?.item || errand.task?.action === 'dine') continue;
     const { item, spot } = errand;
     if (activity === 'take') locations[item] = id;
     if (activity === 'put' && spot) locations[item] = spot;
@@ -628,6 +682,120 @@ function sameSpot(a: Spot | Person | undefined, b: Spot | undefined) {
     Math.hypot(a.point[0] - b.point[0], a.point[1] - b.point[1], a.point[2] - b.point[2]) < 0.01
   );
 }
+
+// Keep the request on every leg, including the trip back to the cupboard.
+// This lets a new command cancel the whole chain from any step.
+function requestedJob(
+  task: HouseholdTask,
+  floor: Floor,
+  layout: Schedule['layout'],
+  inventory: Inventory
+): Errand | undefined {
+  const { room } = task;
+  const step = (activity: Activity, x?: number, z?: number): Errand => ({ task, stop: [room, activity, x, z] });
+  if (task.person === 'both') {
+    return step(task.action);
+  }
+  const { action } = task;
+  if (action === 'dine') return step('eat');
+  // Stay long enough for the others to come and sit down too.
+  if (action === 'watch' || action === 'rest') return { ...step('rest'), extra: 26 };
+  if (action === 'tree') return { ...step('look'), extra: 3 };
+  if (action === 'play') return step('shelf');
+  if (action === 'lie') return step('rest');
+  if (action === 'sleep') {
+    const station = inventory.stations?.beds[task.person];
+    if (!station || (task.targetId && station.fixture.id !== task.targetId)) return;
+    return { ...step('rest'), night: { person: task.person, kind: 'sleep', station, duration: 8, nap: 18 } };
+  }
+  if (action === 'cook') {
+    const stove = layout.stove!;
+    const source = (inventory.locations.Bowl ??= layout.spares.Bowl!);
+    if (typeof source === 'string') return;
+    const cook = { ...at('cook', 'Bowl', stove), task };
+    if (sameSpot(source, stove)) return cook;
+    return chain(
+      [
+        at('take', 'Bowl', source),
+        at('put', 'Bowl', stove),
+        cook,
+        at('take', 'Bowl', stove),
+        at('put', 'Bowl', source),
+      ].map((job) => ({ ...job, task }))
+    );
+  }
+  if (
+    action === 'work' &&
+    floor.targets.some((o) => o.id === task.targetId && o.room === room && o.model.startsWith('computer'))
+  )
+    return step('work');
+  if (action === 'workout') {
+    return chain([step('stretch'), step('jump'), step('jump'), step('jump'), step('stretch')]);
+  }
+  if (action === 'dust' || action === 'wipe') return step('shelf');
+  if (action === 'brush') {
+    const person = task.person;
+    return {
+      ...step('stretch'),
+      night: { person, kind: 'brush', station: inventory.stations!.basin!, duration: person === 'mia' ? 19.9 : 18.6 },
+    };
+  }
+  const item = taskTools[task.action];
+  if (!item) return step(action);
+  const home = layout.homes[item] ?? layout.spares[item]!;
+  if (action === 'work') return { ...at(action, item, home), task };
+  const source = (inventory.locations[item] ??= home);
+  const use = action === 'sweep' && !task.targetId ? [step(action), step(action, -0.85, 1.65)] : [step(action)];
+  return chain([
+    { ...at('take', item, typeof source === 'string' ? home : source), task },
+    ...use.map((job) => ({ ...job, item })),
+    { ...at('put', item, home), task },
+  ]);
+}
+
+// Keep only the movement needed to leave the support. Use the visible
+// phase so a second tap mid-rise cannot make someone sit back down.
+function standUp(trip: Trip, actor: Playback['actors'][Person], id: Person): Trip | undefined {
+  if (actor.done) return;
+  const job = trip.errand?.night;
+  const goal = actor.position;
+  const base = { path: [goal], goal, support: trip.support, sit: trip.sit, facing: trip.facing };
+  if (job?.kind === 'sleep' || job?.kind === 'wake') {
+    if (!trip.sit || (job.kind === 'sleep' && !job.settled && !actor.elapsed)) return;
+    const phase = Math.max(0, bedPhase(job, actor.elapsed));
+    if (phase >= 7.99) return;
+    const wake: Errand = {
+      stop: [job.station.fixture.room, 'rest'],
+      night: { kind: 'wake', person: id, station: job.station, quick: true, duration: (8 - phase) / 2 },
+    };
+    return { ...base, activity: 'rest', errand: wake };
+  }
+  if (!actor.elapsed || !trip.support || (!trip.sit && trip.activity !== 'bath')) return;
+  const activity = trip.activity === 'bath' ? 'bath' : 'rest';
+  const [first, last] = trip.activity === 'book' ? clips.book : clips[activity];
+  const phase = (actor.sample * 60 - first) / (last - first);
+  const rise = Math.min(phase, 1 - phase, 0.25);
+  if (rise > 0.001) return { ...base, activity, rise };
+}
+
+// An interrupted project never makes a detour to its shelf. Return
+// borrowed props to stock immediately, including temporary room tools.
+function releaseItem(inventory: Inventory, layout: Schedule['layout'], item: Item) {
+  const home = layout.homes[item];
+  if (home) inventory.locations[item] = home;
+  else delete inventory.locations[item];
+  if (item === 'PlateA' || item === 'PlateB') inventory.food[item] = 'pot';
+}
+
+function reservesTool(task: HouseholdTask, trip: Trip, layout: Schedule['layout']) {
+  const tool = reservedItem(task, layout);
+  for (let job = trip.errand; job; job = job.nextJob) {
+    if ((tool && job.item === tool) || (task.action === 'brush' && job.night?.kind === 'brush')) return true;
+  }
+  return false;
+}
+
+export type TaskResult = { task: HouseholdTask; success: boolean };
 
 export function nextBeat(
   floor: Floor,
@@ -656,11 +824,117 @@ export function nextBeat(
       ? { alex: wait, mia: at('take', 'Ball', ball), maple: ['diningRoom', 'sniff', 2.45, 1.38] }
       : undefined;
   let requests = schedule?.requests;
+  const results: TaskResult[] = [];
+  // A spare tool exists only during a player's errand. Release before
+  // dispatching the next request, which may need that very same tool.
+  if (state && old)
+    for (const id of people) {
+      const { activity, errand } = old.trips[id];
+      const item = errand?.item;
+      // A scheduled diner finishing alone no longer has a cleanup beat.
+      if (activity === 'eat' && !errand?.task && item && !queue.length && state.actors[id].done) {
+        releaseItem(inventory, layout, item);
+      }
+      if (
+        item &&
+        !layout.homes[item] &&
+        state.actors[id].done &&
+        !errand.nextJob &&
+        (activity === 'put' || (activity === 'cook' && errand.task)) &&
+        typeof inventory.locations[item] !== 'string'
+      )
+        delete inventory.locations[item];
+    }
   const active: Partial<Group<Trip>> = {};
   const continuing: Partial<Group<boolean>> = {};
-  // Only the person reaching the end of their own task changes route.
-  // The other trip retains its booked seat, prop, stride and local time.
-  if (
+  const interrupted = new Set<Person>();
+  if (old && state && agenda && requests?.length) {
+    const next: Beat = { alex: wait, mia: wait, maple: pause };
+    const pending = requests;
+    requests = [];
+    // Multi-beat meals and alternating shelf visits share transfers.
+    // Once interrupted, none of those future steps can run on their own.
+    const meal = agenda.tasks.alex[1] === 'cook' && !people.some((id) => old.trips[id].errand?.task);
+    const shared = sharedTask(old.trips.alex.errand, old.trips.mia.errand);
+    const dining = old.trips.alex.activity === 'eat' && old.trips.mia.activity === 'eat';
+    const joint =
+      (!dining && (queue.length || meal)) ||
+      !!shared ||
+      (old.trips.alex.activity === 'talk' && old.trips.mia.activity === 'talk');
+    if (meal) releaseItem(inventory, layout, 'Bowl');
+    for (const id of people) {
+      const trip = old.trips[id],
+        actor = state.actors[id];
+      const job = trip.errand?.night;
+      const selected = pending.some((task) => task.person === id || task.person === 'both');
+      // Keep the remaining diner's plate and partially eaten portion.
+      if (meal && (!dining || selected || actor.done))
+        releaseItem(inventory, layout, id === 'alex' ? 'PlateA' : 'PlateB');
+      const releasing = !actor.done && (trip.rise || (job?.kind === 'wake' && job.quick));
+      if (releasing || (!joint && !selected && !pending.some((task) => reservesTool(task, trip, layout)))) {
+        if (!actor.done) {
+          active[id] = trip;
+          continuing[id] = true;
+        } else if (trip.errand?.nextJob) next[id] = trip.errand.nextJob;
+        continue;
+      }
+      interrupted.add(id);
+      if (job)
+        inventory.nightwear = {
+          ...inventory.nightwear,
+          [id]: pyjamas(!!inventory.nightwear?.[id], job, actor.elapsed),
+        };
+      for (const item of Object.keys(inventory.locations) as Item[]) {
+        if (
+          inventory.locations[item] === id ||
+          (item === 'Bowl' && trip.errand?.task?.action === 'cook') ||
+          (trip.activity === 'eat' && !trip.errand?.task && item === trip.errand?.item) ||
+          (item === 'Ball' && id === 'mia' && state.looseBall)
+        )
+          releaseItem(inventory, layout, item);
+      }
+      const leave = standUp(trip, actor, id);
+      if (leave) active[id] = leave;
+    }
+    if (continuing.mia && old.trips.maple.activity === 'fetch') {
+      active.maple = old.trips.maple;
+      continuing.maple = true;
+    }
+    for (const task of pending) {
+      const sofa = floor.fixtures.find((f) => f.room === task.room && f.id === seatId(task));
+      const busy = (id: Person) => {
+        const trip = active[id];
+        if (!trip || task.person === id || task.person === 'both') return !!trip;
+        // Wait for the other one to get off the same sofa.
+        const leaving = trip.rise || trip.errand?.night?.kind === 'wake';
+        return !!leaving && !!sofa && !!trip.sit?.sofa.every((v, i) => v === sofa.position[i]);
+      };
+      if (people.some(busy)) {
+        requests.push(task);
+        continue;
+      }
+      let job = taskAvailable(task, floor, layout, inventory.stations) && requestedJob(task, floor, layout, inventory);
+      // Changing rooms with the same broom (or camera, can, etc.)
+      // should turn the resident around, not send them to the shelf.
+      if (
+        job &&
+        job.item &&
+        job.stop[1] === 'take' &&
+        job.nextJob &&
+        task.person !== 'both' &&
+        old.inventory.locations[job.item] === task.person
+      ) {
+        inventory.locations[job.item] = task.person;
+        job = job.nextJob;
+      }
+      if (!job) results.push({ task, success: false });
+      else {
+        if (task.person !== 'mia') next.alex = job;
+        if (task.person !== 'alex') next.mia = job;
+      }
+    }
+    queue = [next];
+  } else if (
     old &&
     state &&
     agenda &&
@@ -668,7 +942,15 @@ export function nextBeat(
   ) {
     const next: Beat = { alex: wait, mia: wait, maple: pause };
     for (const id of people) {
-      const job = state.actors[id].done && old.trips[id].errand?.nextJob;
+      let job = state.actors[id].done && old.trips[id].errand?.nextJob;
+      const previous = old.trips[id];
+      if (job && previous.errand?.task && previous.activity !== previous.errand.stop[1]) {
+        // On a blocked approach skip the rest of the exercise or project.
+        // If a tool was picked up, still put it away without claiming success.
+        const held = previous.errand.item;
+        const home = held && (layout.homes[held] ?? layout.spares[held]);
+        job = held && home && inventory.locations[held] === id ? at('put', held, home) : wait;
+      }
       if (state.free?.id === id) next[id] = nearbyJob(floor, old, state, inventory, state.free);
       else if (job) next[id] = job;
       else {
@@ -678,12 +960,18 @@ export function nextBeat(
     }
     // If Mia has already cleared the doorway when cooking starts,
     // check the other end of the island while Alex uses the stove.
-    if (next.alex.stop[1] === 'cook' && continuing.mia && state.actors.mia.done && active.mia?.activity === 'look') {
+    if (
+      next.alex.stop[1] === 'cook' &&
+      !next.alex.task &&
+      continuing.mia &&
+      state.actors.mia.done &&
+      active.mia?.activity === 'look'
+    ) {
       delete active.mia;
       delete continuing.mia;
       next.mia = islandEnd;
     }
-    const reader = [next.alex, next.mia].find((job) => job.item === 'Book');
+    const reader = [next.alex, next.mia].find((job) => job.item === 'Book' && !job.task);
     if (collect) {
       // Collect a dropped ball before the planned trip back to the shelf.
       next.mia = { ...collect.mia, nextJob: next.mia };
@@ -698,29 +986,20 @@ export function nextBeat(
     }
     queue = [next, ...queue];
   } else if (collect) queue = [collect, ...queue];
-  if (
-    agenda &&
-    !queue.length &&
-    requests?.length &&
-    agenda.chapter !== 'night' &&
-    !Object.values(inventory.locations).some((value) => typeof value === 'string')
-  ) {
-    const [task, ...remaining] = requests;
-    requests = remaining;
-    const stop: Stop = [task.room, task.action];
-    const tasks = {
-      alex: task.person === 'mia' ? wait.stop : stop,
-      mia: task.person === 'alex' ? wait.stop : stop,
-      maple: pause,
-    };
-    queue = routine(floor, { ...agenda, tasks }, inventory, layout, cat);
-  }
   if (!agenda || !queue.length) {
     agenda = nextAgenda(clock, agenda, now);
     if (schedule && agenda.tasks.alex[1] === 'cook') layout = furnishing(floor, cat);
     if (agenda.chapter === 'night' && inventory.stations) {
       if (!old && inventory.stations.closet) inventory.nightwear = { alex: true, mia: true };
       queue = [bedtime(inventory.stations, agenda, old)];
+      if (old?.overnight)
+        for (const id of people) {
+          const job = old.trips[id].errand?.night;
+          if (job?.kind === 'sleep' && !job.nap) {
+            active[id] = old.trips[id];
+            continuing[id] = true;
+          }
+        }
     } else queue = routine(floor, agenda, inventory, layout, cat);
     if (agenda.tasks.alex[1] === 'take' || agenda.tasks.mia[1] === 'take') {
       // Borrow, read and return span three agenda entries. Reserve each
@@ -731,7 +1010,7 @@ export function nextBeat(
       const put = routine(floor, agenda, inventory, layout, cat)[0];
       for (const id of people) queue[0][id] = chain([queue[0][id], read[id], put[id]]);
     }
-    if (old?.night && agenda.chapter !== 'night' && inventory.stations)
+    if ((old?.night || old?.overnight) && agenda.chapter !== 'night' && inventory.stations)
       queue.unshift(bedtime(inventory.stations, agenda, old));
   }
   const [beat, ...remaining] = queue;
@@ -772,10 +1051,26 @@ export function nextBeat(
         ? sameSpot(source, spot) &&
           (action !== 'eat' || inventory.food[item as Plate] === 'served' || inventory.food[item as Plate] === 'tasted')
         : source === id && (action !== 'serve' || sameSpot(inventory.locations.Bowl, spot)));
-    if (held && held !== item && action !== 'wait' && layout.homes[held]) {
-      const put = at('put', held, layout.homes[held]!);
+    const home = held && (layout.homes[held] ?? layout.spares[held]);
+    if (
+      job.task &&
+      (job.unavailable ||
+        (job.task.targetId &&
+          !['take', 'put'].includes(action) &&
+          !taskAvailable(job.task, floor, layout, inventory.stations)))
+    ) {
+      results.push({ task: job.task, success: false });
+      job = held && home ? at('put', held, home) : wait;
+    } else if (held && held !== item && action !== 'wait' && home) {
+      const put = at('put', held, home);
       job = job.night ? { ...put, nextJob: job } : put;
-    } else if (!valid) job = wait;
+    } else if (!valid) {
+      if (job.task) results.push({ task: job.task, success: false });
+      job = wait;
+    }
+    // The pair use the plate meshes while the normal meal is paused.
+    // The cupboard, cooking pot and any interrupted portions stay intact.
+    if (job.task?.action === 'dine') job = { ...job, item: id === 'alex' ? 'PlateA' : 'PlateB' };
     jobs[id] = held && !job.item ? { ...job, item: held } : job;
     tasks[id] = job.stop;
   }
@@ -798,13 +1093,42 @@ export function nextBeat(
     // Cleanup after an interrupted meal only needs one person. In a
     // normal meal both are responsible for the dishes until the end.
     const preparing = !!scene.trips.alex.errand?.night || !!scene.trips.mia.errand?.night;
+    if (requests?.length) scene.pendingCommand = true;
     const sharedKitchen = agenda.tasks.alex[1] === 'cook' && !preparing && !scene.trips.mia.errand?.personal;
+    if (agenda.chapter === 'night' && (requests?.length || people.some((id) => scene.trips[id].errand?.task))) {
+      scene.overnight = true;
+      scene.night = false;
+    }
     if (scene.night && people.some((id) => scene.trips[id].errand?.nextJob)) scene.night = false;
     scene.independent =
+      !requests?.length &&
       agenda.chapter !== 'night' &&
       (preparing || !remaining.length) &&
       !sharedKitchen &&
       scene.trips.maple.activity !== 'fetch';
   }
-  return { scene, schedule: { agenda, queue: remaining, layout, requests } };
+  if (old && state) {
+    for (const id of people) {
+      const { errand } = old.trips[id];
+      const task = errand?.task;
+      if (!task || interrupted.has(id) || continuing[id]) continue;
+      // A split pair no longer owes a joint completion notification.
+      if (task.person === 'both' && (id === 'mia' || interrupted.size || !sharedTask(errand, old.trips.mia.errand)))
+        continue;
+      const performed = (who: Person) => {
+        const trip = old.trips[who];
+        const job = trip.errand;
+        return (
+          state.actors[who].done &&
+          trip.activity === job?.stop[1] &&
+          (task.action !== 'brush' || job.night?.kind === 'brush') &&
+          ((task.action !== 'sleep' && task.action !== 'lie') || job.night?.kind === 'sleep') &&
+          (job.spot || roomAt(state.actors[who].position)?.id === task.room)
+        );
+      };
+      const success = !!performed(id) && (task.person !== 'both' || !!performed('mia'));
+      if (!success || !errand.nextJob) results.push({ task, success });
+    }
+  }
+  return { scene, schedule: { agenda, queue: remaining, layout, requests }, results };
 }

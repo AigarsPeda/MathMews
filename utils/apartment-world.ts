@@ -158,7 +158,8 @@ export function apartmentObjects(rooms: Partial<Record<HomeRoomId, NativeRoomWor
       const cached = variants?.get(key);
       if (cached) return cached;
       const result = {
-        ...object, ...box(object), instanceId, position: move(object.position),
+        ...object, ...box(object), instanceId, position: move(object.position), apartmentTarget: targets.get(instanceId),
+        seat: object.seat && move(object.seat),
         supportId: local ? object.supportId : object.supportId && room.id + ':' + object.supportId,
         leaves: object.leaves?.map(move), collisionBoxes: object.collisionBoxes?.map(box),
         interactionBoxes: object.interactionBoxes?.map(box),

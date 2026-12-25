@@ -1,7 +1,8 @@
+import { useTranslation } from 'react-i18next';
+import type { HouseholdControls } from '@/utils/household-tasks';
 import { NativeRoomScene, type NativeRoomPicker } from '@/components/pet/native/NativeRoomScene';
-import type { RoomItemMenuAction } from '@/components/pet/RoomActionMenu';
 import type { HomeRoomId } from '@/constants/home-rooms';
-import { ActionPopover } from '@/components/ui/AppActionMenu';
+import { ActionPopover, type ActionMenuRow } from '@/components/ui/AppActionMenu';
 import type { RoomActivityOptions } from '@/utils/room-activities';
 import type { ApartmentTarget } from '@/utils/apartment-world';
 import { GameColors } from '@/constants/game';
@@ -13,7 +14,7 @@ import { unprojectApartmentFloor, zoomApartmentPoint, type ApartmentLens } from 
 import { APARTMENT_PAN_DISTANCE, APARTMENT_ZOOM, apartmentFrame } from '@/utils/room-camera';
 import { moderateScale } from '@/utils/scale';
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactElement } from 'react';
-import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { useAnimatedReaction, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -25,13 +26,20 @@ type Room = {
   x: SharedValue<number>;
   y: SharedValue<number>;
   centerAtZoom: (zoom: number) => void;
-  menu: (id: string) => { label: string; actions: RoomItemMenuAction[] } | undefined;
+  menu: (id: string) => { label: string; actions: ActionMenuRow[] } | undefined;
 };
 type Rooms = Partial<Record<HomeRoomId, Room>>;
 
 // Only the viewport subscribes. The room controls and their activity schedulers
 // publish their inputs without re-rendering each other or the Home screen.
 export function createApartmentViewport() {
+  const notices = new Set<HouseholdControls['notify']>();
+  let catSeat: ReturnType<HouseholdControls['catSeat']>;
+  const household: HouseholdControls = {
+    catSeat: () => catSeat,
+    reserveCat(seat) { catSeat = seat; },
+    notify(task, state) { notices.forEach(listener => listener(task, state)); },
+  };
   let rooms: Rooms = {};
   // Keep the architecture stable when only furniture or animation changes.
   let finishes: ApartmentFinishes = {};
@@ -43,6 +51,11 @@ export function createApartmentViewport() {
     listeners.forEach(fn => fn());
   };
   return {
+    household,
+    subscribeNotice(listener: HouseholdControls['notify']) {
+      notices.add(listener);
+      return () => { notices.delete(listener); };
+    },
     subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     read: () => snapshot,
     readFinishes: () => finishes,
@@ -136,7 +149,9 @@ function Drawing({ owner, viewer, worlds, store }: { owner: Room; viewer: Room; 
       // coordinates back to pixels of the fixed-size native surface.
       const point = zoomApartmentPoint(x, y, width, height, camera.get().manual);
       const id = await picker.current?.pick(point.x, point.y);
-      return id && pickerRef.current === local ? layout.targets.get(id) : undefined;
+      if (!id || pickerRef.current !== local) return;
+      if (id === 'resident:alex' || id === 'resident:mia') return { room: focus, id };
+      return layout.targets.get(id);
     };
     const local: NativeRoomPicker = {
       target,
@@ -153,7 +168,7 @@ function Drawing({ owner, viewer, worlds, store }: { owner: Room; viewer: Room; 
   }, [store]);
   return <View style={[styles.clip, { width, height }]} pointerEvents="none">
     <NativeRoomScene {...base} catPresent journey={follow} homeRoomId={APARTMENT_ORIGIN} pickerRef={picker} careView={camera} manualScale={undefined}
-      apartmentObjects={layout} apartmentFocus={focus} transitioning={lens.transitioning}
+      householdControls={store.household} apartmentObjects={layout} apartmentFocus={focus} transitioning={lens.transitioning}
       onHouseholdLine={lens.onHouseholdLine} puzzleClock={lens.puzzleClock}
       apartmentEditor={editor} editingObject={editing ? lens.editingObject : undefined} previewReset={editing ? lens.previewReset : undefined}
       dragMotion={editing ? lens.dragMotion : undefined} dragBase={editing ? lens.dragBase : undefined}
@@ -162,6 +177,9 @@ function Drawing({ owner, viewer, worlds, store }: { owner: Room; viewer: Room; 
 }
 
 const styles = StyleSheet.create({
+  notice: { position: 'absolute', top: 10, alignSelf: 'center', maxWidth: '90%', paddingVertical: 8, paddingHorizontal: 14,
+    backgroundColor: GameColors.card, borderRadius: 16, borderColor: GameColors.cardBorder, borderWidth: 1 },
+  message: { color: GameColors.text, fontSize: moderateScale(14), fontWeight: '700', textAlign: 'center' },
   clip: { position: 'absolute', top: 0, alignSelf: 'center', overflow: 'hidden', backgroundColor: GameColors.background,
     borderTopLeftRadius: moderateScale(16), borderTopRightRadius: moderateScale(16) },
 });
@@ -226,6 +244,24 @@ export function ApartmentTouches({ store, room, onFloor, onVisit, reduceMotion }
       }
       if (!hit || hit.room === room) onFloor(event);
     }}>
+    <TaskNotice store={store}/>
     {selected && menu && <ActionPopover trigger={trigger} anchor={selected.anchor} {...menu} onClose={() => select(undefined)}/>}
   </Pressable>;
+}
+
+function TaskNotice({ store }: { store: ApartmentStore }) {
+  const { t } = useTranslation();
+  const [message, show] = useState('');
+  useLayoutEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const unsubscribe = store.subscribeNotice((task, state) => {
+      clearTimeout(timer);
+      show([t('home.residents.' + task.person), t('home.residents.' + task.action), t('home.residents.' + state)].join(' · '));
+      timer = setTimeout(() => show(''), 3200);
+    });
+    return () => { clearTimeout(timer); unsubscribe(); };
+  }, [store, t]);
+  return message ? <View pointerEvents="none" style={styles.notice}>
+    <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text>
+  </View> : null;
 }

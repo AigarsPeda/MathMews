@@ -2,6 +2,7 @@ import {
   detour,
   planScene,
   residents,
+  sharedTask,
   routeCovered,
   sweepObstructed,
   type Floor,
@@ -26,6 +27,7 @@ function relocateNight(task: NightTask, stations?: NightStations): NightTask | u
   switch (task.kind) {
     case 'wake':
     case 'sleep': {
+      if (task.station.fixture.kind === 'sofa') return task;
       const bed = stations?.beds[task.person];
       return bed && { ...task, station: bed };
     }
@@ -47,8 +49,18 @@ export function rearrangeHousehold(
   cat: Vec3
 ) {
   const fixturesChanged = !samePlacement(previous.fixtures, floor.fixtures);
+  const targetMoved = (job?: Errand) => {
+    const task = job?.task;
+    if (!task?.targetId || job?.stop[1] === 'take' || job?.stop[1] === 'put') return false;
+    const ids = task.action === 'watch' ? [task.sofaId, task.screenId] : [task.targetId];
+    return ids.some((id) => {
+      const matches = (o: Floor['targets'][number]) => o.id === id && o.room === task.room;
+      return !samePlacement(previous.targets.find(matches), floor.targets.find(matches));
+    });
+  };
   if (
     !fixturesChanged &&
+    !residents.some((id) => targetMoved(scene.trips[id].errand)) &&
     !floor.adult.some((v, i) => previous.adult[i] !== v || previous.dog[i] !== floor.dog[i]) &&
     samePlacement(previous.rugs, floor.rugs)
   )
@@ -62,8 +74,9 @@ export function rearrangeHousehold(
   };
   if (fixturesChanged) {
     const old = schedule.layout;
-    for (const key of Object.keys(old.homes) as Item[]) bind(old.homes[key], layout.homes[key]);
-    bind(old.meal?.stove, layout.meal?.stove);
+    for (const key of Object.keys({ ...old.spares, ...old.homes }) as Item[])
+      bind(old.homes[key] ?? old.spares[key], layout.homes[key] ?? layout.spares[key]);
+    bind(old.stove, layout.stove);
     for (const key of ['seats', 'slots'] as const)
       old.meal?.[key].forEach((spot, i) => bind(spot, layout.meal?.[key][i]));
   }
@@ -74,6 +87,13 @@ export function rearrangeHousehold(
   const locations = { ...scene.inventory.locations };
   for (const key of Object.keys(locations) as Item[]) {
     const value = locations[key];
+    if (
+      typeof value === 'string' &&
+      !layout.homes[key] &&
+      !layout.spares[key] &&
+      (schedule.layout.homes[key] || schedule.layout.spares[key])
+    )
+      delete locations[key];
     if (value && typeof value !== 'string') locations[key] = relocate(value);
   }
   for (const key of Object.keys(layout.homes) as Item[]) locations[key] ??= layout.homes[key];
@@ -83,7 +103,19 @@ export function rearrangeHousehold(
     const nextJob = job.nextJob && update(job.nextJob);
     const spot = job.spot && relocate(job.spot);
     const night = job.night && relocateNight(job.night, stations);
-    if ((job.spot && !spot) || (job.night && !night)) return { stop: [job.stop[0], 'look'], nextJob };
+    // A replacement cupboard is fine for borrowing tools. A replacement
+    // appliance or desk cannot stand in for the one the player tapped.
+    const target = job.task?.targetId;
+    if (
+      (job.spot && !spot) ||
+      (target && job.spot?.id === target && job.spot.room === job.task?.room && spot?.id !== target) ||
+      (job.night && !night) ||
+      (job.task?.targetId && night && night.station.fixture.id !== job.task.targetId)
+    ) {
+      return job.task
+        ? { ...job, spot: undefined, night: undefined, unavailable: true, nextJob }
+        : { stop: [job.stop[0], 'look'], nextJob };
+    }
     return { ...job, spot, night: samePlacement(night?.station, job.night?.station) ? job.night : night, nextJob };
   }
   const queue = fixturesChanged
@@ -109,7 +141,12 @@ export function rearrangeHousehold(
         (f) => f.position.every((v, k) => v === sofa[k]) && previous.fixtures.some((old) => samePlacement(old, f))
       );
     const obstructed = trip.activity === 'sweep' && !actor.done && sweepObstructed(previous, floor, trip);
-    const movedTarget = obstructed || seatMoved || job?.spot !== trip.errand?.spot || job?.night !== trip.errand?.night;
+    const movedTarget =
+      targetMoved(job) ||
+      obstructed ||
+      seatMoved ||
+      job?.spot !== trip.errand?.spot ||
+      job?.night !== trip.errand?.night;
     const covered = routeCovered(previous, floor, id, trip.path, actor.position, actor.next);
     if (!movedTarget && !covered) {
       active[id] = { ...trip, errand: job };
@@ -128,6 +165,14 @@ export function rearrangeHousehold(
     }
     changed.push(id);
   }
+  // Shared seats and place settings are a single reservation.
+  if (sharedTask(scene.trips.alex.errand, scene.trips.mia.errand) && changed.some((id) => id !== 'maple')) {
+    for (const id of ['alex', 'mia'] as const)
+      if (active[id]) {
+        delete active[id];
+        changed.push(id);
+      }
+  }
   const next = changed.length
     ? planScene(floor, { ...schedule.agenda, tasks }, cat, positions, inventory, jobs, false, active, actors)
     : { ...scene, trips: active as Group<Trip>, inventory, sight: floor.sight };
@@ -135,6 +180,8 @@ export function rearrangeHousehold(
   if (changed.length) {
     next.independent = scene.independent;
     next.night = scene.night;
+    next.overnight = scene.overnight;
+    next.pendingCommand = scene.pendingCommand;
     const restart = beginScene(next, frame);
     for (const id of changed) {
       const actor = actors[id];

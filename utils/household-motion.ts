@@ -3,6 +3,7 @@ import { bedPhase } from '@/utils/household-bedtime';
 import clips from '@/constants/household-clips.json';
 import {
   angleDelta,
+  baseWalkSpeed,
   fridgeFeet,
   fridgeTiming,
   planWalk,
@@ -19,7 +20,7 @@ import {
   type Turn,
   type Walk,
 } from '@/utils/household-steps';
-import { crossing, seatTaken, settledCat, trackedCat, type Traffic } from '@/utils/household-traffic';
+import { crossing, seatTaken, settledCat, strolling, trackedCat, type Traffic } from '@/utils/household-traffic';
 import {
   anotherSeat,
   detour,
@@ -30,6 +31,7 @@ import {
   type Floor,
   type Group,
   residents,
+  sharedTask,
   type Scene,
   type Trip,
 } from '@/utils/household';
@@ -89,13 +91,23 @@ export type Playback = {
 
 // Each speaker has an independent clock, especially while settling
 // onto adjacent cushions. A delayed arrival must delay the answer too.
+// When someone joins later, the exchange follows the later arrival.
+export function sofaClock(frame: Playback, id: Person) {
+  'worklet';
+  const own = frame.actors[id].elapsed;
+  const peer = frame.actors[id === 'alex' ? 'mia' : 'alex'].elapsed;
+  return Math.abs(own - peer) < 2 ? own : Math.min(own, peer);
+}
+
 export function speakingPerson(scene: Scene, frame: Playback): Person | undefined {
   'worklet';
   if (!scene.topic || scene.night) return;
   const { alex, mia } = frame.actors;
   if (scene.sofaChat) {
-    if (alex.elapsed > 2.28 && alex.elapsed < 3.97) return 'alex';
-    if (mia.elapsed > 4.1 && mia.elapsed < 5.86) return 'mia';
+    const a = sofaClock(frame, 'alex'),
+      m = sofaClock(frame, 'mia');
+    if (a > 2.28 && a < 3.97) return 'alex';
+    if (m > 4.1 && m < 5.86) return 'mia';
   } else {
     if (alex.clip === 'talk' && alex.elapsed > 0.3 && alex.elapsed < 3.82) return 'alex';
     if (mia.clip === 'talk' && mia.elapsed > 4.1 && mia.elapsed < 7.7) return 'mia';
@@ -127,6 +139,15 @@ export function beginScene(scene: Scene, from?: Playback): Playback {
       state.previousClip = old.previousClip;
       state.fade = old.fade;
     }
+    if (trip.rise && old) {
+      state.ready = true;
+      state.seated = old.seated;
+      state.clip = trip.activity;
+      state.previousClip = old.clip;
+      state.previous = old.sample;
+      state.fade = 0;
+      state.sample = exitSample(trip, 0).sample;
+    }
     const job = trip.errand?.night;
     if ((job?.kind === 'sleep' && job.settled) || job?.kind === 'wake') {
       state.sample = job.kind === 'wake' && old ? old.sample : clips.lie[0] / 60 + 6;
@@ -143,6 +164,8 @@ export function beginScene(scene: Scene, from?: Playback): Playback {
     request: undefined,
     seconds: 0,
     cat: from?.cat,
+    ball: scene.continuing?.maple ? from?.ball : undefined,
+    looseBall: scene.continuing?.maple ? from?.looseBall : undefined,
   };
 }
 
@@ -154,7 +177,7 @@ export function residentPoint(trip: Trip, actor: Motion, id: Resident): Vec3 {
     p = actor.position;
   if (actor.fridge) return actor.fridge.point;
   const job = trip.errand?.night;
-  if (!support || (!actor.elapsed && !actor.seated) || actor.done) return p;
+  if (!support || (!actor.elapsed && !actor.seated && !trip.rise) || actor.done) return p;
   if (id !== 'maple' && job && (job.kind === 'sleep' || job.kind === 'wake')) {
     const time = bedPhase(job, actor.elapsed);
     const moves = trip.sit?.climb?.transfers;
@@ -177,10 +200,11 @@ export function residentPoint(trip: Trip, actor: Motion, id: Resident): Vec3 {
     edge[1] -= pose.drop;
     return edge;
   }
-  if (id !== 'maple' && (trip.activity === 'rest' || trip.activity === 'book')) {
-    const [first, last] = clips[trip.activity];
+  if (id !== 'maple' && (trip.activity === 'rest' || trip.activity === 'book' || trip.dining)) {
+    const [first, last] = trip.activity === 'book' ? clips.book : clips.rest;
     const pose = seatPose(id, (actor.sample * 60 - first) / (last - first), support[1], trip.sit);
-    const point = facingPoint(p, actor.heading, -pose.travel);
+    // Pivot around the seat centre, keeping the transfer on the approach axis.
+    const point = facingPoint(p, trip.facing, -pose.travel);
     point[1] -= pose.drop;
     return point;
   }
@@ -203,6 +227,31 @@ function trafficPoint(trip: Trip, actor: Motion) {
 // Re-route just the blocked resident. The other two retain their gestures,
 // including an open book on a lap or a ball already on its return flight.
 export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3) {
+  const result = rerouteResident(floor, scene, playback, id, cat);
+  const trip = result.scene.trips[id];
+  if (
+    id === 'maple' ||
+    !sharedTask(scene.trips.alex.errand, scene.trips.mia.errand) ||
+    trip.activity === trip.errand?.stop[1]
+  )
+    return result;
+  // The other diner may already be standing at the chair. Release both
+  // reservations if there is no replacement place at the selected object.
+  const trips = { ...result.scene.trips };
+  const actors = { ...result.playback.actors };
+  for (const person of ['alex', 'mia'] as const) {
+    const actor = actors[person];
+    const p = actor.position;
+    trips[person] = { path: [p], goal: p, facing: actor.heading, activity: 'wait', errand: trips[person].errand };
+    actors[person] = { ...actor, next: 1, ready: true, walk: undefined, turn: undefined, speed: 0, waiting: 0 };
+  }
+  return {
+    scene: { ...result.scene, trips, sofaChat: false, topic: undefined },
+    playback: { ...result.playback, actors, request: undefined },
+  };
+}
+
+function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3) {
   const state = playback.actors[id];
   const others = residents.filter((i) => i !== id).map((i) => trafficPoint(scene.trips[i], playback.actors[i]));
   const trip = scene.trips[id];
@@ -213,12 +262,10 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
     if (peer !== id && scene.trips[peer].sit) neighbors.push(scene.trips[peer].support!);
   }
   if (playback.landing) neighbors.push(playback.landing);
-  const occupied =
-    !!trip.sit &&
-    (seatTaken(trip, cat) ||
-      seatTaken(trip, playback.actors.maple.position) ||
-      (!!playback.landing && seatTaken(trip, playback.landing)));
-  const replacement = occupied ? anotherSeat(floor, id, trip, state.position, neighbors) : undefined;
+  const occupied = seatTaken(trip, cat, playback.actors.maple.position, playback.landing, strolling(playback.cat));
+  // A cat in mid-air needs its landing kept free, not the cushion below it.
+  const seated = playback.landing ? [playback.landing, ...neighbors.slice(1, -1)] : neighbors;
+  const replacement = occupied ? anotherSeat(floor, id, trip, state.position, seated) : undefined;
   const planned = replacement ?? trip;
   if (playback.ahead && !occupied) {
     const { index, point } = playback.ahead;
@@ -255,7 +302,7 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
               ...trip,
               path: [state.position],
               goal: state.position,
-              activity: 'look',
+              activity: trip.errand?.task ? 'wait' : 'look',
               errand: trip.errand?.night ? { ...trip.errand, night: undefined } : trip.errand,
               support: undefined,
               sit: undefined,
@@ -380,8 +427,12 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
   const actor = { ...state, attempts: state.attempts + 1, waiting: petAtGoal ? -0.8 : 0 };
   const trips = { ...scene.trips };
   const actors = { ...playback.actors, [id]: actor };
+  // Something keeps standing where this person wanted to sit down. Take
+  // the other end of the sofa, or the nearest free seat.
+  const beside = !path && trip.sit && actor.attempts > 1 ? anotherSeat(floor, id, trip, state.position, neighbors) : undefined;
+  if (beside) path = beside.path;
   if (path && actor.attempts < 4) {
-    trips[id] = { ...trip, path };
+    trips[id] = { ...(beside ?? trip), path };
     actor.next = 1;
     actor.walk = undefined;
     // Two people facing each other can otherwise choose the same escape
@@ -407,7 +458,7 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
       path: [state.position],
       support: undefined,
       sit: undefined,
-      activity: id === 'maple' ? 'sniff' : 'look',
+      activity: id === 'maple' ? 'sniff' : trip.errand?.task ? 'wait' : 'look',
       errand: trip.errand?.night ? { ...trip.errand, night: undefined } : trip.errand,
     };
     if (trip.activity === 'talk') {
@@ -430,6 +481,7 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
 // Food is consumed on each lift, independent of the direction of playback.
 export function mealTiming(trip: Trip, elapsed: number) {
   'worklet';
+  if (trip.dining && trip.sit) elapsed = Math.max(0, elapsed - 2.7);
   const second = trip.secondDiner;
   const reach = second ? 1.27 : 1.12;
   const lips = second ? 2.46 : 2.13;
@@ -469,13 +521,27 @@ function extraSeconds(action: Trip['activity']) {
   return action === 'read' || action === 'sketch' || action === 'sweep' ? 5 : 0;
 }
 
+// The last quarter of the clip returns from the cushion or bath to
+// the exact standing mark. Start there even when interrupted mid-entry.
+function exitSample(trip: Trip, elapsed: number) {
+  'worklet';
+  const [first, last] = trip.activity === 'bath' ? clips.bath : clips.rest;
+  const left = Math.max(0, (trip.rise ?? 0) - elapsed / 4.8);
+  return { sample: (last - left * (last - first)) / 60, done: !left };
+}
+
 function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) {
   'worklet';
+  if (trip.rise) return exitSample(trip, elapsed);
   const action = trip.activity;
   const job = trip.errand?.night;
   if (job) {
     if (job.kind === 'sleep' || job.kind === 'wake') {
       const time = bedPhase(job, elapsed);
+      if (job.kind === 'sleep' && job.nap && elapsed >= 8 + job.nap) {
+        const sample = time < 6 ? clips.wake[0] / 60 + time : clips.rest[1] / 60 - (8 - time);
+        return { sample, done: time >= 8 };
+      }
       if (job.kind === 'wake') {
         const sample = time < 6 ? clips.wake[0] / 60 + time : clips.rest[1] / 60 - (8 - time);
         return { sample, done: elapsed >= job.duration };
@@ -487,6 +553,12 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
     return { sample: 0, done: elapsed >= job.duration };
   }
   const hold = clips.take[1] / 60;
+  if (action === 'eat' && trip.dining && trip.sit) {
+    // Let both diners settle and finish two bites before rising. The
+    // seated loop drives the pelvis, with independent spoon timing.
+    const u = elapsed < 2 ? elapsed : elapsed < 14 ? 2 + (elapsed - 2) / 3 : elapsed - 8;
+    return { sample: elapsed >= 16 ? 0 : clips.rest[0] / 60 + u, done: elapsed >= 16 };
+  }
   if (action === 'eat') {
     const { phase, done } = mealTiming(trip, elapsed);
     const [start, end] = clips.eat;
@@ -495,7 +567,15 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
   if (action === 'wait' || (trip.carrying && (action === 'look' || action === 'stretch' || action === 'jump')))
     return { sample: trip.carrying ? hold : id === 'maple' ? elapsed % 3 : 0, done: elapsed > 0.2 };
   if (action === 'look' && id !== 'maple')
-    return { sample: 0, done: elapsed >= (id === 'alex' ? 2.8 : 2.16) + (trip.errand?.extra ?? 0) };
+    return {
+      sample: trip.errand?.task?.action === 'tree' ? elapsed % 3 : 0,
+      done: elapsed >= (id === 'alex' ? 2.8 : 2.16) + (trip.errand?.extra ?? 0),
+    };
+  if (action === 'shelf' && trip.errand?.task?.action === 'play') {
+    // Settle into the low pickup crouch, then stand back up after play.
+    const crouch = smooth(Math.min(elapsed, 5 - elapsed) / 1.05);
+    return { sample: (clips.lower[0] + 49 * crouch) / 60, done: elapsed >= 5 };
+  }
   const pickup = action === 'take' || action === 'put';
   const low = trip.errand?.spot && trip.errand.spot.point[1] < 0.77 && trip.errand.item !== 'Broom';
   const clip = pickup
@@ -557,7 +637,7 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
 // Keep the speed used to predict crossings in step with the walker.
 function approachPace(trip: Trip, id: Person) {
   'worklet';
-  const base = (id === 'mia' ? 0.79 : 0.82) * (trip.paceScale ?? 1);
+  const base = baseWalkSpeed(id) * (trip.paceScale ?? 1);
   const item = trip.errand?.item;
   const careful = trip.carrying && (item === 'Mug' || item === 'Bowl' || item === 'PlateA' || item === 'PlateB');
   return careful ? base * 0.91 : base;
@@ -606,7 +686,7 @@ function advanceResident(
   let feet: Feet | undefined;
   let fridge: Motion['fridge'];
   const target = yielding ? undefined : trip.path[next];
-  if (!dog && target && !walk) walk = planWalk(trip, next - 1, heading);
+  if (!dog && target && !walk) walk = planWalk(trip, next - 1, heading, id);
   let facing = yielding || trip.activity === 'wait' ? heading : trip.facing;
   if (target)
     facing = walk
@@ -665,7 +745,9 @@ function advanceResident(
       if (step >= left) next++;
     } else if (walk && walk.length > 0) {
       const remaining = walk.length - walk.distance;
-      const straight = approachPace(trip, id);
+      // Keep short alternating steps at a walk through the transition
+      // from a single transfer to a normal stride.
+      const straight = Math.min(approachPace(trip, id), 0.51 + 0.33 * smooth((walk.length - 0.39) / 0.48));
       const curve = smooth((Math.abs(state.bend ?? 0) - 0.25) / 0.64);
       const pace = close?.pace ?? Math.max(speed - 1.6 * dt, straight - 0.18 * curve);
       // Integrate the braking envelope over the frame, including a stop
@@ -703,10 +785,13 @@ function advanceResident(
     }
   } else if (!yielding) {
     speed = 0;
-    if (!dog) heading += delta;
+    // An interrupted sitter turns back toward the landing during the rise.
+    if (!dog) heading += trip.rise ? (delta * dt) / Math.max(dt, 0.3 - elapsed) : delta;
     if (!dog || Math.abs(delta) < 0.15) ready = true;
     if (ready && partnerReady) {
-      elapsed += dt;
+      // Sit down first, then wait with the meal for someone on their way.
+      const waitToEat = trip.dining && partnerTravelling && elapsed >= 2.5 && elapsed < 2.7;
+      if (!waitToEat) elapsed += dt;
       // When one route is much longer, stay with the open book, desk
       // or bath. Insert whole cycles in the active middle, matching both
       // time and velocity at the join. Keep the real clock for handoffs.
@@ -743,8 +828,16 @@ function advanceResident(
         if (w > 0 && (w < 1 || stepIn.lean)) feet = fridgeFeet(id, stepIn, timing);
       }
       if (!done) clip = trip.activity === 'talk' && elapsed >= 8 ? 'hug' : trip.activity;
-      if (!dog && !done && trip.support && (trip.activity === 'book' || trip.activity === 'rest')) {
-        const [start, end] = clips[trip.activity];
+      if (!dog && !done && trip.support && (trip.activity === 'book' || trip.activity === 'rest' || trip.dining)) {
+        const [start, end] = trip.activity === 'book' ? clips.book : clips.rest;
+        if (trip.sit?.facing !== undefined && !trip.rise) {
+          // The reading clip loops in the middle. Turn once after sitting
+          // down and once before rising, even when the stay is extended.
+          const duration = (end - start) / 60;
+          const stay = trip.dining ? 16 : duration + extraSeconds(action) + (trip.errand?.extra ?? 0);
+          const pivot = smooth((Math.min(local, stay - local) - (1.65 / 8) * duration) / 0.94);
+          heading += angleDelta(trip.sit.facing - heading) * pivot;
+        }
         const job = trip.errand?.night;
         const time = job ? bedPhase(job, elapsed) : 8;
         if (job?.kind === 'wake' || job?.kind === 'sleep') {
@@ -994,17 +1087,22 @@ export function advanceScene(
   const dt = Math.min(0.067, seconds);
   const { trips, night } = scene;
   const actors = { ...state.actors };
+  // Separate orders start when each person arrives.
+  const solo = (['alex', 'mia'] as const).some((id) => {
+    const task = trips[id].errand?.task;
+    return !!task && task.person !== 'both';
+  });
   const paired =
-    scene.sofaChat ||
-    (trips.alex.activity === 'eat' && trips.mia.activity === 'eat') ||
-    (trips.alex.activity === 'talk' && trips.mia.activity === 'talk');
+    !solo &&
+    (scene.sofaChat ||
+      (trips.alex.activity === 'eat' && trips.mia.activity === 'eat') ||
+      (trips.alex.activity === 'talk' && trips.mia.activity === 'talk'));
   const play = trips.mia.activity === 'throw' && trips.maple.activity === 'fetch';
   const partnersReady = !paired || (actors.alex.ready && actors.mia.ready);
   const playing = !play || (actors.mia.ready && actors.maple.ready);
   let request: Playback['request'];
   const tracked = trackedCat(state.cat, cat, dt);
   let ahead: Playback['ahead'];
-  let landing: Vec3 | undefined;
   for (const id of residents) {
     const first = trips[id].yieldTo;
     const leader = first && actors[first];
@@ -1029,17 +1127,14 @@ export function advanceScene(
       actors[id].next === 1 &&
       !actors[id].ready;
     const moving = actors[id];
-    if (!yielding && id !== 'maple' && !moving.elapsed && !request) {
+    if (!yielding && id !== 'maple' && !trips[id].rise && !moving.elapsed && !request) {
       if (
         trips[id].errand?.night?.kind !== 'wake' &&
-        (seatTaken(trips[id], cat) ||
-          seatTaken(trips[id], actors.maple.position) ||
-          (catLanding && seatTaken(trips[id], catLanding)))
+        seatTaken(trips[id], cat, actors.maple.position, catLanding, strolling(tracked))
       ) {
         // Book the landing when the approach starts, before either
         // walker has committed to the last steps in a narrow aisle.
         request = id;
-        landing = catLanding;
         continue;
       }
       if (!moving.checkIn && !moving.turn && moving.waiting === 0 && moving.next < trips[id].path.length) {
@@ -1070,13 +1165,21 @@ export function advanceScene(
     // other without performing the same weight transfer in lockstep.
     const peer = id === 'alex' ? 'mia' : 'alex';
     const follow =
-      (scene.sofaChat && id === 'mia' && actors.alex.elapsed < 0.34) ||
+      (scene.sofaChat && paired && id === 'mia' && actors.alex.elapsed < 0.34) ||
       (trips[id].secondDiner && paired && state.actors[peer].elapsed < 1.19) ||
       (id === 'maple' && trips.mia.activity === 'wave' && state.actors.mia.elapsed < 0.52);
     const reach = !moving.elapsed && fridgeStepPoint(trips[id]);
     const occupied = reach && peers.some((p) => Math.hypot(p[0] - reach[0], p[2] - reach[2]) < 0.59);
     const together = !occupied && !follow && (id === 'maple' || partnersReady) && (id === 'alex' || playing);
+    const invited = id !== 'maple' && trips[id].dining && trips[peer].errand?.task;
+    const joining =
+      !!invited &&
+      invited.action === 'dine' &&
+      invited.targetId === trips[id].errand?.task?.targetId &&
+      !!trips[peer].dining &&
+      !state.actors[peer].ready;
     const travelling =
+      !trips[id].dining &&
       id !== 'maple' &&
       !paired &&
       (!trips[id].errand?.nextJob || trips[id].activity === 'book') &&
@@ -1091,7 +1194,7 @@ export function advanceScene(
       peers,
       cat,
       together,
-      travelling,
+      travelling || joining,
       scene,
       yielding,
       fall
@@ -1125,14 +1228,33 @@ export function advanceScene(
     actors.mia.done &&
     (actors.maple.done ||
       (scene.independent !== undefined && !play && Math.min(actors.alex.spareTime, actors.mia.spareTime) > 2.4));
-  if ((!request && nextJob && !inFlight) || finished || (!night && time > 75)) request = 'next';
-  const frame: Playback = { actors, request, seconds: time, cat: tracked, ahead, landing };
+  // During a night command a sleeping partner keeps breathing and
+  // never signals 'done'. Only the requested residents must finish.
+  const calledDone =
+    scene.overnight &&
+    (['alex', 'mia'] as const).every((id) => {
+      const job = trips[id].errand;
+      return actors[id].done || (job?.night?.kind === 'sleep' && !job.task);
+    });
+  // A new order can start at the foot landing even while the other
+  // resident is still occupied. Never wait for their independent clock.
+  const stoodUp =
+    scene.pendingCommand &&
+    (['alex', 'mia'] as const).some((id) => {
+      const job = trips[id].errand?.night;
+      return actors[id].done && !state.actors[id].done && (trips[id].rise || (job?.kind === 'wake' && job.quick));
+    });
+  if (stoodUp || calledDone || (!request && nextJob && !inFlight) || finished || (!night && time > 75))
+    request = 'next';
+  const frame: Playback = { actors, request, seconds: time, cat: tracked, ahead, landing: catLanding };
   // Only scheduled scenes have a queue that can accept an extra job.
   // Standalone animated scenes must finish both original clips.
   if (
     !request &&
     scene.independent !== undefined &&
     !night &&
+    !scene.overnight &&
+    !scene.pendingCommand &&
     !paired &&
     !play &&
     actors.alex.done !== actors.mia.done
@@ -1147,7 +1269,11 @@ export function advanceScene(
     const returningSoon =
       returnTrip &&
       Math.hypot(returnTrip.goal[0] - actors[peer].position[0], returnTrip.goal[2] - actors[peer].position[2]) > 3;
-    if (scene.independent && !trips[peer].errand?.personal && seconds > (returning ? 5.2 : 6.1)) {
+    if (trips[id].activity === 'wait' && trips[id].errand?.task && !trips[id].errand?.nextJob) {
+      // There was no place left. Report it now, not when the other one leaves.
+      frame.request = 'next';
+      frame.free = { id, seconds, local: true };
+    } else if (scene.independent && !trips[peer].errand?.personal && seconds > (returning ? 5.2 : 6.1)) {
       frame.request = 'next';
       frame.free = { id, seconds };
     } else if (

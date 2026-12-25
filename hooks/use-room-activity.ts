@@ -24,6 +24,7 @@ import {
   roomMealBiteSize,
   roomIdleDelay,
   type RoomMealProgress,
+  type GroupSeat,
   type RoomActivityKind,
   type RoomActivityOptions,
   type RoomActivityPlan,
@@ -33,7 +34,7 @@ import { cancelAnimation, Easing, useSharedValue, withDelay, withSequence, withT
 
 type ActivityState = { plan: RoomActivityPlan; stepIndex: number; startedAt: number };
 export type BlockedRoomActivity = { kind: RoomActivityPlan['kind']; instanceId?: string };
-type ActivityRequest = { id: number; impulse?: Vec3; spark?: Vec3; kind: RoomActivityKind | "returnHome" | "stop"; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
+type ActivityRequest = { id: number; groupSeat?: GroupSeat; impulse?: Vec3; spark?: Vec3; kind: RoomActivityKind | "returnHome" | "stop"; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
 
 /** One scheduler owns idle choices, commands, and the visible journey home. */
 export function useRoomActivity(
@@ -186,7 +187,8 @@ export function useRoomActivity(
   const clearBlockedActivity = useCallback(() => setBlockedActivity(null), []);
   // Game activities continue while browsing. Only rendering is paused.
   const activity = enabled ? state : null;
-  const requestActivity = useCallback((kind: ActivityRequest["kind"], instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod, spark?: Vec3, impulse?: Vec3) => {
+  const requestActivity = useCallback((kind: ActivityRequest["kind"], instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod,
+    { spark, impulse, groupSeat }: Pick<ActivityRequest, 'spark' | 'impulse' | 'groupSeat'> = {}) => {
     // A cross-room walk owns its current floor position until handoff.
     // Local activities cannot safely replan from outside their room.
     if (running.current?.plan.steps[running.current.stepIndex].native?.apartment) return;
@@ -205,24 +207,26 @@ export function useRoomActivity(
       setCommandAttention({ id: ++attentionSequence.current, target: [...attention], issuedAt: Date.now(),
         queuedSparkFor: spark && current && waitForLanding ? roomActivityStepKey(current) : undefined });
     } else setCommandAttention(undefined);
+    const command = { kind, instanceId, interactionAt, ambientPeriod, spark, impulse, groupSeat };
     if (waitForLanding) {
-      pendingCommand.current = { kind, instanceId, interactionAt, ambientPeriod, spark, impulse };
+      pendingCommand.current = command;
       return;
     }
-    setRequest(current => ({ id: (current?.id ?? 0) + 1, kind, instanceId, interactionAt, ambientPeriod, spark, impulse }));
+    setRequest(current => ({ ...command, id: (current?.id ?? 0) + 1 }));
   }, [cancelMeal, enabled, reduceMotion, roomVisible, screenActive]);
   const chaseSpark = useCallback((spark: Vec3, interactionAt?: number) => {
     if (enabled && roomVisible && screenActive && !reduceMotion)
-      requestActivity('wander', undefined, interactionAt, undefined, spark);
+      requestActivity('wander', undefined, interactionAt, undefined, { spark });
   }, [enabled, requestActivity, roomVisible, screenActive, reduceMotion]);
-  const startActivity = useCallback((kind: RoomActivityKind, instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod) => requestActivity(kind, instanceId, interactionAt, ambientPeriod), [requestActivity]);
+  const startActivity = useCallback((kind: RoomActivityKind, instanceId?: string, interactionAt?: number, ambientPeriod?: WorldPeriod, groupSeat?: GroupSeat) =>
+    requestActivity(kind, instanceId, interactionAt, ambientPeriod, { groupSeat }), [requestActivity]);
   const swipeBall = useCallback((instanceId: string, impulse: Vec3, interactionAt?: number) => {
     const current = running.current;
     const ball = liveWorld.current?.objects.find(item => item.instanceId === instanceId);
     if (!enabled || !screenActive || !roomVisible || reduceMotion || current?.plan.kind !== 'toyPlay'
       || current.plan.targetInstanceId !== instanceId || !ball?.movable || ball.supportId
       || !/^toy-(orange|blue|pink)Ball$/.test(ball.modelId)) return;
-    requestActivity('toyPlay', instanceId, interactionAt, undefined, undefined, impulse);
+    requestActivity('toyPlay', instanceId, interactionAt, undefined, { impulse });
   }, [enabled, requestActivity, roomVisible, screenActive, reduceMotion]);
   const stopActivity = useCallback(() => requestActivity("stop"), [requestActivity]);
   useEffect(() => {
@@ -491,7 +495,7 @@ export function useRoomActivity(
             bathroomPhase: step.animation === "jumpOff" ? undefined : step.bathroomPhase,
             sofaApproach: step.animation === "jumpOff" && !step.jumpFromInstanceId ? undefined : step.sofaApproach };
           running.current = { plan: { ...next.plan, steps: next.plan.steps.map((item, index) => index === stepIndex ? landedStep : item) }, stepIndex, startedAt: Date.now() };
-          setRequest(current => ({ id: (current?.id ?? 0) + 1, ...kind }));
+          setRequest(current => ({ ...kind, id: (current?.id ?? 0) + 1 }));
         } else {
           const world = liveWorld.current;
           if (plan.spark && step.animation === 'playPounce') sparkTurn.current++;
@@ -614,7 +618,7 @@ export function useRoomActivity(
           && request.kind!=='returnHome' && request.kind!=='stop') {
           const edgeOptions=liveWorld.current ? {...options,nativeWorld:{...liveWorld.current,
             home:entryPoint ?? nativeRoomEdge(liveWorld.current,options.entry!.direction===1?-1:1)}} : options;
-          const task=planActivity(edgeOptions,request.kind,request.instanceId,request.spark);
+          const task=planActivity({ ...edgeOptions, groupSeat: request.groupSeat },request.kind,request.instanceId,request.spark);
           if(task && isCatWalk(task.steps[0]?.animation)) {
             handledRequest.current=request.id;pendingCommand.current=null;
             startPlan({...task,userRequested:!request.ambientPeriod,ambientPeriod:request.ambientPeriod,
@@ -625,7 +629,7 @@ export function useRoomActivity(
         }
         if (request && request.id !== handledRequest.current) {
           handledRequest.current = request.id;
-          pendingCommand.current = { kind: request.kind, instanceId: request.instanceId, interactionAt: request.interactionAt, ambientPeriod: request.ambientPeriod, spark: request.spark, impulse: request.impulse };
+          pendingCommand.current = request;
         }
         startPlan(entry);
         return stopScheduler;
@@ -644,7 +648,8 @@ export function useRoomActivity(
         home: catFloorPoint(position, liveWorld.current, FLOOR_Y) } } : options;
       let next = newRequest && (!newRequest.ambientPeriod || newRequest.ambientPeriod === options.period)
         && newRequest.kind !== "returnHome" && newRequest.kind !== "stop"
-        ? planActivity(commandOptions, newRequest.kind, newRequest.instanceId ?? (sofaCommand ? current?.plan.targetInstanceId : undefined), newRequest.spark) : null;
+        ? planActivity({ ...commandOptions, groupSeat: newRequest.groupSeat }, newRequest.kind,
+            newRequest.instanceId ?? (sofaCommand ? current?.plan.targetInstanceId : undefined), newRequest.spark) : null;
       // Let the ball get clear of the paws. The subsequent approach is
       // solved from its actual position and follows later physics reports.
       if (next?.kind === 'toyPlay' && newRequest?.impulse && !reduceMotion) {

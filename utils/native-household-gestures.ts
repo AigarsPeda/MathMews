@@ -8,12 +8,12 @@ import { INVITATION_DURATION, type Reply } from '@/utils/household-invitation';
 import { mealTiming, type Playback } from '@/utils/household-motion';
 import type { Vec3 } from '@/utils/native-room-geometry';
 import type { Trip } from '@/utils/household';
-import { smooth, stepEffort, type Turn } from '@/utils/household-steps';
+import { baseWalkSpeed, smooth, stepEffort, type Turn } from '@/utils/household-steps';
 import { adjustClothing, type householdArms } from '@/utils/native-household-arms';
 
 type UpperBody = NonNullable<ReturnType<typeof householdArms>>;
 
-function aim(manager: TransformManager, joint: Entity, yaw: number, pitch: number, roll = 0) {
+function aim(manager: TransformManager, joint: Entity, yaw: number, pitch: number, roll = 0, retract = 0) {
   'worklet';
   const base = manager.getTransform(joint);
   const p = base.translation;
@@ -24,8 +24,18 @@ function aim(manager: TransformManager, joint: Entity, yaw: number, pitch: numbe
       .rotate(roll, [0, 0, 1])
       .rotate(pitch, [1, 0, 0])
       .rotate(yaw, [0, 1, 0])
-      .translate(p)
+      .translate(retract ? [p[0], p[1], p[2] - retract] : p)
   );
+}
+
+// A reluctant nod and slow blink while sitting up. Leave the hands
+// free to press into the mattress and don't add a wait before the walk.
+function sleepyNod(actor: Playback['actors'][Person], trip: Trip) {
+  'worklet';
+  const wake = trip.errand?.night;
+  if (wake?.kind !== 'wake' || !wake.quick) return 0;
+  const left = wake.duration - actor.elapsed;
+  return smooth((2.26 - left) / 0.58) * smooth((left - 0.8) / 0.64);
 }
 
 // Follow the ball down to the dog, lean towards the pot while pouring,
@@ -35,13 +45,21 @@ export function followAction(
   manager: TransformManager,
   rig: UpperBody,
   actor: Playback['actors'][Person],
-  item?: Vec3
+  item?: Vec3,
+  trip?: Trip
 ) {
   'worklet';
   const action = actor.clip;
   const t = actor.elapsed;
   const focus = actor.focus;
-  if (actor.glance > 0.001) {
+  const nod = trip && sleepyNod(actor, trip);
+  if (nod) {
+    aim(manager, rig.head, 0.07 * nod, 0.29 * nod, -0.13 * nod);
+    aim(manager, rig.chest, 0, 0.08 * nod);
+  } else if (trip?.errand?.task?.action === 'tree' && action === 'look') {
+    const w = smooth(t / 0.6) * smooth((5.1 - t) / 0.65);
+    aim(manager, rig.head, w * 0.3 * Math.sin(1.7 * t), w * (0.19 * Math.cos(t * 1.5) - 0.15));
+  } else if (actor.glance > 0.001) {
     aim(manager, rig.head, focus.gaze * actor.glance, focus.down * actor.glance);
   }
   // A leaf must actually come loose in sight. Follow the cat first, then
@@ -113,36 +131,84 @@ export function followAction(
     const lean =
       !carrying && actor.walk
         ? weight *
-          (0.045 * (1 - smooth(actor.walk.distance / 0.48)) -
-            0.033 * (1 - smooth((actor.walk.length - actor.walk.distance) / 0.42)))
+          (0.06 * (1 - smooth(actor.walk.distance / 0.48)) +
+            0.022 * (1 - smooth((actor.walk.length - actor.walk.distance) / 0.42)))
         : 0;
     aim(manager, rig.chest, (carrying ? 0.065 : 0.15) * lead + 0.06 * preview, lean, -0.074 * lead);
     if (!carrying && actor.walk) {
-      // The baked cycle is a full stride. Soften arm swing on a short
-      // approach or when stopping with both feet at a counter.
-      const stride = actor.walk.length / actor.walk.steps;
-      const remaining = actor.walk.length - actor.walk.distance;
+      aim(manager, rig.head, 0, -0.75 * lean);
+      // The baked cycle is a full stride. Ease out its rotation on a
+      // short approach, and keep the slower swing centred farther back.
+      const { distance, length, steps } = actor.walk;
+      const stride = length / steps;
+      const remaining = length - distance;
       const moving = smooth(actor.fade) * smooth(remaining / 0.095);
       const drive = smooth((stride - 0.16) / 0.31) * smooth(actor.speed / 0.84);
       const beat = 2 * Math.PI * actor.phase;
-      const lag = rig.mia ? 0.36 : 0.26;
-      // Let the shoulder lead the elbow, with a shorter backswing in
-      // tight quarters. Unwind the correction before the path is cleared.
-      const rhythm = moving * (0.52 + 0.48 * drive);
-      const twist = 0.023 * Math.sin(beat - lag) * rhythm - 0.042 * Math.cos(beat - lag) * (moving - rhythm);
-      aim(manager, rig.chest, twist, 0, (rig.mia ? 0.012 : 0.009) * Math.sin(beat - 0.74) * rhythm);
-      aim(manager, rig.head, -0.74 * twist, 0);
-      for (const arm of rig.arms) {
-        const side = arm.side;
-        const swing = side * Math.cos(beat - lag);
-        const slow = moving * (1 - drive);
-        const trailing = Math.max(0, swing);
-        const cross = side * (rig.mia ? 0.09 : 0.067) * rhythm;
-        const upper = -0.154 * swing * slow - 0.043 * trailing * rhythm;
-        const lower = -0.065 * side * Math.cos(beat - lag - 0.53) * slow;
-        aim(manager, arm.shoulder, -cross * swing, upper, side * (0.018 + 0.042 * swing) * rhythm);
-        aim(manager, arm.elbow, -cross, lower - (rig.mia ? 0.068 : 0.043) * rhythm);
-        aim(manager, arm.palm, cross, 0.074 * side * Math.sin(beat - lag - 1.1) * rhythm);
+      const compact = moving * (1 - drive);
+      const swing = Math.cos(beat - (rig.mia ? 0.18 : 0.12));
+      const twist = -0.052 * swing * compact;
+
+      // Mix the two swings by the planned pace and any sustained
+      // slowdown. Suppress the speed signal during launch and braking.
+      const free = moving * smooth(distance / 0.34) * smooth(remaining / 0.36);
+      const steady = smooth((distance - 0.14) / 0.23) * smooth((remaining - 0.16) / 0.23);
+      const pace = actor.speed / baseWalkSpeed(actor.walk.id);
+      // Paired routes slow the nearer walker to as little as 82% of their usual pace.
+      const planned = smooth((1 - (trip?.paceScale ?? 1)) / 0.18);
+      const relaxed = free * Math.max(planned, steady * smooth((1 - pace) / 0.18));
+      const normal = free - relaxed;
+      const passing = Math.sin(beat - 0.1) ** 2;
+      // Stand more upright at a slow pace. Read the chest before applying
+      // this correction so it cannot feed back into the neck.
+      const settle = 0.076 * relaxed + (0.024 - 0.004 * passing) * normal;
+      const chest = manager.getTransform(rig.chest).data;
+      const pitch = Math.atan2(chest[6], chest[5]);
+      aim(manager, rig.chest, twist, -settle);
+
+      // Absorb part of the stride's forward sway at the neck. The baked
+      // walk oscillates around 0.073 rad. Bound the correction in blends
+      // with turns and idle, and scale the displacement in local rig units.
+      const sway = Math.max(-0.035, Math.min(0.035, pitch - 0.073));
+      const headBack = (rig.mia ? 0.85 : 1) * (3.6 * relaxed + ((rig.mia ? 4.13 : 4.07) + 88 * sway) * normal);
+      aim(manager, rig.head, -0.85 * twist, settle - 0.062 * free, 0, headBack);
+
+      // Fit the upper arm and forearm in the travel frame (CMU 37_01
+      // and 35_01). The elbow opens after contact, then folds as the
+      // wrist comes forward. Subtract the pitch inherited from the shoulder.
+      const recovery = Math.sin(beat);
+      const reversal = Math.cos(2 * beat + 0.95);
+      const lag = Math.cos(beat - 0.52);
+      const stepWave = Math.sin(2 * beat);
+      const upperBias = (rig.mia ? -0.12 : -0.114) - 0.029 * swing + 0.022 * recovery - 0.02 * reversal;
+      const lowerBias = (rig.mia ? -0.049 : -0.043) + 0.081 * passing + 0.035 * stepWave;
+      const spread = (rig.mia ? 0.084 : 0.08) - 0.014 * stepWave;
+      const release = Math.cos(beat - 1);
+      // At walking speed rotate both segments together as the hand
+      // passes the hip. The shared pitch cancels out of the elbow bend.
+      const passPitch = 0.037 * passing - 0.014 * stepWave;
+      for (const { side, shoulder, elbow, a, b } of rig.arms) {
+        // Just after heel strike, bring the trailing elbow in and back.
+        // This keeps part of the bend visible in profile as the wrist returns.
+        const back = Math.max(0, side * release) ** 2;
+        const upper =
+          relaxed * (upperBias - side * (0.062 + 0.035 * recovery + 0.009 * swing) + 0.029 * back) +
+          normal * (passPitch - 0.082 - 0.017 * side + 0.006 * side * swing);
+        const lower =
+          relaxed * (lowerBias - side * (0.021 * (recovery + swing) + 0.019) - 0.055 * back) +
+          normal * (passPitch - 0.074 + 0.006 * swing - side * (0.004 + 0.029 * swing));
+        // Release the shoulders over the rib cage as the hands pass
+        // the hips. Limit reach with the arm angles as well so the
+        // sleeve line stays under the head throughout the stride.
+        const retract =
+          b * ((rig.mia ? 0.155 : 0.147) + 0.024 * side) * relaxed +
+          b * (0.127 - 0.018 * passing - side * (0.019 + 0.004 * swing)) * normal;
+        // Leave room for the elbows beside the torso. Counter the
+        // shoulder roll so the wrists still pass close to the hips.
+        const roll = side * (relaxed * (spread + 0.03 * (side - back)) + normal * (0.045 * side - 0.032));
+        const forearmRoll = -roll * (1 + a / b) + side * (0.084 * relaxed + (0.06 + 0.045 * side) * normal);
+        aim(manager, shoulder, 0, -0.065 * side * swing * compact + settle + upper, roll, retract);
+        aim(manager, elbow, 0, -0.056 * side * lag * compact + lower - upper, forearmRoll);
       }
     }
   } else if (action === 'sweep' && item) {
@@ -227,7 +293,32 @@ export function quietPosture(
   side: number
 ) {
   'worklet';
+  if (trip.screen && trip.support && actor.seated) {
+    const screen = trip.screen.center;
+    const dx = screen[0] - trip.support[0],
+      dz = screen[2] - trip.support[2];
+    const delta = Math.atan2(dx, dz) - actor.heading;
+    const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const yaw = Math.max(-1.12, Math.min(1.12, turn));
+    const pitch = Math.atan2(trip.support[1] + (id === 'alex' ? 0.85 : 0.74) - screen[1], Math.hypot(dx, dz));
+    const w = actor.seated;
+    const t = actor.clock;
+    aim(manager, rig.chest, w * 0.26 * yaw, -0.05 * w);
+    aim(
+      manager,
+      rig.head,
+      w * (0.74 * yaw + 0.052 * Math.sin(1.7 * t)),
+      w * (pitch - 0.46 + 0.032 * Math.sin(2.1 * t)),
+      0.24 * w
+    );
+    return;
+  }
   if (actor.clip === 'eat' && !actor.relaxed) {
+    if (trip.dining && trip.sit) {
+      const t = mealTiming(trip, actor.elapsed).phase;
+      const bite = smooth((t - 0.18) * 4) * smooth((0.82 - t) * 4);
+      aim(manager, rig.head, 0, -0.33 * bite, 0.24 * actor.seated);
+    }
     const { pause } = mealTiming(trip, actor.elapsed);
     if (pause > 0 && pause < 1) {
       const glance = smooth(pause / 0.35) * smooth((1 - pause) / 0.38);
@@ -294,10 +385,10 @@ export function quietPosture(
       for (const arm of rig.arms)
         aim(manager, arm.shoulder, 0, 0.25 * arm.side * loosen * room, 0.17 * arm.side * focus * room);
     } else {
-      aim(manager, rig.head, -glance * 0.61 * focus, (action === 'glasses' ? 0.08 : 0.4 - down) * focus);
+      aim(manager, rig.head, -glance * 0.61 * focus, (action === 'hair' ? 0.08 : 0.4 - down) * focus);
       if (action !== 'inspect' && !holding) {
         // The hand already has its own release. Fading it with the
-        // chest a second time snapped it down from the glasses.
+        // chest a second time snapped it down from the temple.
         adjustClothing(manager, rig, mia, action, time, weight, actor.atCounter);
       }
     }
@@ -411,20 +502,56 @@ export function fingerWeights(
     return [0.33 * contact, 0];
   }
   const pause = actor.pastime;
-  if (right && pause && (pause.action === 'glasses' || pause.action === 'cuff'))
+  if (right && pause && (pause.action === 'hair' || pause.action === 'cuff'))
     return [0, 0.65 * pause.weight * smooth(actor.relaxed)];
   return [action === 'walk' ? 0.18 + 0.06 * Math.sin(2 * Math.PI * actor.phase + (right ? 0 : Math.PI)) : 0, 0];
 }
 
-// The closed lashes live on the night head. Lower the visible eyes
-// briefly behind them, then ease into the lasting closure on the pillow.
+// The lids and lashes close together. Use the same blink for both outfits
+// and ease into the lasting closure on the pillow.
 export function eyelids(id: Person, actor: Playback['actors'][Person], trip: Trip) {
   'worklet';
   const job = trip.errand?.night;
   const sleepy = job ? smooth((bedTime(job, actor.elapsed) - 4.85) / 0.4) : 0;
   const t = (actor.clock + (id === 'alex' ? 2.8 : 0.6)) % (id === 'alex' ? 9.3 : 8.67);
   const x = t > 2.4 ? t - (id === 'alex' ? 3.64 : 4.87) : t;
-  return Math.max(sleepy, smooth(x / 0.078) * smooth((0.225 - x) / 0.135));
+  return Math.max(sleepy, sleepyNod(actor, trip), smooth(x / 0.078) * smooth((0.225 - x) / 0.135));
+}
+
+// Keep the order of the four Head targets in household_motion.export.
+// The cheek follows the mouth with a small delay. The lower lid follows
+// the same weight until a blink takes over the whole lid.
+export function facialPose(
+  actor: Playback['actors'][Person],
+  speaking: boolean,
+  invited: boolean,
+  asleep: boolean,
+  reduced: boolean,
+  previous: number[],
+  seconds: number
+) {
+  'worklet';
+  const clip = actor.clip;
+  const contact = clip === 'coffee' || clip === 'eat' || clip === 'bath';
+  const rest = asleep || clip === 'lie' || clip === 'wake' || contact;
+  const greeting = invited || clip === 'wave' || clip === 'hug';
+  const social = greeting || speaking || clip === 'talk' || clip === 'photo' || clip === 'jump';
+  const smile = rest ? 0 : reduced ? 0.2 : greeting ? 0.75 : social ? 0.48 : 0.2;
+  const cheek = smile * 0.85;
+  const brow = rest || reduced ? 0 : greeting ? 0.46 : speaking ? 0.34 : social ? 0.24 : 0.1;
+  // Follow the existing speaker turn, with short pauses between phrases.
+  const beat = actor.elapsed;
+  const speech = 0.52 + 0.29 * Math.sin(17 * beat) + 0.16 * Math.sin(8.7 * beat);
+  const opening = rest || reduced ? 0 : speaking ? speech : greeting ? 0.54 : 0;
+  const pose = [smile, cheek, brow, opening];
+  if (!previous.length || reduced || asleep) return pose;
+  for (let i = 0; i < pose.length; i++) {
+    const delta = previous[i] - pose[i];
+    if (Math.abs(delta) < 0.001) continue;
+    const duration = i === 3 ? 0.052 : i === 1 ? 0.144 : 0.106;
+    pose[i] += delta * Math.exp(-Math.max(0, seconds) / duration);
+  }
+  return pose;
 }
 
 // Keep both curls on the same timeline when a grip becomes a pinch.

@@ -1,4 +1,5 @@
 """Build the household from editable meshes. Run Blender in background, see prototypes/household."""
+import json
 import math
 import os
 import random
@@ -11,6 +12,7 @@ from mathutils import Vector, Euler
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 mobile = 'mobile' in args
+HEAD = json.loads(Path('constants/household-gaits.json').read_text())['head']
 sitting = not mobile and 'standing' not in args
 final = 'final' in args
 out = Path('prototypes/household').resolve()
@@ -56,11 +58,7 @@ def mat(name, rgb, rough=.62, metal=0, cloth=0):
 
 
 skin = mat('Peach', 'e7936b', .58)
-ear = mat('Rose blush', 'd97757')
 skin2 = mat('Peach light', 'f7aa86')
-lip = mat('Rosewood', 'b44235')
-lip2 = mat('Coral', 'dc6253')
-hair = mat('Midnight bob', '151518', .44)
 graphite = mat('Ink cashmere', '242426', .72, cloth=.12)
 fold = mat('Ink facing', '303033', .66, cloth=.12)
 merino = mat('Honey merino', 'eda136', .76, cloth=.105)
@@ -79,9 +77,6 @@ porcelain = mat('Milk', 'fff3dc', .45)
 leather = mat('Vanilla leather', 'f6ead7', .48)
 stitch = mat('Heel tab', 'e2d3bb')
 gold = mat('Brushed gold', 'edb463', .28, .74)
-silver = mat('Champagne gold', 'ffe6c4', .25, .48)
-tint = mat('Tea lenses', '442b23', .29, .16)
-smoke = mat('Smoke lenses', '241d20', .27, .14)
 jet = mat('Pet eyes', '160f11', .22)
 nose = mat('Soft black', '221c1d', .38)
 coffee = mat('Coffee', '563729')
@@ -200,95 +195,55 @@ def box(name, ma, p, size, bevel=1, rot=(0,0,0)):
     return ob
 
 
+def taper(distance, span):
+    return math.exp(-(distance/span)**2)
+
+
+def vertex_tint(ob, colors):
+    # Preserve the same subtle variation in the studio and mobile palettes.
+    attr = ob.data.color_attributes.new(name='Tint', type='BYTE_COLOR', domain='POINT')
+    attr.data.foreach_set('color', [v for color in colors for v in color])
+    ob.data.color_attributes.active_color = attr
+    if not mobile:
+        mat = ob.data.materials[0].copy()
+        mat.name = ob.name+' tones'
+        ob.data.materials[0] = mat
+        paint = mat.node_tree.nodes.new('ShaderNodeVertexColor')
+        paint.layer_name = 'Tint'
+        bsdf = mat.node_tree.nodes.get('Principled BSDF')
+        mat.node_tree.links.new(paint.outputs['Color'], bsdf.inputs['Base Color'])
+
+
 def face(f, z, night=False):
-    # Local head origin sits on the spectacle bridge.
-    skinTone = skin2 if f else skin
-    lens = tint if f else smoke
-    p = (0, -6, z)
-    # Keep the mouth and spectacle bridge in grip space. Round the jaw
-    # towards the ears and leave a continuous curve up to the crown.
-    # Keep the working lip position. Fill the back of the skull, taper
-    # the chin independently of the cheekbones and soften the temples.
-    jaw=21 if f else 24
-    loft('Cheeks and chin',skinTone,p,[(-43,6,9,0,-8),(-41,13,14,0,-6),(-37,18,19,0,-4),
-        (-32,jaw,23,0,-2),(-27,jaw+3,25,0,-1),(-22,jaw+6,27),(-14,32,28),
-        (-7,33,29,0,1),(3,33,29,0,1),(14,32.5,29,0,1),(24,30,27,0,1),
-        (31,26,23),(37,19,18),(41,10,10),(42,3,4)],.94,n=28)
-    if f:
-        # One rounded silhouette. Turn the ends of the bob in towards
-        # the jaw, rather than cutting a flat plane through the nape.
-        loft('Bob',hair,(0,11,z),[(-48,16,9,0,3),(-46,29,17,0,2),
-             (-42,37,21),(-36,41,23),(-25,43,26),(-6,42,28),(13,39,27),
-             (24,35,23),(35,28,17),(43,16,10),(46,5,4)],.89,n=24)
-        for side in (-1,1):
-            loft('Temple curl',hair,(side*32,0,z),[(-46,3,7,-side*3,8),(-41,8,13,side*2,5),
-                (-31,9,16,side*3,2),(-17,9,15,side*3,2),(-3,7,17,side*2,-1),
-                (10,7,19,0,-3),(23,8,18,-side*4,-5),(34,6,12,-side*11,-5),(39,3,8,-side*16,-4)],n=16)
-        fringe=loft('Side swept fringe',hair,(0,-4,z),[(15,29,25),(18,35,31),
-             (23,36,32),(30,34,30),(38,29,26),(44,21,19),(48,12,12),(49,3,3)],.93,n=28)
-        for vertex in fringe.data.vertices:
-            co=vertex.co
-            co.z += (co.x*.125+.004*co.x**2)*max(0,1-(co.z-15)/24)
-    elif night:
-        loft('Short hair',hair,(0,3,z),[(-19,18,16),(-12,29,21),(-3,33,23),
-             (11,35,26),(21,34,31,0,-4),(30,31,30,0,-5),(39,23,23,0,-6),
-             (44,14,15,0,-6),(46,4,4,0,-6)],n=24)
-        oval('Swept quiff',hair,(-5,-19,z+30),(29,18,14),(0,-.24,0),n=20)
-        for side in (-1,1):
-            oval('Sideburn',hair,(side*31,-5,z+8),(4.5,13,13),n=12)
-    else:
-        loft('Hair',hair,(0,3,z),[(-18,20,16),(-11,30,21),(3,34,25),
-             (18,33.5,26,0,-2),(30,25,20),(36,7,9)])
-        # A low band over the temples with room for the glasses at the front.
-        n=36 if mobile else 72
-        centre=V((0,-4,z))
-        hat=loft('Baseball cap',black,centre,[(13,35.5,34),(17,36,35),(28,35,34),
-            (37,31,30),(44,22,22),(48,12,12),(49,3,3)],n=n)
-        for vert in hat.data.vertices:
-            co = vert.co
-            co.z += max(0,-co.y/34)**2 * 7 * max(0,1-(co.z-13)/25)
-        oval('Cap button',fold,(0,-4,z+49),(2,2,1.1))
-        for s in (-1,1):
-            seam=[centre+hat.data.vertices[j+s*(n//12)].co
-                  for j in range(3*n//4,len(hat.data.vertices),n)]
-            pipe('Crown seam',fold,seam,.36,1)
-        # Start each visor section inside the actual lower rim. The mobile
-        # exporter reads the mesh directly, so model the underside as well.
-        sections,edge=[],[]
-        for i in range(-n//6,n//6+1):
-            root=centre+hat.data.vertices[3*n//4+i].co
-            a=i*3*pi/n
-            tip=V((31*sin(a),-23-31*cos(a),z+15+4*cos(a)**2))
-            root.y+=1
-            root.z+=1
-            top=[root.lerp(tip,j/4) for j in range(5)]
-            sections.append(top+[v-V((0,0,1.5)) for v in reversed(top)])
-            edge.append(tip-V((0,0,.75)))
-        rings('Curved visor',cap,sections)
-        pipe('Peak welt',fold,edge,.85,1)
-    for s in (-1,1):
-        oval('Ear',skinTone,(s*32,-11,z-9),(8.2,6,9.5),(0,s*.32,0))
-        oval('Ear inset',ear,(s*33,-16,z-9),(4.9,1.7,6.2),(0,s*.3,0))
-        if f and not night:
-            hoop('Gold hoop',gold,(s*31,-21,z-22),6.2,.95,(0,0,s*.25))
-            oval('Stud',gold,(s*31,-20,z-16),(1.6,1.6,1.6))
-        x = s*(17.0 if f else 16.0)
-        pipe('Brow',hair,[(s*7,-34,z+10),(s*12,-33,z+11.5),(s*18,-30,z+11.6),(s*23,-26,z+9)], [.5,1.24,1.21,.25])
-        if night:
-            pipe('Lashes',hair,[(s*9,-33.5,z-2),(s*14,-32.2,z-3.1),(s*20,-29,z-1)],[.28,.92,.35])
+    """Attach the editable portrait to the skull, with one shared pair of eyes."""
+    global parent
+    head = parent
+    if night:
+        eyes = pivot('Night Eyes',joints['Head']['pivot'],joints['Head'])
+        parent = head
+    label = 'Mia' if f else 'Alex'
+    with bpy.data.libraries.load(str(out/'faces.blend'), link=False) as (_, library):
+        library.collections = [label]
+    source = library.collections[0]
+    for part in source.all_objects:
+        if part.type != 'MESH':
             continue
-        pipe('Temple',silver,[(x+s*12,-33,z+2),(s*30,-23,z+2),(s*31,-6,z-1)],1.25)
-        hoop('Ivory frame',porcelain,(x,-35,z-1),13.65,.96)
-        oval('Smoked glass',lens,(x,-35.6,z-1),(13.1,2.1,13.1))
-        hoop('Metal bevel',silver,(x,-36.6,z-1),13.05,.36)
-    if not night:
-        pipe('Bridge',silver,[(-4,-35,z),(0,-36,z+1),(4,-35,z)],1.1)
-    oval('Nose',skinTone,(0,-33.5,z-11),(3.4,4.2,3.1))
-    if f:
-        pipe('Cupid’s bow',lip,[(-7,-32.3,z-20),(-3,-33.4,z-19),(0,-33.5,z-19.6),(3,-33.4,z-19),(7,-32.3,z-20)],[.24,1.7,1.5,1.7,.24])
-        oval('Smile',lip2,(0,-32.2,z-22),(6,2.2,2.25))
-    else:
-        pipe('Quiet smile',ear,[(-7,-32.6,z-23),(-3,-33.5,z-22.7),(1,-33.7,z-23),(7,-32.6,z-22)],[.3,1.25,1.3,.28])
+        surface = part['surface']
+        if surface == 'sample' or (night and surface == 'earring'):
+            continue
+        # The eyelids and eyes remain visible through outfit changes.
+        # Only one copy of their Blink shape is exported.
+        if surface == 'eyes' and mobile and not night:
+            continue
+        joint = eyes if mobile and surface == 'eyes' else head
+        ob = part.copy()
+        col.objects.link(ob)
+        ob.parent = joint
+        ob.location += V((0,0,z)) - V(joint['pivot'])
+    # Copies keep their source meshes and shape keys.
+    for part in list(source.all_objects):
+        bpy.data.objects.remove(part,do_unlink=True)
+    bpy.data.collections.remove(source)
 
 
 def coffee_cup(p):
@@ -311,17 +266,126 @@ def hands(s,f,x,y,z):
         oval('Fingertip',tone,(tip,y-15,h),(2,2,2),n=8 if mobile else 14)
 
 
+def neck(f, h):
+    # Define throat and nape independently. Turn the throat under the jaw,
+    # narrow the nape below the skull, then fan out toward the shoulders.
+    # The upper rings are buried in the moving head even in a downward nod.
+    # Upper throat in head coordinates. The short rings soften the turn
+    # beneath the chin without shrinking the neck at the collar.
+    throat = [
+        (-85,18,17.4,18.3),(-72,17.4,16.9,18.3),(-65,16.1,16.5,17.5),
+        (-59,14.4,15.4,16.1),(-54,12.9,13.7,14.6),(-50,11.8,12.3,13.3),
+        (-47,11.25,11.35,12.9),(-44,11.05,11,12.6),(-41,10.95,11.06,12.5),
+        (-39,10.9,11.38,12.6),(-37.4,10.85,11.94,12.8),(-36.4,10.8,12.54,13),
+        (-35.8,10.8,13.06,13.25),(-35.25,10.8,13.91,13.45),(-34.9,10.85,14.66,13.65),
+        (-34.7,10.9,15.25,13.8),(-34.55,11,16.6,13.96),(-34.1,11.2,17,14.08),
+        (-31,11.55,16.87,14.36),(-27,12,16.5,15),(-23,12.4,16.2,16.5),
+        (-21.5,12.8,16.1,17.1),(-20,13,16,17.5),(-18,13,15.5,17.9),(-16,13,15,18.1),(-12,11,13,17.4)
+    ]
+    rows = []
+    n = 40 if mobile else 52
+    for z, width, front, back in throat:
+        z -= (.58 if f else .95)*taper(z+35,7)
+        if f:
+            width *= .855
+        else:
+            # The broader male mandible descends further below the mouth.
+            z -= 3.52*taper(z+35,11)
+            front += 1.67
+        # The short turn beneath the chin is local to the throat. Keep the
+        # sternomastoid and the back of the neck smooth across those rings.
+        # Gradually gather the front from chin to larynx.
+        front += .93*taper(z+(37.6 if f else 41.3),3.7)
+        v = z if f else z + 3.52
+        t = min(1,max(0,(v+48)/10))
+        t = t*t*(3-2*t)
+        width = width*(1-t) + t*(.855 if f else 1)*(10.82+.0044*(v+38)**2)
+        back = back*(1-t) + t*(12.67+.0095*(v+41)**2)
+        if not f:
+            back += 1.09
+        # Round the insertion under the occiput. A broad upper nape blends
+        # into the skull behind the ears, then narrows below the hairline.
+        back += (2.95 if f else 2.22)*taper(z+17.3,9.63)
+        width += (2.94 if f else 2.68)*taper(z+20.4,8.82)
+        plane = front*(1-t) + t*(10.98+.008*(v+40)**2+(0 if f else 1.67))
+        row = []
+        for j in range(n):
+            angle = tau*j/n
+            a = sin(angle)
+            y = .5*(back-plane+(plane+back)*a)
+            y -= (front-plane)*max(0,-a)**11
+            # Bring the base of the neck out towards the clavicles.
+            base_width = (1.3 if f else 1.15)*taper(z+57,10.8)
+            # Let the upper sternomastoid run under the ear. Offset laterally
+            # while retaining the front of the throat and the nape contour.
+            upper = (3.3 if f else 4.35)*taper(z+17,10.2)*taper(y-4.8,8.7)
+            row.append(((width*1.065+base_width+upper)*cos(angle),y,z))
+        rows.append(row)
+    ob = rings('Neck',skin2 if f else skin,rows,(0,0,h),(0,0,0))
+    # Subtle paired ridges descending from behind the ears to the clavicles.
+    base = tuple(ob.data.materials[0].diffuse_color)
+    colors = []
+    for vertex in ob.data.vertices:
+        p = vertex.co
+        a = math.atan2(abs(p.x),-p.y)
+        crest = 1.27+(p.z+36)*.034
+        relief = .95*taper(a-crest,.31)*taper(p.z+43,17)
+        p.xy *= 1+relief/16
+        shade = 1-.41*taper(p.z+32,15.2)*(.89+.11*cos(a))+(.082 if f else .116)*taper(p.z+21.4,6.6)*taper(a-1.89,.84)
+        colors.append(tuple(v*shade for v in base[:3])+(1,))
+    vertex_tint(ob,colors)
+    return ob
+
+
+def collar_slope(ob):
+    # The collar sits higher at the nape, lower at the hollow of the throat.
+    for vertex in ob.data.vertices:
+        p = vertex.co
+        p.z += .025*p.y
+
+
+def shape_yoke(f, h, night=False):
+    # Raise the neckline and inner shoulder together. Keep the armholes
+    # and the skull pivot fixed so hand, cup and pillow contacts stay put.
+    joint = ('Night ' if night else '') + ('Pullover' if f else 'Blazer')
+    anchor = joints[joint]
+    rise = (11.9 if f else 7.6) if night else (5.9 if f else 5.85)
+    # Roll the front of the collar in towards the throat. The head tips
+    # down independently of the chest when reading or reaching for the floor.
+    base = V(anchor['pivot'])
+    depth = 5.48 if f else 5.22
+    drop = (2.78 if night else 2.04) if f else 1.67
+    for part in anchor.children:
+        if part.type != 'MESH':
+            continue
+        origin = base + part.location
+        rotation = part.rotation_euler.to_matrix()
+        local = rotation.transposed()
+        for vertex in part.data.vertices:
+            p = origin + rotation @ vertex.co
+            height = min(1,max(0,(p.z-h+104)/41))
+            inset = min(1,max(0,(62-abs(p.x))/40))
+            yoke = rise*height**2*(3-2*height)*inset**2*(3-2*inset)
+            span = 35 if f else 42
+            slope = (1.7 if f else 2.6) if night else (4.4 if f else 6.7)
+            yoke += slope*taper(abs(p.x)-span,14)*height
+            rim = min(1,max(0,(p.z+yoke-base.z-(20 if f else 56))/8))
+            front = min(1,max(0,(2-p.y)/16)) * rim
+            vertex.co += local @ V((0,depth*front,yoke-drop*front))
+        part.data.update()
+
+
 def blazer(b):
     coat, lapel = graphite,fold
     top = b+211
-    loft('Neck',skin,(0,0,b),[(193,22,18,0,-4),(214,17,16,0,-5),(229,14,14,0,-6), (244,14,14,0,-6),(259,18,17,0,-5)])
+    neck(False,HEAD['alex']['eyes'] if mobile else b+288)
     if mobile:
         pivot('Blazer',(0,0,b+167),parent)
     # One continuous wool shell. The shirt inset, facing and lapel fold
     # follow the same chest sections, meeting at the working button.
-    loft('Rib collar',oat,(0,-6,top+2),[(-5,21,20),(6,19,18),(12,18,17),(14,17,16)])
+    collar_slope(loft('Rib collar',oat,(0,0,top+2),[(-5,26,24),(6,24,23),(12,23,22),(14,22,21.5)]))
     chest = [(0,57,38),(4,60,40),(23,59,39.6),(50,58,39),(64,57,38.5),(82,55,38),(101,54,37),(148,57,38),
-             (174,59,36),(189,57,34),(198,50,31),(205,39,28),(212,26,23),(220,18,18)]
+             (174,59,36),(192,58,34),(202,54,31),(210,43,27),(216,29,23),(220,18,18)]
     loft('Tailored jacket',coat,(0,0,b),sample(chest,2) if mobile else chest,.79,n=20 if mobile else 36)
 
     def cut(z):
@@ -375,19 +439,19 @@ def medus(b):
     # lap in the seated portrait. All five appliqués move with the sweater.
     gather = 46 if sitting else 0
     p = (0,0,b)
-    loft('Neck',skin2,p,[(157,19,16,0,-5),(177,15,14,0,-6),(191,12,12,0,-6),(204,12,12,0,-6),(218,16,15,0,-6)])
+    neck(True,HEAD['mia']['eyes'] if mobile else b+247)
     if mobile:
         # Knit and flowers gather together below the shoulder line.
         pivot('Pullover',(0,0,b+167),parent)
     body = [(13+gather,49,36),(16+gather,53,38.8),(23+gather,54,39),
             (46+.65*gather,52,39),(60+.44*gather,50.5,38),(76+.23*gather,49,37),(96+.1*gather,50,37.5),(122,51,38),
-            (153,50,34),(162,46,31),(170,36,26),(176,23,21),(178,14,14)]
+            (153,50,34),(165,48,31),(174,42,27),(180,28,21),(183,14,14)]
     loft('Honey pullover',merino,p,sample(body,2) if mobile else body,.9,detail=4,n=20 if mobile else 48)
     loft('Rib waist',ochre,(0,0,b+gather),[(-3,49,36),(-1,51,37.5),(15,51,37.5),(17,49,36)],.9,n=20 if mobile else 48)
     ribbing(ochre,(0,0,b+gather-1),51,37.5,16,68)
-    loft('Neckband',merino,p,[(167,27,21,0,-3),(176,22,19,0,-5),
-                               (188,21,17,0,-6),(191,19.4,16,0,-6)],.9)
-    ribbing(merino,(0,-6,b+178),21,17.1,8,36)
+    collar_slope(loft('Neckband',merino,p,[(167,27,24),(176,24,22),
+                                            (188,21,20),(191,19.4,18.8)],.9))
+    ribbing(merino,(0,0,b+178),23.6,21.7,8,36)
 
     def surface(x,z):
         for (lo,w,d),(hi,W,H) in zip(body,body[1:]):
@@ -410,6 +474,16 @@ def medus(b):
                  (2.8*size,2.1*size,5.3*size),(0,angle,yaw),n=7 if mobile else 24)
         oval('Daisy centre',ochre,(x,surface(x,z)-2.5*size,b+z),
              (4.5*size,1.8*size,4.5*size),(0,0,yaw),n=8 if mobile else 24)
+
+
+# Raise the shoulder inside the deltoid. Split the extra length between
+# humerus and forearm. Cup/Palm-1 sit in the palm, about 15 / 13.2 units
+# below the wrist, so leave a little more length above the elbow.
+SHOULDER_RISE = 20
+
+
+def elbow_rise(scale):
+    return SHOULDER_RISE * scale / 2 - 4
 
 
 def mobile_hand(side,x,y,z,f):
@@ -447,12 +521,17 @@ def sleeve(s,f,elbow,fabric,night=False):
     else:
         lower=[(-74,13.4,14,0,-14),(-70,15,15,0,-14),(-61,15,16,0,-13),(-45,17,18,s*2,-10)]
         width=17.5
-    # Enough rows on either side of the joint for compression and extension.
+    # Keep the cuff anchored above the hand when relocating the hinge.
+    lower=[(z-elbow_rise(r),a,b,x,y) for z,a,b,x,y in lower]
+    # The upper arm rounds over the biceps and triceps. The forearm
+    # thickens just below the joint, then tapers towards the wrist.
     elbow_rows=[]
     for z in (-36,-29,-22,-15,-9,-4,0,4,9,15,22,29,36):
         offset=s*(max(-z,0)*(.18 if f else .045)-max(z-8,0)*.087)
         w=width+(.7 if z<0 and f else 0)+max(z,0)*.042
-        elbow_rows.append((z*r,w,w+.65,offset,-abs(z)*(.215 if z<0 else .022)))
+        belly=max(0,1-((z-34)/31)**2) if z>0 else max(0,1-((z+23)/22)**2)
+        depth=w+.65+1.25*belly*r
+        elbow_rows.append((z*r,w+.55*belly*r,depth,offset,-abs(z)*(.215 if z<0 else .022)))
     if f and not night:
         cap=[(46,20,21,2*s,0),(59,19,20,-3*s,-1),(70,17,18,-7*s,-2),
              (78,12,14,-11*s,-3),(82,5,6,-14*s,-3)]
@@ -460,6 +539,8 @@ def sleeve(s,f,elbow,fabric,night=False):
         cap=[(z*r,x*r,y*r,-s*k*r,d) for z,x,y,k,d in [
             (48,20,22,6,-2),(64,21,23,10,-3),(78,20,21,13,-4),
             (88,16,17,15,-4),(94,10,10,17,-4),(97,4,4,19,-4)]]
+    # Blend back into the deltoid at the original armhole.
+    cap=[(z+min(1,(z/r-36)/34)*((SHOULDER_RISE-5)*r-elbow_rise(r)),a,b,x,y) for z,a,b,x,y in cap]
     loft('Sleeve',fabric,elbow,lower+elbow_rows+cap,.95,n=16)
 
 
@@ -579,28 +660,24 @@ def nightwear(f,b,h):
         return pivot('Night '+key,link['pivot'],link)
     layer('Head')
     face(f,h,True)
-    pivot('Night Eyes',joints['Head']['pivot'],joints['Head'])
-    for s in (-1,1):
-        oval('Eye',jet,(s*14,-32,h-.4),(3.8,2.4,4.65))
-        oval('Light',porcelain,(s*14-1,-34.2,h+1.1),(1.05,.74,1.05),n=6)
     layer('Chest')
-    top=b+180*r
+    top=b+(180+SHOULDER_RISE)*r
     collar=h-64
-    loft('Neck',skin2 if f else skin,(0,-5,0),[(top,21,19),(collar,16,15),(h-51,13,13),(h-42,14,14),(h-29,17,16)])
+    neck(f,h)
     layer('Pullover' if f else 'Blazer')
     for s in (-1,1):
-        oval('Inset shoulder',fabric,(s*40*r,-3,top-1),(21*r,21*r,19*r))
+        oval('Inset shoulder',fabric,(s*40*r,0,top-5*r),(19*r,14*r,16*r))
     waist=b+6
     shirt=[(waist,60*r,38),(waist+6,61*r,39),
          (b+18,60*r,38.5),(b+32,59*r,38),(b+46,57*r,37),(b+59,55*r,36),(b+78,50*r,34),
          (b+98,50*r,35),(top-32,51*r,36),(top-7,56*r,32),
-         (top+10,56*r,31),(top+18,51*r,29),(collar-10,37*r,25,0,-3),(collar,21,19,0,-5)]
+         (top+4,55*r,30),(min(top+10,collar-3),45*r,27),(collar,24,23,0,-1)]
     loft('Sleep shirt',fabric,(0,0,0),sample(shirt,2),.8,n=20)
-    loft('Collar stand',fabric,(0,-5,collar),[(-7,24,21),(3,20,19),(7,18,18)],n=20)
-    loft('Collar piping',cream,(0,-5,collar),[(3,20.6,19.5),(6,19,18.5)],n=20)
+    collar_slope(loft('Collar stand',fabric,(0,-1,collar),[(-7,27,25),(3,24,23),(7,21.4,21.5)],n=20))
+    collar_slope(loft('Collar piping',cream,(0,-1,collar),[(3,24.4,23.4),(6,22.6,22.5)],n=20))
     loft('Piped hem',cream,(0,0,0),[(waist+4,61*r,39.6),(waist+7,61.4*r,39.6)],.8,n=20)
     for s in (-1,1):
-        pipe('Revere',cream,[(s*17,-9,collar+3),(s*24,-22,collar-12),(s*17,-31,top-4),
+        pipe('Revere',cream,[(s*17,-15,collar+2),(s*24,-24,collar-12),(s*17,-31,top-4),
               (0,-37,top-39)], [4,6,5,1.3])
     pipe('Placket',cream,[(0,-36,top-37),(0,-34,b+70),(0,-39.5,waist+6)],1.2)
     for i in range(4):
@@ -821,7 +898,7 @@ def household_effects(root):
 def human(f):
     global parent
     b = 108 if sitting else (210 if f else 240)
-    h = b+(247 if f else 288)
+    h = HEAD['mia' if f else 'alex']['eyes'] if mobile else b+(247 if f else 288)
     r = .84 if f else 1
     coat, cuff, pants = (merino,ochre,indigo) if f else (graphite,fold,black)
     root = pivot('Body',(0,0,b+35))
@@ -830,7 +907,11 @@ def human(f):
         medus(b)
     else:
         blazer(b)
-    pivot('Head',(0,0,h-31),chest)
+    if mobile:
+        shape_yoke(f,h)
+    # Approximate the paired occipital condyles below and behind the ears.
+    # Rotate about the skull base, leaving the chin free of the neck.
+    pivot('Head',(0,0,h-HEAD['pivotBelowEyes']),chest)
     face(f,h)
     if sitting:
         oval('Seat',pants,(0,-5,130),(57*r,50,24))
@@ -838,11 +919,11 @@ def human(f):
         parent=root
         coffee_cup(cup)
     for s in (-1,1):
-        shoulder = (s*43*r,-4,b+180*r)
+        shoulder = (s*(46 if mobile else 43)*r,-4,b+(180+(SHOULDER_RISE if mobile else 0))*r)
         if mobile:
             # Keep the cap in the same deforming surface as the armhole.
             parent=joints['Pullover' if f else 'Blazer']
-            oval('Shoulder cap',coat,(s*41*r,-3,b+179*r),(20*r,21*r,19*r))
+            oval('Shoulder cap',coat,(s*40*r,0,shoulder[2]-5*r),(19*r,14*r,16*r))
         arm=pivot('Sleeve'+str(s),shoulder,chest)
         if sitting:
             elbow = V((s*(49 if f else 72),-46,b+90))
@@ -856,16 +937,17 @@ def human(f):
             pipe('Cuff',cuff,[elbow.lerp(wrist,.91),wrist],[16*r,14*r],n=angular)
             hands(s,f,x,y,z)
         elif f:
-            medus_sleeve(s,arm,b,(s*62*r,0,b+102*r))
+            medus_sleeve(s,arm,b,(s*62*r,0,b+102*r+(elbow_rise(r) if mobile else 0)))
         else:
+            elbow=(s*62,0,b+102+(elbow_rise(1) if mobile else 0))
             if mobile:
-                sleeve(s,False,(s*62,0,b+102),coat)
+                sleeve(s,False,elbow,coat)
             else:
                 loft('Sleeve',coat,shoulder,[(-95,5,6,s*19,4),(-91,12,13,s*19,4),
                      (-84,16,17,s*19,4),(-76,17,18,s*19,4),(-58,18,20,s*18,3),
                      (-34,20,22,s*14,2),(-14,21,23,s*10,1),(0,20,21,s*7),
                      (10,16,17,s*5),(16,10,10,s*3),(19,4,4)],n=16 if mobile else 36)
-            pivot('Forearm'+str(s),(s*62,0,b+102),arm)
+            pivot('Forearm'+str(s),elbow,arm)
             ox=s*62
             if not mobile:
                 loft('Cuff',coat,(ox,0,b+102),[(-74,13.4,14,0,-14),(-70,15,15,0,-14),(-61,15,16,0,-13),
@@ -941,6 +1023,7 @@ def human(f):
         pivot('Waist',(0,0,b+32),root)
         waistband(f,pants,b)
         nightwear(f,b,h)
+        shape_yoke(f,h,night=True)
         if not f:
             household_props(root)
         household_effects(root)

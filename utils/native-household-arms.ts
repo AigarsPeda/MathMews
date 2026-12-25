@@ -143,23 +143,23 @@ function reach(
   );
 }
 
-// Unlike furniture, the glasses and cuffs move with the torso. Target
+// Unlike furniture, the hair and cuffs move with the torso. Target
 // the temple in head space, and the opposite sleeve in chest space.
 export function adjustClothing(
   manager: TransformManager,
   rig: Rig,
   mia: boolean,
-  action: 'glasses' | 'cuff' | 'hands',
+  action: 'hair' | 'cuff' | 'hands',
   time: number,
   weight: number,
   atCounter = 0
 ) {
   'worklet';
   const [left, right] = rig.arms;
-  if (action === 'glasses') {
+  if (action === 'hair') {
     const head = manager.getTransform(rig.head);
     const nudge = Math.sin(Math.PI * smooth((time - 0.98) / 0.83));
-    const offset = direction(head.data, [42, 23 + 5 * nudge, 39 - 2 * nudge]);
+    const offset = direction(head.data, [40, gaits.head.pivotBelowEyes + 4 + 6 * nudge, 26 - 5 * nudge]);
     const [x, y, z] = head.translation;
     reach(manager, right, manager.getTransform(right.shoulder), [x + offset[0], y + offset[1], z + offset[2]], weight);
     return;
@@ -310,7 +310,9 @@ export function reachHouseholdProps(
       // Spread the lift to a high shelf over the reach. The wrist still
       // clears the edge before the object starts to move.
       const high = 'tuck' in targets ? smooth((goals[i][1] - hip[1] - 50) / 50) : 0;
-      const reachIn = Math.max(0, wrist[2] - (raised ? 23 : 53 - high * 14));
+      // On the tall basin fold the hand up beside the hip before
+      // extending over the rim. Use the same arc when releasing the tap.
+      const reachIn = Math.max(0, wrist[2] - (raised ? 0 : 53 - high * 14));
       wrist = [
         wrist[0] + (rig.arms[i].side * 57 - wrist[0]) * retreat,
         wrist[1] + (22 + 15 * extend + 12 * high) * retreat,
@@ -351,6 +353,7 @@ export function reachHouseholdProps(
       const turn = swing(direction(tilted.data, [0, 1, 0]), localAxis(targets.wrists[i]), influence);
       manager.setTransform(arm.palm, tilted.rotate(turn.angle, turn.axis).translate(p));
     }
+    if (i === 0 && 'wipe' in targets && targets.wipe) flattenPalm(manager, rig.arms[i], torso, leftWeight);
     if ('bracing' in targets && targets.bracing) flattenPalm(manager, rig.arms[i], torso, weight);
   }
 }

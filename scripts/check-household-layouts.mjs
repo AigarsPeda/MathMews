@@ -66,7 +66,7 @@ function pack(id) {
 }
 
 const cat = at(1.1, 0.4);
-function plan(objects, id, visitor = cat) {
+function plan(objects, id, visitor = cat, targetId) {
   const floor = householdFloor(objects);
   const positions = { alex: at(2.7, 3.55), mia: at(2.7, 3.55), maple: at(-2.2, 3.35) };
   const tasks = { alex: [room, 'wait'], mia: [room, 'wait'], maple: [room, 'wait'] };
@@ -85,7 +85,7 @@ function plan(objects, id, visitor = cat) {
     visitor,
     positions,
     { locations: id ? { Book: id } : {}, food: {} },
-    {}
+    targetId ? { [id]: { stop: tasks[id], task: { action: 'book', person: id, room, targetId } } } : {}
   );
   return { scene, floor };
 }
@@ -193,6 +193,25 @@ for (const id of ['alex', 'mia']) {
         if (high) checkClimb(trip, label);
         seats++;
       }
+  // Rotating the island must rotate the reader, even if the stool itself
+  // faces away. Check the actual hip after fitting both legs to the pose.
+  for (const degrees of [0, 45, 180, 270]) {
+    const yaw = (degrees * Math.PI) / 180;
+    const [x, , z] = facingPoint([0, 0, 0], yaw, -1.12, 0.4);
+    const kitchen = layout([
+      ['kitchenModernIslandSage', 0, 0, 1.3, degrees],
+      ['kitchenBarStoolOak', x, z, 1, degrees + 180],
+    ]);
+    const { scene } = plan(kitchen, id, at(2.8, -1.3), '1');
+    const trip = scene.trips[id];
+    assert.ok(trip.sit && Math.cos(trip.sit.facing - yaw) > 0.999, id + ' island at ' + degrees);
+    const pose = seatPose(id, 0.5, trip.support[1], trip.sit);
+    animator.applyAnimation(0, (clips.book[0] + clips.book[1]) / 120);
+    plantHouseholdFeet(transforms, identity, rig, pose.feet);
+    const hip = transforms.getTransform(rig.body).translation[1] * unit + FLOOR_Y - pose.drop;
+    assert.ok(Math.abs(hip - trip.support[1] - seat.hip) < 0.001, id + ' sank through stool');
+    seats++;
+  }
 }
 
 // Include both the heel and toe as the foot swings around each table leg.
@@ -350,7 +369,7 @@ function surprise(id, event, fps) {
 }
 for (const id of ['alex', 'mia'])
   for (const event of ['cat', 'dog', 'approach', 'cushion']) for (const fps of [30, 60]) surprise(id, event, fps);
-assert.equal(seats, 320);
+assert.equal(seats, 328);
 assert.equal(climbs, 60);
 // The part of a stride already on the ground survives an unrelated edit.
 // The new obstacle can be between path nodes, beyond the next landing.

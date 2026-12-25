@@ -1,3 +1,4 @@
+import { householdMenu } from '@/components/pet/household-menu';
 import type { HouseholdLine } from '@/components/pet/native/NativeHousehold';
 import { APARTMENT_ORIGIN, apartmentOffset, translated } from '@/utils/apartment-world';
 import { ApartmentRoom, ApartmentTouches } from '@/components/home/ApartmentViewport';
@@ -152,7 +153,7 @@ export function PetStage(props: PetStageProps) {
     clearBlockedActivity,
   } = cat;
   const {
-    roomCommands, describeCommand, startRoomCommand, roomItemMenus, itemLabel, blockedItem, moveBlockedFurniture,
+    roomCommands, describeCommand, startRoomCommand, catSeating, roomItemMenus, itemLabel, blockedItem, moveBlockedFurniture,
     itemPicture,
   } = actions;
   const {
@@ -572,8 +573,11 @@ export function PetStage(props: PetStageProps) {
     if (id === 'cat' && catPresent) return { label: t('home.a11yCatOptions'), actions: catCommandActions };
     const item = layerOrder.find(entry => roomItemId(entry) === id);
     const actions = item && roomItemMenus.get(item);
-    return item && actions ? { label: itemLabel(item), actions } : undefined;
-  }, [catPresent, catCommandActions, layerOrder, roomItemMenus, itemLabel, t]);
+    const tasks = apartment && !roomActivityBlocked ? householdMenu(apartmentStore?.household, homeRoomId, id, t, actions, catSeating) : undefined;
+    if (!item) return tasks?.label ? { label: tasks.label, actions: tasks.actions } : undefined;
+    if (tasks) return { label: itemLabel(item), actions: tasks.actions };
+    return actions && { label: itemLabel(item), actions };
+  }, [apartment, apartmentStore, homeRoomId, roomActivityBlocked, catPresent, catCommandActions, layerOrder, roomItemMenus, itemLabel, catSeating, t]);
   const lampSwitches = useMemo(() => !compact || !nativeRendering || decorating || !onTogglePlacedDecorationPower ? null : nativeWorld.objects.map(object => {
     const fireplace = object.modelId === 'livingFireplaceCream';
     const position = fireplace ? fireplaceLightPosition(object) : lampSwitchPosition(object);

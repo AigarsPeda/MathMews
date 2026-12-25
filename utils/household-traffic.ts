@@ -21,16 +21,34 @@ export function trackedCat(previous: Traffic | undefined, point: Vec3, dt: numbe
   return { point, stationary, vx: x + keep * (previous.vx - x), vz: z + keep * (previous.vz - z) };
 }
 
-export function seatTaken(trip: Trip, point: Vec3) {
+// Room between a pillow and the cat asleep in the middle of the bed.
+export const bedGap = 0.36;
+
+// The cat is on its way somewhere, so the floor under it will be free again.
+export function strolling(traffic?: Traffic) {
+  'worklet';
+  return !!traffic && traffic.vx * traffic.vx + traffic.vz * traffic.vz > 0.01;
+}
+
+export function seatTaken(trip: Trip, cat: Vec3, dog: Vec3, landing?: Vec3, passing = false) {
   'worklet';
   const p = trip.support;
   if (!trip.sit || !p) return false;
-  if (Math.hypot(p[0] - point[0], p[2] - point[2]) < 0.65) return true;
+  const night = trip.errand?.night;
+  // Sofas and beds have a place for the cat between the two residents.
+  const clearance = trip.sit.cushion ? 0.43 : night?.kind === 'sleep' ? bedGap : 0.65;
+  const shared = clearance < 0.65;
+  const near = (seat: Vec3, point: Vec3, radius = 0.65) => Math.hypot(seat[0] - point[0], seat[2] - point[2]) < radius;
+  if (near(p, dog) || (landing && near(p, landing, clearance))) return true;
+  // A diagonal jump into the middle passes over one of the side cushions.
+  // Reserve the landing instead of cancelling a sitter mid-flight.
+  if (!(shared && landing) && near(p, cat, clearance)) return true;
   // The pillow can be clear while the cat is sitting right where
   // the resident needs to put both feet before climbing.
-  const night = trip.errand?.night;
   return (
-    night?.kind === 'sleep' && !night.settled && Math.hypot(trip.goal[0] - point[0], trip.goal[2] - point[2]) < 0.65
+    night?.kind === 'sleep' &&
+    !night.settled &&
+    ((!passing && near(trip.goal, cat)) || near(trip.goal, dog) || (!!landing && near(trip.goal, landing)))
   );
 }
 

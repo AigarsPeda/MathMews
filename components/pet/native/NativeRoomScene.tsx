@@ -1,3 +1,4 @@
+import { isPlaything, television } from '@/utils/household-tasks';
 import { householdFloor } from '@/utils/household';
 import type { LeafFall } from '@/utils/household-attention';
 import { bedCoverScale, type Appliance } from '@/utils/household-props';
@@ -79,6 +80,7 @@ import { enableSimpleGraphicsForSession } from '@/lib/graphics-mode';
 import type { PetPlaybackState } from '@/pet-display/types';
 export type NativeRoomPicker = { target?: (x: number, y: number) => Promise<ApartmentTarget | undefined>; pick: (x: number, y: number) => Promise<string | undefined> };
 type Props = {
+  householdControls?: React.ComponentProps<typeof NativeHousehold>['controls'];
   onHouseholdLine?: React.ComponentProps<typeof NativeHousehold>['onLine'];
   puzzleClock?: React.ComponentProps<typeof NativeHousehold>['puzzleClock'];
   onLoadStage?: (stage: number) => void;
@@ -424,9 +426,11 @@ const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, 
   const lampAnimationOn = !isLampDecorationId(object.modelId) || object.poweredOn === true;
   // A room pause should not serialize and reinstall every furniture worklet.
   const motionActive = active;
+  const plaything = !!object.apartmentTarget && isPlaything(object.modelId);
   const mealBowl = isFoodBowlDecorationId(object.modelId);
   const lastBowlTime = useSharedValue(0);
   const hasClip = !!animator?.getAnimationCount();
+  const televisionClip = hasClip && !!object.apartmentTarget && television(object.modelId);
   const animate = hasClip && !(worldClock && clockHands.length) && !object.bathroom && objectAnimationOn && lampAnimationOn
     && (!modelMetadata.wind || airflowStrength(center, airflow) > 0);
   const softSupport = support && cushionNames(support.modelId).length > 0;
@@ -561,11 +565,12 @@ const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, 
     }
     if (mealBowl) {
       const phase = mealClock?.value;
-      // Keep the remaining kibble in place through the last chew and
-      // zoom-out. A second helping still starts its own bowl animation.
+      // Refill during the look-up only when another helping follows.
+      // Otherwise hold the last portion through the camera pullback.
       const close = (careFocus?.value.scale ?? 1) > 1.10;
       const time = reduceMotion ? 0 : phase?.name === 'eating'
-        ? Math.min(phase.time, bowlBeforeRefill) : close ? lastBowlTime.value : 0;
+        ? travel?.refillBowl ? phase.time : Math.min(phase.time, bowlBeforeRefill)
+        : close ? lastBowlTime.value : 0;
       if (time !== lastBowlTime.value && animator && animator.getAnimationCount() > 0) {
         animator.applyAnimation(0, time);
         animator.updateBoneMatrices();
@@ -581,7 +586,9 @@ const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, 
       return;
     }
     // Static furniture already has its transform from the mounting effect.
-    if (!object.movable && !softSupport && !hanging && !clockHands.length && !leaves.length
+    const watching = televisionClip && appliances.value?.screen;
+    const playingTV = watching && watching.room === object.apartmentTarget?.room && watching.id === object.apartmentTarget.id;
+    if (!playingTV && !plaything && !object.movable && !softSupport && !hanging && !clockHands.length && !leaves.length
       && !flight.value && travel?.sofaBallRoll?.ballId !== object.instanceId && !animate) return;
     const s = { ...clock.value };
     s.time += Math.min(1 / 15, timeSinceLastFrame);
@@ -740,7 +747,12 @@ const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, 
         }
       }
     }
-    if (object.movable || softSupport) transformManager.setTransform(entity, transform);
+    if (plaything && playingId !== object.instanceId) {
+      const toy = appliances.value?.toy;
+      if (toy && toy.room === object.apartmentTarget?.room && toy.id === object.apartmentTarget?.id)
+        transform = transform.translate(toy.offset);
+    }
+    if (plaything || object.movable || softSupport) transformManager.setTransform(entity, transform);
     if (hanging) {
       const anchor = hanging.transform.translation;
       const ball = transformManager.getWorldTransform(hanging.ball).translation;
@@ -769,7 +781,7 @@ const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, 
           .rotate(hand.name === 'Hour hand' ? angles.hour : angles.minute, [0, 0, 1]).translate([0, .6, z]));
       }
     }
-    if (animator && animate) {
+    if (animator && (animate || playingTV)) {
       animator.applyAnimation(0, s.time);
       animator.updateBoneMatrices();
     }
@@ -866,10 +878,10 @@ const RoomObject = memo(function RoomObject({ furniture, apartment, appliances, 
       if (playingId === object.instanceId) plantLeaf.value = target;
     }
     clock.value = s;
-  }, [appliances, halfSize, leavesMoving, offset, wallRise, mount, mountedRise, compressed, softSupport, animate, activityKey, attemptedSwat, flight, sendRelease, reportDragFrame, motionActive, mealBowl, mealClock, careFocus, lastBowlTime, modelMetadata, editingObject, previewReset, appliedPreview, appliedReset, previewIdentity, reduceMotion, airflow, animator, bedCover, coverScale, bathroomParts, bathroomMotion, body, catPresent, catPosition, catRadius, center, chase, chaseTime, pushed, pin, clock, worldClock, clockHands, entity, hanging, hangingBall, floorToy, initialTransform, leafStates, leafBends, leafCooldown, leafTouch, leaves, notify, object, pawPositions, plantLeaf, leafFall, previousLeaves, playContact, playingId, radius, rockingMotion, roomWidth, previousContact, rugs, swing, softParts, shade, pressure, support, transformManager, travel]);
+  }, [appliances, televisionClip, plaything, halfSize, leavesMoving, offset, wallRise, mount, mountedRise, compressed, softSupport, animate, activityKey, attemptedSwat, flight, sendRelease, reportDragFrame, motionActive, mealBowl, mealClock, careFocus, lastBowlTime, modelMetadata, editingObject, previewReset, appliedPreview, appliedReset, previewIdentity, reduceMotion, airflow, animator, bedCover, coverScale, bathroomParts, bathroomMotion, body, catPresent, catPosition, catRadius, center, chase, chaseTime, pushed, pin, clock, worldClock, clockHands, entity, hanging, hangingBall, floorToy, initialTransform, leafStates, leafBends, leafCooldown, leafTouch, leaves, notify, object, pawPositions, plantLeaf, leafFall, previousLeaves, playContact, playingId, radius, rockingMotion, roomWidth, previousContact, rugs, swing, softParts, shade, pressure, support, transformManager, travel]);
   // Select before crossing into Filament. Even entering the animation
   // worklet unpacks its captures for each object on every frame.
-  const dynamic = entity && (editingObject || object.movable || softSupport || hanging || bedCover ||
+  const dynamic = entity && (editingObject || televisionClip || plaything || object.movable || softSupport || hanging || bedCover ||
     clockHands.length || leaves.length || softParts.length || bathroomParts.length || mealBowl ||
     isRockingChair(object.modelId) || travel?.sofaBallRoll || animate);
   // The mounting effect already positioned stationary furniture. Only
@@ -1264,7 +1276,7 @@ function Scene(props: Props) {
   })}
   {objects.filter(o => isAirConditionerDecorationId(o.modelId) && o.poweredOn).map(o => <NativeAirflow key={objectKey(o)} object={o} editingObject={scenePreview} active={visible && !reduceMotion}/>)}
   {eatingFeeder && !reduceMotion && <NativeFoodSpill key={`${props.activityKey}:${eatingFeeder.instanceId}:${eatingFeeder.modelId}`} object={eatingFeeder} active={visible} animationTime={catAnimationTime}/>}
-  {household && <NativeHousehold catLanding={catLanding} leafFall={leafFall} viewport={lastFocus} puzzleClock={props.puzzleClock} onLine={props.onHouseholdLine} appliances={appliances} floor={household} trafficLanes={trafficLanes} cat={catPosition} clock={props.worldClock}
+  {household && <NativeHousehold controls={props.householdControls} registerPickEntities={registerPickEntities} catLanding={catLanding} leafFall={leafFall} viewport={lastFocus} puzzleClock={props.puzzleClock} onLine={props.onHouseholdLine} appliances={appliances} floor={household} trafficLanes={trafficLanes} cat={catPosition} clock={props.worldClock}
     active={visible && painted && !editing} reduceMotion={reduceMotion}/>}
   {renderCat && props.featherTouch && <NativeGuidedFeather position={guidedFeatherPosition} scale={props.world.catScale}/>}
   {renderCat && <NativeCatActor viewport={hasSurroundings ? lastFocus : undefined} household={household} trafficLanes={trafficLanes} apartmentOffset={offset} petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={catKey} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}

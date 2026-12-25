@@ -8,10 +8,13 @@ description: Build, refine and diagnose BrainPet 3D character models, rigs, outf
 Work from the repository root. Check the current source, shipped GLBs and working tree before changing generated assets. Preserve existing manual work. Match the reported action, camera, scale and starting state. Save a reproducible baseline outside the repository when possible.
 
 - **Residents and Maple** — follow the [household workflow](#household-workflow) and [game production study](../../../docs/art/household-motion-study.md#spēļu-animācijas-prakse). Use the older study sections for construction exercises and historical measurements.
+- **Alekss and Mija walking in the apartment** — use the [biped gait guide](references/resident-walk.md) for Blender controls, contact timing, short approaches and diagnosing export versus playback. For a puzzle reaction or a rendered WebP use `brainpet-2d-animation`. For a review request, measure first and keep proposed changes separate from confirmed faults.
 - **Cat** — follow the [cat workflow](#cat-workflow), the relevant section of `docs/cat-animations.md` and the [room gait and jump review](../../../docs/art/cat-motion-study.md#room-gait-and-jump-review-13-december-2026).
 - **Shared space** — follow both actors' timelines. Check the occupied approach, seat or handle before starting and again on arrival. Test a new occupant during the approach, a safe alternative and a clean release. Keep a single owner of each item through interruption.
 
 ## Household workflow
+
+For either resident's face, edit the collections in `prototypes/household/faces.blend`. See the [portrait comparisons](../../../docs/art/household-faces.md) and [shape key order](../../../prototypes/household/README.md). Compare the same camera height and angle at rest, mid-smile, full smile and blink. Inspect the profile at game scale as well as close up. Trace the jaw from the ear through the cheek to the chin and compare the chin with the lower lip. Keep a soft crease between them. Measure chin-to-collar clearance at the front in a neutral pose, then inspect the deepest nod for intersection. Use the character's own proportions as a baseline. A change to the shared portrait also affects [the 2D cast](../brainpet-2d-animation/SKILL.md#reuse-the-2d-stage). Keep the inner lip closed at rest, check both outfits and verify cup, spoon and toothbrush contact whenever the lip target changes.
 
 1. **Reproduce the sequence.** Record person, outfit, fixture model, transform, rug, action, phase and neighbouring actors. Include the approach, touch, transfer, use, release and exit. Inspect the game view at phone size, a profile and the reverse angle. A single screenshot can hide the elbow or a gap under a foot. Mark suspected causes separately from reproduced ones.
 2. **Locate the first wrong pose.** Compare the Blender pose, exported sample, blended sample with world root, and final placement after arm, leg and clothing corrections. Trace them through `scripts/3d/household{,_motion}.py`, `constants/household-clips.json`, `utils/household-motion.ts`, `components/pet/native/NativeHousehold.tsx` and the relevant `utils/native-household-*.ts`. Use the same time and actor-specific proportions. Blender forward is −Y, room forward at zero yaw is +Z. Apply the root and floor rise once.
@@ -22,6 +25,7 @@ Work from the repository root. Check the current source, shipped GLBs and workin
 
 | Changed behavior | Checks from the repository root |
 | --- | --- |
+| Resident walk, cadence or stopping | `node .agents/skills/brainpet-animation/scripts/review-walk.mjs` for nearby distances and actual shoe heights, then `node scripts/check-household-poses.mjs` for contact drift and blends. Review the complete movement at game scale. |
 | Mesh, morph, export, plans or prop ownership | `node scripts/check-household.mjs` |
 | Joint, hand, foot, clothing or transition | `node scripts/check-household-poses.mjs` |
 | Changing clothes, drawer clearance, getting into bed, quilt or waking | `node scripts/check-household-bedtime.mjs` |

@@ -127,8 +127,8 @@ export function observe(
   };
 }
 
-const gestures = ['cuff', 'shoulders', 'glasses', 'hands'] as const;
-const seconds = { cuff: 3.8, shoulders: 4.6, glasses: 2.85, hands: 4.6, notice: 2.65, inspect: 4.1 };
+const gestures = ['cuff', 'shoulders', 'hair', 'hands'] as const;
+const seconds = { cuff: 3.8, shoulders: 4.6, hair: 2.85, hands: 4.6, notice: 2.65, inspect: 4.1 };
 type Action = keyof typeof seconds;
 type Gesture = { action: Action; target: number; time: number; duration: number; weight: number };
 export function idleHands() {
@@ -159,13 +159,13 @@ export function idleGesture(
         nextNotice = clock + (mia ? 14 : 18);
       } else {
         // Vary the order without randomness per frame. Don't repeat either
-        // of the previous gestures or reach for glasses after changing.
+        // of the previous gestures or touch the hair at bedtime.
         const first = Math.floor(
           (0.5 + 0.499 * Math.sin(5.31 * (clock - spare) + (mia ? 1.4 : 4.9))) * gestures.length
         );
         for (let i = 0; i < gestures.length; i++) {
           const choice = (first + i) % gestures.length;
-          if (choice === lastGesture || choice === priorGesture || (nightwear && gestures[choice] === 'glasses'))
+          if (choice === lastGesture || choice === priorGesture || (nightwear && gestures[choice] === 'hair'))
             continue;
           action = gestures[choice];
           priorGesture = lastGesture;
@@ -186,7 +186,7 @@ export function idleGesture(
       !focus.warning &&
       (action === 'inspect') === holding &&
       (action !== 'notice' || focus.index === pastime.target) &&
-      (action !== 'glasses' || !nightwear);
+      (action !== 'hair' || !nightwear);
     const weight = continueGesture
       ? Math.min(pastime.weight + dt / 0.6, smooth(t / 0.8) * smooth((duration - t) / 0.86))
       : Math.max(0, pastime.weight - dt / 0.66);

@@ -2,7 +2,23 @@
 
 [Desmit ainas pirms un pēc labojumiem](ikdiena/ritms-pirms-un-tagad.mp4) · [Visas 52 ainas un abi prototipi](ikdiena/ritms-visas.mp4) · [Vērtējumi septiņos kritērijos](vertejums.md)
 
-Jaunajos video redzams aktuālais kustību ritms. Kreisajā pusē salīdzinājumā ir iepriekšējā versija, labajā pusē redzami labojumi. Lietotnē visas ainas ir ar caurspīdīgu fonu. Zemāk pie atsevišķām ainu grupām saglabāti arī agrākie ieraksti.
+Šajos arhīva video redzams kustību ritms ar iepriekšējām sejām. Aktuālais izskats redzams [spēles ainu tabulā](vertejums.md#aleksa-un-mijas-atjaunotās-ainas). Kreisajā pusē salīdzinājumā ir iepriekšējā versija, labajā pusē redzami labojumi. Lietotnē visas ainas ir ar caurspīdīgu fonu. Zemāk pie atsevišķām ainu grupām saglabāti arī agrākie ieraksti.
+
+## Aleksa un Mijas portreti
+
+[Rediģējamie modeļi](../household/faces.blend) ir kopīgi dzīvoklim, izvēlnēm un animācijām. Ainu avotfailos saglabāti iepriekšējie kustību vadības objekti. [Portretu skripts](portrait-cast.py) izpildes laikā pārņem mīmiku, aizstāj galvas, pielāgo kaklus un saglabā rekvizītus. Cepure parādās tikai ainā “Vēja brāzma”. “Piena ūsās” putas seko augšlūpai, un ainā “Kā divas ūdens lāses” Maple atdarina Aleksa frizūru. Iepriekšējo prototipu video zemāk rāda kustību izstrādes vēsturi.
+
+Lai atjaunotu spēles failus, palaid no projekta saknes. Nepieciešams Blender 5, FFmpeg ar libwebp un projekta Node.js atkarības. Izpildfailu ceļus var norādīt ar `BLENDER` un `FFMPEG`. Ielādes ainai ir [papildu instrukcijas](loading/README.md).
+
+```sh
+dir=prototypes/characters-2d
+out=$(mktemp -d)
+node "$dir/render-reactions.cjs" "$out/results" --all
+bash "$dir/loading/render-loading.sh" "$out/loading"
+"${BLENDER:-blender}" -b --factory-startup --python-exit-code 1 -P scripts/3d/render-household-faces.py -- --humans-only
+```
+
+Vienas ainas pārbaudei aizstāj `--all` ar tās ID. Ar `--check` var pārbaudīt avotus bez renderēšanas. Pārskati video un nekustīgos kadrus pirms attiecīgo WebP pāru pārnešanas no `results/media` uz `components/puzzle/result-scenes/media` un ielādes failu pārnešanas uz `components/branding/media`. Skripti pēc noklusējuma izmanto 16 paraugus vienam pikselim. Kopā tie atjauno 31 rezultātu animāciju ar cilvēkiem un abas ielādes ainas. Atjauno palaišanas resursu kontrolsummas [reģistrā](../../scripts/3d/branding-source.json) un pārbaudi ar `npm run test:startup` un `node scripts/check-result-scenes.mjs`.
 
 ## Ainas lietotnē
 
@@ -46,7 +62,7 @@ Spēle pārbauda, vai ar pareizu atbildi mainījusies pēdējās atrisinātās p
 | 21 | Pirmais lidojums | `lidojums` | 117 | 74 | 14, 65 |
 | 30 | Ķirsis uz tortes | `torte` | 132 | 112 | 14, 82 |
 | 50 | Ātrākais gliemezis | `sacikstes` | 144 | 123 | 60, 110 |
-| 100 | Simt dienu izrāde | `simts` | 165 | 151 | 85, 136 |
+| 100 | Simt dienu izrāde | `simts` | 165 | 160 | 85, 136 |
 
 Pēc 30. dienas svētku aina parādās ik pēc desmit dienām. 50. un 100. dienā spēlētājam ir īpaša izrāde, un pārējo ainu secība uz šo dienu apstājas. 40. dienā parādās kamoli, 60. dienā pankūkas, 70. dienā margrietiņas, 80. dienā šūpoles, 90. dienā lidmašīna un 110. dienā torte. 120. dienā secība sākas no jauna. Skaitītājs ar 10, sacīkšu auto ar 50 un skatuve ar 100 parādās tikai attiecīgajā dienā. Dienu skaitu un replikas lietotne rāda atsevišķi no caurspīdīgā WebP.
 
@@ -117,7 +133,7 @@ base=prototypes/characters-2d
 out=$(mktemp -d)
 "${BLENDER:-blender}" -b "$base/pilna-auguma/pilna-auguma.blend" --python-exit-code 1 \
   --python "$base/ikdiena/serija.py" -- treneris "$out"
-"${BLENDER:-blender}" -b "$out/treneris.blend" -o "$out/kadri/####" -a
+"${BLENDER:-blender}" -b "$out/treneris.blend" --python-exit-code 1 -P "$base/portrait-cast.py" -o "$out/kadri/####" -a
 node .agents/skills/brainpet-2d-animation/scripts/pack_scene.mjs \
   --frames "$out/kadri" --out "$out/media" --range 1-114 --still 79 --id treneris
 ```

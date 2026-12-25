@@ -59,6 +59,8 @@ export const elevation = 6.1 / Math.hypot(8, 8, 6.1);
 export const vertical = Math.sqrt(1 - elevation * elevation);
 export const diagonal = Math.SQRT1_2;
 export type NativeRoomObject = {
+  /** Stable room and local ID even when the cat changes the projection origin. */
+  apartmentTarget?: import('@/utils/apartment-world').ApartmentTarget;
   furnitureColor?: import('@/utils/furniture-color').FurnitureColor;
   /** Other objects carried by the editor preview, never persisted on the model. */
   editingChildren?: NativeRoomObject[];
@@ -158,6 +160,8 @@ export type NativeTravel = {
   objectDuration?: number;
   heading?: number;
   hideEatingProps?: boolean;
+  bowlScale?: number;
+  refillBowl?: boolean;
   bowlApproach?: boolean;
   elapsed?: number;
   replanned?: boolean;
@@ -194,4 +198,29 @@ export function catScreenPoint(position: Vec3, world: Pick<NativeRoomWorld, 'wid
 }
 export function catFloorPoint(point: RoomPoint, world: Pick<NativeRoomWorld, 'width' | 'catScale'>, y = FLOOR_Y): Vec3 {
   return unprojectFloor(point, y + .94 * world.catScale, world.width).map((v, i) => i === 1 ? y : v) as Vec3;
+}
+
+// Read the horizontal cushions in the sofa's own frame. The chaise on
+// a sectional projects past the normal sitting edge and blocks that end.
+export function cushionBounds(o: NativeRoomObject) {
+  if (!o.seat) return;
+  const height = (o.seat[1] - o.position[1]) / o.scale;
+  const boxes = NATIVE_MODEL_CATALOG[o.modelId]?.collisionBoxes
+    ?.filter((b) => Math.abs(b.max[1] - height) < 0.01)
+    .map(({ min, max }) =>
+      o.modelId === 'sofaB'
+        ? { left: -max[2], right: -min[2], edge: max[0] }
+        : { left: min[0], right: max[0], edge: max[2] }
+    );
+  if (!boxes?.length) return;
+  const edge = Math.min(...boxes.map((b) => b.edge));
+  const row = boxes.filter((b) => b.edge < edge + 0.01);
+  const left = Math.min(...row.map((b) => b.left)) * o.scale;
+  const right = Math.max(...row.map((b) => b.right)) * o.scale;
+  const front = o.heading + (o.modelId === 'sofaB' ? Math.PI / 2 : 0);
+  // Keep the authored seat depth, even when the default perch is off-centre.
+  const c = Math.cos(front), s = Math.sin(front);
+  const shift = (left + right) / 2 - (o.seat[0] - o.position[0]) * c + (o.seat[2] - o.position[2]) * s;
+  const middle: Vec3 = [o.seat[0] + shift * c, o.seat[1], o.seat[2] - shift * s];
+  return { left, right, edge: edge * o.scale, front, middle };
 }

@@ -4,7 +4,7 @@ import { facingPoint, type Scene, type Trip, type Fixture } from '@/utils/househ
 import type { Person } from '@/utils/household-day';
 import { bedTime, bedPhase, localPoint, nightProgress, pyjamas, type NightTask } from '@/utils/household-bedtime';
 import { mealTiming, residentPoint, type Playback } from '@/utils/household-motion';
-import { smooth as ease } from '@/utils/household-steps';
+import { closingStep, smooth as ease, walkFit } from '@/utils/household-steps';
 import { fridgeHandle } from '@/utils/native-fridge';
 import { offset, type Item, type Spot } from '@/utils/household-routine';
 import { FLOOR_Y, type Vec3 } from '@/utils/native-room-geometry';
@@ -63,6 +63,8 @@ export type Appliance = {
   basin?: Vec3;
   rinse?: boolean;
   beds?: BedLoad[];
+  screen?: { room: string; id: string };
+  toy?: { room: string; id: string; offset: Vec3 };
 };
 
 // The stock bedspread bulges through the two loose quilts unless compressed.
@@ -131,6 +133,7 @@ function progress(trip: Trip, actor: Playback['actors']['alex']) {
     return Math.min(1, time / 2);
   }
   if (trip.activity === 'wait' || trip.activity === 'fetch') return 0;
+  if (trip.dining && trip.sit) return mealTiming(trip, actor.elapsed).phase;
   const [a, b] = clips[trip.activity === 'tidy' ? 'cook' : trip.activity];
   return Math.max(0, Math.min(1, (actor.sample * 60 - a) / (b - a)));
 }
@@ -191,15 +194,27 @@ function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, g
   const stride = actor.clip === 'carry' ? actor.phase : actor.previous - clips.carry[0] / 60;
   const turn = actor.clip === 'turn' ? actor.phase : 0;
   const arc = Math.sin(Math.PI * turn);
-  const extra = id === 'mia' ? 0.775 * (1 + Math.cos(4 * Math.PI * (stride - low))) * gaits.unit : 0;
+  // The carry clip moves the pelvis relative to the root. Follow its
+  // fore-aft offset and its height through both sides of a crossfade.
+  const fit = gaits.walk[id];
+  const mid = 0.5 - 0.5 * Math.cos((stride - low) * 4 * Math.PI);
+  const extra = (fit.load * (1 - mid) + fit.mid * mid) * gaits.unit;
+  const adjust =
+    actor.clip === 'carry' && actor.walk && !actor.walk.close
+      ? walkFit(actor.walk, stride, actor.fade, actor.speed)
+      : undefined;
+  const stop = weight ? closingStep(actor, id) : undefined;
+  const drop = weight * (dip + extra - rise * mid) - (adjust?.height ?? 0);
   const bob =
-    weight * (dip + extra - 0.5 * rise * (1 - Math.cos((stride - low) * 4 * Math.PI))) +
+    drop * (1 - 0.34 * (adjust?.compact ?? 0) - (adjust?.launch ?? 0)) -
+    (stop?.height ?? 0) +
     5 * gaits.unit * arc * arc * actor.fade;
+  const lateral = weight * sway * (1 - 0.18 * (adjust?.compact ?? 0)) * Math.sin(stride * 2 * Math.PI);
   const base = pose([p[0], p[1] + ground, p[2]], yaw);
   let hold = shifted(
     base,
-    0.345,
-    weight * sway * Math.sin(stride * 2 * Math.PI) - 5 * gaits.unit * Math.sin(2 * Math.PI * turn) * actor.fade,
+    0.345 + weight * fit.forward * gaits.unit * (adjust?.forward ?? 1) - (stop?.back ?? 0),
+    lateral - 5 * gaits.unit * Math.sin(2 * Math.PI * turn) * actor.fade,
     (key === 'Broom' ? 0.14 : key === 'Paper' || key === 'Sketchpad' ? 1.19 : 1.075) - bob
   );
   hold.pitch = key === 'Book' ? 0.56 : flat(key);
@@ -269,13 +284,18 @@ function grip(scene: Scene, frame: Playback, id: Person, key: Item, t: number, g
       const sip = Math.sin(Math.PI * t) ** 6;
       const nod = 0.16 - 0.115 * sip;
       const tilt = -0.17 - 0.28 * sip;
-      const lip = id === 'mia' ? 10.5 : 8;
-      const forward = 34 * Math.cos(nod) + lip * Math.sin(nod);
-      const height = (id === 'mia' ? 181 : 222) + lip * Math.cos(nod) - 34 * Math.sin(nod);
+      const { pivotBelowEyes, lipForward } = gaits.head;
+      const lip = pivotBelowEyes - gaits.head[id].lipBelowEyes;
+      const forward = lipForward * Math.cos(nod) + lip * Math.sin(nod);
+      // Follow the weight shift in standing_load through the entire sip.
+      const load = ease(t / 0.19) * ease((1 - t) / 0.19);
+      const shift = (0.42 * Math.sin(phase) + 0.48) * load;
+      const pivot = gaits.head[id].eyes - pivotBelowEyes - (id === 'mia' ? 245 : 275);
+      const height = pivot + lip * Math.cos(nod) - lipForward * Math.sin(nod) - 1.15 * load * load;
       use = shifted(
         base,
         gaits.unit * (forward - 47 * Math.sin(tilt) + 13 * Math.cos(tilt)),
-        0,
+        5 * gaits.unit * shift,
         h + gaits.unit * (height - 47 * Math.cos(tilt) - 13 * Math.sin(tilt))
       );
       use.pitch = tilt;
@@ -353,11 +373,14 @@ function toothbrush(f: Fixture, id: Person, base: Pose, t: number, elapsed: numb
   const yaw = -0.84 + 0.23 * Math.sin(1.43 * elapsed);
   const pitch = -1.2 + 0.08 * Math.sin(angle);
   const tip = 0.134 * Math.sin(pitch) - 0.013 * Math.cos(pitch);
+  // Aim the centre of each brushing stroke just above the relaxed lip line.
+  const face = gaits.head[id];
+  const bristleHeight = (face.eyes - face.lipBelowEyes) * gaits.unit + 0.004;
   const use = shifted(
     base,
-    0.116 - tip * Math.cos(yaw),
+    gaits.head.lipForward * gaits.unit + 0.002 - tip * Math.cos(yaw),
     0.015 * Math.sin(angle) - tip * Math.sin(yaw),
-    (mia ? 1.462 : 1.694) - 0.134 * Math.cos(pitch) - 0.013 * Math.sin(pitch) + 0.005 * Math.sin(angle * 2)
+    bristleHeight - 0.134 * Math.cos(pitch) - 0.013 * Math.sin(pitch) + 0.005 * Math.sin(angle * 2)
   );
   use.yaw += yaw;
   use.pitch = pitch;
@@ -432,7 +455,7 @@ function nightProps(scene: Scene, frame: Playback, result: Props, rise?: Record<
       result[key] = folded(f, id, base, job?.kind === 'change' || job?.kind === 'dress' ? t : 0, open);
     }
     const bed = stations.beds[id];
-    if (bed) {
+    if (bed && job?.station.fixture.kind !== 'sofa') {
       const u = job ? bedTime(job, actor.elapsed) : 0;
       if (u > 1.1) beds.push({ position: bed.fixture.position, pressure: ease((u - 1.1) / 1.3) });
       const cover = ease((u - 4.43) / 1.16);
@@ -541,7 +564,7 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
     // Come back around the top edge before tucking the arm inside.
     // The reverse arc frees the wrist above the blanket on waking.
     const release = ease((u - 5.28) / 0.44);
-    const returnToChest = shifted(duvet, -0.71 * f.scale, (mia ? 0.13 : -0.16) * f.scale, 0.34);
+    const returnToChest = shifted(duvet, (mia ? -0.71 : -0.8) * f.scale, (mia ? 0.13 : -0.29) * f.scale, 0.34);
     const palm = blend(hand, returnToChest, release, 0.083).p;
     const pull = ease((u - 3.89) / 0.35) * ease((5.99 - u) / 0.31);
     return {
@@ -645,6 +668,16 @@ function nightHands(trip: Trip, job: NightTask, actor: Playback['actors']['alex'
     shift: [0, slide],
     clearance: stand || wardrobe ? 0 : 1.35 * take * ease((0.34 - u) / 0.066),
   };
+}
+
+// The model and the reaching wrist follow the same short push and return.
+// Move along the axles' rolling direction for a train, across the hands for a ball.
+function toyOffset(trip: Trip, actor: Playback['actors']['alex']): Vec3 {
+  'worklet';
+  const w = ease((actor.elapsed - 0.96) / 0.25) * ease((4.04 - actor.elapsed) / 0.25);
+  const stroke = w * 0.115 * Math.sin((actor.elapsed - 1) * Math.PI * 1.5);
+  const axis = trip.toyAxis ?? trip.facing;
+  return [stroke * Math.cos(axis), 0, -stroke * Math.sin(axis)];
 }
 
 // Every mesh has a single transform. During pickup and set-down interpolate
@@ -751,20 +784,22 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
     }
   }
   for (const a of [true, false]) {
-    const plate = a ? 'PlateA' : 'PlateB',
-      dish = result[plate];
-    if (!dish || !bowl) continue;
+    const plate = a ? 'PlateA' : 'PlateB';
+    const place = scene.trips[a ? 'alex' : 'mia'].dining;
+    if (place) result[plate] = pose(place.plate, place.facing);
+    const dish = result[plate];
+    if (!dish || (!bowl && !place)) continue;
     const spoonKey = a ? 'SpoonA' : 'SpoonB',
       foodKey = a ? 'FoodA' : 'FoodB';
     const spoon = shifted(dish, -0.083, 0.095, 0.044);
     result[spoonKey] = spoon;
-    let served = food[plate] === 'pot' ? 0 : 1;
-    let eaten = food[plate] === 'empty' ? 1 : food[plate] === 'tasted' ? 1 / 3 : 0;
+    let served = place || food[plate] !== 'pot' ? 1 : 0;
+    let eaten = place ? 0 : food[plate] === 'empty' ? 1 : food[plate] === 'tasted' ? 1 / 3 : 0;
     for (const id of people) {
       const trip = scene.trips[id],
         t = times[id];
       if (trip.errand?.item !== plate) continue;
-      if (trip.activity === 'serve') {
+      if (trip.activity === 'serve' && bowl) {
         served = ease((t - 0.3) / 0.32);
         const scoop = shifted(bowl, -0.065, 0.11, 0.08);
         result[spoonKey] = blend(spoon, scoop, ease(t / 0.28) * (1 - served), 0.07);
@@ -783,14 +818,16 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
         // onto the lips while the grip stays in front of and below them.
         const { forward, below, tip } = gaits.bite;
         const side = Math.sqrt(tip * tip - forward * forward - below * below);
-        const lean = 0.38 - 0.2 * bite;
-        const lip = id === 'alex' ? 8 : 10.5;
-        const head = id === 'alex' ? 497 : 426;
+        const seated = !!trip.dining && !!trip.sit;
+        const lean = seated ? 0.08 : 0.38 - 0.2 * bite;
+        const { pivotBelowEyes, lipForward } = gaits.head;
+        const lip = pivotBelowEyes - gaits.head[id].lipBelowEyes;
+        const head = gaits.head[id].eyes - pivotBelowEyes;
         const hand = shifted(
-          pose(actor.position, actor.heading),
-          (34 * Math.cos(lean) + lip * Math.sin(lean)) * gaits.unit + forward,
+          pose(seated ? residentPoint(trip, actor, id) : actor.position, actor.heading),
+          (lipForward * Math.cos(lean) + lip * Math.sin(lean)) * gaits.unit + forward,
           side,
-          (head + lip * Math.cos(lean) - 34 * Math.sin(lean)) * gaits.unit - below
+          (head + lip * Math.cos(lean) - lipForward * Math.sin(lean)) * gaits.unit - below
         );
         hand.p[1] += rise?.[id] ?? 0;
         hand.yaw -= Math.atan2(forward, side);
@@ -803,7 +840,7 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
       }
     }
     if (eaten < 1) {
-      const source = shifted(bowl, 0, a ? -0.05 : 0.05, 0.031);
+      const source = bowl ? shifted(bowl, 0, a ? -0.05 : 0.05, 0.031) : dish;
       const destination = shifted(dish, 0, 0, -0.013);
       // The spoon carries the portion over the plate before tipping it in.
       let portion = served ? destination : source;
@@ -820,6 +857,21 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
   if (night?.closet) appliance = { position: night.closet, doorOpen: night.open, heat: false };
   if (night?.basin) appliance = { ...appliance, basin: night.basin, rinse: night.rinse };
   if (night?.beds.length) appliance = { ...appliance, beds: night.beds };
+  for (const id of people) {
+    const trip = scene.trips[id],
+      task = trip.errand?.task;
+    // A single seated viewer keeps the screen on even while the other
+    // resident opens the refrigerator or works at the stove.
+    if (trip.screen && trip.sit && frame.actors[id].seated) {
+      appliance = { ...appliance, screen: { room: trip.sit.room, id: trip.screen.id } };
+    }
+    if (task?.action === 'play' && task.targetId && frame.actors[id].clip === 'shelf') {
+      appliance = {
+        ...appliance,
+        toy: { room: task.room, id: task.targetId, offset: toyOffset(trip, frame.actors[id]) },
+      };
+    }
+  }
   return { result, appliance };
 }
 
@@ -829,9 +881,34 @@ export function propsAt(scene: Scene, frame: Playback, rise?: Record<Person, num
 export function handTargets(trip: Trip, actor: Playback['actors']['alex'], objects: Props) {
   'worklet';
   if (trip.errand?.night && actor.elapsed && !actor.done) return nightHands(trip, trip.errand.night, actor, objects);
+  if (trip.contact && actor.clip === 'work') {
+    const t = actor.elapsed;
+    const weight = ease(t / 0.6) * ease((21 - t) / 0.6);
+    const hand = (side: number) => {
+      const p = facingPoint(trip.contact!, trip.facing, 0, side * 0.09 + Math.sin(4 * t) * 0.018);
+      p[1] = trip.contact![1] + 0.014 * Math.sin(15 * t + side);
+      return p;
+    };
+    return { left: hand(-1), right: hand(1), weight, leftWeight: weight, squat: 0, overEdge: true };
+  }
+  if (trip.contact && actor.clip === 'shelf' && trip.errand?.task?.action === 'play') {
+    const [dx, , dz] = toyOffset(trip, actor);
+    const weight = ease(actor.elapsed / 1.05) * ease((5 - actor.elapsed) / 1.05);
+    const point: Vec3 = [trip.contact[0] + dx, trip.contact[1] + 0.05, trip.contact[2] + dz];
+    return { left: point, right: point, weight, leftWeight: 0, squat: weight * Math.max(0, 0.96 - point[1]) * 0.62 };
+  }
   if (trip.shelfEdge && actor.clip === 'shelf') {
     const t = progress(trip, actor);
     const leftWeight = Math.min(1, t / 0.22, (1 - t) / 0.22);
+    const cleaning = trip.errand?.task?.action;
+    if (cleaning === 'dust' || cleaning === 'wipe') {
+      const contact = ease((t - 0.2) / 0.6);
+      const stroke = Math.sin(4 * Math.PI * contact);
+      const flat = cleaning === 'wipe';
+      const left = facingPoint(trip.shelfEdge, trip.facing, flat ? 0.085 : 0, 0.08 + 0.135 * stroke);
+      left[1] = trip.shelfEdge[1] + (flat ? 0.09 * (1 - leftWeight) : 0.045 * Math.sin(2 * Math.PI * contact));
+      return { left, right: left, weight: 0, leftWeight, squat: 0, shelf: true, wipe: flat };
+    }
     return { left: trip.shelfEdge, right: trip.shelfEdge, weight: 0, leftWeight, squat: 0, shelf: true };
   }
   const key = trip.errand?.item;
@@ -853,7 +930,9 @@ export function handTargets(trip: Trip, actor: Playback['actors']['alex'], objec
     // Let the elbow extend in front of the panel. Close the last few
     // centimetres along the door normal as the shoulder comes forward.
     const approach = 0.088 * (1 - hand) * (1 - release);
-    const palm = facingPoint(grip, pull.heading, approach + 0.13 * release, (right ? 0.23 : -0.23) * release);
+    // Let the elbow fold farther out as a wider door swings past it.
+    const clearance = 0.11 + 0.04 * ease((pull.scale - 1) / 0.1);
+    const palm = facingPoint(grip, pull.heading, approach + clearance * release, (right ? 0.23 : -0.23) * release);
     palm[1] = grip[1] - 0.16 * release;
     // The wrist follows the hinge immediately. Let the body unbend
     // over the pull instead of snapping upright as reach becomes easy.

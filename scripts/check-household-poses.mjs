@@ -1,5 +1,6 @@
 /** Check actual GLB joints after native-style blending and foot placement. */
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { transformFileSync } from '@babel/core';
@@ -7,7 +8,7 @@ import { enableActorCrossfade, load, openAnimatedModel } from './check-cat-turni
 
 const { seatPose } = load('@/utils/household-steps');
 const { bendWeight, garmentWeights, jointFolds, nightLayers } = load('@/utils/native-household-cloth');
-const { blendFingers, eyelids, fingerWeights, followAction, invitePlayer, lookIntoTurn, quietPosture } = load(
+const { blendFingers, eyelids, facialPose, fingerWeights, followAction, invitePlayer, lookIntoTurn, quietPosture } = load(
   '@/utils/native-household-gestures'
 );
 const { clearWaist, climbPosture, braceOnSeat, householdArms, reachHouseholdProps } = load(
@@ -23,8 +24,18 @@ const { furnishing } = load('@/utils/household-routine');
 const { fridgeDoorGeometry, fridgeDoorSweepDistance, fridgeHandle } = load('@/utils/native-fridge');
 const { FLOOR_Y, NATIVE_MODEL_CATALOG } = load('@/utils/native-room-geometry');
 const clips = load('@/constants/household-clips.json');
-const { seat, bite, walk, unit } = load('@/constants/household-gaits.json');
+const { seat, bite, walk, run, unit, head: skullFit } = load('@/constants/household-gaits.json');
 const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+// The sleeves already bend in the bind pose. Measure the final 3D
+// shoulder–elbow–wrist chain, with zero meaning a straight arm.
+function elbowFlex(upper, lower, reach) {
+  const cosine = (reach ** 2 - upper ** 2 - lower ** 2) / (2 * upper * lower);
+  return Math.acos(Math.max(-1, Math.min(1, cosine)));
+}
+// Straight corridor along +Z. Measure each arm segment from downward vertical.
+function armPitch(from, to) {
+  return (Math.atan2(to[2] - from[2], from[1] - to[1]) * 180) / Math.PI;
+}
 const point = (m, x = 0, y = 0, z = 0) => [0, 1, 2].map((k) => m[12 + k] + m[k] * x + m[k + 4] * y + m[k + 8] * z);
 const floor = (x, z) => [x, FLOOR_Y, z];
 const cat = floor(20, 20);
@@ -161,6 +172,10 @@ for (const hz of rates) {
 assert.ok(Math.max(...peaks) - Math.min(...peaks) < 1.5, 'frame-dependent hem motion ' + peaks);
 assert.ok(Math.max(...lifts) - Math.min(...lifts) < 1, 'frame-dependent quilt motion ' + lifts);
 
+// Optional input for scripts/3d/household_anatomy.py. Capture the solved
+// walk, including clearance, so the Blender study matches the game.
+const studyPath = process.argv.find((arg) => arg.startsWith('--anatomy='))?.slice('--anatomy='.length);
+const study = { alex: [], mia: [] };
 enableActorCrossfade();
 for (const id of ['alex', 'mia']) {
   const suffix = id === 'alex' ? '' : '.001';
@@ -170,6 +185,19 @@ for (const id of ['alex', 'mia']) {
   assert.ok(rig && arms);
   const identity = transforms.createIdentityMatrix();
   const world = (name) => transforms.getWorldTransform(asset.getFirstEntityByName(name + suffix)).data;
+  const lips = () => point(world('Head'), 0, skullFit.pivotBelowEyes - skullFit[id].lipBelowEyes, skullFit.lipForward);
+  const palmLength = id === 'mia' ? 13.2 : 15;
+  function recordStudy(position) {
+    const names = ['Head', 'Body', 'Chest', 'Cup', 'Palm-1'];
+    for (const link of ['Sleeve', 'Forearm', 'Thigh', 'Shin', 'Foot']) names.push(link + '1', link + '-1');
+    const frame = {};
+    for (const name of names) {
+      const m = [...world(name)];
+      for (let i = 0; i < 3; i++) m[12 + i] -= position[i];
+      frame[name] = m;
+    }
+    study[id].push(frame);
+  }
   function apply(sample, at = floor(0, 0), heading = 0, actor) {
     animator.applyAnimation(0, sample);
     if (actor?.fade < 1) animator.applyCrossFade(0, actor.previous, actor.fade);
@@ -179,10 +207,15 @@ for (const id of ['alex', 'mia']) {
   const hands = () => ['Cup', 'Palm-1'].map((n) => point(world(n)));
   const feet = () => ['Foot-1', 'Foot1'].map((n) => point(world(n), 0, -18));
   apply(0);
+  // The head origin is at the skull base. The eye plane stays put
+  // even when a new character uses a different head control.
+  assert.ok(Math.abs((point(world('Head'), 0, skullFit.pivotBelowEyes)[1] - FLOOR_Y) / unit - skullFit[id].eyes) < 0.1,
+    id + ' skull base height');
   const standing = feet();
   const standingHip = point(world('Body'))[1];
   // The straight GLB loop must already plant without native correction.
   // Check heel strike, toe release and the interpolated frames in between.
+  const stride = id === 'mia' ? walk.miaStride : walk.stride;
   for (const name of ['walk', 'carry']) {
     for (const [first, last, edge] of [
       [-3, 27, -13.9],
@@ -190,7 +223,7 @@ for (const id of ['alex', 'mia']) {
     ]) {
       let anchor;
       for (let i = first; i <= last; i++) {
-        apply((clips[name][0] + ((i + 60) % 60)) / 60, floor(0, (i * walk.stride) / 60));
+        apply((clips[name][0] + ((i + 60) % 60)) / 60, floor(0, (i * stride) / 60));
         const contact = point(world('Foot1'), 0, -18, edge);
         anchor ??= contact;
         if (i >= 0 && i <= 36) assert.ok(Math.abs(contact[1] - FLOOR_Y) < 0.0015);
@@ -200,6 +233,102 @@ for (const id of ['alex', 'mia']) {
         );
       }
     }
+  }
+  // Measure both sides of the exported run between keys too. The knee
+  // must be soft through landing and the foot must trail through flight.
+  const length = id === 'mia' ? run.miaStride : run.stride;
+  for (const [j, side] of [-1, 1].entries()) {
+    let flight = 0,
+      trailing = 0,
+      folded = 0,
+      heelMark,
+      toeMark;
+    for (let i = 0; i < 120; i++) {
+      const t = i / 120;
+      apply(clips.run[0] / 60 + t, floor(0, t * length));
+      const phase = (t + (side < 0 ? 0.5 : 0)) % 1;
+      const shoe = world('Foot' + side);
+      const bend = Math.acos(transforms.getTransform(rig.legs[j].knee).data[5]);
+      assert.ok(bend > 0.21 && bend < 1.94, id + ' run knee ' + phase);
+      const heel = point(shoe, 0, -18, -13.9);
+      const toe = point(shoe, 0, -18, 47.55);
+      const clearance = Math.min(heel[1], toe[1]) - FLOOR_Y;
+      assert.ok(clearance > -0.001, id + ' run below floor');
+      if (phase <= run.stance) {
+        assert.ok(clearance < 0.001, id + ' lost running support');
+        if (phase <= 0.12) {
+          heelMark ??= heel;
+          assert.ok(distance(heel, heelMark) < 0.001, id + ' sliding heel in run');
+        }
+        if (phase >= 0.12) {
+          toeMark ??= toe;
+          assert.ok(distance(toe, toeMark) < 0.001, id + ' sliding toe in run');
+        }
+      }
+      if (phase > 0.33 && phase < 0.45) {
+        trailing = Math.max(trailing, point(world('Thigh' + side))[2] - point(world('Shin' + side))[2]);
+        if (clearance > 0.02) flight++;
+      }
+      if (phase > 0.55 && phase < 0.75) folded = Math.max(folded, bend);
+    }
+    assert.ok(trailing > 0.09 && folded > 1.45 && flight >= 10, id + ' missing running recovery');
+  }
+  // Compare corresponding landmarks in the exported rig. Body and Neck
+  // have different offsets from the pelvis and shoulder line in the BVH.
+  const sockets = (name) => {
+    const a = point(world(name + '1')),
+      b = point(world(name + '-1'));
+    return { center: a.map((v, i) => (v + b[i]) / 2), yaw: Math.atan2(a[2] - b[2], a[0] - b[0]), roll: a[1] - b[1] };
+  };
+  const lean = (a, b) => Math.atan2(b[2] - a[2], b[1] - a[1]);
+  // Straight +Z travel. The head pivot can stay ahead of the hips while
+  // the shoulders slide too far behind it. Check both this offset and
+  // the orientation of the skull after the gesture and arm passes.
+  function checkWalkHead(shoulderCenter, head) {
+    const neck = lean(shoulderCenter, head);
+    const skull = world('Head');
+    const pitch = lean(head, point(skull, 0, 40));
+    const ears = point(skull, 0, skullFit.pivotBelowEyes - skullFit.earBelowEyes, skullFit.earForward);
+    // The projected ear line catches a skull sliding forward even when
+    // a change in pivot height makes the angle alone look reasonable.
+    const lead = ears[2] - shoulderCenter[2];
+    assert.ok(lead > 0.035 && lead < 0.075, id + ' ears ahead of shoulders ' + lead);
+    assert.ok(neck > 0.04 && neck < 0.2, id + ' walk head relative to shoulders ' + neck);
+    assert.ok(pitch > 0.02 && pitch < 0.115, id + ' walk head pitch ' + pitch);
+  }
+  const trunk = [],
+    skull = [];
+  for (let i = 0; i < 120; i++) {
+    apply(clips.run[0] / 60 + i / 120);
+    const hips = sockets('Thigh'),
+      shoulders = sockets('Sleeve'),
+      head = point(world('Head'));
+    trunk.push(lean(hips.center, shoulders.center));
+    skull.push(lean(head, point(world('Head'), 0, 40)));
+    assert.ok(Math.abs(lean(shoulders.center, head)) < 0.075, id + ' forward neck in run');
+    if (i % 60 === 0) {
+      const side = i === 0 ? 1 : -1;
+      assert.ok(hips.yaw * side < -0.07 && shoulders.yaw * side < -0.13, id + ' run rotation at strike');
+    }
+    if (i % 60 === 30) assert.ok(hips.roll * (i === 30 ? 1 : -1) > 0.008, id + ' run pelvic drop');
+  }
+  const spanOf = (a) => Math.max(...a) - Math.min(...a);
+  assert.ok(Math.max(...trunk.map(Math.abs)) < 0.1 && spanOf(trunk) > 0.035, id + ' run trunk pitch');
+  assert.ok(Math.max(...skull.map(Math.abs)) < 0.055 && spanOf(skull) < spanOf(trunk) * 0.6, id + ' unstable gaze');
+  // Standing up starts with the chest already moving over the feet.
+  // Check a short transfer on the same seat in both directions.
+  const leanAt = (frame) => {
+    apply((clips.rest[0] + frame) / 60);
+    const head = point(world('Head')),
+      hip = point(world('Body'));
+    return Math.atan2(head[2] - hip[2], head[1] - hip[1]);
+  };
+  assert.ok(leanAt(clips.rest[1] - clips.rest[0] - 94) > leanAt(94) + 0.18, id + ' reversed seat transfer');
+  apply((clips.lower[0] + 45) / 60);
+  assert.ok(point(world('Body'))[2] < -0.14, id + ' squat without hip hinge');
+  for (const leg of rig.legs) {
+    const bend = Math.acos(transforms.getTransform(leg.knee).data[5]);
+    assert.ok(bend > 1.34 && bend < 1.5, id + ' pickup depth');
   }
   apply(clips.take[1] / 60);
   const hold = hands();
@@ -256,6 +385,21 @@ for (const id of ['alex', 'mia']) {
   }
   const waiting = (x) => ({ path: [floor(x, 0)], facing: 0, activity: 'wait' });
   const sceneFor = (trip) => ({ trips: { alex: waiting(-8), mia: waiting(8), maple: waiting(12), [id]: trip } });
+  // Check real approach time including braking. A one-centimetre change
+  // used to add or remove a pair of shuffle steps at the counter.
+  const approach = (cm) => {
+    const scene = sceneFor({ activity: 'look', path: [floor(0, 0), floor(0, cm / 100)], facing: 0 });
+    let frame = beginScene(scene);
+    frame.actors[id].heading = 0;
+    for (let i = 1; i <= 150; i++) {
+      frame = advanceScene(scene, frame, 1 / 60, cat);
+      if (frame.actors[id].ready) return i;
+    }
+    assert.fail(id + ' did not finish ' + cm + ' cm');
+  };
+  for (const cm of [39, 47, 94]) {
+    assert.ok(Math.abs(approach(cm + 1) - approach(cm)) <= 7, id + ' change of pace at ' + cm + ' cm');
+  }
   // Stop with one shoe on the edge of a rug, then reach for the shelf.
   // Losing support when turnFeet stops would straighten the knee instantly.
   {
@@ -299,16 +443,23 @@ for (const id of ['alex', 'mia']) {
   // the change from an extended leg at contact to a loaded, flat sole.
   const corridor = sceneFor({ activity: 'look', facing: 0, path: [floor(0, 0), floor(0, 3.7)] });
   let strideState = beginScene(corridor);
-  const headHeights = [];
+  const headHeights = [],
+    walkPitch = [],
+    walkYaw = [];
+  const armSwing = [-1, 1].map((side) => ({
+    side, back: 0, front: 0, phase: 0, frontPhase: 0, behind: 0, outward: 0,
+    upperArm: [], flex: [], forearm: [], phases: [],
+  }));
   let strikes = 0,
     drift = 0,
     firstSwing;
   const planted = [];
-  const extension = [0, 0];
+  const extension = [-1, 1].map(() => ({ peak: 0, phase: 0, release: 0 }));
   const lastKnee = [],
     lastVelocity = [];
-  let kneeAcceleration = 0;
-  for (let frame = 1; frame <= 240; frame++) {
+  let kneeAcceleration = 0,
+    arrived = false;
+  for (let frame = 1; frame <= 320; frame++) {
     strideState = advanceScene(corridor, strideState, 1 / 60, cat);
     const actor = strideState.actors[id];
     apply(actor.sample, actor.position, actor.heading, actor);
@@ -318,22 +469,31 @@ for (const id of ['alex', 'mia']) {
       firstSwing = actor.feet[0].lift > actor.feet[1].lift ? -1 : 1;
     }
     if (frame < 60) continue;
-    headHeights.push(point(world('Head'))[1]);
+    if (frame <= 240) {
+      const head = point(world('Head'));
+      headHeights.push(head[1]);
+      const hips = sockets('Thigh').center;
+      const shoulders = sockets('Sleeve');
+      // The sleeves now glide relative to the chest. Measure the actual
+      // spine axis and guard the head and shoulder positions separately.
+      const chest = world('Chest');
+      walkPitch.push(Math.atan2(chest[6], chest[5]));
+      assert.ok(lean(hips, head) > 0.01, id + ' head trailing the hips');
+      assert.ok(lean(hips, shoulders.center) > -0.15, id + ' excessive shoulder retraction');
+      checkWalkHead(shoulders.center, head);
+      if (studyPath) recordStudy(actor.position);
+      walkYaw.push(shoulders.yaw);
+    }
+    // During braking the hip offset should already be settling over
+    // the final mark. Continue checking knee velocity into the idle blend.
+    if (!arrived && actor.ready) {
+      assert.ok(Math.abs(point(world('Body'))[2] - actor.position[2]) < 0.02, id + ' hips overshot the stop');
+      arrived = true;
+    }
     for (const [j, side] of [-1, 1].entries()) {
-      assert.ok(
-        transforms.getTransform(rig.legs[j].knee).data[5] < Math.cos(0.135),
-        id + ' locked knee on stride ' + frame
-      );
-      assert.ok(
-        transforms.getTransform(arms.arms[j].elbow).data[5] < Math.cos(0.06),
-        id + ' locked elbow on stride ' + frame
-      );
-      const phase = (actor.phase + (side < 0 ? 0.5 : 0)) % 1;
-      const ankle = point(world('Foot' + side));
-      // A planted shoe can still leave the whole stride in front of the
-      // pelvis. The knee must pass behind its own hip on both sides.
-      const offset = point(world('Shin' + side))[2] - point(world('Thigh' + side))[2];
-      if (phase > 0.45 && phase < 0.56) extension[j] = Math.max(extension[j], -offset);
+      const hip = point(world('Thigh' + side)),
+        knee = point(world('Shin' + side));
+      const offset = knee[2] - hip[2];
       if (lastKnee[j] !== undefined) {
         const velocity = (offset - lastKnee[j]) * 60;
         if (lastVelocity[j] !== undefined)
@@ -341,6 +501,54 @@ for (const id of ['alex', 'mia']) {
         lastVelocity[j] = velocity;
       }
       lastKnee[j] = offset;
+      if (frame > 240) continue;
+      assert.ok(
+        transforms.getTransform(rig.legs[j].knee).data[5] < Math.cos(0.135),
+        id + ' locked knee on stride ' + frame
+      );
+      const phase = (actor.phase + (side < 0 ? 0.5 : 0)) % 1;
+      // The wrist trails its own hip around heel strike. Measure the
+      // complete chain after the runtime gesture and clearance passes.
+      const shoulder = point(world('Sleeve' + side)),
+        elbow = point(world('Forearm' + side)),
+        wrist = point(world(side > 0 ? 'Cup' : 'Palm-1'));
+      const upper = distance(shoulder, elbow),
+        lower = distance(elbow, wrist);
+      // Cup and Palm-1 are grasp anchors inside the palm. Measure to
+      // the proximal edge of the palm mesh for the anatomical ratio.
+      const armShare = upper / (upper + lower - unit * palmLength);
+      assert.ok(armShare > 0.515 && armShare < 0.55, id + ' upper arm proportion ' + armShare);
+      const swing = armSwing[j];
+      const reach = (wrist[2] - hip[2]) / (upper + lower);
+      if (reach < 0) swing.behind++;
+      if (reach < swing.back) {
+        swing.back = reach;
+        swing.phase = phase;
+      }
+      if (reach > swing.front) {
+        swing.front = reach;
+        swing.frontPhase = phase;
+      }
+      swing.outward += (side * (elbow[0] - hip[0])) / (upper + lower);
+      swing.upperArm.push(armPitch(shoulder, elbow));
+      const bend = elbowFlex(upper, lower, distance(shoulder, wrist));
+      assert.ok(bend > 0.29, id + ' locked elbow on stride ' + frame);
+      swing.flex.push(bend);
+      swing.forearm.push(armPitch(elbow, wrist));
+      swing.phases.push(phase);
+      const ankle = point(world('Foot' + side));
+      // A planted shoe can still leave the whole stride in front of the
+      // pelvis. The knee must pass behind its own hip on both sides.
+      const angle = (180 / Math.PI) * Math.atan2(-offset, hip[1] - knee[1]);
+      const leg = extension[j];
+      if (angle > leg.peak) {
+        leg.peak = angle;
+        leg.phase = phase;
+      }
+      if (phase >= 0.58 && phase < walk.stance) {
+        assert.ok(angle > 6, id + ' premature thigh recovery ' + angle);
+        leg.release++;
+      }
       if (phase > 0.98) {
         assert.ok(ankle[2] > point(world('Shin' + side))[2] + 0.02, id + ' landing with a tucked foot');
         strikes++;
@@ -351,24 +559,133 @@ for (const id of ['alex', 'mia']) {
       } else planted[j] = undefined;
     }
   }
+  // Keep the torso pitched slightly forward with variation on each step.
+  const meanPitch = walkPitch.reduce((sum, v) => sum + v, 0) / walkPitch.length;
+  assert.ok(meanPitch > 0.025 && meanPitch < 0.08 && Math.min(...walkPitch) > 0 && spanOf(walkPitch) > 0.03,
+    id + ' walk trunk pitch ' + meanPitch);
+  assert.ok(spanOf(walkYaw) > 0.115 && spanOf(walkYaw) < 0.215, id + ' walk shoulder rotation');
+  for (const { side, back, front, phase, frontPhase, behind, outward, upperArm, flex, forearm, phases } of armSwing) {
+    // A single frame behind the hip can hide a hand that stays in front for most of the stride.
+    const fraction = behind / flex.length;
+    assert.ok(fraction > 0.33 && fraction < 0.58, id + ' time behind hip ' + fraction);
+    assert.ok(back < -0.05 && back > -0.2 && (phase < 0.15 || phase > 0.94), id + ' late or missing backswing');
+    // CMU 35_01 reaches about 25–28% of the arm length in front of
+    // the same-side hip. A smaller swing alone can leave the elbow stuck back.
+    assert.ok(front > 0.2 && front < 0.31, id + ' forward wrist reach ' + side);
+    assert.ok(frontPhase > 0.43 && frontPhase < 0.58, id + ' forward wrist timing ' + side);
+    const meanUpper = upperArm.reduce((sum, angle) => sum + angle, 0) / upperArm.length;
+    assert.ok(meanUpper > -10 && meanUpper < 3, id + ' walk upper-arm position ' + side);
+    assert.ok(spanOf(upperArm) > 10 && spanOf(upperArm) < 19, id + ' walk upper-arm excursion ' + side);
+    const offset = outward / upperArm.length;
+    assert.ok(offset > 0.15 && offset < 0.3, id + ' walk elbow lateral position ' + side);
+    assert.ok(Math.max(...flex) < 0.68 && spanOf(flex) > 0.13, id + ' walk elbow');
+    // CMU 35_01 reaches its shallowest slope after contact and its
+    // steepest near the opposite footfall. Check both arms independently.
+    const low = Math.min(...forearm);
+    const high = Math.max(...forearm);
+    const rear = phases[forearm.indexOf(low)];
+    const forward = phases[forearm.indexOf(high)];
+    assert.ok(low > 5 && low < 14 && high > 31 && high < 40, id + ' walk forearm slope ' + side);
+    assert.ok(rear > 0.04 && rear < 0.21 && forward > 0.43 && forward < 0.59, id + ' walk forearm timing ' + side);
+  }
   const bob = Math.max(...headHeights) - Math.min(...headHeights);
   assert.ok(
-    extension.every((v) => v > 0.025 && v < 0.07),
-    id + ' missing trailing leg ' + extension
+    extension.every(({ peak, phase, release }) => peak > 13.5 && peak < 17.5 && phase > 0.48 && phase < 0.57 && release),
+    id + ' trailing thigh at push-off ' + JSON.stringify(extension)
   );
+  assert.ok(arrived, id + ' did not finish the corridor walk');
   assert.ok(kneeAcceleration < 27, id + ' abrupt reversal of the knee ' + kneeAcceleration);
   assert.equal(firstSwing, id === 'mia' ? -1 : 1);
   assert.ok(strikes >= 5 && drift < 0.0015, id + ' missing or sliding stance');
   assert.ok(bob > 0.018 && bob < 0.036, id + ' vertical head travel ' + bob);
+  // The nearer walker takes the same route at 82% pace. Check one
+  // complete stride, excluding the starts and stops from both counts.
+  {
+    const trip = { activity: 'look', facing: 0, path: [floor(0, 0), floor(0, 3.7)], paceScale: 0.82 };
+    const scene = sceneFor(trip);
+    let state = beginScene(scene);
+    let cycles = 0;
+    const swings = [-1, 1].map((side) => ({
+      side, behind: 0, outward: 0, angles: [], forearm: [], flex: [], phases: [], lastReach: Infinity,
+    }));
+    for (let frame = 1; frame <= 300; frame++) {
+      const previous = state.actors[id].phase;
+      state = advanceScene(scene, state, 1 / 60, cat);
+      const actor = state.actors[id];
+      if (frame < 60) continue;
+      if (previous - actor.phase > 0.5) cycles++;
+      if (cycles === 2) break;
+      if (!cycles) continue;
+      apply(actor.sample, actor.position, actor.heading, actor);
+      followAction(transforms, arms, actor, undefined, trip);
+      clearWaist(transforms, arms, actor);
+      checkWalkHead(sockets('Sleeve').center, point(world('Head')));
+      for (const swing of swings) {
+        const { side } = swing;
+        const s = point(world('Sleeve' + side));
+        const e = point(world('Forearm' + side));
+        const wrist = point(world(side > 0 ? 'Cup' : 'Palm-1'));
+        const hip = point(world('Thigh' + side));
+        const upper = distance(s, e);
+        const lower = distance(e, wrist);
+        const reach = wrist[2] - hip[2];
+        if (reach < 0) swing.behind++;
+        swing.outward += (side * (e[0] - hip[0])) / (upper + lower);
+        // Avoid a second reversal while the hand is passing the hip on the way back.
+        const phase = (actor.phase + (side < 0 ? 0.5 : 0)) % 1;
+        if (phase > 0.8) {
+          assert.ok(reach <= swing.lastReach + 0.0003, id + ' wrist reversed before heel strike ' + side);
+          swing.lastReach = reach;
+        }
+        swing.angles.push(armPitch(s, e));
+        swing.forearm.push(armPitch(e, wrist));
+        swing.flex.push((elbowFlex(upper, lower, distance(s, wrist)) * 180) / Math.PI);
+        swing.phases.push(phase);
+      }
+    }
+    assert.equal(cycles, 2, id + ' missing steady slow stride');
+    for (const { side, behind, outward, angles, forearm, flex, phases } of swings) {
+      const fraction = behind / angles.length;
+      const peak = phases[angles.indexOf(Math.min(...angles))];
+      const mean = angles.reduce((sum, angle) => sum + angle, 0) / angles.length;
+      // CMU 37_01 has about 13–16 degrees of upper-arm travel.
+      assert.ok(fraction > 0.5 && fraction < 0.7, id + ' slow wrist behind hip ' + side + ' ' + fraction);
+      // The reference elbow is about a quarter of an arm length out from its own hip.
+      const offset = outward / angles.length;
+      assert.ok(offset > 0.21 && offset < 0.3, id + ' slow elbow lateral position ' + side + ' ' + offset);
+      assert.ok(mean > -9 && mean < 0, id + ' slow upper-arm position ' + side + ' ' + mean);
+      assert.ok(spanOf(angles) > 11 && spanOf(angles) < 18, id + ' slow upper-arm excursion ' + side);
+      assert.ok(peak < 0.1 || peak > 0.94, id + ' slow upper-arm reversal ' + side + ' ' + peak);
+      // Check the silhouette separately. A sideways bend can give the
+      // right 3D elbow angle with a vertical forearm. In CMU 37_01 the
+      // wrist stays ahead of the elbow even while it trails the hip.
+      const low = Math.min(...forearm);
+      const high = Math.max(...forearm);
+      const rear = phases[forearm.indexOf(low)];
+      const front = phases[forearm.indexOf(high)];
+      assert.ok(low > 5 && low < 14 && high > 25 && high < 36, id + ' slow forearm slope ' + side);
+      assert.ok(rear > 0.04 && rear < 0.23 && front > 0.36 && front < 0.58, id + ' slow forearm timing ' + side);
+      // In 37_01 the elbow opens to about 18° after contact and folds
+      // to about 28° near the opposite footfall. A fixed bend also fails.
+      const open = phases[flex.indexOf(Math.min(...flex))];
+      const folded = phases[flex.indexOf(Math.max(...flex))];
+      assert.ok(Math.min(...flex) > 17 && Math.max(...flex) < 33 && spanOf(flex) > 5,
+        id + ' slow elbow range ' + side);
+      assert.ok(open > 0.05 && open < 0.27 && folded > 0.35 && folded < 0.58,
+        id + ' slow elbow timing ' + side);
+    }
+  }
   console.log(
     id,
     '3.7 m walk, head travel',
     (bob * 1000).toFixed(1),
-    'mm, stance drift',
+    'mm, mean forward lean',
+    ((meanPitch * 180) / Math.PI).toFixed(2),
+    'degrees, stance drift',
     (drift * 1000).toFixed(2),
-    'mm, knee behind hip',
-    extension.map((d) => (d * 1000).toFixed(1)).join('/'),
-    'mm, peak fore-aft knee acceleration relative to hip',
+    'mm, trailing thigh',
+    extension.map((leg) => leg.peak.toFixed(1)).join('/'),
+    'degrees, peak fore-aft knee acceleration relative to hip',
     kneeAcceleration.toFixed(1),
     'm/s²'
   );
@@ -411,9 +728,15 @@ for (const id of ['alex', 'mia']) {
       left = point(world('Thigh-1'));
     assert.ok(Math.abs(distance(right, left) - span) < 0.0002, id + ' hips stretched');
     const tilt = right[1] - left[1];
-    const shoulders = point(world('Sleeve1'))[1] - point(world('Sleeve-1'))[1];
+    // At heel strike the shoulder dips on the loaded side. The
+    // counter-rotation is around the vertical axis, independent of roll.
+    const shoulders = sockets('Sleeve');
     drop.push(tilt);
-    if (tilt * shoulders < 0) opposed++;
+    if ((right[2] - left[2]) * shoulders.yaw < 0) opposed++;
+    if (frame % 30 === 0) {
+      const side = frame % 60 === 0 ? 1 : -1;
+      assert.ok(tilt * side < -0.008 && shoulders.roll * side < -0.004, id + ' shoulder drop at contact');
+    }
     assert.ok(weights[1] < 0.02 && weights[3] < 0.02);
   }
   assert.ok(Math.max(...gathers) > 0.18 && Math.min(...gathers) < -0.18, id + ' missing alternating side folds');
@@ -468,7 +791,7 @@ for (const id of ['alex', 'mia']) {
       if (appliance.rinse && !running) streams++;
       running = appliance.rinse;
       const [right, left] = hands();
-      const lip = point(world('Head'), 0, id === 'mia' ? 10.5 : 8, 34);
+      const lip = lips();
       const elbows = ['Forearm1', 'Forearm-1'].map((n) => point(world(n)));
       const joints = [right, left, ...elbows, lip];
       const label = id + ' ' + name + ' frame ' + i;
@@ -1115,6 +1438,32 @@ for (const id of ['alex', 'mia']) {
     assert.ok(closed > 1 && closed < 20, id + ' blink length');
     const sleeping = { errand: { night: { kind: 'sleep', duration: 8, person: id } } };
     assert.equal(eyelids(id, { ...actor, elapsed: 8 }, sleeping), 1);
+    const calm = facialPose(actor, false, false, false, false, [], 0);
+    assert.ok(calm[0] > 0 && calm[3] === 0);
+    const wave = facialPose(actor, false, true, false, false, calm, 1 / 60);
+    assert.ok(wave.every((v, i) => v > calm[i] && v < 1));
+    // A wave should settle into a softer smile than a wide speech vowel.
+    // Check both the approach and the return to a closed mouth.
+    const greeting = facialPose(actor, false, true, false, false, [], 0);
+    assert.ok(calm[0] < 0.3 && greeting[1] > calm[1] && greeting[1] < greeting[0]);
+    assert.ok(greeting[3] > 0.45 && greeting[3] < 0.65);
+    for (const fps of [30, 60, 120]) {
+      let pose = calm;
+      for (const invited of [true, false]) {
+        const target = invited ? greeting : calm;
+        for (let frame = 0; frame < fps; frame++) {
+          const next = facialPose(actor, false, invited, false, false, pose, 1 / fps);
+          assert.ok(next.every((v, i) => (v - pose[i]) * (v - target[i]) <= 0));
+          pose = next;
+        }
+        assert.ok(pose.every((v, i) => Math.abs(v - target[i]) < 0.002));
+      }
+    }
+    assert.deepEqual([...facialPose(actor, false, false, true, false, wave, 1 / 60)], [0, 0, 0, 0]);
+    assert.equal(facialPose(actor, true, true, false, true, wave, 1 / 60)[3], 0);
+    for (const clip of ['eat', 'coffee', 'bath']) {
+      assert.deepEqual([...facialPose({ ...actor, clip }, true, true, false, false, [], 0)], [0, 0, 0, 0]);
+    }
     const grip = blendFingers([1, 0], [0, 1], 1 / 60);
     assert.ok(grip[0] > 0 && grip[0] < 0.5 && Math.abs(grip[0] + grip[1] - 1) < 1e-6);
   }
@@ -1164,14 +1513,14 @@ for (const id of ['alex', 'mia']) {
     priorPalms = palms;
     if (actor.pastime?.weight === 1) {
       gestures.add(actor.pastime.action);
-      if (actor.pastime.action === 'glasses')
-        assert.ok(distance(palms[0], point(world('Head'), 42, 25, 38)) < 0.018, id + ' missed glasses');
+      if (actor.pastime.action === 'hair')
+        assert.ok(distance(palms[0], point(world('Head'), 40, skullFit.pivotBelowEyes + 7, 23.5)) < 0.018, id + ' missed temple');
     }
     feet().forEach((foot, j) => assert.ok(distance(foot, standing[j]) < 0.001));
     if (i === 60) glance = actor.focus.gaze;
     if (i === 359) assert.ok(glance > 0.4 && actor.focus.gaze < -0.5 && actor.clock > 5.99);
   }
-  assert.deepEqual([...gestures].sort(), ['cuff', 'glasses', 'hands', 'notice', 'shoulders']);
+  assert.deepEqual([...gestures].sort(), ['cuff', 'hair', 'hands', 'notice', 'shoulders']);
   // Sample the final runtime pose as well as the authored clip. A glance
   // between bites must finish before the spoon reaches the lips again.
   for (const activity of ['eat', 'coffee', 'water', 'throw', 'bath']) {
@@ -1218,7 +1567,7 @@ for (const id of ['alex', 'mia']) {
           const mug = props.Mug;
           const cup = identity.rotate(mug.pitch, [1, 0, 0]).rotate(mug.yaw, [0, 1, 0]).translate(mug.p);
           const opening = point(cup.data, 0, 47 * unit, -13 * unit);
-          const mouth = point(world('Head'), 0, id === 'mia' ? 10.5 : 8, 34);
+          const mouth = lips();
           assert.ok(distance(opening, mouth) < 0.002, id + ' missed cup at ' + t);
           assert.ok(fingerWeights(actor, trip, targets, true)[0] > 0.8);
           atLips++;
@@ -1228,11 +1577,11 @@ for (const id of ['alex', 'mia']) {
         assert.ok(fingerWeights(actor, trip, targets, true)[1] > 0.8);
         const spoon = props.SpoonA;
         const edge = identity.rotate(spoon.roll, [0, 0, 1]).rotate(spoon.yaw, [0, 1, 0]).translate(spoon.p);
-        assert.ok(distance(point(edge.data, -bite.tip), point(world('Head'), 0, id === 'mia' ? 10.5 : 8, 34)) < 0.002);
+        assert.ok(distance(point(edge.data, -bite.tip), lips()) < 0.002);
         atLips++;
       }
       if (activity === 'bath' && actor.elapsed > 4 && actor.elapsed < 8) {
-        const x = point(world('Head'), 0, 8, 34)[0];
+        const x = lips()[0];
         low = Math.min(low, x);
         high = Math.max(high, x);
       }
@@ -1280,7 +1629,7 @@ for (const id of ['alex', 'mia']) {
       assert.ok(distance(hands()[0], spoon.p) < 0.002, id + ' lost spoon during ' + activity + ' at ' + i);
       if (activity === 'eat' && i === 50) {
         const edge = identity.rotate(spoon.roll, [0, 0, 1]).rotate(spoon.yaw, [0, 1, 0]).translate(spoon.p);
-        assert.ok(distance(point(edge.data, -bite.tip), point(world('Head'), 0, id === 'mia' ? 10.5 : 8, 34)) < 0.001);
+        assert.ok(distance(point(edge.data, -bite.tip), lips()) < 0.001);
       }
     }
   }
@@ -1289,3 +1638,4 @@ for (const id of ['alex', 'mia']) {
       ': verified planted soles, step turns, interrupted blends, furniture reaches, fridge clearance on both hinges, rug and seat support, breathing, blinking, grips, spoon and lid contact.'
   );
 }
+if (studyPath) writeFileSync(studyPath, JSON.stringify(study));

@@ -3,7 +3,7 @@ import gaits from '@/constants/household-gaits.json';
 import { rugInset, type RugSurface } from '@/utils/native-ground-support';
 import { FLOOR_Y, type Vec3 } from '@/utils/native-room-geometry';
 import type { Playback } from '@/utils/household-motion';
-import { smooth, stepEffort, type Feet } from '@/utils/household-steps';
+import { closingStep, smooth, stepEffort, walkFit, type Feet } from '@/utils/household-steps';
 
 function rugRise(p: Vec3, rugs: RugSurface[]) {
   'worklet';
@@ -81,15 +81,13 @@ function balance(rig: NonNullable<ReturnType<typeof householdLegs>>, p: Vec3, ac
   const { turn, walk, phase } = actor;
   if (actor.clip !== 'turn') {
     if (!walk || walk.close) return p;
-    // A shortened stride needs less lowering at contact. Recover the
-    // baked height at either blend, before the last mark disappears.
-    const compact =
-      (1 - smooth((walk.length / walk.steps - 0.21) / 0.24)) * smooth(actor.fade) * smooth(actor.speed / 0.46);
-    // At launch the blend starts with a straight leg. Ease the load
-    // before toe-off, independent of how fast the stride clock starts.
-    const launch = 0.72 * (1 - actor.fade) ** 2;
-    if (!compact && !launch) return p;
-    return [p[0] * (1 - 0.18 * compact), p[1] + (rig.standing - p[1]) * (0.34 * compact + launch), p[2]];
+    const fit = walkFit(walk, phase, actor.fade, actor.speed);
+    const y = p[1] + fit.height / gaits.unit;
+    return [
+      p[0] * (1 - 0.18 * fit.compact),
+      y + (rig.standing - y) * (0.34 * fit.compact + fit.launch),
+      p[2] * fit.forward,
+    ];
   }
   if (!turn && !walk?.close) return p;
   const effort = stepEffort(turn, walk);
@@ -114,7 +112,11 @@ export function plantHouseholdFeet(
 ) {
   'worklet';
   const base = manager.getTransform(rig.body).translation;
-  const pelvis = actor && (actor.walking || actor.turn) ? balance(rig, base, actor) : base;
+  const fitted = actor && (actor.walking || actor.turn) ? balance(rig, base, actor) : base;
+  const stop = actor && closingStep(actor, rig.small ? 'mia' : 'alex');
+  const pelvis: Vec3 = stop
+    ? [fitted[0], fitted[1] + stop.height / gaits.unit, fitted[2] - stop.back / gaits.unit]
+    : fitted;
   let ceiling = Infinity;
   // Reserve about eight degrees of flexion through a travelling step.
   // Ease into the limit rather than snapping the knee straight and

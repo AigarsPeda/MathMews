@@ -86,7 +86,7 @@ export type PetStageProps = {
   onSceneReady?: (roomId: HomeRoomId) => void;
   onSendCatToRoom?: (roomId: HomeRoomId, ambientPeriod?: WorldPeriod, motion?: CatTravelMotion) => void;
   roomCommand?: RoomActivityCommand;
-  onRequestRoomCommand?: (roomId: HomeRoomId, kind: RoomActivityKind, instanceId?: string, interactionAt?: number) => void;
+  onRequestRoomCommand?: (roomId: HomeRoomId, kind: RoomActivityKind, instanceId?: string, interactionAt?: number, groupSeat?: RoomActivityCommand['groupSeat']) => void;
   onRoomCommandAccepted?: (id: number) => void;
   onOpenStore?: () => void;
   name: string;

@@ -77,6 +77,9 @@ export function advanceInvitation(
 ): Invitation | undefined {
   'worklet';
   if (!shared || !view) return;
+  // Don't cover a player-directed activity with a puzzle prompt while
+  // the first resident waits for the other to reach the furniture.
+  if (scene.pendingCommand || scene.trips.alex.errand?.task || scene.trips.mia.errand?.task) return;
   const clock = shared.value;
   const reply = clock.reply;
   const bedtime = scene.night || scene.trips.alex.errand?.night || scene.trips.mia.errand?.night;

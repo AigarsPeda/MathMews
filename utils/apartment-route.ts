@@ -91,7 +91,7 @@ function apartmentShortcuts(worlds: Worlds, scale: number, free: (p: Vec3) => bo
 function approachPath(room: RoomActivityOptions, command: NonNullable<RoomActivityCommand['nextAction']>,
   world: NativeRoomWorld, entry: Vec3) {
   const local = { ...world, home: entry };
-  const task = buildRoomActivity({ ...room, nativeWorld: local }, 0, command.kind, command.instanceId);
+  const task = buildRoomActivity({ ...room, nativeWorld: local, groupSeat: command.groupSeat }, 0, command.kind, command.instanceId);
   const step = task?.steps[0];
   if (!task || !step?.animation?.startsWith('walk') || step.leavingRoom || step.toyBeat) return [];
   const { native } = prepareNativeStep(task, { ...step, enteringRoom: true, entryPoint: entry },

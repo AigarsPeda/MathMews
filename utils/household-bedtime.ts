@@ -6,7 +6,7 @@ type Station = { fixture: Fixture; goal: Vec3 };
 type Bed = Station & { pillow: Vec3; edge: number };
 export type NightTask = { person: Person; duration: number } & (
   | { kind: 'change' | 'dress' | 'brush'; station: Station }
-  | { kind: 'sleep' | 'wake'; station: Bed; settled?: boolean }
+  | { kind: 'sleep' | 'wake'; station: Bed; settled?: boolean; nap?: number; quick?: boolean }
 );
 export type NightStations = { closet?: Station; basin?: Station; beds: Partial<Record<Person, Bed>> };
 
@@ -65,7 +65,9 @@ export function nightProgress(job: NightTask, elapsed: number) {
 // the breathing loop. Each clip plays forwards at the resident's pace.
 export function bedPhase(job: NightTask, elapsed: number) {
   'worklet';
+  if (job.kind === 'wake' && job.quick) return Math.max(0, 8 - (job.duration - elapsed) * 2);
   if (job.kind === 'wake') return Math.max(0, 8 - (job.duration - elapsed) * (job.person === 'alex' ? 0.975 : 1.04));
+  if (job.kind === 'sleep' && job.nap) return Math.min(8, Math.max(8 - elapsed, elapsed - 8 - job.nap));
   if (job.kind === 'sleep') return (job.settled ? 0 : 8) - elapsed * (8 / job.duration);
   return 8;
 }

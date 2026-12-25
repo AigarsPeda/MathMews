@@ -4,6 +4,7 @@ import fs from 'node:fs';
 
 const counts = { feedingTile: 6, feedingPebble: 6, foodTrailTray: 9, kibbleDispenser: 8, lickingPad: 6 };
 const [frames, fps] = JSON.parse(fs.readFileSync('scripts/3d/clips.json')).eating;
+const { biteFrames, bowlLevels } = JSON.parse(fs.readFileSync('constants/cat-meal.json'));
 function readModel(id) {
   const bytes = fs.readFileSync(`assets/3d/native/${id}.glb`);
   const length = bytes.readUInt32LE(12);
@@ -34,10 +35,22 @@ for (const id of ['bowlTan', 'bowlBlue', 'bowlPurple', 'bowlPink']) {
   assert.ok(Math.max(...base.map(v => v[0])) > .02, `${id}: muzzle nudges the bowl`);
   assert.ok(Math.min(...portion.map(v => v[0])) < .72, `${id}: food recedes with bites`);
   assert.deepEqual(base[0], base.at(-1), `${id}: bowl settles in its placed position`);
-  for (const part of ['Food', 'Bowl kibble', 'Bowl kibble.001', 'Bowl kibble.002']) {
-    const size = keys(part, 'scale');
-    assert.deepEqual(size[0], size.at(-1), `${id}/${part}: ready for the next helping`);
-    assert.ok(Math.min(...size.map(v => v[0])) < .75 * size[0][0]);
+  const pieces = model.nodes.filter(node => /^(Food$|Bowl kibble)/.test(node.name));
+  assert.ok(model.nodes.some(n => n.name === 'Bowl lining'), 'An empty dish has a ceramic base');
+  for (const [index, frame] of biteFrames.entries()) {
+    const group = pieces.filter(node => node.extras.mouthful === index);
+    assert.ok(group.length, 'Each bite takes a portion');
+    let top = 0;
+    for (const node of group) {
+      const size = keys(node.name, 'scale');
+      const { attributes } = model.meshes[node.mesh].primitives[0];
+      assert.ok(attributes.COLOR_0 !== undefined, 'The toasted crust has baked colour');
+      top = Math.max(top, node.translation[1] + model.accessors[attributes.POSITION].max[1]);
+      assert.deepEqual(size[0], size.at(-1), `${id}/${node.name}: ready for the next helping`);
+      assert.ok(size.slice(0, frame + 1).every(v => Math.abs(v[0] - 1) < 1e-6), 'Food stays in place until contact');
+      assert.ok(size[frame + 5].every(v => v < .001), 'The mouthful clears while the cat chews');
+    }
+    assert.ok(Math.abs(top - bowlLevels[index]) < .012, 'The rig targets the top of each layer');
   }
 }
 

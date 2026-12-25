@@ -1,14 +1,17 @@
 import { apartmentRoute } from '@/utils/apartment-route';
+import { apartmentOffset, translated } from '@/utils/apartment-world';
+import type { CatSeating } from '@/components/pet/household-menu';
 import { homeRoomName } from '@/utils/home-room-names';
 import { FurnitureFinish } from '@/components/pet/FurnitureFinish';
 import type { SofaBallRoll } from '@/utils/sofa-ball-roll';
 import { isOpenableDecorationId, isDecorationOpen, itemInteraction } from '@/constants/item-interactions';
 import { setSpotlightAim } from '@/utils/native-spotlight-aim';
 import { ROOM_COMMANDS, getRoomCommands, roomCommandLabel } from "@/constants/room-commands";
-import { FLOOR_Y, ballSwipeImpulse, isFree, unprojectFloor, nativeObjectPlacementOffset, nativeRoomEdge, type Vec3 } from "@/utils/native-room-world";
+import { CAT_FACES, resolveCatSkinId } from "@/constants/cat-skins";
+import { FLOOR_Y, ballSwipeImpulse, isFree, sharedSofaSeat, unprojectFloor, nativeObjectPlacementOffset, nativeRoomEdge, type Vec3 } from "@/utils/native-room-world";
 import { roomItemAnchor } from '@/utils/room-item-placement';
 import { DEFAULT_HOME_ROOM_ID, HOME_ROOM_ICONS, isRoomDoor } from "@/constants/home-rooms";
-import { roomOffsetToPoint, type RoomActivityKind } from "@/utils/room-activities";
+import { roomOffsetToPoint, type GroupSeat, type RoomActivityKind } from "@/utils/room-activities";
 import { useRoomActivity, type BlockedRoomActivity } from "@/hooks/use-room-activity";
 import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import { DecorationSpriteImage } from "@/components/pet/DecorationSpriteImage";
@@ -98,6 +101,15 @@ export function useStageCat(props: PetStageProps,
   useLayoutEffect(() => { menuActivity.current = { startActivity, returnHome }; }, [startActivity, returnHome]);
   const startMenuActivity = useCallback<typeof startActivity>((...args) => menuActivity.current.startActivity(...args), []);
   const returnFromMenuActivity = useCallback(() => menuActivity.current.returnHome(), []);
+  // Release the promised cushion once the cat leaves it, unless the next
+  // command has already promised it another one.
+  const household = apartment?.household;
+  const sofaId = roomActivity?.plan.kind === 'sofaSit' ? roomActivity.plan.targetInstanceId : undefined;
+  useEffect(() => {
+    if (!household || !sofaId) return;
+    const seat = household.catSeat();
+    return () => { if (household.catSeat() === seat) household.reserveCat(); };
+  }, [household, sofaId]);
   const sofaApproach = roomActivity?.plan.steps[roomActivity.stepIndex]?.sofaApproach;
   const handledRoomCommand = useRef(0);
   useEffect(() => {
@@ -105,7 +117,7 @@ export function useStageCat(props: PetStageProps,
       || decorating || roomActivityBlocked || graphicsMode === 'loading'
       || viewport.width <= displayWidth || viewport.height <= displayWidth) return;
     handledRoomCommand.current = roomCommand.id;
-    startActivity(roomCommand.kind, roomCommand.instanceId, roomCommand.interactionAt, roomCommand.ambientPeriod);
+    startActivity(roomCommand.kind, roomCommand.instanceId, roomCommand.interactionAt, roomCommand.ambientPeriod, roomCommand.groupSeat);
     onRoomCommandAccepted?.(roomCommand.id);
   }, [catPresent, compact, decorating, displayWidth, graphicsMode, onRoomCommandAccepted,
     roomActivityBlocked, roomCommand, startActivity, usesNativeCat, viewport.height, viewport.width]);
@@ -232,7 +244,7 @@ export function useStageCommands(props: PetStageProps,
   } = props;
   const {
     t, catPresent, clearRoomPreview, spotlightAim, viewport, roomPlacedDecorations, decorationsById, layerOrder,
-    decorating, setDecorating, setWaitingToDecorate, setEditorTab, setSelectedMoveItem, setPlacementFeedback,
+    apartmentStore, decorating, setDecorating, setWaitingToDecorate, setEditorTab, setSelectedMoveItem, setPlacementFeedback,
     setSpotlightPreview, setRotationPreview, displayWidth, canFeed, canSendCatToRoom,
   } = stage;
   const { nativeWorld } = layout;
@@ -274,7 +286,7 @@ export function useStageCommands(props: PetStageProps,
     } else onTogglePlacedDecorationOpen?.(instanceId);
   }, [decorationsById, roomActivity, returnFromMenuActivity, onTogglePlacedDecorationOpen]);
 
-  const startRoomCommand = useCallback((kind: RoomActivityKind, instanceId?: string) => {
+  const startRoomCommand = useCallback((kind: RoomActivityKind, instanceId?: string, groupSeat?: GroupSeat) => {
     clearBlockedActivity();
     const hide = kind === 'drawerHide' || kind === 'cupboardHide';
     if (hide || kind === 'doorTravel') {
@@ -293,9 +305,11 @@ export function useStageCommands(props: PetStageProps,
       if (fridge.fridgeOpen !== true) onTogglePlacedFridge(instanceId, 'full');
     }
     const interactionAt = onRoomInteraction?.();
-    if (onRequestRoomCommand) onRequestRoomCommand(homeRoomId, kind, instanceId, interactionAt ?? undefined);
-    else startMenuActivity(kind, instanceId, interactionAt ?? undefined);
-  }, [clearBlockedActivity, homeRoomId, onRequestRoomCommand, roomPlacedDecorations, decorationsById, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onRoomInteraction, startMenuActivity]);
+    if (onRequestRoomCommand) onRequestRoomCommand(homeRoomId, kind, instanceId, interactionAt ?? undefined, groupSeat);
+    else startMenuActivity(kind, instanceId, interactionAt ?? undefined, undefined, groupSeat);
+    // Promise the cushion already now. The cat may have to cross the apartment first.
+    apartmentStore?.household.reserveCat(groupSeat && translated(groupSeat.seatPosition, apartmentOffset(homeRoomId)));
+  }, [apartmentStore, clearBlockedActivity, homeRoomId, onRequestRoomCommand, roomPlacedDecorations, decorationsById, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onRoomInteraction, startMenuActivity]);
 
   const describeCommand = useCallback((
     { kind, icon, section }: typeof ROOM_COMMANDS[number], target: RoomLayerItem, fromCat: boolean,
@@ -318,12 +332,50 @@ export function useStageCommands(props: PetStageProps,
   }, [roomActivityBlocked, nativeWorld, onTogglePlacedDecorationOpen, onTogglePlacedFridge, onFeed,
     canFeed, roomActivity?.plan.kind, t]);
 
+  const catPortrait = useMemo(() => ({
+    label: t('home.residents.cat'), tone: 'sky' as const, faces: [CAT_FACES[resolveCatSkinId(props.catSkinId)]],
+  }), [props.catSkinId, t]);
+  const canSit = useCallback((item: RoomLayerItem | undefined) =>
+    !!item && !!roomCommands.byItem.get(item)?.some(command => command.kind === 'sofaSit'), [roomCommands]);
+  // Settle beside whoever is already sitting there. When the sofa is full,
+  // hop onto another free seat in the room.
+  const seatCat = useCallback((id: string, screenId?: string) => {
+    const offset = apartmentOffset(homeRoomId);
+    const taken = (apartmentStore?.household.current?.seats() ?? []).map(p => translated(p, offset, -1));
+    const free = (point?: Vec3) => !!point && taken.every(p => Math.hypot(p[0] - point[0], p[2] - point[2]) > .5);
+    const seat = sharedSofaSeat(nativeWorld, id, screenId, taken);
+    const target = nativeWorld.objects.find(object => object.instanceId === id);
+    if (seat || !target?.seat || free(target.seat)) return startRoomCommand('sofaSit', id, seat);
+    for (const item of layerOrder) {
+      const other = roomItemId(item);
+      if (other === id || !canSit(item)) continue;
+      const place = sharedSofaSeat(nativeWorld, other, undefined, taken);
+      if (place || free(nativeWorld.objects.find(object => object.instanceId === other)?.seat)) return startRoomCommand('sofaSit', other, place);
+    }
+    startRoomCommand('sofaSit', id);
+  }, [apartmentStore, canSit, homeRoomId, layerOrder, nativeWorld, startRoomCommand]);
+  const catSeating = useMemo<CatSeating>(() => ({
+    join(sofaId, screenId) {
+      if (roomActivityBlocked || !canSit(layerOrder.find(entry => roomItemId(entry) === sofaId))) return;
+      return { ...catPortrait, onPress: () => seatCat(sofaId, screenId) };
+    },
+    // A cat in the middle of a small sofa moves over for the next person.
+    makeRoom(id) {
+      const plan = roomActivity?.plan;
+      if (roomActivityBlocked || plan?.targetInstanceId !== id || (plan.kind !== 'sofaSit' && plan.kind !== 'sofaSleep')) return;
+      const seat = sharedSofaSeat(nativeWorld, id), cushion = nativeWorld.objects.find(object => object.instanceId === id)?.seat;
+      const at = plan.steps[roomActivity!.stepIndex]?.seatPosition ?? cushion;
+      if (seat && at && cushion && Math.hypot(seat.seatPosition[0] - cushion[0], seat.seatPosition[2] - cushion[2]) > .05
+        && Math.hypot(at[0] - cushion[0], at[2] - cushion[2]) < .05) seatCat(id);
+    },
+  }), [canSit, catPortrait, layerOrder, nativeWorld, roomActivity, roomActivityBlocked, seatCat]);
   const buildRoomItemMenuActions = useCallback(
     (item: RoomLayerItem, commands: ReturnType<typeof getRoomCommands> = []) => {
       const actions: RoomItemMenuAction[] = [];
       for (const command of commands) {
         const { instanceId, ...action } = describeCommand(command, item, false);
-        actions.push({ ...action, onPress: () => startRoomCommand(command.kind, instanceId) });
+        actions.push({ ...action, actor: catPortrait, catCommand: command.kind, onPress: () => command.kind === 'sofaSit' && instanceId
+          ? seatCat(instanceId) : startRoomCommand(command.kind, instanceId) });
       }
       if (item.kind !== 'decoration') return actions;
       const { decorationId, instanceId } = item;
@@ -333,7 +385,7 @@ export function useStageCommands(props: PetStageProps,
         const room = placed.doorDestination;
         actions.push({
           label: t('home.goToRoom', { room: homeRoomName(room, homeRoomNames, t) }), icon: HOME_ROOM_ICONS[room],
-          disabled: roomActivityBlocked, onPress: () => startRoomCommand('doorTravel', instanceId),
+          actor: catPortrait, disabled: roomActivityBlocked, onPress: () => startRoomCommand('doorTravel', instanceId),
         });
       }
       if (isOpenableDecorationId(decorationId) && onTogglePlacedDecorationOpen) {
@@ -393,8 +445,8 @@ export function useStageCommands(props: PetStageProps,
       }
       return actions;
     },
-    [decorating, describeCommand, catPresent, homeRoomNames, canSendCatToRoom, onRequestRoomCommand,
-      roomActivityBlocked, startRoomCommand, onTogglePlacedDecorationPower, toggleItemOpen,
+    [decorating, describeCommand, catPortrait, catPresent, homeRoomNames, canSendCatToRoom, onRequestRoomCommand,
+      roomActivityBlocked, seatCat, startRoomCommand, onTogglePlacedDecorationPower, toggleItemOpen,
       onTogglePlacedCurtain, onTogglePlacedFridge, onTogglePlacedDecorationOpen, onFlipPlacedFridgeHinge,
       onAimPlacedSpotlight, spotlightAim, setSpotlightPreview, setRotationPreview, setPlacementFeedback,
       setSelectedMoveItem, clearRoomPreview, decorationsById, t],
@@ -461,7 +513,7 @@ export function useStageCommands(props: PetStageProps,
     onTogglePlacedDecorationOpen, onTogglePlacedFridge, onTogglePlacedCurtain, onTogglePlacedDecorationPower, buildRoomItemMenuActions]);
 
   return {
-    roomCommands, startRoomCommand, describeCommand, buildRoomItemMenuActions, itemLabel, blockedItem,
+    roomCommands, startRoomCommand, catSeating, describeCommand, buildRoomItemMenuActions, itemLabel, blockedItem,
     moveBlockedFurniture, itemPicture, roomItemMenus,
   };
 }

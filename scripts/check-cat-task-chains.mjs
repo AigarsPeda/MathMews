@@ -415,6 +415,7 @@ console.log('Verified direct entry-to-task routing, renderer gait transfer throu
     decorationsById:new Map([[door.instanceId,door]]),roomActivityBlocked:false,HOME_ROOM_ICONS:{kitchen:'cooking-pot'},
     getRoomCommands:()=>[],isRoomDoor:id=>id==='japaneseDoorAni',isOpenableDecorationId:()=>false,
     isFridgeDecorationId:()=>false,isCurtainDecorationId:()=>false,isPoweredDecorationId:()=>false,
+    catPortrait:{label:'home.residents.cat',tone:'sky',faces:[1]},seatCat:()=>{},
     startRoomCommand:(...args)=>calls.push(args),t:(key,values)=>key==='home.goToRoom'?`Go to ${values.room}`:key,
   });
   const actions=menu({kind:'decoration',...door});

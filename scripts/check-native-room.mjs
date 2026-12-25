@@ -1045,7 +1045,9 @@ for (const node of spillModel.nodes.filter(n => n.mesh !== undefined)) {
   assert.ok(sizes[0].every(v => v === 0) && sizes.at(-1).every(v => v === 0), 'Crumbs are hidden before and after the meal');
   assert.ok(Math.max(...translations.map(v => v[1])) > .35, 'Crumbs arc above the rim');
   const settled = translations.at(-1);
-  assert.ok(Math.hypot(settled[0], settled[2]) > .365 && Math.abs(settled[1] - .035) < 1e-6, 'Crumbs land outside the bowl on the floor');
+  const halfHeight = Math.max(...sizes.map(v => v[1])); // glTF is Y-up.
+  assert.ok(Math.hypot(settled[0], settled[2]) > .365 && Math.abs(settled[1] - halfHeight) < 1e-6,
+    'Each biscuit and smaller crumb lands outside the bowl with its lower face on the floor');
   if (Number(node.name.match(/\d+/)[0]) <= 3) {
     const firstVisible = times[sizes.findIndex(v => v[0] > 0)][0];
     assert.ok(firstVisible >= 1 && firstVisible < 1.1, 'The first crumbs move as the muzzle reaches the food');

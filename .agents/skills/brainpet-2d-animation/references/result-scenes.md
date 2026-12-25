@@ -10,9 +10,18 @@ Choose a shot from the [stage index](../../../../prototypes/characters-2d/README
 | `dod-pieci` | Both palms meet at the same height on frames 144–147. Keep both pairs of shoes in view. |
 | `majiens` | Mija sees Maple first. Maple follows her wave with a paw a little later. Keep the paw clear of the ear and tail. |
 | `kepa` | In profile, keep the near sleeve clear of the chest and the paw resting on the open palm during the weight transfer. |
-| `glasts` | Let the cat lean into each stroke. Check that the wrist clears the ears and the sleeve leaves Mija's glasses and smile visible. |
+| `glasts` | Let the cat lean into each stroke. Check that the wrist clears the ears and the sleeve leaves Mija's eyes and smile visible. |
 | `vaze` | The flower tip stays inside the frame through the fall. The line appears after the impact. |
 | `bumba` | The ball has a contact shadow. Both eye lines follow the same bounce before the animals look at each other. |
+
+## Walking in a shot
+
+Use [Martinsen's walk breakdown](https://www.animationmentor.com/blog/tutorial-animating-human-walk-cycle/) for posing and [this stylized example](https://www.animationmentor.com/blog/tutorial-animating-sneak-walk-cycle-with-personality/) for changing the intent of a step. Mark successive landings of the same shoe. A cycle normally contains two steps. Translate reference times into the shot's actual exposure map. Reserve time for starting, slowing and settling when the shot includes them. At a passing pose, use the supporting knee, hip level and silhouette to distinguish the two legs. Delay the free wrist after its shoulder and keep a gripping hand on its handle.
+
+1. Choose a ground reference. In a stationary shot with a visible floor, track the loaded heel, flat sole and toe in stage coordinates. In a tracking shot subtract the apparent ground motion first. For a transparent shot with no fixed background, document the implied ground speed and compare the foot with a rolling wheel, shadow or another moving reference. A shoe moving across the frame alone cannot establish sliding.
+2. In [serija.py](../../../../prototypes/characters-2d/ikdiena/serija.py), inspect `build_taksometrs` for Mija pulling the cart. Check `phase`, `stride`, root travel and wheel rotation together. A rolling wheel covers radius × angle in radians relative to the ground. Account for heading and projection. The shot has its own stage units and camera. Keep the apartment's metre-based contact offsets and movement planner out of this rig.
+3. Use `pants`, `humanbody`, then `foot` for each leg. The foot helper targets the ankle. A rotated shoe needs an offset to hold the active sole edge still. If the leg reaches its limit, revise the hip path or step and remeasure the mesh. Check for compression or separation of the trouser cuff and sock. Inspect the handheld prop, heel and shadow at every contact, including frames after retiming.
+4. `review_pose.py --planted` assumes both shoes are flat and stationary for the entire interval. For a walk inspect each support window separately, including the moving pivot at heel lift. Review the final WebP at normal speed and half speed. For a loop compare position and velocity across the join and avoid displaying the same endpoint twice. Preserve intentional holds in a one-shot.
 
 ## Build a new everyday scene
 
@@ -32,8 +41,8 @@ helpers=.agents/skills/brainpet-2d-animation/scripts
 "${BLENDER:-blender}" -b "$base/pilna-auguma/pilna-auguma.blend" --python-exit-code 1 \
   --python "$base/ikdiena/serija.py" -- gramata "$scratch"
 "${BLENDER:-blender}" -b "$scratch/gramata.blend" --python-exit-code 1 \
-  --python "$helpers/review_pose.py" -- --frames 1 64 83 112 --planted M --out "$scratch/review"
-"${BLENDER:-blender}" -b "$scratch/gramata.blend" -o "$scratch/frames/####" -a
+  --python "$base/portrait-cast.py" --python "$helpers/review_pose.py" -- --frames 1 64 83 112 --planted M --out "$scratch/review"
+"${BLENDER:-blender}" -b "$scratch/gramata.blend" --python-exit-code 1 -P "$base/portrait-cast.py" -o "$scratch/frames/####" -a
 node "$helpers/pack_scene.mjs" --frames "$scratch/frames" --range 1-112 \
   --still 83 --id gramata --out "$scratch/sample"
 ```
@@ -46,12 +55,14 @@ The Blender stage uses 30 fps for authoring. The packer writes variable WebP dur
 
 ## Export
 
+For an existing shot featuring either person, run `node prototypes/characters-2d/render-reactions.cjs "$scratch" dod-pieci` from the project root, substituting the scene ID. Use `--all` in place of the ID for all human shots. This applies the current faces, matches the original timing, checks decoded frames and writes the animation and poster to `$scratch/media`. For a new human scene, add its source range and poster to that script when integrating it. Use [the separate loading export](../../../../prototypes/characters-2d/loading/README.md) for the intro and idle loop. The manual steps below are useful when authoring a new shot.
+
 Use Film → Transparent, PNG RGBA and 30 fps. In the original close-up stage hide the `Fons ·` objects throughout the render, including keyed visibility. Retain the separate contact shadows. Render one complete shot without crossing a cut. Run this example from the repository root with Blender and FFmpeg on PATH, or set `BLENDER` and `FFMPEG` to their executables.
 
 ```sh
 scratch=$(mktemp -d)
 stage=prototypes/characters-2d/pilna-auguma/pilna-auguma.blend
-"${BLENDER:-blender}" -b "$stage" -o "$scratch/####" -s 103 -e 204 -a
+"${BLENDER:-blender}" -b "$stage" --python-exit-code 1 -P prototypes/characters-2d/portrait-cast.py -o "$scratch/####" -s 103 -e 204 -a
 node .agents/skills/brainpet-2d-animation/scripts/pack_scene.mjs \
   --frames "$scratch" --range 103-204 --still 145 --id dod-pieci --out "$scratch/sample"
 ```

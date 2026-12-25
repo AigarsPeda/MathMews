@@ -68,7 +68,16 @@ export function roomMealBiteSize(fullness: number): number {
   return Math.min(FEED_HUNGER_RESTORE / FEED_BITES_PER_MEAL, Math.max(0, 100 - fullness));
 }
 export type RoomActivityKind = RoomCommandKind | "doorTravel" | "roomTravel" | "wander";
-export type RoomActivityCommand = { nextAction?: Pick<RoomActivityCommand, 'kind' | 'instanceId'>; id: number; kind: RoomActivityKind; instanceId?: string; interactionAt?: number; ambientPeriod?: WorldPeriod };
+export type GroupSeat = { seatPosition: Vec3; seatHeading: number };
+export type RoomActivityCommand = {
+  nextAction?: Pick<RoomActivityCommand, 'kind' | 'instanceId' | 'groupSeat'>;
+  id: number;
+  kind: RoomActivityKind;
+  instanceId?: string;
+  interactionAt?: number;
+  ambientPeriod?: WorldPeriod;
+  groupSeat?: GroupSeat;
+};
 export type RoomActivityStep = {
   native?: NativeTravel;
   sofaBallRoll?: SofaBallRoll;
@@ -142,6 +151,7 @@ export type RoomActivityPlan = {
   steps: RoomActivityStep[];
 };
 export type RoomActivityOptions = {
+  groupSeat?: GroupSeat;
   /** Independent of other activities so ordinary play cannot repeat every nap. */
   napTurn?: number;
   playTurn?: number;
@@ -332,17 +342,19 @@ export function routeToSofa(
         hold: false, ...sleepTransitionTiming(step?.sleepPose), moveMs: 0 }] : [];
     return { ...next, steps: [...exit, ...next.steps.slice(2)] };
   }
-  if (sameSofa && onSofa) {
-    // A normal chair or sofa has no alternate seatPosition. Its stationary
-    // native step already holds the cushion contact in room coordinates.
-    const restingContact = step?.native && !step.native.blocked && !step.native.jump && step.native.path.length===1 && step.native.path[0][1]>FLOOR_Y+.05
-      ? step.native.path[0] : undefined;
-    const supportedSeat = room.nativeWorld && room.nativeStepCompletion!==false && step?.animation!=='jumpOn'
-      ? step?.seatPosition ?? restingContact : undefined;
+  // A transfer can leave the cat on a side cushion. In that case use the
+  // normal exit and approach to reach the middle, keeping the paws planted.
+  const restingContact = step?.native && !step.native.blocked && !step.native.jump && step.native.path.length===1 && step.native.path[0][1]>FLOOR_Y+.05
+    ? step.native.path[0] : undefined;
+  const supportedSeat = room.nativeWorld && room.nativeStepCompletion!==false && step?.animation!=='jumpOn'
+    ? step?.seatPosition ?? restingContact : undefined;
+  const changingSeats = seatStep.seatPosition && supportedSeat &&
+    Math.hypot(supportedSeat[0] - seatStep.seatPosition[0], supportedSeat[2] - seatStep.seatPosition[2]) > .05;
+  if (sameSofa && onSofa && !changingSeats) {
     const distance = supportedSeat ? 0 : Math.hypot(position.x - seatStep.position.x, position.y - seatStep.position.y);
     if (distance <= 2) {
       let rest = next.steps.slice(2).filter(item => item.animation !== 'knead').map(item=>supportedSeat && !item.returnHome ? {...item,seatPosition:supportedSeat,
-        seatApproach:step!.seatApproach,seatHeading:step!.seatHeading,sofaApproach:step!.sofaApproach} : item);
+        seatApproach:step!.seatApproach,seatHeading:item.seatHeading ?? step!.seatHeading,sofaApproach:step!.sofaApproach} : item);
       if ((next.kind === "sofaSleep" || next.kind === "chairNap") && step?.animation === "curlSleep") rest = rest.slice(rest.findIndex(item => item.animation === 'curlSleep')).map(item => item.animation === "curlSleep" || item.animation === "curlUp" ? { ...item, sleepPose: step.sleepPose } : item);
       if (seatStep.animation === "jumpOn" && next.steps[2]?.animation === "sit" && curled) rest = [
         { ...seatStep, ...(supportedSeat ? {seatPosition:supportedSeat,seatApproach:step!.seatApproach,
@@ -357,7 +369,7 @@ export function routeToSofa(
     return { ...next, steps: [{ ...seatStep, durationMs, moveMs: durationMs, animationFps: 24 / (durationMs / 1000) }, ...next.steps.slice(2)] };
   }
   const world=room.nativeWorld,sourceId=step?.targetInstanceId ?? current?.plan.targetInstanceId;
-  if (world && room.nativeStepCompletion!==false && step && onSofa && step.animation!=='jumpOn' && !step.bedPhase && !step.bathroomPhase && sourceId && next.targetInstanceId) {
+  if (!seatStep.seatPosition && world && room.nativeStepCompletion!==false && step && onSofa && step.animation!=='jumpOn' && !step.bedPhase && !step.bathroomPhase && sourceId && next.targetInstanceId) {
     const source=world.objects.find(o=>o.instanceId===sourceId);
     const from=nativePosition ?? catFloorPoint(position,world,step.native?.path.at(-1)?.[1] ?? source?.seat?.[1] ?? 0);
     const launchHeading=step.seatHeading ?? step.native?.heading ?? source?.seatHeading;
@@ -815,5 +827,9 @@ export function buildRoomActivity(room: RoomActivityOptions, turn: number, comma
   const eligible = command ? candidates.filter(plan => plan.kind === command) : candidates;
   const selected = preferredInstanceId !== undefined ? eligible.find(plan => plan.targetInstanceId === preferredInstanceId) ?? null
     : eligible[turn % eligible.length] ?? null;
+  if (selected?.kind === 'sofaSit' && room.groupSeat) {
+    const seat = room.groupSeat;
+    return { ...selected, steps: selected.steps.map(step => step.returnHome ? step : { ...step, ...seat }) };
+  }
   return withPerch(selected, room);
 }

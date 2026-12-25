@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { residentCommands } from './household-commands.mjs';
 import { petRoutes } from './household-pets.mjs';
 import { createGameLoader } from './game-loader.mjs';
 
@@ -38,18 +39,25 @@ const packs = {
   office: 'suiteOffice',
   diningRoom: 'suiteChristmas',
 };
-function furnishedRoom(id) {
+function roomOptions(id) {
   const pack = createPackLayout(id, PACK_FRAME);
-  return buildNativeRoomWorld({
+  return {
     ...PACK_FRAME,
     petSize: (ROOM_CAT_SIZE * PACK_FRAME.sizeScale) / ROOM_OBJECT_SCALE,
     decorations: pack.placedDecorations,
     toys: pack.placedToys,
     homeOffset: pack.roomPetOffset,
     layerOrder: pack.roomLayerOrder,
-  });
+  };
 }
-const home = Object.fromEntries(Object.entries(packs).map(([room, id]) => [room, furnishedRoom(id)]));
+function furnishedRoom(id) {
+  return buildNativeRoomWorld(roomOptions(id));
+}
+const furnished = Object.fromEntries(Object.entries(packs).map(([room, id]) => {
+  const options = roomOptions(id);
+  return [room, { ...options, nativeWorld: buildNativeRoomWorld(options) }];
+}));
+const home = Object.fromEntries(Object.entries(furnished).map(([room, options]) => [room, options.nativeWorld]));
 const { objects } = apartmentObjects(home, 'livingRoom');
 const floor = householdFloor(objects);
 assert.deepEqual(
@@ -86,12 +94,65 @@ function checkAdultMotion(id, gltf, file) {
       );
   }
   const suffix = id === 'mia' ? '.001' : '';
+  // Sample the exported surfaces in the Head frame. Both outfits use
+  // the same mouth target and must retain the nose and chin in profile.
+  const { pivotBelowEyes, lipForward } = gaits.head;
+  const mouthY = pivotBelowEyes - gaits.head[id].lipBelowEyes;
+  const jawHeight = new Map();
+  const headPivot = gltf.nodes.find(n => n.name === 'Head' + suffix);
+  for (const key of ['Head' + suffix + ' surface', 'Night Head surface' + suffix]) {
+    const node = gltf.nodes.find((n) => n.name === key);
+    const mesh = gltf.meshes[node.mesh];
+    const face = mesh.primitives[0];
+    assert.deepEqual(mesh.extras.targetNames, ['Smile', 'CheekLift', 'BrowLift', 'PartLips']);
+    const vertices = read(face.attributes.POSITION);
+    const [smile, cheeks, brows, lips] = face.targets.map(({ POSITION }) => {
+      assert.equal(gltf.accessors[POSITION].sparse, undefined);
+      return read(POSITION);
+    });
+    for (const sign of [-1, 1]) {
+      assert.ok(vertices.some(([x, y], i) =>
+        sign * x > 8 && Math.abs(y - mouthY) < 3 && sign * smile[i][0] > 1 && smile[i][1] > 1
+      ), key + ' smile corner ' + sign);
+      assert.ok(vertices.some(([x], i) => sign * x > 11 && cheeks[i][1] > 1), key + ' cheek ' + sign);
+      assert.ok(vertices.some(([x, y], i) => sign * x > 5 && y > pivotBelowEyes && brows[i][1] > 0.8),
+        key + ' brow ' + sign);
+    }
+    assert.ok(lips.some(([, y]) => y < -3.5) && lips.some(([, y]) => y > 0.8), key + ' lips part');
+    const center = vertices.filter(([x]) => Math.abs(x) < 1.5);
+    assert.ok(center.some(([x,y,z]) => Math.hypot(x, y-mouthY, z-lipForward) < 0.75), id + ' lip contact ' + key);
+    // The editable portraits have different nose lengths. Measure the tip in
+    // the head frame so a long bridge or a protruding lip cannot pass as a tip.
+    const tip = center
+      .filter(([, y]) => y > mouthY + 4 && y < pivotBelowEyes - 5)
+      .sort((a, b) => b[2] - a[2])[0];
+    const [belowEyes, projection, chinDepth] = id === 'alex' ? [13, 3.77, 33.25] : [10.7, 2.5, 33.08];
+    assert.ok(tip && Math.abs(pivotBelowEyes - tip[1] - belowEyes) < 1 &&
+      Math.abs(tip[2] - lipForward - projection) < 0.6, id + ' nose profile ' + key);
+    const chin = center.filter(([, y]) => y < mouthY - 8).map(([, , z]) => z);
+    assert.ok(Math.abs(Math.max(...chin) - chinDepth) < 0.4, id + ' chin profile ' + key);
+    const jaw = center.filter(([, , z]) => z > 15).map(([, y]) => y);
+    jawHeight.set(key.startsWith('Night '), headPivot.translation[1] + Math.min(...jaw));
+  }
   for (const name of ['Palm-1', 'Cup', 'Night Eyes']) {
     const key = name === 'Night Eyes' ? name + ' surface' + suffix : name + suffix + ' surface';
     const surface = gltf.nodes.find((node) => node.name === key);
     assert.ok(surface, id + ' missing ' + key);
     const mesh = gltf.meshes[surface.mesh];
-    assert.deepEqual(mesh.extras.targetNames, name === 'Night Eyes' ? ['Blink'] : ['Grip', 'Pinch']);
+    assert.deepEqual(mesh.extras.targetNames, name === 'Night Eyes' ? ['Blink', 'CheekLift'] : ['Grip', 'Pinch']);
+    if (name === 'Night Eyes') {
+      const eyes = mesh.primitives[0];
+      const open = read(eyes.attributes.POSITION);
+      const delta = read(eyes.targets[0].POSITION);
+      // The upper lid must travel down to the lower lid while the
+      // cornea retracts behind it. Check each eye independently.
+      for (const sign of [-1, 1]) {
+        const side = open.flatMap(([x], i) => (sign * x > 0 ? [delta[i]] : []));
+        assert.ok(side.some(([, y]) => y < -4), id + ' missing upper eyelid ' + sign);
+        assert.ok(side.some(([, y]) => y > 1), id + ' missing lower eyelid ' + sign);
+        assert.ok(side.some(([, , z]) => z < -3), id + ' exposed iris ' + sign);
+      }
+    }
     for (const target of mesh.primitives[0].targets) {
       assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
       assert.ok(
@@ -181,6 +242,11 @@ function checkAdultMotion(id, gltf, file) {
     ]);
     const primitive = mesh.primitives[0];
     const base = read(primitive.attributes.POSITION);
+    // Compare the front of the collar and the chin in the common chest
+    // frame. The rear collar sits higher and should not affect this gap.
+    const rim = base.filter(([x, , z]) => Math.abs(x) < 4 && z > 10).map(([, y]) => y);
+    const gap = jawHeight.get(name.startsWith('Night ')) - pivot.translation[1] - Math.max(...rim);
+    assert.ok(gap > 10.5 && gap < 13.4, id + ' chin to collar ' + name + ' ' + gap);
     for (const [i, target] of primitive.targets.entries()) {
       // Filament needs dense morph buffers on the iOS player.
       assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
@@ -262,7 +328,11 @@ for (const id of ids) {
   if (!dog) checkAdultMotion(id, gltf, file);
   const layers = gltf.nodes.filter((n) => n.name?.startsWith('Night ') && n.mesh != null);
   assert.equal(layers.length, dog ? 0 : 15);
-  assert.ok(layers.every((n) => n.scale.every((s) => s < 0.001)));
+  for (const layer of layers) {
+    // The Blink mesh keeps its original entity name across both outfits.
+    if (layer.name.startsWith('Night Eyes ')) assert.ok(!layer.scale || layer.scale.every((s) => s === 1));
+    else assert.ok(layer.scale.every((s) => s < 0.001));
+  }
   assert.ok(gltf.meshes.length - layers.length <= (dog ? 14 : 27));
   assert.ok(gltf.meshes.every((m) => m.primitives.length === 1 && m.primitives[0].attributes.COLOR_0 !== undefined));
   for (const name of dog ? ['Tail'] : ['Chest', 'Cup', 'Palm-1', 'Steam', 'Head', 'Forearm1', 'Forearm-1'])
@@ -310,7 +380,8 @@ function checkIndoorWalk(fps, activity, carrying = false) {
       if (actor.walking) {
         assert.ok(inClip(actor, carrying ? clips.carry : clips.walk));
         const step = (1 + actor.phase - prev.phase) % 1;
-        const stride = 8 / Math.ceil(8 / gaits.walk.stride);
+        const cycle = id === 'mia' ? gaits.walk.miaStride : gaits.walk.stride;
+        const stride = 8 / Math.ceil(8 / cycle);
         assert.ok(Math.abs(step * stride - separation(actor.position, prev.position)) < 1e-5);
         observed.add(id + ' walk');
       } else if (inClip(actor, activity === 'talk' ? clips.talkWave : clips.jump)) {
@@ -608,9 +679,12 @@ inOrder(
   'put put greet',
   'photo rest'
 );
-// A command waits for the current jobs, then reuses normal planning.
+// A command replaces the current jobs without advancing the daily story.
 const prior = nextBeat(floor, cat, clock(19), undefined, undefined, undefined, 0);
-const asked = queueHouseholdTask(prior.schedule, { person: 'both', room: 'livingRoom', action: 'rest' });
+const asked = ['alex', 'mia'].reduce(
+  (schedule, person) => queueHouseholdTask(schedule, { person, room: 'livingRoom', action: 'rest' }),
+  prior.schedule
+);
 const commanded = nextBeat(floor, cat, clock(19), asked, prior.scene, beginScene(prior.scene), 0);
 assert.equal(commanded.schedule.agenda.step, prior.schedule.agenda.step);
 assert.equal(commanded.schedule.requests.length, 0);
@@ -633,9 +707,12 @@ assert.ok(commanded.scene.sofaChat);
 const cooking = nextBeat(floor, cat, clock(9), undefined, undefined, undefined, 0);
 const later = queueHouseholdTask(cooking.schedule, { person: 'mia', room: 'livingRoom', action: 'stretch' });
 const mealStep = nextBeat(floor, cat, clock(9), later, cooking.scene, beginScene(cooking.scene), 0);
-assert.equal(mealStep.schedule.requests.length, 1);
-assert.equal(mealStep.schedule.queue.length, cooking.schedule.queue.length - 1);
+assert.equal(mealStep.schedule.requests.length, 0);
+assert.equal(mealStep.schedule.queue.length, 0);
+assert.equal(mealStep.scene.trips.mia.activity, 'stretch');
+assert.equal(mealStep.scene.trips.mia.errand.task, later.requests[0]);
 assert.equal(prior.schedule.requests, undefined);
+residentCommands(load, floor, objects, furnished);
 for (const [cue, name] of Object.entries({ correct: 'jump', retry: 'wave', explain: 'talk', notice: 'look' })) {
   const [first, last] = clips[name];
   assert.equal(reactionPose(cue, 0).sample, first / 60);
@@ -698,7 +775,7 @@ inOrder(evening, 'water bath', 'bath sketch', 'rest rest nap');
         state = next;
       }
       assert.ok(seen.length >= 9 && !seen.includes('notice'));
-      if (pajamas) assert.ok(!seen.includes('glasses'));
+      if (pajamas) assert.ok(!seen.includes('hair'));
     }
   }
 }
@@ -826,7 +903,7 @@ function checkPassage(objects) {
 }
 
 // Run the live clock all the way to sleep. --pets also moves the cat each tick.
-// Count even a sleeve or glasses adjustment as waiting for the next job.
+// Count even a sleeve adjustment or hair tuck as waiting for the next job.
 // Allow two seconds to settle before charging time against the daily budget.
 function checkDay(kitchen, startHour, alternate, roaming) {
   let cat = [8.258935662764637, FLOOR_Y, 4.208935662764636];

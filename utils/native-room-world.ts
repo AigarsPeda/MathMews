@@ -32,7 +32,7 @@ import { roomOffsetToPoint, type RoomPoint } from '@/utils/room-coordinates';
 import type { RoomActivityPlan, RoomActivityStep } from '@/utils/room-activities';
 import type { PlacedDecoration, PlacedToy, RoomItemOffset, RoomLayerItem } from '@/types/game';
 import {
-  type Vec3, NATIVE_MODEL_CATALOG, FLOOR_Y, ROOM_SPAN, ROOM_VIEW_HEADING,
+  type Vec3, cushionBounds, NATIVE_MODEL_CATALOG, FLOOR_Y, ROOM_SPAN, ROOM_VIEW_HEADING,
   elevation, vertical, diagonal, type NativeRoomObject, type NativeRoomWorld,
   type NativeTravel, projectWorld, unprojectFloor, catScreenPoint, catFloorPoint,
 } from '@/utils/native-room-geometry';
@@ -40,7 +40,7 @@ import {
   rotate, isLooseRoomToy, roomToyRadius, isSurfacePlaceable, placeObjectOnRugs,
   hasRoomItemSupport, placeObjectOnSurface,
 } from '@/utils/native-room-physics';
-import { isFree, clearLine, nativeObstacleDistance } from '@/utils/native-room-collisions';
+import { isFree, clearLine, foodBowlRadius, nativeObstacleDistance } from '@/utils/native-room-collisions';
 import {
   findCatCrawlPass, findCatBrushPass, createFloorSearch, nearestFree, nativeRoomEdge,
   findRoomPath, paceCatLegs, catRouteLinks, climbToWorktop, type CatRoute, findCatRoomRoute, searchRoomRoute, pathLength,
@@ -357,6 +357,10 @@ function approachCost(start: Vec3, position: Vec3, heading: number, scale: numbe
 /** Larger feeding surfaces are reached at their rim, with the body outside. */
 export function foodBowlReach(bowl: NativeRoomObject, world: NativeRoomWorld, heading: number): number {
   if (!bowl.solid) return CAT_EATING_REACH * world.catScale;
+  // Measure from the circular rim so a diagonal approach to a large dish
+  // leaves the same space for the front paws as a head-on approach.
+  if (isFoodBowlDecorationId(bowl.modelId))
+    return Math.max(CAT_EATING_REACH * world.catScale, foodBowlRadius(bowl) + .54 * world.catScale);
   const x = Math.max(bowl.position[0] - bowl.min[0], bowl.max[0] - bowl.position[0]);
   const z = Math.max(bowl.position[2] - bowl.min[2], bowl.max[2] - bowl.position[2]);
   return Math.max(CAT_EATING_REACH * world.catScale,
@@ -373,6 +377,10 @@ export function findFoodBowlApproach(start: Vec3, bowl: NativeRoomObject, world:
     const point: Vec3 = [bowl.position[0] - Math.sin(angle) * reach, FLOOR_Y,
       bowl.position[2] - Math.cos(angle) * reach];
     if (!isFree(point, world)) continue;
+    // At close range a better camera angle can cost a sideways step and
+    // an immediate turn back. Keep the muzzle on its current line to the food.
+    if (i === 0 && pathLength([start, point]) <= 2.5 * world.catScale && clearLine(start, point, world))
+      return [start, point];
     candidates.push({ point, cost: approachCost(start, point, angle, world.catScale) });
   }
   candidates.sort((a, b) => a.cost - b.cost);
@@ -833,6 +841,32 @@ function catTransferPawsFit(at: Vec3, heading: number, object: NativeRoomObject,
   })));
 }
 
+/** A place on the sofa that leaves room for the others, facing out or towards
+ * the selected screen. The residents keep to the ends, so the middle is best
+ * when three fit. A small sofa has one place at each end. */
+export function sharedSofaSeat(world: NativeRoomWorld, sofaId: string, screenId?: string, taken: Vec3[] = []) {
+  const sofa = world.objects.find(item => item.instanceId === sofaId);
+  if (!sofa?.seat || !isSeatingSofaDecorationId(sofa.modelId)) return;
+  const cushion = cushionBounds(sofa);
+  if (!cushion) return;
+  const { middle, front } = cushion, width = cushion.right - cushion.left;
+  const screen = screenId && world.objects.find(item => item.instanceId === screenId);
+  if (screenId && !screen) return;
+  const end = width / 2 - .26;
+  const places = width >= 1.48 ? [0, -end, end] : width > .95 ? [-end, end] : [0];
+  for (const side of places) {
+    const seatPosition: Vec3 = [middle[0] + side * Math.cos(front), middle[1], middle[2] - side * Math.sin(front)];
+    const seatHeading = screen ? Math.atan2((screen.min[0] + screen.max[0]) / 2 - seatPosition[0],
+      (screen.min[2] + screen.max[2]) / 2 - seatPosition[2]) : front;
+    if (taken.some(p => Math.hypot(p[0] - seatPosition[0], p[2] - seatPosition[2]) < .43)) continue;
+    if (!catTransferPawsFit(seatPosition, seatHeading, sofa, world)) continue;
+    const covered = world.objects.some(other => other.supportId === sofaId
+      && Math.hypot(seatPosition[0] - Math.max(other.min[0], Math.min(other.max[0], seatPosition[0])),
+        seatPosition[2] - Math.max(other.min[2], Math.min(other.max[2], seatPosition[2]))) < .6 * world.catScale);
+    if (!covered) return { seatPosition, seatHeading };
+  }
+}
+
 /** Choose a planted swatting pose and an unobstructed roll off the front of the sofa. */
 export function findSofaBallPlay(ball: NativeRoomObject, world: NativeRoomWorld) {
   const sofa = world.objects.find(item => item.instanceId === ball.supportId);
@@ -1256,8 +1290,13 @@ function resolveStepRoute(plan: RoomActivityPlan, step: RoomActivityStep, destin
     const face = step.bowlApproach ? object?.position : step.approachingSeat && !object?.bed ? object?.seat : undefined;
     if (face) {
       const heading = Math.atan2(target[0] - face[0], target[2] - face[2]);
-      const arrival = steerCatPath([...path].reverse(), target, heading, world.catScale, clear);
-      if (arrival) path = arrival.reverse();
+      // Keep the full straight segment for braking on an apartment handoff.
+      const straightToBowl = step.bowlApproach && path.length === 2 &&
+        Math.cos(Math.atan2(start[0] - target[0], start[2] - target[2]) - heading) > .999999;
+      if (!straightToBowl) {
+        const arrival = steerCatPath([...path].reverse(), target, heading, world.catScale, clear);
+        if (arrival) path = arrival.reverse();
+      }
     }
   }
   let blocked = !!step.climb && !route || !!step.crawl && !crawlValid || !!step.brush && !brushValid || !!walking && path.length === 1 && Math.hypot(start[0] - target[0], start[2] - target[2]) > .05;
@@ -1414,6 +1453,8 @@ export function prepareNativeStep(plan: RoomActivityPlan, step: RoomActivityStep
       watchingWindow: plan.kind === 'windowWatch' && step.animation === 'blinkSit' && !blocked ? plan.targetInstanceId : undefined,
       scratchingPost: step.animation === 'scratchPost' && !blocked ? post : undefined,
       bowlApproach: step.bowlApproach && !blocked,
+      bowlScale: step.animation === 'eating' && object && isFoodBowlDecorationId(object.modelId) ? object.scale : undefined,
+      refillBowl: step.animation === 'eating' && plan.steps.some(next => (next.mealBiteOffset ?? 0) > (step.mealBiteOffset ?? 0)),
       ballPush: step.ballPush, catchBall: step.catchBall,
       watchToy: !!step.ballPush || step.toyBeat === 'watch' || step.toyBeat === 'wait'
         || !!objectPath && walking && !step.returnHome

@@ -5,6 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { transformSync } from '@babel/core';
+import * as rig from './check-cat-turning.mjs';
 
 function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = false, refreshOptions = false } = {}) {
   let now = 1000, timerId = 0, dirty = true, owner, effects = [], draw, api, options;
@@ -40,7 +41,14 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
   };
   const shared = initial => ({ value: initial, get() { return this.value; }, set(value) { this.value = value; } });
   const clips = Object.entries(JSON.parse(fs.readFileSync('scripts/3d/clips.json', 'utf8')));
-  const asset = { getFirstEntityByName: () => undefined };
+  const bowlMesh = 'Bowl base Game prop';
+  const asset = { getFirstEntityByName: () => undefined, getRenderableEntities: () => [bowlMesh] };
+  const drawn = new Set([bowlMesh]);
+  const scene = {
+    addEntities: meshes => meshes.forEach(mesh => drawn.add(mesh)),
+    removeEntities: meshes => meshes.forEach(mesh => drawn.delete(mesh)),
+  };
+  const nameComponentManager = { getEntityName: name => name };
   let eatingFrame;
   const animator = { getAnimationCount: () => clips.length, getAnimationName: index => clips[index][0],
     getAnimationDuration: index => clips[index][1][0] / clips[index][1][1],
@@ -59,7 +67,7 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
     'react-native-worklets-core': { useSharedValue: value => react.useRef(shared(value)).current,
       Worklets: { createRunOnJS: fn => (...args) => callbacks.push(() => fn(...args)) } },
     'react-native-filament': { useModel: () => ({ state: 'loaded', asset, rootEntity: {} }), useAnimator: () => animator,
-      useFilamentContext: () => ({ transformManager }), RenderCallbackContext: { useRenderCallback: fn => { draw = fn; } } },
+      useFilamentContext: () => ({ transformManager, scene, nameComponentManager }), RenderCallbackContext: { useRenderCallback: fn => { draw = fn; } } },
     './use-model-shadows': { useModelShadows() {} },
     'react/jsx-runtime': {},
   };
@@ -112,6 +120,10 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
       undefined, feed, undefined, true, false, undefined, undefined, failure => failures.push(failure));
     effects.splice(0).forEach(fn => fn());
     const state = api.activity, step = state?.plan.steps[state.stepIndex];
+    if (step?.animation === 'eating') {
+      const next = state.plan.steps[state.stepIndex + 1];
+      assert.equal(step.native.refillBowl, next?.animation === 'eating', 'Refill only between consecutive helpings');
+    }
     owner = actor; owner.cursor = 0; effects = [];
     NativeCatActor({ model: useCatModel(), active: true, world: base.nativeWorld, reduceMotion: reduced,
       playback: { kind: 'segment', mood: step?.mood ?? 'idle', segment: step?.animation
@@ -132,7 +144,9 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
   }
   function advance(seconds) {
     for (let frame = 0; frame < Math.ceil(seconds * fps); frame++) {
-      now += 1000 / fps; draw({ timeSinceLastFrame: 1 / fps }); flush();
+      now += 1000 / fps; draw({ timeSinceLastFrame: 1 / fps });
+      if (eatingFrame !== undefined) assert.ok(!drawn.has(bowlMesh), 'Only the placed bowl should appear in the close-up');
+      flush();
     }
   }
   function until(predicate, seconds = 60) {
@@ -142,12 +156,15 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
     }
     assert.fail(`Meal did not reach the expected state: ${JSON.stringify({ bites, activity: api.activity, failures })}`);
   }
-  flush(); advance(.1); api.startActivity('bowlEat', 'bowl'); flush();
+  flush(); advance(.1);
+  // The asynchronous native model attachment can follow the first idle draw.
+  drawn.add(bowlMesh);
+  api.startActivity('bowlEat', 'bowl'); flush();
   return { bites, failures, advance, until, get api() { return api; }, get fullness() { return save.pet.stats.hunger; },
     stop() { api.returnHome(); flush(); }, start() { api.startActivity('bowlEat', 'bowl'); flush(); } };
 }
 
-const contacts = JSON.parse(fs.readFileSync('constants/cat-meal.json', 'utf8')).biteFrames;
+const { biteFrames: contacts, bowlLevels } = JSON.parse(fs.readFileSync('constants/cat-meal.json', 'utf8'));
 for (const fps of [30, 60, 120]) {
   const meal = mealHarness({ fps, compiled: fps === 60 });
   meal.until(() => meal.bites.length === 1);
@@ -203,3 +220,121 @@ for (const { reduced, stoppedAfter } of [{ reduced: false, stoppedAfter: 1 }, { 
 }
 console.log('Verified full meals through the real scheduler, native render worklet, and saved stat updates at 30/60/120 FPS.');
 console.log('Verified user interruption after the first bite and in a later helping, retained stats, restart, Reduce Motion, and React Compiler.');
+
+// The scheduler harness has no joints. Replay the approach and bites using
+// the shipped rig, including the actual turn, blend and paw IK.
+function checkMealArrivals() {
+  const w = rig.load('@/utils/native-room-world');
+  const { catPacedPath } = rig.load('@/utils/native-cat-locomotion');
+  const { buildRoomActivity, ROOM_MEAL_CONTACT_MS } = rig.load('@/utils/room-activities');
+  const { createRoomActivitySegment } = rig.load('@/pet-display/registry/cat-model-registry');
+  const { buildRugSurfaces } = rig.load('@/utils/native-ground-support');
+  const options = { width: 361, height: 394, petSize: 48.33, sizeScale: 1.154, homeOffset: { x: .158, y: .26 },
+    homeRoomId: 'livingRoom', toys: [], ownedToyIds: [], decorations: [
+      { instanceId: 'bowl', decorationId: 'bowlBlue', offset: { x: .32932, y: .39738 }, scale: .8 },
+      { instanceId: 'rug', decorationId: 'carpetSmall', offset: { x: -.12682, y: .28306 }, rotationDegrees: 68, scale: 4.4 },
+      { instanceId: 'books', decorationId: 'booksPile', offset: { x: .3363, y: .244 }, rotationDegrees: 14, scale: .7 },
+    ] };
+  const room = w.buildNativeRoomWorld(options);
+  const scale = room.catScale;
+  const paws = ['L.front.paw', 'R.front.paw', 'L.rear.paw', 'R.rear.paw'];
+  const joints = ['head', 'nose', ...paws];
+  const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
+  const distance = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])) / scale;
+  rig.openSkin('orange');
+  rig.enableActorCrossfade();
+  for (const fps of [30, 60, 120]) for (const [direction, extra, scenario] of [
+    [108, .103, 'besideRug'], [108, .103, 'floor'], [108, 0, 'besideRug'],
+    [90, .35, 'edge'], [108, -.04, 'edge'], [108, -.04, 'passing'], [89.28, 1.58, 'besideRug'],
+    [135, .12, 'large'], [135, .12, 'small'],
+  ]) {
+    const resized = scenario === 'large' || scenario === 'small';
+    const layout = resized ? w.buildNativeRoomWorld({ ...options, decorations: [{ ...options.decorations[0],
+      offset: { x: 0, y: 0 }, rotationDegrees: 37, scale: scenario === 'large' ? 2.2 : .7 }] }) : room;
+    const bowl = layout.objects.find(o => o.instanceId === 'bowl');
+    const heading = direction * Math.PI / 180;
+    const at = r => [bowl.position[0] - Math.sin(heading) * r, w.FLOOR_Y, bowl.position[2] - Math.cos(heading) * r];
+    const reach = w.foodBowlReach(bowl, layout, heading), end = at(reach), start = at(reach + extra * scale);
+    const label = [fps, direction, extra, scenario].join('/');
+    if (resized) assert.equal(reach, w.foodBowlReach(bowl, layout, 0), 'The round rim has no corners');
+    const objects = layout.objects.filter(o => scenario !== 'floor' || o.instanceId !== 'rug').map(o => {
+      if (scenario !== 'edge' || o.instanceId !== 'rug') return o;
+      // Put the rotated edge between the front and back pairs.
+      const [rug] = buildRugSurfaces(room), z = rug.halfZ + rug.centerZ;
+      return { ...o, position: [end[0] - z * rug.sin, o.position[1], end[2] - z * rug.cos] };
+    });
+    const world = { ...layout, home: start, objects };
+    assert.ok(w.isFree(start, world) && w.isFree(end, world), label + ': valid floor positions');
+    const plan = buildRoomActivity({ ...options, nativeWorld: world }, 0, 'bowlEat', 'bowl');
+    const prepare = (index, p) => w.prepareNativeStep(plan, plan.steps[index], w.catScreenPoint(p, world), world, w.FLOOR_Y).native;
+    const walk = prepare(0, start);
+    assert.ok(!walk.blocked && distance(walk.path.at(-1), end) < .001, label + ': keep a clear direct approach');
+    const direct = catPacedPath([start, end], scale);
+    if (extra > 0) assert.ok(walk.path.length === direct.length && direct.every((p, i) => distance(p, walk.path[i]) < .001),
+      label + ': no steering curve on a straight path');
+    // A cat still walking away at the room boundary must plant and pivot before the close-up.
+    if (scenario === 'passing') walk.entryMotion = { speed: 1.8, gait: 'walk', phase: .3, tailPitch: [0,0,0,0], tailYaw: [0,0,0,0] };
+    const initial = scenario === 'passing' ? heading - Math.PI : extra === 0 || scenario === 'edge' ? heading : Math.PI / 4;
+    rig.resetCatActor();
+    rig.render({ active: true, world, playback: rig.idle, travel: { path: [start], heading: initial, duration: 0, distance: 0, jump: false } });
+    for (let i = 0; i < fps * .5; i++) rig.drawCat(1 / fps);
+    let arrived, rotation = 0, previous = initial;
+    const raised = paws.map(() => false), lifts = paws.map(() => 0);
+    rig.render({ active: true, world, playback: rig.walking, activityKey: 'approach',
+      travel: { ...walk, awaitCompletion: true }, onRoomStepComplete: (_, p) => { arrived = p; } });
+    for (let i = 0; i < fps * 5 && !arrived; i++) {
+      rig.drawCat(1 / fps);
+      const state = rig.actorState();
+      const frameTurn = Math.abs(angle(state.heading - previous));
+      assert.ok(frameTurn <= 6 / fps + .0001, label + ': abrupt rotation at frame ' + i);
+      rotation += frameTurn;
+      previous = state.heading;
+      paws.forEach((name, j) => {
+        const height = (rig.point(name)[1] - w.FLOOR_Y - (state.pawLifts[j] ?? 0)) / scale;
+        if (!raised[j] && height > .115) { raised[j] = true; lifts[j]++; }
+        if (height < .105) raised[j] = false;
+      });
+    }
+    assert.ok(arrived && distance(arrived, end) < .001, label + ': exact arrival');
+    assert.equal(rig.actorState().stopFeet.length, 0, label + ': all four feet settled');
+    assert.ok(rotation <= Math.abs(angle(heading - initial)) + .01, label + ': no turn away and back');
+    assert.ok(Math.abs(angle(heading - previous)) < .01, label + ': face the food before the close-up');
+    if (scenario === 'edge') assert.ok(Math.max(...rig.actorState().pawLifts) - Math.min(...rig.actorState().pawLifts) > .05 * scale);
+    if (extra === .35 || extra === 0) assert.deepEqual(lifts, paws.map(() => extra ? 1 : 0), label + ': no extra paw lifts');
+    const meal = prepare(1, arrived);
+    assert.ok(!meal.blocked && meal.bowlScale === bowl.scale);
+    const stance = joints.map(rig.point);
+    rig.render({ active: true, world, travel: meal, activityKey: 'meal', playback: { kind: 'segment',
+      segment: createRoomActivitySegment('eating', false, plan.steps[1].animationFps) } });
+    const biteAt = ROOM_MEAL_CONTACT_MS.map(ms => Math.round(fps * ms / 1000));
+    const fullHelping = resized || (extra === .103 && scenario === 'besideRug');
+    let previousNose = stance[1], biteHeight = 0;
+    for (let i = 0; i < (fullHelping ? fps * meal.duration : biteAt[0]); i++) {
+      rig.drawCat(1 / fps);
+      const state = rig.actorState();
+      assert.ok(distance(state.position, end) < .001 && Math.abs(angle(state.heading - heading)) < .01);
+      joints.forEach((name, j) => {
+        if (i === 0 || j >= 2) assert.ok(distance(rig.point(name), stance[j]) < .02, label + ': ' + name + ' moved at ' + i);
+      });
+      const nose = rig.point('nose');
+      assert.ok(distance(nose, previousNose) * fps < 3, label + ': abrupt muzzle movement at ' + i);
+      previousNose = nose;
+      const bite = biteAt.indexOf(i + 1);
+      if (bite >= 0) {
+        const [x, y, z] = rig.point('mouth.open');
+        const level = bowl.position[1] + bowlLevels[bite] * bowl.scale;
+        assert.ok(Math.abs(y - level) < .035 * scale && nose[1] > level, label + ': muzzle at layer ' + bite);
+        const foodRadius = scenario === 'large' ? .145 : .13;
+        assert.ok(Math.hypot(x - bowl.position[0], z - bowl.position[2]) < foodRadius * bowl.scale, label + ': inside rim');
+        if (scenario === 'large') assert.ok(rig.point('head')[1] > bowl.position[1] + .2 * bowl.scale + .32 * scale,
+          label + ': keep the cheek clear of the tall rim');
+        biteHeight = nose[1];
+      }
+      if (biteAt.includes(i + 1 - Math.round(fps * .3)))
+        assert.ok(nose[1] > biteHeight + .15 * scale, label + ': clear the food to chew');
+    }
+    if (fullHelping) assert.ok(distance(previousNose, stance[1]) < .02, label + ': settle before the next helping');
+  }
+  console.log('Verified close approaches, planted paws, five food levels and chewing at 30/60/120 FPS, including rug-edge arrivals.');
+}
+checkMealArrivals();

@@ -32,9 +32,15 @@ The 1024-pixel atlas in `scripts/3d/game_cat.py` holds the tabby pattern and bro
 
 Check the exported data with `node scripts/check-native-cat-skin.mjs` and sample deformations with `scripts/3d/review-native-cat.py`.
 
-The final stride toward a feeder turns the cat toward the bowl. Wait for the last paw to settle before starting the eating clip and camera close-up. At a rug edge, solve each pad's height after the last step has placed the feet. Remove that pad's previous lift when capturing the next step so the surface height is applied only once. The meal test checks continuity of the head, nose and four paws from three approach directions and at two rug edges.
+Near a feeder, keep a clear straight approach even if moving sideways would give the camera a better view. Within half a stride from rest, the cat faces the food and places its paws once. Wait for the last paw and any final turn to settle before starting the eating clip and camera close-up. Hide the clip's built-in bowl when using a placed feeder.
 
-`constants/cat-meal.json` lists the five contact frames of the 96-frame eating clip. They drive both the Blender muzzle dips and the room's hunger updates. The room plays the clip over eight seconds. A shorter helping keeps the same playback speed and stops after the appropriate number of bites. Three of the bites also scatter crumbs. The room holds the bowl before the refill keys until the camera pulls back or the next helping starts. Keep those effects aligned if you retime the action. Run `node scripts/check-cat-meals.mjs` to compare each saved increment to the actual frame rendered at 30, 60 and 120 FPS.
+The four bowls have a circular rim. Floor collision, path sweeps and the eating stance use its radius so that rotating the bowl or approaching diagonally keeps the muzzle within reach. Check both ends of the placement scale range (0.7 and 2.2) with the bowl rotated.
+
+At a rug edge, solve each pad's height after the last step has placed the feet. Remove that pad's previous lift when capturing the next step so the surface height is applied only once. The meal test checks the turn, head, nose and paw positions through the transition on bare floor, beside a rug and across its rotated edge.
+
+`constants/cat-meal.json` lists the five contact frames of the 96-frame eating clip and the food height at each contact in bowl coordinates. The room plays the clip over eight seconds. A shorter helping keeps the same playback speed and stops after the appropriate number of bites. The three middle bites scatter crumbs. When another helping follows, the portion refills while the cat looks up. At the end of the meal, the bowl holds its last portion until the camera pulls back.
+
+The four ceramic bowls share the layered biscuits and glazed paw print in `scripts/3d/meal_bowl.py`. Each mouthful recedes after contact. In `utils/native-cat-meal.ts` the neck and head follow the changing surface, allowing for the size of the bowl and the height of the rug. The original clip still controls the legs, jaw and ears. Run `node scripts/check-feeder-eating-effects.mjs` to compare the exported geometry and portion keys against the five levels. Run `node scripts/check-cat-meals.mjs` to check the actual muzzle positions, chewing, paw contacts and saved hunger increments at 30, 60 and 120 FPS.
 
 ## Registering clips
 

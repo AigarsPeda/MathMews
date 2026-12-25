@@ -46,6 +46,7 @@ export function NativeItemInteraction({ detail, appliances, asset, object, activ
   const identity = useMemo(() => transformManager.createIdentityMatrix(), [transformManager]);
   const manualOpen = !!object.opened, manualPower = !!object.poweredOn;
   const position = object.position;
+  const target = object.apartmentTarget;
   const spinning = hasSpinningParts && !!object.poweredOn && !reduceMotion;
   RenderCallbackContext.useRenderCallback(({ timeSinceLastFrame }) => {
     'worklet';
@@ -61,7 +62,8 @@ export function NativeItemInteraction({ detail, appliances, asset, object, activ
     }
     const slide = match ? auto?.doorOpen : undefined;
     const targetOpen = manualOpen ? 1 : slide ?? (match && !auto?.heat ? 1 : 0);
-    const targetPower = manualPower || (match && auto?.heat) || (basin && auto?.rinse) ? 1 : 0;
+    const television = auto?.screen && target?.room === auto.screen.room && target.id === auto.screen.id;
+    const targetPower = manualPower || television || (match && auto?.heat) || (basin && auto?.rinse) ? 1 : 0;
     if (!spinning && previous.appliedOpen === targetOpen && previous.appliedPower === targetPower) return;
     const open = slide !== undefined ? targetOpen : advanceFridge(previous.open, targetOpen, timeSinceLastFrame, reduceMotion);
     if (detail) drawInterior(scene, detail, open > 0);
@@ -83,6 +85,6 @@ export function NativeItemInteraction({ detail, appliances, asset, object, activ
     }
     if (open !== previous.appliedOpen || power !== previous.appliedPower || time !== previous.time)
       state.value = { open, power, appliedOpen: open, appliedPower: power, time };
-  }, [scene, detail, brushes, replaced, active, reduceMotion, manualOpen, manualPower, appliances, position, state, parts, spinning, materials, identity, transformManager]);
+  }, [scene, detail, brushes, replaced, active, reduceMotion, manualOpen, manualPower, appliances, target, position, state, parts, spinning, materials, identity, transformManager]);
   return null;
 }

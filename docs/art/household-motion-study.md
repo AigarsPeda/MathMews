@@ -2,6 +2,8 @@
 
 Blender 5.3.1 · 2026. gada 14. decembris · BrainPet
 
+Par pašreizējo gaitu skaties [24. decembra pārbaudi ar abu tēlu video, īso soļu mērījumiem un Blender pamācībām](household-gait-review.md). Zemāk saglabāti iepriekšējo versiju salīdzinājumi.
+
 ## Spēlē ieviestās izmaiņas
 
 Abiem tēliem mobilajā versijā krūškurvis kustas neatkarīgi no iegurņa, pleci paceļas līdz ar roku un abas plaukstas var pagriezt atsevišķi. Ejot svars pāriet no papēža uz pirkstgalu. Dzīvoklī Alekss un Mija vienmēr pārvietojas soļos. Skrējiena animācija ir saglabāta modeļos. Lēcienā pēc pietupiena seko 0,4 sekundes gaisā un piezemēšanās ar saliektiem ceļiem. Izstaipoties tēls stiepjas uz sāniem ar vienu roku.

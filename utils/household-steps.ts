@@ -9,6 +9,11 @@ export function smooth(value: number) {
   return x * x * (3 - 2 * x);
 }
 
+export function baseWalkSpeed(id: Person) {
+  'worklet';
+  return id === 'mia' ? 0.79 : 0.82;
+}
+
 export function angleDelta(angle: number) {
   'worklet';
   return Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -95,6 +100,9 @@ function closeApproach(trip: Trip, first: number, heading: number, length: numbe
   // Step across the offset while turning towards the aisle.
   const facing = after ? direction(trip.path[first + 1], after) : trip.facing;
   const angle = angleDelta(facing - heading);
+  // Once a forward approach needs a third contact, alternate feet.
+  // Two shuffles here used to take longer than a slightly longer walk.
+  if (length > 0.39 && Math.cos(travel - angle / 2) > 0.8 && Math.abs(angle) < 0.84) return;
   if (length > 0.47 && (Math.abs(angle) > 1.65 || Math.cos(travel - angle / 2) > 0.55)) return;
   let pairs = length > 0.39 || Math.abs(angle) > 1.65 ? 2 : 1;
   let yaw = angle;
@@ -123,19 +131,27 @@ function closeApproach(trip: Trip, first: number, heading: number, length: numbe
 
 // Each continuous walk has a whole number of steps. Shorten the stride
 // slightly to land with both feet together at a stop or a tight corner.
-export function planWalk(trip: Trip, first: number, heading?: number) {
+export function planWalk(trip: Trip, first: number, heading?: number, id: Person = 'alex') {
   'worklet';
   const { path } = trip;
   let end = first,
-    length = 0;
+    length = 0,
+    turning = 0;
   while (end < path.length - 1) {
     const a = path[end],
       b = path[++end],
       c = path[end + 1];
     length += Math.hypot(b[0] - a[0], b[2] - a[2]);
-    if (c && Math.abs(angleDelta(direction(b, c) - direction(a, b))) > 0.84) break;
+    if (c) {
+      const turn = Math.abs(angleDelta(direction(b, c) - direction(a, b)));
+      if (turn > 0.84) break;
+      turning += turn;
+    }
   }
-  const steps = Math.max(1, Math.ceil((2 * length) / gaits.walk.stride));
+  const cycleLength = id === 'mia' ? gaits.walk.miaStride : gaits.walk.stride;
+  // The outside shoe travels farther around a bend. Allow roughly
+  // one additional contact per quarter turn without shortening a straight.
+  const steps = Math.max(length > 0.39 ? 2 : 1, Math.ceil((2 * length) / cycleLength + 0.5 * turning));
   // At the bedside the backs of both knees need to face the rim
   // before the resident backs towards it, even from the drawer.
   const bedside =
@@ -145,7 +161,7 @@ export function planWalk(trip: Trip, first: number, heading?: number) {
     Math.abs(angleDelta(direction(path[first], path[end]) - trip.facing)) > 2.65;
   const start = bedside ? trip.facing : heading;
   const close = start !== undefined && end === first + 1 ? closeApproach(trip, first, start, length) : undefined;
-  const walk = { first, end, length, steps, distance: 0, close };
+  const walk = { id, first, end, length, steps, distance: 0, close };
   const marks: { p: Vec3; yaw: number; d: number }[] = [];
   if (close && start !== undefined) {
     marks.push({ p: path[first], yaw: start, d: 0 }, { p: path[end], yaw: start + close.yaw, d: length });
@@ -190,6 +206,44 @@ export function planWalk(trip: Trip, first: number, heading?: number) {
 }
 export type Walk = ReturnType<typeof planWalk>;
 
+function arrival(walk: Walk) {
+  'worklet';
+  const remaining = walk.length - walk.distance;
+  return smooth(1 - remaining / Math.min(0.34, walk.length * 0.48));
+}
+
+// A shorter step brings the heel closer to the hip. The required drop
+// changes approximately with the square of step length. Use the same
+// correction for the leg solver and the object held between the hands.
+export function walkFit(walk: Walk, phase: number, fade: number, speed: number) {
+  'worklet';
+  const step = walk.length / walk.steps;
+  const moving = smooth(fade) * smooth(speed / 0.46) * (1 - arrival(walk));
+  const cycle = walk.id === 'mia' ? gaits.walk.miaStride : gaits.walk.stride;
+  const ratio = Math.max(0.61, Math.min(1, (2 * step) / cycle));
+  const mid = 0.5 - 0.5 * Math.cos(4 * Math.PI * (phase - gaits.walk.low));
+  return {
+    height: 0.5 * gaits.walk[walk.id].shortening * (1 - ratio * ratio) * (1 - 0.62 * mid) * moving,
+    forward: 1 - 1.65 * (1 - ratio) * moving,
+    compact: (1 - smooth((step - 0.21) / 0.24)) * moving,
+    launch: 0.84 * (1 - fade) ** 2,
+  };
+}
+
+// Bring the hips over the final footprint while braking. Retain the
+// correction on the outgoing walk sample through the crossfade.
+export function closingStep(actor: { walk?: Walk; clip: string; previousClip: string; fade: number }, id: Person) {
+  'worklet';
+  const { walk, clip, previousClip, fade } = actor;
+  const weight =
+    clip === 'walk' || clip === 'carry' ? fade : previousClip === 'walk' || previousClip === 'carry' ? 1 - fade : 0;
+  if (!weight || walk?.close) return;
+  const finish = walk ? arrival(walk) : 1;
+  if (!finish) return;
+  const scale = weight * finish;
+  return { height: 0.015 * scale, back: 0.8 * scale * gaits.walk[id].forward * gaits.unit };
+}
+
 // A footprint is in the actor's local glTF frame, in unscaled rig units.
 // Yaw belongs to the footprint, so the shoe stays facing the same point
 // in the room while the pelvis turns above it.
@@ -217,7 +271,7 @@ export function redirectWalk(trip: Trip, walk: Walk, route: (from: Vec3) => Vec3
   const { next } = along(trip.path, walk, anchor.d);
   const path = trip.path.slice(0, next);
   path.push(...tail);
-  const rest = planWalk({ ...trip, path }, next, anchor.yaw);
+  const rest = planWalk({ ...trip, path }, next, anchor.yaw, walk.id);
   if (rest.length < 0.02) return;
   // Worklets Core exposes the playback array as a host object without
   // Array.prototype.slice. Copy only the contacts we are keeping.
@@ -378,7 +432,7 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
   // tight bend, keeping the support contact and heel strike unchanged.
   if (beat === walk.steps && u > 0 && u < 1) {
     const turn = Math.abs(exit.yaw - walk.marks[beat - 1].yaw);
-    const arc = smooth((turn - 0.25) / 0.65);
+    const arc = 0.62 + 0.38 * smooth((turn - 0.25) / 0.65);
     u += (1 - Math.sqrt(1 - u) - u) * arc;
   }
   const footprint = (step: number, side: number) => {
@@ -416,7 +470,6 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
     }
     const a = footprint(Math.max(0, beat - 1), side);
     const b = footprint(Math.min(walk.steps, beat + 1), side);
-    const w = smooth(u);
     const landed = cycle >= beat + span;
     const swing = loaded + (landed ? -0.5 : 0.5);
     const roll = shoeRoll(swing, landed ? 0 : u, land, push);
@@ -424,6 +477,8 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
     // Let the heel rise first, then carry the free shoe around the
     // planted ankle and extend the knee before heel contact.
     const passing = beat > 0 && beat < walk.steps;
+    const recovery = passing ? 0.008 * smooth(Math.min(into, out) / 0.4) : 0;
+    const w = smooth(u) - recovery * arc * arc;
     const amplitude = Math.min(1, (into + out) / (passing ? 0.72 : 0.36)) * (passing ? 1 : 0.74);
     // A straight chord between two footprints cuts across the other
     // ankle on an inside bend. Pass beside the actual stance contact.
@@ -454,11 +509,13 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
     const blend = Math.max(0, 1 - Math.abs(roll) / 0.115);
     const round = 1.77 * blend * blend * smooth(arc * 2);
     // Both feet start flat. Build up clearance gently on the first lift.
-    const release = beat === 0 ? smooth(u / 0.19) : 1;
+    const release = beat === 0 ? smooth(u / 0.19) : smooth(arc * 1.35);
+    const recoveryHeight = gaits.walk[id].lift;
+    const lift = passing ? recoveryHeight * (1 - 0.7 * smooth((u - 0.49) / 0.48)) : 6;
     feet.push({
       x: x + cs * clearance,
       z: z - sn * clearance,
-      lift: ((6 * arc + 3.3 * release) * arc + 2.25 * settle + round) * amplitude,
+      lift: ((lift * arc + 3.3 * release) * arc + 2.25 * settle + round) * amplitude,
       yaw,
       roll,
     });
@@ -604,6 +661,12 @@ export function seatedDrop(id: Person, height: number) {
   return standing + FLOOR_Y - height - gaits.seat.hip;
 }
 
+// Shoe lift relative to the pelvis with the lower leg hanging freely.
+function hangingLift(id: Person) {
+  'worklet';
+  return id === 'alex' ? 0.389 : 0.344;
+}
+
 // A hand-assisted mount. The toes keep their world contacts through
 // loading, then the palms carry the hips across the lip. On the way down
 // the feet reach first and the knees absorb the landing before stepping out.
@@ -650,7 +713,7 @@ function highSeatPose(id: Person, t: number, height: number, sit: NonNullable<Tr
     const depth = travel - sit.step * step + (forward - (sit.travel - sit.step)) * swing;
     // Once airborne, measure the shoes from the pelvis, independent of
     // floor height. A hanging shin leaves the upper leg nearly level.
-    const tuck = (id === 'alex' ? 0.389 : 0.344) * free;
+    const tuck = hangingLift(id) * free;
     feet.push({
       x: side * width(id),
       z: depth / gaits.unit,
@@ -672,15 +735,21 @@ export function seatPose(id: Person, t: number, height: number, sit?: Trip['sit'
   const seat = gaits.seat;
   const stride = sit?.step ?? seat.step;
   const travel = stride * back + ((sit?.travel ?? seat[id]) - stride) * down;
-  const drop = seatedDrop(id, height) * down + 0.024 * Math.sin(Math.PI * down) + 0.018 * Math.sin(Math.PI * back);
+  const resting = seatedDrop(id, height);
+  const drop = resting * down + 0.024 * Math.sin(Math.PI * down) + 0.018 * Math.sin(Math.PI * back);
+  // Keeping the feet on the floor pulls the hips through a tall stool.
+  // Tuck the shoes clear of the cabinet before pivoting toward the island.
+  const free = sit?.stool && resting < hangingLift(id) ? smooth((u - 1.1) / 0.6) : 0;
+  const lift = drop + (hangingLift(id) - drop) * free;
   const feet: Feet = [];
   for (const side of [-1, 1]) {
     const step = smooth((u - (side > 0 ? 0 : 0.43)) / 0.43);
     feet.push({
       x: side * width(id),
-      z: (travel - stride * step) / gaits.unit,
-      lift: drop / gaits.unit + 13 * Math.sin(Math.PI * step),
-      roll: (sit?.roll ?? 0) * down,
+      z: (travel - stride * step - 0.06 * free) / gaits.unit,
+      lift: lift / gaits.unit + 13 * Math.sin(Math.PI * step),
+      roll: (sit?.roll ?? 0) * down + 0.2 * free,
+      airborne: free,
       yaw: 0,
     });
   }

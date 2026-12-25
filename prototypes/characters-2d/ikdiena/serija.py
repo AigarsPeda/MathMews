@@ -1667,14 +1667,6 @@ def build_dvini():
             if s > 0 and j < 7:
                 continue
             cube(leaf, "Sleja", leather, s * 30, -1.7, 25 - j * 6.6, 48 - (j * 41 % 15), 1, 1.78, 0.41)
-    spec = jointAt(news, "Otrs pāris", 0, 0, 0)
-    for i in [-1, 1]:
-        r = jointAt(spec, "Brilles", i * 14, 0, 0)
-        oval(r, "Stikls", coal, 0, 0, 0, 12, 1, 12)
-        hoop(r, "Ietvars", milk, 12, 1.37)
-        tube(r, "Kājiņa", milk, [(i * 12, 0, 1), (i * 13, 5, 1), (i * 12, 21, 0)], 1.2)
-        oval(r, "Atspīdums", chrome, -4, -1.03, 6, 3, 0.34, 1, 26)
-    cube(spec, "Tiltiņš", milk, 0, 0, 2, 6, 2, 2, 0.8)
 
     def read(t):
         setScene("AD", 329, 93, news)
@@ -1694,7 +1686,7 @@ def build_dvini():
             "D",
             t,
             66,
-            -2,
+            at(t, 1, -12, 21, -12, 34, -2),
             -18,
             -10,
             yaw=at(t, 1, 3, 24, 2, 38, -13, 48, -10, 66, -7, 79, 6, 96, 14),
@@ -1704,10 +1696,6 @@ def build_dvini():
             tail=0,
             ear=2 + sin(t * 0.19) * 4,
         )
-        bpy.context.view_layer.update()
-        cr = rig("D", "galva").matrix_world
-        put(spec, "location", cr @ V((0, -32, 12.5)))
-        put(spec, "rotation_euler", cr.to_euler())
         place(
             paper,
             (66, -91, 1),
@@ -2072,11 +2060,14 @@ def build_futbols():
             z = 323 + 253 * u + 493 * u * (1 - u)
             u = cap((t - 70) / 15)
             z += 201 * u * (1 - u) + 11 * u
+            # Settle on the swept hair. At the first bounce the head is
+            # still ducking, then Alex turns and balances the ball.
+            z -= at(t, 55, 0, 70, 4.35, 78, 0, 85, 1.86, 87, 1.04, 90, .22, 98, .12, 105, .29, 114, .31)
         place(soccer, (x, -33, z), max(0, min(16, t - 29)) * 16 - min(40, max(0, t - 45)) * 9, 27)
         shade("A", -148, 150, 13, 1.31, 0)
         shade("B", 215, 96, 10, 1.41, 0)
 
-    mark("Piespēle", 114, kick, (29, "Sitiens"), (45, "Desmitnieks"), (70, "Uz cepures"), (95, "Līdzsvars"))
+    mark("Piespēle", 114, kick, (29, "Sitiens"), (45, "Desmitnieks"), (70, "Uz matiem"), (95, "Līdzsvars"))
 
 
 def build_tornis():
@@ -3559,7 +3550,125 @@ def build_simts():
     )
 
 
+def loading_stage():
+    for n in ("kažoks", "vienlaidus ķermenis"):
+        m = rig("K", n).modifiers.new("Aste ārpus kadra", "MASK")
+        m.vertex_group = "Astes pamatne"
+        m.invert_vertex_group = True
+        m.threshold = .03
+
+
+def build_ielade():
+    loading_stage()
+
+    def action(t):
+        setScene("KDMA", 355, 93, None)
+        # Ears prick, eyes lead the turn. Make room for Maple on the last beat.
+        animal("K", t, at(t, 20,0, 29,5, 33,6, 43,0, 48,0, 59,-9.6, 64,-9, 73,-5.7, 77,-5, 86,0),
+            at(t, 1,-188, 2,-178, 3,-159, 4,-149, 5,-147, 6,-137, 7,-119, 8,-91, 9,-61, 10,-34, 11,-13, 12,-4, 13,-3, 14,-5, 15,-8, 18,-12, 24,-9, 36,-15, 44,-12, 52,-19, 62,-8, 71,-13,
+                  78,-11, 87,-29, 94,-37, 101,-30, 106,-33, 116,-39, 124,-28, 132,-32, 144,-31),
+            -115,
+            yaw=at(t, 1,0, 15,0, 21,3, 32,-32, 39,-27, 46,-28, 50,-24, 57,8, 65,29, 72,23, 78,23,
+                86,-4, 95,0, 106,2, 119,-3, 131,0),
+            down=at(t, 1,-5, 12,1, 16,4, 22,2, 29,7, 37,-9, 43,-6, 52,8, 60,3, 67,-10, 74,-7,
+                83,2, 91,-14, 99,-16, 104,-12, 115,10, 121,6, 127,-4, 135,0, 144,0),
+            tilt=at(t,1,-7, 12,3, 17,0, 23,8, 33,-9, 41,-4, 49,-6, 60,4, 67,9, 76,4, 84,-8, 92,1,
+                100,6, 108,3, 116,-6, 127,-2, 134,2, 144,0),
+            gaze=at(t,1,.1, 16,0, 20,-1, 39,-.9, 45,-1, 50,.96, 68,.9, 75,1, 79,-.08, 94,.12, 108,0),
+            up=at(t,1,.1, 12,-.2, 22,-.6, 30,-.3, 35,.86, 45,.46, 53,-.7, 62,.68, 73,.56, 79,1, 102,1, 109,-.4, 125,0),
+            ear=at(t,1,-.28, 10,.4, 17,0, 20,.82, 24,-.28, 30,.07, 47,0, 50,.69, 54,-.22, 65,.23, 80,.14,
+                84,-.45, 93,.12, 101,.48, 113,-.38, 124,.49, 135,.1),
+            other=at(t,1,0, 18,.07, 21,.6, 29,0, 49,-.48, 55,0, 75,.02, 83,.34, 89,-.21, 95,0),
+            lean=at(t,1,0, 18,0, 28,-2, 43,-1, 62,1, 74,.6, 88,0, 105,1.3, 116,-1, 131,0),
+            blink=max(blink(t,15,53,82),at(t,108,0,113,1,123,1,128,0)),
+            lift=at(t,1,.9, 11,1, 20,1.08, 44,.96, 64,1.06, 74,1, 93,1.13, 104,1, 132,1.02),
+            brow=at(t,1,.3, 23,.8, 43,.3, 59,.76, 72,.35, 90,.85, 111,.19, 131,.4),
+            bell=at(t,1,-6, 11,8, 19,-2, 29,13, 38,-9, 45,3, 62,-15, 73,7, 84,-8, 94,4, 102,0,
+               113,6, 122,-7, 130,3, 137,-1, 144,0),
+            tail=0)
+        scaled("K",1.415)
+        shade("K",1800,1,1,0)
+
+        for c,sg,delay in [("A",1,22),("M",-1,50)]:
+            k = t-delay
+            x = -sg*at(k,1,132, 8,128, 12,125, 19,118, 25,119, 38,116, 52,119, 68,115, 93,117)
+            level = (114 if c=="A" else 109)
+            z = level+at(k,1,-238, 6,-116, 12,-4, 16,8, 23,-2, 29,0) + at(t-(4 if c=="M" else 0), 83,0, 93,4, 99,0, 110,1, 118,-5, 126,2, 135,0)
+            actorhead(c,t,x,z,110,head=sg*6,
+                yaw=sg*(at(k,1,-2, 9,6, 17,19, 26,15, 38,16, 47,21)+at(t,100,0, 110,-8, 119,-13, 130,-6, 139,-16)),
+                tilt=sg*(at(k,1,-9, 13,12, 20,7, 28,10, 40,7)+at(t,79,0, 95,-11, 104,-5, 114,6, 124,1, 139,-1)),
+                down=at(k,1,-11, 12,6, 18,14, 26,9, 36,12)+at(t-(2 if c=="A" else 0),77,0, 89,-17, 99,-16, 106,-8, 116,6, 126,-7, 135,-10),
+                lean=sg*at(k,1,-2, 15,4, 21,2.4, 32,4), smile=at(k,1,.43, 13,.84, 23,.64, 45,.88, 70,1),
+                bell=sg*at(k,2,-9, 14,12, 22,-6, 33,1, 42,0))
+            scaled(c,.87 if c=="A" else .91)
+        # Maple peeks between the cat's ears, with a delayed ear flop.
+        animal("D", t, at(t, 77,0, 94,-3, 103,3, 120,0, 135,1),
+            at(t,1,-207, 72,-207, 81,-93, 88,18, 95,48, 102,39, 109,44, 117,39, 127,47, 135,43, 144,44),
+            18, head=0, yaw=at(t,77,0, 88,-14, 94,-7, 104,12, 111,7, 119,0, 136,-3),
+            down=at(t,77,1, 88,-9, 98,11, 103,6, 112,13, 118,15, 128,-4, 137,0),
+            tilt=at(t,74,0, 85,-6, 96,5, 104,-12, 111,-8, 119,4, 129,11, 140,7),
+            ear=at(t,76,-2, 88,-10, 96,13, 102,-7, 108,5, 117,-3, 126,6, 137,0),
+            other=at(t,77,0, 88,-3, 94,6, 103,-6, 115,3, 124,-1, 135,0),
+            happy=at(t,79,.14, 95,.54, 102,.23, 109,.61, 120,.92, 130,.73, 144,.82),
+            tail=0,curl=0,blink=blink(t,99,122))
+        scaled("D",.89)
+        shade("D",1800,1,1,0)
+    mark("Paslēpes",144,action,(12,"Sveiks!"),(21,"Kas tur ir?"),(38,"Alekss"),(66,"Mija"),
+        (82,"Aiz muguras"),(95,"Maple"),(113,"Murr!"),(132,"Varam spēlēt!"))
+
+
+def build_elpa():
+    loading_stage()
+
+    # Keep the original breathing controllers at their exact phase on frame 144.
+    # All extra offsets are periodic. Frame 181 is identical to frame 1.
+    def breathe(frame):
+        setScene("KDMA", 355, 93, None)
+        t = 144
+        s = frame-1
+        a = 2*pi*s/180
+        def wave(count,phase=0):
+            return sin(count*a+phase)-sin(phase)
+        def curve(*args):
+            return at(s,*args)
+
+        animal("K", t, 0, -31, -115, tail=0,
+            rise=1.04*wave(2,-.12), hz=.31*wave(2,-.45),
+            yaw=curve(0,0,19,0,35,3.8,53,3.2,75,-.7,99,0,124,-4.2,139,-3.3,164,0),
+            down=curve(0,0,21,-1.2,47,.6,64,2.1,74,.4,99,-.67,121,1,145,-1,180,0),
+            tilt=curve(0,0,20,.25,40,4.7,52,4.2,75,-.8,102,.4,123,-3.3,144,-2.5,173,0),
+            gaze=curve(0,0,15,0,23,.54,46,.45,58,-.18,78,0,105,0,112,-.61,138,-.42,150,0),
+            up=curve(0,0,20,.1,37,.38,60,-.18,82,0,116,.27,132,.15,148,0),
+            ear=.1+.09*wave(2), other=curve(0,0,18,0,22,.39,27,-.11,36,0,107,0,112,-.48,119,.19,131,0),
+            lean=.36*wave(1), bell=-1.24*wave(1,-.28)+.53*wave(3),
+            blink=max(blink(s,65), curve(0,0,145,0,149,1,152,1,157,0)),
+            lift=1.02+.025*wave(2),brow=.4+.08*wave(1))
+        scaled("K",1.415)
+        shade("K",1800,1,1,0)
+
+        for c,sg in [("A",1),("M",-1)]:
+            man=c=="A"
+            nod=curve(0,0,52,0,77,1,89,.85,117,0) if man else curve(0,0,4,0,27,1,47,.75,69,0)
+            actorhead(c,t,-sg*117,114 if man else 109,110,head=sg*6,
+                yaw=sg*(5+4.4*nod+.7*wave(1,.32*sg)),
+                tilt=sg*(6+1.6*nod+1.37*wave(1,1.1*sg)),
+                down=2+3.1*nod+.8*wave(2,sg*.7),
+                lean=sg*(4+.34*wave(1,.84*sg)), smile=1, bell=.9*wave(2,.17),
+                rise=1.6*sin(.1*t)+.96*wave(2,sg*1.7)+.3*wave(1,sg))
+            scaled(c,.87 if man else .91)
+        animal("D", t, 1,44,18, yaw=-3+2.6*wave(1,-.2),
+            down=curve(0,0,46,-1.6,72,2.4,86,1.9,114,-.7,147,1,180,0),
+            tilt=curve(0,7,22,6,56,-3.6,75,-4.6,107,2.6,125,1.3,161,7.4,180,7),
+            ear=1.5*wave(3,-.24),other=1.2*wave(1),rise=.92*wave(3,.8),
+            happy=.82+.06*wave(3),tail=0,curl=0,blink=blink(s,35,121))
+        scaled("D",.89)
+        shade("D",1800,1,1,0)
+    mark("Elpa",180,breathe,(23,"Kaķis ieklausās"),(35,"Maple"),(65,"Mirkšķis"),(78,"Alekss"),(112,"Auss"),(151,"Lēns mirkšķis"))
+
+
 builders = {
+    "ielade": build_ielade,
+    "elpa": build_elpa,
     "sacikstes": build_sacikstes,
     "simts": build_simts,
     "kamoli": build_kamoli,
@@ -3598,6 +3707,10 @@ sc.name = scene_id
 sc.eevee.taa_render_samples = 26
 sc.render.image_settings.compression = 11
 sc.render.filepath = "//kadri/"
+if scene_id in ("ielade", "elpa"):
+    sc.render.resolution_x = 720
+    sc.render.resolution_y = 600
+    sc.frame_step = 2 if scene_id == "elpa" else 1
 sc.frame_start = 1
 sc.frame_end = sum(length for fun, length in takes)
 for i, title in notes:

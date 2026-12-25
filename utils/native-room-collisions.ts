@@ -1,12 +1,19 @@
 import { isPlayablePlant } from "@/constants/plant-play";
 import { lampFoot, lampFootRadius } from '@/utils/native-soft-contact';
-import { isCatFeederDecorationId } from "@/constants/cat-supplies-decorations";
+import { isCatFeederDecorationId, isFoodBowlDecorationId } from "@/constants/cat-supplies-decorations";
 import { isKitchenChairDecorationId } from '@/constants/kitchen-activities';
 import { fridgeDoorSweepDistance } from '@/utils/native-fridge';
 import {
   type Vec3, type CollisionBox, NATIVE_MODEL_CATALOG, FLOOR_Y, type NativeRoomObject,
   type NativeRoomWorld,
 } from '@/utils/native-room-geometry';
+
+// The four finishes share a round rim. Only capture its radius in the worklet.
+const bowlRadius = NATIVE_MODEL_CATALOG.bowlBlue.max[0];
+export function foodBowlRadius(object: NativeRoomObject) {
+  'worklet';
+  return bowlRadius * object.scale;
+}
 
 // Floor samples and swept paths must allow the same reach over low bases.
 function catObstacleMargin(modelId: string, world: NativeRoomWorld) {
@@ -58,6 +65,10 @@ export function clearOfFurniture(point: Vec3, world: NativeRoomWorld, ignoreId?:
       }
       const dining = detailedDiningShape(o, world);
       const margin = catObstacleMargin(o.modelId, world);
+      if (isFoodBowlDecorationId(o.modelId)) {
+        if (Math.hypot(point[0] - o.position[0], point[2] - o.position[2]) < foodBowlRadius(o) + margin) return false;
+        continue;
+      }
       // The base is a disc. Keep checking the other parts at cat height.
       if (o.modelId === 'lampFloorArc') {
         const foot = lampFoot(o);
@@ -125,10 +136,13 @@ export function clearLine(a: Vec3, b: Vec3, world: NativeRoomWorld): boolean {
     // Dining silhouettes already use their detailed polygons in the floor samples.
     if (!object.solid || detailedDiningShape(object, world)) continue;
     const radius = catObstacleMargin(object.modelId, world);
-    if (object.modelId === 'lampFloorArc') {
-      const foot = lampFoot(object);
-      const t = squared ? Math.max(0, Math.min(1, ((foot[0]-a[0])*dx + (foot[2]-a[2])*dz) / squared)) : 0;
-      if (Math.hypot(a[0]+t*dx-foot[0], a[2]+t*dz-foot[2]) < lampFootRadius(object) + radius) return false;
+    const bowl = isFoodBowlDecorationId(object.modelId);
+    if (bowl || object.modelId === 'lampFloorArc') {
+      const center = bowl ? object.position : lampFoot(object);
+      const disc = bowl ? foodBowlRadius(object) : lampFootRadius(object);
+      const t = squared ? Math.max(0, Math.min(1, ((center[0]-a[0])*dx + (center[2]-a[2])*dz) / squared)) : 0;
+      if (Math.hypot(a[0]+t*dx-center[0], a[2]+t*dz-center[2]) < disc + radius) return false;
+      if (bowl) continue;
     }
     const boxes = floorObstacles(object);
     if (boxes.some(box => hits(box, radius))) return false;

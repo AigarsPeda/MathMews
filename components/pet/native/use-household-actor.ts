@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAnimator, useFilamentContext, useModel } from 'react-native-filament';
 import { Worklets } from 'react-native-worklets-core';
 import type { Person, Resident } from '@/utils/household-day';
@@ -23,7 +23,9 @@ const outfits: Record<Person, HouseholdOutfit> = {
   mia: { person: 'mia', source: require('@/assets/3d/household/mia.glb'), surface: 'Pullover surface', release: 0.094 },
 };
 
-export function useHouseholdActor(id: Resident, outfit?: HouseholdOutfit) {
+export type RegisterResident = (id: string, entities: { id: number }[]) => () => void;
+
+export function useHouseholdActor(id: Resident, outfit?: HouseholdOutfit, register?: RegisterResident) {
   const suffix = id === 'maple' ? undefined : id === 'mia' ? '.001' : '';
   const look = id === 'maple' ? undefined : outfit?.person === id ? outfit : outfits[id];
   const source = look ? look.source : require('@/assets/3d/household/maple.glb');
@@ -33,6 +35,7 @@ export function useHouseholdActor(id: Resident, outfit?: HouseholdOutfit) {
   const root = model.state === 'loaded' ? model.rootEntity : undefined;
   const animator = useAnimator(asset);
   useModelShadows(asset);
+  useEffect(() => asset && register?.('resident:' + id, asset.getRenderableEntities()), [asset, id, register]);
   return useMemo(() => {
     const detail = (name: string, count: number) => {
       const mesh = asset?.getFirstEntityByName(name);
@@ -54,8 +57,9 @@ export function useHouseholdActor(id: Resident, outfit?: HouseholdOutfit) {
       bends: Worklets.createSharedValue<number[][]>([]),
       fingers: look && asset && [detail('Palm-1' + suffix + ' surface', 2), detail('Cup' + suffix + ' surface', 2)],
       grip: Worklets.createSharedValue<number[][]>([]),
-      eyes: look && asset && detail('Night Eyes surface' + suffix, 1),
-      blink: Worklets.createSharedValue(0),
+      faces: look && asset && [detail('Head' + suffix + ' surface', 4), detail('Night Head surface' + suffix, 4)],
+      eyes: look && asset && (detail('Night Eyes surface' + suffix, 2) ?? detail('Night Eyes surface' + suffix, 1)),
+      expression: Worklets.createSharedValue<number[]>([]),
       arms: asset && suffix !== undefined ? householdArms(asset, transformManager, suffix) : undefined,
       legs: asset && suffix !== undefined ? householdLegs(asset, transformManager, suffix) : undefined,
     };
