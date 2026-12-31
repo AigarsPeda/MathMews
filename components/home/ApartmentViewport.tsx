@@ -7,6 +7,7 @@ import type { CleanupJob } from '@/utils/household-cleanup';
 import { trailProps, roomWithFallenProps, type TrailKnockPlan } from '@/utils/native-trail-knock';
 import { catPathCosts } from '@/utils/native-cat-locomotion';
 import { useTranslation } from 'react-i18next';
+import type { PuzzleClock } from '@/utils/household-invitation';
 import type { HouseholdControls } from '@/utils/household-tasks';
 import { NativeRoomScene, type NativeRoomPicker } from '@/components/pet/native/NativeRoomScene';
 import type { HomeRoomId } from '@/constants/home-rooms';
@@ -28,13 +29,14 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSharedValue as useNativeValue, type ISharedValue } from 'react-native-worklets-core';
 
 // Worklets Core exposes a thread-safe setter, not a React state object.
-function publishInkCamera(camera: ISharedValue<ApartmentLens | undefined>, frame?: ApartmentLens) {
-  camera.value = frame;
+function publishNative<T>(target: ISharedValue<T>, value: T) {
+  target.value = value;
 }
 
 type Scene = ComponentProps<typeof NativeRoomScene>;
 type Room = {
   scene: Scene;
+  puzzleClock?: ISharedValue<PuzzleClock>;
   topDown?: boolean;
   activity: RoomActivityOptions;
   editingY: number;
@@ -138,15 +140,15 @@ export const trailViewKey = ({ run, recenter = 0, viewRoom }: TrailView) => [run
 
 export type ApartmentStore = ReturnType<typeof createApartmentViewport>;
 
-export function ApartmentRoom({ store, children, activity, editingY, x, y, centerAtZoom, menu, topDown }: Omit<Room, 'scene'> & {
+export function ApartmentRoom({ store, children, puzzleClock, activity, editingY, x, y, centerAtZoom, menu, topDown }: Omit<Room, 'scene'> & {
   store?: ApartmentStore; children: ReactElement<Scene>;
 }) {
   const scene = children.props;
   const id = scene.homeRoomId;
   useLayoutEffect(() => () => { if (id) store?.remove(id); }, [store, id]);
   useLayoutEffect(() => {
-    if (store && scene.homeRoomId) return store.publish(scene.homeRoomId, { scene, activity, editingY, x, y, centerAtZoom, menu, topDown });
-  }, [store, scene, activity, editingY, x, y, centerAtZoom, menu, topDown]);
+    if (store && scene.homeRoomId) return store.publish(scene.homeRoomId, { scene, puzzleClock, activity, editingY, x, y, centerAtZoom, menu, topDown });
+  }, [store, scene, puzzleClock, activity, editingY, x, y, centerAtZoom, menu, topDown]);
   return store ? null : children;
 }
 
@@ -192,6 +194,10 @@ function apartmentKnockPlans(worlds: RoomsSnapshot, origin: HomeRoomId, layout: 
 
 function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, rest, topDown, trailCenter }: FallStorage & { topDown: boolean; trailCenter?: TrailCenter; trail?: ApartmentTrail; rest?: TrailRest; owner: Room; viewer: Room; worlds: RoomsSnapshot; store: ApartmentStore }) {
   const base = owner.scene, lens = viewer.scene;
+  // Restoring the puzzle prompt after Close must not redraw the native
+  // scene a second time. Publish only the visible room's active clock.
+  const invitations = useNativeValue(viewer.puzzleClock);
+  useLayoutEffect(() => publishNative(invitations, viewer.puzzleClock), [invitations, viewer.puzzleClock]);
   const cleanup = useNativeValue<CleanupJob[]>([]);
   useLayoutEffect(() => store.bindCleanup(cleanup), [store, cleanup]);
   const origin = base.homeRoomId!, focus = lens.homeRoomId!;
@@ -236,11 +242,11 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
   // Edge scrolling updates the ink and the native camera without
   // reconciling all seven rooms on every frame of a long stroke.
   const inkPan = useNativeValue<ApartmentLens | undefined>(undefined);
-  useLayoutEffect(() => { publishInkCamera(inkPan); }, [inkPan, inkView]);
+  useLayoutEffect(() => publishNative(inkPan, undefined), [inkPan, inkView]);
   useLayoutEffect(() => { store.trackTrail(projection); }, [store, projection, inkView]);
   const moveCamera = useCallback((next: TrailLens) => {
     store.trackTrail(next);
-    publishInkCamera(inkPan, { x: next.x + shift.x * next.zoom, y: next.y + shift.y * next.zoom,
+    publishNative(inkPan, { x: next.x + shift.x * next.zoom, y: next.y + shift.y * next.zoom,
       scale: next.zoom, topDown: next.topDown, inkView });
   }, [store, inkPan, shift, inkView]);
   // One camera for the lifetime of the apartment. Discard notifications from
@@ -333,7 +339,7 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
     <NativeRoomScene {...base} {...overrides} cleanup={cleanup} fallenProps={fallenProps} saveFall={saveFall} preparedKnock={plans} catPresent journey={follow} homeRoomId={APARTMENT_ORIGIN} pickerRef={picker} careView={camera} manualScale={undefined}
       inkLens={inkLens} inkPan={inkPan} onInkView={setPaintedView} householdControls={store.household} apartmentObjects={layout}
       apartmentFocus={inkView && trail?.underCamera || cameraRoom} transitioning={lens.transitioning}
-      onHouseholdLine={receiveLine} puzzleClock={lens.puzzleClock}
+      onHouseholdLine={receiveLine} invitations={invitations}
       apartmentEditor={editor} editingObject={editing ? lens.editingObject : undefined} previewReset={editing ? lens.previewReset : undefined}
       dragMotion={editing ? lens.dragMotion : undefined} dragBase={editing ? lens.dragBase : undefined}
       spotlightAim={editing ? lens.spotlightAim : undefined} editing={editing} paused={!!trail?.paused} onSceneReady={ready}/>

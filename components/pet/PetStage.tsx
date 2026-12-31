@@ -669,11 +669,11 @@ export function PetStage(props: PetStageProps) {
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}>
-              <ApartmentRoom store={apartmentStore} topDown={overhead} activity={activityOptions} editingY={editingFrame.y}
+              <ApartmentRoom store={apartmentStore} puzzleClock={invite?.clock} topDown={overhead} activity={activityOptions} editingY={editingFrame.y}
                 x={sceneX} y={sceneY} centerAtZoom={stage.centerAtZoom} menu={menuFor}>
               <NativeRoomScene onHouseholdLine={receiveLine} petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
-              surroundings={surroundings} puzzleClock={invite?.clock}
+              surroundings={surroundings}
               followCat={!!roomActivity?.plan.userRequested && !roomActivity.plan.ambientPeriod}
               hungry={activityOptions.hungry}
               commandAttention={roomVisible && catPresent ? commandAttention : undefined} playback={activityPlayback ?? playback} travel={roomActivity?.plan.steps[roomActivity.stepIndex].native}

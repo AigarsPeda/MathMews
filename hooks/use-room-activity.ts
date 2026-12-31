@@ -196,7 +196,7 @@ export function useRoomActivity(
     activityBlocked.current = onBlocked;
     roomArrival.current = onRoomArrival;
   }, [onDoorArrival, onStopped, onFeed, onRoomArrival, onCompleted, onBlocked]);
-  const previousInteraction = useRef(lastInteractionAt);
+  const previousInteraction = useRef({ at: lastInteractionAt, enabled });
   const handledRequest = useRef(0);
   const handledEntry = useRef<number | null>(null);
   const [request, setRequest] = useState<ActivityRequest | null>(null);
@@ -285,8 +285,11 @@ export function useRoomActivity(
   }, [enabled, requestActivity]);
 
   useEffect(() => {
-    if (previousInteraction.current === lastInteractionAt) return;
-    previousInteraction.current = lastInteractionAt;
+    const previous = previousInteraction.current;
+    previousInteraction.current = { at: lastInteractionAt, enabled };
+    // Opening and closing the trail both record a tap. The scheduler
+    // already stops or resumes below, with no activity to send home.
+    if (previous.at === lastInteractionAt || !enabled || !previous.enabled) return;
     // Taps in another room do not interrupt the cat's activity here.
     if (!roomVisible) return;
     // Saving a room arrival records an interaction. Let its entry finish.
@@ -300,7 +303,7 @@ export function useRoomActivity(
     // including one queued during a jump, instead of replacing it with home.
     if ((request && request.id !== handledRequest.current) || pendingCommand.current) return;
     requestActivity("returnHome");
-  }, [lastInteractionAt, options.entry, request, requestActivity, roomVisible]);
+  }, [enabled, lastInteractionAt, options.entry, request, requestActivity, roomVisible]);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;

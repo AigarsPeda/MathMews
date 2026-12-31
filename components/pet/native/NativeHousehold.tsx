@@ -61,7 +61,7 @@ type Props = {
   registerPickEntities?: RegisterResident;
   outfits?: Partial<Record<HouseholdOutfit['person'], HouseholdOutfit>>;
   viewport?: ISharedValue<RoomViewport & { followingCat?: boolean }>;
-  puzzleClock?: ISharedValue<PuzzleClock>;
+  invitations?: ISharedValue<ISharedValue<PuzzleClock> | undefined>;
   onLine?: (line: HouseholdLine | undefined) => void;
   pencil: ISharedValue<PencilMark | undefined>;
   onDraw: (id: string) => void;
@@ -91,7 +91,7 @@ export const NativeHousehold = memo(function NativeHousehold({
   readFloor,
   trafficLanes,
   viewport,
-  puzzleClock,
+  invitations,
   onLine,
   onPower,
   onDraw,
@@ -154,20 +154,24 @@ export const NativeHousehold = memo(function NativeHousehold({
 
   const spoken = useSharedValue('');
   const invitation = useSharedValue<Invitation | undefined>(undefined);
+  // Closing a trail restores the invitation clock and may switch the
+  // room receiving speech. Keep all three rigs on the same render callback.
+  const receiver = useRef(onLine);
   const say = useMemo(
     () =>
       Worklets.createRunOnJS((key: string, point: Vec3, puzzle: boolean) => {
-        onLine?.(key ? { key, point, puzzle } : undefined);
+        receiver.current?.(key ? { key, point, puzzle } : undefined);
       }),
-    [onLine]
+    []
   );
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    receiver.current = onLine;
+    return () => {
+      receiver.current = undefined;
       spoken.value = '';
       onLine?.(undefined);
-    },
-    [spoken, onLine]
-  );
+    };
+  }, [spoken, onLine]);
   useEffect(
     () => () => {
       appliances.value = undefined;
@@ -459,7 +463,7 @@ export const NativeHousehold = memo(function NativeHousehold({
         if (carried) cleanup.value = carried;
       }
       const prior = invitation.value;
-      const cue = advanceInvitation(prior, puzzleClock, scene, frame, points, view, timeSinceLastFrame);
+      const cue = advanceInvitation(prior, invitations?.value, scene, frame, points, view, timeSinceLastFrame);
       if (cue || prior) invitation.value = cue;
       const speaker = active && !reduceMotion ? speakingPerson(scene, frame) : undefined;
       const seated = !!scene.sofaChat;
@@ -871,7 +875,7 @@ export const NativeHousehold = memo(function NativeHousehold({
       pencil,
       spoken,
       invitation,
-      puzzleClock,
+      invitations,
       say,
       cat,
       trafficLanes,

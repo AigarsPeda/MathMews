@@ -104,7 +104,7 @@ let timer;
 const { NativeHousehold } = load('@/components/pet/native/NativeHousehold');
 const { PLAN_ROOMS } = load('@/constants/apartment-layout');
 const { roomObjectScale } = load('@/constants/room-scale');
-const { apartmentObjects, apartmentOffset } = load('@/utils/apartment-world');
+const { apartmentGeometry, apartmentObjects, apartmentOffset } = load('@/utils/apartment-world');
 const { FLOOR_Y } = load('@/utils/native-room-world');
 const { cleanupTrailProp, trailKnockPose, trailProps } = load('@/utils/native-trail-knock');
 const { armReach, householdFloor, reachStance } = load('@/utils/household');
@@ -348,6 +348,32 @@ if (runs('contact')) {
     }
   }
   console.log('Verified', checks, 'grips on both models, largest palm error', (worst * 1000).toFixed(1), 'mm.');
+}
+
+if (runs('trail')) {
+  const geometry = apartmentGeometry(layout);
+  for (const { id } of PLAN_ROOMS) {
+    const objects = apartmentObjects(rooms, id).objects;
+    assert.equal(apartmentGeometry(objects), geometry, 'A change of owner keeps the household grid');
+    assert.deepEqual(householdFloor(objects), floor, id + ' has identical obstacles and tasks');
+  }
+  const edited = { ...rooms, livingRoom: { ...rooms.livingRoom, objects: [] } };
+  assert.notEqual(apartmentGeometry(apartmentObjects(edited, 'livingRoom').objects), geometry);
+  const viewport = { value: { x: 0, y: 0, scale: 1, width: 360, height: 453, room: 'livingRoom' } };
+  const invitations = { value: undefined };
+  const h = home(12, { props: { viewport, invitations } });
+  const callback = draw;
+  const clock = { value: { remaining: 20, count: 0 } };
+  for (const enabled of [true, false, true]) {
+    invitations.value = enabled ? clock : undefined;
+    h.props.onLine = () => {};
+    h.render();
+    assert.equal(draw, callback, 'Restoring the room must not reinstall the residents');
+    const remaining = clock.value.remaining;
+    h.step();
+    assert.equal(clock.value.remaining < remaining, enabled, 'Invitations only advance outside the trail');
+  }
+  console.log('Verified stable resident animation and navigation through trail exits in seven rooms.');
 }
 
 if (runs('lamp')) {

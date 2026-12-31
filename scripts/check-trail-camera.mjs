@@ -437,14 +437,14 @@ for (const initial of [running, latest]) {
       const waiting = exit(initial, fit, dt);
       assert.deepEqual(waiting.frame, initial.frame, 'ignore stale drawing lens during handoff');
       let state = waiting;
-      for (let i = 1; i <= .2 * fps; i++) {
+      for (let i = 1; i <= Math.ceil(.15 * fps); i++) {
         state = exit(state, target, dt);
-        const t = i / (.2 * fps), ease = t * t * (3 - 2 * t);
+        const t = Math.min(1, i / (.15 * fps)), ease = t * t * (3 - 2 * t);
         close(trailCameraLift(state), trailCameraLift(initial) * (1 - ease));
         for (const axis of ['x', 'y', 'scale'])
           close((state?.frame ?? target)[axis], initial.frame[axis] * (1 - ease) + target[axis] * ease);
       }
-      assert.equal(state, undefined, 'release to live lens at 200 ms');
+      assert.equal(state, undefined, 'release to live lens at 150 ms');
       assert.equal(exit(state, target, dt), undefined, 'ordinary room frames stay untracked');
     }
     const active = exit(initial, target, 1 / 60);

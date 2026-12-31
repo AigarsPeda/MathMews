@@ -1137,8 +1137,9 @@ for (const width of [0, 390]) {
   guard.type(guard.props);
   assert.equal(startupVisualReadiness.at(-1), false, 'The same startup hold spans layout and asynchronous engine initialization');
 }
-function sceneChildren(props) {
-  slots = []; cursor = 0;
+function sceneChildren(props, reuse = false) {
+  if (!reuse) slots = [];
+  cursor = 0;
   const scene = NativeRoomScene(props).props.children.props.children;
   return scene.type(scene.props).props.children.props.children.flat(Infinity).filter(Boolean);
 }
@@ -1153,6 +1154,29 @@ const actorProps = occupiedScene.find(child => child.type === 'Cat').props;
 assert.equal(typeof familyProps.readFloor, 'function');
 assert.equal(familyProps.readFloor(), actorProps.readFloor(), 'All residents and the cat share one navigation grid');
 assert.ok(!('floor' in familyProps) && !('household' in actorProps), 'No grid cells in React prop diffs');
+{
+  const { apartmentObjects } = load('@/utils/apartment-world');
+  const household = load('@/utils/household'), pickupArea = household.pickupArea;
+  const rooms = { livingRoom: bowlRoom, bedroom: empty };
+  let fills = 0;
+  household.pickupArea = floor => { fills++; return pickupArea(floor); };
+  try {
+    const show = (layout, room, running) => {
+      const projection = apartmentObjects(layout, room);
+      const plans = new Map([[projection.objects[0].instanceId, { exits: [] }]]);
+      const children = sceneChildren({ world: layout[room], playback: featherPlayback, surroundings: () => null,
+        apartmentObjects: projection, preparedKnock: plans, trailKnock: running ? plans : undefined }, !running);
+      return children.find(child => child.type === 'Household').props.readFloor;
+    };
+    const floor = show(rooms, 'livingRoom', true);
+    assert.equal(show(rooms, 'bedroom', false), floor);
+    assert.equal(fills, 1, 'Closing a cross-room trail keeps the pickup area');
+    assert.notEqual(show({ ...rooms, bedroom: bowlRoom }, 'bedroom', false), floor);
+    assert.equal(fills, 2, 'Editing the floor invalidates pickup reachability');
+  } finally {
+    household.pickupArea = pickupArea;
+  }
+}
 const guide = featherScene.find(child => child.type === 'GuidedFeather');
 const playingCat = featherScene.find(child => child.type === 'Cat');
 assert.equal(playingCat.props.featherTouch, pointer);

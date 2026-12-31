@@ -157,7 +157,8 @@ export function trailCameraAt(prior: TrailCamera | undefined, phase: TrailCamera
     if (!exit?.target && sameFrame(prior.drawing, lens) && (!exit || elapsed <= .05))
       return { ...prior, exit: { from, elapsed, ease: 0 } };
     const time = exit && !exit.target ? elapsed - Math.min(.05, exit.elapsed) : elapsed;
-    const duration = .2;
+    // Match the room's pitch transition so the pan and tilt settle together.
+    const duration = .15;
     if (time >= duration - 1e-9) return;
     const t = time / duration;
     const ease = t * t * (3 - 2 * t);
@@ -275,6 +276,19 @@ const projected = new WeakMap<NativeRoomObject, Map<string, NativeRoomObject>>()
 const layouts = new WeakMap<NativeRoomObject[], Partial<Record<HomeRoomId, NativeRoomWorld>>>();
 export function apartmentRoomsFor(objects: NativeRoomObject[]) {
   return layouts.get(objects);
+}
+
+// Changing the cat's room rekeys pick targets and movable props, but
+// leaves every collider in place. Only use this view for geometry that
+// doesn't depend on the local IDs or on which room owns the physics.
+const geometry = new WeakMap<Partial<Record<HomeRoomId, NativeRoomWorld>>, NativeRoomObject[]>();
+export function apartmentGeometry(objects: NativeRoomObject[]) {
+  const rooms = layouts.get(objects);
+  if (!rooms) return objects;
+  const previous = geometry.get(rooms);
+  if (previous) return previous;
+  geometry.set(rooms, objects);
+  return objects;
 }
 
 // Retain the activity owner's local IDs. Qualify all other IDs, including

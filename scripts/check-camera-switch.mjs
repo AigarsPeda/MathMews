@@ -510,6 +510,29 @@ const trails = {};
     assert.ok(action && !action.disabled, label);
     await h.tap(() => action.onPress());
   }
+  // The timing harness above stubs the activity scheduler. In the actual
+  // handoff, the closing tap must not enqueue a second trip home or make
+  // Filament consume a second scene just to restore puzzle invitations.
+  {
+    const h = await home(undefined, { suites, scheduler: true });
+    const { apartmentGeometry } = h.load('@/utils/apartment-world');
+    const geometry = apartmentGeometry(h.scene().apartmentObjects.objects);
+    const invitations = h.scene().invitations, clock = invitations.value;
+    assert.ok(clock);
+    for (const to of [h.cat(), next, h.viewRoom]) {
+      await choose(h, 'home.trail.create');
+      assert.equal(invitations.value, undefined);
+      const end = await complete(h, to);
+      const close = await h.tap(() => h.props('home.trail.close').onPress());
+      assert.ok(close.commits <= 2, 'No follow-up command on Close');
+      assert.equal(h.counts.get('NativeRoomScene'), 1, 'A finished run hands back the scene once');
+      assert.equal(h.scene().invitations.value, clock);
+      assert.equal(apartmentGeometry(h.scene().apartmentObjects.objects), geometry);
+      assert.equal(h.cat(), to);
+      assert.ok(!h.scene().travel && Math.hypot(...end.map((v, i) => v - h.scene().trailAnchor[i])) < 1e-6);
+    }
+    await h.close();
+  }
   // Interrupt a real sofa command before or after landing. The last tap
   // wins, the original sleep plan never resumes, and the shelf is playable.
   for (const mode of ['pet', 'draw', 'change', 'approach', 'eat']) {

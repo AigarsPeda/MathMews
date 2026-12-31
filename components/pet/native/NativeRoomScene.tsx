@@ -6,7 +6,7 @@ import { NativePageDrawing } from './NativePageDrawing';
 import { householdFloor, pickupArea } from '@/utils/household';
 import type { LeafFall } from '@/utils/household-attention';
 import { bedCoverScale, type Appliance } from '@/utils/household-props';
-import { APARTMENT_LOW_WALLS, apartmentMotion, apartmentFrameAt, trailCameraAt, trailCameraLift, type TrailCamera, type TrailCameraPhase, type ArrivalFrame, type journeyFrame, translated, type ApartmentObjects, type ApartmentTarget } from '@/utils/apartment-world';
+import { APARTMENT_LOW_WALLS, apartmentGeometry, apartmentMotion, apartmentFrameAt, trailCameraAt, trailCameraLift, type TrailCamera, type TrailCameraPhase, type ArrivalFrame, type journeyFrame, translated, type ApartmentObjects, type ApartmentTarget } from '@/utils/apartment-world';
 import { PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
 import { cutawayForWall, wallProgressAt, mountedScale } from '@/utils/apartment-walls';
 import { CutawayContext, foregroundMotion, useApartmentWalls, useCutaways, type WallMotion } from './use-apartment-walls';
@@ -103,7 +103,7 @@ type Props = {
   onTrailHit?: (id: string, state: TrailKnockState) => void;
   householdControls?: React.ComponentProps<typeof NativeHousehold>['controls'];
   onHouseholdLine?: React.ComponentProps<typeof NativeHousehold>['onLine'];
-  puzzleClock?: React.ComponentProps<typeof NativeHousehold>['puzzleClock'];
+  invitations?: React.ComponentProps<typeof NativeHousehold>['invitations'];
   onLoadStage?: (stage: number) => void;
   apartmentObjects?: ApartmentObjects;
   apartmentFocus?: HomeRoomId;
@@ -1143,7 +1143,8 @@ function Scene(props: Props) {
     inkView: undefined as string | undefined, inkProgress: 1,
     apartment: false, followingCat: false, editing: false, reduceMotion: false, roomWeight: 1, chaseLift: 0, topDown: false, sideFollow: false, settling: false, cutCount: 0 });
   const objects = props.apartmentObjects?.objects ?? props.world.objects;
-  const sideObstacles = useMemo(() => [...sideViewObstacles(objects), ...APARTMENT_LOW_WALLS], [objects]);
+  const geometry = apartmentGeometry(objects);
+  const sideObstacles = useMemo(() => [...sideViewObstacles(geometry), ...APARTMENT_LOW_WALLS], [geometry]);
   const clearance = useSharedValue(0);
   // Yield between batches on cold start. All models stay mounted when
   // changing focus, and startup remains covered until every model is ready.
@@ -1171,11 +1172,16 @@ function Scene(props: Props) {
   // component props: React's development profiler expands each cell.
   const readFloor = useMemo(() => {
     if (!inhabited) return;
-    const floor = householdFloor(objects);
+    const floor = householdFloor(geometry);
     return () => floor;
-  }, [inhabited, objects]);
-  const fallPaths = useMemo(() => readFloor && prepared?.size
-    ? reachableFalls(prepared, pickupArea(readFloor())) : prepared, [prepared, readFloor]);
+  }, [inhabited, geometry]);
+  // Prop IDs change when a run ends in another room. The flood fill for
+  // reachable pickups only changes when the floor does.
+  const hasProps = !!prepared?.size;
+  const canPickUp = useMemo(() => readFloor && hasProps ? pickupArea(readFloor()) : undefined,
+    [readFloor, hasProps]);
+  const fallPaths = useMemo(() => canPickUp && prepared
+    ? reachableFalls(prepared, canPickUp) : prepared, [prepared, canPickUp]);
   const knockPlans = props.trailKnock && fallPaths;
   const rugs = useMemo(() => readFloor?.().rugs ?? buildRugSurfaces({ objects }), [readFloor, objects]);
   const windows = useMemo(() => objects.filter(object => isWindowLightSource(object.modelId)), [objects]);
@@ -1305,7 +1311,7 @@ function Scene(props: Props) {
   const catShape = useSphereShape(.40 * props.world.catScale);
   const catBody = useRigidBody({ id: 'cat', mass: 0, shape: catShape, origin: offset ? translated(props.world.home, offset) : props.world.home, world: catPresent ? world : undefined });
   useEffect(() => { catBody?.setKinematic(true); }, [catBody]);
-  const airflow = useMemo(() => roomAirflowSources(objects), [objects]);
+  const airflow = useMemo(() => roomAirflowSources(geometry), [geometry]);
   const visible = active && !props.paused;
   // Keep lighting current while preparing/sliding rooms, with motion paused.
   const lightingActive = active && (!props.paused || props.transitioning === true || !painted);
@@ -1558,7 +1564,7 @@ function Scene(props: Props) {
   {eatingFeeder && !reduceMotion && <NativeFoodSpill key={`${props.activityKey}:${eatingFeeder.instanceId}:${eatingFeeder.modelId}`} object={eatingFeeder} active={visible} animationTime={catAnimationTime}/>}
   {drawings.map(({ page, instanceId }) => <NativePageDrawing key={page.id} page={page} instanceId={instanceId}
     register={registerPickEntities} editingObject={scenePreview} mark={pencil}/>)}
-  {readFloor && <NativeHousehold cleanup={cleanup} pencil={pencil} onDraw={onDraw} onPower={onPower} controls={props.householdControls} registerPickEntities={registerPickEntities} catLanding={catLanding} leafFall={leafFall} viewport={lastFocus} puzzleClock={props.puzzleClock} onLine={props.onHouseholdLine} appliances={appliances} readFloor={readFloor} trafficLanes={trafficLanes} cat={catPosition} clock={props.worldClock}
+  {readFloor && <NativeHousehold cleanup={cleanup} pencil={pencil} onDraw={onDraw} onPower={onPower} controls={props.householdControls} registerPickEntities={registerPickEntities} catLanding={catLanding} leafFall={leafFall} viewport={lastFocus} invitations={props.invitations} onLine={props.onHouseholdLine} appliances={appliances} readFloor={readFloor} trafficLanes={trafficLanes} cat={catPosition} clock={props.worldClock}
     active={visible && painted && !editing} reduceMotion={reduceMotion}/>}
   {renderCat && props.featherTouch && <NativeGuidedFeather position={guidedFeatherPosition} scale={props.world.catScale}/>}
   {renderCat && <NativeCatActor stopTrail={props.stopTrail} trailAnchor={props.trailAnchor} viewport={hasSurroundings ? lastFocus : undefined} readFloor={readFloor} trafficLanes={trafficLanes} apartmentOffset={offset} petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={actorEpoch ? catKey + ":trail:" + actorEpoch : catKey} initialHeading={props.initialCatHeading} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} trailContacts={trailContacts} captureTrailContacts={!!(props.onTrailHit || knockPlans?.size)} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}
