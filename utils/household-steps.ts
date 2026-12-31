@@ -1,5 +1,6 @@
 import gaits from '@/constants/household-gaits.json';
 import type { FridgeStep, Trip } from '@/utils/household';
+import { firstStepRelease, firstStepShift, steppingSway } from '@/utils/household-balance';
 import type { Person } from '@/utils/household-day';
 import { FLOOR_Y, type Vec3 } from '@/utils/native-room-geometry';
 
@@ -161,7 +162,9 @@ export function planWalk(trip: Trip, first: number, heading?: number, id: Person
     Math.abs(angleDelta(direction(path[first], path[end]) - trip.facing)) > 2.65;
   const start = bedside ? trip.facing : heading;
   const close = start !== undefined && end === first + 1 ? closeApproach(trip, first, start, length) : undefined;
-  const walk = { id, first, end, length, steps, distance: 0, close };
+  // Cruising speed, needed to turn distance back into time on the first step.
+  const pace = Math.min(baseWalkSpeed(id) * (trip.paceScale ?? 1), 0.51 + 0.33 * smooth((length - 0.39) / 0.48));
+  const walk = { id, first, end, length, steps, distance: 0, close, pace, centre: false };
   const marks: { p: Vec3; yaw: number; d: number }[] = [];
   if (close && start !== undefined) {
     marks.push({ p: path[first], yaw: start, d: 0 }, { p: path[end], yaw: start + close.yaw, d: length });
@@ -202,7 +205,13 @@ export function planWalk(trip: Trip, first: number, heading?: number, id: Person
   const turn = angleDelta(marks[0].yaw - (heading ?? marks[0].yaw));
   const opening = angleDelta(direction(path[first], marks[1].p) - marks[0].yaw);
   const lead = Math.abs(opening) > 0.25 ? Math.sign(opening) : Math.abs(turn) > 0.015 ? Math.sign(turn) : 0;
-  return { ...walk, marks, settle: 0, lead };
+  // Only a walk that ends standing can recentre early. Before a corner
+  // or a final pivot the same leg keeps the weight for the next step.
+  const centre =
+    end === path.length - 1 &&
+    trip.activity !== 'greet' &&
+    Math.abs(angleDelta(trip.facing - marks[steps].yaw)) <= 0.015;
+  return { ...walk, marks, settle: 0, lead, centre };
 }
 export type Walk = ReturnType<typeof planWalk>;
 
@@ -247,7 +256,7 @@ export function closingStep(actor: { walk?: Walk; clip: string; previousClip: st
 // A footprint is in the actor's local glTF frame, in unscaled rig units.
 // Yaw belongs to the footprint, so the shoe stays facing the same point
 // in the room while the pelvis turns above it.
-type Footprint = { x: number; z: number; lift: number; yaw: number; roll: number; airborne?: number; flex?: number };
+type Footprint = { x: number; z: number; lift: number; yaw: number; roll: number; airborne?: number; flex?: number; centre?: boolean };
 export type Feet = Footprint[];
 
 function stepIndex(walk: Walk) {
@@ -282,7 +291,7 @@ export function redirectWalk(trip: Trip, walk: Walk, route: (from: Vec3) => Vec3
   if (rest.close || Math.abs(angleDelta(direction(tail[0], tail[1]) - anchor.yaw)) > blend) {
     // When the new goal is behind us, finish the loaded step and brake
     // at its landing before turning. Never replace a moving stance.
-    return { path, walk: { ...walk, marks, length: anchor.d, steps: through, end: next } };
+    return { path, walk: { ...walk, marks, length: anchor.d, steps: through, end: next, centre: false } };
   }
   for (const mark of rest.marks.slice(1)) {
     const prev = marks[marks.length - 1];
@@ -292,7 +301,7 @@ export function redirectWalk(trip: Trip, walk: Walk, route: (from: Vec3) => Vec3
   }
   return {
     path,
-    walk: { ...walk, marks, length: anchor.d + rest.length, steps: marks.length - 1, end: rest.end },
+    walk: { ...walk, marks, length: anchor.d + rest.length, steps: marks.length - 1, end: rest.end, centre: false },
   };
 }
 
@@ -301,6 +310,75 @@ export function walkStart(id: Person, lead = 0) {
   // Half a cycle separates the two leading feet. When starting
   // straight from rest each resident favours a different foot.
   return (lead || (id === 'mia' ? -1 : 1)) > 0 ? 0.8 : 0.3;
+}
+
+// Speed builds at 2.4 m/s² in `advanceResident`. Reading time back from
+// distance keeps the muscle response in step with the feet at any frame
+// rate, and holds it still if the path is blocked.
+function firstStepTime(walk: Walk) {
+  'worklet';
+  const { distance, pace } = walk;
+  const ramp = (pace * pace) / 4.8;
+  return distance < ramp ? Math.sqrt(distance / 1.2) : pace / 2.4 + (distance - ramp) / pace;
+}
+
+// Hold both shoes down until the hips have unloaded the free foot. A
+// short step has less room, so its foot leaves before the load is gone.
+function firstLift(walk: Walk) {
+  'worklet';
+  const seconds = firstStepRelease(walk.id);
+  return Math.min(0.08, (1.2 * seconds * seconds) / walk.marks[1].d);
+}
+
+// Bring the pelvis back between the feet as the last shoe comes down, in
+// one movement that continues through the blend out of the walk. It used
+// to park over the old support, stop, and only then drift to the middle.
+const CLOSE = 0.22;
+const RELEASE = 0.26;
+function lastStepSway(actor: Stepping) {
+  'worklet';
+  const { walk, clip, previousClip, fade, phase } = actor;
+  const walking = clip === 'walk' || clip === 'carry';
+  const leaving = previousClip === 'walk' || previousClip === 'carry';
+  let time = 0;
+  if (walk) {
+    if (!walk.centre || (!walking && !leaving)) return 0;
+    // Braking is a constant 2.4 m/s², so distance gives the time left.
+    time = -Math.sqrt(Math.max(0, walk.length - walk.distance) / 1.2);
+    if (time <= -CLOSE) return 0;
+  } else if (walking) {
+    // Final frame of the walk. A corner ends in the same pose.
+    if (!actor.feet?.[0].centre) return 0;
+  } else {
+    if (clip === 'turn' || !leaving) return 0;
+    // Both feet are down only at the two contact phases. Leave a walk
+    // which was replaced in the middle of a step to the plain blend.
+    if (Math.abs((phase % 0.5) - 0.3) > 1e-6) return 0;
+    time = RELEASE * (0.5 - Math.sin(Math.asin(1 - 2 * fade) / 3));
+  }
+  const wanted = 1 - smooth((time + CLOSE) / (CLOSE + RELEASE));
+  // Blocked in the last step, the correction leaves with the walk pose.
+  const shown = walking ? fade : 1 - fade;
+  const change = walk || walking ? shown * (wanted - 1) * (1 - (walk?.settle ?? 0)) : wanted - shown;
+  return change * gaits.walk.sway * Math.sin(2 * Math.PI * phase);
+}
+
+type Stepping = { walk?: Walk; clip: string; previousClip: string; fade: number; phase: number; feet?: Feet };
+
+// Sideways pelvis correction in metres. Replaces the clip's sway with the
+// simulated body shift over the first step, then hands back to the clip.
+export function firstStepSway(actor: Stepping, id: Person) {
+  'worklet';
+  const { walk, clip, previousClip, fade, phase } = actor;
+  const closing = lastStepSway(actor);
+  if (!walk || walk.close || !walk.distance) return closing;
+  const weight = (1 - smooth((walk.distance / walk.marks[1].d - 0.35) / 0.5)) * (1 - walk.settle);
+  if (!weight) return closing;
+  const shown =
+    clip === 'walk' || clip === 'carry' ? fade : previousClip === 'walk' || previousClip === 'carry' ? 1 - fade : 0;
+  const support = walkStart(id, walk.lead) < 0.5 ? 1 : -1;
+  const sway = shown * gaits.walk.sway * Math.sin(2 * Math.PI * phase);
+  return closing + weight * (support * firstStepShift(id, firstStepTime(walk)) - sway);
 }
 
 // Round the change of angular velocity around a footprint. The two
@@ -424,7 +502,7 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
   const start = walkStart(id, walk.lead);
   const supportIndex = (beat + (start < 0.5 ? 1 : 0)) % 2;
   const span = 1 - gaits.walk.stance;
-  const from = Math.max(0, beat - span),
+  const from = beat ? beat - span : firstLift(walk),
     to = Math.min(walk.steps, beat + span);
   let u = Math.min(1, Math.max(0, (cycle - from) / (to - from)));
   // During the final braking step, distance falls quadratically with
@@ -486,7 +564,10 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
     const curve = passing ? 4 * w * (1 - w) : 0;
     const x = a.x + (b.x - a.x) * w + (mid.x - (a.x + b.x) * 0.5) * curve + side * 5 * arc * arc * amplitude;
     const z = a.z + (b.z - a.z) * w + (mid.z - (a.z + b.z) * 0.5) * curve;
-    const yaw = a.yaw + (b.yaw - a.yaw) * w + (mid.yaw - (a.yaw + b.yaw) * 0.5) * curve;
+    // As the trailing heel rises, turn the free toe toward the new
+    // direction so it clears the corner. Keep both contacts unchanged.
+    const toeIn = 0.25 * arc * arc * smooth((roll - 0.25) / 0.4);
+    const yaw = (a.yaw + (b.yaw - a.yaw) * w + (mid.yaw - (a.yaw + b.yaw) * 0.5) * curve) * (1 - toeIn);
     // At a bend the toe can sweep across the other heel even when
     // the ankles clear. Guide only the free shoe past the support.
     const cs = Math.cos(stance.yaw),
@@ -521,6 +602,7 @@ export function walkPose(trip: Trip, id: Person, walk: Walk) {
     });
   }
   settleFeet(feet, id, supportIndex, walk.settle);
+  if (walk.centre) feet[0].centre = true;
   const phase = (start + cycle / 2) % 1;
   return { position: p, heading, next, feet, phase, bend, preview };
 }
@@ -544,6 +626,15 @@ export function turnDuration(angle: number) {
   'worklet';
   const arc = Math.abs(angle);
   return turnPairs(angle) === 2 ? 0.7 + 0.44 * arc : Math.max(0.52, 0.29 + 0.51 * arc);
+}
+
+/** Pelvis shift for a pivot or a close approach, in metres. */
+export function transferSway(id: Person, turn?: Turn, walk?: Walk) {
+  'worklet';
+  if (turn) return steppingSway(id, turnDuration(turn.angle) / turnPairs(turn.angle));
+  if (!walk?.close) return 0;
+  // `closeApproach` peaks at 4/3 of the average speed.
+  return steppingSway(id, (4 * walk.length) / (3 * walk.close.pace * walk.close.pairs));
 }
 
 // A reversal takes four alternating steps, with continuous rotation

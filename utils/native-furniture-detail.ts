@@ -1,4 +1,5 @@
-import type { Entity, Scene } from 'react-native-filament';
+import { effectInView, type effectBounds, type RoomViewport } from '@/utils/native-room-camera';
+import type { Entity, Scene, FilamentAsset } from 'react-native-filament';
 import type { ISharedValue } from 'react-native-worklets-core';
 
 export type FurnitureDetail = {
@@ -54,4 +55,50 @@ export function drawInterior(scene: Scene, detail: FurnitureDetail, open: boolea
   if (!detail.inside.length || open === detail.open.value) return;
   detail.open.value = open;
   if (detail.visible.value) applyMask(scene, detail, (detail.hidden.value & FINE) | (open ? 0 : INSIDE), false);
+}
+
+export type FurnitureDraw = {
+  id: number;
+  asset: FilamentAsset;
+  bounds: ReturnType<typeof effectBounds>;
+  visible: ISharedValue<boolean>;
+  detail?: FurnitureDetail;
+};
+
+export type FurnitureCull = { bounds: string; mask: string; wide: boolean; revision: number };
+
+// Each entry, bounds field and visibility flag is a native proxy. Snapshot
+// only numbers in registry order. Discard the cache on *any* registry change.
+// Ordinary pans then touch native handles only at a visibility boundary.
+export function cullFurniture(scene: Scene, items: FurnitureDraw[], viewport: RoomViewport,
+  wide: boolean, previous?: FurnitureCull, revision = 0): FurnitureCull {
+  'worklet';
+  if (previous && (previous.revision !== revision || previous.mask.length !== items.length)) previous = undefined;
+  let boxes: FurnitureDraw['bounds'][];
+  if (previous) boxes = JSON.parse(previous.bounds);
+  else {
+    boxes = [];
+    for (const item of items) {
+      const { left, right, top, bottom } = item.bounds;
+      boxes.push({ left, right, top, bottom });
+    }
+  }
+  const priorMask = previous?.wide === wide ? previous.mask : undefined;
+  let mask = '';
+  for (let i = 0; i < boxes.length; i++) {
+    const draw = effectInView(boxes[i], viewport);
+    const bit = draw ? '1' : '0';
+    mask += bit;
+    if (priorMask?.[i] === bit) continue;
+    const item = items[i];
+    if (!item.asset.isValid) continue;
+    const changed = draw !== item.visible.value;
+    if (changed) {
+      if (draw) scene.addAssetEntities(item.asset);
+      else scene.removeAssetEntities(item.asset);
+      item.visible.value = draw;
+    }
+    if (draw && item.detail) drawDetail(scene, item.detail, wide, changed);
+  }
+  return previous && mask === priorMask ? previous : { bounds: previous?.bounds ?? JSON.stringify(boxes), mask, wide, revision };
 }

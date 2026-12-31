@@ -8,6 +8,10 @@ import bpy
 from mathutils import Quaternion, Vector
 
 from native_gltf import compact_buffer_views
+from resident_spine import bind_posture
+from resident_hair import bind_hair
+from resident_sleeves import bind_sleeves
+from resident_fingers import bind_fingers, bind_wrist_seams
 
 # Frames inclusive at 60 fps. Locomotion is sampled by distance, not time.
 CLIPS = json.loads(Path('constants/household-clips.json').read_text())
@@ -350,34 +354,6 @@ def gesture(rig,t,wave):
     rig['Forearm'+str(-side)].rotation_euler.x=-.22*reach
 
 
-def sip(rig, pose, t):
-    # Solve the shoulder and elbow to the near rim of the cup. Keep the
-    # paper cup upright until it reaches the mouth, then tilt at the wrist.
-    shoulder, elbow, wrist = rig['Sleeve1'], rig['Forearm1'], rig['Cup']
-    head = rig['Head']
-    head.rotation_euler = (.14*pose, 0, .19*pose)
-    face = HEAD['mia' if shoulder.location.x < 40 else 'alex']
-    lips = Vector((0, -HEAD['lipForward'], EYE_HEIGHT - face['lipBelowEyes']))
-    mouth = head.location + head.rotation_euler.to_quaternion() @ lips
-    tilt = Quaternion((1,0,0), -pose*(.17+.28*sin(pi*t)**6))
-    goal = mouth - tilt @ Vector((-16, 1, 28)) - shoulder.location
-    # The elbow lies on the intersection of two spheres around the wrist
-    # and shoulder. Choose the outward, lowered side of that circle.
-    a,b = elbow.location.length, wrist.location.length
-    axis = goal.normalized()
-    pole = Vector((.59, -.75, -.85))
-    offset = (a*a - b*b + goal.length_squared) / (2 * goal.length)
-    joint = axis * offset + (pole - axis * pole.dot(axis)).normalized() * math.sqrt(max(0,a*a - offset*offset))
-    arm = elbow.location.rotation_difference(joint)
-    fore = wrist.location.rotation_difference(goal - joint)
-    # Blend in joint space to arc the hand out clear of the jacket.
-    upper = Quaternion().slerp(arm, pose)
-    lower = Quaternion().slerp(arm.inverted() @ fore, pose)
-    shoulder.rotation_euler = upper.to_euler()
-    elbow.rotation_euler = lower.to_euler()
-    wrist.rotation_euler = ((upper @ lower).inverted() @ tilt).to_euler()
-
-
 EFFECTS = {'Drops','Steam','Suds'}
 PROPS = {'Bowl','Paper','Spoon','Mug','Laptop','Broom','BroomHandle','Can','Book','Phone','Sketchpad','Pencil',
          'PlateA','PlateB','FoodA','SpoonA','SpoonB','Rack','LinenShelf','BrushCup',
@@ -568,12 +544,31 @@ def daily(rig,action,t):
         if action=='talkWave':
             weight*=smooth((t-.3)/.1)
         voice=smooth(local*5)*smooth((1-local)*5)*weight
-        nod=sin(phase*5)*(.04+.09*(1-voice))
-        head.rotation_euler.x=weight*((-.14 if f else .16)+nod)
-        head.rotation_euler.z=weight*.11*sin(phase*2)
-        side=-1 if f else 1
-        hand(side,(side*(79+12*sin(phase*4)),-93,65+18*sin(phase*5)),voice)
-        hand(-side,(-side*56,-50,21),voice*.62)
+        # Alex explains with one broad beat and acknowledges the reply
+        # slowly. Mia tips her head to listen, then answers in two beats.
+        # All cues are in source seconds, including the greeting variant.
+        def beat(start, peak, end):
+            return smooth((8*t-start)/(peak-start))*smooth((end-8*t)/(end-peak))
+        if f:
+            listen=beat(.78,1.67,3.54)
+            nod=.126*beat(2.94,3.16,3.49)+.047*beat(3.43,3.58,3.82)
+            accent=beat(4.48,4.91,5.48)+.72*beat(6.11,6.49,7.22)
+            head.rotation_euler.x=weight*(-.14+nod-.069*accent)
+            head.rotation_euler.z=weight*(.062*listen-.115*beat(4.12,4.66,5.43)+.052*accent)
+            head.rotation_euler.y=weight*(.115*listen-.058*accent)
+            chest.rotation_euler.x=weight*(.058*listen-.025*accent)
+            hand(-1,(-67-21*accent,-87-14*accent,51+32*accent),voice)
+            hand(1,(51,-61,32),voice*(.42+.42*accent))
+        else:
+            listen=beat(4.04,5.31,7.7)
+            nod=.142*beat(5.72,6.06,6.54)
+            accent=beat(.47,1.48,2.95)
+            head.rotation_euler.x=weight*(.16+nod-.052*accent+.042*beat(3.13,3.41,3.79))
+            head.rotation_euler.z=weight*(.108*beat(.24,.91,2.2)-.078*listen)
+            head.rotation_euler.y=weight*(-.072*listen+.046*accent)
+            chest.rotation_euler.x=weight*(.046*listen+.032*accent)
+            hand(1,(75+19*accent,-91-15*accent,56+25*accent),voice)
+            hand(-1,(-55,-48,19),voice*.52)
         return
     if action=='hug':
         # Step forwards, reach around the opposite shoulder and settle.
@@ -693,7 +688,9 @@ def daily(rig,action,t):
         head.rotation_euler.x=-.3*down
     elif action in ('phone','photo'):
         call=action=='phone'
-        p=Vector((53,-14,head.location.z+EYE_HEIGHT-21) if call else (9,-125,162*r+6*sin(phase*2)))
+        phone=HEAD['phone']
+        p=Vector((phone['side'],-phone['forward'],head.location.z+EYE_HEIGHT-phone['belowEyes'])
+                 if call else (9,-125,162*r+6*sin(phase*2)))
         hand(1,p+Vector((7,0,-9)))
         if call:
             hands_at(rig,-1,grip+Vector((-32,4,2)),1-weight)
@@ -714,6 +711,9 @@ def daily(rig,action,t):
         chest.rotation_euler.z=-side*.17*swivel
         chest.rotation_euler.y=side*(.06*load-.062*sin(pi*recline))
         chest.location.y-=1.4*breath
+        # As the trunk reclines local +Y points into the pillow. The
+        # smaller occiput and hair need another 8 rig units of reach.
+        head.location.y+=8*recline
         head.rotation_euler.x=.44-.17*smooth(u/.86)+.16*sin(pi*recline)-.03*recline
         head.rotation_euler.y=.25*(1-smooth(u/.85))
         head.rotation_euler.z=-side*.32*swivel+(-.23 if f else .16)*smooth((u-5.22)/.78)
@@ -785,7 +785,13 @@ def daily(rig,action,t):
     elif action in ('book','rest'):
         seated=sit(rig,t,f)
         if action=='rest':
-            breath=seated*sin(phase*2)
+            # Lead with the left shoulder on Mia's way up and ease
+            # through a shallower lean. Keep the pelvis and foot IK intact.
+            if f:
+                hinge=chest.rotation_euler.x-.075*seated
+                chest.rotation_euler.x-=.16*hinge
+                chest.rotation_euler.z+=(-.17 if t>.5 else .10)*hinge
+            breath=seated*(sin(phase*1.63+.73) if f else sin(phase*2))
             chest.rotation_euler.x-=.023*breath
             chest.location.z+=1.55*breath
             # Keep looking ahead through the transfer. Let the hands
@@ -795,6 +801,9 @@ def daily(rig,action,t):
             head.rotation_euler.y=.25*seated
             for s in (-1,1):
                 palm=Vector((s*(34+25*hinge),-94-60*hinge,32+25*hinge))
+                if f:
+                    palm.x+=s*hinge*(15 if s<0 else 6)
+                    palm.y-=hinge*(23 if s<0 else 5)
                 hand(s,chest.rotation_euler.to_quaternion().inverted() @ palm,seated)
                 rig['Sleeve'+str(s)].rotation_euler.x-=hinge*(1-seated)*.80
             return
@@ -844,7 +853,14 @@ def standing_load(rig,action,t):
         side=sin(tau*3*t-.36)
     elif action=='water':
         side=.65*sin(pi*t)
-    elif action in ('work','sketch','talk','talkWave'):
+    elif action in ('talk','talkWave'):
+        # Independent centres of pressure. Mia goes back to her other
+        # foot as she takes the floor. Alex settles on the right to listen.
+        if rig['Sleeve1'].location.x<40:
+            side=.45-.95*smooth((t-.18)/.21)+.82*smooth((t-.60)/.17)
+        else:
+            side=-.46+1.24*smooth((t-.34)/.31)
+    elif action in ('work','sketch'):
         side=.63*sin(tau*2*t-.38)
     else:
         side=.42*sin(tau*t)+(.48 if action in ('coffee','cook','serve','shelf') else -.24)
@@ -855,7 +871,8 @@ def standing_load(rig,action,t):
     for s in (-1,1):
         pelvis(rig,s,1.35*shift,.62*shift*load)
         plant(rig,s)
-        rig['Sleeve'+str(s)].location.z+=load*(.75*sin(tau*2*t-.38)-.57*s*side)
+        shrug=.61*side if action in ('talk','talkWave') else .75*sin(tau*2*t-.38)
+        rig['Sleeve'+str(s)].location.z+=load*(shrug-.57*s*side)
 
 
 def animate(rig,dog):
@@ -1018,6 +1035,11 @@ def trim_holds(dest):
         c['sampler']=indices[c['sampler']]
     if dest.stem in ('alex','mia'):
         bind_limbs(doc,binary,dest.stem=='mia')
+        bind_sleeves(doc,binary)
+        bind_posture(doc,binary,dest.stem=='mia',EYE_HEIGHT)
+        bind_fingers(doc,binary,dest.stem=='mia')
+        bind_wrist_seams(doc,binary,dest.stem=='mia')
+        bind_hair(doc,binary,dest.stem=='mia')
     doc['buffers'][0]['byteLength']=len(binary)
     header=json.dumps(doc,separators=(',',':')).encode()
     header+=b' '*(-len(header)%4)
@@ -1026,7 +1048,7 @@ def trim_holds(dest):
     compact_buffer_views(dest)
 
 
-def finger_poses(piece,side,parts):
+def finger_poses(piece,side,parts,skin=None):
     # Work in wrist space. Bend progressively from knuckles to fingertips.
     # A thin handle needs an opposing thumb and a less curled index finger.
     basis=piece.shape_key_add(name='Basis')
@@ -1049,6 +1071,20 @@ def finger_poses(piece,side,parts):
                 curl=radius*(1-cos(angle))+over*sin(angle)
                 shape.data[i].co+=Vector((-side*curl,(1.5-digit)*depth*.065,
                                           depth-radius*sin(angle)-over*cos(angle)))
+        # A one-piece hand stores its digit and the share of the thumb per vertex.
+        for i,(digit,thumb) in enumerate(skin or ()):
+            z=basis.data[i].co.z
+            depth=max(0,-z-2)
+            index=max(0,1-digit)
+            bend=1.64+.12*digit
+            if pinch:
+                bend+=(.91-bend)*index
+            angle=bend*min(1,depth/13)
+            radius,over=13/bend,max(0,depth-13)
+            curl=radius*(1-cos(angle))+over*sin(angle)
+            finger=Vector((-side*curl,(1.5-digit)*depth*.065,depth-radius*sin(angle)-over*cos(angle)))
+            oppose=Vector((-side*(6 if pinch else 4),4 if pinch else 1,3))*smooth((10-z)/16)
+            shape.data[i].co+=finger.lerp(oppose,thumb)
 
 
 def garment_folds(piece,knit,night):
@@ -1192,6 +1228,9 @@ def joint_fold(piece,pivot,knee,mia):
     fold=piece.shape_key_add(name='Bend',from_mix=False)
     gather=piece.shape_key_add(name='Gather',from_mix=False)
     compression=piece.shape_key_add(name='Compression',from_mix=False)
+    if mia and not knee:
+        from sleeve_fit import knit_fit
+        knit = knit_fit(piece.name.startswith('Night '))
     for i,v in enumerate(basis.data):
         x,y,z=v.co-pivot
         if abs(z)>=46:
@@ -1207,6 +1246,15 @@ def joint_fold(piece,pivot,knee,mia):
         q=z-.21*x
         r=(math.exp(-((q-15)/7)**2)-.82*math.exp(-((q-24)/6)**2))
         gather.data[i].co+=Vector((x*.102,y*.115,-1.7))*r*(.46+.54*inside)
+        if mia and not knee:
+            # Gather trails Bend. An opposing pair of offsets lets a
+            # softer fold travel towards the cuff as elbow tension eases.
+            flank = smooth(.5 + math.copysign(1, pivot.x) * x / 34)
+            line = z - knit.bias * y
+            roll = math.exp(-((line + 11)/6)**2) - math.exp(-((line + 2)/6)**2)
+            offset = Vector((x, y, 0)).normalized() * (knit.travel * flank * roll)
+            gather.data[i].co += offset
+            fold.data[i].co -= .5 * offset
         # On a deep bend pull the crowded inside edge towards the
         # pivot, moving the fullness to either side of the joint.
         squeeze=math.exp(-(z/19)**2)
@@ -1259,18 +1307,20 @@ def bind_limbs(doc,binary,mia):
             for key in [link+side+suffix+' surface','Night '+link+side+' surface'+suffix]:
                 node=nodes[by_name[key]]
                 node['skin']=len(doc['skins'])-1
-                attrs=doc['meshes'][node['mesh']]['primitives'][0]['attributes']
-                pos=doc['accessors'][attrs['POSITION']]
-                view=doc['bufferViews'][pos['bufferView']]
-                start=view.get('byteOffset',0)+pos.get('byteOffset',0)
-                weights=[]
                 span=joint_span(link=='Thigh',mia)
-                for i in range(pos['count']):
-                    h=struct.unpack_from('<f',binary,start+i*view.get('byteStride',12)+4)[0]-y
-                    w=smooth(abs(h)/span)
-                    weights.append((w if h>0 else 0,1-w,w if h<0 else 0,0))
-                attrs['JOINTS_0']=add([(0,1,2,0)]*len(weights),'VEC4','B')
-                attrs['WEIGHTS_0']=add(weights,'VEC4')
+                # The facing and lining are primitives of their own finish.
+                for part in doc['meshes'][node['mesh']]['primitives']:
+                    attrs=part['attributes']
+                    pos=doc['accessors'][attrs['POSITION']]
+                    view=doc['bufferViews'][pos['bufferView']]
+                    start=view.get('byteOffset',0)+pos.get('byteOffset',0)
+                    weights=[]
+                    for i in range(pos['count']):
+                        h=struct.unpack_from('<f',binary,start+i*view.get('byteStride',12)+4)[0]-y
+                        w=smooth(abs(h)/span)
+                        weights.append((w if h>0 else 0,1-w,w if h<0 else 0,0))
+                    attrs['JOINTS_0']=add([(0,1,2,0)]*len(weights),'VEC4','B')
+                    attrs['WEIGHTS_0']=add(weights,'VEC4')
 
 
 def duvet_support(mia,ankle):
@@ -1415,7 +1465,14 @@ def duvet_folds(piece, mia):
         draw.data[i].co.z+=.044*arch*hem*sin(8*y+3*across)*(1-.68*tail)
 
 
-def export(name,root,index,col,rig,output=Path('assets/3d/household')):
+# Roughness, metal and glow per finish. Everything else uses the palette.
+SURFACES={
+    'skin':(.64,0,0),'hair':(.88,0,0),'gloss':(.22,0,0),'eye':(.07,0,0),
+    'glint':(.4,0,.9),'metal':(.28,.8,0),'lens':(.1,0,0),'shade':(.34,0,0),'cloth':(.86,0,0),'knit':(.9,0,0),
+}
+
+
+def export(name,root,index,col,rig,output=Path('assets/3d/household'),bake=True):
     # A single vertex-coloured primitive per moving joint keeps draw calls
     # independent of the number of buttons, curls, laces and other details.
     bpy.context.view_layer.update()
@@ -1427,14 +1484,44 @@ def export(name,root,index,col,rig,output=Path('assets/3d/household')):
     material.roughness=.69
     material.use_backface_culling=False
     kit=[]
+    # Heads mix skin, hair, eyes and glass. Every finish is one shared slot, so
+    # a joint adds at most one primitive per finish it really uses.
+    slots={}
+    def slot(finish):
+        if finish not in slots:
+            if finish not in SURFACES:
+                return material
+            tone=material.copy()
+            tone.name=name+' '+finish
+            bsdf=tone.node_tree.nodes.get('Principled BSDF')
+            rough,metal,glow=SURFACES[finish]
+            bsdf.inputs['Roughness'].default_value=rough
+            bsdf.inputs['Metallic'].default_value=metal
+            if glow:
+                bsdf.inputs['Emission Color'].default_value=(1,1,1,1)
+                bsdf.inputs['Emission Strength'].default_value=glow
+            if finish=='skin':
+                # Warm lift in the shadows stands in for light passing through skin.
+                bsdf.inputs['Emission Color'].default_value=(1,.42,.27,1)
+                bsdf.inputs['Emission Strength'].default_value=.1
+            if finish in ('hair','cloth','knit'):
+                from cafe_heads import dress
+                dress(tone,{'cloth':'wool'}.get(finish,finish),.6 if finish=='cloth' else 1,tint=False)
+                bsdf.inputs['Specular IOR Level'].default_value=.25
+            if finish=='lens':
+                tone.surface_render_method='BLENDED'
+                bsdf.inputs['Alpha'].default_value=.99
+            slots[finish]=tone
+        return slots[finish]
     for key,joint in rig.items():
-        verts,faces,colors=[],[],[]
-        digits=[]
+        finishes=[]
+        verts,faces,colors,corners=[],[],[],[]
+        digits,skin=[],None
         # Shape keys are local to the source meshes. Missing channels (hair,
         # studs, corneas) keep the base coordinates in the merged primitive.
         shapes={}
         if key in ('Head','Night Head'):
-            shapes={name:[] for name in ('Smile','CheekLift','BrowLift','PartLips')}
+            shapes={name:[] for name in ('Smile','CheekLift','BrowLift','PartLips','Blink','Bare')}
         elif key=='Night Eyes':
             shapes={'Blink':[],'CheekLift':[]}
         for piece in list(joint.children):
@@ -1456,8 +1543,13 @@ def export(name,root,index,col,rig,output=Path('assets/3d/household')):
                 points.extend(piece.matrix_local@v.co for v in coords)
             verts.extend([piece.matrix_local@v.co for v in data.vertices])
             faces.extend([tuple(begin+i for i in p.vertices) for p in data.polygons])
+            layer=data.uv_layers.active
+            corners.extend([c for v in layer.data for c in v.uv] if layer else [0.]*(2*len(data.loops)))
+            finishes.extend([slot(piece.get('finish'))]*len(data.polygons))
             if 'digit' in piece or piece.name.startswith('Thumb'):
                 digits.append((begin,len(verts),piece.get('digit',-1)))
+            if 'Digit' in data.attributes:
+                skin=list(zip(*([v.value for v in data.attributes[k].data] for k in ('Digit','Opposed'))))
             bpy.data.objects.remove(piece,do_unlink=True)
         if not verts:
             continue
@@ -1470,11 +1562,17 @@ def export(name,root,index,col,rig,output=Path('assets/3d/household')):
             mist.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value=.99
             data.materials.append(mist)
         else:
-            data.materials.append(material)
+            # Skin comes first: contact checks read the leading primitive.
+            used=sorted(set(finishes),key=lambda m:(not m.name.endswith(' skin'),m.name.endswith(' lens'),m.name))
+            for tone in used:
+                data.materials.append(tone)
+            data.polygons.foreach_set('material_index',[used.index(m) for m in finishes])
         data.polygons.foreach_set('use_smooth',[True]*len(faces))
         tint=data.color_attributes.new(name='Tint',type='BYTE_COLOR',domain='POINT')
         tint.data.foreach_set('color',[v for c in colors for v in c])
         data.color_attributes.active_color=tint
+        if any(corners):
+            data.uv_layers.new(name='UVMap').data.foreach_set('uv',corners)
         piece=bpy.data.objects.new(joint.name+' surface',data)
         col.objects.link(piece)
         garment=key.removeprefix('Night ')
@@ -1485,7 +1583,7 @@ def export(name,root,index,col,rig,output=Path('assets/3d/household')):
             child=garment.replace('Thigh','Shin').replace('Sleeve','Forearm')
             joint_fold(piece,rig[child].location,knee,name=='Mia')
         elif key in ('Cup','Palm-1'):
-            finger_poses(piece,1 if key=='Cup' else -1,digits)
+            finger_poses(piece,1 if key=='Cup' else -1,digits,skin)
         elif shapes:
             piece.shape_key_add(name='Basis')
             for channel,points in shapes.items():
@@ -1532,6 +1630,9 @@ def export(name,root,index,col,rig,output=Path('assets/3d/household')):
         for key in list(rig):
             if key in PROPS:
                 bpy.data.objects.remove(rig.pop(key),do_unlink=True)
+    if not bake:
+        # The other resident still needs the names this one has taken.
+        return
     scene=bpy.context.scene
     scene.frame_start,scene.frame_end=0,max(end for _,end in actions(index==2).values())
     scale=bpy.data.objects.new(name,None)
@@ -1551,29 +1652,3 @@ def export(name,root,index,col,rig,output=Path('assets/3d/household')):
         export_format='GLB',export_animation_mode='SCENE',export_anim_scene_split_object=False,export_frame_range=True,
         export_frame_step=3 if index==2 else 1,export_try_sparse_sk=False,export_morph_animation=False,export_vertex_color='ACTIVE',export_force_sampling=True)
     trim_holds(dest)
-
-
-def portrait_motion(rig, index):
-    """Six-second loop for the full-detail standing Blender scene."""
-    scene = bpy.context.scene
-    scene.render.fps = 24
-    scene.frame_start, scene.frame_end = 1, 144
-    head = rig['Head']
-    for frame in range(1, 146, 2):
-        t = (frame - 1) / 144
-        if index == 2:
-            nod = smooth(t*6) * smooth((1-t)*6)
-            head.rotation_euler = (-.24*nod, .35*sin(t*tau)*nod, -.39*nod)
-            rig['Tail'].rotation_euler.y = .65*sin(10*tau*t)
-            for s in (-1, 1):
-                rig['Ear'+str(s)].rotation_euler.y = -.22*sin(t*tau-.4)*nod
-            moving = ['Head', 'Tail', 'Ear1', 'Ear-1']
-        else:
-            local = (6*t - (.32 if index else 1.94)) / 3.65
-            pose = smooth(3*local)*smooth(3*(1-local))
-            sip(rig, pose, local)
-            head.rotation_euler.z += (1-pose)*.25*sin(tau*t)
-            moving = ['Head', 'Sleeve1', 'Forearm1', 'Cup']
-        for key in moving:
-            rig[key].keyframe_insert(data_path='rotation_euler', frame=frame)
-    scene.frame_set(1)

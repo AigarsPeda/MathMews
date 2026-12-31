@@ -2,40 +2,28 @@
 
 The current apartment models and menu portraits for Alex and Mia come from the [café character generator](cafe/README.md). See the [editable scene](cafe/residents.blend) and [full-length preview](cafe/standing.png). The game loads both people from `assets/3d/household/cafe/`. Use the café instructions to regenerate them.
 
-## Earlier character designs and shared motion
+## Shared motion
 
-[faces.blend](faces.blend) contains the previous portraits. The `Alex` and `Mia` collections use a sculpt adapted from [Blender Studio Human Base Meshes 1.4.1](https://mirror.blender.org/demo/asset-bundles/human-base-meshes/) (Head - Stylized, CC0). Keep the origin on the eye line. The exporter places each portrait relative to its `Head` pivot. It reads the `Tint` vertex colours and the `surface` property on each mesh. The sample neck is a fitting guide. The moving neck belongs to the chest. The older seated, standing and anatomy files below are snapshots.
-
-Review the [neutral and smiling portraits](../../docs/art/household-faces.md) before exporting. In the Shape Keys panel of each Face mesh, `Smile` draws the mouth corners back, `CheekLift` raises the cheeks and `PartLips` reveals the stylized upper teeth. Use `BrowLift` on both brows. On Lids and Upper lid, use the same `CheekLift` value as the face multiplied by one minus `Blink`. Set all keys to zero before saving. To reproduce the settled greeting from `facialPose`, set Smile to 0.75, CheekLift to 0.6375, BrowLift to 0.46 and PartLips to 0.54. For the casual expression use 0.20, 0.17, 0.10 and 0 respectively. Speech uses a separate opening envelope. The individual upper teeth stay fixed to the head while the lip rims slide over them. Check a full blink, the mouth corners in profile and the lip contact with the cup after any edit.
-
-Open [anatomy.blend](anatomy.blend) for the in-place walk sampled after the game solves the feet, shoulders and arms. Press Space to preview 181 frames at 60 fps. Each resident has separate collections for bones, muscle volumes, landmarks and motion data. Use the two profile cameras for the head and neck. The [comparison and rebuild instructions](../../docs/art/household-head-posture.md) explain which landmarks come directly from the game and which shapes are illustrative.
-
-Open `household.blend` for the seated portrait or `standing.blend` for the six-second studio loop (frames 1–144 at 24 fps). Each character is a separate collection. The named empties are joint pivots. The coloured meshes, camera and studio lights remain editable. Press Space in the standing scene to preview the motion.
-
-The archived portraits show Mia in the **Medus** outfit. The game exports separate `Pullover` and `Blazer` surfaces on the chest. Each top, including the night variant, has sixteen dense shapes. Keep them in the order defined in `garment_folds`. The first four lift the left and right sides for walking and sitting. The fifth wraps the back hem towards the seat during a bend. Two reach shapes move the armholes with the shoulders. The next pair twists the waist towards the leading hip. Shapes ten and eleven gather the fabric diagonally on the shorter side between ribs and hips. Raising the arm straightens the same side. The next four move the front, right, back and left edges of the hem. The last shape flattens the back against a mattress. The collar stays fixed while the hem, petals and fastening move together. Fine knit ribs are only modelled in the studio scenes.
+The game exports separate `Pullover` and `Blazer` surfaces on the chest. Each top, including the night variant, has sixteen dense shapes. Keep them in the order defined in `garment_folds`. The first four lift the left and right sides for walking and sitting. The fifth wraps the back hem towards the seat during a bend. Two reach shapes move the armholes with the shoulders. The next pair twists the waist towards the leading hip. Shapes ten and eleven gather the fabric diagonally on the shorter side between ribs and hips. Raising the arm straightens the same side. The next four move the front, right, back and left edges of the hem. The last shape flattens the back against a mattress. The collar stays fixed while the hem, petals and fastening move together.
 
 The hem uses a ring of four damped springs in `utils/household-fabric.ts`. After solving contacts, set the world transform of the actor before sampling chest motion. Project acceleration and gravity onto each moving panel. Limit the rear panel against the bed and transfer the remaining compression to `Back pressure`. The bed surface and attachment positions are in world metres. Keep the 35 mm displacement at full influence in sync with `garment_folds`. Retain the state between activities and reset it when returning from culling or changing layers.
 
 The `Waist` pivot follows the line between the two thigh sockets and carries the seat of the trousers. It changes with the trousers during dressing. The sockets tilt about their midpoint on single support while the chest follows a little later in the opposite direction. Keep the sole targets at their rest width when editing this motion. During a reach, move the shoulder before solving the elbow and hand. In `utils/native-household-cloth.ts` sample the final pose after both solves. A damped twist lets the hem follow the hips after each change of direction. The knit settles a little more slowly than the jacket.
 
-In the mobile GLBs each sleeve and trouser leg is a continuous skin. `bind_limbs` assigns the upper pivot, a half-angle `Fold` pivot and the lower pivot to the rings of the mesh. The cuff follows the wrist position independently of palm rotation. After solving hand and foot contacts, refresh the pivots with `drapeJoint` and update the bone matrices. The `Bend` shape follows the joint and `Gather` relaxes more slowly. Apply `Compression` immediately inside a tight bend so the sleeve or trouser leg can clear the joint. Relax the compressed crease over time as the limb straightens. Switch the skinned surfaces in the Filament scene when dressing. Scaling those entities alone leaves the skin visible.
+In the mobile GLBs each sleeve and trouser leg is a continuous skin. `bind_limbs` assigns the upper pivot, a half-angle `Fold` pivot and the lower pivot to the rings of the mesh. The cuff follows the wrist position independently of palm rotation. After solving hand and foot contacts, refresh the pivots with `drapeJoint` and update the bone matrices. The `Bend` shape follows the joint and `Gather` relaxes more slowly. Apply `Compression` immediately inside a tight bend so the sleeve or trouser leg can clear the joint. Relax the compressed crease over time as the limb straightens. On sleeves, append `Armhole`, `Lateral bend` and `Overhead` in that order. Use `garmentJointWeights` to sample the final shoulder and elbow transforms and update the cloth filters once per frame. Switch the skinned surfaces in the Filament scene when dressing. Scaling those entities alone leaves the skin visible.
 
-## Build earlier designs and shared assets from the repository root
+## Build the shared assets from the repository root
 
-These commands use Blender 5.3. On macOS the executable is usually `/Applications/Blender.app/Contents/MacOS/Blender`.
+These commands use Blender 5.3. On macOS the executable is usually `/Applications/Blender.app/Contents/MacOS/Blender`. `household.py` writes `maple.glb` and `props.glb` under `assets/3d/household`. The [café instructions](cafe/README.md) build Alex and Mia.
 
 ```sh
-blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py -- final
-blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py -- standing final
-blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py -- mobile
+blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household.py
 node scripts/check-household.mjs
 node scripts/check-household-poses.mjs
 node scripts/check-household-bedtime.mjs
 ```
 
-The first two commands replace the corresponding Blender scene and generate an ignored PNG preview alongside it. Save manual edits separately before rebuilding. Omit `final` for quick stills in `HOUSEHOLD_REVIEW` (defaults to `/tmp/bp-house`).
-
-The mobile build uses the same procedural source, reduces the fleece and seam detail and merges meshes by joint using vertex colours. It writes three animated characters and one shared `props.glb` under `assets/3d/household`. Each character has a single 60 fps timeline with keys every third frame.
+The build merges meshes by joint using vertex colours. Each character has a single 60 fps timeline with keys every third frame.
 
 The mobile adults have a separate chest, shoulder and wrist pivots. Import the GLBs at 60 fps to inspect a full stride in place. For a ground-contact review, translate the root along glTF +Z (Blender −Y) by `stride` for Alex or `miaStride` for Mia in the matching section of `constants/household-gaits.json`. Alex and Mia always walk indoors, including when carrying objects. The run clip remains available in the models. The jump includes its own vertical motion.
 
@@ -65,7 +53,7 @@ The final five shapes move the padding above the fitted duvet near the chest, ri
 
 Run `node scripts/check-household-bedtime.mjs` to check the wrist path, binding, mattress hem and pleat spacing on both beds. It measures the pyjama hem at every sample and the full shirt at 12 Hz while reclining. It samples the deformed triangles over the sleeves during release and over the legs and socks as the edge passes at 20 Hz. Check both the outside and the lining when changing the thickness. Unload the arch over the toes only after the edge has crossed them. Check the reverse path when waking up.
 
-The same check compares ring areas on both outfits during five movements. When a sleeve narrows between two bones, inspect the rings on either side of the elbow. The `Compression` shape uses the same `joint_span` as the skin weights to restore fullness in this region. Keep the centre crease and cuff independent of that adjustment.
+The same check compares ring areas on both outfits during ten movements, including the free wave and stretch. When a sleeve narrows between two bones, inspect the rings on either side of the elbow. The `Compression` shape uses the same `joint_span` as the skin weights to restore fullness in this region. Keep the centre crease and cuff independent of that adjustment.
 
 The fridge check samples both actors at 30 Hz with all five models, both hinge sides and extra cabinet heights. It measures joint clearance against the moving door, checks the pulling hand against the handle and keeps the carried bowl clear of the swept area. Run `node scripts/check-fridges.mjs` to check the native hinge callback and the saved manual opening.
 
@@ -96,4 +84,3 @@ The following interfaces keep character presentation and task selection independ
 
 - `useHouseholdActor` loads the same character for a room or a standalone scene. A `HouseholdOutfit` selects a compatible GLB, garment surface and relaxation time. Keep the rig names, clip timings and four garment targets consistent across variants.
 - `queueHouseholdTask` returns the updated schedule. Feed it to `nextBeat` after the current scene. Requests wait behind outstanding jobs and item returns. A task for both people can request a conversation or a shared rest.
-- `reactionPose` samples the existing jump, wave, talk and look clips for feedback or a short performance. Time is in seconds. Pass its sample to animation zero on the standalone model. Reduced motion resolves immediately to a still pose. Future game events can sequence these beats without changing apartment inventory or advancing the story.

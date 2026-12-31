@@ -25,7 +25,7 @@ import { roomSupportGroup } from '@/utils/room-support';
 import { RoomActivityNotice } from '@/components/pet/RoomActivityNotice';
 import { NativePlantTargets } from '@/components/pet/NativePlantTargets';
 import { NativeRoomEditor } from "@/components/pet/NativeRoomEditor";
-import { projectWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject } from "@/utils/native-room-world";
+import { catScreenPoint, FLOOR_Y, projectWorld, unprojectFloor, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject } from "@/utils/native-room-world";
 import { roomPlacementStatus, roomItemAnchor } from '@/utils/room-item-placement';
 import { lampSwitchPosition } from '@/utils/native-lamp-light';
 import { fireplaceLightPosition } from '@/utils/native-fireplace';
@@ -59,7 +59,7 @@ import type { CatToyId } from "@/constants/cat-toys";
 import { getPlacedToyDisplaySize } from "@/constants/cat-toys";
 import { canScaleDecorationDown, canScaleDecorationUp, getPlacedDecorationDragSize, getPlacedDecorationHitSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped, supportsWallFit } from "@/constants/decoration-variants";
 import { GameColors } from "@/constants/game";
-import { ROOM_OBJECT_SCALE } from "@/constants/room-scale";
+import { roomObjectScale } from "@/constants/room-scale";
 import { PetDisplay } from "@/pet-display/components/PetDisplay";
 import type { PetPlaybackState } from "@/pet-display/types";
 import type { PetType } from "@/types/game";
@@ -124,14 +124,15 @@ export function PetStage(props: PetStageProps) {
     homeRoomId = DEFAULT_HOME_ROOM_ID, homeRoomNames, onVisitHomeRoom, catHomeRoomId = homeRoomId, roomVisible = true, roomEntry,
     sceneSlide, onOpenStore, nativeSceneMounted = true, name, petType, catSkinId, stats, wisdom, roomId, floorId,
     roomPetOffset, bedId, roomBedOffset, bedRotationDegrees, placedToys, placedDecorations,
-    roomActivityBlocked = false, onFeed, onRoomActivityFailure, onPlay, speechMessage, playback, compact = false,
+    onFeed, onRoomActivityFailure, onPlay, speechMessage, playback, compact = false,
     onPetPress, onRoomPetOffsetChange, onRoomBedOffsetChange, onPlacedToyOffsetChange,
     onPlacedDecorationOffsetChange, onSetRoomItemRotation, onFlipPlacedDecorationWall,
     onTogglePlacedDecorationPower, onAimPlacedSpotlight, onOpenMathStats, onAnimationComplete, onStepComplete,
   } = props;
   const {
+    roomActivityBlocked,
     petSceneX, petSceneY, displayWidth, reduceMotion, catPresent, decorating, usesNativeCat, nativeRendering,
-    petMode, viewport, careView, sceneX, sceneY, sceneScale, editingFrame, speechHeight, zoom, avatarWidth,
+    topDown, petMode, viewport, careView, sceneX, sceneY, sceneScale, editingFrame, speechHeight, zoom, avatarWidth,
     setAvatarWidth, simpleGraphics, handleSceneReady, t, canSendCatToRoom, snap, clearLivePosition, layerOrder,
     bedSource, bedSize, nativeHitPositions, decorationsById, toysById, movingItem, releasedRoomDrag, editingObject,
     draggingRoomItem, dragPosition, roomGesture, setViewport, petControls, featherTouch,
@@ -143,11 +144,11 @@ export function PetStage(props: PetStageProps) {
   } = stage;
   const {
     nativeWorld, livePosition, visualNativeWorld, prepareNativeDrag, stopNativeDrag, moveNativeItem,
-    commitNativeDrag, discardNativeDrag, cancelMove, rotationPlacement, placement, resolveRotation, commitObjects,
+    commitNativeDrag, discardNativeDrag, cancelMove, rotationPlacement, getPlacement, resolveRotation, commitObjects,
     editingIds, openRotation, resizeSelection, nudgeItem,
   } = layout;
   const {
-    mealProgress, roomActivity, activityScale, activityFacing, playingId, handleCatTap, handleRoomTouch, catDepthY,
+    mealProgress, roomActivity, activityScale, activityFacing, playingId, nativePosition, interruptHere, handleRoomTouch, catDepthY,
     objectX, objectY, handleFloorTap, entryPosition, activityOptions, sparkCaught, commandAttention, completeNativeStep,
     releaseSofaBall, handleNativeObjectPosition, updateNativeHeight, activeBall, stopActivity, blockedActivity,
     clearBlockedActivity,
@@ -176,8 +177,10 @@ export function PetStage(props: PetStageProps) {
       catHeadX.set(Number.NaN); catHeadY.set(Number.NaN);
     };
   }, [catHeadX, catHeadY, eating]);
-  const handleNativePetPosition = useCallback((point: { x: number; y: number; headX?: number; headY?: number }) => {
+  const catHeight = useSharedValue(FLOOR_Y);
+  const handleNativePetPosition = useCallback((point: { x: number; y: number; height?: number; headX?: number; headY?: number }) => {
     petSceneX.set(point.x); petSceneY.set(point.y);
+    catHeight.set(point.height ?? FLOOR_Y);
     if (headTracking.current === 'off') return;
     // A model without a head joint keeps the ring over the body.
     const x = point.headX ?? point.x, y = point.headY ?? point.y - displayWidth * .2;
@@ -186,7 +189,7 @@ export function PetStage(props: PetStageProps) {
     headTracking.current = 'following';
     catHeadX.set(glide ? withTiming(x, glide) : x);
     catHeadY.set(glide ? withTiming(y, glide) : y);
-  }, [catHeadX, catHeadY, displayWidth, petSceneX, petSceneY, reduceMotion]);
+  }, [catHeadX, catHeadY, catHeight, displayWidth, petSceneX, petSceneY, reduceMotion]);
   const activityPlayback = useMemo<PetPlaybackState | null>(() => {
     const step = roomActivity?.plan.steps[roomActivity.stepIndex];
     if (!step) return null;
@@ -221,13 +224,15 @@ export function PetStage(props: PetStageProps) {
       : { x: 0, y: 0, scale: 1 };
     // Park even an empty room at its own center before pausing its renderer.
     if (!roomVisible || (!canFocus && !petting)) { careView.set(wide); return; }
+    // The first petting frame can precede the new room's screen report.
+    const contact = petting && nativePosition.current;
     const focus = care ? frameCatCare(viewport.width, viewport.height, displayWidth,
       { x: sceneX.get(), y: sceneY.get(), scale: sceneScale.get() },
-      { x: petSceneX.get(), y: petSceneY.get() },
+      contact ? catScreenPoint(contact, { width: viewport.width, catScale: nativeWorld.catScale }) : { x: petSceneX.get(), y: petSceneY.get() },
       bowlX !== undefined && bowlY !== undefined ? { x: bowlX, y: bowlY } : undefined) : wide;
     careView.set(reduceMotion ? focus : withTiming(focus, { duration: care ? 540 : 420 }));
   }, [apartment, roomVisible, bowlX, bowlY, canFocus, care, careView, displayWidth, petting, reduceMotion, petSceneX, petSceneY,
-    sceneScale, sceneX, sceneY, viewport.height, viewport.width]);
+    nativePosition, nativeWorld.catScale, sceneScale, sceneX, sceneY, viewport.height, viewport.width]);
   const careOverlayStyle = useAnimatedStyle(() => {
     const focus = careView.get();
     return { transform: [{ translateX: focus.x }, { translateY: focus.y }, { scale: focus.scale }] };
@@ -261,7 +266,7 @@ export function PetStage(props: PetStageProps) {
   const receiveLine = useCallback((line: HouseholdLine | undefined) => {
     const changed = lineKey.current !== line?.key;
     if (line) {
-      const p = projectWorld(translated(line.point, apartmentOffset(homeRoomId), -1), viewport.width);
+      const p = projectWorld(translated(line.point, apartmentOffset(homeRoomId), -1), viewport.width, topDown);
       speakerX.set(changed ? p.x : withTiming(p.x, { duration: 67, easing: Easing.linear }));
       speakerY.set(changed ? p.y : withTiming(p.y, { duration: 67, easing: Easing.linear }));
     }
@@ -269,7 +274,7 @@ export function PetStage(props: PetStageProps) {
       lineKey.current = line?.key;
       setDialogue(line);
     }
-  }, [homeRoomId, speakerX, speakerY, viewport.width]);
+  }, [homeRoomId, speakerX, speakerY, viewport.width, topDown]);
   const dialogueHeight = useSharedValue(0);
   const measureDialogue = useCallback((event: LayoutChangeEvent) => {
     dialogueHeight.set(event.nativeEvent.layout.height);
@@ -296,11 +301,15 @@ export function PetStage(props: PetStageProps) {
       ? { opacity: 1, transform: [{ translateX: box.left }, { translateY: box.top }] }
       : { opacity: 0, transform: [{ translateX: -2 * SPEECH_WIDTH }, { translateY: 0 }] };
   });
+  const catCentre = .94 * nativeWorld.catScale;
+  const overhead = topDown && !guidingFeather && !care;
   const speechPositionStyle = useAnimatedStyle(() => {
     const camera = projectedCamera.get();
     const x = camera.x + petSceneX.get() * camera.scale
       + (SPEECH_ANCHOR_X - displayWidth / 2) * sceneScale.get() - SPEECH_TAIL_X;
-    const y = camera.y + (petSceneY.get() - displayWidth * .2) * camera.scale
+    const anchorY = overhead ? projectWorld(unprojectFloor({ x: petSceneX.get(), y: petSceneY.get() },
+      catHeight.get() + catCentre, viewport.width), viewport.width, true).y : petSceneY.get();
+    const y = camera.y + (anchorY - displayWidth * .2) * camera.scale
       - displayWidth * .22 * (camera.scale - sceneScale.get()) - speechHeight.get();
     const close = careView.get().scale > 1.1;
     const left = close ? Math.max(4, Math.min(viewport.width - SPEECH_WIDTH - 4, x)) : x;
@@ -363,7 +372,7 @@ export function PetStage(props: PetStageProps) {
           loop={Boolean(roomActivity && !["curlUp", "jumpOn", "jumpOff"].includes(roomActivity.plan.steps[roomActivity.stepIndex].animation ?? ""))}
           width={displayWidth}
           transparentBackground={usesNativeCat}
-          onPress={compact && usesNativeCat ? undefined : onPetPress}
+          onPress={compact && usesNativeCat || !onPetPress ? undefined : () => onPetPress()}
           onAnimationComplete={roomActivity ? undefined : onAnimationComplete}
           onStepComplete={roomActivity ? undefined : onStepComplete}
         />
@@ -375,20 +384,31 @@ export function PetStage(props: PetStageProps) {
   useEffect(() => {
     if (simpleGraphics && nativeSceneMounted && viewport.width > 0) handleSceneReady();
   }, [handleSceneReady, nativeSceneMounted, simpleGraphics, viewport.width]);
+  const { onCreateTrail } = props;
   const catCommandActions = useMemo<RoomItemMenuAction[]>(() => {
     if (!compact || !usesNativeCat || !catPresent || decorating) return [];
     const actions: RoomItemMenuAction[] = [];
     const essentials = "essentials", travel = "travel", play = "play";
-    if (onPetPress) actions.push({ label: t("home.pet"), icon: "paw", section: essentials, onPress: handleCatTap,
-      disabled: roomActivityBlocked || Boolean(roomActivity) });
+    if (onPetPress) actions.push({ label: t("home.pet"), icon: "paw", section: essentials,
+      onPress: () => apartmentStore ? interruptHere(() => onPetPress(nativePosition.current ?? nativeWorld.home)) : onPetPress(),
+      disabled: roomActivityBlocked || (!apartmentStore && !!roomActivity) });
+    const canDraw = apartmentStore && onCreateTrail;
+    if (canDraw) actions.push({
+      label: t("home.trail.create"), icon: "play", section: essentials,
+      disabled: roomActivityBlocked,
+      onPress: () => interruptHere(() => onCreateTrail(homeRoomId, nativeWorld, nativePosition.current ?? nativeWorld.home)),
+    });
     const commands = ROOM_COMMANDS.flatMap(command => {
+      // These destinations are drawn on the trail. Keep the commands
+      // on the furniture itself and in modes without a trail editor.
+      if (canDraw && (command.kind === "sofaSit" || command.kind === "islandSit")) return [];
       const target = roomCommands.targets.get(command.kind);
       if (!target || (command.kind === "bowlEat" && !onFeed)) return [];
       const { instanceId, ...action } = describeCommand(command, target, true);
       return [{ ...action, onPress: () => startRoomCommand(command.kind, instanceId) }];
     });
     actions.push(...commands.filter(action => action.section === essentials));
-    if (canSendCatToRoom) actions.push(...HOME_ROOM_IDS.filter(id => id !== catHomeRoomId).map(id => ({
+    if (canSendCatToRoom && !canDraw) actions.push(...HOME_ROOM_IDS.filter(id => id !== catHomeRoomId).map(id => ({
       label: t("home.goToRoom", { room: homeRoomName(id, homeRoomNames, t) }), icon: HOME_ROOM_ICONS[id],
       section: travel,
       disabled: roomActivityBlocked || roomActivity?.plan.kind === "roomTravel",
@@ -406,7 +426,8 @@ export function PetStage(props: PetStageProps) {
     })));
     return actions;
   }, [roomCommands, compact, catPresent, catHomeRoomId, homeRoomNames, canSendCatToRoom,
-    decorating, handleCatTap, handleRoomTouch, onFeed, onPetPress, onPlay, roomActivity, roomActivityBlocked,
+    decorating, interruptHere, handleRoomTouch, onFeed, onPetPress, onPlay, roomActivity, roomActivityBlocked,
+    apartmentStore, onCreateTrail, homeRoomId, nativeWorld, nativePosition,
     describeCommand, startRoomCommand, t, usesNativeCat]);
 
   const roomPetLayer = useMemo(() =>
@@ -440,7 +461,7 @@ export function PetStage(props: PetStageProps) {
 
   // Stationary hit targets keep their saved anchors while a selected item moves.
   const editingAnchors = useMemo(() => decorating ? Object.fromEntries(nativeWorld.objects.map(object =>
-    [object.instanceId, roomItemAnchor(object, viewport.width)])) : undefined, [decorating, nativeWorld, viewport.width]);
+    [object.instanceId, roomItemAnchor(object, viewport.width, topDown)])) : undefined, [decorating, nativeWorld, viewport.width, topDown]);
   // Flat sprites use the furniture's draw depth so a sofa cannot hide its ball.
   const supportDepth = useCallback((object?: NativeRoomObject) => {
     if (!simpleGraphics || !object?.supportId) return undefined;
@@ -451,17 +472,17 @@ export function PetStage(props: PetStageProps) {
       const owner = nativeWorld.objects.find(entry => entry.instanceId === ownerId);
       if (!owner) break;
       const size = owner.scale * viewport.width * NATIVE_MODEL_CATALOG[owner.modelId].renderScale / ROOM_SPAN;
-      depth = Math.max(depth, roomItemAnchor(owner, viewport.width).y + size * getRoomObjectDepthAnchor(owner.modelId) + visited.size * .5);
+      depth = Math.max(depth, roomItemAnchor(owner, viewport.width, topDown).y + size * getRoomObjectDepthAnchor(owner.modelId) + visited.size * .5);
       ownerId = owner.supportId;
     }
     return depth;
-  }, [simpleGraphics, nativeWorld, viewport.width]);
+  }, [simpleGraphics, nativeWorld, viewport.width, topDown]);
   const currentBeat = roomActivity?.plan.steps[roomActivity.stepIndex];
   const spark = roomActivity?.plan.spark && currentBeat && !currentBeat.native?.blocked && !reduceMotion
     && !currentBeat.returnHome && (roomActivity.stepIndex === 0 || currentBeat.animation === 'playPounce')
-    ? projectWorld(roomActivity.plan.spark, viewport.width) : undefined;
+    ? projectWorld(roomActivity.plan.spark, viewport.width, topDown) : undefined;
   const queuedSpark = !reduceMotion && roomActivity && commandAttention?.queuedSparkFor === roomActivityStepKey(roomActivity)
-    ? projectWorld(commandAttention.target, viewport.width) : undefined;
+    ? projectWorld(commandAttention.target, viewport.width, topDown) : undefined;
   const followsSwat = currentBeat?.chaseReleasedBall || (roomActivity && roomActivity.plan.steps[roomActivity.stepIndex - 1]?.sofaBallRoll);
   const spriteRollId = simpleGraphics && (currentBeat?.sofaBallRoll?.ballId || (followsSwat && roomActivity?.plan.targetInstanceId));
   const rollingSprite = useMemo(() => ({ x: objectX, y: objectY }), [objectX,objectY]);
@@ -492,15 +513,15 @@ export function PetStage(props: PetStageProps) {
     }
 
     const object = nativeWorld.objects.find(entry => entry.instanceId === item.instanceId);
-    const anchor = editingAnchors?.[item.instanceId] ?? (object?.supportId ? roomItemAnchor(object, viewport.width) : nativeHitPositions[item.instanceId]);
+    const anchor = editingAnchors?.[item.instanceId] ?? (object?.supportId ? roomItemAnchor(object, viewport.width, topDown) : nativeHitPositions[item.instanceId]);
     if (item.kind === "decoration") {
       const saved = decorationsById.get(item.instanceId);
       if (!saved) return null;
       const placed = fitToViewport(saved, viewport.width, stage.nativeWorldOptions.sizeScale, stage.nativeWorldOptions.backWallEnd);
 
       const spriteId = getPlacedDecorationSpriteId(placed);
-      const decorationSize = moderateScale(getPlacedDecorationDragSize(placed) * ROOM_OBJECT_SCALE);
-      const hitSize = moderateScale(getPlacedDecorationHitSize(placed) * ROOM_OBJECT_SCALE);
+      const decorationSize = getPlacedDecorationDragSize(placed) * roomObjectScale(viewport.width);
+      const hitSize = getPlacedDecorationHitSize(placed) * roomObjectScale(viewport.width);
 
       return (
         <DraggableRoomPet
@@ -527,7 +548,7 @@ export function PetStage(props: PetStageProps) {
     if (!placed) return null;
 
     const toyId = item.toyId as CatToyId;
-    const toySize = moderateScale(getPlacedToyDisplaySize(placed) * ROOM_OBJECT_SCALE);
+    const toySize = getPlacedToyDisplaySize(placed) * roomObjectScale(viewport.width);
 
     return (
       <DraggableRoomPet
@@ -549,7 +570,7 @@ export function PetStage(props: PetStageProps) {
     );
   }), [layerOrder, compact, usesNativeCat, bedSource, editingAnchors, bedId, props.bedColor, bedSize, roomBedOffset,
     onCommitRoomEdit, onRoomBedOffsetChange, clearLivePosition, livePosition, roomItemDragProps,
-    simpleGraphics, decorationsById, nativeHitPositions, nativeWorld, onPlacedDecorationOffsetChange,
+    simpleGraphics, decorationsById, topDown, nativeHitPositions, nativeWorld, onPlacedDecorationOffsetChange,
     toysById, onPlacedToyOffsetChange, supportDepth, viewport.width, stage.nativeWorldOptions.sizeScale, stage.nativeWorldOptions.backWallEnd, spriteRollId, rollingSprite]);
 
   // Only the selected target needs a fresh preview anchor. Reuse the other JSX
@@ -557,8 +578,8 @@ export function PetStage(props: PetStageProps) {
   const visibleRoomItemLayers = decorating && movingItem ? roomItemLayers.map((layer, index) => {
     if (!layer || !isSameRoomLayerItem(layerOrder[index], movingItem)) return layer;
     const id = roomItemId(movingItem);
-    const savedPoint = selectedObject ? roomItemAnchor(selectedObject, viewport.width) : undefined;
-    const releasedAnchor = releasedRoomDrag?.id === id
+    const savedPoint = selectedObject ? roomItemAnchor(selectedObject, viewport.width, topDown) : undefined;
+    const releasedAnchor = releasedRoomDrag?.id === id && releasedRoomDrag.topDown === topDown
       && editingObject.value?.instanceId !== id && savedPoint
       && Math.hypot(savedPoint.x - releasedRoomDrag.anchor.x, savedPoint.y - releasedRoomDrag.anchor.y) > .5
       ? releasedRoomDrag.anchor : undefined;
@@ -584,14 +605,14 @@ export function PetStage(props: PetStageProps) {
     const item = layerOrder.find(entry => entry.kind === "decoration" && entry.instanceId === object.instanceId);
     const actions = item && roomItemMenus.get(item);
     if (!position || !item || !actions) return null;
-    const point = projectWorld(position, viewport.width);
+    const point = projectWorld(position, viewport.width, topDown);
     const size = Math.max(32, Math.min(56, viewport.width * .07 * object.scale));
     return <RoomActionMenu key={`lamp-switch:${object.instanceId}`} label={fireplace ? itemLabel(item) : t('home.lampSwitch', { name: itemLabel(item) })}
       actions={actions} size={{ width: size, height: size }}
       style={{ position: 'absolute', left: viewport.width / 2 + point.x - size / 2, top: viewport.height / 2 + point.y - size / 2 }}>
       <View pointerEvents="none" style={{ width: size, height: size }}/>
     </RoomActionMenu>;
-  }), [compact, nativeRendering, decorating, onTogglePlacedDecorationPower, nativeWorld, layerOrder, roomItemMenus, viewport.width, viewport.height, itemLabel, t]);
+  }), [compact, nativeRendering, decorating, onTogglePlacedDecorationPower, nativeWorld, layerOrder, roomItemMenus, viewport.width, viewport.height, topDown, itemLabel, t]);
 
   const showEditor = editorTab !== null;
   const quickPick = decorating && roomVisible && !movingItem && !showEditor && !!onPlaceStoredItem;
@@ -648,7 +669,7 @@ export function PetStage(props: PetStageProps) {
               <Text pointerEvents="none" style={styles.graphicsHint}>{t('recovery.graphicsHint')}</Text>
             </> : null}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted ? <Pressable style={StyleSheet.absoluteFill} onPress={handleFloorTap} accessible={false}>
-              <ApartmentRoom store={apartmentStore} activity={activityOptions} editingY={editingFrame.y}
+              <ApartmentRoom store={apartmentStore} topDown={overhead} activity={activityOptions} editingY={editingFrame.y}
                 x={sceneX} y={sceneY} centerAtZoom={stage.centerAtZoom} menu={menuFor}>
               <NativeRoomScene onHouseholdLine={receiveLine} petting={petting ? petControls : undefined} careView={careView} manualScale={sceneScale} featherTouch={guidingFeather ? featherTouch : undefined} homeRoomId={homeRoomId} pickerRef={nativePicker} worldClock={worldClock} editingObject={editingObject} previewReset={previewReset} dragMotion={dragMotion} dragBase={dragBase} spotlightAim={spotlightAim} entryId={roomEntry?.id} initialCatPosition={entryPosition} onSceneReady={handleSceneReady} world={visualNativeWorld} roomId={roomId} floorId={floorId} skinId={catSkinId} catPresent={catPresent} paused={!roomVisible} transitioning={!!sceneSlide} editing={decorating}
               apartmentArea={apartmentArea}
@@ -669,7 +690,7 @@ export function PetStage(props: PetStageProps) {
             {visibleRoomItemLayers}
             {compact ? roomPetLayer : petCluster}
             {guidingFeather && <FeatherDragSurface touch={featherTouch} width={viewport.width} height={viewport.height}/>}
-            {overlayFeedback && <RoomPlacementOverlay visible={!!activeFeedback && !(draggingRoomItem && activeFeedback.rearranging)}
+            {overlayFeedback && <RoomPlacementOverlay topDown={topDown} visible={!!activeFeedback && !(draggingRoomItem && activeFeedback.rearranging)}
               world={nativeWorld} feedback={overlayFeedback} dragMotion={dragMotion} dragBase={dragBase}/>}
             {usesNativeCat && compact && nativeRendering && nativeSceneMounted && decorating && roomVisible &&
               <NativeRoomEditor zoom={zoom} cameraGesture={roomGesture} base={dragBase} motion={dragMotion} measure={measureDrag} prepare={prepareNativeDrag} stop={stopNativeDrag} pick={pickEditingItem} anchor={nativeDragAnchor}
@@ -677,7 +698,7 @@ export function PetStage(props: PetStageProps) {
                 tap={(point, id) => {
                   if (!tapToMove && id) {
                     if (!placementDraft && groupIds.length < 2) setOverlapChoices(ambiguousRoomItems(nativeWorld, id,
-                      { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 }, zoom));
+                      { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 }, zoom, topDown));
                     return;
                   }
                   tapDestination(point.x, point.y);
@@ -806,7 +827,7 @@ export function PetStage(props: PetStageProps) {
                 const root = group?.[0] ?? rotationOrigin;
                 if (root) {
                   setRoomPreview(editingObject, { ...root, editingChildren: group ? group.slice(1) : root.editingChildren });
-                  setPlacementFeedback(placement.feedback(root));
+                  setPlacementFeedback(getPlacement().feedback(root));
                 }
               }
               setRotationPreview(null); setRotationOrigin(undefined);
@@ -842,7 +863,7 @@ export function PetStage(props: PetStageProps) {
             onFitWall={wallLimit === undefined ? undefined : () => resizeSelection(movingItem, 'fit')}
             canGrow={selectedScale === undefined ? undefined : wallLimit !== undefined ? selectedScale < wallLimit - .001
               : canScaleDecorationUp(selectedScale, movingItem.kind === 'decoration' ? movingItem.decorationId : undefined)}
-            canShrink={selectedScale === undefined ? undefined : canScaleDecorationDown(selectedScale)}
+            canShrink={selectedScale === undefined ? undefined : canScaleDecorationDown(selectedScale, movingItem.kind === "decoration" ? movingItem.decorationId : undefined)}
             onQuickTurn={onSetRoomItemRotation ? () => quickTurn(movingItem) : undefined}
             pending={pendingMove || !!placementDraft} placementAllowed={!!activeFeedback && roomPlacementStatus(activeFeedback) === 'ready'}
             onPlace={placePreview} onCancel={cancelMove} onTapMove={nativeRendering ? () => setTapToMove(current => !current) : undefined} tapToMove={tapToMove}

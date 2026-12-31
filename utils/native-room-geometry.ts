@@ -41,13 +41,26 @@ export type ModelMetadata = {
   bathroom?: { kind: BathroomFixtureKind; contact: number[]; sprayHeight?: number };
 };
 export type CollisionBox = { min: Vec3; max: Vec3 };
-type PlacementMetadata = Pick<ModelMetadata, "placementHull" | "collisionBoxes" | "placementBoxes" | "supportSurfaces" | "surfaceUse" | "baseHull" | "wallMountBounds" | "interactionBounds"> & { placementBoxesFrom?: string };
+type PlacementMetadata = Pick<ModelMetadata, "placementHull" | "collisionBoxes" | "supportSurfaces" | "surfaceUse" | "baseHull" | "wallMountBounds" | "interactionBounds"> & { placementBoxes?: string; placementBoxesFrom?: string };
 const derivedPlacement = placementBounds as Record<string, PlacementMetadata>;
+const decodedBoxes = new Map<string, NonNullable<ModelMetadata['placementBoxes']>>();
+function placementBoxesFor(id: string) {
+  const cached = decodedBoxes.get(id);
+  if (cached) return cached;
+  const data = derivedPlacement[id]?.placementBoxes;
+  if (!data) return;
+  const boxes = JSON.parse(data) as NonNullable<ModelMetadata['placementBoxes']>;
+  decodedBoxes.set(id, boxes);
+  return boxes;
+}
 export const NATIVE_MODEL_CATALOG: Record<string, ModelMetadata> = Object.fromEntries(
   Object.entries(catalog as Record<string, ModelMetadata>).map(([id, metadata]) => {
     const derived = derivedPlacement[id];
-    return [id, { ...metadata, ...derived, placementBoxes: derived?.placementBoxesFrom
-      ? derivedPlacement[derived.placementBoxesFrom].placementBoxes : derived?.placementBoxes }];
+    // Worklet snapshots enumerate metadata. Only placement checks need the full mesh boxes.
+    const model = { ...metadata, ...derived,
+      get placementBoxes() { return placementBoxesFor(derived?.placementBoxesFrom ?? id); } };
+    Object.defineProperty(model, 'placementBoxes', { enumerable: false });
+    return [id, model];
   }),
 );
 export const FLOOR_Y = .068;
@@ -57,6 +70,9 @@ export const ROOM_VIEW_HEADING = Math.PI / 4;
 // Match the original room's orthographic camera exactly, including tall viewports.
 export const elevation = 6.1 / Math.hypot(8, 8, 6.1);
 export const vertical = Math.sqrt(1 - elevation * elevation);
+export const TOP_PITCH = 74 * Math.PI / 180;
+export const topElevation = Math.sin(TOP_PITCH);
+export const topVertical = Math.cos(TOP_PITCH);
 export const diagonal = Math.SQRT1_2;
 export type NativeRoomObject = {
   /** Stable room and local ID even when the cat changes the projection origin. */
@@ -99,6 +115,8 @@ export type NativeRoomObject = {
   seatHeading?: number;
   approach?: Vec3;
   collisionBoxes?: CollisionBox[];
+  /** Validated model-space parts for precise cat clearance at rotated seats. */
+  catLocalBoxes?: ModelMetadata['collisionBoxes'];
   leaves?: Vec3[];
   bed?: { surface: Vec3; covered: Vec3 };
   bathroom?: { kind: BathroomFixtureKind; contact: Vec3 };
@@ -116,6 +134,8 @@ export type NativeRoomWorld = {
   homeAnchor?: Vec3;
   /** Keep the cat's torso clear of the loose toy until its first swat. */
   toyClearance?: { center: Vec3; radius: number };
+  /** Loose objects which can yield in flight but still occupy a resting spot. */
+  trailLandingObstacles?: NativeRoomObject[];
   objects: NativeRoomObject[];
 };
 export type CatBrushPass = { from: Vec3; to: Vec3; side: number; instanceId: string };
@@ -129,6 +149,7 @@ export type NativeTravel = {
   brushSide?: number;
   through?: boolean;
   entryMotion?: CatTravelMotion;
+  launch?: import('@/utils/cat-takeoff').CatLaunch;
   arcHeight?: number;
   /** Fore/aft paw spacing on a small support; one is the ordinary stance. */
   stance?: number;
@@ -179,25 +200,26 @@ export type NativeTravel = {
   bathroom?: { instanceId: string; kind: BathroomFixtureKind; phase: BathroomPhase };
 };
 
-export function projectWorld(point: Vec3, width: number): RoomPoint {
+export function projectWorld(point: Vec3, width: number, topDown = false): RoomPoint {
   'worklet';
   const pixels = width / ROOM_SPAN;
   return { x: (point[0] - point[2]) * diagonal * pixels,
-    y: (elevation * (point[0] + point[2]) * diagonal - vertical * (point[1] - .9)) * pixels };
+    y: ((topDown ? topElevation : elevation) * (point[0] + point[2]) * diagonal -
+      (topDown ? topVertical : vertical) * (point[1] - .9)) * pixels };
 }
-export function unprojectFloor(point: RoomPoint, y: number, width: number): Vec3 {
+export function unprojectFloor(point: RoomPoint, y: number, width: number, topDown = false): Vec3 {
   'worklet';
   const pixels = Math.max(1, width) / ROOM_SPAN;
   const difference = point.x / pixels / diagonal;
-  const sum = (point.y / pixels + vertical * (y - .9)) / elevation / diagonal;
+  const sum = (point.y / pixels + (topDown ? topVertical : vertical) * (y - .9)) / (topDown ? topElevation : elevation) / diagonal;
   return [(sum + difference) / 2, y, (sum - difference) / 2];
 }
-export function catScreenPoint(position: Vec3, world: Pick<NativeRoomWorld, 'width' | 'catScale'>): RoomPoint {
+export function catScreenPoint(position: Vec3, world: Pick<NativeRoomWorld, 'width' | 'catScale'>, topDown = false): RoomPoint {
   'worklet';
-  return projectWorld([position[0], position[1] + .94 * world.catScale, position[2]], world.width);
+  return projectWorld([position[0], position[1] + .94 * world.catScale, position[2]], world.width, topDown);
 }
-export function catFloorPoint(point: RoomPoint, world: Pick<NativeRoomWorld, 'width' | 'catScale'>, y = FLOOR_Y): Vec3 {
-  return unprojectFloor(point, y + .94 * world.catScale, world.width).map((v, i) => i === 1 ? y : v) as Vec3;
+export function catFloorPoint(point: RoomPoint, world: Pick<NativeRoomWorld, 'width' | 'catScale'>, y = FLOOR_Y, topDown = false): Vec3 {
+  return unprojectFloor(point, y + .94 * world.catScale, world.width, topDown).map((v, i) => i === 1 ? y : v) as Vec3;
 }
 
 // Read the horizontal cushions in the sofa's own frame. The chaise on

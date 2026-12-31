@@ -150,13 +150,13 @@ for (const id of sofaIds) for (const wallFlipped of [false, true]) {
 }
 console.log(`Verified all ${ids.length} added models, store sections, localized names, purchases, save reloads and sofa sit/sleep routes.`);
 
-// New kitchens use a smaller matching size; existing decoration choices survive.
+// New kitchens use a matching worktop height; existing decoration choices survive.
 const compactKitchenIds = collections.kitchen.filter(id => id.startsWith('kitchenModern') ||
   ['kitchenWallCabinetSage','kitchenWallCabinetOak','kitchenWallCabinetGlass',
     'kitchenSinkCabinet','kitchenRange','kitchenIsland'].includes(id));
 for (const id of compactKitchenIds) {
   const placed = appendPlacedDecoration([], id)[0];
-  assert.equal(placed.scale, id.startsWith('kitchenModernFridge') ? 1.1 : .9, `${id}: kitchen purchase default`);
+  assert.equal(placed.scale, 1.1, `${id}: kitchen purchase default`);
   assert.equal(load('@/constants/decoration-variants').getDecorationDefaultPlacementScale(id), placed.scale, 'Store previews use the purchased size');
   for (const scale of [undefined, .7, .9, 1, 1.5, 2.2]) {
     const save = createDefaultGameSave();
@@ -171,7 +171,7 @@ for (const id of compactKitchenIds) {
     assert.deepEqual(Array.from(after.max), Array.from(before.max));
   }
 }
-console.log('Verified compact kitchen purchase/preview defaults and saved sizes for every finish and shelf type.');
+console.log('Verified matching kitchen purchase/preview defaults and saved sizes for every finish and shelf type.');
 
 // New fridges match the kitchen reference without changing existing saved sizes.
 const fridge = appendPlacedDecoration([], 'kitchenFridge')[0];
@@ -229,7 +229,7 @@ console.log('Verified the 1.8-scale lamp placement, saved resizing, and a straig
 
 // Fresh purchases match the actual bathroom reference. Resizing and legacy
 // placements retain their saved dimensions, including an omitted old scale.
-for (const [id, expectedScale] of [['bathroomBathAni', 1.8], ['bathroomWcAni', 1.3], ...bathtubIds.map(id => [id, 1.8])]) {
+for (const [id, expectedScale] of [['bathroomBathAni', 1.8], ['bathroomWcAni', 1.1], ...bathtubIds.map(id => [id, 1.8])]) {
   const placed = appendPlacedDecoration([], id)[0];
   assert.equal(placed.scale, expectedScale, `${id}: bathroom default size`);
   assert.equal(canFlipWallDecoration(id), true, `${id}: can face either wall`);
@@ -271,11 +271,10 @@ const placements = load('@/utils/room-placement');
 const { createRoomPlacementResolver } = load('@/utils/room-item-placement');
 const roomSpan = 4.7675;
 let measuredItems = 0;
+const physicalSizes = new Map();
 for (const width of [320,390,414,768]) {
-  // Include the room's side margins in the same moderateScale calculation.
-  const deviceFactor = (1 + (width + 32) / 390) / 2;
-  const options = {width,height:width*1.1,petSize:roomSizes.ROOM_CAT_SIZE*deviceFactor,
-    sizeScale:roomSizes.ROOM_OBJECT_SCALE*deviceFactor,decorations:[],toys:[]};
+  const options = {width,height:width*1.1,petSize:roomSizes.roomCatSize(width),
+    sizeScale:roomSizes.roomObjectScale(width),decorations:[],toys:[]};
   const measurements = new Map();
   const measure = (item, label) => {
     const world = native.buildNativeRoomWorld({...options,...item});
@@ -293,6 +292,10 @@ for (const width of [320,390,414,768]) {
       measurements.set(label, { width: dimensions[0], height: dimensions[1], depth: dimensions[2],
         seat: object.seat?.[1] - native.FLOOR_Y, base: object.min[1] - native.FLOOR_Y });
     }
+    const key = label + '/' + Boolean(item.decorations?.[0]?.wallFlipped);
+    const first = physicalSizes.get(key);
+    if (!first) physicalSizes.set(key, dimensions);
+    else assert.ok(dimensions.every((v, i) => Math.abs(v - first[i]) < .001), key + ': physical size changed at ' + width);
     measuredItems++;
     return dimensions;
   };
@@ -346,7 +349,10 @@ const dimensions = id => {
     decorations:appendPlacedDecoration([],id)}).objects[0];
   return object.max.map((value,axis) => value-object.min[axis]);
 };
-const diningHeight = dimensions('kitchenDiningTable')[1], chairHeight = dimensions('kitchenChairMint')[1];
+// The place settings sit above the actual dining surface.
+const diningTable = native.buildNativeRoomWorld({ ...base, width: roomSizes.ROOM_REFERENCE_WIDTH,
+  sizeScale: roomSizes.ROOM_OBJECT_SCALE, decorations: appendPlacedDecoration([], 'kitchenDiningTable') }).objects[0];
+const diningHeight = diningTable.seat[1] - native.FLOOR_Y, chairHeight = dimensions('kitchenChairMint')[1];
 const kitchen = sections.DECORATION_IDS_BY_STORE_TAB.kitchen;
 for (const id of ['kitchenModernIslandSage', 'kitchenBarStoolOak', 'kitchenModernSinkSage',
   'kitchenModernCounterSage', 'kitchenModernInductionSage', 'kitchenModernFridgeSage',

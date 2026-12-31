@@ -1,55 +1,26 @@
-# Public Math Mews website
+# Math Mews public pages
 
-The home, privacy, support and account-deletion pages each have complete English
-and Latvian versions. The language switch preserves the current page. Navigation
-within a language stays in that language. JavaScript updates translations in place,
-preserves scroll position and slides the language indicator. Browser back/forward
-also restores the language. Without JavaScript, the links open the complete static
-translations. No cookies are required.
+Open [the English site](index.html), [Latviešu](lv/index.html) or [Русский](ru/index.html) locally. The deployed root is [GitHub Pages](https://aigarspeda.github.io/MathMews/). A change in this checkout leaves the deployed version untouched.
 
-| Page | English | Latvian |
-| --- | --- | --- |
-| Home | `index.html` | `lv/index.html` |
-| Privacy | `privacy.html` | `lv/privacy.html` |
-| Support | `support.html` | `lv/support.html` |
-| Delete account | `delete-account.html` | `lv/delete-account.html` |
+| Page | English | Latviešu | Русский |
+| --- | --- | --- | --- |
+| Home | [Home](index.html) | [Sākums](lv/index.html) | [Главная](ru/index.html) |
+| Privacy | [Privacy](privacy.html) | [Privātums](lv/privacy.html) | [Приватность](ru/privacy.html) |
+| Support | [Support](support.html) | [Atbalsts](lv/support.html) | [Помощь](ru/support.html) |
+| Account deletion | [Delete account](delete-account.html) | [Konta dzēšana](lv/delete-account.html) | [Удаление аккаунта](ru/delete-account.html) |
 
-The public root is https://aigarspeda.github.io/MathMews/.
-Existing English URLs remain valid for the app and store configuration.
+## Editing
 
-## Edit and generate
+- [Store copy](../release/ios/metadata.json) supplies the game descriptions. [Website copy](../scripts/backend/public-site-content.mjs) contains navigation, support and deletion instructions.
+- [Privacy text](../legal/privacy-policy-content.ts) and [public contacts](../constants/legal.ts) are shared with the app. Only publisher and support fields can be passed from the environment into the site generator.
+- [The generator](../scripts/backend/generate-legal-pages.mjs) writes 12 pages and a sitemap, and copies the existing cat preview. Edit [styles](site.css) and [language navigation](site.js) directly.
+- `npm run release:ios:prepare` refreshes these files and the local store listing. `npm run legal:generate` refreshes just this site. Neither command deploys anything.
+- `node --test scripts/backend/test-public-site.mjs` checks the checked-in site against the source, languages, local links, public contacts and deployment file list.
 
-- Edit website translations in `scripts/backend/public-site-content.mjs`.
-- Edit the shared app/website privacy text in `legal/privacy-policy-content.ts`.
-- Edit the layout in `scripts/backend/generate-legal-pages.mjs`, styling in `docs/site.css` and language switching in `docs/site.js`.
-- Set the public publisher/support fields in the ignored `.env`, then run `npm run legal:generate`.
-- The generator writes eight HTML pages and copies the app's existing cat artwork to `docs/assets/cat.png`.
-- Only the two public identity fields enter the generator. Never commit `.env` or put server credentials in website content.
+Language changes keep the same page. Direct file links work without JavaScript. Over HTTP, the switch preserves history, scroll and the open puzzle answer. No external fonts, analytics scripts or language cookies are needed.
 
-Colors match `GameColors`: cream, coral, turquoise, white and peach borders.
-Typography uses the device's rounded/system sans font with local fallbacks.
-Fonts and cat artwork require no external image/font service.
+## Before publishing
 
-## Outstanding release details
+Follow the [privacy and deletion checklist](../release/ios/App-Privacy.md). Confirm handling times and retention, verify the mailbox, and test the full linked-account deletion path. A mail link only opens a draft. Support must verify ownership, process the request and confirm completion.
 
-Both languages retain a draft notice while publisher identity, support contact,
-child privacy review, deletion timeframe and retention terms remain unconfirmed.
-Missing values have translated placeholders. No email request button appears
-until a valid monitored support address is configured.
-
-A deletion email opens the visitor's mail app. This static website does not submit
-requests or delete accounts. Support must verify ownership, track requests and
-confirm completion. Never request passwords or authentication codes. An account
-ID alone is insufficient proof of ownership. Linked-provider deletion acceptance
-and the final external support process remain release requirements.
-
-## Deploy and check
-
-GitHub Pages uses `.github/workflows/github-pages.yml` on pushes to `main` or
-manual dispatch. Its explicit staging list includes the eight HTML pages,
-`site.css`, `site.js`, `assets/cat.png` and `.nojekyll`. Development notes, benchmarks and
-other artwork must stay outside the Pages artifact.
-
-Run `node --test scripts/backend/test-public-site.mjs` for translation coverage,
-local navigation/assets, escaped public fields, contact links and actual workflow
-staging. Check English/Latvian pages at phone and desktop widths before publishing.
+[The Pages workflow](../.github/workflows/github-pages.yml) runs on matching pushes to main or manual dispatch. The explicit staging list contains the 12 HTML pages, sitemap, styles, script, cat artwork and .nojekyll. Keep project notes and release drafts outside this list. After an approved deployment, verify every HTTPS URL in [the listing](../release/ios/App-Store.md).

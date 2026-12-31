@@ -67,8 +67,11 @@ async function protectWithApple(): Promise<ProgressAuthResult> {
     };
   }
 
-  const { data: userData } = await supabase!.auth.getUser();
-  const alreadyLinked = hasPlatformAccountLinked(userData.user ?? null);
+  const { data: userData, error } = await supabase!.auth.getUser();
+  if (error || !userData.user) {
+    return { ok: false, error: "authentication_unavailable" };
+  }
+  const alreadyLinked = hasPlatformAccountLinked(userData.user);
 
   if (alreadyLinked) {
     return { ok: true };

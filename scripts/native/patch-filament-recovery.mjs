@@ -9,6 +9,19 @@ for (const file of ['hooks/useDisposableResource.ts', 'hooks/useBuffer.ts', 'hoo
   const source = readFileSync(new URL(`filament-recovery/${file.split('/').at(-1)}.txt`, import.meta.url), 'utf8');
   writeFileSync(fileURLToPath(new URL(`src/${file}`, packageRoot)), source);
 }
+// Worklets Core holds the shared array mutex for the entire forEach.
+// Snapshot only the invokers under that lock. The calls themselves can
+// take the whole frame and must never block React adding a new listener.
+const view = new URL('src/react/FilamentViewWithRenderCallbacks.tsx', packageRoot);
+const source = readFileSync(view, 'utf8');
+const locked = `renderCallbacks.value.forEach(({ callback }) => {
+        callback(frameInfo)
+      })`;
+const snapshot = `const callbacks = renderCallbacks.value.map(({ callback }) => callback)
+      for (let i = 0; i < callbacks.length; i++) callbacks[i](frameInfo)`;
+if (source.includes(locked)) writeFileSync(view, source.replace(locked, snapshot));
+else if (!source.includes(snapshot)) throw new Error('Review Filament render callback dispatch');
+
 const declaration = new URL('lib/typescript/react/RenderCallbackContext.d.ts', packageRoot);
 const original = readFileSync(declaration, 'utf8');
 const updated = original.replaceAll('callback: RenderCallback, deps: DependencyList)', 'callback: RenderCallback, deps: DependencyList, enabled?: boolean)');

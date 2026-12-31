@@ -1,5 +1,6 @@
 import { FLOOR_Y, type NativeRoomObject, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-geometry';
-import { catJumpDuration, type CatMotionLeg } from '@/utils/native-cat-locomotion';
+import { planCatJump } from '@/utils/cat-takeoff';
+import { catJumpReach, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { CAT_FURNITURE } from '@/constants/cat-furniture';
 import { fridgeDoorGeometry } from '@/utils/native-fridge';
 import { catShortcuts, catTops } from '@/utils/native-cat-shortcuts';
@@ -10,11 +11,11 @@ const length = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]));
 
 function jumpLink(from: Vec3, to: Vec3, world: NativeRoomWorld, supportId: string): CatTraversalLink | undefined {
   const scale = world.catScale, distance = length(from, to);
-  if (distance > 4 * scale || Math.abs(to[1] - from[1]) > 1.65 * scale) return undefined;
-  for (let height = Math.max(.24 * scale,Math.abs(to[1]-from[1])*.25+.06*scale); height <= 2.21 * scale; height += .13 * scale) {
-    if (!catFlightClear(from, to, height, world)) continue;
-    const duration = catJumpDuration(from,to,height,scale);
-    return { from, to, leg: { kind: 'hop', path: [from, to], duration, arcHeight: height, supportId } };
+  if (distance > 4 * scale || Math.abs(to[1] - from[1]) > catJumpReach(1.65, scale)) return undefined;
+  for (let height = Math.max(.24 * scale,Math.abs(to[1]-from[1])*.25+.06*scale); height <= 3.3 * scale; height += .13 * scale) {
+    const flight = planCatJump(from, to, height, scale);
+    if (!flight || !catFlightClear(from, to, flight.arcHeight, world, true)) continue;
+    return { from, to, leg: { kind: 'hop', path: [from, to], ...flight, supportId } };
   }
   return undefined;
 }
@@ -79,7 +80,7 @@ export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point
     const { min, max } = object;
     // A compact straight crossing can fit a seat too narrow to turn on.
     // It is not a free landing node for transferring to other platforms.
-    if (!object.seat || object.seat[1] - floor > 1.65 * scale || object.bed) continue;
+    if (!object.seat || object.seat[1] - floor > catJumpReach(1.65, scale) || object.bed) continue;
     const furniture = CAT_FURNITURE[object.modelId];
     if (!catTops(object).some(top => top.kind === 'seat' || furniture)) continue;
     // Reserve room for all four paws on the cushion, excluding narrow miniatures.
@@ -102,7 +103,7 @@ export function buildCatTraversalLinks(world: NativeRoomWorld, floorFree: (point
     }
     const seatFront: Vec3 = [...object.seat];
     // Gather toward the cushion's front before turning to clear the backrest.
-    const seatBack: Vec3 = [object.seat[0] + sin * .06 * object.scale, object.seat[1], object.seat[2] + cos * .06 * object.scale];
+    const seatBack: Vec3 = [object.seat[0] + sin * .12 * object.scale, object.seat[1], object.seat[2] + cos * .12 * object.scale];
     const extent = (direction: number) => {
       const x = sin * direction, z = cos * direction;
       return Math.min(Math.abs(x) < 1e-6 ? Infinity : ((x > 0 ? max[0] : min[0]) - object.seat![0]) / x,

@@ -397,6 +397,9 @@ final class NativeDragTests: XCTestCase {
    XCTAssertTrue(dock.exists && stage.exists && scroll.exists, id)
    XCTAssertEqual(stage.frame.maxY, dock.frame.minY, accuracy: 1.5, id)
    XCTAssertEqual(scroll.frame.maxY, dock.frame.minY - 8, accuracy: 1.5, id)
+   let zero = app.buttons[prefix + "0"]
+   XCTAssertEqual(erase.frame.midY, zero.frame.midY, accuracy: 1, id)
+   XCTAssertGreaterThan(erase.frame.minX, zero.frame.maxX, id)
    for key in (0...9).map({ app.buttons[prefix + String($0)] }) + [erase] {
     XCTAssertTrue(key.isHittable, "Unreachable key in \(id)")
     XCTAssertGreaterThanOrEqual(key.frame.height, 44)
@@ -441,9 +444,8 @@ final class NativeDragTests: XCTestCase {
   check.tap()
   XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 5))
   app.buttons["Try again"].tap()
-  XCTAssertEqual(answer.label, "Your answer: 3")
-  app.buttons["response-key-erase"].tap()
   XCTAssertEqual(answer.label, "Your answer: ?")
+  XCTAssertFalse(check.isEnabled)
   app.buttons["response-key-2"].tap()
   XCTAssertEqual(answer.label, "Your answer: 2")
   // Retry adds a navigation row. Measure the equation immediately before the new submission.
@@ -472,10 +474,8 @@ final class NativeDragTests: XCTestCase {
   check.tap()
   XCTAssertTrue(retry.waitForExistence(timeout: 5))
   retry.tap()
-  XCTAssertEqual(value.label, "Your answer: 7")
-  XCTAssertFalse(check.isEnabled)
-  erase.tap()
   XCTAssertEqual(value.label, "Your answer: ?")
+  XCTAssertFalse(erase.isEnabled)
   XCTAssertFalse(check.isEnabled)
   let five = app.buttons["response-key-5"]
   XCTAssertTrue(five.isHittable)

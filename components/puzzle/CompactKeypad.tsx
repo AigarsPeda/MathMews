@@ -27,15 +27,12 @@ export function CompactKeypad({ onDigit, onErase, canErase, digitID, eraseID, di
   </Pressable>;
   const digit = (n: number) => key({ text: String(n), label: String(n), testID: digitID(n), onPress: () => onDigit(n) }, isDigitDisabled?.(n));
   const erase = key({ text: '⌫', label: t('activityMix.erase'), testID: eraseID, onPress: onErase }, !canErase);
-  const last = extraKey ? key(extraKey) : <View style={styles.spacer}>{readout}</View>;
+  const auxiliary = extraKey ? key(extraKey) : <View style={styles.spacer}>{readout}</View>;
   return <View style={styles.pad} testID="compact-keypad">
-    {wideRows ? <>
-      <View style={styles.row}>{[1, 2, 3, 4, 5].map(digit)}{erase}</View>
-      <View style={styles.row}>{[6, 7, 8, 9, 0].map(digit)}{last}</View>
-    </> : <>
-      {[[1, 2, 3], [4, 5, 6], [7, 8, 9]].map(row => <View key={row[0]} style={styles.row}>{row.map(digit)}</View>)}
-      <View style={styles.row}>{erase}{digit(0)}{last}</View>
-    </>}
+    {wideRows
+      ? <View style={styles.row}>{[1, 2, 3, 4, 5].map(digit)}{auxiliary}</View>
+      : [[1, 2, 3], [4, 5, 6], [7, 8, 9]].map(row => <View key={row[0]} style={styles.row}>{row.map(digit)}</View>)}
+    <View style={styles.row}>{wideRows ? [6, 7, 8, 9].map(digit) : auxiliary}{digit(0)}{erase}</View>
   </View>;
 }
 

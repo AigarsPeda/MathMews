@@ -18,9 +18,22 @@ function fixture(run,values={}) {
 }
 const main=html=>html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
 
-test('all four pages have complete, separate English and Latvian content',()=>fixture(({read})=>{
+test('checked-in site matches the current approved public copy and translations',()=>fixture(({output})=>{
+  for (const file of fs.readdirSync(output, {recursive:true})) {
+    const source=path.join(output,file);
+    if(fs.statSync(source).isFile()) {
+      assert.ok(fs.readFileSync(source).equals(fs.readFileSync(path.join('docs',file))),
+        'Stale '+file+'. Run npm run release:ios:prepare');
+    }
+  }
+}, {EXPO_PUBLIC_PUBLISHER_NAME:'Aigars Pēda',EXPO_PUBLIC_SUPPORT_EMAIL:'aigarspeda@gmail.com'}));
+
+test('all four pages have complete English, Latvian and Russian versions',()=>fixture(({read})=>{
   for(const file of files) {
-    const en=read(file),lv=read('lv/'+file);
+    const en=read(file),lv=read('lv/'+file),ru=read('ru/'+file);
+    assert.match(ru,/<html lang="ru">/);assert.match(main(ru),/[а-яё]/i);
+    assert.equal((ru.match(/<h2>/g)??[]).length,(lv.match(/<h2>/g)??[]).length,file);
+    assert.doesNotMatch(ru+lv+en,/TODO|sk_NEVER_PUBLISH_THIS|Release draft/);
     assert.match(en,/<html lang="en">/);assert.match(lv,/<html lang="lv">/);
     assert.equal((en.match(/<h1>/g)??[]).length,1);assert.equal((lv.match(/<h1>/g)??[]).length,1);
     assert.equal((en.match(/<h2>/g)??[]).length,(lv.match(/<h2>/g)??[]).length,file);
@@ -34,9 +47,16 @@ test('all four pages have complete, separate English and Latvian content',()=>fi
 }));
 
 test('language switches preserve the page, and every local link and asset resolves',()=>fixture(({output,read})=>{
-  for(const locale of ['en','lv'])for(const file of files) {
-    const relative=(locale==='lv'?'lv/':'')+file,html=read(relative);
-    assert.ok(html.includes(`href="${locale==='en'?'lv/':'../'}${file}" lang="${locale==='en'?'lv':'en'}"`));
+  for(const locale of ['en','lv','ru'])for(const file of files) {
+    const relative=(locale==='en'?'':locale+'/')+file,html=read(relative);
+    const url='https://aigarspeda.github.io/MathMews/'+relative.replace('index.html','');
+    assert.ok(html.includes(`rel="canonical" href="${url}"`));
+    assert.ok(read('sitemap.xml').includes('<loc>'+url+'</loc>'));
+    for (const to of ['en','lv','ru']) {
+      const target=path.relative(path.dirname(relative), (to==='en'?'':to+'/')+file);
+      assert.ok(html.includes(`href="${target}" lang="${to}" hreflang="${to}"`));
+      assert.ok(html.includes(`rel="alternate" hreflang="${to}"`));
+    }
     for(const [,attribute] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       if(/^(https:|mailto:|#)/.test(attribute))continue;
       const resolved=path.resolve(output,path.dirname(relative),attribute.split(/[?#]/)[0]);
@@ -52,17 +72,17 @@ test('publisher/contact values are escaped; missing email never creates a fake r
   fixture(({read})=>{
     const en=read('delete-account.html'),lv=read('lv/delete-account.html');
     assert.ok(en.includes('&lt;Publisher &amp; Co&gt;'));assert.ok(!en.includes('<Publisher'));
-    assert.ok(en.includes('mailto:support%40example.com?subject=Math%20Mews%20account%20deletion%20request'));
-    assert.ok(lv.includes('mailto:support%40example.com?subject=Math%20Mews%20konta%20dz%C4%93%C5%A1anas%20piepras%C4%ABjums'));
+    assert.ok(en.includes('mailto:support@example.com?subject=Math%20Mews%20account%20deletion%20request'));
+    assert.ok(lv.includes('mailto:support@example.com?subject=Math%20Mews%20konta%20dz%C4%93%C5%A1anas%20piepras%C4%ABjums'));
   },{EXPO_PUBLIC_PUBLISHER_NAME:'<Publisher & Co>',EXPO_PUBLIC_SUPPORT_EMAIL:'support@example.com'});
 });
 
-test('the real Pages staging step includes both languages and the cat, excluding development notes',()=>fixture(({root,output})=>{
+test('the Pages staging step includes the three languages, sitemap and cat, excluding notes',()=>fixture(({root,output})=>{
   fs.writeFileSync(path.join(output,'DO-NOT-PUBLISH.md'),'private development fixture');
   const workflow=fs.readFileSync('.github/workflows/github-pages.yml','utf8');
   const script=workflow.match(/name: Stage public pages\n\s+run: \|\n([\s\S]*?)(?=\n\s*- uses:)/)[1].split('\n').map(line=>line.replace(/^          /,'')).join('\n');
   execFileSync('sh',['-eu','-c',script],{cwd:root});
-  for(const locale of ['','lv/'])for(const file of files)assert.ok(fs.existsSync(path.join(root,'_site',locale,file)));
-  for(const file of ['site.css','site.js','assets/cat.png','.nojekyll'])assert.ok(fs.existsSync(path.join(root,'_site',file)));
+  for(const locale of ['','lv/','ru/'])for(const file of files)assert.ok(fs.existsSync(path.join(root,'_site',locale,file)));
+  for(const file of ['site.css','site.js','assets/cat.png','.nojekyll','sitemap.xml'])assert.ok(fs.existsSync(path.join(root,'_site',file)));
   assert.ok(!fs.existsSync(path.join(root,'_site','DO-NOT-PUBLISH.md')));
 }));

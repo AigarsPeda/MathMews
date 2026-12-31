@@ -11,6 +11,43 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.mathmews.app",
       "buildNumber": "2",
+      "deploymentTarget": "17.0",
+      "usesAppleSignIn": true,
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+              "NSPrivacyCollectedDataTypePurposeAnalytics"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeGameplayContent",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePurchaseHistory",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality",
+              "NSPrivacyCollectedDataTypePurposeAnalytics"
+            ]
+          }
+        ]
+      },
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true
       }
@@ -27,12 +64,12 @@
     "plugins": [
       "./plugins/with-ios-pod-deployment-target",
       "./plugins/with-ios-build-scripts",
+      "./plugins/with-build-icons",
       "./plugins/with-filament-logging",
       [
         "expo-build-properties",
         {
           "ios": {
-            "deploymentTarget": "16.4",
             "usePrecompiledModules": false,
             "enableSceneSupport": true
           }
@@ -40,7 +77,10 @@
       ],
       "expo-dev-client",
       "expo-apple-authentication",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        { "faceIDPermission": false }
+      ],
       "expo-router",
       "./plugins/with-ios-launch-image",
       [

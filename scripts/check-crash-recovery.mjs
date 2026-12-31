@@ -33,6 +33,35 @@ function hookHarness() {
 const cleanupMock = { withCleanupScope: fn => fn };
 const recoveryDir = 'scripts/native/filament-recovery/';
 {
+  // The host array holds its mutation lock throughout forEach and map.
+  // Listener dispatch must run outside that lock, even on the first frame
+  // where drawing a trail arms additional furniture callbacks.
+  let locked = false;
+  const received = [];
+  const entries = [];
+  const callbacks = { value: {} };
+  for (const method of ['forEach', 'map']) {
+    callbacks.value[method] = fn => {
+      locked = true;
+      try { return entries[method](fn); } finally { locked = false; }
+    };
+  }
+  const { FilamentViewWithRenderCallbacks } = execute('node_modules/react-native-filament/src/react/FilamentViewWithRenderCallbacks.tsx', {
+    react: { useCallback: fn => fn }, 'react/jsx-runtime': { jsx: (_, props) => props },
+    'react-native': { StyleSheet: { create: s => s } }, './FilamentView': { FilamentView: 'view' },
+    './RenderCallbackContext': { RenderCallbackContext: { useRenderCallbacks: () => callbacks } },
+  });
+  const frame = FilamentViewWithRenderCallbacks({ renderCallback: t => received.push('camera' + t) }).renderCallback;
+  entries.push({ callback(t) {
+    assert.equal(locked, false, 'drawing the scene blocks changes to the shared callback list');
+    received.push('cat' + t);
+    if (t === 1) entries.push({ callback: time => received.push('lamp' + time) });
+  } });
+  frame(1);
+  frame(2);
+  assert.deepEqual(received, ['camera1', 'cat1', 'camera2', 'cat2', 'lamp2']);
+}
+{
   const slots = [], effects = [];
   let cursor = 0, registrations = 0, removals = 0, frame, calls = [];
   const slot = init => { const i = cursor++; if (!(i in slots)) slots[i] = init(); return [i, slots[i]]; };
@@ -391,3 +420,31 @@ for (const staleBeforeLoad of [false,true]) {
   const retry=initializer();assert.equal(retry,undefined,'A consumed buffer waits for a fresh allocation after Fast Refresh');
 }
 console.log('Verified consumed model buffers and buffers released before queued loading are never reused.');
+
+// A tab change may release the asset between the React commit and the
+// queued render-thread callbacks. Do not query or re-add it in that gap.
+{
+  const effects = [];
+  let adds = 0, releases = 0;
+  const asset = {
+    isValid:true, releaseSourceData(){assert.ok(this.isValid); releases++;},
+    getBoundingBox(){assert.ok(this.isValid); return {};},
+    getRoot(){assert.ok(this.isValid); return {};},
+  };
+  const scene = {isValid:true, addAssetEntities(value){assert.ok(value.isValid && this.isValid); adds++;}};
+  const {useModel:renderModel} = execute('node_modules/react-native-filament/src/hooks/useModel.ts',{
+    react:{useMemo:fn=>fn()}, './useBuffer':{useBuffer:()=>({})},
+    './useFilamentContext':{useFilamentContext:()=>({scene})},
+    '../utilities/PreparedModels':{}, './useDisposableResource':{useDisposableResource:()=>asset},
+    './usePrevious':()=>false, './useWorkletEffect':{useWorkletEffect:fn=>effects.push(fn)},
+  });
+  assert.equal(renderModel(1).state,'loaded');
+  effects.splice(0).forEach(fn=>fn());
+  assert.equal(adds,1); assert.equal(releases,1);
+  assert.equal(renderModel(1).state,'loaded');
+  asset.isValid=false;
+  effects.splice(0).forEach(fn=>fn());
+  assert.equal(renderModel(1).state,'loading');
+  assert.equal(adds,1); assert.equal(releases,1);
+  console.log('Verified late scene callbacks skip models released during tab switches.');
+}

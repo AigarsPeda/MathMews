@@ -1,4 +1,5 @@
-import { ROOM_SPAN, type NativeRoomObject, type Vec3 } from '@/utils/native-room-world';
+import { ROOM_SPAN, diagonal, elevation, vertical, topElevation, topVertical, unprojectFloor,
+  type NativeRoomObject, type Vec3 } from '@/utils/native-room-geometry';
 import type { RoomPoint } from '@/utils/room-activities';
 import type { RoomSlideTarget } from '@/utils/room-drag-slides';
 
@@ -6,6 +7,7 @@ export type RoomDragMotion = { session: number; sequence: number; x: number; y: 
 export const IDLE_ROOM_DRAG: RoomDragMotion = { session: 0, sequence: 0, x: 0, y: 0, active: false, moved: false, at: 0, measure: false };
 export type RoomDragBase = {
   session: number; version: number; x: number; y: number; width: number; anchor: RoomPoint; object: NativeRoomObject;
+  topDown?: boolean;
   shifts?: RoomSlideTarget[];
 };
 
@@ -17,15 +19,18 @@ export function snapshotRoomDragObject(object: NativeRoomObject): NativeRoomObje
 }
 
 /** Inverse of the room projection at a fixed floor height or wall plane. */
-export function roomDragDelta(dx: number, dy: number, width: number, wallAxis?: 0 | 2): Vec3 {
+export function roomDragDelta(dx: number, dy: number, width: number, wallAxis?: 0 | 2, topDown = false): Vec3 {
   'worklet';
+  if (wallAxis === undefined) {
+    // At the camera target height the projected origin is (0, 0).
+    const [x, , z] = unprojectFloor({ x: dx, y: dy }, .9, width, topDown);
+    return [x, 0, z];
+  }
   const pixels = Math.max(1, width) / ROOM_SPAN;
-  const diagonal = Math.SQRT1_2, elevation = 6.1 / Math.hypot(8, 8, 6.1), vertical = Math.sqrt(1 - elevation * elevation);
-  const difference = dx / (diagonal * pixels);
-  if (wallAxis === 0) return [0, (-elevation * difference * diagonal - dy / pixels) / vertical, -difference];
-  if (wallAxis === 2) return [difference, (elevation * difference * diagonal - dy / pixels) / vertical, 0];
-  const sum = dy / (elevation * diagonal * pixels);
-  return [(sum + difference) / 2, 0, (sum - difference) / 2];
+  const along = (wallAxis === 0 ? -dx : dx) / (diagonal * pixels);
+  const height = ((topDown ? topElevation : elevation) * along * diagonal - dy / pixels)
+    / (topDown ? topVertical : vertical);
+  return wallAxis === 0 ? [0, height, along] : [along, height, 0];
 }
 
 /** Only pose/bounds move here. Collision and support resolution stay on the JS feedback path. */
@@ -33,7 +38,7 @@ export type RoomDragPreview = NativeRoomObject & { releaseSession?: number; drag
 export function roomDragPreview(base: RoomDragBase, motion: RoomDragMotion): RoomDragPreview | undefined {
   'worklet';
   if (!motion.active || motion.released || motion.session !== base.session || !motion.moved) return undefined;
-  const delta = roomDragDelta(motion.x - base.x, motion.y - base.y, base.width, base.object.wallAxis);
+  const delta = roomDragDelta(motion.x - base.x, motion.y - base.y, base.width, base.object.wallAxis, base.topDown);
   const shift = (object: NativeRoomObject): NativeRoomObject => {
     const move = (p: Vec3): Vec3 => [p[0] + delta[0], p[1] + delta[1], p[2] + delta[2]];
     return { ...object, position: move(object.position), min: move(object.min), max: move(object.max) };

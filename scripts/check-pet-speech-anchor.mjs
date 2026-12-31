@@ -21,6 +21,7 @@ const React = {
 };
 const shared = () => ({ get: () => 0, set() {} });
 const mocks = {
+  '@/constants/cat-skins': { resolveCatSkinId: () => 'orange', CAT_FACES: { orange: 1 } },
   '@/hooks/use-world-period': { useWorldPeriod: () => undefined },
   'react-native-worklets-core': { useSharedValue: value => ({ value }) },
   '@/utils/room-item-placement': { createRoomPlacementResolver: () => ({}), createRoomPlacementResolverCache: () => () => ({}) },

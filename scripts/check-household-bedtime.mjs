@@ -3,20 +3,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { enableActorCrossfade, load, openAnimatedModel } from './check-cat-turning.mjs';
 
+const { fingerAngles } = load('@/utils/household-fingers');
+const { householdFingers, articulateFingers } = load('@/utils/native-household-fingers');
 const { blendFingers, fingerWeights, followAction, lookIntoTurn } = load('@/utils/native-household-gestures');
-const { drapeJoint, duvetWeights, jointFolds, garmentWeights } = load('@/utils/native-household-cloth');
+const { duvetWeights, garmentJointWeights, garmentWeights } = load('@/utils/native-household-cloth');
 const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
 const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { buildNativeRoomWorld, FLOOR_Y } = load('@/utils/native-room-world');
 const { apartmentObjects } = load('@/utils/apartment-world');
 const { facingPoint, householdFloor, planScene } = load('@/utils/household');
 const { nextBeat } = load('@/utils/household-routine');
+const { householdPosture, articulateSpine } = load('@/utils/native-household-posture');
 const { beginScene, advanceScene, avoidOccupant, residentPoint } = load('@/utils/household-motion');
 const { propsAt, handTargets, bedCoverScale } = load('@/utils/household-props');
 const { bedTime, bedPhase, outfitAt } = load('@/utils/household-bedtime');
-const { householdArms, reachHouseholdProps, climbPosture, braceOnSeat, clearWaist } = load(
-  '@/utils/native-household-arms'
-);
+const { shoulderFrame } = load('@/utils/native-household-girdle');
+const {
+  householdArms,
+  carryFreeShoulders,
+  finishShoulders,
+  reachHouseholdProps,
+  climbPosture,
+  braceOnSeat,
+  clearWaist,
+} = load('@/utils/native-household-arms');
 const { householdLegs, plantHouseholdFeet, supportedFeet, residentRise } = load('@/utils/native-household-legs');
 const clips = load('@/constants/household-clips.json');
 const { unit } = load('@/constants/household-gaits.json');
@@ -89,7 +99,9 @@ function geometry(name) {
         fingers
           ? ['Grip', 'Pinch']
           : bend
-            ? ['Bend', 'Gather', 'Compression']
+            ? node.includes('Sleeve')
+              ? ['Bend', 'Gather', 'Compression', 'Armhole', 'Lateral bend', 'Overhead']
+              : ['Bend', 'Gather', 'Compression']
             : [
                 'Folded',
                 'Raised edge',
@@ -115,10 +127,15 @@ function geometry(name) {
       const skin = model.skins[entity.skin];
       const inverse = positions(skin.inverseBindMatrices, 16);
       const weights = positions(primitive.attributes.WEIGHTS_0, 4);
-      points.forEach((v, i) => {
-        v.influences = skin.joints.flatMap((joint, j) =>
-          weights[i][j] ? [{ node: model.nodes[joint].name, weight: weights[i][j], inverse: inverse[j] }] : []
-        );
+      const slots = model.accessors[primitive.attributes.JOINTS_0];
+      const stream = model.bufferViews[slots.bufferView];
+      const offset = end + 8 + (stream.byteOffset ?? 0) + (slots.byteOffset ?? 0);
+      assert.equal(slots.componentType,5121);
+      points.forEach((v,i)=>{
+        v.influences=weights[i].flatMap((weight,k)=>{
+          const j=file[offset+i*(stream.byteStride??4)+k];
+          return weight ? [{node:model.nodes[skin.joints[j]].name,weight,inverse:inverse[j]}] : [];
+        });
       });
     }
     if (/Prop Duvet|Blazer|Pullover|Thigh/.test(node)) {
@@ -292,6 +309,8 @@ for (const id of ['alex', 'mia']) {
   const legs = householdLegs(asset, m, suffix),
     arms = householdArms(asset, m, suffix);
   const I = m.createIdentityMatrix();
+  const spine = householdPosture(asset, m, suffix);
+  const hands = householdFingers(asset,m,suffix);
   const world = (n) => m.getWorldTransform(asset.getFirstEntityByName(n + suffix)).data;
   const top = mia ? 'Pullover' : 'Blazer';
   const pivot = asset.getFirstEntityByName(top);
@@ -377,10 +396,14 @@ for (const id of ['alex', 'mia']) {
     return {
       name,
       day,
-      bend: day[0].influences && {
+      bend: !hand && day[0].influences && {
         joint: asset.getFirstEntityByName(child + suffix),
         fold: asset.getFirstEntityByName('Fold ' + child + suffix),
         lower: knee ? undefined : arms.arms[index].lower,
+        upper: knee ? undefined : arms.arms[index].shoulder,
+        compress: true,
+        mask: knee ? 2 : 4,
+        overhead: !knee,
         cuff: knee ? undefined : asset.getFirstEntityByName('Cuff' + (index ? '1' : '-1') + suffix),
       },
       night: hand ? day : mesh('Night ' + name + ' surface' + suffix),
@@ -411,14 +434,25 @@ for (const id of ['alex', 'mia']) {
     });
     return { part, sections };
   });
-  for (const name of ['walk', 'carry', 'turn', 'wave', 'coffee', 'lower', 'book', 'lie', 'wake']) {
+  const { seatPose } = load('@/utils/household-steps');
+  for (const name of ['rest', 'walk', 'carry', 'turn', 'wave', 'stretch', 'coffee', 'lower', 'book', 'lie', 'wake']) {
     const [first, last] = clips[name];
     const folds = {};
+    let shoulders;
     for (let frame = first; frame <= last; frame++) {
       animator.applyAnimation(0, frame / 60);
+      if (name === 'rest') {
+        const seat = seatPose(id, (frame - first) / (last - first), 0.49);
+        plantHouseholdFeet(m, I, legs, seat.feet);
+      }
+      if (name === 'stretch' || name === 'wave') {
+        const step = shoulderFrame(shoulders, 1 / 60, [0, 0], false);
+        carryFreeShoulders(m, arms, { clip: name, previousClip: name, fade: 1, sample: frame / 60 }, step);
+        finishShoulders(m, I, arms, step);
+        shoulders = step.next;
+      }
       for (const { part, sections } of checks) {
-        const bend = drapeJoint(m, I, part.bend);
-        const weights = jointFolds(bend, folds[part.name] ?? [], 1 / 60, garment.release);
+        const weights = garmentJointWeights(m, I, part.bend, folds[part.name] ?? [], 1 / 60, garment.release);
         folds[part.name] = weights;
         if ((frame - first) % 3) continue;
         const deform = surfacePoint(null, weights);
@@ -455,6 +489,7 @@ for (const id of ['alex', 'mia']) {
       if (actor.turn) lookIntoTurn(m, arms, actor.turn);
       followAction(m, arms, actor);
       clearWaist(m, arms, actor);
+      articulateSpine(m, I, spine);
       m.setTransform(rootEntity, I.rotate(actor.heading, [0, 1, 0]).translate(actor.position));
       cloth = garmentWeights(m, garment, legs, cloth, 1 / 60, momentum);
       const c = Math.cos(actor.heading),
@@ -467,10 +502,10 @@ for (const id of ['alex', 'mia']) {
       for (const side of [-1, 1]) {
         const leg = parts.find((p) => p.name === 'Thigh' + side);
         const hand = parts.find((p) => p.name === (side > 0 ? 'Cup' : 'Palm-1'));
-        const bend = drapeJoint(m, I, leg.bend);
-        folds[side] = jointFolds(bend, folds[side] ?? [], 1 / 60, garment.release);
+        folds[side] = garmentJointWeights(m, I, leg.bend, folds[side] ?? [], 1 / 60, garment.release);
         const grip = fingerWeights(actor, trip, undefined, side > 0);
         curls[side] = blendFingers(grip, curls[side] ?? [], 1 / 60);
+        articulateFingers(m,I,hands[side>0?1:0],fingerAngles(curls[side]));
         if (!outline) continue;
         const pants = coverSurface(leg[layer], leg[layer].map(surfacePoint(null, folds[side])).map(profile));
         for (const [y, x, z] of hand.day.map(surfacePoint(world(hand.name), curls[side])).map(profile)) {
@@ -564,6 +599,7 @@ for (const id of ['alex', 'mia']) {
           const climb = trip.sit.climb;
           braceOnSeat(m, arms, legs, at, actor.heading, climb.brace, climb.inset, actor.brace, false);
         }
+        articulateSpine(m, I, spine);
         m.setTransform(rootEntity, I.rotate(actor.heading, [0, 1, 0]).translate(at));
         const context = [id, kind, f.name, i].join(' ');
         const joints = ['Head', 'Cup', 'Palm-1', 'Forearm1', 'Forearm-1'].map((name) => point(world(name)));
@@ -599,12 +635,12 @@ for (const id of ['alex', 'mia']) {
             const matrix = world(part.name);
             const held = part.name === 'Cup' || part.name === 'Palm-1';
             if (part.bend) {
-              const target = drapeJoint(m, I, part.bend);
-              creases[part.name] = jointFolds(target, creases[part.name] ?? [], 1 / hz, garment.release);
+              creases[part.name] = garmentJointWeights(m, I, part.bend, creases[part.name] ?? [], 1 / hz, garment.release);
             }
             if (held) {
               const desired = fingerWeights(actor, trip, hand, part.name === 'Cup');
               curls[part.name] = blendFingers(desired, curls[part.name] ?? [], 1 / hz);
+              articulateFingers(m,I,hands[part.name==='Cup'?1:0],fingerAngles(curls[part.name]));
             }
             const deform = surfacePoint(matrix, held ? curls[part.name] : creases[part.name]);
             for (const v of outfit & part.mask ? part.night : part.day) {
@@ -756,8 +792,7 @@ for (const id of ['alex', 'mia']) {
         if (resting) settled++;
         for (const part of parts) {
           if (!part.bend) continue;
-          const target = drapeJoint(m, I, part.bend);
-          creases[part.name] = jointFolds(target, creases[part.name] ?? [], 1 / hz, garment.release);
+          creases[part.name] = garmentJointWeights(m, I, part.bend, creases[part.name] ?? [], 1 / hz, garment.release);
         }
         // Follow the moving edge over both legs at 20 Hz. During
         // release, test the sleeve on every frame as it goes under.

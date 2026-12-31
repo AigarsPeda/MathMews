@@ -85,7 +85,13 @@ export type RoomLayerItem =
   | { kind: "decoration"; decorationId: string; instanceId: string }
   | { kind: "toy"; toyId: string; instanceId: string };
 
+// Apartment coordinates at rest. The carrier and animation clocks are transient.
+export type FallenProp = { id: string; from: [number, number, number]; dx: number; dz: number };
+
 export type PetProfile = {
+  fallenProps?: FallenProp[];
+  /** Height per unit width used by the saved screen-relative furniture offsets. */
+  roomLayoutAspect?: number;
   /** Room currently being viewed. */
   homeRoomId?: import("@/constants/home-rooms").HomeRoomId;
   homeRoomNames?: import("@/utils/home-room-names").HomeRoomNames;
@@ -182,6 +188,7 @@ export type Progress = {
   /** Separate from the save format: replacing the curriculum resets learning only. */
   puzzleContentVersion?: number;
   topicStatsByDifficulty?: Partial<Record<import("@/types/puzzle").PuzzleDifficulty, TopicStatsMap>>;
+  starterSuggestions?: boolean;
   storeGoal?: { kind: "room" | "bed" | "toy" | "decoration" | "skin"; id: string };
   /** Earned completions retained for pet growth after a learning reset. */
   lifetimeCompletedPuzzleIds?: string[];

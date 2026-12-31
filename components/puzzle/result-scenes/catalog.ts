@@ -80,7 +80,7 @@ export const scenes: readonly Scene[] = [
     poster: require('./media/modinatajs-still.webp'), animation: () => require('./media/modinatajs.webp') },
   { id: 'robots', framePlayback: true, moment: 'level', speaker: 'exchange', frames: 128, everyday: true, fullBody: true, speechFrame: 25, replyFrame: 85,
     poster: require('./media/robots-still.webp'), animation: () => require('./media/robots.webp') },
-  { id: 'teniss', framePlayback: true, moment: 'level', speaker: 'silent', frames: 138, everyday: true,
+  { id: 'teniss', framePlayback: true, moment: 'level', speaker: 'silent', frames: 138, aspectRatio: 4 / 3, everyday: true, fullBody: true,
     poster: require('./media/teniss-still.webp'), animation: () => require('./media/teniss.webp') },
   { id: 'cepure', moment: 'milestone', speaker: 'silent', frames: 134, everyday: true,
     poster: require('./media/cepure-still.webp'), animation: () => require('./media/cepure.webp') },
@@ -112,6 +112,18 @@ export const scenes: readonly Scene[] = [
     poster: require('./media/soma-still.webp'), animation: () => require('./media/soma.webp') },
   { id: 'futbols', moment: 'solved', speaker: 'left', frames: 114, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 86,
     poster: require('./media/futbols-still.webp'), animation: () => require('./media/futbols.webp') },
+  { id: 'deja', moment: 'level', speaker: 'exchange', frames: 118, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 6, replyFrame: 92,
+    poster: require('./media/deja-still.webp'), animation: () => require('./media/deja.webp') },
+  { id: 'zonglieris', moment: 'milestone', speaker: 'left', frames: 122, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 20, followUpFrame: 104,
+    poster: require('./media/zonglieris-still.webp'), animation: () => require('./media/zonglieris.webp') },
+  { id: 'burbuli', moment: 'recovered', speaker: 'right', frames: 120, aspectRatio: 4 / 3, everyday: true, speechFrame: 99,
+    poster: require('./media/burbuli-still.webp'), animation: () => require('./media/burbuli.webp') },
+  { id: 'pukis', moment: 'challenge', speaker: 'right', frames: 118, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 86,
+    poster: require('./media/pukis-still.webp'), animation: () => require('./media/pukis.webp') },
+  { id: 'salto', moment: 'retry', speaker: 'left', frames: 120, aspectRatio: 4 / 3, everyday: true, speechFrame: 103,
+    poster: require('./media/salto-still.webp'), animation: () => require('./media/salto.webp') },
+  { id: 'lietus', moment: 'outOfLives', speaker: 'center', frames: 118, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 70,
+    poster: require('./media/lietus-still.webp'), animation: () => require('./media/lietus.webp') },
   { id: 'tornis', moment: 'encouragement', speaker: 'left', frames: 98, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 24,
     poster: require('./media/tornis-still.webp'), animation: () => require('./media/tornis.webp') },
   { id: 'keglis', moment: 'encouragement', speaker: 'left', frames: 102, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 32,
@@ -128,6 +140,29 @@ export const scenes: readonly Scene[] = [
     poster: require('./media/gramata-still.webp'), animation: () => require('./media/gramata.webp') },
   { id: 'kakao', moment: 'outOfLives', speaker: 'left', frames: 106, aspectRatio: 4 / 3, everyday: true, speechFrame: 46,
     poster: require('./media/kakao-still.webp'), animation: () => require('./media/kakao.webp') },
+  { id: 'salle', moment: 'solved', speaker: 'right', frames: 118, aspectRatio: 4 / 3, everyday: true, speechFrame: 92,
+    poster: require('./media/salle-still.webp'), animation: () => require('./media/salle.webp') },
+  { id: 'lidmasina', moment: 'solved', speaker: 'right', frames: 118, aspectRatio: 4 / 3, everyday: true, speechFrame: 104,
+    poster: require('./media/lidmasina-still.webp'), animation: () => require('./media/lidmasina.webp') },
+  { id: 'pienene', moment: 'solved', speaker: 'right', frames: 118, aspectRatio: 4 / 3, everyday: true, speechFrame: 96,
+    poster: require('./media/pienene-still.webp'), animation: () => require('./media/pienene.webp') },
+  { id: 'zakitis', moment: 'solved', speaker: 'left', frames: 118, aspectRatio: 4 / 3, everyday: true, speechFrame: 104,
+    poster: require('./media/zakitis-still.webp'), animation: () => require('./media/zakitis.webp') },
+  { id: 'sniegavirs', moment: 'solved', speaker: 'exchange', frames: 126, aspectRatio: 4 / 3, everyday: true, speechFrame: 90, replyFrame: 108,
+    poster: require('./media/sniegavirs-still.webp'), animation: () => require('./media/sniegavirs.webp') },
+  { id: 'namins', moment: 'recovered', speaker: 'left', frames: 118, aspectRatio: 4 / 3, everyday: true, speechFrame: 94,
+    poster: require('./media/namins-still.webp'), animation: () => require('./media/namins.webp') },
+  { id: 'cibas', moment: 'solved', speaker: 'left', frames: 124, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 78,
+    poster: require('./media/cibas-still.webp'), animation: () => require('./media/cibas.webp') },
+  { id: 'kalns', moment: 'challenge', speaker: 'left', frames: 118, aspectRatio: 4 / 3, everyday: true, fullBody: true, speechFrame: 78,
+    poster: require('./media/kalns-still.webp'), animation: () => require('./media/kalns.webp') },
+  { id: 'orkestris', moment: 'challenge', speaker: 'right', frames: 124, aspectRatio: 4 / 3, everyday: true, speechFrame: 103,
+    poster: require('./media/orkestris-still.webp'), animation: () => require('./media/orkestris.webp') },
+  { id: 'gabalins', moment: 'recovered', speaker: 'right', frames: 118, aspectRatio: 4 / 3, everyday: true, speechFrame: 78,
+    poster: require('./media/gabalins-still.webp'), animation: () => require('./media/gabalins.webp') },
+  { id: 'spogulis', moment: 'streak', streakDay: 2, speaker: 'right', frames: 118, everyday: true,
+    aspectRatio: 4 / 3, speechFrame: 66, exactDayOnly: true,
+    poster: require('./media/spogulis-still.webp'), animation: () => require('./media/spogulis.webp') },
   { id: 'kamoli', moment: 'streak', streakDay: 3, speaker: 'left', frames: 109, everyday: true,
     aspectRatio: 4 / 3, speechFrame: 76, fullBody: true,
     poster: require('./media/kamoli-still.webp'), animation: () => require('./media/kamoli.webp') },
@@ -143,12 +178,21 @@ export const scenes: readonly Scene[] = [
   { id: 'lidzsvars', moment: 'streak', streakDay: 14, speaker: 'exchange', frames: 116, everyday: true,
     aspectRatio: 4 / 3, speechFrame: 17, fullBody: true, replyFrame: 79,
     poster: require('./media/lidzsvars-still.webp'), animation: () => require('./media/lidzsvars.webp') },
+  { id: 'domino', moment: 'streak', streakDay: 20, speaker: 'exchange', frames: 130, everyday: true,
+    aspectRatio: 4 / 3, speechFrame: 72, replyFrame: 103, exactDayOnly: true,
+    poster: require('./media/domino-still.webp'), animation: () => require('./media/domino.webp') },
   { id: 'lidojums', moment: 'streak', streakDay: 21, speaker: 'exchange', frames: 117, everyday: true,
     aspectRatio: 4 / 3, speechFrame: 14, replyFrame: 65,
     poster: require('./media/lidojums-still.webp'), animation: () => require('./media/lidojums.webp') },
+  { id: 'mozaika', moment: 'streak', streakDay: 25, speaker: 'exchange', frames: 126, everyday: true,
+    aspectRatio: 4 / 3, speechFrame: 28, replyFrame: 86, exactDayOnly: true,
+    poster: require('./media/mozaika-still.webp'), animation: () => require('./media/mozaika.webp') },
   { id: 'torte', moment: 'streak', streakDay: 30, speaker: 'exchange', frames: 132, everyday: true,
     aspectRatio: 4 / 3, speechFrame: 14, replyFrame: 82,
     poster: require('./media/torte-still.webp'), animation: () => require('./media/torte.webp') },
+  { id: 'lade', moment: 'streak', streakDay: 40, speaker: 'exchange', frames: 118, everyday: true,
+    aspectRatio: 4 / 3, speechFrame: 40, replyFrame: 92,
+    poster: require('./media/lade-still.webp'), animation: () => require('./media/lade.webp') },
   { id: 'sacikstes', framePlayback: true, moment: 'streak', streakDay: 50, exactDayOnly: true, speaker: 'left', frames: 144,
     aspectRatio: 4 / 3, everyday: true, speechFrame: 60, followUpFrame: 110,
     poster: require('./media/sacikstes-still.webp'), animation: () => require('./media/sacikstes.webp') },
@@ -222,8 +266,9 @@ export function selectScene(result: SceneResult, history: readonly Scene[] = [])
   return history.find(scene => scene.moment === moment)!;
 }
 
-// Session-local and bounded by the catalog. Only a mounted game result advances rotation.
-export function createSceneRotation() {
+// Bounded by the catalog. Only a mounted game result advances rotation.
+// `save` receives the shown IDs, oldest first, so that the next launch can restore them.
+export function createSceneRotation(save?: (ids: string[]) => void) {
   let history: Scene[] = [];
   let previousId: string | undefined;
   return {
@@ -234,6 +279,14 @@ export function createSceneRotation() {
     shown(scene: Scene, submissionId?: string) {
       history = [...history.filter(item => item !== scene), scene];
       previousId = submissionId;
+      save?.(history.map(item => item.id));
+    },
+    // Scenes shown while the stored list was loading are newer than the list.
+    // IDs of clips that a later version removed are dropped.
+    restore(ids: unknown) {
+      if (!Array.isArray(ids)) return;
+      const earlier = new Set(ids.map(id => scenes.find(scene => scene.id === id)));
+      history = [...[...earlier].filter(scene => scene !== undefined && !history.includes(scene)) as Scene[], ...history];
     },
   };
 }

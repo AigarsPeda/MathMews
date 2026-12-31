@@ -1,4 +1,5 @@
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
+import gaits from '@/constants/household-gaits.json';
 import type { HomeRoomId } from '@/constants/home-rooms';
 import { APARTMENT_ORIGIN } from '@/utils/apartment-world';
 import type { Group, Scene } from '@/utils/household';
@@ -6,6 +7,12 @@ import type { Person } from '@/utils/household-day';
 import type { Playback } from '@/utils/household-motion';
 import type { RoomViewport } from '@/utils/native-room-camera';
 import { projectWorld, type Vec3 } from '@/utils/native-room-geometry';
+
+export function residentCrownHeight(id: Person) {
+  'worklet';
+  const fit = gaits.head[id];
+  return (fit.eyes + fit.crownAboveEyes) * gaits.unit;
+}
 
 // One clock for the entire apartment. Only the visible stage advances it,
 // in real seconds, regardless of the speed of the in-game day.
@@ -60,7 +67,7 @@ function inView(id: Person, p: Vec3, view: RoomViewport & { room?: HomeRoomId })
     return false;
   // The culling bounds include actors just outside the image. Require
   // the speaker's head and room for the bubble inside the actual view.
-  const head = projectWorld([p[0], p[1] + (id === 'alex' ? 1.94 : 1.72), p[2]], view.width * view.scale);
+  const head = projectWorld([p[0], p[1] + residentCrownHeight(id), p[2]], view.width * view.scale);
   const x = view.x + head.x;
   const y = view.y + head.y + view.height / 2;
   return Math.abs(x) < view.width * 0.39 && y > 64 && y < view.height * 0.82;

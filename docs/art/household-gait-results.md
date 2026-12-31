@@ -1,14 +1,12 @@
 # Aleksa un Mijas kustības pēc labojumiem
 
-[Jaunais salīdzinājums ar garāku soli un koriģētu skrējiena stāju](household-gait-followup.md) · [Jaunais video, 48 s](household-gait-followup.mp4)
+[Jaunais salīdzinājums ar garāku soli un koriģētu skrējiena stāju](household-gait-followup.md)
 
 Šeit aprakstīta iepriekšējā versija.
 
-[Salīdzinājums pirms un pēc, 1 min 19 s](household-gait-before-after.mp4) · [Sākotnējais gaitas novērtējums](household-gait-review.md)
+[Sākotnējais gaitas novērtējums](household-gait-review.md)
 
 **Visvairāk mainījies skrējiens.** Iepriekš abiem tēliem augšstilbs visu ciklu palika priekšā gurnam, bet pirms piezemēšanās celis pilnīgi iztaisnojās. Tagad atspērienam seko kājas vēziens atpakaļ, papēža pacelšana un ceļa iznešana uz priekšu. Abiem tēliem augšstilbs aiziet 17,9° aiz vertikāles. Izvēlētajā cilvēka ierakstā tas aiziet 18,7°.
-
-![Aleksa skrējiena salīdzinājums ar cilvēka kustības ierakstu](household-run-comparison.webp)
 
 ## Ko skatīties video
 
@@ -62,7 +60,6 @@ Abos modeļos izmaiņas skar 26 no 32 klipiem. Pozas pārbaudītas arī pārējo
 - [Blender kustību ģenerators](../../scripts/3d/household_motion.py) veido locītavu kustības. Kontaktu ziņā jutīgajiem klipiem saglabāts katrs kadrs pie 60 Hz. Pārējiem saglabāts 20 Hz solis.
 - [Gaitas parametri](../../constants/household-gaits.json), [soļu plānošana](../../utils/household-steps.ts), [kāju pozas](../../utils/native-household-legs.ts) un [priekšmetu kustības](../../utils/household-props.ts) nosaka, kā klips pielāgojas telpai.
 - [Pozu pārbaudes](../../scripts/check-household-poses.mjs) aptver arī skrējiena atbalstu, saliekumu, piecelšanās secību un īsu pieeju laiku. [Atkārtošanas instrukcija](../../prototypes/household/README.md) apraksta modeļu eksportu un spēles pārbaudes.
-
 
 ## Pārbaudes pēc eksporta
 

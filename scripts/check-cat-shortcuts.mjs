@@ -23,43 +23,52 @@ function furnished(pack) {
 
 const living = furnished('suiteLiving');
 const close = (a, b) => w.pathLength([a, b]) < 1e-5;
-for (const id of ['sofaBlueClassic', 'livingSmallTable', 'japaneseTable', 'booksPile']) {
+for (const [id, expected, scale] of [
+  ['sofaBlueClassic', ['jumpOn', 'jumpOff']],
+  ['livingSmallTable', ['hop']],
+  ['livingSmallTable', ['jumpOn', 'jumpOff'], 1.1],
+  ['japaneseTable', ['hop']],
+  ['booksPile', ['hop']],
+]) {
   const item = living.decorations.find(o => o.decorationId === id);
   const world = w.buildNativeRoomWorld({ ...living, toys: [], decorations: [
-    { ...item, instanceId: id, decorationId: id, rotationDegrees: 0, offset: { x: 0, y: 0 } },
+    { ...item, scale: scale ?? item?.scale, instanceId: id, decorationId: id, rotationDegrees: 0, offset: { x: 0, y: 0 } },
   ] });
   const piece = world.objects[0];
   const start = [piece.position[0], w.FLOOR_Y, -1.92], end = [start[0], w.FLOOR_Y, 1.92];
   const route = w.findCatRoomRoute(start, end, world);
   assert.ok(close(route.path[0], start) && close(route.path.at(-1), end));
   const hops = Array.from(route.legs ?? []).filter(l => l.kind === 'hop');
-  assert.deepEqual(hops.map(l => l.animation), id === 'japaneseTable' || id === 'booksPile' ? ['hop'] : ['jumpOn', 'jumpOff'], id);
-  for (const hop of hops) assert.ok(catFlightClear(...hop.path, hop.arcHeight, world));
+  assert.deepEqual(hops.map(l => l.animation), expected, id);
+  for (const hop of hops) assert.ok(catFlightClear(...hop.path, hop.arcHeight, world, hop.ballistic));
   assert.equal(w.findCatRoomRoute([1.8,w.FLOOR_Y,-1.92], [1.8,w.FLOOR_Y,1.92], world).legs, undefined);
 }
 
-// A rotated sofa lies across the open route out of the kitchen. The
-// apartment walk must preserve the hops, including their world-space offset.
-{
+// The smaller cat fits around the end of the rotated sofa. Starting 30 cm
+// farther from the gap makes crossing the cushions the shorter route.
+for (const approach of [0, .3]) {
   const { apartmentRoute, apartmentClearance } = load('@/utils/apartment-route');
   const { PLAN_ROOMS } = load('@/constants/apartment-layout');
   const sofa = living.decorations.find(o => o.decorationId === 'sofaBlueClassic');
   const kitchen = w.buildNativeRoomWorld({ ...living, toys: [], decorations: [
     { ...sofa, rotationDegrees: 90, offset: { x: 0, y: 0 } },
   ] });
-  const start = [-1.9, w.FLOOR_Y, kitchen.objects[0].position[2]];
-  const livingRoom = { ...kitchen, objects: [], home: [0, w.FLOOR_Y, start[2] + 1.4] };
+  const centre = kitchen.objects[0].position[2];
+  const start = [-1.9, w.FLOOR_Y, centre + approach];
+  const livingRoom = { ...kitchen, objects: [], home: [0, w.FLOOR_Y, centre + 1.4] };
   const rooms = { kitchen, livingRoom };
   const trip = apartmentRoute(rooms, 'kitchen', 'livingRoom', start);
   const source = PLAN_ROOMS.find(p => p.id === 'kitchen'), target = PLAN_ROOMS.find(p => p.id === 'livingRoom');
   const global = ([x, y, z], origin) => [x + origin.x, y, z + origin.z];
   const { clear } = apartmentClearance(rooms, kitchen.catScale);
   assert.ok(close(global(trip.path.at(-1), source), global(livingRoom.home, target)));
-  assert.equal(trip.legs.filter(l => l.kind === 'hop').length, 2);
+  assert.ok(!trip.blocked);
+  const legs = trip.legs ? Array.from(trip.legs) : [{ kind: 'walk', path: trip.path }];
+  assert.deepEqual(legs.filter(l => l.kind === 'hop').map(l => l.animation), approach === 0 ? [] : ['jumpOn', 'jumpOff']);
   let at = start;
-  for (const leg of trip.legs) {
+  for (const leg of legs) {
     assert.ok(close(leg.path[0], at));
-    if (leg.kind === 'hop') assert.ok(catFlightClear(...leg.path, leg.arcHeight, kitchen));
+    if (leg.kind === 'hop') assert.ok(catFlightClear(...leg.path, leg.arcHeight, kitchen, leg.ballistic));
     else for (let i = 1; i < leg.path.length; i++) assert.ok(clear(global(leg.path[i - 1], source), global(leg.path[i], source)));
     at = leg.path.at(-1);
   }
@@ -82,13 +91,15 @@ for (const pack of ['suiteKitchen', 'suiteGraphiteKitchen', 'suiteModernKitchen'
   const route = plan.steps[0].climb;
   const hops = Array.from(route.legs).filter(l => l.kind === 'hop');
   const supports = hops.map(l => world.objects.find(o => o.instanceId === l.supportId));
-  assert.equal(hops.length, 3);
+  // The sage kitchen requires an intermediate dry landing beside the sink.
+  assert.equal(hops.length, pack === 'suiteKitchen' ? 4 : 3);
   assert.match(supports[0].modelId, /BarStool/);
   assert.match(supports[1].modelId, /Island/);
-  assert.equal(supports[2], sink);
+  if (pack === 'suiteKitchen') assert.equal(supports[2].modelId, 'kitchenModernCounterSage');
+  assert.equal(supports.at(-1), sink);
   for (const [i, hop] of hops.entries()) {
     assert.ok(catLandingPoints(supports[i], world).some(p => close(p, hop.path.at(-1))));
-    assert.ok(catFlightClear(...hop.path, hop.arcHeight, world));
+    assert.ok(catFlightClear(...hop.path, hop.arcHeight, world, hop.ballistic));
   }
   const obstacle = { instanceId: 'occupied', modelId: 'crate', position: sink.position, solid: true,
     min: [sink.min[0], route.path.at(-1)[1], sink.min[2]], max: [sink.max[0], 2, sink.max[2]] };

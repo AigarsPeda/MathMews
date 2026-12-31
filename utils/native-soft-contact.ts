@@ -1,7 +1,7 @@
 import { isRockingChair } from '@/constants/sofa-decorations';
 import type { NativeRoomObject, Vec3 } from '@/utils/native-room-geometry';
 
-export type SeatPressure = { id: string; depths: number[]; age: number; loaded: boolean };
+export type SeatPressure = { id: string; depths: number[]; age: number; loaded: boolean; release?: number[] };
 
 // GLB node order follows the seat from local -X to +X, including the chaise.
 export function cushionNames(model: string) {
@@ -22,9 +22,9 @@ export function seatIndex(sofa: NativeRoomObject, point: Vec3, count: number) {
 
 /** Displacements are in sofa-local units. Keep navigation on the unloaded plane. */
 export function seatPressure(previous: SeatPressure | undefined, objects: NativeRoomObject[], position: Vec3,
-  paws: Vec3[], dt: number, rearLoad = 1) {
+  paws: Vec3[], dt: number, rearLoad = 1, airborne = false) {
   'worklet';
-  const support = objects.find(o => o.seat && (isRockingChair(o.modelId) || o.modelId.startsWith('sofa') && o.modelId !== 'sofaPillow')
+  const support = airborne ? undefined : objects.find(o => o.seat && (isRockingChair(o.modelId) || o.modelId.startsWith('sofa') && o.modelId !== 'sofaPillow')
     && Math.abs(position[1] - o.seat[1]) < .018 * o.scale
     && position[0] >= o.min[0] && position[0] <= o.max[0] && position[2] >= o.min[2] && position[2] <= o.max[2]);
   const sofa = support ?? (previous && objects.find(o => o.instanceId === previous.id));
@@ -41,10 +41,17 @@ export function seatPressure(previous: SeatPressure | undefined, objects: Native
     const load = loaded ? Math.min(1, (i === center ? .32 * rearLoad : 0) + contacts * .42) : 0;
     const goal = load * (count === 1 ? .45 : 1) * (.042 + .036 * Math.exp(-age * 9));
     const old = prior?.depths[i] ?? 0;
-    return old + (goal - old) * (1 - Math.exp(-dt * (loaded ? 30 : 10)));
+    // Load the pile progressively as the wrists flex after first contact.
+    const rate = loaded ? 30 * Math.min(1, age / .04) : 10;
+    return old + (goal - old) * (1 - Math.exp(-dt * rate));
   });
-  const motion = { id: sofa.instanceId, depths, age, loaded };
-  const offsets = pads.map(i => loaded ? -depths[i] * sofa.scale : 0);
+  // Leave from the compressed pad heights. The foam rebounds on its own
+  // clock, while the cat releases its original offset with zero end slopes.
+  const release = airborne && prior && age < .12
+    ? prior.loaded ? pads.map(i => -prior.depths[i] * sofa.scale) : prior.release : undefined;
+  const motion = { id: sofa.instanceId, depths, age, loaded, release };
+  const t = Math.min(1, age / .12);
+  const offsets = pads.map((i, k) => loaded ? -depths[i] * sofa.scale : (release?.[k] ?? 0) * (1 - t*t*(3-2*t)));
   return { motion, offsets, lift: offsets.reduce((a, b) => a + b, 0) / Math.max(1, offsets.length) };
 }
 

@@ -8,12 +8,20 @@ const {buildRoomActivity}=load('@/utils/room-activities');
 const jumpProfile=load('@/constants/cat-jump.json');
 const angle=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+// Rendered flight includes the actor's chest, shoulder and contact corrections.
+// Measure after those corrections, when the seated transition has finished.
+const legSegments=['L','R'].flatMap(side=>[
+  ['scapula','forelegjoint0','forelegjoint1','carpus','front.paw'],
+  ['hindlegjoint0','hindlegjoint1','hock','rear.paw'],
+].flatMap(chain=>chain.slice(1).map((child,i)=>[side+'.'+chain[i],side+'.'+child])));
 const profile = process.argv.find(arg => arg.startsWith('--profile='))?.slice('--profile='.length);
 const baseline=process.argv.includes('--baseline'),single=baseline||process.argv.includes('--preview')||!!profile,capture=single||process.argv.includes('--poses');
 const poses=[],metrics=[];
 enableActorCrossfade();
 for(const skin of single?['orange']:['orange','grey','white']) {
   openSkin(skin);
+  const rest=sampleCatClip('idle',0);
+  const lengths=baseline ? [] : legSegments.map(([a,b])=>distance(rest[a].slice(12,15),rest[b].slice(12,15)));
   if(!baseline)for(const name of ['jumpOn','jumpOff','hop']) {
     const start=sampleCatClip(name,0),end=sampleCatClip(name,1),standing=sampleCatClip('idle',0);
     for(const paw of ['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'])for(const pose of [start,end])
@@ -43,6 +51,14 @@ for(const skin of single?['orange']:['orange','grey','white']) {
       for(let i=0;i<Math.ceil(duration*fps);i++) {
         drawCat(1/fps);const state=actorState(),paws=['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'].map(point);
         const t=state.elapsed/native.duration;
+        if (!baseline && action!=='sit' && rotationIndex===0 && itemScale===1.3
+          && state.jumpPhase>=jumpProfile.takeoff && state.jumpPhase<=jumpProfile.touchdown) {
+          for (const [j,[a,b]] of legSegments.entries()) {
+            const length=distance(point(a),point(b))/world.catScale;
+            assert.ok(Math.abs(length-lengths[j])<.001,
+              `${skin}/${action}/${fps} ${a} to ${b} changed length from ${lengths[j]} to ${length} at ${state.jumpPhase}`);
+          }
+        }
         if (checkSilhouette && state.jumpPhase >= (action === 'jumpOn' ? .28 : .42)) {
           // Check the rendered line of the torso and both front pads.
           // A level body translated along a perfect parabola fails here.

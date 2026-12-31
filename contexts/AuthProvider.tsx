@@ -1,6 +1,7 @@
 import {
   getPlatformRestoreProvider,
   getPlatformRestoreProviderLabel,
+  isPlatformAuthEnabled,
 } from "@/constants/platform-auth";
 import {
   clearBackedUpSession,
@@ -10,6 +11,7 @@ import {
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import { subscribeToNetworkReconnect } from "@/hooks/use-network-reconnect";
 import { AppState } from "react-native";
+import { isAvailableAsync } from "expo-apple-authentication";
 import { loadDeletionReceipt } from '@/services/cloud-save/deletion-receipt';
 import {
   getLinkedPlatformProvider,
@@ -42,6 +44,8 @@ type AuthContextValue = {
   linkedPlatformProvider: PlatformAuthProvider | null;
   platformRestoreProvider: PlatformAuthProvider | null;
   platformRestoreLabel: string | null;
+  /** null while iOS checks whether the native Apple button is supported. */
+  isPlatformAuthAvailable: boolean | null;
   protectProgress: () => Promise<ProgressAuthResult>;
   restoreProgress: () => Promise<ProgressAuthResult>;
   sendParentEmailCode: (
@@ -93,7 +97,7 @@ async function restoreSessionFromSecureBackup() {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthReady, setIsAuthReady] = useState(!isSupabaseConfigured());
   const [userId, setUserId] = useState<string | null>(null);
-  const [isAccountChanging, setIsAccountChanging] = useState(false);
+  const [operation, setOperation] = useState<"link" | "switch" | null>(null);
   const [isPlatformAccountLinked, setIsPlatformAccountLinked] = useState(false);
   const [linkedPlatformProvider, setLinkedPlatformProvider] =
     useState<PlatformAuthProvider | null>(null);
@@ -102,6 +106,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const platformRestoreLabel = platformRestoreProvider
     ? getPlatformRestoreProviderLabel(platformRestoreProvider)
     : null;
+  const [appleAvailable, setAppleAvailable] = useState<boolean | null>(null);
+  const enabled = isSupabaseConfigured() && isPlatformAuthEnabled(platformRestoreProvider);
+  const isPlatformAuthAvailable = enabled && (platformRestoreProvider === "apple" ? appleAvailable : true);
+
+  useEffect(() => {
+    if (!enabled || platformRestoreProvider !== "apple") return;
+    void isAvailableAsync().then(setAppleAvailable, () => setAppleAvailable(false));
+  }, [enabled, platformRestoreProvider]);
 
   const refreshLinkedState = useCallback(async () => {
     if (!supabase) {
@@ -110,7 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const { data } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.getUser();
+    // Keep the identity from the sign-in event if this extra request went offline.
+    if (error) return;
     const user = data.user ?? null;
     setIsPlatformAccountLinked(hasPlatformAccountLinked(user));
     setLinkedPlatformProvider(getLinkedPlatformProvider(user));
@@ -216,18 +230,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const runAuthAction = useCallback(async (action: () => Promise<ProgressAuthResult>): Promise<ProgressAuthResult> => {
+  const runAuthAction = useCallback(async (
+    action: () => Promise<ProgressAuthResult>,
+    kind: "link" | "switch" = "switch",
+  ): Promise<ProgressAuthResult> => {
     const release = acquireAccountOperation('auth');
     if (!release) return { ok: false, error: 'account_operation_busy' };
-    setIsAccountChanging(true);
+    setOperation(kind);
     try {
       const result = await action();
       if (result.ok) await refreshLinkedState();
       return result;
     } catch { return { ok: false, error: 'authentication_unavailable' }; }
-    finally { release(); setIsAccountChanging(false); }
+    finally { release(); setOperation(null); }
   }, [refreshLinkedState]);
-  const handleProtectProgress = useCallback(() => runAuthAction(protectProgress), [runAuthAction]);
+  const handleProtectProgress = useCallback(() => runAuthAction(protectProgress, "link"), [runAuthAction]);
   const handleRestoreProgress = useCallback(() => runAuthAction(restoreProgress), [runAuthAction]);
   const handleSendParentEmailCode = useCallback((email: string, mode: 'protect' | 'restore') =>
     runAuthAction(() => sendParentEmailCode(email, mode)), [runAuthAction]);
@@ -236,13 +253,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      isAuthReady: isAuthReady && !isAccountChanging,
-      isAccountChanging,
+      // Linking keeps the owner and wallet. Keep the parent-gated shop mounted
+      // while the native dialog is open, but keep checkout locked.
+      isAuthReady: isAuthReady && operation !== "switch",
+      isAccountChanging: operation !== null,
       userId,
       isPlatformAccountLinked,
       linkedPlatformProvider,
       platformRestoreProvider,
       platformRestoreLabel,
+      isPlatformAuthAvailable,
       protectProgress: handleProtectProgress,
       restoreProgress: handleRestoreProgress,
       sendParentEmailCode: handleSendParentEmailCode,
@@ -252,11 +272,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       handleProtectProgress,
       handleRestoreProgress,
       isAuthReady,
-      isAccountChanging,
+      operation,
       handleSendParentEmailCode,
       handleVerifyParentEmailCode,
       isPlatformAccountLinked,
       linkedPlatformProvider,
+      isPlatformAuthAvailable,
       platformRestoreLabel,
       platformRestoreProvider,
       userId,

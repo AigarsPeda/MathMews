@@ -99,6 +99,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     clearBlockedActivity() {}, startActivity() {}, returnHome() {}, stopActivity() {} };
   const mocks = {
     '@expo/vector-icons': { Feather: view('Feather') },
+    '@expo/vector-icons/Ionicons': view('Ionicons'),
     'expo-image': { Image: view('ExpoImage') },
     'expo-font': { useFonts: () => [true, null] },
     '@shopify/react-native-skia': { Canvas: view('Canvas'), Path: view('Path'), Group: view('Group'), DashPathEffect: view('DashPathEffect'),
@@ -144,6 +145,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     '@/hooks/use-room-transition': { useRoomTransition: () => roomTransition },
     '@/hooks/use-pet-speech': { usePetSpeech: () => speech },
     '@/pet-display/hooks/use-pet-display': { usePetDisplay: () => petDisplay },
+    './ApartmentTrail': { TrailCanvas: view('TrailCanvas') },
     '@/utils/native-scene-cache': { shouldMountNativeRoom: () => true },
     react: React, 'react/jsx-runtime': await import('react/jsx-runtime'),
     'react/compiler-runtime': await import('react/compiler-runtime'),
@@ -176,7 +178,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
     const matrix = (pose = {}) => ({ pose,
       scaling: scale => matrix({ ...pose, scale }), rotate: heading => matrix({ ...pose, heading }),
       translate: position => matrix({ ...pose, position }) });
-    const entity = {}, asset = { getRenderableEntities: () => [entity] };
+    const entity = {}, asset = { isValid: true, getRenderableEntities: () => [entity] };
     const nativeContext = {
       transformManager: { createIdentityMatrix: () => matrix(), setTransform: (_entity, value) => calls.push(['shadowPose', value.pose]) },
       renderableManager: { setCastShadow() {}, setReceiveShadow() {} },
@@ -239,7 +241,7 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
       useModel: source => { counts.set(`model:${source}`, (counts.get(`model:${source}`) ?? 0) + 1); return { state: 'loading' }; },
       RenderCallbackContext: { useRenderCallback() {} },
     });
-    mocks['react-native-worklets-core'].Worklets = { createRunOnJS: fn => fn };
+    mocks['react-native-worklets-core'].Worklets = { createRunOnJS: fn => fn, createSharedValue: shared };
     mocks['@/contexts/StartupVisualContext'] = { useStartupVisualReady() {} };
     mocks['./NativeCatActor'] = { useCatModel: () => ({ state: 'loading' }), NativeCatActor: view('NativeCatActor') };
     mocks['./use-model-shadows'] = { useModelShadows() {} };
@@ -379,6 +381,31 @@ async function harness(screen = 'store', compiled = false, graphicsMode = '3d') 
 
 for (const compiled of [false, true]) {
 const mode = compiled ? 'with React Compiler' : 'without React Compiler';
+
+test(`Home changes the apartment angle during decoration without closing the editor (${mode})`, async () => {
+  const h = await harness('home', compiled);
+  try {
+    const room = () => h.props('PetStage:livingRoom');
+    const button = () => h.props('apartment-camera');
+    const label = button().accessibilityLabel;
+    const [overlay] = button().style({ pressed: false });
+    assert.equal(overlay.position, 'absolute');
+    assert.ok(overlay.top > 0 && overlay.right > 0 && overlay.width < 40);
+    assert.ok(overlay.width + 2 * button().hitSlop >= 44 && overlay.height + 2 * button().hitSlop >= 44);
+    assert.equal(React.Children.count(button().children), 1);
+    assert.ok(label);
+    assert.equal(room().topDown, false);
+    await h.update(() => button().onPress());
+    assert.ok(room().topDown);
+    assert.equal(h.props('PetStage:kitchen').topDown, false, 'hidden rooms keep their previous angle');
+    assert.notEqual(button().accessibilityLabel, label);
+    await h.update(() => room().roomToolbar.onDecoratingChange('livingRoom', true));
+    assert.ok(room().roomToolbar.decorating && room().topDown);
+    await h.update(() => button().onPress());
+    assert.ok(room().roomToolbar.decorating && !room().topDown);
+    assert.equal(button().accessibilityLabel, label);
+  } finally { await h.close(); }
+});
 
 test(`Home feeds per bite and speaks only on completion (${mode})`, async () => {
   const h = await harness('home', compiled);
@@ -977,6 +1004,14 @@ test(`a newly placed chair saves once at its suggested pose and survives reload 
 
     await h.advance(300);
     assert.equal(dock().placementAllowed, true, dock().feedback);
+    // A shop handoff can briefly cover Home after the first frame.
+    // The draft must be usable without a tap on the floor when Home returns.
+    await h.setStage({ roomVisible: false, decorationEntry: null });
+    await h.setStage({ roomVisible: true });
+    await h.flushFrames();
+    await h.advance(300);
+    assert.equal(dock().placementAllowed, true, 'A covered draft resumes its placement check');
+    assert.ok(placement.canPlace(scene().editingObject.value));
     assert.equal((await storage.loadGameSave()).save.pet.placedDecorations.length, 1);
     await h.update(() => dock().onPlace());
     assert.equal(commits, 1);
@@ -1046,6 +1081,52 @@ test(`native drag motion updates independently of React diagnostics (${mode})`, 
     assert.ok(scene.editingObject.value, 'Rejected final pose is kept for the placement controls');
     await h.update(() => editor().discard('bowl'));
     assert.equal(scene.editingObject.value, undefined);
+  } finally { await h.close(); }
+});
+
+test(`switching to overhead preserves the selected decoration through tap, nudge, drag and save (${mode})`, async () => {
+  const h = await harness('stage', compiled);
+  try {
+    const edits = [], width = 390, height = 420;
+    const bowl = { decorationId: 'bowlBlue', instanceId: 'bowl', offset: { x: -.25, y: 0 } };
+    const apartmentStore = h.load('@/components/home/ApartmentViewport').createApartmentViewport();
+    await h.setStage({ catPresent: false, onVisitHomeRoom() {}, apartmentStore, homeRoomId: 'livingRoom',
+      roomToolbar: { decorating: true, onDecoratingChange() {} }, placedDecorations: [bowl],
+      onCommitRoomEdit: changes => { edits.push(...changes); return true; } });
+    await h.update(() => h.props('AnimatedView:onLayout')({ nativeEvent: { layout: { width, height } } }));
+    const editor = () => h.props('NativeRoomEditor');
+    const scene = () => apartmentStore.read().rooms.livingRoom.scene;
+    const { roomItemAnchor } = h.load('@/utils/room-item-placement');
+    const close = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 1e-6);
+    await h.update(() => editor().select('bowl'));
+    const original = scene().world.objects[0];
+    close(editor().anchor('bowl'), roomItemAnchor(original, width));
+    await h.setStage({ topDown: true });
+    const start = roomItemAnchor(original, width, true);
+    close(editor().anchor('bowl'), start);
+    close(h.props('room-object:bowl').externalPosition, start);
+    assert.equal(h.props('RoomPlacementOverlay').topDown, true);
+    const tap = { x: start.x + 10, y: start.y + 9 };
+    await h.update(() => editor().tap({ x: width / 2 + tap.x, y: height / 2 + tap.y }));
+    close(editor().anchor('bowl'), tap);
+    await h.update(() => h.props('RoomItemMoveControls').onMove('down'));
+    const nudged = { x: tap.x, y: tap.y + 8 / editor().zoom };
+    close(editor().anchor('bowl'), nudged);
+    const motion = { session: 8, sequence: 1, x: 8, y: 12, moved: true, active: true };
+    const target = { x: nudged.x + motion.x, y: nudged.y + motion.y };
+    editor().motion.set(motion);
+    await h.update(() => editor().prepare('bowl', nudged, motion));
+    assert.equal(scene().dragBase.get().topDown, true);
+    await h.update(() => editor().move('bowl', target, motion));
+    assert.equal(scene().dragBase.get().topDown, true);
+    close(scene().dragBase.get().anchor, target);
+    await h.update(() => editor().commit('bowl', target, motion));
+    assert.equal(edits.length, 2);
+    const placed = scene().editingObject.value;
+    close(roomItemAnchor(placed, width, true), target);
+    await h.setStage({ topDown: false, placedDecorations: [{ ...bowl, offset: edits.at(-1).offset }] });
+    close(editor().anchor('bowl'), roomItemAnchor(placed, width));
+    close(roomItemAnchor(h.props('activityOptions').nativeWorld.objects[0], width, true), target);
   } finally { await h.close(); }
 });
 

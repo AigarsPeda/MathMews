@@ -1006,21 +1006,24 @@ const chair = { decorationId: 'chairRockingOak', instanceId: 'rocker', offset: {
 const chairOptions = { ...room, decorations: [chair] };
 const chairSizes = load('@/constants/decoration-variants');
 const chairPlacement = load('@/utils/room-placement');
-assert.equal(chairSizes.getPlacedDecorationScale(chair), 1.4, 'An unscaled chair matches the screenshot');
-assert.equal(chairSizes.getDecorationDefaultPlacementScale('chairRockingOak'), 1.4, 'Purchases and store previews use the same default');
-for (const scale of [undefined, .7, 1, 1.4, 2.2]) {
+assert.equal(chairSizes.getPlacedDecorationScale(chair), 1.4, 'Legacy chairs with no saved scale retain their original size');
+const storeChairScale = chairSizes.getDecorationDefaultPlacementScale('chairRockingOak');
+assert.equal(storeChairScale, 1.2, 'New rocking chairs use the calibrated store size');
+for (const scale of [undefined, .7, 1, storeChairScale, 1.4, 2.2]) {
   const normalized = chairPlacement.normalizePlacedDecorations([{ ...chair, scale }])[0];
   assert.equal(chairSizes.getPlacedDecorationScale(normalized), scale ?? 1.4, 'Save/load preserves explicitly adjusted chair sizes');
   assert.equal(chairSizes.getPlacedDecorationScale(chairPlacement.updatePlacedDecorationScaleByInstance([chair], 'rocker', scale ?? 1.4)[0]), scale ?? 1.4);
 }
-for (const kind of ['sofaSit', 'sofaSleep']) {
-  const plan = buildRoomActivity(chairOptions, 0, kind, 'rocker');
-  assert.equal(plan.targetInstanceId, 'rocker');
-  assert.equal(plan.steps[1].animation, 'jumpOn');
-  assert.ok(plan.steps.some(s => s.hold && s.animation === (kind === 'sofaSit' ? 'sit' : 'curlSleep')));
-  const index = plan.steps.findIndex(s => s.hold);
-  const exit = buildRoomReturn(chairOptions, plan, index, plan.steps[index].position);
-  assert.ok(exit.steps.some(s => s.animation === 'jumpOff'), 'A chair command can be cancelled with a safe jump down');
+for (const options of [chairOptions, { ...room, decorations: [{ ...chair, scale: storeChairScale }] }]) {
+  for (const kind of ['sofaSit', 'sofaSleep']) {
+    const plan = buildRoomActivity(options, 0, kind, 'rocker');
+    assert.equal(plan.targetInstanceId, 'rocker');
+    assert.equal(plan.steps[1].animation, 'jumpOn');
+    assert.ok(plan.steps.some(s => s.hold && s.animation === (kind === 'sofaSit' ? 'sit' : 'curlSleep')));
+    const index = plan.steps.findIndex(s => s.hold);
+    const exit = buildRoomReturn(options, plan, index, plan.steps[index].position);
+    assert.ok(exit.steps.some(s => s.animation === 'jumpOff'), 'A chair command can be cancelled with a safe jump down');
+  }
 }
 console.log('Verified rocking-chair defaults, explicit size persistence, sit/sleep commands and jump-off cancellation.');
 
@@ -2310,3 +2313,115 @@ for (const mode of ['complete','interrupt','switch','reduced']) {
   assert.equal(nativeRoom.findPlantPerch(plant,{...world,objects:[...world.objects,block]}),undefined);
 }
 console.log('Verified elevated plant play, blocked landings, interruption and Reduce Motion.');
+
+// A trail reports its final local contact while the normal scheduler is paused.
+// The UI anchors may still describe home when it receives the first command.
+{
+  const { createGameLoader } = await import('./game-loader.mjs');
+  const game = createGameLoader();
+  const { roomCatSize, roomObjectScale } = game('@/constants/room-scale');
+  const frame = { width: 360, height: 460, sizeScale: roomObjectScale(360) };
+  const pet = game('@/utils/room-pack').fitApartmentToViewport(game('@/utils/game-storage').createDefaultGameSave().pet, frame);
+  const living = game('@/utils/home-rooms').previewHomeRoom(pet, 'livingRoom');
+  const options = { ...room, ...frame, homeRoomId: 'livingRoom', period: 'morning', nativeStepCompletion: true,
+    petSize: roomCatSize(frame.width), homeOffset: living.roomPetOffset ?? { x: 0, y: .12 }, onlyWall: 2,
+    decorations: living.placedDecorations, toys: living.placedToys, layerOrder: living.roomLayerOrder };
+  const world = nativeRoom.buildNativeRoomWorld(options);
+  const worlds = { livingRoom: world, kitchen: { ...world, objects: [] } };
+  const { apartmentRoute } = game('@/utils/apartment-route');
+  const { catFlightClear } = game('@/utils/native-cat-clearance');
+  const pads = game('@/utils/cat-trail/drawn-trail').trailMap(world)().markers;
+  const shelf = pads.find(p => p.id === 'starter-shelf').at;
+  const sofa = pads.find(p => p.id === 'starter-sofa').at;
+  const corridor = [2.85, nativeRoom.FLOOR_Y, 1];
+  const calls = [];
+  const step = () => { const { plan, stepIndex } = render().activity; return plan.steps[stepIndex]; };
+  const closeTrail = point => {
+    slots.forEach(value => value?.cleanup?.()); slots.length = 0; timers.clear(); calls.length = 0;
+    visibility = { active: true, reduceMotion: false }; roomVisible = true; enabled = false;
+    hookRoom = { ...options, nativeWorld: world, apartmentRoute: (to, start, action) => {
+      calls.push({ to, start });
+      return apartmentRoute(worlds, 'livingRoom', to, start, action, options);
+    } };
+    render(); advance(0); render().updateNativeHeight(point);
+    enabled = true; interaction++; render(); render(); advance(0); render();
+    assert.equal(render().activity, null);
+    const anchor = nativeRoom.catScreenPoint(point, world);
+    assert.ok(Math.hypot(petX.get() - anchor.x, petY.get() - anchor.y) < 1e-6, 'Idle keeps the last trail contact');
+  };
+  const send = (kind, id) => { render().startActivity(kind, id); render(); advance(0); render(); };
+  for (const point of [shelf, sofa]) {
+    closeTrail(point);
+    send('roomTravel', 'kitchen');
+    const drop = step().native;
+    assert.equal(calls.length, 0, 'Apartment routing waits until touchdown');
+    assert.equal(drop.jump, true);
+    assert.ok(nativeRoom.pathLength([drop.path[0], point]) < 1e-6);
+    const landing = drop.path.at(-1);
+    assert.equal(landing[1], nativeRoom.FLOOR_Y);
+    assert.ok(nativeRoom.isFree(landing, world) && catFlightClear(point, landing, drop.arcHeight, world, true));
+    finishClockStep();
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].start, landing);
+    assert.equal(step().native.apartment, 'kitchen');
+    assert.ok(nativeRoom.pathLength([step().native.path[0], landing]) < 1e-6);
+  }
+  closeTrail(sofa);
+  advance(roomIdleDelay(hookRoom));
+  assert.equal(step().native.jump, true);
+  finishClockStep();
+  assert.ok(!step().native.blocked);
+  closeTrail(shelf);
+  render().chaseSpark([.75, nativeRoom.FLOOR_Y, .5]); render(); advance(0); render();
+  const sparkLanding = step().native.path.at(-1);
+  finishClockStep();
+  assert.equal(render().activity.stepIndex, 0, 'The spark stays visible through the approach');
+  assert.ok(render().activity.plan.spark && !step().native.blocked);
+  assert.ok(nativeRoom.pathLength([step().native.path[0], sparkLanding]) < 1e-6);
+  const offCenter = [shelf[0], shelf[1], shelf[2] + .04];
+  closeTrail(offCenter);
+  send('sofaSit', 'starter-sofa');
+  const drop = step().native;
+  assert.ok(drop.jump && nativeRoom.pathLength([drop.path[0], offCenter]) < 1e-6);
+  hookRoom = { ...hookRoom }; render();
+  assert.equal(step().native, drop, 'A room refresh does not replace the launch');
+  send('roomTravel', 'kitchen');
+  assert.equal(step().native, drop, 'A replacement command waits for the floor');
+  finishClockStep(); advance(0); render();
+  assert.equal(step().native.apartment, 'kitchen');
+  assert.equal(calls[0].start, drop.path.at(-1));
+  closeTrail(shelf);
+  const block = { instanceId: 'solid', modelId: 'test', solid: true, min: [-3, 0, -3], max: [3, 1, 3] };
+  hookRoom = { ...hookRoom, nativeWorld: { ...world, objects: [...world.objects, block] } };
+  render(); send('roomTravel', 'kitchen');
+  assert.ok(step().native.blocked && calls.length === 0, 'No walk begins without a clear landing');
+  assert.ok(nativeRoom.pathLength([step().native.path[0], shelf]) < 1e-6);
+  closeTrail(corridor);
+  send('sofaSit', 'starter-sofa');
+  assert.ok(nativeRoom.pathLength([step().native.path[0], corridor]) < 1e-6, 'The corridor walk starts outside local bounds');
+  const entry = step().native.path.at(-1);
+  assert.ok(nativeRoom.isFree(entry, world) && !nativeRoom.hasNativeArrived(entry, world.home));
+  render().completeNativeStep(roomActivityStepKey(render().activity), entry); render();
+  assert.ok(step().approachingSeat && !step().native.blocked);
+  assert.ok(nativeRoom.pathLength([entry, step().native.path[0]]) < 1e-6);
+  closeTrail(corridor);
+  send('roomTravel', 'kitchen');
+  assert.equal(step().native.apartment, 'kitchen');
+  assert.ok(nativeRoom.pathLength([step().native.path[0], corridor]) < 1e-6);
+  closeTrail(corridor);
+  advance(roomIdleDelay(hookRoom));
+  assert.ok(nativeRoom.pathLength([step().native.path[0], corridor]) < 1e-6);
+  const reentry = step().native.path.at(-1);
+  send('roomTravel', 'kitchen');
+  render().completeNativeStep(roomActivityStepKey(render().activity), reentry); render(); advance(0); render();
+  assert.equal(step().native.apartment, 'kitchen', 'Commands during corridor re-entry are retained');
+  assert.equal(calls[1].start, reentry);
+  closeTrail(corridor);
+  hookRoom = { ...hookRoom, apartmentRoute: (_, start) => ({
+    path: [start], blocked: true, distance: 0, duration: .2, jump: false,
+  }) };
+  render(); send('sofaSit', 'starter-sofa');
+  assert.ok(step().native.blocked && step().native.apartment === 'livingRoom', 'Blocked corridor stays in apartment space');
+  assert.ok(nativeRoom.pathLength([step().native.path[0], corridor]) < 1e-6);
+}
+console.log('Verified trail exits from the starter shelf, sofa and corridor into idle, local commands and room travel.');

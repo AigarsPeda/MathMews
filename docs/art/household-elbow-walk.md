@@ -1,10 +1,8 @@
 # Aleksa un Mijas augšdelmi un elkoņi lēnā gaitā
 
-[Skatīties salīdzinājumu pirms un pēc, 55 s](household-elbow-walk.mp4) · [Iepriekšējais darbs par plaukstu vēzienu](household-slow-arm-swing.md)
+[Iepriekšējais darbs par plaukstu vēzienu](household-slow-arm-swing.md)
 
 [Nākamais salīdzinājums par apakšdelma slīpumu sānskatā](household-forearm-walk.md)
-
-![Alekss un Mija lēni iet pretskatā pirms un pēc elkoņu kustības labojuma](household-elbow-walk.webp)
 
 **Vislabāk izmaiņu redz pie 18,5 s un 25,5 s.** Kad tās pašas puses papēdis pieskaras zemei, roka vēl virzās atpakaļ. Uzreiz pēc tam elkonis nedaudz iztaisnojas. Iepriekš šajā brīdī abiem tēliem palika tikai 13–14° saliekums. Tagad paliek aptuveni 19°, un roka atkal saliecas, plaukstai virzoties uz priekšu. Visā gājienā elkonim ir vairāk vietas gar sāniem.
 

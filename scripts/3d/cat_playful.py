@@ -140,7 +140,7 @@ def roll_pose(arm, t, standing, joint_matrix, limb_pose, tumble):
                 turn = around(shoulder, .12*sign*back)
                 swing = Matrix.Rotation(.37*kick*back,4,'X')
                 turn = turn @ Matrix.Translation(shoulder) @ swing @ Matrix.Translation(-shoulder) @ body
-                for name in names:
+                for name in (*names, side+('.hock' if rear else '.carpus')):
                     pose[name] = turn @ pose[name]
                 wrist = pose[names[2]].translation
                 pose[names[2]] = (Matrix.Translation(wrist) @ Matrix.Rotation(.46*kick*back,4,'X')

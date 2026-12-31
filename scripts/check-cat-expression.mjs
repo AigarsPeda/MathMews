@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {load,openSkin,resetCatActor,render,drawCat,actorState,actorBones,enableActorCrossfade} from './check-cat-turning.mjs';
-const {catJumpExpression}=load('@/utils/native-cat-expression');
+const {catJumpExpression,catTrailFinish}=load('@/utils/native-cat-expression');
 const floor=load('@/utils/native-room-world').FLOOR_Y;
 const preview=process.argv.includes('--preview'),coats=preview?['orange']:['orange','grey','white'],rates=preview?[60]:[30,60,120];
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
@@ -12,6 +12,13 @@ assert.ok(catJumpExpression(.4,[0,0,0],[1,.5,0],.5).headPitch<0,'Look up toward 
 assert.ok(catJumpExpression(.4,[0,.5,0],[1,0,0],.5).headPitch>0,'Look down toward a lower landing');
 assert.ok(Math.abs(catJumpExpression(.4,[0,0,0],[1.5,.5,0],.5).tailBase)>
   Math.abs(catJumpExpression(.4,[0,0,0],[.4,0,0],.5).tailBase),'Longer/higher jumps have more tail follow-through');
+for(const finish of ['loop','spiral','zigzag','floor','perch','course']) {
+  for(const time of [0,2,3])assert.equal(catTrailFinish(time,finish),undefined);
+  assert.ok(Math.abs(catTrailFinish(.45,finish).tilt)>.13);
+  assert.ok(Math.abs(catTrailFinish(.6,finish).tip)>.3);
+  assert.ok(Math.abs(catTrailFinish(1.01,finish).tip)<.2);
+}
+assert.equal(catTrailFinish(.5,undefined),undefined);
 enableActorCrossfade();
 const poses=[],ends=[];
 const world={width:390,height:420,catScale:.5,radius:.28,home:[0,floor,0],objects:[{

@@ -6,7 +6,8 @@ import { getBedPlacementScale } from '@/constants/cat-beds';
 import { getCatalogStorePrice } from "@/utils/store-catalog";
 import { useStoreCatalog } from "@/hooks/use-store-catalog";
 import { StorePromotion } from "@/components/store/StorePromotion";
-import { getDecorationDefaultPlacementScale, getPlacedDecorationSpriteId } from "@/constants/decoration-variants";
+import { appendPlacedDecoration } from "@/utils/room-placement";
+import { getPlacedDecorationSpriteId } from "@/constants/decoration-variants";
 import { isBathroomLightDecorationId } from "@/constants/decoration-motion";
 import { NATIVE_MODEL_SOURCES } from '@/constants/native-model-sources';
 import { DEFAULT_HOME_ROOM_ID } from '@/constants/home-rooms';
@@ -42,7 +43,11 @@ export function StorePreviewSheet({ onEquipFinish, item, pet, coins, owned = ite
   const { wall, floor } = roomSurfaces(pet, item.kind === "room" ? item.id : undefined);
   const bedId = item.kind === "bed" ? item.id : pet.bedId;
   const toys = [...(pet.placedToys ?? []), ...(item.kind === "toy" ? [{ toyId: item.id as CatToyId, scale: getToyPlacementScale(item.id), instanceId: "preview-toy", offset: { x: .4, y: .5 } }] : [])];
-  const decorations = [...(pet.placedDecorations ?? []), ...(item.kind === "decoration" ? [{ decorationId: item.id as CatDecorationId, scale: getDecorationDefaultPlacementScale(item.id as CatDecorationId), instanceId: "preview-decoration", furnitureColor: color, offset: { x: .35, y: -.2 }, poweredOn: isBathroomLightDecorationId(item.id) }] : [])];
+  const sample = item.kind === "decoration"
+    ? appendPlacedDecoration(pet.placedDecorations, item.id as CatDecorationId).at(-1) : undefined;
+  const decorations = [...(pet.placedDecorations ?? []), ...(sample ? [{
+    ...sample, instanceId: "preview-decoration", furnitureColor: color, poweredOn: isBathroomLightDecorationId(item.id),
+  }] : [])];
   const repeatable = item.kind === "toy" || item.kind === "decoration";
   const canBuy = !owned || repeatable;
   const price = getCatalogStorePrice(item.kind, item.id);

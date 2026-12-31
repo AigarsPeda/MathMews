@@ -129,12 +129,12 @@ final class NativeDragTests: XCTestCase {
  }
  func testInteractions() {
   continueAfterFailure = false; app.activate()
-  // Wrong answer, unchanged retry, correction and reset keep using the real dock.
+  // Retry clears the keypad without spending another life.
   openCase("ratio-easy", "en"); enter(9); tap(checks["en"]!)
   XCTAssertTrue(app.buttons[retries["en"]!].waitForExistence(timeout: 8)); XCTAssertEqual(state()["lives"] as? Int, 2)
   shot("en-ratio-easy-incorrect"); tap(retries["en"]!)
   XCTAssertEqual(state()["lives"] as? Int, 2)
-  tap("bridge-erase"); XCTAssertFalse(app.buttons[checks["en"]!].isEnabled); shot("en-ratio-easy-reset")
+  XCTAssertFalse(app.buttons["bridge-erase"].isEnabled); XCTAssertFalse(app.buttons[checks["en"]!].isEnabled); shot("en-ratio-easy-reset")
   enter(4); shot("en-ratio-easy-entered"); checkResult("en", "ratio-easy")
   for (name, locale, answer) in [("ratio-medium", "lv", 6), ("ratio-hard", "ru", 2), ("ratio-dense", "en", 12)] {
    openCase(name, locale); enter(answer); shot("\(locale)-\(name)-entered"); checkResult(locale, name)
@@ -144,7 +144,7 @@ final class NativeDragTests: XCTestCase {
    if name == "equation-easy" {
     tap("response-key-0"); shot("en-equation-easy-changed"); tap(checks[locale]!)
     XCTAssertTrue(app.buttons[retries[locale]!].waitForExistence(timeout: 8)); shot("en-equation-easy-unfinished")
-    tap(retries[locale]!); tap("response-key-erase")
+    tap(retries[locale]!); XCTAssertFalse(app.buttons["response-key-erase"].isEnabled)
     XCTAssertFalse(app.buttons[checks[locale]!].isEnabled); XCTAssertFalse(node("bridge-equation-ready").exists)
     shot("en-equation-easy-reset")
    }

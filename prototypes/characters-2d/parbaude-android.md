@@ -1,12 +1,12 @@
 # 52 rezultātu animācijas Android emulatorā
 
-[Skatīties visas ainas ar 52 nodaļām](ikdiena/parbaude-android-lv.mp4) · [Salīdzināt replikas pirms un pēc labojuma](../../docs/qa/result-scenes/android-replikas.png) · [Ainu žesti, saskares brīži un apzinātie aizsegumi](vertejums.md#brīži-kas-ietekmēja-vērtējumu)
+[Ainu žesti, saskares brīži un apzinātie aizsegumi](vertejums.md#brīži-kas-ietekmēja-vērtējumu)
 
 **Manā vizuālajā vērtējumā 52 no 52 ainām sasniedza vismaz 96/100 katrā piemērojamajā kritērijā.** Pārbaudīju latviešu versiju Pixel 9 emulatorā ar Android 16 (API 36), ekrānu 1080 × 2424 un noklusējuma burtu izmēru. Izmantoju izstrādes būvējumu un lietotnes rezultātu logu ar testa datiem. Pārbaude neaptver fiziskus tālruņus, citas valodas vai visas spēles pārejas.
 
 ## Ko laboju
 
-- Sākotnējā pārbaudē 17 no pirmajām 24 ainām, nospiežot atkārtošanas pogu, tēli pazuda uz 1–4 ieraksta kadriem. Šajās ainās atskaņošanu vērtēju zem 96. [Kaķa lēciena salīdzinājumā](../../docs/qa/result-scenes/android-atkartojums.png) augšējā rindā redzama agrākā pāreja, apakšējā labotā. Kadri atlasīti ap brīdi, kad pazūd atkārtošanas poga (−67, 0, +33 un +117 ms). Android tagad izmanto [kadru atskaņotāju](../../components/puzzle/result-scenes/FramePlayer.tsx) visām 52 animācijām. Pēdējais attēls paliek ekrānā, līdz ir gatavs jaunais pirmais kadrs. Attēls, teksts un atkārtošanas poga seko vienai laika skalai.
+- Sākotnējā pārbaudē 17 no pirmajām 24 ainām, nospiežot atkārtošanas pogu, tēli pazuda uz 1–4 ieraksta kadriem. Šajās ainās atskaņošanu vērtēju zem 96. Kaķa lēciena salīdzinājumā augšējā rindā redzama agrākā pāreja, apakšējā labotā. Kadri atlasīti ap brīdi, kad pazūd atkārtošanas poga (−67, 0, +33 un +117 ms). Android tagad izmanto [kadru atskaņotāju](../../components/puzzle/result-scenes/FramePlayer.tsx) visām 52 animācijām. Pēdējais attēls paliek ekrānā, līdz ir gatavs jaunais pirmais kadrs. Attēls, teksts un atkārtošanas poga seko vienai laika skalai.
 - Divās ainās Android paslēpa jautājuma beigas, tāpēc replikas nesasniedza 96. Pēc [burbuļu platuma labojuma](../../components/puzzle/result-scenes/ResultScene.tsx) Mija jautā “Tu arī gribi pamēģināt?”, savukārt Maple jautā “Tu tīri grīdu?”. Salīdzinājumā pa kreisi ir agrākais ieraksts, pa labi labotais. Pārbaudīju visas 16 ainas ar diviem runātājiem un visas 26 ainas ar vienu burbuli virs tēla kreisajā vai labajā pusē.
 - Kaķa un Maple solo skatos saglabāju iepriekšējo kadrējumu. Tēlu zīmējumi, WebP faili un kustību ilgumi palika nemainīti.
 
@@ -14,7 +14,7 @@
 
 Pārbaudīju katras ainas pirmo atskaņojumu un atkārtojumu ar pogu. 49 ainās pārbaudīju 68 replikas, ieskaitot atbildes un frāžu turpinājumus. Atkārtoti palaidu lietotni un abos atskaņojumos pārliecinājos par iepriekš nogriezto vārdu redzamību. Salīdzināju žestus, kontaktus un teksta parādīšanos, svarīgos brīžus apskatīju arī pusātrumā. 60 kadru sekundē ierakstos pārbaudīju, vai tēli pazūd pārejā un vai pēc pogas parādīšanās turpinās darbība. Pēc labojumiem nevienā no 52 pārbaudītajām pārejām šo kļūdu neredzēju. Video apkopo atkārtojumus parastā ātrumā ar kadrējumu ap rezultātu logu.
 
-Atsevišķi pārbaudīju visas [10 mazā skata ainas](../../docs/qa/result-scenes/android-mazais-skats.png) pēc laika beigām, vairākām kļūdām un pēdējās dzīvības zaudēšanas. Izmantoju spēles komponentu ar tādu pašu sānu atkāpi kā puzles ekrānā. Katra aina tika atskaņota divreiz. Visas replikas bija izlasāmas un neaizsedza tēlus.
+Atsevišķi pārbaudīju visas 10 mazā skata ainas pēc laika beigām, vairākām kļūdām un pēdējās dzīvības zaudēšanas. Izmantoju spēles komponentu ar tādu pašu sānu atkāpi kā puzles ekrānā. Katra aina tika atskaņota divreiz. Visas replikas bija izlasāmas un neaizsedza tēlus.
 
 Pēc izstrādes lietotnes palaišanas reizēm bija īsa aizture. Kaķa lēcienā, Mijas un kaķa ainā un lidojumā, pārbaudot vēlreiz, tā neatkārtojās. Vērtējums raksturo redzamo kustību, un no šī testa nevar secināt stabilu kadru ātrumu uz visām ierīcēm.
 

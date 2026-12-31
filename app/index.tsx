@@ -1,13 +1,21 @@
-import { ApartmentViewport, createApartmentViewport } from '@/components/home/ApartmentViewport';
+import { useHomeRoomViewport } from '@/hooks/use-home-room-viewport';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useGraphicsMode } from '@/lib/graphics-mode';
+import { roomObjectScale } from '@/constants/room-scale';
+import { fitApartmentToViewport } from '@/utils/room-pack';
+import { TrailHeader, TrailHint, TrailControls, useApartmentTrail, type OpenTrail } from '@/components/home/ApartmentTrail';
+import { ApartmentViewport, createApartmentViewport, trailViewKey, type TrailCenter } from '@/components/home/ApartmentViewport';
 import { roomSurfaces } from '@/utils/room-finishes';
 import { triggerHaptic } from "@/utils/haptics";
 import { lifetimePuzzleIds } from "@/utils/reset-puzzle-progress";
 import { PuzzleColors } from "@/constants/puzzle-theme";
 import { storedRoomItems, withRoomPlacementDraft } from '@/utils/room-edit';
+import type { Vec3 } from '@/utils/native-room-world';
 import type { CatTravelMotion } from '@/utils/native-cat-locomotion';
 import { useCatBedtime } from '@/hooks/use-cat-bedtime';
 import type { WorldPeriod } from '@/utils/world-clock';
 import { HomeRoomStage } from "@/components/home/HomeRoomStage";
+import { starterSuggestion } from '@/utils/store-goal';
 import { HomePuzzleHint } from "@/components/home/HomePuzzleHint";
 import { shouldMountNativeRoom } from "@/utils/native-scene-cache";
 import { getCatHomeRoomId, previewHomeRoom } from "@/utils/home-rooms";
@@ -46,7 +54,7 @@ import { useRoomEditor } from "@/hooks/use-room-editor";
 import { useScreenInsets } from "@/hooks/use-screen-insets";
 import { shouldPetSleep } from "@/pet-display/engine/derive-mood";
 import { usePetDisplay } from "@/pet-display/hooks/use-pet-display";
-import type { PetAnimationState, PetProfile, PetStats, RoomItemOffset, RoomLayerItem } from "@/types/game";
+import type { FallenProp, PetAnimationState, PetProfile, PetStats, RoomItemOffset, RoomLayerItem } from "@/types/game";
 import {
   boostStat,
   withPetCareUpdate,
@@ -64,10 +72,11 @@ import {
 import { moderateScale } from "@/utils/scale";
 import { WorldClockControl } from '@/components/pet/WorldClockControl';
 import { Redirect, useFocusEffect, useRouter, type Href } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -89,17 +98,12 @@ export default function HomeScreen() {
 const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }: HomeContentProps) {
   const router = useRouter();
   const { pendingCoinCelebration, clearCoinCelebration } = useIAP();
-  const roomActivityRef = useRef<{
-    active: boolean;
-    returnHome: () => void;
-  } | null>(null);
   const [roomActivityActive, setRoomActivityActive] = useState(false);
-  const handleRoomActivityChange = useCallback((active: boolean, returnHome: () => void) => {
-    roomActivityRef.current = { active, returnHome };
-    setRoomActivityActive(active);
-  }, []);
+  const handleRoomActivityChange = useCallback((active: boolean) => setRoomActivityActive(active), []);
   const { t } = useTranslation();
-  const screenInsets = useScreenInsets();
+  const screenInsets = useScreenInsets({ topGap: 0 });
+  // Tall iPhone insets leave about 11 pt below the Island. Match the 8 pt header gap.
+  const compactTop = Platform.OS === "ios" && screenInsets.paddingTop >= 59;
   const { locale } = useLocale();
   const {
     isReady,
@@ -146,19 +150,37 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     }, { timeout: 1500 });
     return () => cancelIdleCallback(task);
   }, [isReady, hasCompletedOnboarding, router]));
+  const viewport = useHomeRoomViewport();
+  useEffect(() => {
+    if (!hasCompletedOnboarding || !viewport || pet.roomLayoutAspect === viewport.height / viewport.width) return;
+    const frame = { ...viewport, sizeScale: roomObjectScale(viewport.width) };
+    setPet(current => fitApartmentToViewport(current, frame));
+  }, [hasCompletedOnboarding, pet.roomLayoutAspect, viewport, setPet]);
+
   const roomEditor = useRoomEditor(pet, setPet, progress);
-  const storedItems = useMemo(() => storedRoomItems(pet, progress), [pet, progress]);
   const wisdom = useMemo(() => computePetWisdom(progress.puzzlesSolved, lifetimePuzzleIds(progress)),
     [progress]);
   const [roomFailure, setRoomFailure] = useState<RoomActivityFailureNotice | null>(null);
   const [decoratingRoom, setDecoratingRoom] = useState<HomeRoomId | null>(null);
+  const storedItems = useMemo(() => decoratingRoom ? storedRoomItems(pet, progress) : undefined, [decoratingRoom, pet, progress]);
   const handleDecoratingChange = useCallback((roomId: HomeRoomId, active: boolean) => {
     if (active) setRoomFailure(null);
     else cancelPlacementDraft();
     setDecoratingRoom(current => active ? roomId : current === roomId ? null : current);
   }, [cancelPlacementDraft]);
   const preloadedRooms = useMemo(() => HOME_ROOM_IDS.map(id => previewHomeRoom(pet, id)), [pet]);
+  const saveFall = useCallback((id: string, placement?: FallenProp) => {
+    setPet(current => {
+      const remaining = current.fallenProps?.filter(item => item.id !== id) ?? [];
+      if (placement) remaining.push(placement);
+      else if (remaining.length === (current.fallenProps?.length ?? 0)) return current;
+      return { ...current, fallenProps: remaining.length ? remaining : undefined };
+    });
+  }, [setPet]);
   const [apartmentStore] = useState(createApartmentViewport);
+  const [topDown, setTopDown] = useState(false);
+  const [trailCenter, setTrailCenter] = useState<TrailCenter>();
+  const nativeGraphics = useGraphicsMode() === '3d';
   const stagedRooms = useMemo(() => new Map(preloadedRooms.map(room => [room, withRoomPlacementDraft(room,
     placementDraft && placementDraft.roomId === room.homeRoomId ? placementDraft.draft : undefined)])), [preloadedRooms, placementDraft]);
   const { transition, progress: roomSlideProgress, visit: slideToRoom, ready: roomSceneReady } = useRoomTransition(pet, visitHomeRoom);
@@ -303,10 +325,6 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   );
 
   const handlePetTap = useCallback(() => {
-    if (roomActivityRef.current?.active) {
-      roomActivityRef.current.returnHome();
-      return;
-    }
     if (isCareAnimationPlaying || careActionPendingRef.current) return;
     careActionPendingRef.current = true;
     const wasAsleep = pet.isAsleep === true;
@@ -384,6 +402,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     router.push("/settings");
   }, [router]);
 
+  const suggestion = starterSuggestion(progress);
   const viewRoom = pet.homeRoomId ?? "livingRoom";
   const handleOpenStore = useCallback(() => {
     const destination = apartmentStore.decorationRoom(viewRoom);
@@ -612,7 +631,29 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       ...(entry.replay && { replay: "1" }),
     } });
   }, [progress, openPuzzle, answer]);
-  const canInvite = homeActive && hasCompletedOnboarding && !pendingCoinCelebration &&
+  const finishTrail = useCallback((room: HomeRoomId) => {
+    if (room !== getCatHomeRoomId(pet)) setCatEntry(null);
+    sendCatToRoom(room, true);
+  }, [pet, sendCatToRoom]);
+  const { openTrail, holdForPet, trail, rest, releaseLanding } = useApartmentTrail(homeActive && pet.type === "cat", getCatHomeRoomId(pet),
+    recordInteraction, apartmentStore, finishTrail);
+  const beginTrail = useCallback<OpenTrail>((room, world, start) => {
+    setRequestedRoomCommand(null);
+    setRoomFailure(null);
+    if (pet.isAsleep) setPet(current => ({ ...current, isAsleep: false }));
+    openTrail(room, world, start);
+  }, [openTrail, pet.isAsleep, setPet]);
+  const petHere = useCallback((position?: Vec3) => {
+    if (position) {
+      setRequestedRoomCommand(null);
+      setRoomFailure(null);
+      holdForPet(position);
+    }
+    handlePetTap();
+  }, [handlePetTap, holdForPet]);
+  const followingTrail = trail && (trail.playing || trail.finished);
+  const overhead = followingTrail ? !trail.sideFollow : topDown;
+  const canInvite = !trail && homeActive && hasCompletedOnboarding && !pendingCoinCelebration &&
     !reduceMotion && !roomFailure && (incomplete || !!answer);
   const inviteToPuzzle = useMemo(
     () => canInvite ? { clock: puzzleClock, play: acceptInvitation } : undefined,
@@ -635,8 +676,10 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     }
   }, [baseVideoMood, playback, sendPetCommand, setPet, pet.type]);
 
-  const handleRoomPetOffsetChange = useCallback((offset: { x: number; y: number }) =>
-    setPet(current => ({ ...current, roomPetOffset: offset })), [setPet]);
+  const handleRoomPetOffsetChange = useCallback((offset: { x: number; y: number }) => {
+    releaseLanding();
+    setPet(current => ({ ...current, roomPetOffset: offset }));
+  }, [setPet, releaseLanding]);
   const handleRoomBedOffsetChange = useCallback((offset: { x: number; y: number }) =>
     setPet(current => ({ ...current, roomBedOffset: offset })), [setPet]);
   const handlePlacedToyOffsetChange = useCallback((instanceId: string, offset: { x: number; y: number }) =>
@@ -667,7 +710,9 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     const roomPet = stagedRooms.get(savedRoomPet) ?? savedRoomPet;
     const finishes = roomSurfaces(roomPet);
     return (
-    <HomeRoomStage
+    <QuietStage
+      visible={visible}
+      drawing={!!trail}
       key={`${roomPet.homeRoomId ?? "livingRoom"}:${finishes.wall}:${finishes.floor}`}
       worldClock={worldClock}
       nativeSceneMounted={shouldMountNativeRoom(roomPet.homeRoomId ?? "livingRoom")}
@@ -680,6 +725,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       homeRoomId={roomPet.homeRoomId}
       homeRoomNames={pet.homeRoomNames}
       apartmentStore={isNativeCatPet ? apartmentStore : undefined}
+      topDown={topDown && nativeGraphics}
       onVisitHomeRoom={handleVisitRoom}
       catHomeRoomId={getCatHomeRoomId(pet)}
       onSendCatToRoom={handleCatRoomArrival}
@@ -721,6 +767,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       roomLayerOrder={roomPet.roomLayerOrder}
       ownedToyIds={progress.toysUnlocked}
       lastInteractionAt={pet.lastInteractionAt}
+      onCreateTrail={beginTrail}
       roomActivityBlocked={isCareAnimationPlaying || isCareBlocked}
       onRoomInteraction={recordInteraction}
       onRoomActivityChange={visible ? handleRoomActivityChange : undefined}
@@ -729,7 +776,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       onPlay={handlePlay}
       speechMessage={speechMessage}
       playback={playback}
-      onPetPress={petAnimating ? undefined : handlePetTap}
+      onPetPress={petAnimating ? undefined : petHere}
       onRoomPetOffsetChange={handleRoomPetOffsetChange}
       onRoomBedOffsetChange={handleRoomBedOffsetChange}
       onPlacedToyOffsetChange={handlePlacedToyOffsetChange}
@@ -769,9 +816,9 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   return (
     <View style={[styles.safe, screenInsets]}>
       <HomeBedtimeRoutine pet={pet} clock={worldClock} enabled={homeActive}
-        busy={roomActivityActive || isCareBlocked || isCareAnimationPlaying || !!decoratingRoom || !!decorationEntry || !!transition}
+        busy={!!trail || roomActivityActive || isCareBlocked || isCareAnimationPlaying || !!decoratingRoom || !!decorationEntry || !!transition}
         hasCommand={!!requestedRoomCommand} onBedtime={handleBedtime} onMorning={handleMorning} />
-      <View style={styles.screen}>
+      <View style={[styles.screen, compactTop && styles.compactTop]}>
         <View style={styles.header}>
           <View style={styles.accountRow}>
             <GameHeaderStats
@@ -787,7 +834,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
             </HeaderChip>
           </View>
           {isNativeCatPet && <View style={styles.roomToolbar}>
-            {editingCurrentRoom ? <>
+            {trail ? <TrailHeader trail={trail} room={homeRoomName(trail.currentRoom, pet.homeRoomNames, t)}/> : editingCurrentRoom ? <>
               <RoomActionMenu style={styles.roomChoice} label={t('home.chooseRoom') + ', ' + roomName} blocked={!!transition}
                 actions={HOME_ROOM_IDS.map(id => ({
                   id, icon: HOME_ROOM_ICONS[id], label: homeRoomName(id, pet.homeRoomNames, t), selected: id === viewRoom,
@@ -802,7 +849,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
                 <View style={[styles.shopButton, styles.zoneButton]}>
                   <AppIcon name={HOME_ROOM_ICONS[viewRoom]} size={moderateScale(26)}/>
                   <View style={styles.zoneName}>
-                    <Text style={styles.zoneCaption}>{t('home.decoratingNow')}</Text>
+                    <Text style={styles.zoneCaption} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.74}>{t('home.decoratingNow')}</Text>
                     <Text style={styles.zoneTitle} numberOfLines={1} adjustsFontSizeToFit>{roomName}</Text>
                   </View>
                   <AppIcon name="chevron-down" size={moderateScale(14)}/>
@@ -836,20 +883,37 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
         <View style={styles.middle}>
           <View style={styles.stageWrap}>
             {!isNativeCatPet && <WorldClockControl/>}
-            {isNativeCatPet && <ApartmentViewport store={apartmentStore} focus={viewRoom} cat={getCatHomeRoomId(pet)}/>}
+            {isNativeCatPet && <ApartmentViewport fallenProps={pet.fallenProps} saveFall={saveFall} trailCenter={trailCenter} topDown={topDown && nativeGraphics} trail={trail} rest={rest} store={apartmentStore} focus={viewRoom} cat={getCatHomeRoomId(pet)}/>}
             {stageRooms.map(room => {
               const id = room.homeRoomId ?? "livingRoom";
               const visible = id === viewRoom;
               // Keep the outgoing buffer visible until the incoming cat has painted.
               // Native transform updates can arrive after this React commit.
               const shown = transition ? id === transition.outgoing.homeRoomId : visible;
-              return <View key={id} style={[StyleSheet.absoluteFill, { opacity: shown ? 1 : 0 }]}
-                pointerEvents={visible && !transition ? "auto" : "none"}
-                accessibilityElementsHidden={!visible} importantForAccessibility={visible ? "auto" : "no-hide-descendants"}>
+              return <View key={id} style={[StyleSheet.absoluteFill, { opacity: shown && !trail ? 1 : 0 }]}
+                pointerEvents={!trail && visible && !transition ? "auto" : "none"}
+                accessibilityElementsHidden={!!trail || !visible} importantForAccessibility={!trail && visible ? "auto" : "no-hide-descendants"}>
                 {renderStage(room, visible)}
               </View>;
             })}
-            {roomFailure && !editingCurrentRoom && !isCareBlocked && !isCareAnimationPlaying && !transition &&
+            {isNativeCatPet && nativeGraphics && <Pressable testID="apartment-camera" accessibilityRole="button"
+              accessibilityLabel={t(overhead ? 'home.sideView' : 'home.topView')}
+              style={({ pressed }) => [styles.cameraButton, pressed && { opacity: .7 }]}
+              hitSlop={6} disabled={!!transition || isCareAnimationPlaying}
+              onPress={() => {
+                triggerHaptic();
+                if (followingTrail) trail.switchPlaybackView();
+                else {
+                  const center = trail && apartmentStore.trailCenter();
+                  // A tilt keeps the same drawing and pan, even on a double tap.
+                  setTrailCenter(center && { ...center, view: trailViewKey(trail) });
+                  setTopDown(value => !value);
+                }
+              }}>
+              <Ionicons name={overhead ? 'cube-outline' : 'layers-outline'} size={19} color={GameColors.secondaryDark}/>
+            </Pressable>}
+            {trail && <TrailHint trail={trail} top={viewport?.height ?? trail.course.height}/>}
+            {!trail && roomFailure && !editingCurrentRoom && !isCareBlocked && !isCareAnimationPlaying && !transition &&
               <View style={styles.roomFailureNotice}>
                 <RoomActivityNotice name={pet.name} target={roomFailure.target}
                   onMove={moveUnreachableFurniture} onDismiss={dismissRoomFailure} />
@@ -858,14 +922,14 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
         </View>
 
         <View style={styles.footer}>
-          <RoomControlsTransition visible={!editingCurrentRoom} instant={reduceMotion || !homeActive} offsetY={6}>
+          <RoomControlsTransition visible={!trail && !editingCurrentRoom} instant={!!trail || reduceMotion || !homeActive} offsetY={6}>
             <Pressable style={styles.primaryBtn} onPress={handlePlayPuzzle} disabled={editingCurrentRoom}
               accessibilityRole="button" accessibilityLabel={t("home.a11ySolve")}>
               <View style={styles.primaryTitle}>
                 <AppIcon name="puzzles" size={moderateScale(28)} />
                 <Text style={styles.primaryBtnText}>{t("home.solvePuzzle")}</Text>
               </View>
-              <HomePuzzleHint goal={progress.storeGoal} coins={wallet.coins} petName={pet.name}
+              <HomePuzzleHint goal={progress.storeGoal} suggestion={suggestion} coins={wallet.coins} petName={pet.name}
                 style={styles.primaryBtnHint} />
             </Pressable>
           </RoomControlsTransition>
@@ -882,6 +946,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
               <Text style={[styles.primaryBtnHint, styles.finishDecoratingText]}>{t("home.savedAsYouGo")}</Text>
             </Pressable>}
           </RoomControlsTransition>
+          {trail && <TrailControls trail={trail}/>}
         </View>
       </View>
     </View>
@@ -893,6 +958,30 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
       previous.game.hasCompletedOnboarding !== next.game.hasCompletedOnboarding) return false;
   return !next.homeActive || previous.game === next.game;
 });
+
+/** Render a covered room when it next matters, instead of on every tap. */
+function QuietStage({ visible, drawing, topDown, lastInteractionAt, catHomeRoomId, ...stage }: ComponentProps<typeof HomeRoomStage> & {
+  visible: boolean; drawing: boolean; topDown: boolean;
+}) {
+  // Hit targets are projected at the camera angle. A covered room keeps the
+  // one it had, and turns in the commit that shows it.
+  const inView = visible && !drawing;
+  const [angle, setAngle] = useState(topDown);
+  if (inView && angle !== topDown) setAngle(topDown);
+  // Out of sight and without the cat, a room has nothing to schedule. A trail,
+  // an interaction or the cat moving between two other rooms can pass it by.
+  const room = stage.homeRoomId ?? 'livingRoom';
+  const live = visible || catHomeRoomId === room;
+  const [{ latest, shown }, hold] = useState({ latest: lastInteractionAt, shown: { catHomeRoomId, lastInteractionAt } });
+  const cat = live || shown.catHomeRoomId === room ? catHomeRoomId : shown.catHomeRoomId;
+  const touched = latest !== lastInteractionAt;
+  // The scheduler sends the cat home when the interaction time changes. One
+  // missed while covered must not look new later, so only a live room gets it.
+  if (touched || shown.catHomeRoomId !== cat) hold({ latest: lastInteractionAt,
+    shown: { catHomeRoomId: cat, lastInteractionAt: live && touched ? lastInteractionAt : shown.lastInteractionAt } });
+  return <HomeRoomStage {...stage} {...shown} topDown={inView ? topDown : angle}
+    trailActive={drawing && live}/>;
+}
 
 /** Keep routine clock ticks out of the retained room tree's render. */
 const HomeBedtimeRoutine = memo(function HomeBedtimeRoutine(props: Parameters<typeof useCatBedtime>[0]) {
@@ -914,6 +1003,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  compactTop: { marginTop: -3 },
   middle: {
     flex: 1,
     minHeight: 0,
@@ -935,14 +1025,21 @@ const styles = StyleSheet.create({
   },
   settingsDivider: { width: 1, height: moderateScale(28), backgroundColor: GameColors.cardBorder },
   settingsButton: { flexShrink: 0, width: 44, height: 44, minHeight: 44, maxHeight: 44, borderWidth: 0, backgroundColor: 'transparent' },
-  roomToolbar: { flexDirection: 'row', alignItems: 'stretch', gap: moderateScale(8) },
+  roomToolbar: { flexDirection: 'row', alignItems: 'stretch', gap: moderateScale(8), minHeight: moderateScale(58) },
   decorationMenu: { flex: 1, minWidth: 0, minHeight: 56 },
   roomChoice: { flex: 2, minWidth: 0 },
-  zoneButton: { flexDirection: 'row', gap: moderateScale(10), paddingHorizontal: moderateScale(14) },
+  zoneButton: { flexDirection: 'row', gap: moderateScale(6), paddingHorizontal: moderateScale(10) },
   zoneName: { flex: 1, minWidth: 0 },
   zoneCaption: { color: GameColors.secondaryDark, fontSize: moderateScale(12), fontWeight: '600' },
   zoneTitle: { color: GameColors.text, fontSize: moderateScale(16), fontWeight: '800' },
   editorShop: { backgroundColor: GameColors.card, borderColor: GameColors.cardBorder },
+  cameraButton: {
+    position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: '#F3FFFD',
+    borderWidth: 1, borderColor: GameColors.secondary,
+    shadowColor: GameColors.text, shadowOpacity: .16, shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 3, elevation: 3,
+  },
   menuLabel: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(4) },
   shopButton: { flex: 1, minWidth: 0, minHeight: 56, justifyContent: 'center', alignItems: 'center', gap: moderateScale(3), paddingHorizontal: moderateScale(8), paddingVertical: moderateScale(8), backgroundColor: '#E8FAF8', borderRadius: moderateScale(12), borderWidth: 1, borderColor: GameColors.secondary },
   shopLabel: { color: GameColors.text, fontSize: moderateScale(13), fontWeight: '700' },

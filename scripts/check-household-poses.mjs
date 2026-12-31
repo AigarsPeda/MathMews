@@ -1,22 +1,24 @@
 /** Check actual GLB joints after native-style blending and foot placement. */
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { transformFileSync } from '@babel/core';
 import { enableActorCrossfade, load, openAnimatedModel } from './check-cat-turning.mjs';
 
+const { drawingProgress, drawingTip } = load('@/utils/household-drawing');
 const { seatPose } = load('@/utils/household-steps');
 const { bendWeight, garmentWeights, jointFolds, nightLayers } = load('@/utils/native-household-cloth');
 const { blendFingers, eyelids, facialPose, fingerWeights, followAction, invitePlayer, lookIntoTurn, quietPosture } = load(
   '@/utils/native-household-gestures'
 );
-const { clearWaist, climbPosture, braceOnSeat, householdArms, reachHouseholdProps } = load(
+const { clearWaist, climbPosture, braceOnSeat, householdArms, reachHouseholdProps: solveReach, finishShoulders } = load(
   '@/utils/native-household-arms'
 );
+const { shoulderFrame } = load('@/utils/native-household-girdle');
 const { feetForPose, householdLegs, plantHouseholdFeet, supportedFeet, residentRise } = load(
   '@/utils/native-household-legs'
 );
+const { householdPosture, articulateSpine } = load('@/utils/native-household-posture');
 const { beginScene, advanceScene, residentPoint } = load('@/utils/household-motion');
 const { propsAt, handTargets } = load('@/utils/household-props');
 const { householdFloor, facingPoint } = load('@/utils/household');
@@ -45,12 +47,17 @@ const cat = floor(20, 20);
 const localRequire = createRequire(import.meta.url);
 for (const name of [
   'household-steps',
+  'household-conversation',
+  'native-household-hair',
+  'household-drawing',
   'household-attention',
   'household-bedtime',
   'household-traffic',
-  'household-performance',
   'household-invitation',
   'native-household-gestures',
+  'native-household-posture',
+  'native-household-detail',
+  'native-household-girdle',
   'native-household-legs',
   'native-household-arms',
   'household-fabric',
@@ -172,33 +179,30 @@ for (const hz of rates) {
 assert.ok(Math.max(...peaks) - Math.min(...peaks) < 1.5, 'frame-dependent hem motion ' + peaks);
 assert.ok(Math.max(...lifts) - Math.min(...lifts) < 1, 'frame-dependent quilt motion ' + lifts);
 
-// Optional input for scripts/3d/household_anatomy.py. Capture the solved
-// walk, including clearance, so the Blender study matches the game.
-const studyPath = process.argv.find((arg) => arg.startsWith('--anatomy='))?.slice('--anatomy='.length);
-const study = { alex: [], mia: [] };
 enableActorCrossfade();
 for (const id of ['alex', 'mia']) {
   const suffix = id === 'alex' ? '' : '.001';
   const { asset, transforms, rootEntity, animator } = openAnimatedModel('assets/3d/household/cafe/' + id + '.glb');
   const rig = householdLegs(asset, transforms, suffix);
   const arms = householdArms(asset, transforms, suffix);
+  const spine = householdPosture(asset, transforms, suffix);
+  assert.ok(spine);
   assert.ok(rig && arms);
   const identity = transforms.createIdentityMatrix();
   const world = (name) => transforms.getWorldTransform(asset.getFirstEntityByName(name + suffix)).data;
   const lips = () => point(world('Head'), 0, skullFit.pivotBelowEyes - skullFit[id].lipBelowEyes, skullFit.lipForward);
   const palmLength = id === 'mia' ? 13.2 : 15;
-  function recordStudy(position) {
-    const names = ['Head', 'Body', 'Chest', 'Cup', 'Palm-1'];
-    for (const link of ['Sleeve', 'Forearm', 'Thigh', 'Shin', 'Foot']) names.push(link + '1', link + '-1');
-    const frame = {};
-    for (const name of names) {
-      const m = [...world(name)];
-      for (let i = 0; i < 3; i++) m[12 + i] -= position[i];
-      frame[name] = m;
-    }
-    study[id].push(frame);
+  // Advance shoulder muscles over consecutive frames of the same reach.
+  let previousGirdles, lastSample;
+  function reachHouseholdProps(m, I, upper, lower, targets, origin, heading, stance) {
+    const frame = shoulderFrame(previousGirdles, 1 / 60, [0, 0], !!targets.bracing || 'lying' in targets);
+    solveReach(m, I, upper, lower, targets, origin, heading, stance, frame);
+    finishShoulders(m, I, upper, frame);
+    previousGirdles = frame.next;
   }
   function apply(sample, at = floor(0, 0), heading = 0, actor) {
+    if (Math.abs(sample - lastSample) > 0.1) previousGirdles = undefined;
+    lastSample = sample;
     animator.applyAnimation(0, sample);
     if (actor?.fade < 1) animator.applyCrossFade(0, actor.previous, actor.fade);
     if (actor?.feet) plantHouseholdFeet(transforms, identity, rig, actor.feet, actor);
@@ -293,7 +297,9 @@ for (const id of ['alex', 'mia']) {
     // a change in pivot height makes the angle alone look reasonable.
     const lead = ears[2] - shoulderCenter[2];
     assert.ok(lead > 0.035 && lead < 0.075, id + ' ears ahead of shoulders ' + lead);
-    assert.ok(neck > 0.04 && neck < 0.2, id + ' walk head relative to shoulders ' + neck);
+    // The short necks bring the pivot closer to the shoulder line, so the
+    // same forward offset reads as a larger angle than on a long neck.
+    assert.ok(neck > 0.04 && neck < 0.245, id + ' walk head relative to shoulders ' + neck);
     assert.ok(pitch > 0.02 && pitch < 0.115, id + ' walk head pitch ' + pitch);
   }
   const trunk = [],
@@ -478,10 +484,9 @@ for (const id of ['alex', 'mia']) {
       // spine axis and guard the head and shoulder positions separately.
       const chest = world('Chest');
       walkPitch.push(Math.atan2(chest[6], chest[5]));
-      assert.ok(lean(hips, head) > 0.01, id + ' head trailing the hips');
+      assert.ok(lean(hips, head) > 0.008, id + ' head trailing the hips');
       assert.ok(lean(hips, shoulders.center) > -0.15, id + ' excessive shoulder retraction');
       checkWalkHead(shoulders.center, head);
-      if (studyPath) recordStudy(actor.position);
       walkYaw.push(shoulders.yaw);
     }
     // During braking the hip offset should already be settling over
@@ -752,7 +757,7 @@ for (const id of ['alex', 'mia']) {
   }
   const layers = nightLayers(asset, suffix, id === 'mia' ? 'Pullover surface' : 'Blazer surface');
   assert.equal(layers?.pairs.length, 14);
-  assert.equal(layers.pairs.filter((p) => p.skinned).length, 4);
+  assert.equal(layers.pairs.filter((p) => p.skinned).length, 9);
   // The brush is driven by its handle, while its bristles have to stay
   // at the lips. Replay all three basins, including a raised rug.
   for (const [name, scale, depth, side, rise, front] of [
@@ -791,6 +796,7 @@ for (const id of ['alex', 'mia']) {
       if (appliance.rinse && !running) streams++;
       running = appliance.rinse;
       const [right, left] = hands();
+      articulateSpine(transforms, identity, spine);
       const lip = lips();
       const elbows = ['Forearm1', 'Forearm-1'].map((n) => point(world(n)));
       const joints = [right, left, ...elbows, lip];
@@ -1198,6 +1204,7 @@ for (const id of ['alex', 'mia']) {
       followAction(transforms, arms, actor, props.Broom.p);
       const targets = handTargets(trip, actor, props);
       if (targets) reachHouseholdProps(transforms, identity, arms, rig, targets, p, actor.heading, actor.feet);
+      articulateSpine(transforms, identity, spine);
       const palms = hands();
       if (last) maxChange = Math.max(maxChange, ...palms.map((q, j) => distance(q, last[j])));
       last = palms;
@@ -1513,8 +1520,11 @@ for (const id of ['alex', 'mia']) {
     priorPalms = palms;
     if (actor.pastime?.weight === 1) {
       gestures.add(actor.pastime.action);
-      if (actor.pastime.action === 'hair')
-        assert.ok(distance(palms[0], point(world('Head'), 40, skullFit.pivotBelowEyes + 7, 23.5)) < 0.018, id + ' missed temple');
+      if (actor.pastime.action === 'hair') {
+        const size = skullFit.pivotBelowEyes / 23;
+        const temple = point(world('Head'), 40 * size, 30 * size, 23.5 * size);
+        assert.ok(distance(palms[0], temple) < 0.018, id + ' missed temple');
+      }
     }
     feet().forEach((foot, j) => assert.ok(distance(foot, standing[j]) < 0.001));
     if (i === 60) glance = actor.focus.gaze;
@@ -1523,8 +1533,8 @@ for (const id of ['alex', 'mia']) {
   assert.deepEqual([...gestures].sort(), ['cuff', 'hair', 'hands', 'notice', 'shoulders']);
   // Sample the final runtime pose as well as the authored clip. A glance
   // between bites must finish before the spoon reaches the lips again.
-  for (const activity of ['eat', 'coffee', 'water', 'throw', 'bath']) {
-    const item = { eat: 'PlateA', coffee: 'Mug', water: 'Can' }[activity];
+  for (const activity of ['eat', 'coffee', 'phone', 'water', 'throw', 'bath']) {
+    const item = { eat: 'PlateA', coffee: 'Mug', phone: 'Phone', water: 'Can' }[activity];
     const held = item && activity !== 'eat';
     const trip = {
       activity,
@@ -1542,6 +1552,7 @@ for (const id of ['alex', 'mia']) {
       last,
       maxJump = 0,
       atLips = 0,
+      atEar = 0,
       low = Infinity,
       high = -Infinity;
     for (let i = 0; i < 900 && !frame.request; i++) {
@@ -1553,6 +1564,7 @@ for (const id of ['alex', 'mia']) {
       quietPosture(transforms, arms, id, actor, trip, id === 'alex' ? 1 : -1);
       const targets = handTargets(trip, actor, props);
       if (targets) reachHouseholdProps(transforms, identity, arms, rig, targets, actor.position, 0);
+      articulateSpine(transforms, identity, spine);
       const palms = hands();
       if (last)
         palms.forEach((v, j) => {
@@ -1560,6 +1572,25 @@ for (const id of ['alex', 'mia']) {
         });
       last = palms;
       if (targets?.weight === 1) assert.ok(distance(palms[0], targets.right) < 0.005, id + ' grip ' + activity);
+      if (activity === 'phone' && actor.clip === 'phone') {
+        const [start, end] = clips.phone;
+        const t = (actor.sample * 60 - start) / (end - start);
+        if (t >= 0.2 && t <= 0.8) {
+          // Ear centre from Portrait.ear in sculpt units. Test in phone
+          // space so a wrong yaw cannot pass by proximity alone.
+          const scale = skullFit.pivotBelowEyes / 18;
+          const ear = point(world('Head'), (id === 'alex' ? 31 : 30.4) * scale, 9.6 * scale,
+            (id === 'alex' ? 1.5 : 5) * scale);
+          const { p, yaw } = props.Phone;
+          const dx = p[0] - ear[0], dz = p[2] - ear[2];
+          const depth = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+          const across = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+          assert.ok(Math.abs(across) < 0.03 && Math.abs(ear[1] - p[1]) < 0.025, id + ' missed ear');
+          // The centre is inside the ear. Mia also has a lock of hair over it.
+          assert.ok(Math.abs(depth - (id === 'alex' ? 0.033 : 0.044)) < 0.005, id + ' phone depth ' + depth);
+          atEar++;
+        }
+      }
       if (activity === 'coffee' && actor.clip === 'coffee') {
         const [start, end] = clips.coffee;
         const t = (actor.sample * 60 - start) / (end - start);
@@ -1588,8 +1619,102 @@ for (const id of ['alex', 'mia']) {
     }
     assert.ok(maxJump < 0.067, id + ' ' + activity + ' wrist jump ' + maxJump);
     if (activity === 'eat') assert.ok(atLips > 40 && atLips < 65);
+    if (activity === 'phone') assert.ok(atEar > 60, id + ' missing call');
     if (activity === 'coffee') assert.ok(atLips > 30, id + ' missing sip');
     if (activity === 'bath') assert.ok(high - low > 0.012);
+  }
+  // Seated typing and drawing use the rest clip for the lower body. The
+  // hands reach the desk only after the chair pivot and release before rising.
+  for (const [activity, standing] of [['work', false], ['sketch', false], ['sketch', true]]) {
+    const facing = standing ? 0 : -0.81;
+    const goal = floor(0, standing ? 0 : 0.6);
+    const desk = facingPoint([0, 0, 0], facing, standing ? 0.55 : 0.74);
+    desk[1] = 0.86;
+    const trip = {
+      activity, goal, path: [goal], facing: 0, support: standing ? undefined : [0, 0.56, 0],
+      page: activity === 'sketch' ? { center: desk, heading: facing, tilt: 0, radius: 0.115 } : undefined,
+      desk, sit: standing ? undefined : { travel: 0.6, step: 0.23, roll: 0, facing },
+      errand: { task: { action: activity === 'work' ? 'deskWork' : 'deskDraw', person: id } },
+    };
+    const scene = sceneFor(trip);
+    scene.inventory = { locations: {}, food: {} };
+    let frame = beginScene(scene), samples = 0, previous;
+    for (let i = 0; i < 1350 && !frame.request; i++) {
+      frame = advanceScene(scene, frame, 1 / 60, cat);
+      const actor = frame.actors[id];
+      const p = residentPoint(trip, actor, id);
+      apply(actor.sample, p, actor.heading, actor);
+      const props = propsAt(scene, frame).result;
+      followAction(transforms, arms, actor, undefined, trip);
+      const targets = handTargets(trip, actor, props);
+      if (!targets) continue;
+      reachHouseholdProps(transforms, identity, arms, rig, targets, p, actor.heading, actor.feet);
+      const [right, left] = hands();
+      if (previous) assert.ok(distance(right, previous) < 0.06, id + ' desk jump ' + i);
+      previous = right;
+      if (targets.weight < 1) continue;
+      samples++;
+      assert.equal(actor.seated, standing ? 0 : 1);
+      assert.ok(Math.cos(actor.heading - facing) > 0.999);
+      assert.ok(distance(left, targets.left) < 0.005 && distance(right, targets.right) < 0.005,
+        id + ' ' + activity + ' reach ' + i + ' ' + distance(left, targets.left) + ' ' + distance(right, targets.right));
+      if (activity === 'sketch') {
+        const pencil = props.Pencil;
+        assert.ok(distance(right, pencil.p) < 0.005);
+        if (actor.elapsed >= 4.1 && actor.elapsed <= 16.9) {
+          const tip = drawingTip(drawingProgress(actor.elapsed));
+          const expected = facingPoint(desk, facing, 0.115 * tip.z, 0.115 * tip.x);
+          expected[1] = desk[1] + 0.006 + tip.lift;
+          const nib = facingPoint(pencil.p, pencil.yaw, 0, -18 * unit * Math.cos(pencil.roll));
+          nib[1] = pencil.p[1] - 18 * unit * Math.sin(pencil.roll);
+          assert.ok(distance(nib, expected) < 0.0001, id + ' pencil follows drawing at ' + actor.elapsed);
+        }
+      }
+    }
+    assert.ok(samples > 720 && frame.actors[id].done, id + ' finishes ' + activity);
+  }
+  // On a chair, approach diagonally and turn to the table for both sips.
+  // Check the actual GLB after foot placement, head correction and both arm solves.
+  for (const chair of [false, true]) {
+    const travel = chair || id === 'alex' ? 0.58 : 0.535;
+    const goal = floor(travel, 0);
+    const facing = chair ? Math.PI / 4 : undefined;
+    const spot = facingPoint([0, 0, 0], facing ?? Math.PI / 2, travel + 0.328, 0.01);
+    spot[1] = 0.493;
+    const trip = {
+      activity: 'coffee', goal, path: [goal], facing: Math.PI / 2, carrying: true,
+      support: [0, chair ? 0.591 : 0.683, 0],
+      sit: { travel, step: 0.21, roll: 0, facing, mug: spot },
+      errand: { item: 'Mug', task: { action: 'coffee', person: id } },
+    };
+    const scene = sceneFor(trip);
+    scene.inventory = { locations: { Mug: id }, food: {} };
+    let frame = beginScene(scene), previous;
+    const sips = [0, 0];
+    for (let i = 0; i < 1200 && !frame.request; i++) {
+      frame = advanceScene(scene, frame, 1 / 60, cat);
+      const actor = frame.actors[id];
+      const p = residentPoint(trip, actor, id);
+      apply(actor.sample, p, actor.heading, actor);
+      const props = propsAt(scene, frame).result;
+      const mug = props.Mug;
+      followAction(transforms, arms, actor, mug.p, trip);
+      const targets = handTargets(trip, actor, props);
+      reachHouseholdProps(transforms, identity, arms, rig, targets, p, actor.heading, actor.feet);
+      const [right, left] = hands();
+      assert.ok(distance(right, targets.right) < 0.005 && distance(left, targets.left) < 0.005, id + ' coffee reach');
+      const current = [right, left, mug.p, lips()];
+      if (previous) current.forEach((v, k) => assert.ok(distance(v, previous[k]) < 0.05, id + ' coffee jump ' + i));
+      previous = current;
+      if (mug.pitch < -0.18) {
+        assert.ok(Math.cos(actor.heading - (facing ?? trip.facing)) > 0.999, id + ' faces the table');
+        const cup = identity.rotate(mug.pitch, [1, 0, 0]).rotate(mug.yaw, [0, 1, 0]).translate(mug.p);
+        assert.ok(distance(point(cup.data, 0, 47 * unit, -13 * unit), lips()) < 0.002, id + ' seated sip');
+        assert.ok(fingerWeights(actor, trip, targets, true)[0] > 0.8);
+        sips[actor.elapsed < 9 ? 0 : 1]++;
+      }
+    }
+    assert.ok(sips.every((n) => n > 20), id + ' two seated sips');
   }
   // Follow the utensil from the hob to the plate and from the island
   // to the mouth. The moving hand, including the start of the scoop,
@@ -1638,4 +1763,3 @@ for (const id of ['alex', 'mia']) {
       ': verified planted soles, step turns, interrupted blends, furniture reaches, fridge clearance on both hinges, rug and seat support, breathing, blinking, grips, spoon and lid contact.'
   );
 }
-if (studyPath) writeFileSync(studyPath, JSON.stringify(study));

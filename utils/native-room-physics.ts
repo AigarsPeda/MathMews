@@ -1,7 +1,7 @@
 import { acceptsSurfaceItem, surfaceContains, type ItemSurface } from '@/utils/room-support-surface';
 import type { RoomItemOffset } from '@/types/game';
 import {
-  type Vec3, type CollisionBox, NATIVE_MODEL_CATALOG, FLOOR_Y, ROOM_SPAN,
+  type Vec3, type CollisionBox, NATIVE_MODEL_CATALOG, FLOOR_Y, ROOM_SPAN, diagonal, topElevation, topVertical,
   type NativeRoomObject, type NativeRoomWorld, projectWorld, unprojectFloor,
 } from '@/utils/native-room-geometry';
 
@@ -134,7 +134,7 @@ export function isSurfacePlaceable(modelId: string): boolean {
 }
 
 /** Support floor furniture on rugs using its feet/runners, rather than its overhang. */
-export function placeObjectOnRugs(object: NativeRoomObject, objects: NativeRoomObject[]): NativeRoomObject {
+export function placeObjectOnRugs(object: NativeRoomObject, objects: NativeRoomObject[], topDown = false): NativeRoomObject {
   if (object.wallAxis !== undefined || object.movable || /carpet|rug/i.test(object.modelId) || object.supportId) return object;
   const rugs = objects.filter(other => /carpet|rug/i.test(other.modelId));
   if (!rugs.length && !object.rugLift) return object;
@@ -163,7 +163,10 @@ export function placeObjectOnRugs(object: NativeRoomObject, objects: NativeRoomO
     if (bases.some(base => overlaps(base, hull))) lift = Math.max(lift, rug.max[1] + .002 - (FLOOR_Y + meta.min[1] * object.scale));
   }
   if (lift === previousLift) return object;
-  const delta: Vec3 = [(lift - previousLift) * 8 / 6.1, lift - previousLift, (lift - previousLift) * 8 / 6.1];
+  // Test feet in the saved floor coordinates above, then lift along the
+  // active camera ray so crossing a rug never shifts the grab point.
+  const shift = (lift - previousLift) * (topDown ? diagonal * topVertical / topElevation : 8 / 6.1);
+  const delta: Vec3 = [shift, lift - previousLift, shift];
   const move = (point: Vec3) => point.map((v,i) => v + delta[i]) as Vec3;
   return { ...object, rugLift: lift || undefined, position: move(object.position), min: move(object.min), max: move(object.max),
     seat: object.seat && move(object.seat), cupboard: object.cupboard && move(object.cupboard), drawer: object.drawer && move(object.drawer),
@@ -194,12 +197,12 @@ export function hasRoomItemSupport(object: NativeRoomObject, objects: NativeRoom
 
 /** Rest a small object on an authored surface. Saved anchors use the exact
  * elevated pose; dragging may also target the surface and snap the base onto it. */
-export function placeObjectOnSurface(object: NativeRoomObject, objects: NativeRoomObject[], width: number, snapToSurface = false, legacyAnchor = false): NativeRoomObject {
-  if (!isSurfacePlaceable(object.modelId) || legacyAnchor && NATIVE_MODEL_CATALOG[object.modelId].surfaceUse) return placeObjectOnRugs(object, objects);
+export function placeObjectOnSurface(object: NativeRoomObject, objects: NativeRoomObject[], width: number, snapToSurface = false, legacyAnchor = false, topDown = false): NativeRoomObject {
+  if (!isSurfacePlaceable(object.modelId) || legacyAnchor && NATIVE_MODEL_CATALOG[object.modelId].surfaceUse) return placeObjectOnRugs(object, objects, topDown);
   const meta = NATIVE_MODEL_CATALOG[object.modelId];
   const centerOffset = rotate(meta.center, object.heading);
   const center = centerOffset.map((v, i) => v * object.scale + object.position[i]) as Vec3;
-  const point = projectWorld(center, width);
+  const point = projectWorld(center, width, topDown);
   const baseCenter = meta.surfaceUse ? rotate(meta.min.map((v, i) => (v + meta.max[i]) / 2), object.heading) : centerOffset;
   const surfaces = objects.flatMap(owner => owner.instanceId === object.instanceId ? []
     : (NATIVE_MODEL_CATALOG[owner.modelId].supportSurfaces ?? []).filter(top => (!legacyAnchor || !top.kind)
@@ -208,7 +211,7 @@ export function placeObjectOnSurface(object: NativeRoomObject, objects: NativeRo
   // Try the topmost support first so tapping a book on a table targets its cover.
   for (const { owner, top } of surfaces) for (const targetBoard of snapToSurface ? [false, true] : [false]) {
     const height = owner.position[1] + top.max[1] * owner.scale + .002;
-    const desired = unprojectFloor(point, height + (targetBoard ? 0 : (meta.center[1] - meta.min[1]) * object.scale), width);
+    const desired = unprojectFloor(point, height + (targetBoard ? 0 : (meta.center[1] - meta.min[1]) * object.scale), width, topDown);
     const anchor = targetBoard ? baseCenter : centerOffset;
     const position = desired.map((v, i) => v - anchor[i] * object.scale) as Vec3;
     position[1] = height - meta.min[1] * object.scale;
@@ -218,5 +221,5 @@ export function placeObjectOnSurface(object: NativeRoomObject, objects: NativeRo
     return { ...object, supportId: owner.instanceId, movable: false, rugLift: undefined, position, min: move(object.min), max: move(object.max),
       collisionBoxes: object.collisionBoxes?.map(box => ({ min: move(box.min), max: move(box.max) })) };
   }
-  return placeObjectOnRugs(object, objects);
+  return placeObjectOnRugs(object, objects, topDown);
 }

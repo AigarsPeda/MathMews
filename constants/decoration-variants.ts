@@ -111,6 +111,13 @@ export function supportsWallFit(id: string) {
   return isWindowFrame(id) || isCurtainDecorationId(id) || id === 'winterGarland' || id === 'bedroomLoftPanel' || id === 'kidsAccentPanel';
 }
 
+// Small props need steps below the furniture minimum. Keep the old limit
+// for full-size furniture, toys and beds.
+function decorationScaleMin(id?: string) {
+  const size = id && getDecorationDefaultPlacementScale(id as CatDecorationId);
+  return size ? Math.min(DECORATION_SCALE_MIN, size) : DECORATION_SCALE_MIN;
+}
+
 function decorationScaleMax(decorationId?: string): number {
   if (decorationId && supportsWallFit(decorationId)) return WINDOW_SCALE_MAX;
   return decorationId && /carpet|rug/i.test(decorationId) ? RUG_SCALE_MAX : DECORATION_SCALE_MAX;
@@ -226,7 +233,7 @@ export function clampDecorationScale(scale: number, decorationId?: string): numb
   return (
     Math.round(
       Math.max(
-        DECORATION_SCALE_MIN,
+        decorationScaleMin(decorationId),
         Math.min(decorationScaleMax(decorationId), scale),
       ) * 10,
     ) / 10
@@ -245,8 +252,8 @@ export function canScaleDecorationUp(scale: number, decorationId?: string): bool
   return scale + DECORATION_SCALE_STEP <= decorationScaleMax(decorationId) + 0.001;
 }
 
-export function canScaleDecorationDown(scale: number): boolean {
-  return scale - DECORATION_SCALE_STEP >= DECORATION_SCALE_MIN - 0.001;
+export function canScaleDecorationDown(scale: number, decorationId?: string): boolean {
+  return scale - DECORATION_SCALE_STEP >= decorationScaleMin(decorationId) - 0.001;
 }
 
 export function scaleDecorationBy(
@@ -297,18 +304,15 @@ export function getDecorationDefaultScale(id: CatDecorationId): number {
 
 /** New placements and store previews match the furniture sized in the reference rooms. */
 export function getDecorationDefaultPlacementScale(id: CatDecorationId): number | undefined {
-  const measured = (STORE_PLACEMENT_SCALES as Partial<Record<CatDecorationId, number>>)[id];
+  const measured = (STORE_PLACEMENT_SCALES as Partial<Record<CatDecorationId, number>>)[decorationInventoryId(id)];
   if (measured !== undefined) return measured;
-  if (id.startsWith("kitchenModernFridge")) return 1.1;
-  // Leave a wider cat aisle while keeping matching worktops at one height.
+  // Matching modules share a 90 cm worktop.
   if (id.startsWith("kitchenModern") ||
       id === "kitchenWallCabinetSage" || id === "kitchenWallCabinetOak" ||
       id === "kitchenWallCabinetGlass" || id === "kitchenSinkCabinet" ||
-      id === "kitchenRange" || id === "kitchenIsland") return .9;
+      id === "kitchenRange" || id === "kitchenIsland") return 1.1;
   if (id === "bathroomBathAni" || id.startsWith("bathroomBathOval") ||
       id.startsWith("bathroomBathClawfoot") || id.startsWith("bathroomJacuzzi")) return 1.8;
-  if (id === "bathroomWcAni") return 1.3;
-  if (id === "chairRockingOak") return 1.4;
   if (id === "kitchenFridge") return 1.5;
   if (id === "windowOakWide") return 1.6;
   if (id === "lampFloorArc") return 1.8;

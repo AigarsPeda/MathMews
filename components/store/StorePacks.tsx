@@ -1,3 +1,4 @@
+import { roomImages } from '@/constants/room-pack-images';
 import { homeRoomName, type HomeRoomNames } from '@/utils/home-room-names';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,14 +12,13 @@ import { DecorationSpriteImage } from '@/components/pet/DecorationSpriteImage';
 import { ToySpriteImage } from '@/components/pet/ToySpriteImage';
 import { FINISH_SWATCHES } from '@/constants/finish-swatches';
 import { HOME_ROOM_IDS, type HomeRoomId } from '@/constants/home-rooms';
-import { ROOM_OBJECT_SCALE } from '@/constants/room-scale';
+import { roomObjectScale } from '@/constants/room-scale';
 import { useHomeRoomViewport } from '@/hooks/use-home-room-viewport';
 import { NativeRoomPreview } from '@/components/pet/native/NativeRoomPreview';
 import { useGraphicsMode } from '@/lib/graphics-mode';
 import type { WorldClock } from '@/utils/world-clock';
 import type { FurnitureColor } from '@/utils/furniture-color';
 import { createPackLayout, PACK_FRAME, suggestedRoom, type PackFrame } from '@/utils/room-pack';
-import { moderateScale } from '@/utils/scale';
 import { getCatBedSource } from '@/constants/cat-beds';
 import type { CatDecorationId } from '@/constants/cat-decorations';
 import type { CatToyId } from '@/constants/cat-toys';
@@ -29,25 +29,6 @@ import { packModelRows } from '@/utils/furniture-models';
 import { STORE_PACKS, type RoomPackId, type StorePack, type StorePackId, type StorePackItem } from '@/constants/store-packs';
 import type { StorePurchaseResult } from '@/types/store';
 import { getStoreCoinPrice, subscribeStoreCatalog } from '@/utils/store-catalog';
-
-const roomImages: Record<RoomPackId, number> = {
-  suiteCitrusKids: require('@/assets/3d/packs/suiteCitrusKids.webp'),
-  suitePoppyKids: require('@/assets/3d/packs/suitePoppyKids.webp'),
-  suiteLilacKids: require('@/assets/3d/packs/suiteLilacKids.webp'),
-  suiteNursery: require('@/assets/3d/packs/suiteNursery.webp'),
-  suiteModernBath: require('@/assets/3d/packs/suiteModernBath.webp'),
-  suiteGraphiteKitchen: require('@/assets/3d/packs/suiteGraphiteKitchen.webp'),
-  suiteModernKitchen: require('@/assets/3d/packs/suiteModernKitchen.webp'),
-  suiteModernBedroom: require('@/assets/3d/packs/suiteModernBedroom.webp'),
-  suiteModern: require('@/assets/3d/packs/suiteModern.webp'),
-  suiteLiving: require('@/assets/3d/packs/suiteLiving.webp'),
-  suiteKitchen: require('@/assets/3d/packs/suiteKitchen.webp'),
-  suiteBedroom: require('@/assets/3d/packs/suiteBedroom.webp'),
-  suiteBath: require('@/assets/3d/packs/suiteBath.webp'),
-  suiteOffice: require('@/assets/3d/packs/suiteOffice.webp'),
-  suiteKids: require('@/assets/3d/packs/suiteKids.webp'),
-  suiteChristmas: require('@/assets/3d/packs/suiteChristmas.webp'),
-};
 
 function itemCount(pack: StorePack, kind?: StorePackItem['kind']) {
   return pack.items.reduce((total, item) => kind && item.kind !== kind ? total : total + (item.count ?? 1), 0);
@@ -92,6 +73,7 @@ function PackCard({ pack, status, onPress }: { pack: StorePack; status?: string;
 
 type Props = {
   group: 'rooms' | 'collections';
+  featured?: RoomPackId;
   homeRoomNames?: HomeRoomNames;
   skinId?: string;
   worldClock: WorldClock;
@@ -130,7 +112,7 @@ function FurnishRoom({ id, frame, homeRoomNames, applyRoomPack, onFurnished, roo
   </>;
 }
 
-export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoomPack, onFurnished, coins, ownedOnly, owned, pendingIds, purchasePack, showFeedback }: Props) {
+export function StorePacks({ group, featured, homeRoomNames, skinId, worldClock, applyRoomPack, onFurnished, coins, ownedOnly, owned, pendingIds, purchasePack, showFeedback }: Props) {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const [selected, setSelected] = useState<StorePack | null>(null);
@@ -138,7 +120,7 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
   const mode = useGraphicsMode();
   const viewport = useHomeRoomViewport();
   const frame = useMemo(() => viewport
-    ? { ...viewport, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE } : PACK_FRAME, [viewport]);
+    ? { ...viewport, sizeScale: roomObjectScale(viewport.width) } : PACK_FRAME, [viewport]);
   const [room, setRoom] = useState<HomeRoomId>("livingRoom");
   const roomPack = selected?.roomPack;
   const layout = useMemo(() => roomPack && createPackLayout(roomPack, frame, room), [roomPack, frame, room]);
@@ -187,8 +169,10 @@ export function StorePacks({ group, homeRoomNames, skinId, worldClock, applyRoom
       close();
     } finally { busy.current = false; setBuying(false); }
   }
+  const packs = STORE_PACKS.filter(p => !!p.roomPack === (group === 'rooms') && (!ownedOnly || owned.includes(p.id)));
+  if (featured) packs.sort((a, b) => Number(b.id === featured) - Number(a.id === featured));
   return <>
-    <FlatList key={group} data={STORE_PACKS.filter(p => !!p.roomPack === (group === 'rooms') && (!ownedOnly || owned.includes(p.id)))}
+    <FlatList key={group} data={packs}
       ListEmptyComponent={<Text style={styles.message}>{t('store.packEmpty')}</Text>}
       keyExtractor={p => p.id} numColumns={2} columnWrapperStyle={styles.cardsRow}
       contentContainerStyle={styles.grid} renderItem={({ item }) =>

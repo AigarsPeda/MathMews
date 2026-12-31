@@ -1,10 +1,6 @@
 # Kā galva balstās uz kakla, kad Alekss un Mija iet
 
-[Spēles tēli kustībā, 22 s](household-natural-walk.mp4) · [Pirms un pēc ar cilvēka kustības paraugu, 51 s](household-head-posture.mp4) · [Animētais Blender modelis](../../prototypes/household/anatomy.blend)
-
 **Sānskatā galva izskatījās izbīdīta uz priekšu, jo pleci bija zemu un soļa laikā pārāk tālu aiz galvas.** To pastiprināja stāvais pakausis, cepures nags un zemais punkts, ap kuru griezās galva. Tagad pleci kustas tuvāk krūškurvim. Lai novērtētu rezultātu arī zem matiem un apģērba, saliku vienu un to pašu soļa brīdi četros skatos.
-
-![Aleksa un Mijas profils pirms un pēc, atsevišķi parādot galvaskausu, kaklu, plecus un muskuļu apjomus](household-head-posture.webp)
 
 ## Kur skatīties video
 
@@ -51,20 +47,14 @@ Plecu pārbīde uz priekšu palielināja arī ierastās gaitas augšdelma slīpu
 
 Šie plaukstas mērījumi atšķiras no [iepriekšējā roku salīdzinājuma](household-normal-arm-reach.md). Spēles punkti `Cup` un `Palm-1` atrodas plaukstas iekšpusē. Plaukstas locītavu tuvināju gar apakšdelma asi 15 modeļa vienības tuvāk elkonim Aleksam un 13,2 Mijai. Attālumu uz priekšu mēru no tās pašas puses gūžas, dalot ar augšdelma un apakšdelma garumu summu. Sānu apzīmējumi atbilst BVH un Blender skatam, kur kreisā roka ir `Sleeve1`. Spēles priekšmetu kodā šai rokai lietots nosaukums `right`.
 
-## Kā pārbaudīt Blender failā
-
-Atver [anatomy.blend](../../prototypes/household/anatomy.blend) un nospied atstarpes taustiņu. Abiem tēliem ir 181 kadrs ar 60 kadriem sekundē. Gaita rādīta uz vietas. Pie katra tēla vari paslēpt kolekciju **Muskuļu apjomi**, atstājot kaulus un locītavas. Tuvplānam izvēlies attiecīgā tēla kameru **Galvas un kakla sānskats** un aktivizē to ar Ctrl + ciparu tastatūras 0.
-
-Galvas, plecu, elkoņu, gūžu, ceļu un pēdu kustības nāk no spēles. Pārbaudīju Blender kaulu sākumpunktus pret spēles datiem septiņos kadros katram tēlam. Kakla septiņu skriemeļu starppozīcijas, ribu loki, lāpstiņas un muskuļu apjomi ir shematiski. Tie palīdz apskatīt proporcijas. Spēles mobilajos failos šie palīgobjekti netiek ielādēti un muskuļu spēki netiek simulēti.
+## Kā pārbaudīt kustību
 
 Pārbaudīju iešanu pie 30, 60 un 120 kadriem sekundē. Abiem tēliem 17 scenārijos salīdzinātās kāju un iegurņa transformācijas sakrita ar iepriekšējo versiju. Pēdu slīde taisnā gājiena atbalsta posmā bija 0,00 mm ar pārbaudes precizitāti. Pārbaudīju arī dienas un nakts apģērbu un abas gultas, ieskaitot pamošanos.
 
-Lai no projekta saknes atjaunotu Blender pētījumu pēc nākamajām izmaiņām, izmanto aktuālos GLB failus un palaid šīs komandas.
+Pēc izmaiņām no projekta saknes palaid šīs pārbaudes.
 
 ```sh
-study=$(mktemp -d)
-node scripts/check-household-poses.mjs --anatomy="$study/walk.json"
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 -P scripts/3d/household_anatomy.py -- "$study/walk.json"
+node scripts/check-household-poses.mjs
 node scripts/check-household-bedtime.mjs
 node scripts/check-household-bedtime.mjs --120hz
 ```

@@ -1,0 +1,13 @@
+Math Mews is a maths game in Latvian, English and Russian. An internet connection is needed on first launch. No developer-issued username or password is required.
+
+1. Choose English at the top of the welcome screen. Tap “Play as a guest”, choose a kitten and give it a fictional name. Open a lesson, answer the puzzles and spend earned coins on items for the room. You can play without buying coins.
+
+2. Whenever “For grown-ups” appears, read the six number words and enter the digits in reverse order, starting with the last word. Tap “Continue”. The sequence changes each time.
+
+3. For account recovery, choose “Continue with Apple” on the welcome screen or open Settings → Account recovery → Protect this account. Use a dedicated test Apple Account. “Restore another account” opens the sign-in flow for an existing account. Saves and balances from different accounts are kept separate.
+
+4. To review purchases, tap the coin balance in the game header and complete the grown-up check. A guest must link the current game using Apple before selecting a pack. Signing in does not initiate a purchase. Select a pack to open Apple's purchase confirmation. The three consumable products are mathmews_coins_100, mathmews_coins_500 and mathmews_coins_1200. Product availability is set to Latvia. The game checks the server wallet after checkout. A balance check does not reissue spent coins.
+
+5. To test deletion, use a disposable account only. Go to Settings → Delete account and data, complete the check and follow the confirmation prompts. If Apple is linked, authenticate again when prompted. This removes all saved games and remaining coins on the account, including any associated test and live game data. Deletion is irreversible.
+
+For support, email aigarspeda@gmail.com.

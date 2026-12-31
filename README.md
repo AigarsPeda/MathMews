@@ -26,7 +26,7 @@ npx expo run:ios
 
 Open the simulator first through **Xcode → Open Developer Tool → Device Hub** on Xcode 27, or **Simulator** on earlier Xcode versions. If `run:ios` fails with a code signing error, add your Apple ID in **Xcode → Settings → Accounts**, then set **Team** on the **MathMews** target in `ios/MathMews.xcworkspace`.
 
-The iOS configuration enables scene support for Xcode 27 and keeps CocoaPods resource bundles at the app's minimum iOS version, 16.4. These settings are reapplied when Expo regenerates `ios/`.
+MathMews requires iOS 17.0 or later and enables scene support for Xcode 27. When Expo regenerates `ios/`, it applies `expo.ios.deploymentTarget` from `app.json` to the Xcode project, app target and CocoaPods resource bundles.
 
 For day-to-day JS changes after the dev build is installed:
 
@@ -37,6 +37,18 @@ npx expo start --dev-client
 Press **`i`** to open on the simulator. If Expo reports a simulator-launch timeout with Device Hub, open **Math Mews** directly in the booted device while Metro is running.
 
 For in-app purchases, use an [EAS development build](https://docs.expo.dev/develop/development-builds/introduction/) — IAP does not work in Expo Go.
+
+### Launcher icons
+
+The Expo plugin generates the ribbons from the original cat artwork during prebuild. The app name and identifiers stay the same across builds.
+
+| Native build | EAS profile | Icon |
+| --- | --- | --- |
+| Debug | `development`, `development-device` | Blue DEV ribbon |
+| Release with sandbox data | `preview`, `store-sandbox` | Pink TEST ribbon |
+| Release with production data | `production` | Original cat |
+
+For a local TestFlight build, pass `EXPO_PUBLIC_APP_ENVIRONMENT=sandbox` as an Xcode build setting on the `xcodebuild` command line. On Android, set the same environment variable when running Gradle. The store destination alone cannot select the icon. Rebuild the native app after changing icons or profiles.
 
 ## Puzzle learning
 
@@ -143,18 +155,15 @@ That verifies the final Info.plist and the PNGs inside the app bundle. After Exp
 
 Math Mews sells **coin packs only**. Real money credits `wallet.coins`; store purchases and extra lives spend coins. Feeding and visual help are free. Click the cat or room objects for their actions; new games start with a food bowl. Wallet setup and admin adjustments: [supabase/README.md](supabase/README.md). Store release work: [RELEASE_PLAN.md](RELEASE_PLAN.md).
 
-### Development — Test Store (no Apple / Google accounts yet)
+### Development with RevenueCat Test Store
 
-During development you do **not** need:
-
-- Apple Developer Program ($99/year)
-- Google Play Developer account ($25)
-
-You **do** need a free [RevenueCat](https://www.revenuecat.com/) account and a **Test Store** in the dashboard:
+Use [RevenueCat](https://www.revenuecat.com/) Test Store for simulated checkout.
+On iOS, the parent must still link the guest game with Apple before buying.
+Test Apple sign-in on an iPhone with a development profile for the app ID.
 
 1. RevenueCat → **Apps & providers** → create **Test Store** (if not already present)
 2. Add consumable products matching `constants/iap-products.ts` (e.g. `mathmews_coins_100`)
-3. Add products to your **default offering**
+3. Assign the products to the three packages in `CoinPacksTEST`. The app checks all offerings.
 
 When `__DEV__` is true, the app uses `EXPO_PUBLIC_REVENUECAT_TEST_STORE_API_KEY`, with the existing key in `constants/revenuecat.ts` as a fallback. Purchases show a RevenueCat test modal (success / fail / cancel) instead of the real App Store or Play billing UI.
 
@@ -187,16 +196,18 @@ phone storage in that same project. No second database or Docker is needed.
 
 ### TestFlight / App Store (local Xcode)
 
-See [doc/APP_STORE_PLAN.md §5](doc/APP_STORE_PLAN.md#5-production-build-local-xcode). Summary:
+See [the iOS release package](release/ios/README.md) and [release checklist](RELEASE_PLAN.md). On a Mac with the native workspace, distribution certificate and provisioning profile already configured, these commands run locally:
 
 ```bash
-# Only on a fresh clone without .env: copy .env.example, then fill its placeholders.
-# Preserve an existing .env and its private backend configuration.
-npx expo prebuild --platform ios
-# create ios/.xcode.env.local with same EXPO_PUBLIC_* exports
-open ios/MathMews.xcworkspace
-# Xcode → Archive → Distribute to App Store Connect
+npm run release:ios:prepare
+npm run release:ios:check
+npm run release:ios:bundles
+# Choose the intended profile when ready to create a signed local archive
+npm run ios:archive:test
+# npm run ios:archive:production
 ```
+
+The two store profiles use distinct Xcode build directories. Metro separates compiled modules by public configuration. The archive commands verify signing and stop locally. Store submission and website deployment are separate actions.
 
 ### Release build safety
 
@@ -209,10 +220,12 @@ updates the server wallet, and the app refreshes it. Shop debits use the server
 catalog; durable request and receipt IDs recover interrupted purchases. See the
 wallet README for test/production isolation and admin SQL examples.
 
-| Build                    | API key               | Apple / Google account |
-| ------------------------ | --------------------- | ---------------------- |
-| Development (`__DEV__`)  | Test Store (`test_…`) | Not required           |
-| App Store / Play release | Platform keys via env | Required               |
+| Build                    | Billing configuration | Account needed before buying coins |
+| ------------------------ | --------------------- | ---------------------------------- |
+| iOS development          | Test Store (`test_…`) | Apple                              |
+| iOS store sandbox        | App Store (`appl_…`)  | Apple                              |
+| Android development      | Test Store (`test_…`) | Guest allowed                      |
+| App Store / Play release | Platform keys via env | Apple / Google                     |
 
 **Never** submit to the stores with a `test_` API key.
 
@@ -228,16 +241,25 @@ The migration notes and verification results are in [HANDOFF.md](HANDOFF.md).
 
 ## Release account safeguards
 
-Settings now has a parent-gated account protection/recovery section. The Apple
-and Google provider flags in `.env` stay false until provider configuration and
-native acceptance are complete. Store preflight requires the appropriate flag.
-Production coin checkout requires a recoverable linked account; development and
-sandbox guests remain available for testing. Phone saves are scoped to their
-account as well as environment, and cancelled sign-in preserves the current game.
+With `EXPO_PUBLIC_APPLE_AUTH_ENABLED=true`, a new iOS player can choose Continue
+with Apple or play as a guest before picking a cat. Apple sign-in requires the
+parent check. Existing players can link or restore in Settings. A guest buying
+coins on iOS must link their current account first, including in Test Store and
+sandbox builds. Android sandbox still supports guest purchases. Cancelling
+sign-in preserves the game. Purchases require a separate pack selection.
+
+The local developer build uses the RevenueCat Test Store. Run
+`npm run ios:archive:test` from a configured Mac to build a signed sandbox
+archive under `~/Library/Developer/MathMews`. This selects sandbox data and
+the TEST icon, verifies signing and Apple entitlements, and stops before upload.
+Recheck an existing archive with `npm run ios:archive:test -- --verify /path/to/MathMews-Test.xcarchive`.
+Use the App Store app's public RevenueCat SDK key. The server allowlist accepts
+only sandbox grants for this Apple app. Never submit that archive for release.
 
 The authenticated deletion endpoint is deployed. Live anonymous-account deletion
 passed against Supabase and RevenueCat using an agent-created disposable fixture.
-Apple revocation still needs developer credentials. Cron remains disabled.
+Apple revocation credentials are in Supabase Edge Function Secrets. Verify a
+linked account on a physical iPhone before release. Cron remains disabled.
 See [release status](RELEASE_PLAN.md) for the remaining submission requirements.
 
 https://aigarspeda.github.io/MathMews/index.html

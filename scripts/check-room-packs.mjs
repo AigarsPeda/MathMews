@@ -11,17 +11,15 @@ const { PACK_FRAME, createPackLayout, furnishRoom, suggestedRoom } = load('@/uti
 const { roomSurfaces } = load('@/utils/room-finishes');
 const { createRoomPlacementResolver } = load('@/utils/room-item-placement');
 const { buildNativeRoomWorld, findFurniturePerch } = load('@/utils/native-room-world');
-const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
+const { roomCatSize, roomObjectScale } = load('@/constants/room-scale');
 const { createDefaultGameSave, parseGameSaveFromValue } = load('@/utils/game-storage');
 const { applyWalletOrder } = load('@/services/wallet/orders');
 const { isWindowFixture } = load('@/utils/apartment-windows');
 const { PLAN_ROOMS } = load('@/constants/apartment-layout');
 const { switchHomeRoom } = load('@/utils/home-rooms');
 const layouts = load('@/data/room-packs.json');
-const frames = [
-  PACK_FRAME, { width: 288, height: 318, sizeScale: 1.05 },
-  { width: 398, height: 427, sizeScale: 1.21 }, { width: 716, height: 695, sizeScale: 1.77 },
-];
+const frames = [[361, 394], [288, 318], [398, 427], [716, 695], [358, 455]]
+  .map(([width, height]) => ({ width, height, sizeScale: roomObjectScale(width) }));
 const reload = save => parseGameSaveFromValue(save).save;
 assert.deepEqual(Object.keys(layouts), [...ROOM_PACK_IDS]);
 for (const id of ROOM_PACK_IDS) {
@@ -171,7 +169,7 @@ for (const id of ROOM_PACK_IDS) {
       const preview = createPackLayout(id, PACK_FRAME, slot.id);
       const { onlyWall, backWallEnd, leftWindowEnd } = slot;
       const world = buildNativeRoomWorld({ ...PACK_FRAME, onlyWall, backWallEnd, leftWindowEnd,
-        petSize: ROOM_CAT_SIZE * PACK_FRAME.sizeScale / ROOM_OBJECT_SCALE,
+        petSize: roomCatSize(PACK_FRAME.width),
         decorations: preview.placedDecorations, toys: preview.placedToys, layerOrder: preview.roomLayerOrder });
       for (const o of world.objects) {
         if (o.wallAxis === undefined) continue;
@@ -266,7 +264,7 @@ for (const id of ROOM_PACK_IDS) {
     assert.deepEqual(Array.from(items, item => item.decorationId ?? item.toyId).sort(),
       Array.from(expectedItems, item => item.id).sort(), id);
     assert.equal(new Set(items.map(item => item.instanceId)).size, items.length);
-    const petSize = ROOM_CAT_SIZE * frame.sizeScale / ROOM_OBJECT_SCALE;
+    const petSize = roomCatSize(frame.width);
     const world = buildNativeRoomWorld({ ...frame, petSize, decorations: saved.placedDecorations,
       toys: saved.placedToys, layerOrder: saved.roomLayerOrder, homeOffset: saved.roomPetOffset });
     assert.equal(world.objects.length, items.length);

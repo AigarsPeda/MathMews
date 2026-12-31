@@ -5,9 +5,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { transformSync } from '@babel/core';
+import { apartmentTestRoom } from './apartment-test-worlds.mjs';
+import { createGameLoader } from './game-loader.mjs';
 import * as rig from './check-cat-turning.mjs';
 
-function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = false, refreshOptions = false } = {}) {
+function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = false, refreshOptions = false, shelf = false } = {}) {
   let now = 1000, timerId = 0, dirty = true, owner, effects = [], draw, api, options;
   const timers = new Map(), cache = new Map(), callbacks = [], bites = [], failures = [];
   const scheduler = { slots: [], cursor: 0 }, actor = { slots: [], cursor: 0 };
@@ -103,6 +105,61 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
   const base = { width: 390, height: 420, petSize: 80, sizeScale: 1.15, homeRoomId: 'kitchen',
     homeOffset: { x: .5, y: .6 }, decorations: [{ decorationId: 'bowlBlue', instanceId: 'bowl', offset: { x: 0, y: -.25 } }],
     toys: [], ownedToyIds: [], hungry: fullness < 30, asleep: false, period: 'morning', nativeStepCompletion: true };
+  let landing, trail, bowlId = 'bowl';
+  if (shelf) {
+    const game = createGameLoader();
+    const { roomObjectScale } = game('@/constants/room-scale');
+    const frame = { width: 361, height: 451, sizeScale: roomObjectScale(361) };
+    Object.assign(base, apartmentTestRoom(game, frame, 'livingRoom'), {
+      homeRoomId: 'livingRoom', period: 'night', apartmentRoute: () => assert.fail('Unexpected room change'),
+    });
+    bowlId = base.decorations.find(o => o.decorationId === 'bowlBlue').instanceId;
+    const shelfId = base.decorations.find(o => o.decorationId === 'shelfWood').instanceId;
+    const world = buildNativeRoomWorld(base);
+    const { apartmentObjects, apartmentOffset } = game('@/utils/apartment-world');
+    const { cleanupTrailProp, roomWithFallenProps, trailProps } = game('@/utils/native-trail-knock');
+    const offset = apartmentOffset('livingRoom');
+    const lamp = world.objects.find(o => o.modelId === 'lampTableCeramic');
+    const plan = trailProps(apartmentObjects({ livingRoom:world }, 'livingRoom').objects, offset).get(lamp.instanceId);
+    const queue = { value: [] };
+    const fallen = exit => {
+      queue.value = [];
+      cleanupTrailProp('livingRoom:' + lamp.instanceId + ':' + lamp.modelId, plan, {
+        cat:world.home, paws:[], fall:{ exit, time:2, settled:true, slide:.14, flight:exit.flight },
+      }, queue);
+    };
+    base.navigationWorld = current => roomWithFallenProps(current, 'livingRoom', offset, queue.value);
+    if (fps === 60) {
+      const { trailDismount } = game('@/utils/apartment-route');
+      const { findFoodBowlApproach } = game('@/utils/native-room-world');
+      const shelf = world.objects.find(o => o.instanceId === shelfId);
+      const bowl = world.objects.find(o => o.instanceId === bowlId);
+      let cases = 0;
+      for (const exit of plan.exits) {
+        fallen(exit);
+        const floor = base.navigationWorld(world);
+        for (let z=shelf.min[2]+.07; z<shelf.max[2]; z+=.04) {
+          const start = [(shelf.min[0]+shelf.max[0])/2, shelf.max[1], z];
+          const jump = trailDismount(start, floor, 'livingRoom', bowlId);
+          assert.ok(!jump.blocked && findFoodBowlApproach(jump.path[1], bowl, floor), 'Stranded on shelf at ' + z);
+          cases++;
+        }
+      }
+      assert.ok(cases >= 66);
+      console.log('Verified', cases, 'shelf positions and fallen lamp combinations with a path to the bowl.');
+    }
+    fallen(plan.exits[fps === 30 ? 0 : fps === 60 ? 1 : 2]);
+    const { apartmentTrail, trailLens } = game('@/utils/cat-trail/apartment-trail');
+    const course = apartmentTrail(world, world.home, 'livingRoom', { livingRoom: world });
+    const lens = trailLens('livingRoom', frame.width, frame.height, false, frame.width);
+    const sofaId = base.decorations.find(o => o.decorationId === 'sofaBlueClassic').instanceId;
+    let drawing;
+    for (const id of [sofaId, shelfId]) {
+      drawing = course.plan(drawing, [course.perches.find(p => p.id === id)], frame.width, lens, false);
+    }
+    trail = drawing.result.beats[0].native;
+    assert.equal(trail.legs.at(-1).supportId, shelfId);
+  }
   base.nativeWorld = buildNativeRoomWorld(base); options = base;
   let optionsFullness = fullness;
   const home = catScreenPoint(base.nativeWorld.home, base.nativeWorld), petX = shared(home.x), petY = shared(home.y);
@@ -116,7 +173,7 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
     if (refreshOptions && optionsFullness !== save.pet.stats.hunger || options.hungry !== hungry) options = { ...options, hungry };
     optionsFullness = save.pet.stats.hunger;
     owner = scheduler; owner.cursor = 0; effects = [];
-    api = useRoomActivity(options, save.pet.stats.hunger, true, save.pet.lastInteractionAt, petX, petY,
+    api = useRoomActivity(options, save.pet.stats.hunger, !trail, save.pet.lastInteractionAt, petX, petY,
       undefined, feed, undefined, true, false, undefined, undefined, failure => failures.push(failure));
     effects.splice(0).forEach(fn => fn());
     const state = api.activity, step = state?.plan.steps[state.stepIndex];
@@ -125,11 +182,12 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
       assert.equal(step.native.refillBowl, next?.animation === 'eating', 'Refill only between consecutive helpings');
     }
     owner = actor; owner.cursor = 0; effects = [];
-    NativeCatActor({ model: useCatModel(), active: true, world: base.nativeWorld, reduceMotion: reduced,
-      playback: { kind: 'segment', mood: step?.mood ?? 'idle', segment: step?.animation
+    NativeCatActor({ model: useCatModel(), active: true, world: base.nativeWorld, reduceMotion: reduced, initialPosition: landing, trailAnchor: landing,
+      playback: { kind: 'segment', mood: step?.mood ?? 'idle', segment: trail ? createRoomActivitySegment('walk') : step?.animation
         ? createRoomActivitySegment(step.animation, step.reverse, step.animationFps) : catModelRegistry.getSegment(step?.mood ?? 'idle') },
-      activityKey: state ? roomActivityStepKey(state) : undefined, travel: step?.native,
-      onContactPosition: api.updateNativeHeight, onRoomStepComplete: api.completeNativeStep });
+      activityKey: trail ? 'trail-1' : state ? roomActivityStepKey(state) : undefined, travel: trail ?? step?.native,
+      onContactPosition: trail ? undefined : api.updateNativeHeight,
+      onRoomStepComplete: trail ? (_, point) => { landing = point; } : api.completeNativeStep });
     effects.splice(0).forEach(fn => fn());
   }
   function flush() {
@@ -156,14 +214,37 @@ function mealHarness({ fullness = 36, fps = 60, reduced = false, compiled = fals
     }
     assert.fail(`Meal did not reach the expected state: ${JSON.stringify({ bites, activity: api.activity, failures })}`);
   }
+  const run = trail;
+  trail = undefined;
   flush(); advance(.1);
+  if (run) { trail = run; dirty = true; flush(); }
   // The asynchronous native model attachment can follow the first idle draw.
   drawn.add(bowlMesh);
-  api.startActivity('bowlEat', 'bowl'); flush();
+  if (trail) {
+    until(() => !!landing, trail.duration + 4);
+    assert.deepEqual([...landing], [...trail.path.at(-1)]);
+    trail = undefined;
+    api.updateNativeHeight(landing);
+    save.pet.lastInteractionAt = now;
+    dirty = true; flush(); advance(.3);
+  }
+  api.startActivity('bowlEat', bowlId, now); flush();
+  if (landing) {
+    const drop = api.activity?.plan.steps[api.activity.stepIndex].native;
+    assert.ok(drop?.jump && !drop.blocked, 'The Eat command must start by jumping off the shelf');
+    assert.deepEqual([...drop.path[0]], [...landing]);
+  }
   return { bites, failures, advance, until, get api() { return api; }, get fullness() { return save.pet.stats.hunger; },
     stop() { api.returnHome(); flush(); }, start() { api.startActivity('bowlEat', 'bowl'); flush(); } };
 }
 
+for (const fps of [30, 60, 120]) {
+  const meal = mealHarness({ fullness: 0, fps, shelf: true, refreshOptions: true, compiled: fps === 60 });
+  meal.until(() => meal.fullness === 100);
+  assert.equal(meal.bites.length, 20);
+  assert.deepEqual(meal.failures, []);
+}
+console.log('Verified the furnished living room shelf to bowl at 30, 60 and 120 FPS.');
 const { biteFrames: contacts, bowlLevels } = JSON.parse(fs.readFileSync('constants/cat-meal.json', 'utf8'));
 for (const fps of [30, 60, 120]) {
   const meal = mealHarness({ fps, compiled: fps === 60 });

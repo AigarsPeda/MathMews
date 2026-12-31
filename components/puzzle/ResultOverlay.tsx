@@ -160,18 +160,6 @@ export function ResultOverlay({
             <Text style={styles.coinText}>{t("timedChallenge.pendingCoins", { count: pendingCoins })}</Text>
             {challengeClock}
           </View> : challengeClock}
-          <PuzzleButton
-            style={planReward ? styles.planButton : undefined}
-            label={continueLabel ?? (correct ? t("play.nextPuzzle") : t("play.tryAgain"))}
-            onPress={continueOnce}
-            disabled={closing}
-            accessibilityRole="button"
-            accessibilityLabel={
-              continueLabel ??
-              (correct ? t("play.a11yNext") : t("play.a11yTryAgain"))
-            }
-          />
-
           {onGoHome && (
             <Pressable
               style={[styles.secondaryButton, planReward && styles.planButton]}
@@ -198,6 +186,18 @@ export function ResultOverlay({
               </Text>
             </Pressable>
           ) : null}
+
+          <PuzzleButton
+            style={planReward ? styles.planButton : undefined}
+            label={continueLabel ?? (correct ? t("play.nextPuzzle") : t("play.tryAgain"))}
+            onPress={continueOnce}
+            disabled={closing}
+            accessibilityRole="button"
+            accessibilityLabel={
+              continueLabel ??
+              (correct ? t("play.a11yNext") : t("play.a11yTryAgain"))
+            }
+          />
         </View>
       </View>}
     </AppBottomSheet>
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   },
   summary: { fontSize: moderateScale(16), lineHeight: moderateScale(22), fontWeight: "800", textAlign: "center", color: GameColors.text },
   planReward: { paddingVertical: moderateScale(6) },
-  planActions: { flexDirection: "row-reverse", alignItems: "stretch" },
+  planActions: { flexDirection: "row", alignItems: "stretch" },
   planButton: { flex: 1, width: undefined },
   coinRow: {
     width: "100%",

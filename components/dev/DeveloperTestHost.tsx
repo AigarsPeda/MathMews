@@ -1,4 +1,4 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,6 +18,8 @@ export function DeveloperTestHost() {
   const test = DEVELOPER_TESTS.find(entry => entry.id === mode);
   if (!test) return <Redirect href="/" />;
   return <SafeAreaView style={styles.safe} edges={['top']}>
+    {/* Horizontal strokes belong to the drawing surface, including edge starts. */}
+    {test.id==='apartment-play' && <Stack.Screen options={{gestureEnabled:false,fullScreenGestureEnabled:false}}/>}
     <View style={styles.header}>
       <Text style={styles.title} numberOfLines={2}>{test.titleKey ? t(test.titleKey) : test.title}</Text>
       <View style={styles.row}>

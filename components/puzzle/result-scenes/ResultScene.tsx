@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,12 @@ import { FramePlayer } from './FramePlayer';
 import { usesFramePlayer } from './playback';
 import { frameTimes } from './timing';
 
-const rotation = createSceneRotation();
+// The shown clips are remembered between launches, so a short daily session does not repeat them.
+const HISTORY_KEY = '@mathmews/result-scenes';
+const rotation = createSceneRotation(ids => {
+  AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(ids)).catch(() => {});
+});
+AsyncStorage.getItem(HISTORY_KEY).then(raw => rotation.restore(raw && JSON.parse(raw))).catch(() => {});
 
 // Trial levels and the gallery never consume a player's next variation.
 export function GameResultScene({ result, preview = false, compact = false }: {

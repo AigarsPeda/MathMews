@@ -1,4 +1,5 @@
 import { catJourneyGait, type CatGait } from '@/utils/native-cat-gaits';
+import type { CatSprint } from '@/utils/cat-ground-motor';
 import { steerCatPath, roundCatPath, catPacedPath, catWalkTiming, CAT_LANDING_WALK_PHASE, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { catTurnDuration } from '@/utils/native-cat-turn';
 import { buildCatTraversalLinks, catCrawlLinks, type CatTraversalLink } from '@/utils/native-cat-traversal';
@@ -95,7 +96,8 @@ export function movingCatRoute(travel: NativeTravel | undefined, position: Vec3,
   if(fromLanding)curve.unshift(position);
   const path=catPacedPath(curve,world.catScale);
   const roomyWorld={...world,radius:world.radius+.16*world.catScale};
-  const timing=catWalkTiming(path,world.catScale,travel.gait??'walk',p=>isFree(p,roomyWorld),travel.through);
+  const timing=catWalkTiming(path,world.catScale,travel.gait??'walk',p=>isFree(p,roomyWorld),travel.through,
+    false,undefined,travel.prepareJump ? 'standing' : undefined);
   return {path,...timing,startSpeed:fromRest?0:speed};
 }
 
@@ -107,12 +109,19 @@ export function findRoomPath(start: Vec3, target: Vec3, world: NativeRoomWorld):
 export type CatRoute = { path: Vec3[]; legs?: CatMotionLeg[] };
 /** Use the same stride handoff for a local errand and an apartment crossing. */
 export function paceCatLegs(legs: CatMotionLeg[], scale: number, intent: string, through: boolean,
-  roomy?: (point: Vec3) => boolean, gait?: CatGait) {
+  roomy?: (point: Vec3) => boolean, gait?: CatGait, sprint: CatSprint = false) {
   return legs.map((leg, index) => {
     if (leg.kind === 'walk' && !leg.animation) {
-      const path = catPacedPath(leg.path, scale);
+      const path = catPacedPath(leg.path, scale, !!sprint && !leg.supportId);
       const pace = leg.supportId ? 'walk' : gait ?? catJourneyGait(intent, pathLength(path), scale);
-      return { ...leg, path, ...catWalkTiming(path, scale, pace, roomy, through && index === legs.length - 1) };
+      // A stationary jump needs a walking approach to plant both hind feet.
+      // linkRunningTakeoffs can replace it with a matched, continuous launch.
+      // The first stride off a landing shares its stance with the catch.
+      // A checked rolling exit can replace it once the legs are linked.
+      const jump = legs[index + 1]?.kind === 'hop' || (sprint === 'gallop' && legs[index-1]?.kind === 'hop')
+        ? 'standing' : undefined;
+      return { ...leg, path, ...catWalkTiming(path, scale, pace, roomy,
+        through && index === legs.length - 1, !leg.supportId && sprint, undefined, jump) };
     }
     const next = legs[index + 1];
     if (leg.kind !== 'hop' || next?.kind !== 'walk' || next.animation) return leg;
@@ -150,11 +159,11 @@ export function climbToWorktop(start: Vec3, object: NativeRoomObject, world: Nat
   return route.legs ? route : undefined;
 }
 
-export function searchRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorld, links: CatTraversalLink[] = [], goals?: Vec3[]): CatRoute {
+export function searchRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorld, links: CatTraversalLink[] = [], goals?: Vec3[], fromSupport = false): CatRoute {
   const end = goals ? target : nearestFree(target, world);
-  if (!isFree(start, world))
+  if (!fromSupport && !isFree(start, world))
     start = nearestFree(start, world);
-  if (!goals && clearLine(start, end, world))
+  if (!fromSupport && !goals && clearLine(start, end, world))
     return { path: [start, end] };
   // Include the usable floor edges: a narrow passage next to a furnishing can
   // lie entirely between the regular grid's last column and the room boundary.
@@ -162,11 +171,12 @@ export function searchRoomRoute(start: Vec3, target: Vec3, world: NativeRoomWorl
   const coordinates = [-limit, ...Array.from({ length: 45 }, (_, i) => -2.2 + i * .1)
     .filter(v => Math.abs(v) < limit), limit];
   return searchFloor(start, end, coordinates, coordinates, world.catScale,
-    p => isFree(p, world), (a, b) => clearLine(a, b, world), links, goals);
+    p => isFree(p, world), (a, b) => clearLine(a, b, world), links, goals, fromSupport);
 }
 
 export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: number[], scale: number,
-  availableAt: (p: Vec3) => boolean, clear: (a: Vec3, b: Vec3) => boolean, links: CatTraversalLink[] = [], goals?: Vec3[]): CatRoute {
+  availableAt: (p: Vec3) => boolean, clear: (a: Vec3, b: Vec3) => boolean, links: CatTraversalLink[] = [], goals?: Vec3[], fromSupport = false,
+  shapeApproach?: (path: Vec3[]) => Vec3[]): CatRoute {
   const count = columns.length;
   const points: Vec3[] = Array.from({ length: count * rows.length }, (_, i) =>
     [columns[i % count], FLOOR_Y, rows[Math.floor(i / count)]]);
@@ -191,8 +201,6 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
     return Array.from({ length: count * rows.length }, (_, id) => ({ id, distance: distance(id) }))
       .sort((a, b) => a.distance - b.distance).find(node => free(node.id) && clear(p, points[node.id]))?.id;
   };
-  const first = connection(start), last = goals ? undefined : connection(end);
-  if (first === undefined || !goals && last === undefined) return { path: [start] };
   const extra = new Map<number, { to: number; leg?: CatMotionLeg; cost: number }[]>();
   const addEdge = (from: number, to: number, leg?: CatMotionLeg) => {
     const distance = pathLength([points[from], points[to]]);
@@ -215,6 +223,10 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
     return id;
   };
   for (const link of links) addEdge(anchor(link.from), anchor(link.to), link.leg);
+  // A continuation from a tabletop must leave via a validated support
+  // edge. Never connect that elevated start directly to a floor cell.
+  const first = fromSupport ? anchor(start) : connection(start), last = goals ? undefined : connection(end);
+  if (first === undefined || !goals && last === undefined) return { path: [start] };
   const finish = goals && new Set(goals.map(anchor));
   // Include the final chord from the grid to the actual destination so
   // equal grid routes favor a natural arrival angle at the interaction.
@@ -277,7 +289,7 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
           while (to > from + 1 && !clear(floorPath[from], floorPath[to])) to--;
           smooth.push(floorPath[to]); from = to;
         }
-        const path = traversing ? roundCatPath(smooth, .6 * scale, clear) : smooth;
+        const path = !traversing ? smooth : shapeApproach ? shapeApproach(smooth) : roundCatPath(smooth, .6 * scale, clear);
         const distance = pathLength(path);
         if (distance > 1e-6) legs.push({ kind: 'walk', path, ...catWalkTiming(path, scale) });
       };
@@ -304,7 +316,7 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
       // When already at an alternate approach, the empty walk still ends
       // there. The first proposed goal may be across an impassable barrier.
       return { path: path.length ? path : [start, goals ? point(current) : end],
-        legs: legs.some(leg => leg.kind === 'hop' || leg.animation === 'crawl') ? legs : undefined };
+        legs: fromSupport || legs.some(leg => leg.kind === 'hop' || leg.animation === 'crawl') ? legs : undefined };
     }
     closed.add(current);
     const visit = (next: number, edgeCost: number, leg?: CatMotionLeg) => {
@@ -326,9 +338,13 @@ export function searchFloor(start: Vec3, end: Vec3, columns: number[], rows: num
         if (x < 0 || x >= count || z < 0 || z >= rows.length)
           continue;
         const next = x + z * count;
-        if (closed.has(next) || !free(next) || !clear(point(current), point(next)))
-          continue;
-        visit(next, Math.hypot(points[current][0] - points[next][0], points[current][2] - points[next][2]));
+        if (closed.has(next) || !free(next)) continue;
+        const distance = Math.hypot(points[current][0] - points[next][0], points[current][2] - points[next][2]);
+        // A sweep against all nearby furniture is the expensive part. Only
+        // perform it when this edge could improve the route to the cell.
+        if (node.cost + distance < (costs.get(next) ?? Infinity) && clear(point(current), point(next))) {
+          visit(next, distance);
+        }
       }
   }
   // An unreachable target never causes a direct walk through an obstacle.

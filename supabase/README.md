@@ -181,20 +181,10 @@ ledger rows reject updates and deletes. Do not edit balances through Table Edito
    the same Authorization header in the RevenueCat webhook integration. Supabase
    provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the runtime. Never put
    these secrets in `EXPO_PUBLIC_*` or source control.
-3. The actual Test Store app ID `appff09380af7` is registered. Register real store
-   app IDs before accepting their purchases. The app ID is different from the project ID,
-   bundle identifier and public SDK key. For the Test Store:
-
-   ```sql
-   insert into public.revenuecat_apps (app_id, store, environments)
-   -- TODO: Replace this with the actual Apple app ID from RevenueCat.
-   -- Also register the actual Google app ID using store = 'PLAY_STORE'.
-   -- These placeholders are documentation only and must not be executed as-is.
-   values ('<APPLE_REVENUECAT_APP_ID_REQUIRED>', 'APP_STORE', array['sandbox','production']);
-   ```
-
-   Register separate `APP_STORE` and `PLAY_STORE` apps when available, with the
-   environments you intend to accept. Test Store production grants are forbidden.
+3. Test Store `appff09380af7` and App Store `appfac51ced58` are registered for
+   sandbox only. The [Apple sandbox migration](migrations/20261226073500_revenuecat_apple_sandbox.sql)
+   was applied to the hosted project. Enable production for Apple separately
+   after acceptance. Test Store production grants are forbidden.
 4. Send RevenueCat webhooks to
    `https://<PROJECT_REF>.supabase.co/functions/v1/revenuecat-webhook`. Enable
    `NON_RENEWING_PURCHASE`, `CANCELLATION`, `REFUND_REVERSED`, and `TRANSFER` events.
@@ -266,16 +256,16 @@ Implementation references: [Supabase function security](https://supabase.com/doc
 
 ## Store configuration still required
 
-`.env` and `.env.example` contain commented placeholders for the missing Apple
-`appl_...` and Google `goog_...` public SDK keys. Development's test key uses
+The local Apple sandbox build uses the public `appl_...` key. Google still needs
+its `goog_...` public SDK key. Development's test key uses
 `EXPO_PUBLIC_REVENUECAT_TEST_STORE_API_KEY`. Expo configuration rejects a production
 or store-sandbox build with missing, placeholder, or Test Store platform keys.
 Copy public values into the corresponding EAS production/preview environment for
 remote builds, because the ignored local `.env` is not uploaded automatically.
 
-TODO before real billing: create/connect the Apple and Google apps in this same
-RevenueCat project, create and approve the three consumable products in each store,
-add them to the offering, and register their actual app IDs in `revenuecat_apps`.
+The three Apple consumables are mapped to the existing `CoinPacksTEST` offering.
+Complete physical-device tests and store approval before real billing. Register
+Google separately in RevenueCat and `revenuecat_apps`.
 The IDs cannot be inferred from the project ID or bundle ID. Never add a placeholder
 app ID as an active allowlist entry. The webhook secret belongs only in Supabase
 Secrets and RevenueCat, never in the phone or a public environment variable.
@@ -322,10 +312,10 @@ confirms the job after the phone persisted that receipt.
 Remaining provider and operational acceptance:
 
 1. The existing RevenueCat V2 key and project ID are saved in Supabase Secrets
-   and customer deletion permission has passed live acceptance. TODO: configure
-   `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_CLIENT_ID`, `APPLE_PRIVATE_KEY` with
-   the corresponding Sign in with Apple .p8 key. Private placeholders remain in
-   `.env`; Supabase does not load that local file automatically.
+   and customer deletion permission has passed live acceptance. The matching
+   `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_CLIENT_ID` and `APPLE_PRIVATE_KEY`
+   are configured in Supabase Edge Function Secrets. Never put the Apple
+   private key in the mobile app's environment.
 2. Keep gateway JWT verification enabled. The handler additionally verifies the
    current user through Auth. Never reuse the webhook credential for deletion.
 3. Anonymous deletion passed. TODO: native linked Google/Apple accounts, app-kill
@@ -490,11 +480,10 @@ deletion acceptance remain release requirements; anonymous deletion passed on 17
 
 ## Account recovery safeguards
 
-Settings contains a parent-gated account protection and recovery section. Keep
-`EXPO_PUBLIC_APPLE_AUTH_ENABLED` and `EXPO_PUBLIC_GOOGLE_AUTH_ENABLED` false until
-Supabase provider credentials/redirects and native identity linking/recovery are
-tested. Production checkout requires a linked account; guest sandbox testing
-continues to work. Cancelling recovery preserves the current session. Google
+Apple sign-in and manual linking are enabled for iOS testing. Parents can sign
+in at first launch, protect a guest in the coin shop or use Settings to restore.
+Every iOS checkout and production Android checkout requires a linked account.
+Cancelling recovery preserves the current session. Google
 OAuth uses PKCE and only accepts a code returned to the active auth flow.
 
 Phone game caches and archives carry an account owner and environment. Switching

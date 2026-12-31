@@ -1,6 +1,7 @@
 {
   "walk": {
-    "stride": 1.06,
+    "stride": 1.265,
+    "spread": 0.055,
     "stance": 0.57,
     "offsets": [
       0.15,
@@ -12,8 +13,8 @@
     "ramp": 0.18
   },
   "trot": {
-    "stride": 1.10,
-    "spread": 0.06,
+    "stride": 1.27,
+    "spread": 0.115,
     "stance": 0.48,
     "offsets": [
       0,
@@ -29,7 +30,8 @@
     ]
   },
   "run": {
-    "stride": 1.50,
+    "stride": 1.82,
+    "spread": 0.055,
     "stance": 0.32,
     "offsets": [
       0,

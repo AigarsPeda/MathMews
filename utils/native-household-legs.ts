@@ -3,7 +3,7 @@ import gaits from '@/constants/household-gaits.json';
 import { rugInset, type RugSurface } from '@/utils/native-ground-support';
 import { FLOOR_Y, type Vec3 } from '@/utils/native-room-geometry';
 import type { Playback } from '@/utils/household-motion';
-import { closingStep, smooth, stepEffort, walkFit, type Feet } from '@/utils/household-steps';
+import { closingStep, firstStepSway, smooth, stepEffort, transferSway, walkFit, type Feet } from '@/utils/household-steps';
 
 function rugRise(p: Vec3, rugs: RugSurface[]) {
   'worklet';
@@ -94,11 +94,14 @@ function balance(rig: NonNullable<ReturnType<typeof householdLegs>>, p: Vec3, ac
   const t = turn ? turn.t : walk && walk.close ? walk.distance / walk.length : 0;
   const active = smooth(actor.fade);
   const transfer = Math.sin(2 * Math.PI * phase);
-  const shift = (rig.small ? 1.28 : 1.5) * effort * transfer;
+  // The clip sways five units either way. Add the rest of the shift this
+  // particular step has time for, so the standing leg takes the weight.
+  const sway = transferSway(rig.small ? 'mia' : 'alex', turn, walk) / gaits.unit;
+  const shift = (sway - 5) * transfer;
   const through = Math.sin(Math.PI * t) ** 2;
   const drop = (rig.standing - p[1]) * (0.66 - 0.62 * effort);
   const offset = (rig.small ? 2.2 : 2.6) * through * effort;
-  return [p[0] - active * (0.57 * (1 - effort) * p[0] + shift), p[1] + active * (drop - offset), p[2]];
+  return [p[0] - active * shift, p[1] + active * (drop - offset), p[2]];
 }
 
 // Solve after the clip blend so the displayed pelvis and animated hip
@@ -114,9 +117,15 @@ export function plantHouseholdFeet(
   const base = manager.getTransform(rig.body).translation;
   const fitted = actor && (actor.walking || actor.turn) ? balance(rig, base, actor) : base;
   const stop = actor && closingStep(actor, rig.small ? 'mia' : 'alex');
-  const pelvis: Vec3 = stop
-    ? [fitted[0], fitted[1] + stop.height / gaits.unit, fitted[2] - stop.back / gaits.unit]
-    : fitted;
+  const sway = actor ? firstStepSway(actor, rig.small ? 'mia' : 'alex') / gaits.unit : 0;
+  const pelvis: Vec3 =
+    stop || sway
+      ? [
+          fitted[0] + sway,
+          fitted[1] + (stop?.height ?? 0) / gaits.unit,
+          fitted[2] - (stop?.back ?? 0) / gaits.unit,
+        ]
+      : fitted;
   let ceiling = Infinity;
   // Reserve about eight degrees of flexion through a travelling step.
   // Ease into the limit rather than snapping the knee straight and

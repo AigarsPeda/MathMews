@@ -1,6 +1,36 @@
 import { CAT_GAITS } from '@/utils/native-cat-gaits';
 import type { Vec3 } from '@/utils/native-room-world';
 
+// Four 1.2-unit cycles replace six compact ones. Return to the authored
+// stride on the same lead before the hind feet gather for takeoff.
+export function catRunningCrawlPhase(distance: number) {
+  'worklet';
+  return Math.max(distance / 1.2, distance / .8 - 2);
+}
+
+export function catRunningCrawlOffset(phase: number, distance: number, paw: number) {
+  'worklet';
+  // Match cat_model.py's crawl contacts. Freeze the extra travel at
+  // midstance and carry it to the next anchor only while the paw swings.
+  const offset = (paw < 2 ? .18 : 0) + (paw % 2) * .5;
+  const contact = Math.floor(phase - offset) + offset;
+  const travelled = distance - .8 * phase;
+  // The last right hind and all later contacts use the takeoff anchors.
+  // Finish the final wrist correction before the compact clip resumes.
+  if (contact >= 3.5) return 1.6 - travelled;
+  // Give the mittens separate tracks fore and aft. Widen that spacing
+  // in swing so the incoming hind toes clear the departing wrist.
+  const spread = paw < 2 ? .10 : -.10;
+  const start = .4 * (contact + .3) + spread;
+  const end = contact + 1 >= 3.5 ? 1.6 : start + .4;
+  const lift = contact + .6;
+  const swingEnd = Math.min(contact + 1, 4);
+  const t = Math.max(0, Math.min(1, (phase - lift) / (swingEnd - lift)));
+  const swing = t*t*(3 - 2*t);
+  const pass = 16*t*t*(1-t)*(1-t);
+  return start + (end - start) * swing - travelled + spread*pass;
+}
+
 export function catLaunchBlend(progress: number) {
   'worklet';
   const t = Math.max(0, Math.min(1, progress));
@@ -50,7 +80,10 @@ export function catLaunchPaw(initial: Vec3, neutral: Vec3, animated: Vec3, root:
   const step = catLaunchStep(phase, distance, paw);
   if (step.done) return animated;
   const c = Math.cos(heading), s = Math.sin(heading);
-  const forward = neutral[2] + stride * (CAT_GAITS.walk.stance / 2 + step.contact - distance);
+  // Match the wider fore/hind tracks in the baked stride. Short launches
+  // scale the spread with the same factor as the rest of the paw excursion.
+  const spread = CAT_GAITS.walk.spread * (paw < 2 ? 1 : -1) / CAT_GAITS.walk.stride;
+  const forward = neutral[2] + stride * (spread + CAT_GAITS.walk.stance / 2 + step.contact - distance);
   const target: Vec3 = [root[0] + (neutral[0] * c + forward * s) * scale,
     root[1] + neutral[1] * scale, root[2] + (forward * c - neutral[0] * s) * scale];
   const swing = Math.max(0, Math.min(1, (distance-step.start)/(step.end-step.start)));

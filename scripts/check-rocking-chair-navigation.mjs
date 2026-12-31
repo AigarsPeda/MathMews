@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {load,openSkin,resetCatActor,render,drawCat,actorState,idle,walking,enableActorCrossfade} from './check-cat-turning.mjs';
 const w=load('@/utils/native-room-world');
 const {buildRoomActivity}=load('@/utils/room-activities');
-const {catJumpPoint}=load('@/utils/native-cat-locomotion');
+const {catFlightPoint}=load('@/utils/cat-takeoff');
 const fixture=JSON.parse(fs.readFileSync('scripts/fixtures/rocking-chair-navigation.json'));
 function setup(width,height) {
   const options={width,height,petSize:80,sizeScale:1.15,homeOffset:fixture.roomPetOffset,
@@ -29,7 +29,7 @@ for(const [width,height] of [[351,390],[366,366],[366,390],[351,520],[390,650]])
       const [from,to]=step.native.path;
       assert.ok(w.pathLength([index===1?from:to,approach])<1e-6,'Use the same safe point for jumping up and down');
       for(let sample=0;sample<=100;sample++) {
-        const p=catJumpPoint(from,to,sample/100,.35*world.catScale,true);
+        const p=catFlightPoint(from,step.native.launch,sample/100);
         for(const object of world.objects.filter(o=>o.solid&&o.instanceId!==chair.instanceId))
           for(const box of object.collisionBoxes??[object]) {
             const horizontal=Math.hypot(p[0]-Math.max(box.min[0],Math.min(box.max[0],p[0])),p[2]-Math.max(box.min[2],Math.min(box.max[2],p[2])));

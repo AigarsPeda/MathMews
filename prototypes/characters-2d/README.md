@@ -1,6 +1,6 @@
 # Reakcijas pēc puzlēm
 
-[Desmit ainas pirms un pēc labojumiem](ikdiena/ritms-pirms-un-tagad.mp4) · [Visas 52 ainas un abi prototipi](ikdiena/ritms-visas.mp4) · [Vērtējumi septiņos kritērijos](vertejums.md)
+[Vērtējumi septiņos kritērijos](vertejums.md)
 
 [Aktuālās ainas ar Aleksu un Miju](cafe/README.md) · [Reakciju un ielādes kopskats](cafe/ainas.png)
 
@@ -8,9 +8,9 @@ Agrāko prototipu video saglabāti kā kustību izstrādes vēsture. Spēlē vis
 
 ## Alekss un Mija
 
-Dzīvoklis, izvēlnes, rezultātu ainas un ielāde izmanto [vienu tēlu avotu](../../scripts/3d/cafe_models.py). [Eksporta skripts](cafe-cast.py) saglabā skatuves rekvizītus, dzīvniekus un kustību vadību. Tas aizstāj cilvēku ģeometriju pirms renderēšanas. Piedurknes un bikšu staras lokās līdzi elkoņiem un ceļiem. “Vēja brāzmā” Aleksa cepure aizlido pie Maple. “Piena ūsās” putas seko Mijas augšlūpai, un ainā “Kā divas ūdens lāses” Maple pielaiko Aleksa cepuri un apaļās brilles.
+Dzīvoklis, izvēlnes, rezultātu ainas un ielāde izmanto [vienu tēlu avotu](../../scripts/3d/cafe_models.py). [Eksporta skripts](cafe-cast.py) saglabā skatuves rekvizītus, dzīvniekus un kustību vadību. Tas aizstāj cilvēku ģeometriju pirms renderēšanas. Piedurknes un bikšu staras lokās līdzi elkoņiem un ceļiem. “Vēja brāzmā” Aleksa cepure aizlido pie Maple. “Piena ūsās” putas seko Mijas augšlūpai, un ainā “Kā divas ūdens lāses” Maple pielaiko Aleksa cepuri un brilles.
 
-Lai atjaunotu spēles failus, palaid no projekta saknes. Nepieciešams Blender 5, FFmpeg ar libwebp un projekta Node.js atkarības. Izpildfailu ceļus var norādīt ar `BLENDER` un `FFMPEG`. Ielādes ainai ir [papildu instrukcijas](loading/README.md).
+Lai atjaunotu spēles failus, palaid no projekta saknes. Nepieciešams Blender 5 un projekta Node.js atkarības. Blender ceļu var norādīt ar `BLENDER`. Kadrs prasa dažas sekundes, tāpēc visu ainu atjaunošana ilgst vairākas stundas. To var saīsināt, palaižot divus vai trīs procesus ar dažādiem ainu ID. Ielādes ainai ir [papildu instrukcijas](loading/README.md).
 
 ```sh
 dir=prototypes/characters-2d
@@ -20,13 +20,11 @@ bash "$dir/loading/render-loading.sh" "$out/loading"
 node "$dir/review-cafe.cjs" "$out/parbaude" "$out/results/media/alekss-mija.webp"
 ```
 
-Vienas ainas pārbaudei aizstāj `--all` ar tās ID. Ar `--check` var pārbaudīt avotus bez renderēšanas. Pārskati video un nekustīgos kadrus pirms attiecīgo WebP pāru pārnešanas no `results/media` uz `components/puzzle/result-scenes/media` un ielādes failu pārnešanas uz `components/branding/media`. Skripti pēc noklusējuma izmanto 16 paraugus vienam pikselim. Kopā tie atjauno 31 rezultātu animāciju ar cilvēkiem un abas ielādes ainas. Atjauno palaišanas resursu kontrolsummas [reģistrā](../../scripts/3d/branding-source.json) un pārbaudi ar `npm run test:startup` un `node scripts/check-result-scenes.mjs`.
+Vienas ainas pārbaudei aizstāj `--all` ar tās ID. Ar `--check` var pārbaudīt avotus bez renderēšanas. Pārskati video un nekustīgos kadrus pirms attiecīgo WebP pāru pārnešanas no `results/media` uz `components/puzzle/result-scenes/media` un ielādes failu pārnešanas uz `components/branding/media`. Skripti pēc noklusējuma izmanto Cycles ar 24 (ielādei 32) paraugiem vienam pikselim. Kopā tie atjauno visas 62 rezultātu animācijas un abas ielādes ainas. Atjauno palaišanas resursu kontrolsummas [reģistrā](../../scripts/3d/branding-source.json) un pārbaudi ar `npm run test:startup` un `node scripts/check-result-scenes.mjs`.
 
 ## Ainas lietotnē
 
-[Parastajā spēlē](../../app/play.tsx) ir aktīvas visas 52 [kataloga ainas](../../components/puzzle/result-scenes/catalog.ts). Izstrādātāja režīms tām nav jāieslēdz. Rezultāta logā spēlētājs var turpināt uzreiz. Samazinātas kustības režīmā vispirms redzams statisks kadrs ar manuālas atskaņošanas pogu.
-
-[Parastās spēles rezultāts pēc izlabotas kļūdas iPhone 15 simulatorā](../../docs/qa/result-scenes/parasta-spele-lv.png) · [Sēdus pozu salīdzinājums](ikdiena/mebeles-pirms-un-tagad.mp4)
+[Parastajā spēlē](../../app/play.tsx) ir aktīvas visas 72 [kataloga ainas](../../components/puzzle/result-scenes/catalog.ts). Izstrādātāja režīms tām nav jāieslēdz. Rezultāta logā spēlētājs var turpināt uzreiz. Samazinātas kustības režīmā vispirms redzams statisks kadrs ar manuālas atskaņošanas pogu.
 
 | Notikums | Ainas |
 | --- | ---: |
@@ -36,7 +34,7 @@ Vienas ainas pārbaudei aizstāj `--all` ar tās ID. Ar `--check` var pārbaudī
 | Beidzies laiks | 2 |
 | Atkārtotas kļūdas | 4 |
 | Beigušās dzīvības | 4 |
-| Dienu sērija | 9 |
+| Dienu sērija | 13 |
 
 Izstrādes versijā galerijai atver **Iestatījumi → Izstrādātāja režīmi → Izvēlēties testa ekrānu**. Meklē `result-scenes`, ieslēdz **Rezultātu animācijas** un spied **Atvērt testa ekrānu**.
 
@@ -48,33 +46,33 @@ Ja laiks beidzas uzdevuma gaitā, aina parādās pie izaicinājuma atkārtotas s
 
 ### Dienu sērija
 
-[3.–30. dienas ainas](ikdiena/dienu-serija-lv.mp4) · [50. un 100. dienas ainas](ikdiena/dienu-serija-50-100-lv.mp4) · [30. dienas rezultātu logs](../../docs/qa/result-scenes/dienu-serija-ekrans.png) · [50. diena telefonā](../../docs/qa/result-scenes/50-dienas.png) · [100. diena telefonā](../../docs/qa/result-scenes/100-dienas.png)
-
 Cilnē **Dienu sērija** var uzreiz atvērt katru ainu. **Izmēģināt 3. dienu** sāk atsevišķu spēli ar divām secīgām dienām līdz vakardienai. Atrisini pirmo puzli, lai ieraudzītu trešās dienas ainu. Atrisini nākamo, lai redzētu parasto puzles rezultātu. Izmēģinājums neietekmē saglabāto sēriju.
 
 Spēle pārbauda, vai ar pareizu atbildi mainījusies pēdējās atrisinātās puzles vietējā kalendāra diena. Izmanto spēles jau saglabāto sērijas garumu. Ja reizē pabeigts līmenis vai izaicinājums, rezultātu logā saglabājas tā virsraksts un balvas. Tiek rādīta tikai viena animācija.
 
 | Diena | Aina | ID | Kadru skaits | Galerijas kadrs | Repliku sākuma kadri |
 | ---: | --- | --- | ---: | ---: | --- |
+| 2 | Divi kaķi | `spogulis` | 118 | 104 | 66 |
 | 3 | Trīs kamoli | `kamoli` | 109 | 88 | 76 |
 | 5 | Piektā pankūka | `pankukas` | 112 | 86 | 73 |
 | 7 | Margrietiņas | `margrietinas` | 119 | 95 | 72 |
 | 10 | Divi cipari | `cipari` | 112 | 80 | 40, 76 |
 | 14 | Līdzsvars | `lidzsvars` | 116 | 64 | 17, 79 |
+| 20 | Divdesmit kauliņi | `domino` | 130 | 112 | 72, 103 |
 | 21 | Pirmais lidojums | `lidojums` | 117 | 74 | 14, 65 |
+| 25 | Pieci reiz pieci | `mozaika` | 126 | 98 | 28, 86 |
 | 30 | Ķirsis uz tortes | `torte` | 132 | 112 | 14, 82 |
+| 40 | Dārgumu lāde | `lade` | 118 | 100 | 40, 92 |
 | 50 | Ātrākais gliemezis | `sacikstes` | 144 | 123 | 60, 110 |
 | 100 | Simt dienu izrāde | `simts` | 165 | 160 | 85, 136 |
 
-Pēc 30. dienas svētku aina parādās ik pēc desmit dienām. 50. un 100. dienā spēlētājam ir īpaša izrāde, un pārējo ainu secība uz šo dienu apstājas. 40. dienā parādās kamoli, 60. dienā pankūkas, 70. dienā margrietiņas, 80. dienā šūpoles, 90. dienā lidmašīna un 110. dienā torte. 120. dienā secība sākas no jauna. Skaitītājs ar 10, sacīkšu auto ar 50 un skatuve ar 100 parādās tikai attiecīgajā dienā. Dienu skaitu un replikas lietotne rāda atsevišķi no caurspīdīgā WebP.
+Pēc 30. dienas svētku aina parādās ik pēc desmit dienām. 40., 50. un 100. dienai ir sava aina, un pārējo ainu secība uz šo dienu apstājas. 60. dienā parādās kamoli, 70. dienā pankūkas, 80. dienā margrietiņas, 90. dienā šūpoles, 110. dienā lidmašīna, 120. dienā torte un 130. dienā dārgumu lāde. 140. dienā secība sākas no jauna. Ainas ar redzamu skaitli (2, 10, 20, 25, 50 un 100) parādās tikai savā dienā. Dienu skaitu un replikas lietotne rāda atsevišķi no caurspīdīgā WebP.
 
 Jaunu ainu pievieno [katalogam](../../components/puzzle/result-scenes/catalog.ts) ar `moment: 'streak'` un `streakDay`. Ja sižetā redzams konkrēts dienu skaits, norādi `exactDayOnly: true`. Pievieno tulkojumus un atjaunini [atlases pārbaudi](../../scripts/check-result-scenes.mjs). Izmanto [Blender ģeneratoru](ikdiena/serija.py) un tālāk aprakstīto eksporta piemēru ar izvēlētās ainas ID un kadriem.
 
 ### Astoņas ainas spēles laikā
 
-[Visas astoņas ar latviešu replikām](../../docs/qa/result-scenes/atbalsts-lv.mp4) · [Pēc kļūdām](../../docs/qa/result-scenes/pec-kludam-lv.mp4) · [Bez dzīvībām](../../docs/qa/result-scenes/atelpa-lv.mp4)
-
-Spēles skati no iPhone 15 simulatora — [otrā kļūda](../../docs/qa/result-scenes/pec-kludam-ekrans.png) un [pēdējā dzīvība](../../docs/qa/result-scenes/atelpa-ekrans.png).
+Spēles skati no iPhone 15 simulatora — otrā kļūda un pēdējā dzīvība.
 
 - **Pēc kļūdām** parādās virs uzdevuma pēc katras otrās pieņemtās nepareizās atbildes vienā uzdevumā, ja vēl ir dzīvības. Skaita arī kļūdainus pārus. Pirmā kļūda atstāj vietu uzdevuma norādei. Labojot atbildi, var uzreiz turpināt.
 - **Bez dzīvībām** ir prioritāte arī tad, ja pēdējā dzīvība zaudēta ar otro kļūdu. Pašreizējais atjaunošanās laiks, piemērs un darbības paliek pieejamas. Dzīvību atjaunošana pati par sevi neizraisa iedrošinājumu.
@@ -95,18 +93,16 @@ Spēles skati no iPhone 15 simulatora — [otrā kļūda](../../docs/qa/result-s
 
 ### 13 uzdevumu, līmeņu un izaicinājumu ainas
 
-[Video ar latviešu replikām](../../docs/qa/result-scenes/rezultati-lv.mp4) · [Uzdevumi](../../docs/qa/result-scenes/uzdevumi.mp4) · [Līmeņi](../../docs/qa/result-scenes/limeni.mp4) · [Izaicinājumi](../../docs/qa/result-scenes/izaicinajumi.mp4)
-
 Sesijā katrs rezultāta veids izmanto visas savas ainas, tad atgriežas pie senāk rādītās. Galerija, atkārtota viena rezultāta atvēršana un atkārtošanas poga secību nemaina. Aizverot lietotni, vēsture dzēšas.
 
 | Rezultāts | Iepriekš | Pievienots | Kopā |
 | --- | ---: | ---: | ---: |
 | Pareiza atbilde | 6 | 6 | 12 |
-| Katrs trešais uzdevums | 5 | 1 | 6 |
-| Izlabota kļūda | 3 | 0 | 3 |
-| Beidzies laiks | 2 | 0 | 2 |
-| Līmeņa noslēgums | 6 | 2 | 8 |
-| Izaicinājuma noslēgums | 0 | 4 | 4 |
+| Katrs trešais uzdevums | 5 | 2 | 7 |
+| Izlabota kļūda | 3 | 1 | 4 |
+| Beidzies laiks | 2 | 1 | 3 |
+| Līmeņa noslēgums | 6 | 3 | 9 |
+| Izaicinājuma noslēgums | 0 | 5 | 5 |
 
 Diviem desmit uzdevumu līmeņiem bez kļūdām vajag līdz 12 parastajām un sešām katra trešā uzdevuma ainām. Bez taimera izaicinājums noslēdzas astotajā solī un līmenis desmitajā. Ar taimeri izaicinājums aptver pēdējos trīs uzdevumus. Tā noslēgumā ir viena izaicinājuma aina, un līmeņa balvas saglabājas. Ja bieži jālabo kļūdas vai beidzas laiks, attiecīgā īsā grupa atkārtojas ātrāk.
 
@@ -180,15 +176,51 @@ Tuvplānu “Pastaiga?” eksportē ar `--bust`. Mija pabeidz teikumu tikai tad,
 
 ### Trīs ainas bez vārdiem
 
-[Blender darba failā](ikdiena/teniss-cepure-usas.blend) visas trīs ainas ir vienā laika joslā ar 30 kadriem sekundē un caurspīdīgu fonu. Eksportē visu 768 × 432 kadru. Tēli un priekšmeti veido joku bez runas burbuļiem.
+Tēli un priekšmeti veido joku bez runas burbuļiem. Vēja brāzma un Piena ūsas ir [Blender darba failā](ikdiena/teniss-cepure-usas.blend) ar 30 kadriem sekundē un 768 × 432 kadru. Badmintona zvaigzni veido [ainu ģenerators](ikdiena/serija.py) 640 × 480 kadrā. Darba failā palikusi tās vecā versija, ko lietotne vairs neizmanto.
 
 | Aina | Kadri Blender failā | Priekšskatījuma kadrs | Kad parādās |
 | --- | ---: | ---: | --- |
-| [Mačbumba](../../components/puzzle/result-scenes/media/teniss.webp) | 1–138 | 114 | Līmeņa noslēgums |
+| [Badmintona zvaigzne](../../components/puzzle/result-scenes/media/teniss.webp) | 1–138, ģenerators | 126 | Līmeņa noslēgums |
 | [Vēja brāzma](../../components/puzzle/result-scenes/media/cepure.webp) | 139–272 | 247 | Katrs trešais uzdevums |
 | [Piena ūsas](../../components/puzzle/result-scenes/media/usas.webp) | 273–408 | 385 | Pareiza atbilde |
 
-Tenisā pārējie vēl brīdi seko iedomātai bumbiņai pēc tam, kad Maple to noķērusi. Cepures nags un pārējās detaļas visa lidojuma laikā kustas kopā. Putas paliek uz kaķa un Mijas sejas katram pēc sava malka. Visas trīs ainas var atrast cilnē **Ikdienas ainas**.
+Badmintonā Alekss un Mija ar raketēm rokās apmainās ar sitieniem, un kaķis tiesneša krēslā seko volānam ar galvu. Pēdējo sitienu noķer Maple. Cepures nags un pārējās detaļas visa lidojuma laikā kustas kopā. Putas paliek uz kaķa un Mijas sejas katram pēc sava malka. Visas trīs ainas var atrast cilnē **Ikdienas ainas**.
+
+### Septiņpadsmit jaunākās ainas
+
+Visas veido [ainu ģenerators](ikdiena/serija.py) 640 × 480 kadrā ar 30 kadriem sekundē.
+
+| Aina | ID | Kadru skaits | Galerijas kadrs | Kad parādās | Kas notiek |
+| --- | --- | ---: | ---: | --- | --- |
+| Badmintona zvaigzne | `teniss` | 138 | 126 | Līmeņa noslēgums | Divi spēlētāji, tiesnesis kaķis un Maple, kas noķer volānu. |
+| Uzvaras deja | `deja` | 118 | 104 | Līmeņa noslēgums | Alekss un Mija dejo katrs savus soļus un roku kustības, dzīvnieki griežas līdzi. |
+| Kur trešais? | `zonglieris` | 122 | 110 | Katrs trešais uzdevums | Alekss žonglē ar trim apelsīniem, un viens pazūd. |
+| Lielais burbulis | `burbuli` | 120 | 80 | Izlabota kļūda | Pirmais burbulis pārplīst. Ar otro Mija nesteidzas. |
+| Pūķis ar pilotu | `pukis` | 118 | 72 | Izaicinājuma noslēgums | Mija tur auklu, un kaķis lido līdzi pūķim. |
+| Pankūkas salto | `salto` | 120 | 104 | Beidzies laiks | Pankūka uzlido un nokrīt ne tur, kur vajag. |
+| Zem viena jumta | `lietus` | 118 | 96 | Beigušās dzīvības | Visi četri nogaida lietu zem viena lietussarga. |
+| Saules zaķītis | `zakitis` | 118 | 104 | Atrisināts uzdevums | Alekss ar pulksteni laiž saules zaķīti pa tāfeli, un kaķis to ķer. |
+| Papīra lidmašīna | `lidmasina` | 118 | 104 | Atrisināts uzdevums | Aleksa lidmašīna apmet loku un nosēžas Maplei uz galvas. |
+| Pienenes pūkas | `pienene` | 118 | 76 | Atrisināts uzdevums | Mija nopūš pieneni, kaķis nošķaudās, un pūkas nosēžas Mijai uz cepures. |
+| Garā šalle | `salle` | 118 | 98 | Atrisināts uzdevums | Mija ada šalli, kas kļūst arvien garāka. |
+| Otra čība | `cibas` | 124 | 104 | Atrisināts uzdevums | Maple atnes Aleksam vienu čību. Otrā sēž kaķis. |
+| Sniegavīra deguns | `sniegavirs` | 126 | 110 | Atrisināts uzdevums | Alekss un Mija meklē sniegavīram degunu. |
+| Pēdējais gabaliņš | `gabalins` | 118 | 84 | Izlabota kļūda | Gabaliņš neder, līdz Mija to pagriež. |
+| Kāršu namiņš | `namins` | 118 | 104 | Izlabota kļūda | Maples aste sagāž namiņu. Alekss to uzceļ vēlreiz. |
+| Kalna virsotne | `kalns` | 118 | 92 | Izaicinājuma noslēgums | Visi četri sasniedz virsotni, un Alekss atver karogu. |
+| Mazais orķestris | `orkestris` | 124 | 104 | Izaicinājuma noslēgums | Katrs spēlē savu instrumentu, un solists vēl dzied. |
+
+### Rokas un ķepas
+
+[hands.py](hands.py) pārvalda visas rokas un kaķa priekšķepas. Priekšmeti nekustas paši. Cilvēki tos paņem, pagrūž vai pagriež ar roku, dzīvnieki ar ķepu vai purnu.
+
+- `gesture()` failā [serija.py](ikdiena/serija.py) ved roku pa pieturām `(kadrs, vieta, īkšķa virziens, plaukstas virziens)`. Pēc tam `ease_arms()` atrod dabisku elkoņa vietu, lai tas neliecas atpakaļ un nepārlec uz otru pusi.
+- Ja abi strādā pie priekšmeta starp viņiem, katrs izmanto ārējo roku: Alekss labo (`-1`), Mija kreiso (`1`). Ar `heading` pagriez ķermeni pret priekšmetu, tad piedurkne neaizsedz seju.
+- Ja ceļā ir dēlis, vāks vai galds, ainas sākumā norādi elkoņa virzienu vārdnīcā `ELBOWS`. Citādi apakšdelms var iziet cauri priekšmetam.
+- `paw()` ved kaķa ķepu. Kāja liecas vienā lokā, krūšu apkaklīte paliek vietā. Ar `into` norādi, uz kuru pusi vērsta pēda, piemēram, lejup uz pogu vai sānis pret plaukstu. Mērķi liec ap 40 vienību no pleca, citādi kāja saburzās krūšu priekšā.
+- `hands.audit()` izdrukā kadrus, kuros elkonis vai plauksta saliekta tā, kā cilvēks nevar, vai augšdelms iespiests krūtīs.
+
+Pirms krāsu rendera uztaisi pelēku kustības pārbaudi un apskati kontaktus tuvplānā. Lielais renders sākas tikai pēc tam.
 
 ### Kā pievienot vēl vienu ainu
 
@@ -206,126 +238,20 @@ Blender laika joslā katrai sekundei ir 30 kadri. Eksportā katram kadram var b�
 
 ## Tēlu proporcijas un kaķa lēciens
 
-[Skatīties sešu ainu salīdzinājumu](locitavas/salidzinajums.mp4) · [Visas septiņas ainas](locitavas/visas-ainas.mp4) · [Rediģējamais Blender fails](locitavas/locitavas.blend)
+[Rediģējamais Blender fails](locitavas/locitavas.blend)
 
 Salīdzinājumā pa kreisi ir versija “Kustība”, pa labi jaunā versija. Lēciens redzams divreiz lēnāk, pārējie tuvplāni atskaņojas sākotnējā ātrumā. Pilnajā video visas ainas ir normālā ātrumā ar 30 kadriem sekundē.
 
 | Aina | Kadri Blender failā | Kas mainīts |
 | --- | ---: | --- |
-| [Maple](locitavas/maple.mp4) | 1–80 | Apaļāka galvas augšdaļa, kompaktāks purns un garākas, pie vaigiem piegulošas ausis. |
-| [Kaķa lēciens](locitavas/kakis.mp4) | 81–144 | Kaķis sāk stāvus. Ķepas saglabā savu formu, bet kājas saliecas locītavās. |
-| [Alekss un Mija](locitavas/alekss-mija.mp4) | 145–236 | Sākotnējā saskatīšanās saglabāta bez izmaiņām. |
-| [Mija un Maple](locitavas/mija-maple.mp4) | 237–331 | Pārveidotais purns un acis redzamas skatā no sāniem. |
-| [Alekss un kaķis](locitavas/alekss-kakis.mp4) | 332–427 | Noapaļoti vaigi, mīkstāka zoda līnija un mainītas ausu proporcijas. |
-| [Alekss un Maple](locitavas/alekss-maple.mp4) | 428–526 | Sasverot galvu, ausis tagad krīt gar vaigiem. |
-| [Mija un kaķis](locitavas/mija-kakis.mp4) | 527–631 | Jaunās sejas proporcijas un acu novietojumu var redzēt virs galda malas. |
+| Maple | 1–80 | Apaļāka galvas augšdaļa, kompaktāks purns un garākas, pie vaigiem piegulošas ausis. |
+| Kaķa lēciens | 81–144 | Kaķis sāk stāvus. Ķepas saglabā savu formu, bet kājas saliecas locītavās. |
+| Alekss un Mija | 145–236 | Sākotnējā saskatīšanās saglabāta bez izmaiņām. |
+| Mija un Maple | 237–331 | Pārveidotais purns un acis redzamas skatā no sāniem. |
+| Alekss un kaķis | 332–427 | Noapaļoti vaigi, mīkstāka zoda līnija un mainītas ausu proporcijas. |
+| Alekss un Maple | 428–526 | Sasverot galvu, ausis tagad krīt gar vaigiem. |
+| Mija un kaķis | 527–631 | Jaunās sejas proporcijas un acu novietojumu var redzēt virs galda malas. |
 
 Lēcienam izmanto skeletu **K · Lēciens**. Priekšķepas ir pie zemes līdz 92. kadram, pakaļķepas līdz 95. kadram. Piezemējoties priekšķepas skar grīdu 109. kadrā un pakaļķepas 110. kadrā. Pāru ainās kaķim ir atsevišķa sēdpoza. Izstrādātāja režīmā ir pieejamas visu septiņu ainu kopijas.
 
-Nākamo ainu veidošanai izmanto projekta prasmi [`$brainpet-2d-animation`](../../.agents/skills/brainpet-2d-animation/SKILL.md). Tajā ir arī [ģeneratora piemērs](../../.agents/skills/brainpet-2d-animation/references/result-scenes.md#build-a-new-everyday-scene), pozu apskate un ķepu un pēdu balsta pārbaudes. Oriģinālie proporciju un tekstūru paraugi ir saglabāti katram tēlam atsevišķi — [kaķis](references/cat.png), [Maple](references/maple.png), [Alekss](references/alex.png) un [Mija](references/mia.png).
-
-## Atjaunotie prototipi
-
-[Blender failā](kopa/kopa.blend) abas ainas ir vienā laika joslā ar 30 kadriem sekundē un caurspīdīgu fonu. Video priekšskatījumos izmantots gaišs fons. Šīs ainas vēl nav pievienotas lietotnes katalogam.
-
-| Aina | Kadri | Darbība |
-| --- | ---: | --- |
-| [Plecu pie pleca](kopa/izdodas.mp4) | 1–92 | Maple pieliecas, kaķis atsaucas, un abi uz brīdi aizver acis. |
-| [Finišs uz soliņa](kopa/finiss.mp4) | 93–200 | Mija un Alekss saskatās un viens pēc otra paceļ krūzītes. Kaķis un Maple seko kustībai ar skatienu. |
-
-## Kustība · galva un pleci
-
-[Visas septiņas ainas](kustiba/visas-ainas.mp4) · [Četri palēnināti tuvplāni](kustiba/tuvplani.mp4) · [Pilns salīdzinājums](kustiba/salidzinajums.mp4) · [Blender fails](kustiba/kustiba.blend)
-
-Abos salīdzinājumos pa kreisi redzama versija “Skatieni”, pa labi jaunā versija “Kustība”. Tuvplānos kustība ir divreiz lēnāka. Ik pēc trim sekundēm mainās tēls. Vispirms redzams Alekss, tad Mija, kaķis un Maple.
-
-| Aina | Kadri Blender failā | Kam pievērst uzmanību |
-| --- | ---: | --- |
-| [Maple](kustiba/maple.mp4) | 1–80 | Skatiens noslīd, tad galva sasveras un ausis paceļas. Siksniņa seko pleciem. |
-| [Kaķa lēciens](kustiba/kakis.mp4) | 81–144 | Kaķis atsperas ar pakaļķepām un atšķirīgos brīžos pievelk priekšķepas. Pirms piezemēšanās krūtis nolaižas. |
-| [Alekss un Mija](locitavas/alekss-mija.mp4) | 145–236 | Mija pagriežas pirmā. Kad Alekss atbild, pleci mazliet vēlāk seko galvas pagriezienam. |
-| [Mija un Maple](kustiba/mija-maple.mp4) | 237–331 | Maple paceļ purnu pret Miju un sagaida viņas mājienu. |
-| [Alekss un kaķis](kustiba/alekss-kakis.mp4) | 332–427 | Alekss pieliecas, kaķis pastiepjas pretī. Pieglaužoties kustas arī kaķa mugura. |
-| [Alekss un Maple](kustiba/alekss-maple.mp4) | 428–526 | Alekss atkārto Maple galvas slīpumu uz abām pusēm. |
-| [Mija un kaķis](kustiba/mija-kakis.mp4) | 527–631 | Virs galda malas parādās ausis. Mija pieliecas, un kaķis paceļ galvu, lai uz viņu paskatītos. |
-
-Aleksam un Mijai žoklis un kakls veido vienu virsmu. Blender vadīklas “pleci” un “apkakles centrs” nosaka, kā kustas kakla pamatne. Kaķa galvai, kaklam un ķermenim atjaunota vienota virsma. Maple kakla un krūšu kažoks pieguļ siksniņai.
-
-Video ir 1280 × 720 pikseļi ar 30 kadriem sekundē. Blender failā visas septiņas ainas ir vienā laika joslā. Tēlu vadīklas un tekstūras ir pašā failā. Šie 2D prototipi spēlē vēl nav integrēti.
-
-## Skatieni · pārstrādātās ainas
-
-[Visas septiņas ainas](skatieni/visas-ainas.mp4) · [Salīdzinājums ar iepriekšējām versijām](skatieni/salidzinajums.mp4) · [Rediģējamais Blender fails](skatieni/skatieni.blend)
-
-| Aina | Kadri Blender failā | Kam pievērst uzmanību |
-| --- | ---: | --- |
-| [Maple](skatieni/maple.mp4) | 1–80 | Skatiens nokrīt, ausis noslīd. Maple atkal paskatās uz spēlētāju, ieklausās un pasmaida. |
-| [Kaķis](skatieni/kakis.mp4) | 81–144 | Pirms lēciena kaķis pietupjas. Gaisā tas pievelk priekšķepas, pēc piezemēšanās atgūst līdzsvaru un lēni piemiedz acis. |
-| [Alekss un Mija](skatieni/alekss-mija.mp4) | 145–236 | Mija uzsāk saskatīšanos, Alekss pamāj, Mija atbild. |
-| [Mija un Maple](skatieni/mija-maple.mp4) | 237–331 | Maple nogaida līdz Mijas mājienam. Vispirms mainās purniņa izteiksme, pēc tam kustībā iesaistās viss augums. |
-| [Alekss un kaķis](skatieni/alekss-kakis.mp4) | 332–427 | Alekss pieliecas, kaķis pats pastiepjas pretī, aizver acis un pieglaužas. |
-| [Alekss un Maple](skatieni/alekss-maple.mp4) | 428–526 | Maple noliec galvu sāņus. Alekss atkārto kustību ar nelielu aizkavi. |
-| [Mija un kaķis](skatieni/mija-kakis.mp4) | 527–631 | Vispirms redzamas ausis. Kaķis uz mirkli vilcinās, tad paskatās uz Miju un atkal paslēpjas. |
-
-Salīdzinājumā pa kreisi ir iepriekšējā versija, pa labi jaunā. Ainas sākas reizē un saglabā savu sākotnējo ātrumu. Īsākās versijas pēdējais kadrs paliek redzams līdz nākamajai ainai.
-
-Septiņi patstāvīgi 2D video veidoti ar ortogrāfisku kameru un animētiem Blender modeļiem. Visas ainas ir vienā laika joslā ar 30 kadriem sekundē. Marķieri norāda reakciju brīžus. Sejas izteiksmes un kaķa priekšķepu locījumus var rediģēt ar *Shape Keys*. Atskaņošanai reāllaikā izmanto MP4 failus. Šie prototipi spēlē vēl nav pieslēgti.
-
-## Pāru ainas
-
-[Skatīties visas četras ainas](pari/visas-ainas.mp4) · [Atvērt četru ainu Blender failu](pari/pari-2d.blend)
-
-| Tēli | Kas notiek ainā | Kadri |
-| --- | --- | --- |
-| [Mija un Maple](pari/mija-maple.mp4) | Maple meklē Mijas skatienu. Kad viņa pamāj, Maple paceļ ausis, izbāž mēli un luncina asti. | 72 |
-| [Alekss un kaķis](pari/alekss-kakis.mp4) | Alekss pieliecas. Kaķis pastiepjas pretī, aizver acis un pieglaužas. | 70 |
-| [Alekss un Maple](pari/alekss-maple.mp4) | Maple ir nolaidis galvu. Alekss viņu iedrošina un pēc brīža atkārto Maple galvas slīpumu uz abām pusēm. | 72 |
-| [Mija un kaķis](pari/mija-kakis.mp4) | Virs galda malas parādās ausis. Mija pieliecas, kaķis paskatās uz viņu, lēni piemiedz acis un atkal paslēpjas. | 78 |
-
-Blender izvēlnē *Scene* izvēlies pāri un nospied atstarpes taustiņu. Visas četras ainas atskaņo ar 24 kadriem sekundē. Laika joslas marķieri norāda, kad viens tēls atsaucas otram. Katra 2D poza ir atsevišķā slānī. Mainot izteiksmes sākumu, vienlaikus pārvieto arī iepriekšējās pozas pēdējo redzamības atslēgkadru. Visas 88 tekstūras ir failā. Caurspīdīgam fonam grupai **Fons** izslēdz kameras ikonu.
-
-Šīs ainas ir atsevišķi prototipi. Jaunās dzīvnieku sejas izteiksmes izmantotas tikai šeit. Spēle un iepriekšējās ainas nav mainītas.
-
-## Pirmās piecas ainas
-
-[Skatīties visas piecas ainas](reakcijas/visas-ainas.mp4) · [Atvērt piecu ainu Blender failu](reakcijas/reakcijas-2d.blend)
-
-| Spēlētāja rezultāts | Žests | Ilgums |
-| --- | --- | --- |
-| [Pareizi](reakcijas/pareizi.mp4) | Kaķis īsi palecas, pievelk priekšķepas un piezemējas. | 1,5 s |
-| [Vēlreiz](reakcijas/velreiz.mp4) | Maple paskatās lejup, paceļ galvu un ieklausās. | 1,75 s |
-| [Pareizi pēc kļūdas](reakcijas/izdodas.mp4) | Maple pieliecas tuvāk. Kaķis pieglaužas, abi uz mirkli aizver acis. | 2,25 s |
-| [Trīs pēc kārtas](reakcijas/tris.mp4) | Mija pirmā pagriežas pret Aleksu. Abi saskatās un viens otram pamāj ar galvu. | 2,75 s |
-| [Finišs](reakcijas/finiss.mp4) | Visi četri uz soliņa. Alekss un Mija saskatās, tad paceļ krūzītes par godu spēlētājam. | 3 s |
-
-Izvēlies ainu Blender izvēlnē *Scene* augšējā labajā stūrī. Nospied atstarpes taustiņu, lai sāktu vai apturētu atskaņošanu. Ainas ir neatkarīgas. Katrai ir savi laika joslas marķieri, kadru diapazons un izvades faila prefikss. Visas 35 tekstūras ir failā. Kaķa lēcienam ir sešas ķepu pozas, un katra cilvēka galvas pagriezienam ir septiņi leņķi. Mainot šo kustību ātrumu, pārvieto attiecīgo slāņu redzamības atslēgkadrus kopā.
-
-Īsām atbildēm paredzēts viens žests, bet atbilžu sērijai un finišam atvēlēts laiks tēlu mijiedarbībai. Šo dalījumu iedvesmoja [Duolingo piemēri par tēliem un starpainām](https://blog.duolingo.com/building-character/). Mūsu tēli emocijas izsaka ar skatienu, pozu un reakcijas laiku. Spēlei šie prototipi vēl nav pieslēgti.
-
-## Pirmais finiša izmēģinājums
-
-[Skatīties video](finish.mp4) · [Atvērt Blender failu](finish-2d.blend) · [Salīdzināt ar ilustrāciju](textured/group.png)
-
-![Kaķis, Alekss, Mija un Maple uz soliņa](finish.webp)
-
-Trīs sekunžu reakcija pēc veiksmīgas puzles. Maple ieklausās, Mija un Alekss paceļ krūzītes, kaķis lēni piemiedz acis. Šis ir atsevišķs prototips. Spēle to pašlaik neatskaņo.
-
-## Kā rediģēt
-
-1. Atver `finish-2d.blend` Blender. Aina pārbaudīta ar Blender 5.3.1. Visas 17 attēlu tekstūras ir failā. Nospied atstarpes taustiņu, lai atskaņotu vai apturētu animāciju.
-2. Objektu sarakstā *Outliner* izvērs tēla grupu. Objekts **pārvietot visu** vada visu tēlu. Atlasot atsevišķu slāni, ar **R** to var pagriezt, ar **G** pārvietot un ar **I** saglabāt atslēgkadru. Acis, plakstiņi un Maple ausis seko attiecīgajai galvai. Katra cilvēka apakšdelmi, plaukstas un krūze kustas kopā.
-3. Laika joslas marķieri norāda žestu sākumu. Eksportē 1.–72. kadru ar 24 kadriem sekundē. 73. kadrā atkārtojas sākuma poza, lai ciklu varētu atskaņot bez pauzes.
-4. Caurspīdīgam fonam *Outliner* izslēdz kameras ikonu grupai **Fons**. Lai iegūtu vienu tēlu, izslēdz arī pārējo tēlu grupu kameras ikonas. **F12** parāda vienu kadru. *Render → Render Animation* izvada PNG secību blakus failam mapē `renders`.
-
-## Tēlu izskats
-
-| Tēls | Ko saglabāt no parauga |
-| --- | --- |
-| [Kaķis](textured/cat.png) | Īsa, taisna, pieguloša spalva ar nevienmērīgu garumu un virzienu. Nepieļaut redzamu atkārtojumu. Balts purniņš un ķepas, sarkana siksniņa ar zelta zvaniņu. |
-| [Maple](textured/maple.png) | Sīkas, dažāda lieluma aprikožu krāsas cirtas, nokarenas ausis, tumša siksniņa. |
-| [Alekss](textured/alex.png) | Tumšs, matēts audums, gaišs adījums, apaļas brilles un vienlaidus cepures nags. |
-| [Mija](textured/mia.png) | Meduskrāsas adījums ar baltām margrietiņām, džinsa faktūra, tumši mati un zelta auskari. |
-
-Slāņi veidoti no [kaķa](../cat-model/cat-orange.blend) un [soliņa ainas](../household/household.blend) modeļiem, katru kustīgo daļu attēlojot ar ortogrāfisku kameru. Aizvērtie plakstiņi ir atsevišķi zīmējumi. Faktūra ir pielāgota šim apgaismojumam un atšķiras no paraugu ilustrācijām.
-
-Šī slāņu kopa der nelieliem žestiem sēdus pretskatā. Ja vajadzīgs lēciens vai pagrieziens profilā, izveido jaunu pozu no 3D oriģināla. Pārvietojot tēlus uz cita fona, pielāgo arī ēnas grupā **Fons**.
+Nākamo ainu veidošanai izmanto projekta prasmi [`$brainpet-2d-animation`](../../.agents/skills/brainpet-2d-animation/SKILL.md). Tajā ir arī [ģeneratora piemērs](../../.agents/skills/brainpet-2d-animation/references/result-scenes.md#build-a-new-everyday-scene), pozu apskate un ķepu un pēdu balsta pārbaudes. Oriģinālie proporciju un tekstūru paraugi ir saglabāti katram tēlam atsevišķi — [kaķis](references/cat.png), [Maple](references/maple.png), Alekss un Mija.

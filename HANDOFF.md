@@ -154,6 +154,6 @@ npm run assets:icons
 
 See `assets/3d/README.md` for cat-only GLB export and editable-rig output. `cat_model.py` and procedural pose checks remain useful authoring dependencies; do not remove them because the old sprite renderer is gone. The obsolete `--only cat` raster build now rejects use. New model review uses `scripts/3d/review-native-cat.py`.
 
-Environment: Expo 57.0.26, React Native 0.86.3, React 19.2.3, Skia 2.6.2, Reanimated 4.5.1; iOS minimum 16.4 with scene support. App ID: `com.mathmews.app`. Blender executable: `/Applications/Blender.app/Contents/MacOS/Blender`. Native UI checks used Device Hub with iPhone 18 Pro / iOS 27 Simulator. `npm run ios` runs prebuild before launching the iOS app.
+The app uses Expo 57.0.26, React Native 0.86.3, React 19.2.3, Skia 2.6.2 and Reanimated 4.5.1. It requires iOS 17.0 or later and has scene support enabled. The app ID is `com.mathmews.app`. Blender runs from `/Applications/Blender.app/Contents/MacOS/Blender`. Native UI checks used Device Hub with iPhone 18 Pro / iOS 27 Simulator. `npm run ios` runs prebuild before launching the iOS app.
 
 The original-cat iOS and Android debug clients rebuilt successfully on 2026-10-06. iOS installation preserves the existing app data; Android interaction and physical-device performance remain unverified.

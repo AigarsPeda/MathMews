@@ -1,5 +1,5 @@
 import type { FilamentAsset, Mat4, TransformManager } from 'react-native-filament';
-import { hemMotion, quiltMotion, type FabricMotion } from '@/utils/household-fabric';
+import { solveHem, quiltMotion, type FabricMotion } from '@/utils/household-fabric';
 import { smooth } from '@/utils/household-steps';
 import type { householdLegs } from '@/utils/native-household-legs';
 import type { Vec3 } from '@/utils/native-room-geometry';
@@ -33,7 +33,7 @@ export function householdGarment(
       !joint ||
       !day ||
       !night ||
-      (fold ? shapes !== 2 && shapes !== 3 : shapes !== 1) ||
+      (fold ? shapes !== 2 && shapes !== 3 && (knee || (shapes !== 5 && shapes !== 6)) : shapes !== 1) ||
       asset.getMorphTargetCountAt(night) !== shapes
     )
       return [];
@@ -41,7 +41,22 @@ export function householdGarment(
     const cuff = !knee && fold ? asset.getFirstEntityByName('Cuff' + side + suffix) : undefined;
     const palm = cuff && asset.getFirstEntityByName((side === '1' ? 'Cup' : 'Palm-1') + suffix);
     const lower = palm && manager.getTransform(palm).translation;
-    return [{ joint, fold, cuff, lower, day, night, compress: shapes === 3, mask: knee ? 2 : 4 }];
+    const upper = shapes >= 5 ? asset.getFirstEntityByName(link + suffix) : undefined;
+    return [
+      {
+        joint,
+        fold,
+        cuff,
+        lower,
+        upper,
+        knit: surface === 'Pullover surface',
+        overhead: shapes === 6,
+        day,
+        night,
+        compress: shapes >= 3,
+        mask: knee ? 2 : 4,
+      },
+    ];
   });
   return {
     mesh,
@@ -92,18 +107,47 @@ export function drapeJoint(manager: TransformManager, identity: Mat4, part: Join
     const length = Math.hypot(a, b, c);
     const axis: [number, number, number] = length > 1e-5 ? [a / length, b / length, c / length] : [1, 0, 0];
     const swing = Math.atan2(length, x * u + y * v + z * w);
-    manager.setTransform(part.fold, identity.rotate(swing * 0.5, axis).translate(pivot));
+    // Round the cloth centreline on the inside of a bend. A ring
+    // centred exactly at the hinge bulges past both adjoining panels.
+    const upper = Math.hypot(...pivot);
+    const lower = Math.hypot(x, y, z);
+    // The inside of a waving sleeve needs a wider turn than a forward bend.
+    const across = smooth((Math.abs(m[4]) - 0.55) / 0.4);
+    const inset = upper * (0.038 + (part.knit ? 0.008 : 0.032) * across) * smooth((swing - 0.25) / 1.65);
+    const centre: Vec3 = [
+      pivot[0] + inset * (u / lower - pivot[0] / upper),
+      pivot[1] + inset * (v / lower - pivot[1] / upper),
+      pivot[2] + inset * (w / lower - pivot[2] / upper),
+    ];
+    manager.setTransform(part.fold, identity.rotate(swing * 0.5, axis).translate(centre));
     manager.setTransform(part.cuff, identity.rotate(swing, axis).translate(pivot));
     return bendWeight(Math.cos(swing));
   }
-  manager.setTransform(part.fold, identity.rotate(0.5 * Math.atan2(m[6], m[5]), [1, 0, 0]).translate(pivot));
+  // Carry the middle trouser ring into the back of a bent knee.
+  // The crease alone otherwise leaves a deep notch between the panels.
+  const half = 0.5 * Math.atan2(m[6], m[5]);
+  const tuck = part.mask === 2 ? 7.5 * smooth((half - 0.19) / 0.65) : 0;
+  const centre: Vec3 = [pivot[0], pivot[1] + tuck * Math.sin(half), pivot[2] - tuck * Math.cos(half)];
+  manager.setTransform(part.fold, identity.rotate(half, [1, 0, 0]).translate(centre));
   return bendWeight(m[5]);
 }
 
 // The first crease catches the moving limb. The second travels up the
 // fabric and relaxes after release. Both filters use elapsed seconds.
-export function jointFolds(target: number, previous: number[], seconds: number, release: number, compress = true) {
+export function jointFolds(
+  target: number,
+  previous: number[],
+  seconds: number,
+  release: number,
+  compress = true,
+  transverse = 0,
+  compressionScale = 1
+) {
   'worklet';
+  // Scale the *goal* of each filter once. Multiplying its stored output
+  // on every frame also damps the next step, especially at 120 Hz.
+  const pressure = compressionScale * smooth((target - 0.48) / 0.52) * (1 - 0.62 * transverse * transverse);
+  target *= 1 - 0.66 * transverse;
   const was = previous[0] ?? target;
   const bend = target + (was - target) * Math.exp(-seconds / (target > was ? 0.018 : release));
   // A crease travels up the sleeve as the elbow opens. Over a stationary
@@ -114,9 +158,52 @@ export function jointFolds(target: number, previous: number[], seconds: number, 
   // The inside of a tight bend must clear the joint immediately. The
   // compressed fold takes a little longer to open when the limb extends.
   if (compress) {
-    const pressure = smooth((target - 0.48) / 0.52);
     const residual = Math.max(0, (previous[2] ?? pressure) - pressure);
     weights.push(pressure + residual * Math.exp(-seconds / (release * 0.65)));
+  }
+  return weights;
+}
+
+// The top of the hanging sleeve turns into the shirt. As the arm rises,
+// round it out around the socket, including any IK added after the clip.
+// A lag here would open the seam during a quick wave.
+export function garmentJointWeights(
+  manager: TransformManager,
+  identity: Mat4,
+  part: Joint,
+  previous: number[],
+  seconds: number,
+  release: number
+) {
+  'worklet';
+  const bend = drapeJoint(manager, identity, part);
+  if (!part.fold) return [bend];
+  if (!part.upper) {
+    return jointFolds(bend, previous, seconds, release, part.compress, 0, part.mask === 2 ? 0.45 : 1);
+  }
+  const joint = manager.getTransform(part.joint);
+  const forearm = joint.data;
+  const m = manager.getTransform(part.upper).data;
+  const [x, y, z] = joint.translation;
+  const down = -(m[1] * x + m[5] * y + m[9] * z) / Math.hypot(x, y, z);
+  const raised = smooth((0.93 - down) / 0.79);
+  const direction = -Math.sign(x) * forearm[4];
+  const lateral = Math.max(0, direction) / Math.max(0.01, Math.hypot(forearm[4], forearm[6]));
+  // A nearly straight arm still has a small lateral rotation from its
+  // bind pose. Reserve the deep-bend correction for actual flexion.
+  const angle = Math.acos(Math.max(-1, Math.min(1, forearm[5])));
+  // The lateral knit shape already gathers the inner elbow. Blending
+  // in the forward compression crease as well pinches the two panels.
+  const across = lateral * smooth((angle - 0.4) / 0.85);
+  // The wider blazer needs the compression shape to retain its section.
+  const pressure = part.knit ? 1 - across * across : 1;
+  const weights = jointFolds(bend, previous, seconds, release, part.compress, Math.abs(forearm[4]), pressure);
+  weights.push(raised, across * Math.min(1, angle / (part.knit ? 1.93 : 2.45)));
+  if (part.overhead) {
+    // At shoulder height a straight sleeve is already in tension.
+    // Keep the side-bend folds for a flexed elbow at the same height.
+    const straight = 1 - smooth((angle - 0.42) / 0.64);
+    weights.push(Math.max(smooth((0.2 - down) / 0.94), 0.76 * straight * raised));
   }
   return weights;
 }
@@ -165,6 +252,12 @@ export function garmentWeights(
     const target = smooth((pitch - 0.08) / 0.92);
     weights.push(target + ((previous[4] ?? target) - target) * Math.exp(-seconds / 0.045));
   }
+  const hem = garment.loose
+    ? solveHem(
+        manager.getWorldTransform(garment.chest), momentum, seconds, garment.knit, !!momentum.night,
+        0.5 * (weights[1] + weights[3]), momentum.mattress
+      )
+    : undefined;
   if (garment.shoulders) {
     // Measure the final reach, including props and crossfades. The collar
     // stays centred while the seam follows the lifting arm.
@@ -177,12 +270,18 @@ export function garmentWeights(
     // Drive both directions from one signed angle. Filtering separately
     // would leave two opposing twists active when the lead leg changes.
     const yaw = Math.atan2(lead, span) - Math.atan2(chest[2], chest[0]);
-    const turn = Math.max(-1, Math.min(1, yaw / 0.27));
+    // Positive world yaw leaves the right edge trailing towards +Z.
+    // The exported hip shape rotates the hem by 0.117 or 0.138 rad.
+    // Feed part of the angular load into the existing spring (k = 2r²),
+    // leaving room for the authored hip lead even on a sharp pivot.
+    const rate = 1.08 / release;
+    const radians = garment.knit ? 0.138 : 0.117;
+    const inertia = 0.38 * (hem?.angularAcceleration ?? 0) / (2 * rate * rate * radians);
+    const turn = Math.max(-1, Math.min(1, yaw / 0.27 + Math.max(-0.32, Math.min(0.32, inertia))));
     const prior = previous.length >= 9 ? previous[8] - previous[7] : turn;
     // Damped torsion of the hem. Solve the oscillator over the whole
     // interval so a slow frame cannot add energy. Keep the two opposing
     // shapes mutually exclusive, including on an interrupted turn.
-    const rate = 1.08 / release;
     const phase = rate * seconds;
     const decay = Math.exp(-phase);
     const offset = prior - turn;
@@ -208,11 +307,7 @@ export function garmentWeights(
       }
     }
   }
-  if (garment.loose) {
-    const lap = 0.5 * (weights[1] + weights[3]);
-    const chest = manager.getWorldTransform(garment.chest);
-    weights.push(...hemMotion(chest, momentum, seconds, garment.knit, !!momentum.night, lap, momentum.mattress));
-  }
+  if (hem) weights.push(...hem.weights);
   return weights;
 }
 
@@ -270,12 +365,16 @@ export function nightLayers(asset: FilamentAsset, suffix: string, surface: strin
     'Foot1',
     'Foot-1',
   ];
+  const spine = !!asset.getFirstEntityByName('Cervical' + suffix);
   const pairs = [...parts, 'shirt'].flatMap((name) => {
     const day = asset.getFirstEntityByName(name === 'shirt' ? surface : name + suffix + ' surface');
     const night = asset.getFirstEntityByName('Night ' + (name === 'shirt' ? surface : name + ' surface' + suffix));
     const skinned =
-      /^(Sleeve|Thigh)/.test(name) &&
-      !!asset.getFirstEntityByName('Fold ' + name.replace('Thigh', 'Shin').replace('Sleeve', 'Forearm') + suffix);
+      (name === 'Head' && !!asset.getFirstEntityByName('Mandible' + suffix)) ||
+      (name.startsWith('Foot') && !!asset.getFirstEntityByName('Arch' + name.slice(4) + suffix)) ||
+      (spine && (name === 'Chest' || name === 'shirt')) ||
+      (/^(Sleeve|Thigh)/.test(name) &&
+        !!asset.getFirstEntityByName('Fold ' + name.replace('Thigh', 'Shin').replace('Sleeve', 'Forearm') + suffix));
     return day && night
       ? [{ day, night, skinned, mask: name === 'Head' ? 1 : /^(Shin|Thigh|Foot)/.test(name) ? 2 : 4 }]
       : [];
@@ -284,5 +383,38 @@ export function nightLayers(asset: FilamentAsset, suffix: string, surface: strin
   const waist = asset.getFirstEntityByName('Waist' + suffix + ' surface');
   const pyjamas = asset.getFirstEntityByName('Night Waist surface' + suffix);
   if (waist && pyjamas) pairs.push({ day: waist, night: pyjamas, skinned: false, mask: 2 });
-  return { eyes, pairs };
+  return { eyes, pairs, seat: waist && pyjamas ? { day: waist, night: pyjamas } : undefined };
+}
+
+// The trouser seat hangs vertically between the legs when standing.
+// As both thighs come forward, gather it against the cushion. The hip
+// sockets, leg skins and hidden outfit must keep their own transforms.
+export function fitTrouserSeat(
+  manager: TransformManager,
+  identity: Mat4,
+  legs: NonNullable<ReturnType<typeof householdLegs>>,
+  layers: NonNullable<ReturnType<typeof nightLayers>>,
+  night: boolean,
+  seated: number
+) {
+  'worklet';
+  if (!layers.seat) return;
+  const panel = night ? layers.seat.night : layers.seat.day;
+  let fold = smooth(seated);
+  if (fold) {
+    // At bedtime the actor remains supported even when lying flat.
+    // Use the shared bend so one lifted knee cannot fold the whole seat.
+    for (const { hip } of legs.legs) {
+      fold = Math.min(fold, smooth((-manager.getTransform(hip).data[6] - 0.18) / 0.65));
+    }
+  }
+  // The waist pivot is 3 rig units below the hips. Leave about 24
+  // units of fabric below it at full support (90 mm from the hips).
+  const depth = legs.small ? 41 : 57.4;
+  const belt = 39;
+  const scale = 1 - (fold * (depth - 24)) / (depth + belt);
+  // Anchor the waistband and leave room under the narrower sleep shirt.
+  const taper = night ? 1 - fold : 0;
+  const fit = identity.scaling([1 - 0.09 * taper, scale, 1 - 0.06 * taper]);
+  manager.setTransform(panel, fit.translate([0, (1 - scale) * belt, 0]));
 }

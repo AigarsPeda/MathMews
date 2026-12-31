@@ -67,6 +67,6 @@ export async function linkAppleIdToken(
     token: idToken,
   });
 
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: error.code ?? error.message };
   return { ok: true };
 }

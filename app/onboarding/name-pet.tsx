@@ -1,5 +1,7 @@
 import { triggerHaptic } from "@/utils/haptics";
 import { AppIcon } from "@/components/ui/AppIcon";
+import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
+import { AccountWelcome } from "@/components/onboarding/AccountWelcome";
 import { CatSkinPicker } from "@/components/onboarding/CatSkinPicker";
 import { RestoreProgressPrompt } from "@/components/onboarding/RestoreProgressPrompt";
 import { GameColors } from "@/constants/game";
@@ -8,6 +10,7 @@ import {
   type CatSkinId,
 } from "@/constants/cat-skins";
 import { useGame } from "@/contexts/GameProvider";
+import { useAuth } from "@/contexts/AuthProvider";
 import { useLocale } from "@/contexts/LocaleProvider";
 import { PET_NAME_MAX_LENGTH } from "@/types/save";
 import { APP_LOCALES, type AppLocale } from "@/types/locale";
@@ -32,6 +35,7 @@ export default function NamePetScreen() {
   const router = useRouter();
   const { t } = useTranslation();
   const { locale, setLocale } = useLocale();
+  const { userId, isPlatformAccountLinked, isPlatformAuthAvailable, platformRestoreProvider, restoreProgress } = useAuth();
   const {
     isReady,
     hasCompletedOnboarding,
@@ -48,9 +52,13 @@ export default function NamePetScreen() {
   const [selectedLocale, setSelectedLocale] = useState<AppLocale>(locale);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRestoring, setIsRestoring] = useState(false);
+  const [choseGuest, setChoseGuest] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
 
   const trimmedName = name.trim();
-  const canContinue = trimmedName.length > 0 && !isSubmitting;
+  const canContinue = !!userId && trimmedName.length > 0 && !isSubmitting;
+  const offerApple = platformRestoreProvider === "apple" && !isPlatformAccountLinked &&
+    !cloudRestorePromptDismissed && cloudRestoreCandidates.length === 0;
   const showRestorePrompt =
     cloudRestoreCandidates.length > 0 && !cloudRestorePromptDismissed;
   const canRestoreLater =
@@ -106,7 +114,17 @@ export default function NamePetScreen() {
     trimmedName,
   ]);
 
-  if (!isReady || !cloudRestoreCheckComplete) {
+  // There is no guest game to link at this point. Sign in to the Apple owner
+  // and let the existing cloud check find any of their saves before naming a cat.
+  const handleApple = async () => {
+    setSignInError(null);
+    const result = await restoreProgress();
+    if (!result.ok && !result.cancelled) {
+      setSignInError(result.error === "account_operation_busy" ? "settings.account.busy" : "onboarding.welcome.failed");
+    }
+  };
+
+  if (!isReady || !cloudRestoreCheckComplete || (offerApple && isPlatformAuthAvailable === null)) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator size="large" color={GameColors.primary} />
@@ -116,6 +134,14 @@ export default function NamePetScreen() {
 
   if (hasCompletedOnboarding) {
     return <Redirect href="/" />;
+  }
+
+  if (offerApple && isPlatformAuthAvailable && !choseGuest) {
+    return (
+      <AccountWelcome locale={selectedLocale} onSelectLocale={handleSelectLocale}
+        onGuest={() => { setSignInError(null); setChoseGuest(true); }}
+        onApple={handleApple} error={signInError} />
+    );
   }
 
   return (
@@ -140,6 +166,12 @@ export default function NamePetScreen() {
               />
             ) : (
               <>
+                {offerApple && isPlatformAuthAvailable && choseGuest ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")}
+                    onPress={() => setChoseGuest(false)} style={styles.back}>
+                    <BackButtonLabel />
+                  </Pressable>
+                ) : null}
                 <View style={styles.header}>
                   <Text style={styles.title}>{t("onboarding.title")}</Text>
                   <Text style={styles.subtitle}>{t("onboarding.subtitle")}</Text>
@@ -224,6 +256,7 @@ export default function NamePetScreen() {
 
           {!showRestorePrompt ? (
             <View style={styles.footer}>
+              {!userId ? <Text style={styles.hint}>{t("onboarding.needsConnection")}</Text> : null}
               <Pressable
                 style={[
                   styles.primaryBtn,
@@ -274,6 +307,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: moderateScale(4),
   },
+  back: { minHeight: 44, alignSelf: "flex-start", justifyContent: "center" },
   title: {
     fontSize: moderateScale(24),
     fontWeight: "800",

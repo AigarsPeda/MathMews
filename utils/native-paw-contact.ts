@@ -15,6 +15,13 @@ export function pawReachWeight(phase: number, side: number) {
   return ease(contact-.15,contact-.015,phase)*(1-ease(contact+.02,contact+.16,phase));
 }
 
+/** Close after the reach, then release before the pad returns to its support. */
+export function pawGripWeight(phase: number, side: number, extraLift: number) {
+  'worklet';
+  const t = phase - (side === 0 ? .34 : .61);
+  return ease(-.01,.045,t) * (1-ease(.065,.14,t)) * ease(.035,.12,extraLift);
+}
+
 /** Aim the pad at the near surface, leaving a little bend in the elbow. */
 export function pawSurfaceTarget(shoulder: Vec3, elbow: Vec3, paw: Vec3, center: Vec3, radius: number, scale: number): Vec3 {
   'worklet';

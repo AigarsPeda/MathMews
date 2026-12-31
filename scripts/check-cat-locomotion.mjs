@@ -23,15 +23,21 @@ const {catJumpBody}=load('@/utils/native-cat-jump');
 
 // The support path must stop exactly at the contacts. The shoulders and
 // pelvis still carry momentum through both of those instants.
-for (const [rise, arc, length] of [[2.14,.77,3.15],[-2.14,1.15,3.15],[0,.35,1],[-3,1.4,4]]) {
+for (const [rise, arc, length, ballistic=true] of [[2.14,.77,3.15],[-2.14,1.15,3.15],[0,.35,1],[-3,1.4,4],[2,3.87,3.06,false],[-2,3.87,3.06,false]]) {
   const from = [0,0,0], to = [0,rise,length];
   const duration = motion.catJumpDuration(from,to,arc,1);
-  if (length === 3.15) assert.ok(duration > .72 && duration < 1.02, 'Readable lift and brisk flight on the room sofa');
+  if (length === 3.15) {
+    // At room scale, the two sofa arcs correspond to 22 and 33 cm
+    // above their chord. The higher one takes 1.035 s including contacts.
+    const expected = 2 * Math.sqrt(8 * arc * .28548 / 9.81);
+    assert.ok(Math.abs(duration - expected) < .001, 'Sofa flight time follows its height');
+  }
   const start = motion.CAT_JUMP_TAKEOFF, end = motion.CAT_JUMP_TOUCHDOWN;
   const torso = phase => {
-    const root = motion.catJumpPoint(from,to,(phase-start)/(end-start),arc,true);
-    const pose = catJumpBody(phase,from,to,1,arc);
-    return [root[1] + pose.lift, root[2] + pose.forward];
+    const root = motion.catJumpPoint(from,to,(phase-start)/(end-start),arc,ballistic);
+    const pose = catJumpBody(phase,from,to,1,ballistic ? arc : undefined);
+    const carry = ballistic ? 0 : motion.catLiftFirstCarry(phase,arc,1);
+    return [root[1] + pose.lift + carry, root[2] + pose.forward];
   };
   for (const phase of [start,end]) {
     const dt = 1e-5, a = torso(phase-dt), b = torso(phase), c = torso(phase+dt);
@@ -64,6 +70,28 @@ for (const scale of [.3, .8]) for (const height of [1, 2, 3]) {
   }
 }
 
+// Probe the actual room size and sample the same trajectory as Filament.
+{
+  const { roomCatSize } = load('@/constants/room-scale');
+  const scale = w.buildNativeRoomWorld({ width: 361, height: 394, petSize: roomCatSize(361),
+    sizeScale: 1.15, decorations: [], toys: [] }).catScale;
+  for (const [span, rise] of [[1.5, 0], [3.5, 0], [2, .8], [2, -.8]]) {
+    const from = [0, floor, 0], to = [0, floor + rise * scale, span * scale];
+    const arcHeight = motion.catFlightArc(from, to, .24 * scale, scale);
+    const duration = motion.catJumpDuration(from, to, arcHeight, scale);
+    const leg = { kind: 'hop', path: [from, to], arcHeight, duration, ballistic: true };
+    const flight = duration * (motion.CAT_JUMP_TOUCHDOWN - motion.CAT_JUMP_TAKEOFF);
+    const dt = flight / 20;
+    const points = Array.from({length: 21}, (_, i) =>
+      motion.catMotionSample([leg], duration * motion.CAT_JUMP_TAKEOFF + dt * i).position);
+    for (let i = 1; i < 20; i++) {
+      const [a, b, c] = points.slice(i-1, i+2);
+      assert.ok(Math.abs((c[2] - b[2]) / dt - to[2] / flight) < 1e-6, 'No mid-air braking');
+      assert.ok(Math.abs((2*b[1] - a[1] - c[1]) / (dt*dt) - 9.81) < .01, 'Earth gravity');
+    }
+  }
+}
+
 const reversal = [[0, floor, 0], [0, floor, -1.6]];
 const detour = motion.steerCatPath(reversal, reversal[0], 0, .4, (a, b) => a[0] <= .001 && b[0] <= .001, true);
 assert.ok(detour?.some(p => p[0] < -.1), 'Use the open side when the other side is blocked');
@@ -77,7 +105,22 @@ assert.equal(w.findRoomPath(world.home,target,blocked).length,1,'The floor-only 
 const route=w.findCatRoomRoute(world.home,target,blocked);
 assert.ok(route.legs?.some(leg=>leg.kind==='hop'),'A low obstacle is crossed as a route connection');
 assert.deepEqual(Array.from(route.path.at(-1)),target);
-for(const leg of route.legs.filter(leg=>leg.kind==='hop'))assert.ok(traversal.catFlightClear(leg.path[0],leg.path.at(-1),leg.arcHeight,blocked));
+for(const leg of route.legs.filter(leg=>leg.kind==='hop'))assert.ok(traversal.catFlightClear(leg.path[0],leg.path.at(-1),leg.arcHeight,blocked,leg.ballistic));
+// A low rail allows ballistic travel. An overhang above the apex
+// prevents the taller arc. A near-edge blocker needs lift first.
+{
+  const hop = route.legs.find(leg => leg.kind === 'hop');
+  const [a, b] = hop.path;
+  const test = (min, max) => ({ ...world, objects: [{ ...barrier, min, max }] });
+  const roof = floor + 1.35 * world.catScale + .30 * world.catScale;
+  assert.ok(!traversal.catFlightClear(a, b, .4 * world.catScale, test([-.2,roof,-.1],[.2,roof+.1,.1]), true));
+  const edge = a[0] + (b[0]-a[0])*.1 + .32 * world.catScale;
+  const lip = test([edge,floor,-.1],[edge+.015,floor+.19,.1]);
+  assert.ok(traversal.catFlightClear(a,b,.38,lip));
+  assert.ok(!traversal.catFlightClear(a,b,.38,lip,true));
+  const low = { ...world,objects:[{...barrier,max:[.12,floor+.055,2.5]}] };
+  assert.ok(w.findCatRoomRoute(world.home,target,low).legs.some(leg => leg.ballistic));
+}
 const tall={...blocked,objects:[{...barrier,max:[.12,2,2.5]}]};
 assert.equal(w.findCatRoomRoute(world.home,target,tall).path.length,1,'An unsafe high obstacle has no invented jump');
 const clear=w.findCatRoomRoute(world.home,target,world);
@@ -99,7 +142,7 @@ for(const decorationId of ['kitchenChairWindsor','chairRockingOak'])for(const ro
   const result=w.findCatRoomRoute(start,end,testWorld);
   assert.ok(result.legs?.filter(leg=>leg.kind==='hop').length>=2,`${rotationDegrees}: floor → seat → over backrest → floor (${links.length} links, cat ${room.catScale}, chair ${chair.scale})`);
   assert.ok(result.legs.some(leg=>leg.kind==='walk'&&leg.path[0][1]>floor+.1),'The cat repositions on the seat');
-  for(const leg of result.legs.filter(leg=>leg.kind==='hop'))assert.ok(traversal.catFlightClear(leg.path[0],leg.path.at(-1),leg.arcHeight,testWorld));
+  for(const leg of result.legs.filter(leg=>leg.kind==='hop'))assert.ok(traversal.catFlightClear(leg.path[0],leg.path.at(-1),leg.arcHeight,testWorld,leg.ballistic));
   // Block the landing, keeping the same instance positions. Regenerate all links.
   const landing=result.legs.filter(leg=>leg.kind==='hop').at(-1).path.at(-1);
   const closed={...testWorld,objects:[...testWorld.objects,{...barrier,instanceId:'landing-blocker',min:[landing[0]-.3,floor,landing[2]-.3],max:[landing[0]+.3,3,landing[2]+.3]}]};
@@ -139,7 +182,7 @@ for(let run=0;run<24;run++) {
   const room={...world,objects},start=w.nearestFree([-1.7,floor,-1.5],room),end=w.nearestFree([1.7,floor,1.5],room);
   const result=w.findCatRoomRoute(start,end,room);
   if(result.legs)for(const leg of result.legs) {
-    if(leg.kind==='hop')assert.ok(traversal.catFlightClear(leg.path[0],leg.path.at(-1),leg.arcHeight,room));
+    if(leg.kind==='hop')assert.ok(traversal.catFlightClear(leg.path[0],leg.path.at(-1),leg.arcHeight,room,leg.ballistic));
     else for(let i=1;i<leg.path.length;i++)for(let t=0;t<=1;t+=.05)
       assert.ok(w.isFree(leg.path[i-1].map((v,k)=>v+(leg.path[i][k]-v)*t),room),'Randomized walking legs remain outside furniture');
   }

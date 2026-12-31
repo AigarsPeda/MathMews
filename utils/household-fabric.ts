@@ -90,7 +90,7 @@ function integrate(
 
 // Sample four points attached to the lower ribs in world space. A turn
 // accelerates them differently even with the pelvis stationary.
-export function hemMotion(
+export function solveHem(
   chest: Mat4,
   motion: FabricMotion,
   dt: number,
@@ -114,9 +114,10 @@ export function hemMotion(
   const backLimit = back > 0.35 ? Math.min(0.035, Math.max(0, gap / back)) : 0.035;
   const anchor: number[] = [];
   const directions: number[] = [];
+  const width = 0.16, depth = 0.12;
   for (let i = 0; i < 4; i++) {
     const axis = i % 2 ? 0 : 8;
-    const radius = i % 2 ? 0.16 : 0.12;
+    const radius = i % 2 ? width : depth;
     for (let j = 0; j < 3; j++) {
       const direction = (i < 2 ? 1 : -1) * m[axis + j] * scale;
       directions.push(direction);
@@ -125,18 +126,38 @@ export function hemMotion(
   }
   const { state, acceleration } = track(motion, anchor, dt);
   const force: number[] = [];
+  // Resolve the tangential acceleration separately from the radial lift.
+  // Opposite attachments cancel translation. Sum r × a about local +Y
+  // and divide by the ring's sum of squared radii to get rad/s².
+  let torque = 0;
+  const upright = Math.max(0, Math.min(1, (down - 0.6) / 0.3)) * (1 - lap);
   for (let i = 0; i < 4; i++) {
+    const radius = i % 2 ? width : depth;
+    const tangent = 3 * ((i + 1) % 4);
     let push = -9.81 * directions[3 * i + 1];
+    let normalSpeed = 0;
     for (let j = 0; j < 3; j++) {
-      push -= acceleration[3 * i + j] * (directions[3 * i + j] + 0.28 * m[4 + j] * scale);
+      const k = 3 * i + j;
+      push -= acceleration[k] * (directions[k] + 0.28 * m[4 + j] * scale);
+      normalSpeed += state.rate[k] * directions[k];
+      torque += radius * acceleration[k] * directions[tangent + j];
     }
+    // Air opposes travel along each panel normal. Bound the load so
+    // a short correction of the root cannot blow the hem out.
+    const drag = Math.min(1.5, 0.65 * normalSpeed * normalSpeed);
+    push -= upright * Math.sign(normalSpeed) * drag;
     // A seat pins the rear panel. The front already rides over the legs.
     const free = 1 - lap * (i === 2 ? 1 : i === 0 ? 0.68 : 0.35);
     force.push(free * Math.max(-12, Math.min(12, push)));
   }
   const weights = integrate(state, force, dt, night ? 15 : knit ? 17 : 22, 0.035, backLimit);
   weights.push(contact);
-  return weights;
+  return { weights, angularAcceleration: upright * torque / (2 * (depth ** 2 + width ** 2)) };
+}
+
+export function hemMotion(...args: Parameters<typeof solveHem>) {
+  'worklet';
+  return solveHem(...args).weights;
 }
 
 // The hand and toes set the fitted surface. Relative to that surface,

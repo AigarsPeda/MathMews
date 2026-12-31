@@ -60,11 +60,12 @@ for(const skin of skins) {
   }
   for(const fps of [30,60,120]) {
     resetCatActor();
-    const scale=.4,home=[0,FLOOR_Y,0],end=[0,FLOOR_Y,1.92];
+    const scale=.4, trip=4.5*CAT_GAITS.walk.stride*scale;
+    const home=[0,FLOOR_Y,0],end=[0,FLOOR_Y,trip];
     const world={width:390,height:420,catScale:scale,radius:.16,home,objects:[]};
     render({active:true,world,playback:idle,travel:{path:[home],heading:0,distance:0,duration:0,jump:false}});
     for(let frame=0;frame<fps*.8;frame++)drawCat(1/fps);
-    const path=catPacedPath([home,end],scale),travel={path,...catWalkTiming(path,scale,'walk'),distance:1.92,jump:false};
+    const path=catPacedPath([home,end],scale),travel={path,...catWalkTiming(path,scale,'walk'),distance:trip,jump:false};
     render({active:true,world,playback:walking,activityKey:'stepping',travel});
     let previous,slip=0,corrections=0,contacts=0;
     const lifted = names.map(() => false), strikes = names.map(() => []);
@@ -82,7 +83,7 @@ for(const skin of skins) {
           lifted[i] = false;
         }
       }
-      if(state.distance>scale&&state.distance<1.92-scale) {
+      if(state.distance>scale&&state.distance<trip-scale) {
         corrections+=state.gaitSwings.filter(Boolean).length;
         if(previous)for(const [index,name] of names.entries()) {
           if(anchors[index]&&previous.anchors[index]&&distance(anchors[index],previous.anchors[index])<1e-7) {
@@ -96,13 +97,16 @@ for(const skin of skins) {
     assert.equal(corrections,0,`${skin}/${fps}: a steady straight walk never inserts corrective hops`);
     for (const [i,steps] of strikes.entries()) {
       assert.ok(steps.length >= 4 && steps.length <= 5,
-        `${skin}/${fps}/${names[i]}: expected 4–5 landings over 4.8 rig units, observed ${steps.length}`);
+        `${skin}/${fps}/${names[i]}: expected 4–5 landings over 4.5 cycles, observed ${steps.length}`);
       // Skip the launch from rest and the final lowering as the route brakes.
       for (let j = 2; j < steps.length - 1; j++) {
         const stride = steps[j].z - steps[j - 1].z;
         const seconds = steps[j].time - steps[j - 1].time;
         assert.ok(Math.abs(stride - CAT_GAITS.walk.stride) < .02, `Uneven walk spacing: ${stride}`);
-        assert.ok(seconds >= .54 && seconds <= .65, `Rushed or hesitant walk cycle: ${seconds}s`);
+        // Landings are quantized to one display frame. The old 0.59 s
+        // cadence belonged to a 30 cm stride at the same walking speed.
+        const cycle = CAT_GAITS.walk.stride / CAT_GAITS.walk.speed;
+        assert.ok(Math.abs(seconds - cycle) <= 1 / fps, `Rushed or hesitant walk cycle: ${seconds}s`);
       }
     }
     assert.ok(contacts>fps&&slip<.004,`${skin}/${fps}: support contacts remain fixed (${slip})`);

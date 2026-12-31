@@ -564,7 +564,8 @@ const toyProps = { placedToys: [post], onScalePlacedToy: () => assert.fail('Resi
 const postNode = render([sofa], toyProps).find(({ node }) => node.type === 'DraggableRoomPet' && node.props.testID === 'room-object:post').node;
 postNode.props.onDragStart();
 assert.equal(render([sofa], toyProps).find(({ node }) => node.type === 'RoomItemMoveControls').node.props.name, 'store.toyName.scratchPostRed', 'Dragging selects the exact object for its separate controls');
-assert.equal(postNode.props.petSize, 72 * load('@/constants/room-scale').ROOM_OBJECT_SCALE, 'Render and drag bounds both use the saved scratching-post size and room proportions');
+const {roomObjectScale, roomCatSize} = load('@/constants/room-scale');
+assert.equal(postNode.props.petSize, 72 * roomObjectScale(320), 'Render and drag bounds both use the saved scratching-post size and room proportions');
 const postMenu = editControls([sofa], toyProps, 'post').actions;
 assert.deepEqual(Array.from(postMenu, action => action.label), ['home.makeBigger', 'home.makeSmaller', 'home.putAway']);
 let rotatedToy;
@@ -574,7 +575,8 @@ assert.equal(rotateAction.icon, 'rotate');
 rotateAction.onPress();
 assert.equal(rotatedToy, 'post', 'Rotate dispatches to the selected toy instance');
 postMenu[0].onPress(); postMenu[1].onPress();
-assert.deepEqual(scaled, [['post', 1.6], ['post', 1.5]]);
+assert.deepEqual(scaled.map(([id]) => id), ['post', 'post']);
+assert.ok(Math.abs(scaled[0][1] - 1.6) < 1e-12 && Math.abs(scaled[1][1] - 1.5) < 1e-12);
 for (const [scale, disabledIndex] of [[2.2, 0], [.7, 1]]) {
   const actions = editControls([sofa], { ...toyProps, placedToys: [{ ...post, scale }] }, 'post').actions;
   assert.equal(actions[disabledIndex].disabled, true, 'Disable resizing beyond furniture limits');
@@ -792,7 +794,7 @@ landingScene.props.onObjectPosition(landedBall.instanceId, { x: 20, y: 30 }, lan
 assert.equal(savedLandings.length, 1, 'A ball landing updates its saved placement');
 assert.equal(savedLandings[0].id, landedBall.instanceId);
 const nativeWorldUtils = load('@/utils/native-room-world');
-const restoredBall = nativeWorldUtils.buildNativeRoomWorld({ width: 320, height: 320, petSize: 120, sizeScale: 1.15,
+const restoredBall = nativeWorldUtils.buildNativeRoomWorld({ width: 320, height: 320, petSize: roomCatSize(320), sizeScale: roomObjectScale(320),
   toys: [{ ...landedBall, offset: savedLandings[0].offset }], decorations: [] }).objects[0];
 assert.ok(Math.abs((restoredBall.min[0] + restoredBall.max[0]) / 2 - landedCenter[0]) < 1e-6);
 assert.ok(Math.abs((restoredBall.min[2] + restoredBall.max[2]) / 2 - landedCenter[2]) < 1e-6);
@@ -1056,7 +1058,7 @@ console.log('Verified actual room-stage clock wiring for day, night and clock-fr
 // Actual editor wiring saves a rotation and its wall-clearance adjustment once.
 states.length=0;drawingValues.length=0;refs.length=0;
 measureWindowRoom({nativeEvent:{layout:{width:390,height:420}}});
-// Leave clearance for the stage's 1.15× furniture scale while keeping the chair at the wall.
+// Leave clearance for the stage's furniture scale while keeping the chair at the wall.
 const diningTable={decorationId:'kitchenDiningTable',instanceId:'dining-table',offset:{x:.6,y:.12811517440151143},scale:1.1};
 const wallChair={decorationId:'kitchenChairUpholstered',instanceId:'wall-chair',offset:{x:.8946879957449176,y:.11800410678215711}};
 const dining=[diningTable,wallChair];
@@ -1078,7 +1080,7 @@ const chairPreview=render(dining,diningProps),previewWorld=roomWorld(chairPrevie
 assert.equal(rotationControls(chairPreview).props.placementAllowed,true,'The wall-side chair can turn in the actual editor');
 const previewChair=previewWorld.objects.find(o=>o.instanceId==='wall-chair');
 const previewTable=previewWorld.objects.find(o=>o.instanceId==='dining-table');
-const originalTable=load('@/utils/native-room-world').buildNativeRoomWorld({width:390,height:420,petSize:80,sizeScale:1.15,toys:[],decorations:dining}).objects[0];
+const originalTable=load('@/utils/native-room-world').buildNativeRoomWorld({width:390,height:420,petSize:roomCatSize(390),sizeScale:roomObjectScale(390),toys:[],decorations:dining}).objects[0];
 assert.deepEqual(previewTable.position,originalTable.position,'Rotating a chair leaves the table position unchanged');
 assert.ok(rotationSave.offset,'The small inward adjustment is included in the rotation save');
 const rotatedDining=load('@/utils/room-rotation').setRoomItemRotation({placedDecorations:dining},rotationSave.item,rotationSave.degrees,rotationSave.offset).placedDecorations;
@@ -1093,6 +1095,16 @@ states.length=0;drawingValues.length=0;refs.length=0;
 measureWindowRoom({nativeEvent:{layout:{width:390,height:420}}});
 let lampLayout=JSON.parse(fs.readFileSync('scripts/fixtures/arc-lamp-kitchen.json','utf8'));
 const resizeLampId='pi-mv3k95w8-lz12vw';
+// The saved fixture predates width-relative sizing. Preserve the lamp's
+// original floor position at the current stage scale, clear of the right edge.
+{
+  const lamp = lampLayout.find(item => item.instanceId === resizeLampId);
+  const old = nativeWorldUtils.buildNativeRoomWorld({width:390,height:420,petSize:80,sizeScale:1.15,
+    decorations:lampLayout,toys:[]}).objects.find(o => o.instanceId === resizeLampId);
+  const size = load('@/constants/decoration-variants').getPlacedDecorationDragSize(lamp) * roomObjectScale(390);
+  const point = load('@/utils/room-item-placement').roomItemAnchor({...old,scale:old.scale*roomObjectScale(390)/1.15},390);
+  lamp.offset = {x:point.x*2/(390-size),y:point.y*2/(420-size)};
+}
 let resizeSaves=0;
 const resizeProps={onScalePlacedDecoration:()=>assert.fail('Resizing uses atomic room edits'),onCommitRoomEdit:edits=>{
   const edit=edits.find(edit=>edit.instanceId===resizeLampId);
@@ -1192,7 +1204,7 @@ assert.equal(sofaNode(render([sofa],{homeRoomId:'kitchen',roomToolbar:sharedTool
 console.log('Verified shared header decoration entry, exact selected item, scene drag controls and Done without duplicate buttons.');
 
 let rugResize;
-const rugAtOldLimit={decorationId:'bedroomRug',instanceId:'resize-rug',offset:{x:0,y:0},scale:2.2};
+const rugAtOldLimit={decorationId:'bedroomRug',instanceId:'resize-rug',offset:{x:0,y:.2},scale:2.2};
 const rugResizeProps={onScalePlacedDecoration:()=>assert.fail('Resizing uses atomic room edits'),onCommitRoomEdit:edits=>{rugResize=edits.find(edit=>edit.instanceId==='resize-rug');return true;}};
 render([rugAtOldLimit],rugResizeProps).find(({node})=>node.props.accessibilityLabel==='home.decorateRoom').node.props.onPress();
 const largerRug=editControls([rugAtOldLimit],rugResizeProps,'resize-rug').actions.find(a=>a.icon==='zoom-in');

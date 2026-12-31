@@ -7,16 +7,38 @@ and facial controls of the room player. See render-cafe.py for review views.
 import sys
 from functools import lru_cache
 from itertools import pairwise
-from math import acos, asin, copysign, cos, exp, pi, sin, tau
+from math import acos, asin, atan2, copysign, cos, exp, hypot, pi, sin, tau
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+from cafe_heads import HEAD_SCALE, Portrait, capsule, dress, ellipsoid, grid_uv, isosurface, join, lay_uv, weather
 from household_motion import HEAD, export, smooth
+from sleeve_fit import knit_fit
 
 OUTPUT = Path('assets/3d/household/cafe')
+# Studio response of every surface on the head. The game export keeps the
+# roughness, metal and opacity and drops the offline subsurface light.
+FINISHES = {
+    'skin': {
+        'Roughness': 0.62,
+        'Subsurface Weight': 0.48,
+        'Subsurface Radius': (2.6, 1.0, 0.55),
+        'Subsurface Scale': 1.9,
+    },
+    'hair': {'Roughness': 0.6, 'Specular IOR Level': 0.22},
+    # Single hairs of the studio renders, too fine for a swatch.
+    'strand': {'Roughness': 0.55, 'Specular IOR Level': 0.2, 'Subsurface Weight': 0.12, 'Subsurface Radius': (1.0, 0.5, 0.3), 'Subsurface Scale': 0.6},
+    'gloss': {'Roughness': 0.3, 'Emission Color': (1, 0.9, 0.78, 1), 'Emission Strength': 0.2},
+    'eye': {'Roughness': 0.12, 'Specular IOR Level': 0.08},
+    'glint': {'Roughness': 0.3, 'Emission Color': (1, 1, 1, 1), 'Emission Strength': 0.9},
+    'metal': {'Roughness': 0.24, 'Metallic': 0.85},
+    'lens': {'Roughness': 0.08, 'Alpha': 0.42},
+    'shade': {'Specular IOR Level': 0.22, 'Roughness': 0.34, 'Coat Weight': 0.05, 'Coat Roughness': 0.2},
+}
 
 
 @lru_cache(None)
@@ -54,8 +76,14 @@ def signed(v, power):
     return copysign(abs(v) ** power, v)
 
 
-class Model:
-    def __init__(self, small):
+SKIN = ('Neck', 'Wrist', 'Calf')
+METALS = {'Champagne rims': 'metal', 'Temple': 'metal', 'Rivet': 'metal', 'Bridge': 'metal', 'Bangle': 'metal', 'Clear lenses': 'lens', 'Frame': 'shade'}
+
+
+class Model(Portrait):
+    def __init__(self, small, lite=False, strands=1):
+        self.lite = lite
+        self.strands = strands  # share of the studio hairs
         self.small = small
         self.name = 'Mia' if small else 'Alex'
         self.scale = 0.84 if small else 1
@@ -63,7 +91,7 @@ class Model:
         self.eye = HEAD[self.name.lower()]['eyes']
         self.mouth = -HEAD[self.name.lower()]['lipBelowEyes']
         self.hip = 242 if small else 272
-        self.skin = 'f7b493' if small else 'f5af8a'
+        self.skin = 'f6b590' if small else 'efab84'
         self.collection = bpy.data.collections.new(self.name)
         bpy.context.scene.collection.children.link(self.collection)
         self.rig = {}
@@ -74,32 +102,54 @@ class Model:
         bsdf = nodes.nodes.get('Principled BSDF')
         bsdf.inputs['Roughness'].default_value = 0.69
         nodes.links.new(src.outputs['Color'], bsdf.inputs['Base Color'])
+        self.finishes = {'paint': self.paint}
+        for finish, settings in FINISHES.items():
+            mat = self.paint.copy()
+            mat.name = finish.title() + ' ' + self.name
+            tone = mat.node_tree.nodes.get('Principled BSDF')
+            for key, value in settings.items():
+                tone.inputs[key].default_value = value
+            self.finishes[finish] = mat
+        dress(self.finishes['hair'], 'hair', 0.6)
+        if not lite:
+            weather(self.finishes['skin'], 0.5 if small else 0.75, small)
+        # The studio hair scatters light along every fibre.
+        fibre = self.finishes['fibre'] = bpy.data.materials.new('Fibre ' + self.name)
+        fibre.use_nodes = True
+        nodes = fibre.node_tree
+        nodes.nodes.remove(nodes.nodes.get('Principled BSDF'))
+        strand, tint = nodes.nodes.new('ShaderNodeBsdfHairPrincipled'), nodes.nodes.new('ShaderNodeAttribute')
+        strand.parametrization = 'COLOR'
+        tint.attribute_name = 'Tint'
+        strand.inputs['Roughness'].default_value = 0.42
+        strand.inputs['Radial Roughness'].default_value = 0.6
+        strand.inputs['IOR'].default_value = 1.3
+        nodes.links.new(tint.outputs['Color'], strand.inputs['Color'])
+        nodes.links.new(strand.outputs[0], nodes.nodes.get('Material Output').inputs['Surface'])
+        glass = self.finishes['lens'].node_tree
+        glass.links.new(
+            next(node for node in glass.nodes if node.type == 'VERTEX_COLOR').outputs['Alpha'],
+            glass.nodes.get('Principled BSDF').inputs['Alpha'],
+        )
         self.cloth = self.paint.copy()
         nodes = self.cloth.node_tree
         bsdf = nodes.nodes.get('Principled BSDF')
         bsdf.inputs['Roughness'].default_value = 0.83
         bsdf.inputs['Sheen Weight'].default_value = 0.077
-        noise = nodes.nodes.new('ShaderNodeTexNoise')
-        noise.inputs['Scale'].default_value = 1.37
-        noise.inputs['Detail'].default_value = 2
-        coord = nodes.nodes.new('ShaderNodeTexCoord')
-        bump = nodes.nodes.new('ShaderNodeBump')
-        bump.inputs['Strength'].default_value = 0.32
-        bump.inputs['Distance'].default_value = 0.24
-        nodes.links.new(coord.outputs['Object'], noise.inputs['Vector'])
-        nodes.links.new(noise.outputs['Fac'], bump.inputs['Height'])
-        nodes.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
-        yarn = nodes.nodes.new('ShaderNodeMixRGB')
-        yarn.blend_type = 'MULTIPLY'
-        yarn.inputs[0].default_value = 0.165
-        contrast = nodes.nodes.new('ShaderNodeMapRange')
-        contrast.inputs['To Min'].default_value = -0.06
-        contrast.inputs['To Max'].default_value = 2.06
-        contrast.clamp = False
-        nodes.links.new(noise.outputs['Fac'], contrast.inputs['Value'])
-        nodes.links.new(contrast.outputs['Result'], yarn.inputs[2])
-        nodes.links.new(bsdf.inputs['Base Color'].links[0].from_socket, yarn.inputs[1])
-        nodes.links.new(yarn.outputs[0], bsdf.inputs['Base Color'])
+        dress(self.cloth, 'wool', 0.6 if lite else 0.9)
+        # Sweaters show their stitches in the studio, coats their weave.
+        self.weave = self.cloth
+        self.knit = self.paint.copy()
+        bsdf = self.knit.node_tree.nodes.get('Principled BSDF')
+        bsdf.inputs['Roughness'].default_value = 0.9
+        bsdf.inputs['Sheen Weight'].default_value = 0.12
+        dress(self.knit, 'knit', 1.0)
+        if not lite:
+            self.weave = self.paint.copy()
+            bsdf = self.weave.node_tree.nodes.get('Principled BSDF')
+            bsdf.inputs['Roughness'].default_value = 0.88
+            bsdf.inputs['Sheen Weight'].default_value = 0.3
+            dress(self.weave, 'weave', 1.15)
         self.skeleton()
 
     def joint(self, key, p, link=None):
@@ -143,6 +193,7 @@ class Model:
 
     def at(self, key, origin=(0, 0, 0)):
         self.parent = self.rig[key]
+        self.grow = HEAD_SCALE if key in ('Head', 'Night Head', 'Night Eyes') else 1
         self.origin = xyz(origin) - Vector(self.parent['pivot'])
 
     def surface(self, name, color, rows, caps=True, wrap=True):
@@ -156,11 +207,11 @@ class Model:
         if caps:
             faces.extend((tuple(reversed(range(n))), tuple(range(len(verts) - n, len(verts)))))
         data = bpy.data.meshes.new(name)
-        data.from_pydata([xyz(v) for v in verts], [], faces)
+        data.from_pydata([xyz(v) * self.grow for v in verts], [], faces)
         data.polygons.foreach_set('use_smooth', [True] * len(faces))
         tint = data.color_attributes.new(name='Tint', type='BYTE_COLOR', domain='POINT')
         colors = [color(*v) for v in verts] if callable(color) else [rgb(color)] * len(verts)
-        tint.data.foreach_set('color', [c for col in colors for c in (*col, 1)])
+        tint.data.foreach_set('color', [c for col in colors for c in (*col, 1)[:4]])
         data.color_attributes.active_color = tint
         textile = name in (
             'Cashmere',
@@ -174,9 +225,18 @@ class Model:
             'Wide leg',
             'Cuff',
             'Jersey',
+            'Peak',
+            'Seat',
         )
-        data.materials.append(self.cloth if textile else self.paint)
+        finish = 'skin' if name in SKIN else METALS.get(name, 'paint')
+        knitted = name in ('Jersey', 'Merino', 'Roll collar') or name == 'Cuff' or name == 'Dolman' and (self.small or self.parent.name.startswith('Night'))
+        if textile:
+            lay_uv(data, grid_uv(verts, faces, n, (34, 34) if name in ('Open coat', 'Notched lapel', 'Charcoal cap', 'Peak') or name == 'Wide leg' and not self.small or name == 'Dolman' and self.parent.name.startswith('Sleeve') and not self.small else (22, 22) if self.lite and not knitted and (not self.small or self.parent.name.startswith('Night')) else (27, 27) if self.lite and not knitted else (23, 23) if not self.small or self.parent.name.startswith('Night') else (32, 32) if name in ('Wide leg', 'Seat') else (17, 18.5), name == 'Jersey' and not self.lite, not self.lite))
+        data.materials.append((self.knit if knitted else self.cloth if name in ('Cashmere', 'Turn-up') else self.weave) if textile else self.finishes[finish])
         obj = bpy.data.objects.new(name, data)
+        obj['finish'] = ('knit' if knitted else 'cloth') if textile else finish
+        # Glasses cast no shadow on the cheek.
+        obj.visible_shadow = name not in ('Clear lenses', 'Frame')
         self.collection.objects.link(obj)
         obj.parent = self.parent
         obj.location = self.origin
@@ -234,593 +294,592 @@ class Model:
             v.co += xyz(fn(x, -d, z))
         key.value = 0
 
-    def face(self, night):
-        m, lip = self.small, self.mouth
-        self.at('Night Head' if night else 'Head', (0, 0, self.eye))
-        chin = -34 if m else -42
+    def glasses(self):
+        """Everyday clear glasses in a flat black frame. Only he wears them,
+        day and evening."""
+        mid, black = -1.35, '060505'
+        apart, wide, tall = 14.1, 10.0, 9.5
 
-        def skin(x, d, z):
-            blush = exp(-(((abs(x) - 19) / 10) ** 2) - ((z + 13) / 8) ** 2) * smooth(d / 15)
-            shadow = smooth((z - 5) / 25) * 0.21 + smooth((-z - 25) / 22) * 0.09
-            base = mix(rgb(self.skin), rgb('f57763'), 0.37 * blush)
-            nose = exp(-(((z + (11.9 if m else 15.9)) / 2.1) ** 2) - (x / 4.5) ** 2) * smooth(d / 20)
-            base = mix(base, rgb('ba5437'), 0.53 * nose)
-            return mix(base, rgb('ad513b'), shadow)
+        def lens(x, z):
+            """Signed distance to the lens opening: rounded, broader and flatter on top."""
+            x, z = np.abs(x) - apart, z - mid
+            rx = wide * (1 + 0.05 * np.tanh(z / 4))
+            p = 2.32 + 0.2 * np.tanh(z / 3)
+            f = ((np.abs(x) / rx) ** p + (np.abs(z) / tall) ** p + 1e-9) ** (1 / p)
+            r = np.hypot(x, z)
+            return r * (1 - 1 / np.maximum(f, 1e-3)), z / np.maximum(r, 1e-3)
 
-        tip = -10.7 if m else -13.4
+        def wrap(x, y):
+            # The frame curves around the face.
+            return y - 0.8 - 0.11 * np.maximum(0, np.abs(x) - 12)
 
-        def features(x, d, z, a):
-            # Use a continuous occipital curve behind the ears. Closely
-            # spaced facial sections around the nose otherwise pinch the nape.
-            if not m and d < 0:
-                weight = smooth(-d / 14) * smooth((z + 35) / 10) * smooth((17 - z) / 14)
-                back = 34 * max(0, 1 - ((z - 4) / 43) ** 2) ** 0.5
-                d += (back * cos(a) - d) * weight
-            bridge = 2.45 * exp(-((x / 3.7) ** 2) - ((z + 5) / 7) ** 2)
-            nose = (2.42 if m else 4.68) * exp(-((x / 4.7) ** 2) - ((z - tip) / (4 if z > tip else 2.1)) ** 2)
-            cheek = 1.35 * exp(-(((abs(x) - 15) / 11) ** 2) - ((z + 12) / 9) ** 2)
-            return x * (0.968 if m else 1), d + smooth(d / 16) * (bridge + nose + cheek), z
+        def box(x, z, w, h, r):
+            q = np.stack([np.abs(x) - w + r, np.abs(z) - h + r], -1)
+            return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - r
 
-        jaw = (
-            [
-                (chin, 2, 4, 0, 19),
-                (-33, 8, 12, 0, 17),
-                (-30.3, 14.6, 20, 0, 13),
-                (-27, 19.2, 25, 0, 7.65),
-                (lip, 24.9, 29, 0, 3.65),
-            ]
-            if m
-            else [
-                (chin, 2, 4, 0, 19),
-                (-41, 8, 11, 0, 16),
-                (-38, 13.35, 18, 0, 13.8),
-                (-33, 18.94, 25, 0, 8.19),
-                (-28, 23.45, 28, 0, 4.76),
-                (lip, 26.15, 30, 0, 2.65),
-            ]
-        )
-        face = self.loft(
-            'Peach',
-            skin,
-            jaw
-            + [
-                (-17, 28.9 if m else 28.3, 32, 0, 0.45),
-                (tip - 2, 30.6 if m else 28.8, 32, 0, 0.35),
-                (tip, 31.6 if m else 29.1, 32, 0, 0.53),
-                (tip + 3, 32.2 if m else 29.5, 32.5),
-                (0, 33 if m else 30, 33, 0, -0.55),
-                (12, 32.5 if m else 30.5, 33),
-                (24, 29 if m else 28, 30),
-                (34, 20, 23),
-                (40, 4, 5),
-            ],
-            n=72,
-            detail=3,
-            warp=features,
-        )
-        self.shape(
-            face,
-            'CheekLift',
-            lambda x, d, z: (
-                0,
-                0.64 * smooth(d / 12),
-                1.8 * exp(-(((abs(x) - 16) / 10) ** 2) - ((z + 13) / 9) ** 2) * smooth(d / 12),
-            ),
-        )
+        def plate(p):
+            """The front is one cut plate: two rims, a keyhole bridge and square corners."""
+            x, y, z = p[..., 0], p[..., 1] - wrap(p[..., 0], 37.4), p[..., 2]
+            hole, up = lens(x, z)
+            shape = hole - 1.6 - 0.25 * up
+            corner = box(np.abs(x) - 24.2, z - 5.9 + 0.16 * (np.abs(x) - 24.2), 3.6, 2.2, 0.55)
+            shape = join(shape, corner, 2.2)
+            bridge = box(x, z - 5.3 + 0.045 * x * x, 5.2, 1.3, 0.5)
+            shape = join(shape, bridge, 1.6)
+            shape = np.maximum(shape, -hole)
+            r = 0.32
+            q = np.stack([shape + r, np.abs(y) - 1.0 + r], -1)
+            return np.linalg.norm(np.maximum(q, 0), axis=-1) + np.minimum(q.max(-1), 0) - r
 
-        def smile(x, d, z):
-            corner = exp(-(((abs(x) - 10) / 7) ** 2) - ((z - lip) / 7) ** 2) * smooth(d / 15)
-            return 0.17 * x * corner, -0.28 * corner, 2.45 * corner
-
-        self.shape(face, 'Smile', smile)
-        self.shape(face, 'PartLips', lambda x, d, z: (0, -0.25, -2.6 * smooth((lip - z) / 8) * smooth(d / 13)))
-        for s in (-1, 1):
-            x = s * (32 if m else 34.3)
-            ear = 8 if m else 0
-            self.bean('Ear', 'f1b293', (x, 1 + ear, -8.2), (6.2 if m else 7.2, 5.2, 8.3 if m else 9.6), 20)
-            self.bean('Concha', 'e5947b', (x + s * 0.65, 5.3 + ear, -8), (4.4, 1.5, 6), 16)
-            if m and not night:
-                self.trim(
-                    'Gold hoop',
-                    'd4a774',
-                    [
-                        (x - s * 1.6 + 5.9 * cos(tau * i / 32), 18, -21.2 + 6.1 * sin(tau * i / 32))
-                        for i in range(33)
-                    ],
-                    0.555,
-                    detail=1,
-                )
-                self.bean('Stud', 'ffe3ae', (x - s, 16.4, -14.6), (1.7, 1.45, 1.65), 12)
-            brow = self.trim(
-                'Arch',
-                '372522' if m else '52352d',
-                [
-                    (s * 6, 32.2, 14),
-                    (s * 11, 31.3, 16),
-                    (s * 18, 28, 16.4),
-                    (s * 24, 22.6 if m else 20.8, 13.5),
-                    (s * 26, 19.8 if m else 17.6, 11.6),
-                ],
-                [0.55, 1.35, 1.4, 1.1, 0.32] if m else [0.4, 0.94, 1.1, 0.94, 0.3],
-                detail=4,
-            )
-            self.shape(brow, 'BrowLift', lambda x, d, z: (0, -0.4, 3.2 - 0.06 * abs(x)))
-        self.lips()
-        self.hair(night)
-        if not night:
-            self.sunglasses()
-
-    def lips(self):
-        m, h = self.small, self.mouth
-        width = 7.72 if m else 7
-        # The closed seam expands into the mouth on the PartLips channel.
-        for upper in (True, False):
-            rows = []
-            for i in range(25):
-                u = i / 12 - 1
-                w = 0.035 + 1 - u * u
-                bow = 0.6 * exp(-(((abs(u) - 0.32) / 0.25) ** 2))
-                height = (1.56 if m else 0.86) * w + (0.36 * bow if upper else 0.12 * w)
-                if m:
-                    z = h + 0.91 + 0.96 * u * u + (height + 0.15 * w - 0.08 if upper else -height - 0.82 * w + 0.08)
-                else:
-                    z = h - 0.12 * u * u + (height - 0.12 if upper else -height + 0.12)
-                rows.append(
-                    [
-                        (u * width, 32.5 - 2 * u * u + 1.45 * cos(tau * j / 10), z - height * sin(tau * j / 10))
-                        for j in range(10)
-                    ]
-                )
-            lip = self.surface(
-                'Cupid' if upper else 'Lower lip',
-                ('b8402e' if upper else 'e7694f') if m else ('cd765d' if upper else 'eb896b'),
-                rows,
-            )
-            self.shape(lip, 'Smile', lambda x, d, z: (0.31 * x, -0.16 * x * x / 10, 4.7 * (x / width) ** 2))
-            self.shape(
-                lip,
-                'PartLips',
-                lambda x, d, z, upper=upper: (0, 0, (1.15 if upper else -4.5) * (1 - 0.84 * (x / width) ** 2)),
-            )
-        cavity = self.bean(
-            'Mouth',
-            '762b22' if m else 'b66552',
-            (0, 32.82, h + 0.61 if m else h - 0.25),
-            (width * 0.84, 1.11, 1.16 if m else 0.52),
-            24,
-        )
-        if m:
-            for v in cavity.data.vertices:
-                v.co.z += 0.88 * (v.co.x / width) ** 2
-        self.shape(cavity, 'Smile', lambda x, d, z: (0.29 * x, -0.32 * x * x / 10, 4.7 * (x / width) ** 2))
-        self.shape(
-            cavity,
-            'PartLips',
-            lambda x, d, z: (
-                0,
-                0.14,
-                -1.42 + (2 * (z - h - 0.61 - 0.88 * (x / width) ** 2) if m else 4.8 * (z - h + 0.25)),
-            ),
-        )
-
-    def sunglasses(self):
-        m = self.small
+        verts, faces = isosurface(plate, (-28.6, 32.8, -14), (28.6, 38.8, 11.5), 1.0 if self.lite else 0.36)
+        self.mesh('Frame', black, verts, faces, 'shade').visible_shadow = False
 
         def glass(x, d, z):
-            t = smooth(0.44 - 0.026 * z + 0.014 * (x % 32 - 16))
-            base = mix(rgb('493330' if m else '231f20'), rgb('835449' if m else '42312d'), t)
-            return mix(base, rgb('b68a6b'), 0.26 * exp(-(((z + 9) / 8) ** 2) - ((x - 20) / 15) ** 2))
+            # A soft window reflection in the upper outer corner.
+            slant = 0.8 * (z - mid) - 0.6 * (abs(x) - apart)
+            sheen = 0.07 * exp(-(((slant - 7.4) / 1.5) ** 2)) + 0.03 * exp(-(((slant - 4.2) / 0.6) ** 2))
+            return (*rgb('fff6ec'), 0.008 + sheen * smooth((z - 2.5) / 4) * smooth((abs(x) - apart) / 4))
 
+        turn = np.linspace(0, tau, 64, endpoint=False)
+        edge = np.full(64, 9.0)
+        for _ in range(12):
+            edge = edge - lens(apart + edge * np.sin(turn), mid + edge * np.cos(turn))[0]
         for s in (-1, 1):
-            x, r = s * 16.3, 13.22
-            self.bean('Tea lenses', glass, (x, 37, -0.5), (r, 1.65, r), 36)
-            for radius, y, gauge, color in [(r + 0.15, 36.68, 0.75, 'ac9078'), (r + 0.25, 37.48, 0.64, 'dcd3c6')]:
-                self.trim(
-                    'Champagne rims',
-                    color,
-                    [(x + radius * cos(i * tau / 48), y, -0.5 + radius * sin(i * tau / 48)) for i in range(49)],
-                    gauge,
-                    detail=1,
-                )
-            self.trim(
-                'Temple',
-                'efd7ae',
-                [(s * 29.7, 37, 1.8), (s * 32.1, 35, 1.7), (s * 33, 9, 2), (s * 34, 1, 0), (s * 34, -4, -4)],
-                0.95,
-            )
-            self.bean('Rivet', 'fff3d4', (s * 30.6, 37.7, 1.6), (1.8, 1.32, 1.55), 12)
-        self.trim('Bridge', 'f1e5d7', [(-3.5, 37.4, 2.2), (0, 37.5, 2.9), (3.5, 37.4, 2.2)], 0.73)
-
-    def eyes(self):
-        self.at('Night Eyes', (0, 0, self.eye))
-        for s in (-1, 1):
-            x, d = s * 14, 29.7 if self.small else 29
-            for name, col, pos, size in [
-                ('Eye', 'fff2df', (x, d - 0.85, 0.1), (6.15, 3.85, 5.25)),
-                ('Iris', '542e28', (x - s * 0.5, d + 1.3, 0.15), (4.35, 2, 4.56)),
-                ('Pupil', '24191a', (x - s * 0.55, d + 2.55, 0.26), (3.1, 1.18, 3.35)),
-                ('Glimmer', 'fff8df', (x - 1.75, d + 3.47, 1.8), (0.98, 0.5, 0.98)),
-            ]:
-                ob = self.bean(name, col, pos, size)
-                self.shape(ob, 'Blink', lambda x, d, z: (0, -6.5, -1.1 - 0.94 * z))
-                self.shape(ob, 'CheekLift', lambda x, d, z: (0, -0.45, 1.35 - 0.08 * z))
-            arc = self.trim(
-                'Lash',
-                '4b2f27',
-                [
-                    (x + 6.6 * u, d + 1.6 - 2 * u * u - 2.9 * s * u, 4.7 - 5.1 * u * u)
-                    for u in [j / 8 - 1 for j in range(17)]
-                ],
-                0.84,
-            )
-            self.shape(arc, 'Blink', lambda a, b, c, x=x: (0, -0.18, -1.4 + 1.75 * ((a - x) / 6.6) ** 2 - c))
-            self.shape(arc, 'CheekLift', lambda a, b, c: (0, 0, 1.28))
-
-    def hair(self, night):
-        if self.small:
-            if night:
-                self.loft(
-                    'Side part',
-                    '2b2526',
-                    [
-                        (-4, 33, 34),
-                        (11, 34, 35),
-                        (24, 33, 35),
-                        (35, 29, 32),
-                        (42, 20, 24),
-                        (46, 10, 16),
-                        (47, 2, 4),
-                    ],
-                    n=40,
-                    detail=3,
-                    warp=lambda x, d, z, a: (
-                        x,
-                        d,
-                        z + (31 + sin(2 * a) * 5) * max(0, cos(a)) ** 0.48 * max(0, (47 - z) / 51),
-                    ),
-                )
-            # One curled-under bob, open in front and cut straight across the back.
             rows = []
-            for z, w, d, opening in [
-                (-42, 47.8, 42, 1.18),
-                (-41.5, 48.5, 43, 1.17),
-                (-39.5, 48.2, 41, 1.17),
-                (-14, 39.5, 33, 1.28),
-                (2, 37, 31, 1.29),
-                (13, 35, 29, 1.0),
-                (24, 31, 26, 0.45),
-                (27, 28, 25, 0),
-                (33, 22, 21, 0),
-                (38, 12, 16, 0),
-                (41, 2, 3, 0),
-            ]:
-                rows.append(
-                    [
-                        (w * sin(a), d * cos(a) - 8, z + 4.8 * smooth(-z / 36))
-                        for a in [opening + (tau - 2 * opening) * i / 48 for i in range(49)]
-                    ]
-                )
-            self.surface('Blunt bob', '262326', rows, caps=False, wrap=False)
-            self.loft(
-                'Lining',
-                '292326',
+            for q in (1.03, 0.93, 0.85, 0.76, 0.66, 0.56, 0.45, 0.34, 0.22, 0.1, 5e-4):
+                x = s * (apart + q * edge * np.sin(turn))
+                rows.append([tuple(map(float, v)) for v in zip(x, wrap(x, 38.2 - 1.0 * q * q), mid + q * edge * np.cos(turn))])
+            if not self.lite:
+                # Phone glass would only veil the eyes.
+                self.surface('Clear lenses', glass, rows, caps=False)
+            # Flat arms, tall at the hinge and slim over the ear.
+            side = []
+            for y0, x0, z0, h in interpolate([(35.6, 26.9, 5.5, 2.0), (31, 28.6, 5.2, 1.9), (22, 31.3, 4.4, 1.6), (10, 33.4, 3.4, 1.35), (2, 34.3, 2.0, 1.2), (-3, 34.3, -1.8, 1.1), (-6, 33.8, -6.0, 0.9)], 4):
+                side.append([(s * (x0 + 0.6 * signed(cos(tau * j / 16), 0.5)), y0, z0 + h * signed(sin(tau * j / 16), 0.5)) for j in range(16)][::s])
+            self.surface('Frame', black, side)
+            self.bean('Rivet', 'e9e4da', (s * 24.6, float(wrap(24.6, 38.45)), 5.8), (1.25, 0.35, 0.5), 16)
+        # He sleeps without them: this shape folds the whole pair away inside the head.
+        for piece in self.parent.children:
+            if piece.name.split('.')[0] in ('Frame', 'Clear lenses', 'Rivet'):
+                if not piece.data.shape_keys:
+                    piece.shape_key_add(name='Basis')
+                bare = piece.shape_key_add(name='Bare', from_mix=False)
+                bare.data.foreach_set('co', [0, -8, 4] * len(piece.data.vertices))
+                bare.value = 0
+
+    def beret(self):
+        # Vary latitude around the opening. The brim lies across the forehead
+        # and drops behind the ears without flattening the crown.
+        def brim(u, extra):
+            points = []
+            many = 56 if self.lite else 224
+            for i in range(many):
+                a = tau * i / many
+                edge = 2 + 22 * cos(a) + 4 * cos(a) ** 2
+                theta = (1 - u) * acos((edge - 11) / 41)
+                radius = sin(theta) * (40 + extra)
+                if not self.lite:
+                    # Soft felt: a slouch to one side and a few shallow dents.
+                    soft = smooth((u - 0.13) / 0.25)
+                    dent = sin(3 * a + 5 * u + 0.6) * 0.55 + sin(5 * a - 7 * u) * 0.35 - 1.5 * exp(-(((a - 1.9 - 0.9 * u) / 0.22) ** 2)) - 1.2 * exp(-(((a - 4.2 + 0.8 * u) / 0.2) ** 2))
+                    radius += soft * dent * sin(theta) ** 0.5
+                x, y, z = radius * sin(a), radius * cos(a) * 1.103 - 1.45, 11 + 41 * cos(theta)
+                if not self.lite:
+                    # The crown leans over one ear and sinks a little in the middle.
+                    lean = smooth((u - 0.12) / 0.5)
+                    x += 5.0 * lean
+                    z -= lean * (0.09 * x + 3.2 * exp(-(((x + 5) / 15) ** 2) - ((y - 6) / 17) ** 2))
+                points.append((x, y, z))
+            return points
+
+        self.surface('Cashmere', 'd6c8b2' if self.lite else 'cbbda8', [brim(i / 18.01, 0) for i in range(19)] if self.lite else [brim(i / 72.01, 0) for i in range(73)], caps=False)
+        edge = [
+            (0, -8),
+            (-0.012, -0.5),
+            (-0.006, 1.1),
+            (0.025, 1.36),
+            (0.083, 1.3),
+            (0.099, 0.95),
+            (0.103, -0.2),
+        ]
+        if not self.lite:
+            edge = [(0, -8), (-0.014, -0.5), (-0.012, 1.3), (0.0, 2.1), (0.03, 2.5), (0.07, 2.4), (0.092, 1.9), (0.101, 1.0), (0.103, -0.3)]
+        self.surface('Turn-up', 'ddcdb6' if self.lite else 'd2c3ad', [brim(u, w) for u, w in edge], caps=False)
+
+    def cap(self):
+        self.loft(
+            'Charcoal cap',
+            '4c4b53' if self.lite else '343339',
+            [
+                (15, 32, 36.6),
+                (17, 34.3, 38.8),
+                (24, 34.2, 38.6),
+                (35, 29.2, 33.6),
+                (45, 19.6, 23.8),
+                (50, 9, 12),
+                (51, 2, 3),
+            ],
+            n=40 if self.lite else 480,
+            detail=3 if self.lite else 14,
+            warp=lambda x, d, z, a: (x, d, z + 9 * cos(a) * smooth((47 - z) / 26) - (0 if self.lite else 0.55 * exp(-(((abs(x) - 11.5) / 0.42) ** 2)) * smooth((z - 20) / 10))),
+        )
+        rows = []
+        for i in range(41):
+            a = (i / 20 - 1) * 1.48
+            rows.append(
                 [
-                    (-37.1, 47.32, 26, 0, -22),
-                    (-36.2, 47.8, 26, 0, -22),
-                    (-10, 36, 25, 0, -14),
-                    (10, 33, 26, 0, -10),
-                    (30, 25, 23, 0, -7),
-                ],
-                n=40,
-            )
-            if not night:
-                self.loft(
-                    'Fringe',
-                    '282321',
-                    [(1, 35, 34), (11, 36, 35), (21, 34, 33), (29, 29, 31), (39, 20, 23)],
-                    n=40,
-                    detail=3,
-                    warp=lambda x, d, z, a: (x, d, z + 29 * max(0, cos(a)) ** 0.62 * max(0, (39 - z) / 39)),
-                )
-
-                # Vary latitude around the opening. The brim lies across the forehead
-                # and drops behind the ears without flattening the crown.
-                def brim(u, extra):
-                    points = []
-                    for i in range(56):
-                        a = tau * i / 56
-                        edge = 2 + 22 * cos(a) + 4 * cos(a) ** 2
-                        theta = (1 - u) * acos((edge - 11) / 41)
-                        radius = sin(theta) * (40 + extra)
-                        points.append((radius * sin(a), radius * cos(a) * 1.103 - 1.45, 11 + 41 * cos(theta)))
-                    return points
-
-                self.surface('Cashmere', 'dbd0c0', [brim(i / 18.01, 0) for i in range(19)], caps=False)
-                edge = [
-                    (0, -8),
-                    (-0.012, -0.5),
-                    (-0.006, 1.1),
-                    (0.025, 1.36),
-                    (0.083, 1.3),
-                    (0.099, 0.95),
-                    (0.103, -0.2),
-                ]
-                self.surface('Turn-up', 'e5d7c6', [brim(u, w) for u, w in edge], caps=False)
-        else:
-
-            def hairline(x, d, z, a):
-                lower = max(0, (43 - z) / 56)
-                rear = max(0, -cos(a))
-                return (x, d - 1 - rear * lower, z + (40 * max(0, cos(a)) ** 0.45 - 9 * rear) * lower)
-
-            self.loft(
-                'Crop',
-                '302423',
-                [
-                    (-13, 28, 28),
-                    (-12, 30, 29),
-                    (-8, 31.4, 31.8),
-                    (2, 31.8, 33.4),
-                    (22, 30, 33),
-                    (34, 23, 26),
-                    (40, 14, 17),
-                    (43, 1, 1),
-                ],
-                n=56,
-                detail=3,
-                warp=hairline,
-            )
-            for s in (-1, 1):
-                self.trim(
-                    'Temple curl',
-                    '352c27',
-                    [(s * 29.8, 7, 21), (s * 30.4, 7, 13), (s * 30.4, 8, 5)],
-                    [1.6, 1.85, 0.34],
-                )
-            if not night:
-                self.loft(
-                    'Charcoal cap',
-                    '343339',
-                    [
-                        (15, 30, 34),
-                        (17, 32.3, 36),
-                        (24, 32.4, 36),
-                        (35, 28, 32),
-                        (45, 19, 23),
-                        (50, 9, 12),
-                        (51, 2, 3),
-                    ],
-                    n=40,
-                    detail=3,
-                    warp=lambda x, d, z, a: (x, d, z + 9 * cos(a) * smooth((47 - z) / 26)),
-                )
-                rows = []
-                for i in range(41):
-                    a = (i / 20 - 1) * 1.48
-                    rows.append(
-                        [
-                            (
-                                32 * sin(a),
-                                cos(a) * (42 + 10 * cos(tau * j / 12)),
-                                17 + 14 * cos(a) - 2.5 * sin(tau * j / 12),
-                            )
-                            for j in range(12)
-                        ]
+                    (
+                        32 * sin(a),
+                        cos(a) * (42 + 10 * cos(tau * j / 12)),
+                        17 + (14 if self.lite else 9.5) * cos(a) - (2.5 if self.lite else 1.5) * sin(tau * j / 12) - (0 if self.lite else 3.2 * cos(a) * cos(tau * j / 12)),
                     )
-                self.surface('Peak', '232329', rows)
-                self.trim(
-                    'Visor edge',
-                    '4c4845',
-                    [
-                        (32 * sin(a), 51.8 * cos(a), 17 + 14 * cos(a))
-                        for a in [(i / 20 - 1) * 1.48 for i in range(41)]
-                    ],
-                    0.64,
-                    detail=1,
-                )
+                    for j in range(12)
+                ]
+            )
+        self.surface('Peak', '38383f' if self.lite else '232329', rows)
+        self.trim(
+            'Visor edge',
+            '4c4845' if self.lite else '2b2b31',
+            [
+                (32 * sin(a), 51.8 * cos(a), 17 + (14 if self.lite else 6.3) * cos(a))
+                for a in [(i / 20 - 1) * 1.48 for i in range(41)]
+            ],
+            0.64,
+            detail=1,
+        )
+
+    def top_color(self, night):
+        if night:
+            return 'af7768' if self.small else '596368'
+        return 'f0dbbf' if self.small else '50555e' if self.lite else '363a40'
 
     def body(self):
         for night in (False, True):
             layer = 'Night ' if night else ''
-            color = ('af7768' if self.small else '596368') if night else ('515149' if self.small else '313439')
-            pants = ('895648' if self.small else '3f4b51') if night else ('bb7856' if self.small else '2f3032')
+            color = self.top_color(night)
+            pants = ('895648' if self.small else '3f4b51') if night else (('ae8068' if self.lite else 'bb7856') if self.small else '535862' if self.lite else '3a3d44')
             self.jacket(layer, color)
             self.at(layer + 'Waist', (0, 0, self.hip))
             w = 43 if self.small else 51
 
             def seat(x, d, z, a):
-                return x, d - smooth(cos(a)) * smooth(-z / 25) * 16, z
+                if not self.small:
+                    # The legs part in a soft arch, not in a square block.
+                    z += 9 * exp(-((x / 9) ** 2)) * smooth((-z - 6) / 26)
+                return x, d - smooth(cos(a)) * smooth(-z / 25) * (16 if self.lite else 7), z
 
             self.loft(
                 'Seat',
                 pants,
-                [(-37, w * 0.68, 20), (-26, w * 0.93, 29), (6, w, 31), (23, w * 0.96, 30), (39, w * 0.82, 25)],
+                # The seat closes in a soft arch between the legs.
+                [(z + (0 if self.small else -19 * smooth((-z - 6) / 27)), a, b) for z, a, b in ((-41, 2, 6), (-40, w * 0.2, 11), (-37.5, w * 0.4, 16), (-33, w * 0.68, 21))] + [(-22, w * 0.93, 29), (6, w, 31), (23, w * 0.96, 30), (39, w * 0.82, 25)],
                 power=0.85,
                 warp=seat,
             )
-            if not layer and not self.small:
-                self.loft(
-                    'Tucked knit',
-                    'd7bea3',
-                    [
-                        (-4, 6, 5, 0, 29),
-                        (1, 14, 8, 0, 29),
-                        (14, 18, 8, 0, 28),
-                        (31, 16, 6, 0, 25),
-                        (45, 10, 4, 0, 24),
-                    ],
-                    n=20,
-                )
             for s in (-1, 1):
                 self.arm(s, layer, color)
                 self.leg(s, layer, pants)
                 if not night:
                     self.hand(s)
 
+    def figure(self, y, z, collar):
+        """The body from the side: a rounded chest and upper back over a slimmer waist."""
+        ease = 0.84 if self.small else 1
+
+        def at(height, reach):
+            return exp(-(((z - height) / (reach * ease)) ** 2))
+
+        if y > 0:
+            return y + (4.4 * at(collar - 58 * ease, 25) - 2.6 * at(collar - 108 * ease, 26)) * smooth(y / 24)
+        return y + (5.6 * at(collar - 108 * ease, 32) - (1.4 if self.small else 2.4) * at(collar - (62 if self.small else 48) * ease, 26) + (0.8 if self.small else 2.4) * at(collar - 13 * ease, 9)) * smooth(-y / 24)
+
     def jacket(self, layer, color):
         m, r = self.small, self.scale
         # Hem, break, shoulder and stand in the hip frame.
-        gap = 12 if layer else (16 if m else 29)
-        collar = (self.eye - self.hip) - (34 if m else 42) - gap
+        gap = (12 if m else 8) if layer else (14 if m else 18)
+        # Anchor the garment to the torso. Eye height changes with skull
+        # size while the chin and shoulder line stay at the same height.
+        collar = (412 if m else 467) - self.hip - gap
         cream = 'd7bea3' if not layer else ('ffd8b6' if m else 'b2bcba')
         self.at(layer + 'Chest', (0, 0, self.hip))
+        # His neck carries a wider jaw.
+        neck = r * (1.12 if m else 1.16)
         self.loft(
             'Neck',
             lambda x, d, z: mix(rgb(self.skin), rgb('c16349'), 0.45 * smooth((z - collar - 4) / 31)),
             [
                 (collar - 28, 17 * r, 16 * r),
-                (collar + 1, 13 * r, 14 * r),
-                (collar + 27, 12.8 * r, 14 * r),
-                (collar + 41, 15 * r, 16 * r),
-                (collar + 61, 12 * r, 14 * r),
+                *([] if not m else [(collar - 14, 20 * r, 20 * r), (collar - 8, 17 * r, 17.6 * r)]),
+                (collar + 1, 13 * neck, 14 * neck),
+                (collar + 27, 12.8 * neck, 14 * neck),
+                (collar + 41, 15 * neck, 16 * neck),
+                (collar + 61, 12 * neck, 14 * neck),
             ],
-            n=32,
+            n=32 if self.lite else 238,
         )
         self.at(layer + self.top, (0, 0, self.hip))
 
         # The front of the roll neck dips lower than the nape.
         def rim(x, d, z, a):
-            return x, d, z - 3 * cos(a) * smooth((z - collar + 16) / 14)
+            rib = 1 + 0.016 * cos(34 * a) * smooth((z - collar + 9.5) / 3)
+            return x * rib, d * rib, z - 3 * cos(a) * smooth((z - collar + 16) / 14)
 
-        self.loft(
-            'Roll collar',
-            cream,
-            [
-                (collar - 21, 21 * r, 22 * r),
-                (collar - 13, 16 * r, 17 * r),
-                (collar - 9, 15.6 * r, 16.8 * r),
-                (collar + 2, 15.8 * r, 16.7 * r),
-                (collar + 3, 14.5 * r, 15.5 * r),
-                (collar + 2.6, 12.7 * r, 13 * r),
-            ],
-            n=32,
-            warp=rim,
-        )
+        def knitted(x, d, z, a):
+            rib = 1 if self.lite else 1 + 0.009 * cos(40 * a)
+            return x * rib, self.figure(d * rib, z, collar), z
+
+        if not m:
+            self.loft(
+                'Roll collar',
+                cream,
+                [
+                    (collar - 21, 21 * r, 22 * r),
+                    (collar - 13, 17.2 * r, 18.2 * r),
+                    (collar - 11.6, 18.2 * r, 19.3 * r),
+                    (collar - 9.5, 18.3 * r, 19.4 * r),
+                    (collar - 3, 17.3 * r, 18.5 * r),
+                    (collar + 1.5, 16.9 * r, 17.9 * r),
+                    (collar + 3.3, 16.0 * r, 16.9 * r),
+                    (collar + 3.6, 14.8 * r, 15.8 * r),
+                    (collar + 2.6, 12.7 * r, 13 * r),
+                ],
+                n=32 if self.lite else 272,
+                warp=rim,
+            )
         knit = [
-            (-17, 26 * r, 29),
-            (0, 39 * r, 32),
+            (-9, 28 * r, 29.5),
+            (-8, 34 * r, 31),
+            (6, 40 * r, 32),
             (46, 42 * r, 33),
             (97, 39 * r, 34),
             (collar - 38, 38 * r, 31),
             (collar - 19, 28 * r, 23),
             (collar - 12, 16 * r, 17 * r),
         ]
-        if layer:
+        if layer or m:
             # Match the 77 mm drop and 132 mm depth used by hemMotion.
             def ease(x, d, z, a):
-                rear = smooth(-d / 32) * smooth((8 - z) / 23)
-                return x, d - 3.9 * rear, z + 6.6 * rear
+                rear = smooth(-d / 32) * smooth((8 - z) / 23) if layer else 0
+                if not self.lite:
+                    # Knit pulls in soft folds from the armpit towards the chest.
+                    across, rise = 47 * r - abs(x), z - collar + 50
+                    far, turn = hypot(across, rise), atan2(rise, across) + (0.1 if x > 0 else 0)
+                    pull = sum(k * exp(-(((turn - t) / 0.13) ** 2)) for t, k in (((0.98, 0.7), (0.62, -0.6), (0.22, 0.8), (-0.12, -0.6), (-0.5, 1.0), (-0.9, -0.7)) if x > 0 else ((0.75, 0.6), (0.4, -0.5), (-0.3, 0.9), (-0.68, -0.6), (-1.05, 0.7))))
+                    d += copysign(1.5, d) * smooth((abs(x) - 17) / 14) * pull * smooth((far - 4) / 9) * smooth(((50 if x > 0 else 36) - far) / 26)
+                    if m and d > 0:
+                        # The arm on her hip draws the cloth towards the waist.
+                        for low, deep, reach in ((74, 1.3, 34), (93, 1.0, 26), (112, 0.8, 20)):
+                            q = z - collar + low - 0.6 * (x - 46)
+                            d += deep * (exp(-((q / 4.6) ** 2)) - 0.6 * exp(-(((q + 6.4) / 3.8) ** 2))) * smooth((x - 48 + reach) / 14) * smooth(d / 16)
+                d = self.figure(d, z, collar)
+                rib = 1 if self.lite else 1 + (0.026 if m else 0.013) * cos((52 if m else 40) * a) * smooth((z - collar + 13.6) / 0.5)
+                if not (layer or self.lite):
+                    # Ribbed hem on her light sweater.
+                    rib += 0.017 * cos(64 * a) * smooth((-8 - z) / 1.6)
+                if not layer:
+                    # Room for the thighs in front.
+                    d += 8 * smooth(d / 20) * smooth((26 - z) / 32)
+                    # The body gathers softly into the hem.
+                    gather = 1 + 0.015 * (sin(17 * a) + 0.7 * sin(27 * a + 1.3)) * exp(-(((z + 3) / 9) ** 2))
+                    x, d = x * gather, d * gather
+                return x * rib, (d - 3.9 * rear) * rib, z + 6.6 * rear - 3 * cos(a) * smooth((z - collar + 22) / 10)
 
             self.loft(
                 'Jersey',
                 color,
                 [
-                    (-27, 50 * r, 34.7),
-                    (-26, 52 * r, 35.1),
-                    (-19, 52 * r, 35.1),
-                    (-16, 53 * r, 35),
-                    (24, 50 * r, 34),
-                    (93, 48 * r, 33),
-                    (collar - 31, 51 * r, 30),
-                    (collar - 15, 41 * r, 24),
-                    (collar - 7, 18 * r, 16),
+                    *(
+                        [(-27, 50 * r, 34.7), (-26, 52 * r, 35.1), (-19, 52 * r, 35.1), (-16, 53 * r, 35), (24, 50 * r, 34)]
+                        if layer
+                        # A short light sweater gathered into its ribbed hem.
+                        else [(-21.6, 50.4 * r, 31.4), (-23.0, 51.2 * r, 32.2), (-23.2, 52 * r, 33), (-22.2, 52.8 * r, 33.8), (-20, 53 * r, 34), (-11, 52.6 * r, 33.6), (-8.8, 54.6 * r, 35), (-6.4, 58.2 * r, 37.2), (-1, 60 * r, 38.6), (8, 58.8 * r, 38), (30, 54 * r, 35.6)]
+                    ),
+                    (93, 49 * r, 33),
+                    # His collar sits lower under the longer chin, his shoulders do not.
+                    *([] if m else [(collar - 52, 52.4 * r, 32.8)]),
+                    (collar - 37 + (0 if m else 2), 53.6 * r, 31.4),
+                    (collar - 26 + (0 if m else 4.4), 51.4 * r, 27 if m else 29),
+                    (collar - 16 + (0 if m else 1.2), 41 * r, 21.4 if m else 24),
+                    *([
+                        (collar - 12.4, 26 * r, 24.4 * r), (collar - 11.9, 24.6 * r, 24.2 * r), (collar - 11.6, 24.6 * r, 24.7 * r), (collar - 10.2, 22.8 * r, 23.6 * r),
+                        (collar - 8.6, 21.0 * r, 21.9 * r), (collar - 8.1, 20.0 * r, 21.0 * r), (collar - 8.4, 19.0 * r, 20.0 * r), (collar - 10, 17.6 * r, 18.6 * r)] if not m else [
+                        # Her neckband is a soft rolled rib of its own.
+                        (collar - 12.6, 25 * r, 21.6 * r), (collar - 12.2, 24 * r, 21.4 * r), (collar - 11.4, 24.4 * r, 22.4 * r), (collar - 9.6, 23.4 * r, 21.8 * r), (collar - 7.4, 21.6 * r, 20.6 * r),
+                        (collar - 6.2, 20.0 * r, 19.4 * r), (collar - 6.0, 18.9 * r, 18.6 * r), (collar - 6.8, 17.8 * r, 17.8 * r), (collar - 10, 17.0 * r, 17.2 * r)]),
                 ],
-                n=32,
+                n=32 if self.lite else 320,
+                detail=2 if self.lite else 9,
                 power=0.89,
                 warp=ease,
             )
-            self.loft(
-                'Piped hem', cream, [(-24, 52.25 * r, 35.35), (-22, 52.3 * r, 35.35)], n=32, power=0.89, warp=ease
-            )
-            return
-        self.loft('Merino', cream, knit, n=32, power=0.9)
-        lapel = '59594e' if m else '35373b'
-        # A continuous open coat. Each horizontal section describes the sweep
-        # around the back, the front opening and the folded satin facing.
-        sections = [
-            (-35, 56 * r, 33, 1),
-            (-33, 57 * r, 34, 0),
-            (-22, 57 * r, 36, 0),
-            (20, 55 * r, 37, 4),
-            (60, 49 * r, 37, 9),
-            (collar - 79, 49 * r, 37, 11.6),
-            (collar - 46, 59 * r, 34, 12),
-            (collar - 26, (52.5 if m else 54) * r, 31, 13),
-            (collar - 15, 45 * r, 26, 14),
-            (collar - 5, 34 * r, 21, 15),
-            (collar + 8, 20 * r, 17, 15),
-            (collar + 16, 16 * r, 14, 15.6),
-        ]
-        rows = []
-        for z, w, d, gap in interpolate(sections, 3):
-            start = asin(min(0.995, max(0.001, gap * r / w) ** 1.17))
-            ring = []
-            for j in range(49):
-                a = start + (tau - 2 * start) * j / 48
-                x, y = w * signed(sin(a), 0.86), d * signed(cos(a), 0.86)
-                fold = 1.15 * sin(7 * a + 0.013 * z) * smooth((112 - z) / 135)
-                # Keep room across the moving thighs and roll the front hem upward.
-                lap = smooth(y / 20) * smooth((22 - z) / 51)
-                ring.append(
-                    (
-                        x,
-                        y + fold + lap * 11,
-                        z
-                        + lap * (6 - (6 if m else 0) * smooth(abs(x) / 32))
-                        + smooth((z - collar + 30) / 40) * (-3 * cos(a)),
-                    )
+            if layer:
+                self.loft(
+                    'Piped hem', cream, [(-24, 52.25 * r, 35.35), (-22, 52.3 * r, 35.35)], n=32, power=0.89, warp=ease
                 )
-            rows.append(ring)
-        self.surface('Open coat', color, rows, caps=False, wrap=False)
-        self.loft(
-            'Button stand', color, [(-20, 5, 4, 0, 40), (-11, 5, 5, 0, 38), (3, 5, 4, 0, 35), (15, 5, 3, 0, 34)]
-        )
-        for s in (-1, 1):
-            # small roll at the edge facing the shirt, mitred notch on the outside
-            panel = [
-                (6, 2, 4),
-                (25, 4, 11),
-                (62, 9, 22),
-                (collar - 74, 11.5, 30),
-                (collar - 47, 12, 34),
-                (collar - 42, 12.4, 33),
-                (collar - 38, 12.7, 26),
-                (collar - 37, 12.9, 32),
-                (collar - 34, 13, 32),
-                (collar - 14, 14, 26),
-                (collar + 5, 14.8, 19),
-                (collar + 15, 15.5, 16),
-            ]
-            facing = []
-            for z, inside, outside in panel:
-                a, b = next((a, b) for a, b in pairwise(sections) if a[0] <= z <= b[0])
-                _, w, d, _ = mix(a, b, (z - a[0]) / (b[0] - a[0]))
-                row = []
-                for i in range(9):
-                    u = i / 8
-                    x = (inside + (outside - inside) * u) * r
-                    y = d * max(0.03, 1 - (x / w) ** 2.32) ** 0.43
-                    row.append((s * x, y + 1.25 + 2.05 * sin(pi * u), z))
-                facing.append(row if s > 0 else row[::-1])
-            # Turn the free edge back into the shell under the facing.
-            lining = [[(x * 0.91, y - 6, z - 0.9) for x, y, z in reversed(row)] for row in facing]
-            self.surface('Notched lapel', lapel, [a + b for a, b in zip(facing, lining)])
-            self.trim('Roll line', color, [row[0 if s > 0 else -1] for row in facing], 1.06, detail=1)
-        for z in (-11, 11):
-            self.bean('Horn', '39332e', (2, 44 if z < 0 else 37.4, z), (2.4, 1.2, 2.4), 12)
+            return
+        self.loft('Merino', cream, knit, n=32 if self.lite else 320, power=0.9, warp=knitted)
+        self.blazer(color, collar)
 
-    def arm(self, s, layer, color):
+    def blazer(self, color, collar):
+        """A single-breasted blazer: waisted, buttoned high and cut away below the buttons."""
+        r, lite = self.scale, self.lite
+        # Height, half width, half depth and half of the front opening.
+        sections = [
+            (-35, 56, 33, 26),
+            (-34, 57, 33.6, 21.5),
+            (-31, 57, 34.4, 16.6),
+            (-26, 56.8, 35.4, 13),
+            (-18, 56, 36.2, 10),
+            (-6, 54.4, 36.6, 7.4),
+            (8, 52, 36.6, 5),
+            (22, 50.2, 36.5, 2.6),
+            (36, 49.6, 36.6, 1),
+            (62, 49.8, 36.9, 1),
+            (78, 50.4, 37, 3.6),
+            (100, 51.7, 37, 8),
+            # Padded shoulders, so the sleeve is set in at the point of the shoulder.
+            (collar - 46, 60, 34, 12.4),
+            (collar - 26, 59.5, 31.5, 13.6),
+            (collar - 17, 57.5, 28.6, 14.2),
+            (collar - 11.5, 52, 25.4, 14.7),
+            (collar - 6.5, 38.5, 22.6, 15),
+            (collar - 2.5, 23, 21, 15.2),
+            (collar + 1.5, 20, 20.5, 15.6),
+            (collar + 1.9, 18.8, 19.5, 15.4),
+            (collar, 18, 18.8, 15),
+        ]
+        outer = interpolate(sections[:-2], 3 if lite else 8)
+
+        def drag(x, y, z):
+            """Cloth pulls from the buttons up towards the chest and the side seam."""
+            if lite or y < 0:
+                return 0
+            across, rise = abs(x) - 2, z - 49
+            far, turn = hypot(across, rise), atan2(rise, across) + (0.07 if x > 0 else 0)
+            fold = sum(k * exp(-(((turn - t) / 0.085) ** 2)) for t, k in ((0.98, 0.7), (0.66, -0.7), (0.3, 1.0), (0.02, -0.8), (-0.35, 0.7), (-0.6, -0.6)))
+            return 2.4 * fold * smooth((far - 12) / 14) * smooth((52 - far) / 24) * smooth(y / 14)
+
+        def drape(w, d, a, z):
+            """One point of the cloth at an angle around the body."""
+            x, y = w * signed(sin(a), 0.86), d * signed(cos(a), 0.86)
+            fold = 1.15 * sin(7 * a + 0.013 * z) * smooth((112 - z) / 135) + drag(x, y, z)
+            # Keep room across the moving thighs and roll the front hem upward.
+            lap = smooth(y / 20) * smooth((16 - z) / 48)
+            if y < 0 and not lite:
+                # The centre seam of the back.
+                fold += 0.8 * exp(-((x / 1.5) ** 2)) * smooth((collar - 14 - z) / 5)
+            return x, self.figure(y, z, collar) + fold + lap * 11, z + lap * 6 + smooth((z - collar + 30) / 40) * (-3 * cos(a))
+
+        def girth(z):
+            a, b = next((a, b) for a, b in pairwise(outer) if a[0] <= z <= b[0])
+            return mix(a, b, (z - a[0]) / (b[0] - a[0]))[1:]
+
+        def angle(x, w):
+            return copysign(asin(min(0.999, abs(x) / w) ** (1 / 0.86)), x)
+
+        def on(x, z, lift=0):
+            """The cloth seen from the front at (x, z), raised by a layer."""
+            w, d, _ = girth(z)
+            px, py, pz = drape(w, d, angle(x, w), z)
+            return px, py + lift, pz
+
+        rows = []
+        around = 48 if lite else 192
+        for z, w, d, gap in interpolate(sections, 3 if lite else 8):
+            if not lite:
+                # The stand stays inside the collar that falls over it.
+                slim = 1 - 0.05 * smooth((z - collar + 7) / 5)
+                w, d = w * slim, d * slim
+            start = angle(gap, w)
+            ring = [drape(w, d, start + (tau - 2 * start) * j / around, z) for j in range(around + 1)]
+            # The front edge turns under, so it reads as folded cloth.
+            for k, s in ((0, 1), (-1, -1)):
+                x, y, h = ring[k]
+                under = [(x + s * 6, y - 3.2, h), (x + s * 0.5, y - 1.5, h)]
+                ring = under + ring if k == 0 else ring + under[::-1]
+            rows.append(ring)
+        rows.insert(0, [(x * 0.95, y * 0.95, z + 3) for x, y, z in rows[0]])
+        self.surface('Open coat', color, rows, caps=False, wrap=False)
+
+        def sheet(name, tint, face, sink=2.6):
+            """A lined layer of cloth from a grid of raised points."""
+            back = [[(x * 0.97, y - sink, z) for x, y, z in reversed(row)] for row in face]
+            self.surface(name, tint, [a + b for a, b in zip(face, back)])
+
+        def spline(points, count):
+            """Smooth rows of (x, z) pairs through the pattern points."""
+            p = np.array(points, dtype=float)
+            at = np.linspace(0, len(p) - 1, count)
+            slope = np.gradient(p, axis=0)
+            i = np.minimum(at.astype(int), len(p) - 2)
+            u = (at - i)[:, None]
+            return (2 * u**3 - 3 * u**2 + 1) * p[i] + (u**3 - 2 * u**2 + u) * slope[i] + (3 * u**2 - 2 * u**3) * p[i + 1] + (u**3 - u**2) * slope[i + 1]
+
+        # The left front laps over the right one between the break and the cutaway.
+        def lap(z):
+            free = -5.2 + (girth(z)[2] + 5.2) * smooth((35 - z) / 19)
+            return free + 0.85 * max(0, z - 62)
+
+        heights = np.linspace(16, 70, 10 if lite else 40)
+        across = 6 if lite else 12
+        face = []
+        for i, z in enumerate(heights):
+            x0, row = lap(z), []
+            for j in range(across):
+                u = j / (across - 1)
+                lift = 1.5 * smooth((1 - u) / 0.7) * smooth((z - 15) / 9) - 0.9 * smooth(u / 0.8) - (0.7 if j == 0 else 0)
+                row.append(on(x0 + (14 - x0) * u, z, lift))
+            face.append(row)
+        sheet('Open coat', color, face)
+
+        # Lapels: rows run from the roll line to the outer edge, the last one is the gorge.
+        pattern = [
+            (1.0, 61, 3.0, 61.5),
+            (2.0, 69, 9.5, 71.5),
+            (4.0, 79, 17.5, 85),
+            (6.2, 91, 25, 99.5),
+            (8.4, 105, 31, 114.5),
+            (10.6, 120, 34.8, 129),
+            (12.4, collar - 41, 36.4, collar - 37),
+            (14.1, collar - 27, 38, collar - 31.5),
+            (15.3, collar - 15, 37.6, collar - 29),
+        ]
+        cloth = '383c43'
+        wide = 9 if lite else 18
+        for s in (-1, 1):
+            face, edge = [], []
+            for x0, z0, x1, z1 in spline(pattern, 14 if lite else 72):
+                row = []
+                for i in range(wide):
+                    u = i / (wide - 1)
+                    x, z = x0 + (x1 - x0) * u, z0 + (z1 - z0) * u
+                    # The upper lapel starts at the free edge of the left front.
+                    shift = 6.2 * smooth((76 - z) / 15) if s > 0 else 0
+                    lift = 1.4 + 1.4 * sin(pi * u**0.55) + (0 if lite else 0.8 * smooth((u - 0.7) / 0.25)) + (0.9 if s > 0 else 0) * smooth((86 - z) / 20) - (0.6 if i in (0, wide - 1) else 0)
+                    # The roll grows softly out of the closed front.
+                    lift = 0.5 + (lift - 0.5) * smooth((z - 58) / 11) if not lite else lift
+                    if not lite:
+                        # Its top end tucks under the collar.
+                        lift -= 2.6 * smooth((z - collar + 21.5) / 3) * smooth((27 - x) / 5)
+                    px, py, pz = on(s * x - shift, z, lift + (1.1 if s > 0 and not lite else 0) * smooth((74 - z) / 10))
+                    row.append((px, py, pz))
+                face.append(row if s > 0 else row[::-1])
+                p, q = row[-2], row[-1]
+                edge.append(tuple(0.5 * (a + b) for a, b in zip(p, q)))
+            sheet('Notched lapel', cloth, face, 4)
+            if not lite:
+                top = face[-2] if s > 0 else face[-2][::-1]
+                self.stitch(color, [(x, y + 0.15, z) for x, y, z in edge[6:-2] + top[-2:5:-1]])
+
+        # The collar falls from the neck and ends above the lapel with one clear notch.
+        steps = 40 if lite else 200
+        fall = 6 if lite else 14
+
+        def across(x, z):
+            return angle(x, girth(z)[0])
+
+        # From the front end to the nape: the roll line (angle, z), then the free edge.
+        course = []
+        for near, far in (
+            ((None, -21.5), (27.0, -18.0)),
+            ((None, -12.5), (30.4, -14)),
+            ((None, -5.5), (33.6, -9.8)),
+            ((None, 0.2), (37.4, -7.0)),
+            ((1.24, 1.3), (1.3, -6.8)),
+            ((1.85, 1.3), (1.85, -7.4)),
+            ((2.5, 1.3), (2.5, -10)),
+            ((pi, 1.3), (pi, -11.8)),
+        ):
+            z, h = collar + near[1], collar + far[1]
+            course.append((near[0] or across(girth(z)[2] - 0.3, z), z, across(far[0], h) if far[0] > 4 else far[0], h))
+        half = spline(course, steps // 2 + 1)
+        # In front both edges are straight lines on the chest, whatever the slope under them.
+        for row, t in zip(half, np.linspace(0, 7, len(half))):
+            if t < 3:
+                row[0] = across(girth(row[1])[2] - 0.3, row[1])
+                row[2] = across(np.interp(t, (0, 1, 2, 3), (27.0, 30.2, 33.6, 37.4)), row[3])
+        # Ease the bend where the front turns around the neck.
+        for _ in range(1 if lite else 26):
+            half[1:-1] = (half[:-2] + 2 * half[1:-1] + half[2:]) / 4
+        path = [(1, *row) for row in half] + [(-1, *row) for row in half[-2::-1]]
+        rows, hem = [], []
+        for i in range(-1, fall + 3):
+            u = min(1, max(0, i / fall))
+            lift = (0.7 + 1.6 * sin(pi / 2 * min(1, u / 0.3)) - (0 if lite else 1.2) * smooth((u - 0.35) / 0.6) if i < fall else 1.6 if lite else 0.9) - (2 if i < 0 else 1.3 if i == fall + 1 else 3.6 if i == fall + 2 else 0)
+            crown = 1.3 * exp(-((u / 0.14) ** 2)) if i >= 0 else 0
+            ring = []
+            for s, a, z, b, h in path:
+                height = min(collar + 1.45, z + (h - z) * u)
+                w, d, _ = girth(height)
+                x, y, top = drape(w + lift, d + lift, a + (b - a) * u, height)
+                ring.append((s * x, y, top + 0.45 * lift + crown))
+            if i == fall - 1:
+                hem = ring
+            # Folded ends in front, where the notch shows the thickness.
+            ends = [(x, y - sink, top - 0.2) for (x, y, top), sink in ((ring[0], 3.2), (ring[0], 1.6), (ring[-1], 1.6), (ring[-1], 3.2))]
+            rows.append(ends[:2] + ring + ends[2:])
+        self.surface('Open coat', color, rows, caps=False, wrap=False)
+        if not lite:
+            self.stitch(color, [(x * 1.004, y * 1.004 + 0.1, z + 0.1) for x, y, z in hem[1:-1]])
+            for s in (-1, 1):
+                edge = [z for z in np.linspace(-31, 32 if s < 0 else 17.5, 48)]
+                self.stitch(color, [on(s * (girth(z)[2] + 1.9), z, 0.1) for z in edge])
+            self.stitch(color, [on(lap(z) + 1.9, z, 1.62 * smooth((z - 15) / 9) + 0.1) for z in np.linspace(18, 61, 44)])
+
+        for z in (57, 37):
+            x, y, z = on(-1.4, z, 1.7)
+            self.bean('Horn', '4a3a2f', (x, y + 0.5, z), (3.3, 1.3, 3.3), 16)
+            if lite:
+                self.bean('Horn', '2a211c', (x, y + 1.4, z), (1.6, 0.55, 1.6), 10)
+                continue
+            self.trim('Horn', '5b4738', [(x + 2.6 * cos(tau * i / 24), y + 1.25, z + 2.6 * sin(tau * i / 24)) for i in range(25)], 0.55, detail=1)
+            for i in range(4):
+                a = tau * (i + 0.5) / 4
+                self.bean('Horn', '17110e', (x + 0.95 * cos(a), y + 1.6, z + 0.95 * sin(a)), (0.42, 0.4, 0.42), 10)
+
+        def patch(x0, x1, z0, z1, slant=0):
+            face = []
+            for v in (0, 0.05, 0.3, 0.6, 0.92, 1):
+                row = []
+                for i in range(13):
+                    u = i / 12
+                    x = x0 + (x1 - x0) * u
+                    row.append(on(x, z0 + (z1 - z0) * v + slant * (x - x0), 0.4 if i in (0, 12) or v in (0, 1) else 1.0))
+                face.append(row)
+            sheet('Notched lapel', cloth, face)
+
+        patch(24, 45, -7.4, 3.6, 0.06)
+        patch(-45, -24, -7.4, 3.6, -0.06)
+        # Welt pocket on the chest.
+        patch(31, 46, 95, 100.8, 0.12)
+
+    def stitch(self, color, path):
+        """Tonal topstitching: a thread that dives under the cloth between stitches."""
+        p = np.array(path, dtype=float)
+        far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        points, sizes = [], []
+        for k in range(int(far[-1] / 2.1)):
+            for step, sink, wide in ((0.0, 0.5, 0.04), (0.15, 0.0, 0.24), (0.75, -0.1, 0.3), (1.35, 0.0, 0.24), (1.5, 0.5, 0.04)):
+                x, y, z = (np.interp(2.1 * k + step, far, p[:, i]) for i in range(3))
+                away = hypot(x, y) or 1
+                points.append((x - sink * x / away, y - sink * y / away, z))
+                sizes.append(wide)
+        self.trim('Stitch', '%02x%02x%02x' % tuple(min(255, int(int(color[i:i + 2], 16) * 1.35 + 12)) for i in (0, 2, 4)), points, sizes, n=5, detail=1)
+
+    def sleeve(self, s, layer, color):
         t, r = str(s), self.scale
+        fit = knit_fit(bool(layer)) if self.small and self.lite else None
         upper = self.rig['Sleeve' + t]['pivot']
         x, _, elbow = self.rig['Forearm' + t]['pivot']
         hand = self.rig['Cup' if s > 0 else 'Palm-1']['pivot']
         reach, rise = elbow - hand[2], upper[2] - elbow
-        cuff = '806051' if self.small else '3e494e'
         self.at(layer + 'Sleeve' + t, (x, 0, elbow))
+        # The wrist sits a little outside the elbow.
+        tilt, wide = (4.5, 1.6) if self.small else (2, 0)
         rows = [
-            (-reach + 17, 13, 14, s * 2, 12),
-            (-reach + 18, 15, 16, s * 2, 12),
-            (-reach + 27, 15.5, 16.5, s * 2, 10),
+            (-reach + 17, 13 + wide, 14 + wide, s * tilt, 13),
+            (-reach + 18, 15 + wide, 16 + wide, s * tilt, 13),
+            (-reach + 27, 15.5 + wide, 16.5 + wide, s * (1 + tilt / 2), 10.5),
             (-reach + 32, 17.5, 19, s * 2, 9.5),
             (-reach + 41, 17, 18.5, s * 2, 7),
             (-35, 19, 20, s * 2, 4),
@@ -833,13 +892,28 @@ class Model:
             (24, 20, 21.4, -s * 3, 1),
             (35, 19.8, 21.4, -s * 5.2, 1.5),
             (rise * 0.68, 20, 22, -s * 10.8, 3),
-            (rise - 13, 18.5, 20, -s * 18, 3),
-            (rise - 6, 16, 18, -s * 20.8, 2),
-            (rise + 1, 13, 15, -s * 24.7, 1),
-            (rise + 5, 8.5, 10, -s * 30, 1),
-            (rise + 8, 2, 3, -s * 36, 1),
+            *(
+                [
+                    (rise - 13, 18.5, 20, -s * 18, 3),
+                    (rise - 6, 16, 18, -s * 20.8, 2),
+                    (rise + 1, 13, 15, -s * 24.7, 1),
+                    (rise + 5, 8.5, 10, -s * 30, 1),
+                    (rise + 8, 2, 3, -s * 36, 1),
+                ]
+                if layer or self.small
+                # The blazer sleeve is set in at the point of the shoulder.
+                else [
+                    (rise - 15, 17.6, 20, -s * 13.5, 2.5),
+                    (rise - 9, 16, 18.5, -s * 15.5, 2),
+                    (rise - 4, 13, 15.5, -s * 18.5, 1),
+                    (rise - 1, 9, 10.5, -s * 22, 1),
+                    (rise + 0.5, 2, 3, -s * 25, 1),
+                ]
+            ),
         ]
-        factor = r * (0.88 if layer else 1)
+        factor = r * (0.88 if layer or self.small else 0.95)
+        # A few broad folds. Small ripples only make the outline nervous.
+        calm = (0.6 if layer or self.small else 0.65) * (1 if self.lite else 0.95)
 
         def creases(x, d, z, a):
             q = z + 5.2 * sin(a + 0.035 * z) + s * x * 0.28 + s * 2
@@ -860,90 +934,172 @@ class Model:
                 pinch = 2.35 * exp(-(((crease + 5.3) / 4.7) ** 2)) - 3.2 * exp(-((crease / 3.6) ** 2))
                 volume += pinch * smooth(0.52 + s * sin(a) * 0.47 + cos(a) * 0.34)
                 volume += 0.31 * welt
+            volume *= calm
             return x + volume * sin(a), d + volume * cos(a), z
 
         def wool(x, d, z):
             q = z + s * x * 0.3 + d * 0.14
             valley = 0.32 * exp(-(((q + 14) / 6) ** 2)) + 0.13 * exp(-(((q - 15) / 5) ** 2))
+            if fit:
+                # A shallow, local occlusion tint on the inner seam.
+                # Follow the knit bias, leaving the outer arc unpainted.
+                inside = smooth((s * x + 7) / 20)
+                crease = (z + fit.bias * d + 1) / (fit.fold_width * 1.5)
+                valley = max(valley * fit.shadow, fit.contact * inside * exp(-crease**2))
             return tuple(c * (1 - valley) for c in rgb(color))
 
-        self.loft(
+        detail = (3 if not layer and not self.small else 2) if self.lite else 7
+        if fit:
+            # Keep the original sections and halve the spacing only
+            # where the outside of the elbow stretches during a wave.
+            rows = [row for i, row in enumerate(interpolate(rows, 4))
+                    if i % 2 == 0 or abs(row[0]) < 30]
+            detail = 1
+        sleeve = self.loft(
             'Dolman',
             wool,
             [(z, w * factor, d * factor, u * r, v) for z, w, d, u, v in rows],
-            n=24,
-            detail=3 if not layer and not self.small else 2,
+            n=24 if self.lite else 120,
+            detail=detail,
             power=0.96,
             warp=creases,
         )
+        if not (layer or self.small or self.lite):
+            for i in range(3):
+                z, a = -reach + 21.5 + 4.4 * i, s * 0.95
+                p = creases(s * tilt * r * 0.8 + 15.3 * factor * sin(a), 12 + 16.3 * factor * cos(a), z, a)
+                self.bean('Horn', '4a3a2f', (p[0] + 0.5 * sin(a), p[1] + 0.5 * cos(a), p[2]), (1.7, 1.2, 1.7), 14)
+        return sleeve
+
+    def arm(self, s, layer, color):
+        self.sleeve(s, layer, color)
+        t = str(s)
+        hand = self.rig['Cup' if s > 0 else 'Palm-1']['pivot']
+        cuff = '806051' if self.small else '3e494e'
         self.at(layer + 'Forearm' + t, (hand[0], -hand[1], hand[2]))
-        self.loft('Wrist', self.skin, [(-2, 6, 7), (5, 7.3, 8), (24, 9, 9, -s * 2, -4)], n=16)
-        if self.small and not layer:
-            self.loft(
-                'Linen cuff',
-                'efe3cb',
-                [
-                    (4.2, 8.3, 8.7, 0, -0.5),
-                    (4.8, 9.0, 9.55, 0, -0.5),
-                    (10.4, 9.45, 10.1, 0, -1),
-                    (12, 9.0, 9.4, 0, -1),
-                ],
-                n=20,
-            )
+        self.loft('Wrist', self.skin, [(3, 5.3, 6.2), (8, 5.9, 6.8), ((24, 8.6, 8.9, -s * 2, -4) if self.lite else (17, 6.4, 7, 0, -1.6))], n=16)
+        if self.small and not layer and (s > 0 or self.lite):
             self.loft(
                 'Bangle',
-                'c69a62',
-                [(5.9, 9.1, 9.5, 0, -0.5), (6.6, 9.7, 10.25, 0, -0.5), (7.5, 9.35, 9.9, 0, -0.65)],
+                'a67236' if self.lite else 'c69a62',
+                [(5.0, 9.2, 10.0, 0, -0.6), (5.8, 9.8, 10.6, 0, -0.6), (6.7, 9.4, 10.2, 0, -0.7)],
                 n=20,
             )
+        # Her sweater and his roll neck end in a ribbed wristband.
+        ribbed = not self.lite
+        slim = (0.86 if self.small else 1.02) if layer else 0.9 if self.small else 0.96
         self.loft(
             'Cuff',
-            cuff if layer else ('46463e' if self.small else '2b292a'),
+            cuff if layer else (color if self.small else 'd7bea3'),
             [
-                (9, 11 * r, 12 * r, 0, -1),
-                (10, 13 * r, 13.5 * r, 0, -1),
-                (19, 14 * r, 15 * r, 0, -2),
-                (21, 12 * r, 12 * r, 0, -2),
+                (8.4, 10.6 * slim, 11.4 * slim, 0, -1),
+                (9.2, 12 * slim, 12.8 * slim, 0, -1),
+                (16, 12.2 * slim, 13 * slim, 0, -1.6),
+                (20, 11 * slim, 11.8 * slim, 0, -2),
+                (24, 8.6 * slim, 9.4 * slim, 0, -2),
             ],
-            n=20,
+            n=160 if ribbed else 20,
+            detail=4 if ribbed else 2,
+            warp=(lambda x, d, z, a: (x * (1 + 0.022 * cos(26 * a) * smooth((19 - z) / 4)), d * (1 + 0.022 * cos(26 * a) * smooth((19 - z) / 4)), z)) if ribbed else None,
         )
 
     def hand(self, s):
         key = 'Cup' if s > 0 else 'Palm-1'
         x, y, z = self.rig[key]['pivot']
         self.at(key, (x, -y, z))
-        self.bean('Palm', self.skin, (0, 0, 1.8), (5.85, 9.0, 9.2))
-        for index, length in enumerate((12.4, 15.8, 13.1, 8.1)):
-            d = 6.35 - 4.18 * index
-            bend = (1.1, 0.25, -0.18, -1.02)[index]
-            finger = self.trim(
-                'Fingertip',
-                self.skin,
-                [
-                    (s * 2, d, -2),
-                    (s * 2.7, d + bend * 0.31, -7),
-                    (s * 1.8, d + bend * 0.82, -length - 1),
-                    (s * 0.4, d + bend, -length - 3),
-                    (-s * 0.3, d + bend * 0.73, -length - 3.6),
-                ],
-                [2.25, 2.12, 1.88, 1.52, 0.46],
-                n=10,
-            )
-            finger['digit'] = index
-        self.trim(
-            'Thumb',
-            self.skin,
-            [(-s * 1, 5, 7), (-s * 3, 9, 2), (-s * 6, 10, -4), (-s * 7, 9, -7)],
-            [3.3, 3.54, 2.95, 1.36],
-            n=12,
+        # One continuous skin: palm, knuckles, webbing and digits. Solved for the
+        # right hand, whose palm faces -x, then mirrored.
+        lengths, spread = (13.6, 15.8, 14.4, 10.8), 5.05
+        digits = []
+        for index, length in enumerate(lengths):
+            d = 7.5 - spread * index
+            fan = (1.1, 0.3, -0.4, -1.3)[index]
+            curl = (0.55, 0.8, 1.0, 1.2)[index]
+            size = 0.9 if index == 3 else 1
+            path = [
+                (0.9, d * 0.92, -1.5),
+                (1.7 - 0.9 * curl, d + fan * 0.6, -6 - length * 0.42),
+                (0.9 - 2.6 * curl, d + fan, -5.6 - length * 0.8),
+                (0.2 - 4.0 * curl, d + fan, -4.9 - length),
+            ]
+            # Leave a channel between adjacent digits on the mobile
+            # distance grid. A shared cell otherwise joins fingertips
+            # and leaves a hole in the web when the fingers spread.
+            if self.lite:
+                size *= 0.9
+            digits.append((path, [g * size for g in (2.95, 2.62, 2.42, 2.2)]))
+        thumb = (
+            [(-1.0, 4.6, 7), (-3.0, 8.8, 2.5), (-5.0, 11.6, -3), (-6.4, 11.9, -8.6)],
+            [3.7, 3.9, 3.05, 2.55],
         )
+
+        def digit(q, path, sizes, k=1.1):
+            f = capsule(q, path[0], path[1], sizes[0], sizes[1])
+            for (a, b), (g, h) in zip(list(pairwise(path))[1:], list(pairwise(sizes))[1:]):
+                f = join(f, capsule(q, a, b, g, h), k)
+            return f
+
+        def palm(q):
+            f = ellipsoid(q, (0.2, 0, 1.5), (5.0, 10.4, 9.4))
+            f = join(f, ellipsoid(q, (-1.7, 5.4, 1.6), (4.5, 5.2, 6.2)), 3)
+            f = join(f, ellipsoid(q, (-1.4, -5.4, 3.4), (4.2, 4.6, 7.2)), 3)
+            squash = np.array([1, 0.87, 1])
+            return join(f, capsule(q * squash, (0, -0.2, 6), (0, -0.4, 13 if self.lite else 8.4), 6.3, 6.5 if self.lite else 5.6), 5)
+
+        def field(q):
+            f = palm(q)
+            fingers = [digit(q, *part) for part in digits]
+            web = fingers[0]
+            for other in fingers[1:]:
+                web = join(web, other, 0.45)
+            return join(join(f, web, 3.2), digit(q, *thumb), 3.4)
+
+        verts, faces = isosurface(field, (-13, -15.5, -24), (9, 16.5, 21), 1.1 if self.lite else 0.8)
+        near = np.stack([digit(verts, *part) for part in digits], -1)
+        share = np.exp(-(near - near.min(-1, keepdims=True)) / 0.7)
+        order = (share * np.arange(4)).sum(-1) / share.sum(-1)
+        opposed = np.clip(0.5 + (np.minimum(near.min(-1), palm(verts)) - digit(verts, *thumb)) / 2.4, 0, 1)
+        # Warm knuckles and fingertips, a rosy palm and pale nails.
+        tone = np.tile(np.array(rgb(self.skin)), (len(verts), 1))
+        warm, nail = np.array(rgb('e2806a')), np.array(rgb('ffd9c8'))
+        z = verts[:, 2]
+        tip = 0.32 * np.clip((-z - 11) / 7, 0, 1) + 0.2 * np.exp(-(((z + 4.5) / 2.4) ** 2)) * (verts[:, 0] > 0.6)
+        tip = np.maximum(tip, 0.3 * opposed * np.clip((-z - 1) / 7, 0, 1))
+        tip = np.maximum(tip, 0.16 * (verts[:, 0] < -2.5))
+        tone += (warm - tone) * tip[:, None]
+        for path, sizes in [*digits, thumb]:
+            a, b = np.array(path[-2]), np.array(path[-1])
+            along = (b - a) / np.linalg.norm(b - a)
+            back = np.array([1, 0, 0]) if path is not thumb[0] else np.array([0.45, 0.9, 0])
+            back = back - along * (back @ along)
+            back /= np.linalg.norm(back)
+            q = verts - (b + back * sizes[-1])
+            side = np.cross(along, back)
+            on = ((q @ along) / 1.9) ** 2 + ((q @ side) / 1.45) ** 2 + ((q @ back) / 1.3) ** 2
+            tone += (nail - tone) * (0.75 * np.clip((1.35 - on) / 0.6, 0, 1))[:, None]
+        verts = verts * np.array([s, 1, 1]) * 1.1
+        faces = faces if s > 0 else [f[::-1] for f in faces]
+        data = bpy.data.meshes.new('Palm')
+        data.from_pydata([xyz(v) for v in verts], [], faces)
+        data.polygons.foreach_set('use_smooth', [True] * len(faces))
+        tint = data.color_attributes.new(name='Tint', type='BYTE_COLOR', domain='POINT')
+        tint.data.foreach_set('color', np.column_stack([np.clip(tone, 0, 1), np.ones(len(tone))]).ravel())
+        data.color_attributes.active_color = tint
+        for label, values in (('Digit', order), ('Opposed', opposed)):
+            data.attributes.new(label, 'FLOAT', 'POINT').data.foreach_set('value', values)
+        data.materials.append(self.finishes['skin'])
+        obj = bpy.data.objects.new('Palm', data)
+        obj['finish'] = 'skin'
+        self.collection.objects.link(obj)
+        obj.parent = self.parent
+        obj.location = self.origin
 
     def leg(self, s, layer, pants):
         t, m = str(s), self.small
         x, _, knee = self.rig['Shin' + t]['pivot']
         self.at(layer + 'Thigh' + t, (x, 0, knee))
         upper = self.hip - knee
-        hem = (58 if m else 55) - knee
+        hem = (17 if m else 19) - knee if not layer else (58 if m else 55) - knee
         w = (24 if m else 26) if not layer else 20
         rows = [
             (hem, w - 1, w + 1),
@@ -975,19 +1131,60 @@ class Model:
                 (hem + 12.75, w - 1.12, w + 1.52),
                 (hem + 15, w - 1.25, w + 1.52),
             ]
+            # The long leg narrows towards the shoe.
+            rows = [(z, a * k, b * k) for z, a, b in rows for k in (1 - 0.13 * smooth((4 - z) / 50),)]
+
+        if not layer:
+            # Even steps along the shin keep the cloth free of kinks.
+            at = next(i for i, row in enumerate(rows) if row[0] > hem + 14)
+            low, top = rows[at], rows[at + 1]
+            rows[at + 1:at + 1] = [mix(low, top, k) for k in (0.12, 0.3, 0.52, 0.76)]
 
         def tailor(u, d, z, a):
             flare = smooth((61 - z) / 118) * 5.1 if m and not layer else smooth((-z - 21) / 53) * 0.64
             ripple = (0.305 * sin(5 * a + 0.007 * z) + 0.06 * sin(8 * a - 0.013 * z)) * flare
             tuck = smooth((z - upper + 73) / 46)
-            opening = smooth((hem + 36 - z) / 34) * (d * (0.09 if m else 0.24) - 1) if not layer else 0
+            opening = smooth((hem + 36 - z) / 34) * (d * 0.24 - 1) if not layer else 0
             inset = 3.65 * smooth((-z + 12) / 72) * smooth((-s * u + 1) / 22) if m and not layer else 0
             if m and not layer:
                 across = smooth((36 - z) / 65)
                 pleat = exp(-(((s * u + 14 + 0.06 * z) / 5) ** 2))
-                d += (4.12 * pleat - 1.92 * exp(-(((s * u + 7 + 0.06 * z) / 5) ** 2))) * smooth(d / 15) * across
+                d += 0.3 * (4.12 * pleat - 1.92 * exp(-(((s * u + 7 + 0.06 * z) / 5) ** 2))) * smooth(d / 15) * across
+            if not layer:
+                # Soft breaks behind the knee and above the hem, drag lines from
+                # the crotch, and a pressed crease down his front.
+                ripple += (0.9 if m else 1.3) * exp(-((u / (1.7 if m else 1.9)) ** 2)) * smooth(d / 14)
+                # A few real folds: a round ridge with a crisp valley under it,
+                # starting at one seam and dying out across the leg.
+                for at, slant, wide_, deep, side in (
+                    (
+                        (upper * 0.95, -1.7, 3.8, 1.7, -1),
+                        (upper * 0.76, -1.5, 5.0, 2.3, -1),
+                        (upper * 0.52, -1.1, 4.4, 1.2, -1),
+                        (9, 0.8, 4.6, 2.2, 1),
+                        (-9, 0.55, 4.0, 1.5, 1),
+                        (hem + 26, -0.6, 3.8, 1.9, -1),
+                        (hem + 16, 0.4, 3.0, 1.2, 1),
+                    )
+                    if s > 0
+                    else (
+                        (upper * 0.9, -1.3, 4.6, 2.3, -1),
+                        (upper * 0.74, -1.8, 3.6, 1.3, -1),
+                        (upper * 0.6, -1.4, 4.8, 1.6, -1),
+                        (16, 0.35, 4.0, 1.3, 1),
+                        (-2, 0.65, 4.6, 2.2, 1),
+                        (hem + 32, 0.45, 3.8, 1.7, 1),
+                        (hem + 19, -0.5, 3.2, 1.3, -1),
+                    )
+                ):
+                    if self.lite:
+                        wide_ *= 1.45  # as soft as the coarser phone mesh can hold
+                    q = z - at - slant * s * u + 1.2 * sin(a + at)
+                    ripple += deep * (exp(-((q / wide_) ** 2)) - 0.7 * exp(-(((q + 1.45 * wide_) / (0.75 * wide_)) ** 2))) * smooth(0.45 + side * s * sin(a) * 0.8) * (1 - 0.4 * sin(a) ** 6)
+                # Side seam and inseam.
+                ripple -= 0.7 * (not self.lite) * exp(-(((abs(sin(a)) - 1) / 0.0011) ** 2)) * smooth((z - hem - 1) / 2)
             return (
-                u * (1 - tuck * 0.094) - s * tuck * (4 if m else 2) + (ripple + flare) * sin(a) + s * inset,
+                u * (1 - tuck * 0.094) - s * tuck * (4.6 if m else 4.4) + (ripple + flare) * sin(a) + s * inset,
                 d * (1 - tuck * 0.16) + (ripple + flare) * cos(a),
                 z + opening + (0.21 * ripple * smooth((-z - 36) / 22) if m else 0),
             )
@@ -1009,7 +1206,20 @@ class Model:
                 return mix(rgb('70422f' if m else '1b1919'), rgb(pants), fold * weave)
 
             drape = 0.73 if m else 0.9
-            self.loft('Wide leg', textile, rows, n=32, detail=1, power=drape, warp=tailor, caps=False)
+            self.loft('Wide leg', textile, rows, n=40 if self.lite else 192, detail=3 if self.lite else 7, power=drape, warp=tailor, caps=False)
+            if not self.lite:
+                table = np.array(rows)
+
+                def sew(points):
+                    path = []
+                    for a, z in points:
+                        rx, ry = np.interp(z, table[:, 0], table[:, 1]), np.interp(z, table[:, 0], table[:, 2])
+                        path.append(tailor(rx * signed(sin(a), drape), ry * signed(cos(a), drape), z, a))
+                    self.stitch('6a3c29', path)
+
+                # Tonal topstitching round her hem.
+                if m:
+                    sew([(a, hem + 9) for a in np.linspace(0, tau, 120)])
             self.loft(
                 'Facing',
                 '875337' if m else '191818',
@@ -1094,7 +1304,7 @@ class Model:
             )
         self.trim('Heel loop', 'cbaf8f', [(0, -14, 18), (0, -15, 28), (0, -11, 28), (0, -11, 22)], 1.8)
 
-    def mobile(self):
+    def mobile(self, bake=True):
         # The room owns all props. Only the three timed bathing/watering
         # particle layers are part of the actor timeline.
         base = (0, 0, self.hip + 3)
@@ -1111,4 +1321,4 @@ class Model:
             else:
                 for i in range(9):
                     self.bean('Drop', 'e8f6f7', (7 * sin(i * 4), i * 3, -i * 11), (2.4, 2.4, 4), 6)
-        export(self.name, self.rig['Body'], int(self.small), self.collection, self.rig, output=OUTPUT)
+        export(self.name, self.rig['Body'], int(self.small), self.collection, self.rig, output=OUTPUT, bake=bake)

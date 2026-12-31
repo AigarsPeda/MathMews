@@ -81,7 +81,9 @@ for (const action of ['next', 'retry', 'home', 'failure-path', 'swipe']) {
     onContinue: () => calls.push('continue'), onGoHome: () => calls.push('home') };
   let sheet = view.render('ResultOverlay', props);
   const buttons = nodes(sheet.props.children(600)).filter(node => ['Pressable', 'PuzzleButton'].includes(node.type));
-  const press = action === 'swipe' ? sheet.props.onClose : buttons[['home', 'failure-path'].includes(action) ? 1 : 0].props.onPress;
+  assert.deepEqual(buttons.map(button => button.type), ['Pressable', 'PuzzleButton'], 'The path exit sits above the fixed primary action');
+  const target = ['home', 'failure-path'].includes(action) ? 'Pressable' : 'PuzzleButton';
+  const press = action === 'swipe' ? sheet.props.onClose : buttons.find(button => button.type === target).props.onPress;
   press();
   press();
   assert.deepEqual(calls, [], `${action} must wait for the sheet to close`);
@@ -273,7 +275,8 @@ for (const [action, reducedMotion] of [['next-level', false], ['next-level', tru
     onContinue: callback(continueCallback, env), onGoHome: env.exitPuzzle };
   let sheet = view.render('ResultOverlay', props);
   const buttons = nodes(sheet.props.children(600)).filter(node => ['Pressable', 'PuzzleButton'].includes(node.type));
-  buttons[action === 'next-level' ? 0 : 1].props.onPress();
+  const label = action === 'next-level' ? props.continueLabel : props.secondaryLabel;
+  buttons.find(button => button.props.accessibilityLabel === label).props.onPress();
   assert.equal(routes.length, 0, 'Both completion actions wait for the sheet to close');
   assert.deepEqual(advances, [], 'The level transition waits for dismissal');
   sheet = view.render('ResultOverlay', props);

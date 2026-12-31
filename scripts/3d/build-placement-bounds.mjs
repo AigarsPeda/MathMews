@@ -244,8 +244,14 @@ export function derivePlacementBounds() {
   }
   return result;
 }
+// Keep the detailed editor geometry out of the game's initial JS heap.
+// One string per shape lets the editor decode just the models it touches.
+export function encodePlacementBounds(result) {
+  const round = (_key,value) => typeof value === 'number' ? Math.round(value*1e6)/1e6 : value;
+  return JSON.stringify(result,(key,value) => key === 'placementBoxes' ? JSON.stringify(value,round) : round(key,value))+'\n';
+}
 if (process.argv[1]===fileURLToPath(import.meta.url)) {
   const result = derivePlacementBounds();
-  fs.writeFileSync(path.join(root,'constants/room-placement-bounds.json'),JSON.stringify(result,(_key,value)=>typeof value==='number'?Math.round(value*1e6)/1e6:value)+'\n');
+  fs.writeFileSync(path.join(root,'constants/room-placement-bounds.json'),encodePlacementBounds(result));
   console.log(`Audited ${Object.keys(result).length} placeable models; added per-part colliders to ${Object.values(result).filter(m=>m.collisionBoxes).length} static models.`);
 }

@@ -4,7 +4,7 @@
   "touchdown": 0.70,
   "hindTouchdown": 0.82,
   "walkReady": 0.88,
-  "gravity": 38,
+  "gravity": 34.36,
   "horizontalSpeed": 8.5,
   "minDuration": 0.65,
   "maxDuration": 1.50

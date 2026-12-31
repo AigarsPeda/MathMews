@@ -241,7 +241,15 @@ test('shelves, dressers, counters and beds accept their everyday contents at a c
   }
   const dresser = surfaceRoom('bedroomDresser', 'japaneseCandle', false, true);
   const dresserTop = NATIVE_MODEL_CATALOG[dresser.owner.modelId].supportSurfaces.find(s => s.kind === 'top');
-  const byVase = dresser.resolver.preview('guest', dresser.pointAt(.18, -.1, dresserTop));
+  // Aim the candle's base at the vase. The drag anchor is above the
+  // surface and moves with the height of the purchased candle.
+  const atVase = transformRoomObject(dresser.child, [
+    dresser.owner.position[0] + .18 * dresser.owner.scale,
+    dresser.owner.position[1] + dresserTop.max[1] * dresser.owner.scale + .002
+      - NATIVE_MODEL_CATALOG.japaneseCandle.min[1] * dresser.child.scale,
+    dresser.owner.position[2] - .1 * dresser.owner.scale,
+  ]);
+  const byVase = dresser.resolver.preview('guest', anchor(atVase));
   assert.equal(byVase.accepted, false, 'The built-in vase occupies this part of the dresser');
   const bed = surfaceRoom('bedroomDoubleBed','japaneseCandle');
   assert.equal(bed.resolver.drop('guest',bed.center).accepted,false,'A candle needs a hard surface');
@@ -263,4 +271,58 @@ test('a ball can rest on an equipped pet bed without starting the sofa chase', (
   const saved = buildNativeRoomWorld(options), ball = saved.objects.find(o => o.instanceId === 'ball');
   assert.equal(hasRoomItemSupport(ball, saved.objects), true);
   assert.equal(load('@/utils/native-room-world').findSofaBallPlay(ball, saved), undefined);
+});
+
+test('overhead taps, drag samples and drops agree on a raised support', () => {
+  const resolver = createRoomPlacementResolver(world, ['lamp'], true);
+  const drag = createRoomDragPlacement(lamp, world.objects, width, .75, ['lamp'], true);
+  const target = roomItemAnchor(resting, width, true);
+  const preview = resolver.preview('lamp', target, .75, undefined, false);
+  const drop = resolver.drop('lamp', target, { zoom: .75 });
+  assert.equal(drop.accepted, true);
+  for (const result of [preview, drag(target), drop]) {
+    assert.equal(result.object.supportId, table.instanceId);
+    assert.ok(hasRoomItemSupport(result.object, world.objects));
+    close(roomItemAnchor(result.object, width, true), target);
+    close(anchor(result.object), anchor(resting));
+  }
+  const away = roomItemAnchor(lamp, width, true);
+  const exit = drag(away);
+  assert.equal(exit.object.supportId, undefined);
+  close(roomItemAnchor(exit.object, width, true), away);
+});
+
+test('overhead drag anchors survive rug entry and exit, and wall drops reload from side offsets', () => {
+  const layout = { width, height: 420, petSize: 80, sizeScale: 1, toys: [] };
+  const room = buildNativeRoomWorld({ ...layout, decorations: [
+    { decorationId: 'chairRockingOak', instanceId: 'chair', offset: { x: 0, y: 0 } },
+    { decorationId: 'carpetRound', instanceId: 'rug', offset: { x: 0, y: 0 }, scale: 2.2 },
+  ] });
+  const chair = room.objects[0];
+  const overhead = object => roomItemAnchor(object, width, true);
+  const floor = { x: 170, y: 120 };
+  const away = createRoomDragPlacement(chair, room.objects, width, 1, [], true)(floor).object;
+  assert.equal(away.rugLift, undefined);
+  close(overhead(away), floor);
+  const returned = createRoomDragPlacement(away, room.objects, width, 1, [], true)(overhead(chair)).object;
+  assert.ok(returned.rugLift > 0);
+  close(overhead(returned), overhead(chair));
+  close(anchor(returned), anchor(chair));
+
+  for (const wallFlipped of [false, true]) {
+    const sign = wallFlipped ? -1 : 1;
+    const decorations = [{ instanceId: 'window', decorationId: 'windowOakWide', wallFlipped, offset: { x: sign * .6, y: -.35 } }];
+    const scene = buildNativeRoomWorld({ ...layout, decorations });
+    const frame = scene.objects[0], start = overhead(frame);
+    const target = { x: start.x + sign * 3, y: start.y + 5 };
+    const drag = createRoomDragPlacement(frame, scene.objects, width, 1, [], true)(target);
+    const drop = createRoomPlacementResolver(scene, ['window'], true).drop('window', target, { snapInsideWalls: false });
+    assert.equal(drop.accepted, true);
+    for (const { object } of [drag, drop]) {
+      assert.equal(object.position[frame.wallAxis], frame.position[frame.wallAxis]);
+      close(overhead(object), target);
+    }
+    const saved = buildNativeRoomWorld({ ...layout, decorations, livePositions: { window: anchor(drop.object) } });
+    close(overhead(saved.objects[0]), target);
+  }
 });

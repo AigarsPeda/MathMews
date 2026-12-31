@@ -31,8 +31,10 @@ jobs:
         run: |
           mkdir -p _site
           cp docs/index.html docs/privacy.html docs/support.html docs/delete-account.html docs/site.css docs/site.js _site/
-          mkdir -p _site/lv _site/assets
+          mkdir -p _site/lv _site/ru _site/assets
           cp docs/lv/index.html docs/lv/privacy.html docs/lv/support.html docs/lv/delete-account.html _site/lv/
+          cp docs/ru/index.html docs/ru/privacy.html docs/ru/support.html docs/ru/delete-account.html _site/ru/
+          cp docs/sitemap.xml _site/
           cp docs/assets/cat.png _site/assets/
           touch _site/.nojekyll
 

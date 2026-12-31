@@ -26,6 +26,7 @@ const mocks = {
 function load(id) {
   if (id in mocks) return mocks[id];
   if (modules.has(id)) return modules.get(id).exports;
+  if (/\.(png|webp)$/.test(id)) return id;
   const file = id.replace('@/', '') + '.ts', module = { exports: {} }; modules.set(id,module);
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
     { module, exports: module.exports, require: load, Math, performance: { now: () => now } }); return module.exports;

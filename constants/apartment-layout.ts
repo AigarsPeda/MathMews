@@ -68,4 +68,8 @@ export const RETURNS = PLAN_ROOMS.flatMap(({ x, z, backWidth }) => {
   return [[left, top, left + backWidth, top]];
 });
 
+// Keep door gaps and the kitchen return identical for navigation and animation.
+export const APARTMENT_WALL_BOUNDS = [...PARTITIONS, ...RETURNS, KIDS_CABINET, ...OUTLINE.map((a, i) => [...a, ...OUTLINE[(i + 1) % OUTLINE.length]])]
+  .map(([x, z, endX, endZ]) => [Math.min(x, endX), Math.min(z, endZ), Math.max(x, endX), Math.max(z, endZ)]);
+
 export type ApartmentFloor = Pick<typeof PLAN_ROOMS[number], 'id' | 'social' | 'width' | 'depth' | 'left' | 'top' | 'x' | 'z'>;

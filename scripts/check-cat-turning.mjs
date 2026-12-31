@@ -25,6 +25,25 @@ let slots=[],cursor=0,effects=[],draw,asset,animator,rootTransform=new Transform
 const rootEntity={root:true};
 let crossfadeEnabled=false, animatedNodes;
 let deferredNotifications=null;
+let planLatency = 0, resultLatency = 0, clock = 0, pendingPlans = [], pendingResults = [];
+let onPlanTime;
+export function delayCatPlans(seconds, solveSeconds = 0, measure) {
+  planLatency = seconds;
+  resultLatency = solveSeconds;
+  onPlanTime = measure;
+}
+// The solver has already sampled occupants when it starts working. Delay
+// publication separately to exercise stale answers while the scene moves.
+function sharedValue(value) {
+  if (!resultLatency) return { value };
+  return {
+    get value() { return value; },
+    set value(next) {
+      if (next?.occupants && (next.legs || next.packed)) pendingResults.push({ due: clock + resultLatency, run: () => { value = next; } });
+      else value = next;
+    },
+  };
+}
 function world(i) { return new Transform(multiply(parents.has(i)?world(parents.get(i)).data:rootTransform.data,locals[i].data)); }
 const transforms={createIdentityMatrix:()=>new Transform(),
   getWorldTransform:e=>e.root?rootTransform:world(e.i), getTransform:e=>e.root?rootTransform:locals[e.i],
@@ -33,7 +52,15 @@ function memo(fn,deps) { const i=cursor++,old=slots[i];if(!old||deps.some((v,k)=
 const mocks={
   react:{useMemo:memo,useCallback:(fn,deps)=>memo(()=>fn,deps),useRef:v=>memo(()=>({current:v}),[]),
     useEffect(fn,deps) { const i=cursor++,old=slots[i];if(!old||deps.some((v,k)=>!Object.is(v,old.deps[k]))){slots[i]={deps};effects.push(fn);} }},
-  'react-native-worklets-core':{useSharedValue:v=>memo(()=>({value:v}),[]),Worklets:{createRunOnJS:fn=>(...args)=>{
+  'react-native-worklets-core':{useSharedValue:v=>memo(()=>sharedValue(v),[]),Worklets:{createRunOnJS:fn=>(...args)=>{
+    if (planLatency && args[4]?.legs) {
+      pendingPlans.push({ due: clock + planLatency, run: () => {
+        const start = performance.now();
+        fn(...args);
+        onPlanTime?.(performance.now() - start);
+      } });
+      return;
+    }
     if(deferredNotifications)deferredNotifications.push(()=>fn(...args));else fn(...args);
   }}},
   'react-native-filament':{useModel:()=>({state:'loaded',asset,rootEntity}),useAnimator:()=>animator,
@@ -60,9 +87,20 @@ export function openAnimatedModel(file, initial) {
   model=JSON.parse(bytes.subarray(20,20+length));parents=new Map();model.nodes.forEach((node,i)=>node.children?.forEach(child=>parents.set(child,i)));
   read=index=>{const a=model.accessors[index],v=model.bufferViews[a.bufferView],width={SCALAR:1,VEC3:3,VEC4:4}[a.type];
     return Array.from({length:a.count},(_,row)=>Array.from({length:width},(_,k)=>binary.readFloatLE((v.byteOffset??0)+(a.byteOffset??0)+row*(v.byteStride??width*4)+k*4)));};
-  const channels=model.animations.map(animation=>animation.channels.map(channel=>{const s=animation.samplers[channel.sampler];return {...channel,times:read(s.input).flat(),output:read(s.output)};}));
+  // Decode only the clips exercised by this actor instance.
+  const decoded=[];
+  function channels(index) {
+    const animation=model.animations[index];
+    return decoded[index]??=animation.channels.map(channel=>{
+      const sampler=animation.samplers[channel.sampler];
+      return {...channel,times:read(sampler.input).flat(),output:read(sampler.output)};
+    });
+  }
   animator={getAnimationCount:()=>model.animations.length,getAnimationName:i=>model.animations[i].name,
-    getAnimationDuration:i=>Math.max(...channels[i][0].times),applyCrossFade(index,time,alpha){
+    getAnimationDuration:i=>{
+      const animation=model.animations[i], input=animation.samplers[animation.channels[0].sampler].input;
+      return model.accessors[input].max?.[0]??Math.max(...read(input).flat());
+    },applyCrossFade(index,time,alpha){
       if(!crossfadeEnabled)return;
       const current=animatedNodes;this.applyAnimation(index,time);const previous=animatedNodes;
       animatedNodes=current.map((node,i)=>{
@@ -80,7 +118,7 @@ export function openAnimatedModel(file, initial) {
     },updateBoneMatrices(){},
     applyAnimation(index,time) {
       const nodes=model.nodes.map(n=>({...n}));
-      for(const channel of channels[index]) {
+      for(const channel of channels(index)) {
         const {times,output}=channel;let end=times.findIndex(t=>t>=time);if(end<0)end=times.length-1;
         const start=Math.max(0,end-1),t=start===end?0:Math.max(0,Math.min(1,(time-times[start])/(times[end]-times[start])));
         let next=output[end];if(channel.target.path==='rotation'&&output[start].reduce((s,v,k)=>s+v*next[k],0)<0)next=next.map(v=>-v);
@@ -103,7 +141,7 @@ const idle={kind:'segment',segment:{assetKey:'idle',loop:true}},walking={kind:'s
 const pawNames=['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'];
 // The harness supplies the hook dispatcher and effects for this render.
 // eslint-disable-next-line react-hooks/rules-of-hooks
-function render(props) { cursor=0;effects=[];NativeCatActor({model:useCatModel(props.skinId),...props});effects.forEach(fn=>fn()); }
+function render(props) { cursor=0;effects=[];NativeCatActor({model:useCatModel(props.skinId),...props});effects.forEach(fn=>fn());return draw; }
 function point(name) { return world(asset.getFirstEntityByName(name).i).translation; }
 const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
@@ -242,10 +280,11 @@ for(const skin of ['orange','grey','white']) {
   console.log(`Verified ${skin}: turn-to-walk overlap, short strides, fixed first contacts, continuous touchdowns, mid-handoff pause and interruptions at 30/60/120 FPS.`);
   slots=[];rootTransform=new Transform();
   {
-    const room={width:390,height:420,catScale:.8,radius:.3,home:[0,FLOOR_Y,0],objects:[]},a=[.3,FLOOR_Y,0],b=[.6,FLOOR_Y,0],end=[1.6,FLOOR_Y,0];
+    // Leave space for a full stride plus the landing blend after the hop.
+    const room={width:390,height:420,catScale:.8,radius:.3,home:[0,FLOOR_Y,0],objects:[]},a=[.3,FLOOR_Y,0],b=[.6,FLOOR_Y,0],end=[1.8,FLOOR_Y,0];
     render({active:true,world:room,playback:idle});draw({timeSinceLastFrame:1/60});
     const legs=[{kind:'walk',path:[room.home,a],duration:.4},{kind:'hop',path:[a,b],duration:.9,arcHeight:.2},{kind:'walk',path:[b,end],duration:.9}];
-    render({active:true,world:room,playback:walking,activityKey:'launch-hop-walk',travel:{path:[room.home,a,b,end],distance:1.6,duration:2.2,jump:false,legs}});
+    render({active:true,world:room,playback:walking,activityKey:'launch-hop-walk',travel:{path:[room.home,a,b,end],distance:end[0],duration:2.2,jump:false,legs}});
     for(let frame=0;frame<180;frame++) {
       draw({timeSinceLastFrame:1/60});
       const state=slots.find(s=>s?.value?.value?.turnLeg!==undefined).value.value;
@@ -302,7 +341,11 @@ for(const skin of ['orange','grey','white']) {
         assert.equal(state.turnLeg,1,'The hop approach uses the signed stepping turn');
         const progress=(state.elapsed-.6)/turnDuration,c=Math.cos(state.turnFrom),s=Math.sin(state.turnFrom);
         pawNames.forEach((name,i)=>{
-          const p=catTurnPaw(state.turnNeutral[i],state.turnFeet[i],state.turnAngle,progress,i);
+          // A route may end mid-swing. The ankle settles vertically during
+          // anticipation before the diagonal starts its pivot at 12%.
+          const start=[...state.turnFeet[i]], t=Math.min(1,progress/.12);
+          start[1]+=(.10-start[1])*t*t*(3-2*t);
+          const p=catTurnPaw(state.turnNeutral[i],start,state.turnAngle,progress,i);
           const expected=[takeoff[0]+(p[0]*c+p[2]*s)*room.catScale,takeoff[1]+p[1]*room.catScale,takeoff[2]+(p[2]*c-p[0]*s)*room.catScale];
           assert.ok(distance(point(name),expected)<.004*room.catScale,'Pre-hop steps reach the same stable foot targets');
         });
@@ -343,14 +386,33 @@ if(process.argv.includes('--poses')) {
 
 // The gait checks use the same actual-GLB actor harness as the turn checks.
 export { openSkin, render, point, load, walking, idle };
-export function resetCatActor() { slots=[];rootTransform=new Transform(); }
-export function drawCat(seconds) { draw({timeSinceLastFrame:seconds}); }
+export function resetCatActor() {
+  slots=[];rootTransform=new Transform();
+  pendingPlans = []; pendingResults = []; clock = planLatency = resultLatency = 0;
+  onPlanTime = undefined;
+}
+export function drawCat(seconds) {
+  clock += seconds;
+  while (pendingPlans.length && pendingPlans[0].due <= clock) pendingPlans.shift().run();
+  while (pendingResults.length && pendingResults[0].due <= clock) pendingResults.shift().run();
+  draw({timeSinceLastFrame:seconds});
+}
+export function catLocalMatrix(name) { return transforms.getTransform(asset.getFirstEntityByName(name)).data; }
 export function actorState() { return slots.find(s=>s?.value?.value?.turnLeg!==undefined).value.value; }
+// Dense apartment routes live outside the state published every frame.
+export function actorRouteLegs() {
+  const state = actorState();
+  const route = slots.find(s => s?.value?.value?.id === state.id &&
+    s.value.value.routeLegs?.length && s.value.value.turnLeg === undefined);
+  return route?.value.value.routeLegs ?? state.routeLegs;
+}
 export function actorBones() {
   const result={};
+  const matrices=[];
+  const pose=i=>matrices[i]??=multiply(parents.has(i)?pose(parents.get(i)):rootTransform.data,locals[i].data);
   // Eye meshes share the bone names. Preserve the first, skeletal entity,
   // just as the native actor's getFirstEntityByName does.
-  model.nodes.forEach((node,i)=>{if(!(node.name in result))result[node.name]=world(i).data;});
+  model.nodes.forEach((node,i)=>{if(!(node.name in result))result[node.name]=pose(i);});
   return result;
 }
 

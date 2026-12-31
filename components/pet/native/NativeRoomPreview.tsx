@@ -3,10 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { NativeRoomScene } from './NativeRoomScene';
 import { buildNativeRoomWorld, placeNativePreview } from '@/utils/native-room-world';
 import { getPetMediaRegistry } from '@/pet-display/registry/media-registry';
-import { moderateScale } from '@/utils/scale';
-import { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } from '@/constants/room-scale';
+import { roomCatSize, roomObjectScale } from '@/constants/room-scale';
 import { isCarpetDecorationId } from '@/constants/cat-decorations';
 import { getPlacedDecorationDragSize } from '@/constants/decoration-variants';
+import { createRoomPlacementResolver } from '@/utils/room-item-placement';
 import { roomOffsetToPoint } from '@/utils/room-coordinates';
 import { useHomeRoomViewport } from '@/hooks/use-home-room-viewport';
 import type { WorldClock } from '@/utils/world-clock';
@@ -49,15 +49,19 @@ export function NativeRoomPreview({ pet, frame, worldClock, roomId, floorId, bed
   // Saved offsets and model sizes are relative to the playable viewport.
   // Filament fits that world to the preview surface using its own aspect ratio.
   const { width, height } = frame ?? home ?? size;
-  const sizeScale = frame?.sizeScale ?? moderateScale(100) / 100 * ROOM_OBJECT_SCALE;
+  const sizeScale = frame?.sizeScale ?? roomObjectScale(width);
   const world = useMemo(() => {
     const result = buildNativeRoomWorld({
-      width, height, petSize: moderateScale(ROOM_CAT_SIZE), sizeScale,
+      width, height, petSize: roomCatSize(width), sizeScale,
       homeOffset: pet.roomPetOffset, bedId, bedOffset: pet.roomBedOffset, bedScale: pet.bedScale,
       bedColor: pet.bedColor, bedFlipped: pet.bedFlipped, bedRotationDegrees: pet.bedRotationDegrees,
       ...previewLayout(decorations, width, height, sizeScale), toys, layerOrder: pet.roomLayerOrder,
     });
-    placeNativePreview(result, 'preview-decoration');
+    // Keep the suggested viewing angle and position if the floor is free.
+    const screen = result.objects.find(o => o.instanceId === 'preview-decoration' && o.modelId === 'tvBigAniA');
+    if (!screen || !createRoomPlacementResolver(result, [screen.instanceId]).canPlace(screen)) {
+      placeNativePreview(result, 'preview-decoration');
+    }
     placeNativePreview(result, 'preview-toy');
     return result;
   }, [bedId, decorations, pet.bedColor, pet.bedFlipped, pet.bedRotationDegrees, pet.bedScale, pet.roomBedOffset, pet.roomLayerOrder, pet.roomPetOffset, width, height, sizeScale, toys]);

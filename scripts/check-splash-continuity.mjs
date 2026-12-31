@@ -316,7 +316,7 @@ for (const mode of ['normal', 'reduced', 'intro-failure', 'loop-failure', 'poste
   assert.equal(find(started,'Text').props.accessibilityLabel,'Math Mews');
   const bar = find(started, 'ProgressBar');
   assert.equal(bar.props.progress, .81, 'The bar starts at the latest actual progress');
-  assert.equal(bar.props.height, 14);
+  assert.equal(bar.props.height, 8);
   assert.ok(bar.props.accessibilityLabel.includes('loading.room'));
   assert.ok(!flatten(started).some(node => node.props.children.includes('loading.room') || node.props.children.includes('%')),
     'The status and percentage are available to screen readers only');

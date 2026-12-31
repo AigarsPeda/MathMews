@@ -32,7 +32,7 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
   const rootTransform = useMemo(() => identity.scaling([object.scale, object.scale, object.scale])
     .rotate(object.heading, [0, 1, 0]).translate(object.position), [identity, object.heading, object.position, object.scale]);
   const bounds = useMemo(() => effectBounds(object), [object]);
-  const particles = useMemo(() => KINDS.map(kind => ({ kind, drops: Array.from({ length: WEATHER_PARTICLES[kind] }, (_, index) => {
+  const particles = useMemo(() => KINDS.map((kind, i) => ({ kind, bit: 1 << i, drops: Array.from({ length: WEATHER_PARTICLES[kind] }, (_, index) => {
     const entity = asset?.getFirstEntityByName(`${kind} ${index}`);
     return entity ? [{ entity, index }] : [];
   }).flat() })), [asset]);
@@ -45,13 +45,19 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
     const entity = asset?.getFirstEntityByName(`${name} ${object.modelId}`);
     return entity ? [{ entity, material: renderableManager.getMaterialInstanceAt(entity, 0) }] : [];
   }), [asset, object.modelId, renderableManager]);
+  const attached = useSharedValue(0);
   useWorkletEffect(() => {
     'worklet';
     if (!asset) return;
-    const entities = [...particles.flatMap(group => group.drops.map(p => p.entity)), ...scenery.map(p => p.entity)];
+    const landscape = scenery.map(p => p.entity);
+    const entities = [...particles.flatMap(group => group.drops.map(p => p.entity)), ...landscape];
     for (const { entity } of scenery) renderableManager.setCastShadow(entity, false);
-    scene.addEntities(entities);
-    return () => { 'worklet'; scene.removeEntities(entities); };
+    if (landscape.length) scene.addEntities(landscape);
+    return () => {
+      'worklet';
+      scene.removeEntities(entities);
+      attached.value = 0;
+    };
   });
   const now = useWorldClockNow(5000, active);
   const weather = clock ? worldWeather(clock, Math.max(now, clock.realMs)) : 'clear';
@@ -99,22 +105,35 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
     // Keep the weather clock and illumination continuous across the apartment.
     // Only the particle poses depend on whether the pane can be seen. A leaf
     // being watched by the cat must still supply a world-space gaze target.
-    const draw = !current.applied || moved || changingWeather || watchTarget || preview ||
-      !viewport || effectInView(bounds, viewport.value);
+    // A reduced-motion pose is applied once and must survive later pans.
+    const draw = reduceMotion || watchTarget || preview || !viewport || effectInView(bounds, viewport.value);
     if (moved || !current.applied) transformManager.setTransform(root, preview
       ? identity.scaling([preview.scale, preview.scale, preview.scale]).rotate(preview.heading, [0, 1, 0]).translate(position) : rootTransform);
-    if (draw) {
+    // Keep the pool loaded. Attach only visible weather, including both
+    // layers of a crossfade, before this frame is submitted to Filament.
+    const priorMask = attached.value;
+    const mask = draw ? (next.rain > .002 ? 1 : 0) | (next.snow > .002 ? 2 : 0) |
+      (next.leaves > .002 || watchTarget ? 4 : 0) : 0;
+    if (mask !== priorMask) {
+      for (const { bit, drops } of particles) {
+        if (!((mask ^ priorMask) & bit) || !drops.length) continue;
+        const batch = drops.map(p => p.entity);
+        if (mask & bit) scene.addEntities(batch);
+        else scene.removeEntities(batch);
+      }
+      attached.value = mask;
+    }
+    if (mask) {
       const panes: WeatherPane[] = JSON.parse(glass);
       if (!panes.length) return;
       transformManager.openLocalTransformTransaction();
-      for (const { kind, drops } of particles) {
+      for (const { kind, drops, bit } of particles) {
+        if (!(mask & bit)) continue;
         const watching = !!watchTarget && kind === 'leaves';
-        const inactive = current.applied && current[kind] === 0 && next[kind] === 0;
-        if (inactive && !watching) continue;
         for (const { entity, index } of drops) {
           const watched = watching && index === 0;
           if (!watched && next[kind] <= .002) {
-            if (!inactive) transformManager.setTransform(entity, hidden);
+            if (!current.applied || current[kind] > .002 || !(priorMask & bit)) transformManager.setTransform(entity, hidden);
             continue;
           }
           const pane = panes[index % panes.length];
@@ -160,6 +179,6 @@ export function NativeWindowWeather({ object, clock, active, reduceMotion, editi
     }
     // Commit last because current is a live view of the shared object.
     state.value = { ...next, applied: true, placement };
-  }, [active, reduceMotion, watchTarget, watchSeconds, object.heading, object.scale, root, asset, glass, windowSeed, weather, daylight, showLandscape, lightning, scenery, state, editingObject, object.instanceId, object.position, particles, materials, identity, rootTransform, transformManager, bounds, viewport, hidden]);
+  }, [scene, attached, active, reduceMotion, watchTarget, watchSeconds, object.heading, object.scale, root, asset, glass, windowSeed, weather, daylight, showLandscape, lightning, scenery, state, editingObject, object.instanceId, object.position, particles, materials, identity, rootTransform, transformManager, bounds, viewport, hidden]);
   return null;
 }

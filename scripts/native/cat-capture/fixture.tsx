@@ -6,8 +6,7 @@ import { buildNativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/nati
 import { roomActivityStepKey, type RoomActivityKind } from '@/utils/room-activities';
 import { catModelRegistry, createRoomActivitySegment, createPuzzleReactionSegment } from '@/pet-display/registry/cat-model-registry';
 import type { PuzzleCatReaction } from '@/constants/puzzle-cat-reactions';
-import { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } from '@/constants/room-scale';
-import { moderateScale } from '@/utils/scale';
+import { roomCatSize, roomObjectScale } from '@/constants/room-scale';
 import type { PlacedDecoration, PlacedToy } from '@/types/game';
 import type { PawObjectTarget } from '@/utils/native-paw-contact';
 import type { WorldClock } from '@/utils/world-clock';
@@ -51,13 +50,13 @@ function Capture({ interactive = false, run, port, coat = 'orange', period = 'da
   const [reaction, setReaction] = useState<PuzzleCatReaction>();
   const [lastInteraction, setLastInteraction] = useState(() => Date.now());
   const world = useMemo(() => buildNativeRoomWorld({ width: WIDTH, height: HEIGHT,
-    petSize: moderateScale(ROOM_CAT_SIZE), sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
+    petSize: roomCatSize(WIDTH), sizeScale: roomObjectScale(WIDTH),
     homeOffset, decorations, toys }), []);
   const clock = useMemo<WorldClock>(() => ({ worldMs: (period === 'night' ? 23 : 12) * 3600000,
     realMs: 1, speed: 0, weather: 'clear' }), [period]);
   const options = useMemo(() => ({ nativeWorld: world, nativeStepCompletion: true,
     homeRoomId: 'livingRoom' as const, width: WIDTH, height: HEIGHT,
-    petSize: moderateScale(ROOM_CAT_SIZE), sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
+    petSize: roomCatSize(WIDTH), sizeScale: roomObjectScale(WIDTH),
     homeOffset, decorations, toys, ownedToyIds: ['blueBall'], hungry: false, asleep: false,
     // Undefined keeps autonomous idle delay at 30s. The driver sends explicit requests.
   }), [world]);

@@ -14,6 +14,8 @@ for (const [locale, resource] of [['lv', 'visualHelpLv'], ['en', 'visualHelpEn']
     const track = getTopicPaths(tier, 'times-tables');
     const puzzles = new Map(getPuzzlesByDifficulty(locale, tier).map(p => [p.id, p]));
     const allFacts = new Set();
+    const counters = new Set();
+    let previousCounter;
     assert.equal(track.length, 10);
     for (const lesson of track) {
       assert.equal(lesson.levels.length, 10);
@@ -36,6 +38,11 @@ for (const [locale, resource] of [['lv', 'visualHelpLv'], ['en', 'visualHelpEn']
           assert.ok(p.question.includes(`${a} × ? = ${a * b}`));
         } else {
           assert.equal(p.taskVisual.kind, 'array');
+          assert.equal(p.taskVisual.table, true);
+          const counter = p.taskVisual.object;
+          assert.ok(counter && counter !== previousCounter, `${p.id}: vary the objects between pictures`);
+          counters.add(counter);
+          previousCounter = counter;
           ({ rows: a, columns: b } = p.taskVisual);
           assert.ok(p.question.includes(`${a} × ${b}`));
           assert.equal(a * b, answer);
@@ -49,6 +56,7 @@ for (const [locale, resource] of [['lv', 'visualHelpLv'], ['en', 'visualHelpEn']
         const { key, example } = helpExampleFor(p);
         assert.ok(key.startsWith(missing ? 'factor_' : 'times_'));
         const { rows, columns } = example.taskVisual;
+        assert.equal(example.taskVisual.object, columns === 4 ? 'ball' : 'cookie');
         assert.notDeepEqual([rows, columns].sort(), [a, b].sort());
         const words = Object.values(copy.examples[key]).join(' ');
         const shown = [rows, columns, ...Array.from({ length: rows }, (_, i) => (i + 1) * columns),
@@ -62,6 +70,7 @@ for (const [locale, resource] of [['lv', 'visualHelpLv'], ['en', 'visualHelpEn']
         assert.doesNotMatch(review.prompt[locale], /[+−÷]/);
       }
     }
+    assert.ok(counters.has('ball') && counters.has('cookie') && counters.size >= 5);
     if (tier === 'easy') assert.equal(allFacts.size, 100, 'Cover every ordered fact from 1 × 1 through 10 × 10');
   });
 }

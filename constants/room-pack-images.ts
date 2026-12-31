@@ -1,0 +1,27 @@
+import type { RoomPackId } from '@/constants/store-packs';
+
+export const roomImages: Record<RoomPackId, number> = {
+  suiteCitrusKids: require('@/assets/3d/packs/suiteCitrusKids.webp'),
+  suitePoppyKids: require('@/assets/3d/packs/suitePoppyKids.webp'),
+  suiteLilacKids: require('@/assets/3d/packs/suiteLilacKids.webp'),
+  suiteNursery: require('@/assets/3d/packs/suiteNursery.webp'),
+  suiteModernBath: require('@/assets/3d/packs/suiteModernBath.webp'),
+  suiteGraphiteKitchen: require('@/assets/3d/packs/suiteGraphiteKitchen.webp'),
+  suiteModernKitchen: require('@/assets/3d/packs/suiteModernKitchen.webp'),
+  suiteModernBedroom: require('@/assets/3d/packs/suiteModernBedroom.webp'),
+  suiteModern: require('@/assets/3d/packs/suiteModern.webp'),
+  suiteLiving: require('@/assets/3d/packs/suiteLiving.webp'),
+  suiteKitchen: require('@/assets/3d/packs/suiteKitchen.webp'),
+  suiteBedroom: require('@/assets/3d/packs/suiteBedroom.webp'),
+  suiteBath: require('@/assets/3d/packs/suiteBath.webp'),
+  suiteOffice: require('@/assets/3d/packs/suiteOffice.webp'),
+  suiteKids: require('@/assets/3d/packs/suiteKids.webp'),
+  suiteCamp: require('@/assets/3d/packs/suiteCamp.webp'),
+  suiteParty: require('@/assets/3d/packs/suiteParty.webp'),
+  suiteCatPark: require('@/assets/3d/packs/suiteCatPark.webp'),
+  suiteCafe: require('@/assets/3d/packs/suiteCafe.webp'),
+  suiteClinic: require('@/assets/3d/packs/suiteClinic.webp'),
+  suiteSpace: require('@/assets/3d/packs/suiteSpace.webp'),
+  suiteArt: require('@/assets/3d/packs/suiteArt.webp'),
+  suiteChristmas: require('@/assets/3d/packs/suiteChristmas.webp'),
+};

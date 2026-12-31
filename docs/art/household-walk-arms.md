@@ -1,12 +1,10 @@
 # Aleksa un Mijas roku vēziens un stāja ejot
 
-[Skatīties 45 sekunžu video](household-walk-arms.mp4) · [Iepriekšējais salīdzinājums](household-gait-followup.md)
+[Iepriekšējais salīdzinājums](household-gait-followup.md)
 
 [Jaunākais salīdzinājums par plaukstu un augšdelmu kustību lēnā gaitā](household-slow-arm-swing.md)
 
 **Stāja pēc pārbaudes spēlē.** Zemāk redzamajā versijā abi ejot atgāzās, tāpēc no istabas kameras izskatījās, ka viņi iet ar gurniem pa priekšu. Pēc rumpja un roku vēziena korekcijas 3,70 m gājienā līnija no gurnu vidus līdz plecu vidum Aleksam vidēji noliecas 2,59° uz priekšu un Mijai 2,67°. `node scripts/check-household-poses.mjs` mēra šo leņķi vienmērīgā solī un pārbauda arī atbalsta pēdas slīdēšanu.
-
-![Alekss un Mija iet 3,70 m pirms un pēc izmaiņām](household-walk-arms.webp)
 
 **Vislabāk atšķirību var redzēt pie 22,5 s.** Mijas labā plauksta iepriekš gandrīz visu laiku atradās priekšā gurnam. Tagad tā aiziet aiz gurna un turpina kustību, kamēr elkonis jau sāk mainīt virzienu. Grafikā zilā līnija rāda cilvēka kustību, oranžā un zaļā rāda spēles kustību pirms un pēc labojuma. Zem nulles plaukstas locītava atrodas aiz tās pašas puses gurna.
 

@@ -89,17 +89,19 @@ export function clearOfFurniture(point: Vec3, world: NativeRoomWorld, ignoreId?:
   return true;
 }
 
+export function inRoomFloor(point: Vec3, world: NativeRoomWorld) {
+  'worklet';
+  const limit = 2.32 - Math.min(world.radius, .5 * world.catScale);
+  return Math.abs(point[0]) <= limit && Math.abs(point[2]) <= limit;
+}
+
 export function isFree(point: Vec3, world: NativeRoomWorld, ignoreId?: string): boolean {
   'worklet';
-  const r = world.radius;
   // The head/tail clearance used around furniture is larger than the paw
   // footprint. Using it at floor edges makes corner bowls unreachable.
   const toy = world.toyClearance;
   if (toy && Math.hypot(point[0] - toy.center[0], point[2] - toy.center[2]) < toy.radius) return false;
-  const floorInset = Math.min(r, .5 * world.catScale);
-  if (Math.abs(point[0]) > 2.32 - floorInset || Math.abs(point[2]) > 2.32 - floorInset)
-    return false;
-  return clearOfFurniture(point, world, ignoreId);
+  return inRoomFloor(point, world) && clearOfFurniture(point, world, ignoreId);
 }
 
 export function clearLine(a: Vec3, b: Vec3, world: NativeRoomWorld): boolean {

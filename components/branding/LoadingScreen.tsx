@@ -62,7 +62,7 @@ export function LoadingScreen({ percent, phase, fontsLoaded, visible, onReady }:
   return (
     <View style={styles.overlay} onLayout={onReady} accessibilityViewIsModal>
       {started && <Animated.View entering={FadeIn.duration(400)} style={styles.backdrop} />}
-      <View style={{ alignItems: "center", paddingBottom: 76 * scale }}>
+      <View style={{ alignItems: "center", paddingBottom: 79 * scale }}>
         <View style={{ height: 62 * scale }}>
           {started && <Animated.View entering={FadeIn.duration(400)}>
             <Text style={[black, styles.title, { fontSize: 49.5 * scale, lineHeight: 62 * scale, letterSpacing: -1.5 * scale }]}
@@ -73,9 +73,9 @@ export function LoadingScreen({ percent, phase, fontsLoaded, visible, onReady }:
         </View>
         <Intro size={360 * scale} visible={visible} onStart={showBrand} />
         {/* Reserve the space so the cat stays put when the bar fades in. */}
-        <View style={{ width: 305 * scale, height: 14 * scale, marginTop: 36 * scale }}>
+        <View style={{ width: 305 * scale, height: 8 * scale, marginTop: 39 * scale }}>
           {started && <Animated.View entering={FadeIn.duration(400)}>
-            <ProgressBar progress={percent / 100} height={14 * scale} fillColor={C.primary}
+            <ProgressBar progress={percent / 100} height={8 * scale} fillColor={C.primary}
               trackColor={C.progressTrack} accessibilityLabel={t("loading.label") + ". " + label} />
           </Animated.View>}
         </View>

@@ -8,13 +8,14 @@ const load = createGameLoader();
 const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
 const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
 const { buildNativeRoomWorld, sharedSofaSeat, prepareNativeStep, catScreenPoint, FLOOR_Y } = load('@/utils/native-room-world');
+const { projectWorld } = load('@/utils/native-room-geometry');
 const { apartmentObjects, apartmentOffset, translated } = load('@/utils/apartment-world');
 const { buildRoomActivity } = load('@/utils/room-activities');
 const { householdFloor } = load('@/utils/household');
 const { beginScene, advanceScene, avoidOccupant, residentPoint, speakingPerson } = load('@/utils/household-motion');
-const { nextBeat, queueHouseholdTask } = load('@/utils/household-routine');
-const { propsAt } = load('@/utils/household-props');
-const { seatId, sharedChoices } = load('@/utils/household-tasks');
+const { furnishing, nextBeat, queueHouseholdTask } = load('@/utils/household-routine');
+const { propsAt, handTargets } = load('@/utils/household-props');
+const { householdActions, seatId, sharedChoices, taskAvailable } = load('@/utils/household-tasks');
 
 const verbose = process.argv.includes('--verbose');
 const day = { worldMs: 14 * 3600000, realMs: 0, speed: 1 };
@@ -264,6 +265,85 @@ for (const [pack, scale, clock] of [['suiteBedroom', 1, day], ['suiteModernBedro
     }
   }
 }
+// The living room's rotated round table already has a cup and book on it.
+{
+  const room = 'livingRoom';
+  const table = furnished.targets.find((o) => o.room === room && o.model === 'livingSmallTable');
+  const sofa = sofas.find((f) => f.room === room);
+  const items = furnished.targets.filter((o) => o.room === room && ['japaneseCup', 'livingBook'].includes(o.model));
+  const order = { room, targetId: table.id, action: 'coffee' };
+  for (const person of ['alex', 'mia']) {
+    const sim = simulate(furnished, room);
+    const task = sim.order({ ...order, person });
+    const sequence = [];
+    let spot, returned = false;
+    assert.ok(sim.advance(100, () => {
+      const trip = sim.scene.trips[person], actor = sim.frame.actors[person];
+      if (sim.results.some((r) => r.task === task && r.success)) return true;
+      if (trip.errand?.task !== task) return;
+      if (trip.activity === 'put') {
+        returned = true;
+        assert.ok(!actor.seated);
+      }
+      if (trip.activity !== 'coffee' || !actor.elapsed || actor.done) return;
+      assert.deepEqual(trip.sit?.sofa, sofa.position);
+      const props = propsAt(sim.scene, sim.frame).result;
+      const mug = props.Mug;
+      const hands = handTargets(trip, actor, props);
+      const resting = Math.abs(mug.p[1] - table.height) < 0.0001 && hands.mugGrip[1] === 0;
+      if (resting) {
+        spot ??= mug.p;
+        assert.deepEqual(mug.p, spot);
+        assert.equal(mug.pitch, 0);
+        assert.ok(range(spot, table.center) < 0.28);
+        for (const o of items) assert.ok(range(spot, o.center) > 0.15);
+      }
+      const beat = resting ? 'table' : mug.pitch < -0.3 ? 'sip' : undefined;
+      if (beat) {
+        assert.equal(actor.seated, 1);
+        if (sequence.at(-1) !== beat) sequence.push(beat);
+      }
+    }), person + ' finishes coffee');
+    assert.deepEqual(sequence, ['table', 'sip', 'table', 'sip', 'table']);
+    assert.ok(returned);
+    arrangements++;
+  }
+  // An incoming cat can claim the first choice while Alex carries the mug.
+  const sim = simulate(furnished, room);
+  sim.order({ ...order, person: 'alex' });
+  assert.ok(sim.advance(45, () => !!sim.scene.trips.alex.sit?.mug));
+  const landing = sim.scene.trips.alex.support;
+  const frame = advanceScene(sim.scene, sim.frame, 1 / 15, sim.cat, undefined, landing);
+  assert.equal(frame.request, 'alex');
+  const { scene } = avoidOccupant(furnished, sim.scene, frame, 'alex', sim.cat);
+  assert.equal(scene.trips.alex.activity, 'coffee');
+  assert.equal(scene.inventory.locations.Mug, 'alex');
+  assert.ok(!scene.trips.alex.sit || range(scene.trips.alex.support, landing) >= 0.43);
+  const perch = [table.center[0], table.height, table.center[2]];
+  const jump = advanceScene(sim.scene, sim.frame, 1 / 15, sim.cat, undefined, perch);
+  assert.equal(jump.request, 'alex');
+  const rerouted = avoidOccupant(furnished, sim.scene, jump, 'alex', sim.cat).scene.trips.alex;
+  assert.equal(rerouted.activity, 'coffee');
+  assert.ok(!rerouted.sit, 'the cat has the tabletop');
+  // Interrupt a seated sip. Stand up before accepting the next command.
+  assert.ok(sim.advance(45, () => sim.frame.actors.alex.elapsed > 6.4));
+  const wave = sim.order({ room, person: 'alex', action: 'wave' });
+  assert.ok(sim.scene.trips.alex.rise);
+  assert.notEqual(sim.scene.inventory.locations.Mug, 'alex');
+  assert.ok(sim.advance(45, () => sim.results.some((r) => r.task === wave && r.success)));
+  // Removing the sofa updates both the menu and a request still in the queue.
+  const before = rooms[room];
+  const withoutSofa = buildNativeRoomWorld({
+    ...before, decorations: before.decorations.filter((d) => d.instanceId !== sofa.id),
+  });
+  const bare = householdFloor(apartmentObjects({ ...worlds, [room]: withoutSofa }, room).objects);
+  for (const floor of [furnished, bare]) {
+    const layout = furnishing(floor);
+    const actions = householdActions(room, floor, layout, undefined, table.id);
+    assert.equal(actions.includes('coffee'), floor === furnished);
+    assert.equal(taskAvailable({ ...order, person: 'mia' }, floor, layout), floor === furnished);
+  }
+}
 // Someone lying across the sofa sits up when the other one is invited.
 for (const first of ['alex', 'mia']) {
   const second = first === 'alex' ? 'mia' : 'alex';
@@ -299,5 +379,113 @@ for (const [model, action] of [['kitchenChairUpholstered', 'rest'], ['kitchenBar
     arrangements++;
   }
 }
+// The same room rebuilt after a move must lose the old menu combination.
+function arrange(items) {
+  const options = {
+    ...rooms.livingRoom,
+    toys: [],
+    decorations: items.map(([decorationId, , , scale, rotationDegrees = 0, position], i) => ({
+      decorationId, scale, rotationDegrees, offset: { x: 0, y: 0 }, instanceId: 'item' + i,
+      support: position && { parentId: 'item0', position, heading: 0 },
+    })),
+  };
+  const initial = buildNativeRoomWorld(options);
+  const livePositions = {};
+  items.forEach(([, x, z, , , support], i) => {
+    if (support) return;
+    const o = initial.objects.find((o) => o.instanceId === 'item' + i);
+    livePositions[o.instanceId] = projectWorld([x - o.position[0], 0.9, z - o.position[2]], options.width);
+  });
+  const livingRoom = buildNativeRoomWorld({ ...options, livePositions });
+  return householdFloor(apartmentObjects({ ...worlds, livingRoom }, 'livingRoom').objects);
+}
+
+const art = [
+  ['officeDrawingTable', 0, 0, 1.3],
+  ['chairShell', 0, -0.87, 1.3],
+  ['officePaper1', 0, 0, 0.8, 0, [0, 1.065, -0.31]],
+  ['officePencilHolder', 0, 0, 0.8, 0, [0.61, 1.065, 0.15]],
+];
+const hearth = [['sofaBlueClassic', 0, -1.3, 1.3], ['livingFireplaceCream', 0, 1.1, 1.3, 180]];
+const studio = arrange(art);
+const sketchbook = arrange([art[0], art[1], ['kidsSketchbook', ...art[2].slice(1)], art[3]]);
+const fireside = arrange(hearth);
+const offered = (floor, action) => householdActions('livingRoom', floor, furnishing(floor), undefined, 'item0').includes(action);
+assert.ok(!offered(arrange(art.slice(0, 3)), 'deskDraw'), 'no pencils');
+assert.ok(!offered(arrange([art[0], art[1], art[3]]), 'deskDraw'), 'no paper');
+const standingArt = arrange([art[0], ...art.slice(2)]);
+assert.ok(offered(standingArt, 'deskDraw'), 'standing at a drawing table');
+assert.ok(!offered(arrange([hearth[0], ['livingFireplaceCream', 0, 1.1, 1.3, 0]]), 'fireside'));
+const single = arrange([['kitchenDiningTable', 0, 0, 1.3], ['chairShell', 0, -1.05, 1.3]]);
+assert.ok(!sharedChoices('livingRoom', single, 'item0').some((c) => c.action === 'breakfast'));
+for (const [room, model, action, removed] of [
+  ['kidsRoom', 'computerNewImacA', 'deskWork', 'chairOfficeA'],
+  ['livingRoom', 'livingBook', 'readingNook', 'lampTableCeramic'],
+]) {
+  const targetId = furnished.targets.find((o) => o.room === room && o.model === model).id;
+  const request = { room, targetId, person: 'alex', action };
+  assert.ok(taskAvailable(request, furnished, furnishing(furnished)));
+  const world = worlds[room];
+  const edited = { ...world, objects: world.objects.filter((o) => o.modelId !== removed) };
+  const floor = householdFloor(apartmentObjects({ ...worlds, [room]: edited }, 'livingRoom').objects);
+  assert.ok(!taskAvailable(request, floor, furnishing(floor)), action + ' unavailable without ' + removed);
+}
+
+for (const [floor, model, action, powered] of [
+  [furnished, 'livingBook', 'readingNook', 'lampTableCeramic'],
+  [furnished, 'computerNewImacA', 'deskWork', 'computerNewImacA'],
+  [studio, 'officeDrawingTable', 'deskDraw'],
+  [sketchbook, 'kidsSketchbook', 'deskDraw'],
+  [standingArt, 'officeDrawingTable', 'deskDraw'],
+  [fireside, 'livingFireplaceCream', 'fireside', 'livingFireplaceCream'],
+  [furnished, 'kitchenDiningTable', 'breakfast'],
+  [furnished, 'kitchenModernIslandSage', 'breakfast'],
+]) {
+  const { room, id: targetId } = floor.targets.find((o) => o.model === model && (model !== 'livingBook' || o.room === 'livingRoom'));
+  const both = action === 'breakfast';
+  for (const person of both ? ['both'] : ['alex', 'mia']) {
+    const label = person + ' ' + model + ' ' + action;
+    const request = { room, targetId, person, action };
+    assert.ok(taskAvailable(request, floor, furnishing(floor)), label + ' menu');
+    const sim = simulate(floor, room, day, undefined, [9.7, FLOOR_Y, 5.1]);
+    const task = sim.order(request);
+    const actors = both ? ['alex', 'mia'] : [person];
+    let samples = 0;
+    assert.ok(sim.advance(120, () => {
+      if (sim.results.some((r) => r.task === task && r.success)) return true;
+      if (!actors.every((id) => {
+        const a = sim.frame.actors[id];
+        const inPlace = floor === standingArt ? !a.seated && sim.scene.trips[id].desk : a.seated === 1;
+        return sim.scene.trips[id].errand?.task === task && inPlace && a.elapsed > 5 && a.elapsed < 12;
+      })) return;
+      samples++;
+      const { result, appliance, mark } = propsAt(sim.scene, sim.frame);
+      if (both) {
+        assert.ok(range(sim.people.alex(), sim.people.mia()) >= 0.68);
+        assert.ok(range(result.PlateA.p, result.PlateB.p) >= 0.39);
+        assert.ok(result.SpoonA && result.SpoonB);
+        return;
+      }
+      const trip = sim.scene.trips[person];
+      if (powered) assert.ok(floor.targets.some((o) => o.room === room && o.id === trip.sit.poweredId && o.model === powered));
+      if (action === 'fireside') assert.ok(trip.screen && !appliance?.screen);
+      if (action === 'readingNook') assert.ok(result.Book && sim.scene.inventory.locations.Book === person);
+      if (action === 'deskDraw' || action === 'deskWork') {
+        const hands = handTargets(trip, sim.frame.actors[person], result);
+        assert.equal(hands.weight, 1);
+        assert.ok(range(hands.left, trip.desk) < 0.16);
+        if (action === 'deskDraw') {
+          assert.deepEqual(hands.right, result.Pencil.p);
+          assert.equal(mark.id, floor.targets.find((o) => o.room === room && o.page).page.id);
+          assert.ok(mark.progress > 0 && mark.progress < 1);
+          assert.equal(trip.page.book, floor === sketchbook);
+        } else assert.equal(mark, undefined);
+      }
+    }), label + ' finishes');
+    assert.ok(samples > 40, label + ' in place');
+    arrangements++;
+  }
+}
+
 if (verbose) for (const room of Object.keys(rooms)) console.log(room, furnished.fixtures.filter((f) => f.room === room && (f.kind === 'sofa' || f.kind === 'chair')).map((f) => f.name).join());
 console.log('Verified ' + arrangements + ' self-arranged places for the cat and both residents.');

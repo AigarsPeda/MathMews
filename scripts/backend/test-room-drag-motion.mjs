@@ -11,8 +11,6 @@ function evaluate(input, mocks = {}) {
 }
 const load = (file, mocks) => evaluate(fs.readFileSync(file, 'utf8'), mocks);
 const worldSource = fs.readFileSync('utils/native-room-geometry.ts', 'utf8');
-const span = Number(worldSource.match(/export const ROOM_SPAN = ([\d.]+)/)[1]);
-const { roomDragDelta, roomDragPreview, roomDragAnchor, snapshotRoomDragObject } = load('utils/room-drag-motion.ts', { '@/utils/native-room-world': { ROOM_SPAN: span } });
 const { sameRoomDragFeedback } = load('utils/room-drag-feedback.ts');
 const object = { instanceId: 'table', modelId: 'table', position: [1, 2, 3], min: [0, 1, 2], max: [2, 3, 4], scale: 1, heading: .4 };
 const base = { session: 4, version: 1, x: 10, y: 20, width: 390, anchor: { x: 20, y: 30 }, object };
@@ -20,12 +18,13 @@ const motion = { session: 4, sequence: 2, x: 30, y: 60, active: true, moved: tru
 // Use the application's projection, so a camera change catches inverse-math drift.
 const worldFile = ts.createSourceFile('world.ts', worldSource, ts.ScriptTarget.Latest, true);
 const projectionSource = worldFile.statements.filter(node =>
-  ts.isFunctionDeclaration(node) && node.name?.text === 'projectWorld'
+  ts.isFunctionDeclaration(node) && ['projectWorld', 'unprojectFloor'].includes(node.name?.text)
   || ts.isVariableStatement(node) && node.declarationList.declarations.some(declaration =>
-    ['ROOM_SPAN', 'elevation', 'vertical', 'diagonal'].includes(declaration.name.getText(worldFile))))
+    ['ROOM_SPAN', 'elevation', 'vertical', 'diagonal', 'TOP_PITCH', 'topElevation', 'topVertical'].includes(declaration.name.getText(worldFile))))
   .map(node => node.getText(worldFile)).join('\n');
-const { projectWorld } = evaluate(projectionSource);
-const project = (point, width) => { const p = projectWorld(point, width); return [p.x, p.y]; };
+const geometry = evaluate(projectionSource);
+const { roomDragDelta, roomDragPreview, roomDragAnchor, snapshotRoomDragObject } =
+  load('utils/room-drag-motion.ts', { '@/utils/native-room-geometry': geometry });
 test('recapturing a native preview detaches every nested reference before crossing runtimes', () => {
   const input = { ...object, bed: { surface: [1, 2, 3], covered: [2, 3, 4] },
     collisionBoxes: [{ min: [0, 1, 2], max: [3, 4, 5] }], editingChildren: [{ ...object, instanceId: 'child' }] };
@@ -38,11 +37,17 @@ test('recapturing a native preview detaches every nested reference before crossi
   detached(input, copy);
 });
 test('native drag deltas preserve projected finger movement on floor and both walls', () => {
-  for (const width of [250, 390, 800]) for (const wall of [undefined, 0, 2]) for (const [x, y] of [[-30, 40], [50, -20]]) {
-    const delta = roomDragDelta(x, y, width, wall), origin = project([0, 0, 0], width), next = project(delta, width);
-    assert.ok(Math.abs(next[0] - origin[0] - x) < 1e-8);
-    assert.ok(Math.abs(next[1] - origin[1] - y) < 1e-8);
-    assert.equal(delta[wall ?? 1], 0, 'The mounting plane stays fixed');
+  for (const topDown of [false, true]) for (const width of [250, 390, 800]) for (const wall of [undefined, 0, 2]) {
+    const origin = geometry.projectWorld(object.position, width, topDown);
+    for (const [x, y] of [[-30, 40], [50, -20]]) {
+      const delta = roomDragDelta(x, y, width, wall, topDown);
+      assert.equal(delta[wall ?? 1], 0, 'The mounting plane stays fixed');
+      const preview = roomDragPreview({ ...base, width, topDown, object: { ...object, wallAxis: wall } },
+        { ...motion, x: base.x + x, y: base.y + y });
+      const next = geometry.projectWorld(preview.position, width, topDown);
+      assert.ok(Math.abs(next.x - origin.x - x) < 1e-8);
+      assert.ok(Math.abs(next.y - origin.y - y) < 1e-8);
+    }
   }
 });
 test('native previews preserve groups, reject stale sessions and continue when returning across the threshold', () => {

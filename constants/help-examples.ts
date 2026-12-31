@@ -11,11 +11,11 @@ export const MIGRATED_HELP_KEYS = ['coordinates', 'ratio', 'order_sort', 'route'
 export type MigratedHelpKey = (typeof MIGRATED_HELP_KEYS)[number];
 const base = { difficulty: 'easy' as const, ageRange: [5, 7] as [number, number], hint: '', explanation: '' };
 
-function tableExample(key: MigratedHelpKey & HelpTemplate, rows: number, columns: number): Puzzle {
+function tableExample(key: MigratedHelpKey & HelpTemplate, rows: number, columns: number, object: 'ball' | 'cookie'): Puzzle {
   return { ...base, id: `help-example-${key}`, topic: 'times-tables', type: 'multiple_choice',
     helpTemplate: key, question: `${rows} × ${columns} = ?`,
     choices: [rows * columns, (rows - 1) * columns, (rows + 1) * columns].map(String), correctIndex: 0,
-    taskVisual: { kind: 'array', rows, columns, object: 'star', table: true } };
+    taskVisual: { kind: 'array', rows, columns, object, table: true } };
 }
 
 export const HELP_EXAMPLES: Record<MigratedHelpKey, Puzzle> = {
@@ -123,10 +123,10 @@ export const HELP_EXAMPLES: Record<MigratedHelpKey, Puzzle> = {
     choices: ['10', '9', '11'], correctIndex: 0, taskVisual: { kind: 'join', left: 4, right: 6, object: 'ribbon' } },
   subtract: { ...base, id: 'help-example-subtract', topic: 'subtraction', type: 'multiple_choice', question: 'There are 9 stars. Take away 4. How many are left?',
     choices: ['5', '6', '4'], correctIndex: 0, taskVisual: { kind: 'take_away', left: 9, right: 4, object: 'star' } },
-  times_fours: tableExample('times_fours', 3, 4),
-  times_fives: tableExample('times_fives', 2, 5),
-  factor_fours: tableExample('factor_fours', 3, 4),
-  factor_fives: tableExample('factor_fives', 2, 5),
+  times_fours: tableExample('times_fours', 3, 4, 'ball'),
+  times_fives: tableExample('times_fives', 2, 5, 'cookie'),
+  factor_fours: tableExample('factor_fours', 3, 4, 'ball'),
+  factor_fives: tableExample('factor_fives', 2, 5, 'cookie'),
   multiply: { ...base, id: 'help-example-multiply', topic: 'multiplication', type: 'multiple_choice', question: '3 rows of 3 mice. How many mice?',
     choices: ['9', '6', '12'], correctIndex: 0, taskVisual: { kind: 'array', rows: 3, columns: 3, object: 'mouse' } },
   divide: { ...base, id: 'help-example-divide', topic: 'division', type: 'fair_share', question: 'Share 6 cookies equally on 3 plates.',

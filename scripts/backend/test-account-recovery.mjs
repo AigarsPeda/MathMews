@@ -14,8 +14,13 @@ function harness({ platform='ios', enabled=true, environment='sandbox' }={}) {
     removeItem:async key=>stored.delete(key),multiRemove:async keys=>keys.forEach(key=>stored.delete(key)),
     multiSet:async pairs=>pairs.forEach(([key,value])=>stored.set(key,value))};
   const auth={signOut:async()=>{calls.push('signOut');currentAccount=null;},
+    getUser:async()=>({data:{user:readError?null:{id:currentAccount,identities:[]}},error:readError}),
+    signInWithIdToken:async()=>{calls.push('appleSignIn');if(!authError)currentAccount='restored';return {error:authError};},
+    linkIdentity:async credentials=>{
+      if(credentials.provider==='apple')calls.push(['appleLink',credentials.token]);
+      return {data:{url:'https://provider.invalid/authorize'},error:authError};
+    },
     signInWithOAuth:async()=>{calls.push('oauth');return {data:{url:'https://provider.invalid/authorize'},error:authError};},
-    linkIdentity:async()=>({data:{url:'https://provider.invalid/authorize'},error:authError}),
     exchangeCodeForSession:async code=>{calls.push(['exchange',code]);if(!authError)currentAccount='restored';return {error:authError};},
     signInWithOtp:async()=>{calls.push('email');return {error:authError};}};
   const db={auth,from:()=>{
@@ -36,7 +41,8 @@ function harness({ platform='ios', enabled=true, environment='sandbox' }={}) {
     if(id==='@react-native-async-storage/async-storage')return storage;
     if(id==='react-native')return {Platform:{OS:platform},AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Dimensions:{get:()=>({width:390,height:844})},PixelRatio:{roundToNearestPixel:n=>n}};
     if(id==='@/lib/supabase')return {supabase:db,isSupabaseConfigured:()=>true};
-    if(id==='@/services/auth/apple-native')return {getNativeAppleIdToken:async()=>{calls.push('apple');return apple;},signInWithAppleIdToken:async()=>{calls.push('appleSignIn');if(!authError)currentAccount='restored';return authError?{ok:false,error:'unavailable'}:{ok:true};}};
+    if(id==='expo-apple-authentication')return {isAvailableAsync:async()=>true,AppleAuthenticationScope:{EMAIL:0},
+      signInAsync:async()=>{calls.push('apple');if(apple.cancelled)throw {code:'ERR_REQUEST_CANCELED'};return {identityToken:apple.idToken};}};
     if(id==='expo-auth-session')return {makeRedirectUri:()=> 'mathmews://auth/callback'};
     if(id==='expo-auth-session/build/QueryParams')return {getQueryParams:url=>({params:Object.fromEntries(new URL(url).searchParams)})};
     if(id==='expo-web-browser')return {maybeCompleteAuthSession(){},openAuthSessionAsync:async()=>browser};
@@ -57,7 +63,7 @@ function harness({ platform='ios', enabled=true, environment='sandbox' }={}) {
   return {load,stored,calls,effects,timers,pendingWrites,get serverRow(){return serverRow;},get currentAccount(){return currentAccount;},
     pauseRead(){let release;readGate=new Promise(resolve=>{release=resolve;});return release;},
     holdWrites(){holdWrites=true;},
-    browser:value=>{browser=value;},apple:value=>{apple=value;},failAuth:()=>{authError={message:'provider unavailable'};},
+    browser:value=>{browser=value;},apple:value=>{apple=value;},failAuth:code=>{authError={code,message:'provider unavailable'};},
     reconnect:()=>reconnect(),failWrite:()=>{writeError={message:'offline'};},recover:()=>{readError=null;writeError=null;},
     remote:value=>{rows=value;},failRead:()=>{readError={message:'offline'};}};
 }
@@ -75,6 +81,24 @@ test('cancelled and failed Apple/Google recovery retain the existing guest sessi
   const h=harness();
   await h.load('@/services/auth/protect-progress').sendParentEmailCode('parent@example.invalid','restore');
   assert.equal(h.currentAccount,'guest','Requesting a code must not sign out the current game');
+});
+
+test('Apple linking preserves the guest owner on success, cancellation, conflict and lost connectivity',async()=>{
+  for(const outcome of ['success','cancel','conflict','offline']) {
+    const h=harness();
+    if(outcome!=='cancel')h.apple({idToken:'test-token'});
+    if(outcome==='conflict')h.failAuth('identity_already_exists');
+    if(outcome==='offline')h.failRead();
+    const result=await h.load('@/services/auth/protect-progress').protectProgress();
+    assert.equal(result.ok,outcome==='success');
+    if(outcome==='conflict')assert.equal(result.error,'identity_already_exists');
+    if(outcome==='cancel')assert.equal(result.cancelled,true);
+    if(outcome==='offline')assert.equal(result.error,'authentication_unavailable');
+    const expected=['apple'];
+    if(['success','conflict'].includes(outcome))expected.push(['appleLink','test-token']);
+    assert.deepEqual(h.calls,expected);
+    assert.equal(h.currentAccount,'guest');
+  }
 });
 
 test('unconfigured recovery fails before opening either provider',async()=>{
@@ -198,6 +222,71 @@ test('failed cloud uploads retry the latest local save on reconnect and on the f
   cleanups.forEach(fn=>fn?.());assert.ok(!h.timers.has('interval:15000'));
 });
 
+test('Apple welcome precedes cat selection, respects the parent gate and gives priority to existing saves',async()=>{
+  const game={isReady:true,cloudRestoreCheckComplete:true,cloudRestoreCandidates:[],hasCompletedOnboarding:false};
+  let signIns=0;
+  const auth={userId:'guest',platformRestoreProvider:'apple',isPlatformAuthAvailable:true,isPlatformAccountLinked:false,
+    restoreProgress:async()=>{signIns++;return {ok:false,cancelled:true};}};
+  const jsx=(type,props)=>({type,props});
+  function screen(file) {
+    let cursor=0;
+    const state=[];
+    const react={useCallback:fn=>fn,useState:initial=>{const i=cursor++;if(!(i in state))state[i]=initial;return [state[i],next=>{state[i]=next;}];}};
+    const module={exports:{}};
+    const source=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{
+      target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+    vm.runInNewContext(source,{module,exports:module.exports,require:id=>{
+      if(id==='react')return react;
+      if(id==='react/jsx-runtime')return {jsx,jsxs:jsx,Fragment:'Fragment'};
+      if(id==='react-native')return {View:'View',Pressable:'Pressable',Text:'Text',Platform:{OS:'ios'},
+        StyleSheet:{create:x=>x},useWindowDimensions:()=>({width:390,height:844})};
+      if(id==='react-native-safe-area-context')return {SafeAreaView:'SafeAreaView'};
+      if(id==='expo-router')return {useRouter:()=>({}),Redirect:'Redirect'};
+      if(id==='expo-image')return {Image:'Image'};
+      if(id==='react-i18next')return {useTranslation:()=>({t:key=>key})};
+      if(id==='@/contexts/AuthProvider')return {useAuth:()=>auth};
+      if(id==='@/contexts/GameProvider')return {useGame:()=>game};
+      if(id==='@/contexts/LocaleProvider')return {useLocale:()=>({locale:'lv'})};
+      if(id==='@/constants/game')return {GameColors:{}};
+      if(id==='@/constants/puzzle-theme')return {PuzzleColors:{}};
+      if(id==='@/utils/scale')return {moderateScale:n=>n};
+      if(id==='@/utils/haptics')return {triggerHaptic(){}};
+      if(id==='@/types/locale')return {APP_LOCALES:['lv']};
+      if(id==='@/types/save'||id==='@/constants/cat-skins'||id.endsWith('.png'))return {};
+      if(id.startsWith('@/components/')){const name=path.basename(id);return {[name]:name};}
+      throw new Error(id);
+    }});
+    return props=>{cursor=0;return (module.exports.default??module.exports.AccountWelcome)(props);};
+  }
+  function find(node,type,label) {
+    if(!node?.props)return;
+    if(node.type===type && (!label||node.props.accessibilityLabel===label))return node;
+    for(const child of [node.props.children].flat(2)){const match=find(child,type,label);if(match)return match;}
+  }
+  const render=screen('app/onboarding/name-pet.tsx'),welcome=screen('components/onboarding/AccountWelcome.tsx');
+  assert.equal(render().type,'AccountWelcome');
+  const intro=()=>welcome(render().props);
+  find(intro(),'AppleContinueButton').props.onPress();
+  assert.equal(signIns,0);
+  find(intro(),'ParentGateSheet').props.onClose();
+  assert.equal(signIns,0);
+  find(intro(),'AppleContinueButton').props.onPress();
+  find(intro(),'ParentGateSheet').props.onPass();
+  await Promise.resolve();
+  assert.equal(signIns,1);assert.equal(render().props.error,null);
+  render().props.onGuest();assert.ok(find(render(),'CatSkinPicker'));
+  find(render(),'Pressable','common.back').props.onPress();
+  auth.restoreProgress=async()=>({ok:false,error:'offline'});
+  await render().props.onApple();assert.equal(render().props.error,'onboarding.welcome.failed');
+  auth.isPlatformAuthAvailable=false;assert.ok(find(render(),'CatSkinPicker'));
+  auth.isPlatformAuthAvailable=true;auth.isPlatformAccountLinked=true;
+  game.cloudRestoreCheckComplete=false;assert.equal(find(render(),'CatSkinPicker'),undefined);
+  game.cloudRestoreCheckComplete=true;assert.ok(find(render(),'CatSkinPicker'));
+  game.cloudRestoreCandidates=[{saveId:'one'}];assert.ok(find(render(),'RestoreProgressPrompt'));
+  auth.isPlatformAccountLinked=false;assert.ok(find(render(),'RestoreProgressPrompt'));
+  game.hasCompletedOnboarding=true;assert.equal(render().type,'Redirect');
+});
+
 test('the Settings recovery action stays behind the parent gate and saves before changing identity',async()=>{
   let cursor=0;const slots=[],events=[];
   const react={useEffect(){},useState:value=>{const index=cursor++;if(!(index in slots))slots[index]=value;
@@ -211,7 +300,7 @@ test('the Settings recovery action stays behind the parent gate and saves before
     if(id==='react-i18next')return {useTranslation:()=>({t:key=>key})};
     if(id==='@/constants/platform-auth')return {isPlatformAuthEnabled:()=>true,getPlatformRestoreProviderLabel:()=> 'Apple'};
     if(id==='@/contexts/AuthProvider')return {useAuth:()=>({userId:'a',isAuthReady:true,isAccountChanging:false,isPlatformAccountLinked:false,
-      platformRestoreProvider:'apple',platformRestoreLabel:'Apple',restoreProgress:async()=>{events.push('restore');return {ok:false,cancelled:true};}})};
+      isPlatformAuthAvailable:true,platformRestoreProvider:'apple',platformRestoreLabel:'Apple',restoreProgress:async()=>{events.push('restore');return {ok:false,cancelled:true};}})};
     if(id==='@/contexts/GameProvider')return {useGameActions:()=>({syncToCloud:async()=>events.push('save')})};
     if(id==='@/constants/game')return {GameColors:{}};
     if(id==='@/utils/scale')return {moderateScale:n=>n};
@@ -224,7 +313,7 @@ test('the Settings recovery action stays behind the parent gate and saves before
   assert.equal(sheet.props.children.type,'ParentGateSheet');assert.equal(events.length,0);
   sheet.props.children.props.onPass();
   tree=render();sheet=tree.props.children.find(node=>node?.type==='AppBottomSheet');
-  await sheet.props.children.props.children.find(node=>node?.type==='Pressable').props.onPress();
+  await sheet.props.children.props.children.find(node=>node?.type==='AppleContinueButton').props.onPress();
   await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(events,['save','restore']);
   assert.ok(!render().props.children.some(node=>node?.type==='AppBottomSheet'),'Cancellation closes the sheet without an error');

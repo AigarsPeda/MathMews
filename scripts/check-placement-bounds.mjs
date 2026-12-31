@@ -5,6 +5,7 @@ import { readModel, itemSupportSurfaces } from './3d/build-placement-bounds.mjs'
 import { placementPrisms, compactPrisms } from './3d/placement-shapes.mjs';
 const catalog=JSON.parse(fs.readFileSync('assets/3d/native/catalog.json'));
 const data=JSON.parse(fs.readFileSync('constants/room-placement-bounds.json'));
+for (const meta of Object.values(data)) if (meta.placementBoxes) meta.placementBoxes = JSON.parse(meta.placementBoxes);
 for(const meta of Object.values(data))if(meta.placementBoxesFrom) {
   assert.ok(data[meta.placementBoxesFrom]?.placementBoxes,'Shared placement shapes resolve directly to a model');
   meta.placementBoxes=data[meta.placementBoxesFrom].placementBoxes;

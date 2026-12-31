@@ -7,7 +7,7 @@ import { isHomeRoomId, isRoomDoor } from "@/constants/home-rooms";
 import { normalizeRotationDegrees } from "@/utils/room-rotation";
 import { isFridgeDecorationId, isCurtainDecorationId, isPoweredDecorationId, isPendantLamp, isWallSpotlightDecorationId, normalizeSpotlightAngle, normalizeSpotlightSwivel } from "@/constants/decoration-motion";
 import type { CatDecorationId } from "@/constants/cat-decorations";
-import { getDecorationDisplaySize, resolveCatDecorationId } from "@/constants/cat-decorations";
+import { getDecorationDisplaySize, isCarpetDecorationId, resolveCatDecorationId } from "@/constants/cat-decorations";
 import {
   clampDecorationScale,
   getDecorationDefaultPlacementScale,
@@ -124,7 +124,10 @@ export function normalizePlacedDecorations(value: unknown): PlacedDecoration[] {
         typeof record.rotationIndex === "number" ? record.rotationIndex : 0,
       );
       if (!placement) continue;
-      const offset = normalizeRoomItemOffset(record.offset, !supportsWallFit(placement.decorationId));
+      // Large rugs, like wide windows, can have a valid floor anchor
+      // beyond the remaining sprite margin on a short tablet viewport.
+      const offset = normalizeRoomItemOffset(record.offset,
+        !supportsWallFit(placement.decorationId) && !isCarpetDecorationId(placement.decorationId));
       if (!offset) continue;
 
       const scale =
@@ -252,6 +255,10 @@ export function appendPlacedDecoration(
   // Start a newly placed pair over an existing window, sized to its aperture.
   const window = isCurtainDecorationId(decorationId)
     ? placedDecorations?.find(item => isWindowFrame(item.decorationId)) : undefined;
+  const oppositeSofa = decorationId === "tvBigAniA" && placedDecorations?.some(item =>
+    item.instanceId === "starter-sofa" && item.decorationId === "sofaA" && item.rotationDegrees === 90 &&
+    Math.abs(item.offset.x + .51) < .01 && Math.abs(item.offset.y) < .15) &&
+    !placedDecorations.some(item => /^(tvBig|tvDvd|officeTv)/.test(item.decorationId));
   const catalog = nativeCatalog as Record<string, { renderScale: number; min: number[]; max: number[] }>;
   const windowModel = window ? catalog[getPlacedDecorationSpriteId(window)] : undefined;
   const curtainModel = catalog[decorationId];
@@ -265,9 +272,9 @@ export function appendPlacedDecoration(
       decorationId,
       scale: curtainScale,
       wallFlipped: window ? getPlacedDecorationWallFlipped(window) : undefined,
-      rotationDegrees: window?.rotationDegrees,
+      rotationDegrees: oppositeSofa ? 270 : window?.rotationDegrees,
       instanceId: createPlacementInstanceId(),
-      offset: window ? { ...window.offset }
+      offset: oppositeSofa ? { x: .4, y: .26 } : window ? { ...window.offset }
         : isWallSpotlightDecorationId(decorationId) ? { x: .2, y: -.70 }
         : isPendantLamp(decorationId) ? { x: 0, y: -.36 }
         : defaultPlacementOffset((placedDecorations ?? []).length, "decoration"),

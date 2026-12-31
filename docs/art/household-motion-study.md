@@ -1,8 +1,53 @@
 # Alekss un Mija kustībā
 
+[Plaukstas un mugurkaula skelets, testi un satvēriena video](household-skeleton.md) · [Gaitas mērījumi un video](household-anatomy.md)
+
 Blender 5.3.1 · 2026. gada 14. decembris · BrainPet
 
-Par pašreizējo gaitu skaties [24. decembra pārbaudi ar abu tēlu video, īso soļu mērījumiem un Blender pamācībām](household-gait-review.md). Zemāk saglabāti iepriekšējo versiju salīdzinājumi.
+Par agrāko gaitu skaties [24. decembra pārbaudi ar abu tēlu video, īso soļu mērījumiem un Blender pamācībām](household-gait-review.md). Zemāk saglabāti iepriekšējo versiju salīdzinājumi.
+
+## 28. decembris. Muskuļi, saites un nogurums visā ķermenī
+
+[Pētījumi, parametri un GLB mērījumi](household-dynamics.md) aptver 36 kustību asis, 84 muskuļu grupas un slodzes ietekmi uz gaitu, sniegšanos un satvērienu. Pirmā soļa balsta modelis saglabāts. Turpmāk aprakstīti arī agrāko versiju mērījumi.
+
+## 28. decembris. Mugurkauls, skatiens un pirmā soļa līdzsvars
+
+Aleksam un Mijai 3D dzīvoklī ir atsevišķi vadāmi jostas un krūšu daļas posmi, divi kakla posmi un divas acis. Jaunie kauli darbojas dienas apģērbā un pidžamā. Galvas novietojumu joprojām nosaka animācija un saskare ar priekšmetiem, lai, piemēram, krūzes mala paliktu pie lūpām. Iepriekš sagatavotās 2D animācijas nav mainītas.
+
+### Pētījumu dati un spēles iestatījumi
+
+- **Mugurkauls.** [Pētījumā ar deviņām dalībniecēm](https://pubmed.ncbi.nlm.nih.gov/22927548/) pie trim iešanas ātrumiem maksimālo pagriezienu vispirms sasniedza iegurnis, tad secīgi L5, L3, L1 un krūškurvis. Spēlē divi posmi sadala pagriezienu starp iegurni un krūškurvi. Katram skriemelim atsevišķu aizturi nerēķinām. Guļus pagrieziena ietekmi mazina, lai kāju novietojums nesagrieztu rumpi.
+- **Kakls.** [Pieciem jauniem pieaugušajiem](https://pubmed.ncbi.nlm.nih.gov/34930931/) C1–C2 posmā galējā pagriezienā izmērīja vidēji 29,93° pa kreisi un 31,38° pa labi, vienlaikus novērojot nelielu noliekšanos pretējā virzienā. Tāpēc spēlē augšējais kakla posms pagriežas vairāk nekā apakšējais. [400 cilvēku mērījumi](https://pubmed.ncbi.nlm.nih.gov/24573069/) rāda, ka kustību apjomu ietekmē vecums. Spēlei izvēlējāmies galvas robežas attiecībā pret krūškurvi apmēram ±70° pagriezienam, ±55° noliekšanai uz priekšu un atpakaļ un ±40° sānu slīpumam. Rotāciju secība ir Y, X, Z.
+- **Skatiens.** [Pētījumā par iepirkšanos virtuālā veikalā](https://pubmed.ncbi.nlm.nih.gov/32862803/) pagriezienu sāka acis, tām sekoja galva un tad rumpis. Spēlē acis var novirzīties aptuveni 14° uz sāniem un 10° vertikāli. Galvai panākot skatienu, acis atgriežas tuvāk vidum. Leņķus un aizturi izvēlējāmies tēlu sejām un spēles tempam.
+- **Elkonis.** [352 pieaugušajiem](https://pubmed.ncbi.nlm.nih.gov/31210794/) dominējošās rokas aktīvā saliekšana vidēji bija 146°. Pasīvo kustību apjoms bija par 3–5° lielāks. Spēlē, aprēķinot rokas pozu pēc plaukstas mērķa, saliekšanu ierobežojam līdz 152°. Lai to ievērotu, mainījām telefona pacelšanas loku un rokas ceļu starp dubultās izlietnes krāniem.
+- **Svara pārnešana un spēks.** [Pirmā soļa aprēķins un avoti](household-balance.md) apraksta divas pretēji darbojošās gūžas muskuļu grupas. To spēks ietekmē iegurņa sānu nobīdi un pēdas pacelšanas brīdi. Turpmāko gaitu vada animācija un pēdu balsta korekcijas. Īsiem soļiem pēda var pacelties pirms pilnīgas atslogošanas.
+
+### Ko pārbauda automātiski
+
+[Stājas pārbaude](../../scripts/check-household-posture.mjs) sāk 90° pagriezienu no neitrālas pozas abos virzienos. Pie 60 kadriem sekundē abiem tēliem vietējais pagrieziena leņķis pārsniedza 1° acīm pēc 33 ms, galvai pēc 100 ms un krūškurvim pēc 183 ms. Secība saglabājās arī pie 30 un 120 kadriem sekundē. Tie ir spēles modeļu mērījumi.
+
+[Līdzsvara pārbaude](../../scripts/check-household-balance.mjs) salīdzina gājienu ar brīvām rokām un ar krūzi, pārbauda balsta pēdas slīdēšanu un kustības pārtraukumus. Samazinot spēku līdz 40 %, pirmā iegurņa sānu nobīde Aleksam samazinājās no 8,0 līdz 3,1 mm un Mijai no 7,4 līdz 2,9 mm. Abiem pēda pacēlās vēlāk.
+
+## 28. decembris. Galvas proporcijas un kustību pārbaudes
+
+Abiem tēliem samazināju galvu līdz 19/23 no iepriekšējā lineārā izmēra. Salīdzināju sākotnējo modeli un variantus ar 20/23, 19/23 un 18/23 vienā kameras mērogā. Izvēle saglabā animācijas filmas stilu un sejas izteiksmju salasāmību. Šī proporcija ir mākslinieciska izvēle.
+
+| Mērījums stāvus | Alekss pirms → pēc | Mija pirms → pēc |
+| --- | ---: | ---: |
+| No zoda līdz galvvidum bez matiem un cepures | 36,9 → 30,4 cm | 32,8 → 27,1 cm |
+| Augums līdz galvvidum dalīts ar galvas augstumu | 5,18 → 6,06 | 5,08 → 5,94 |
+| Augums ar dienas cepuri | 194,7 → 187,6 cm | 171,3 → 164,8 cm |
+
+Galvas augstumu mēru mobilā GLB ādas virsmā neitrālā pozā. Zods paliek tajā pašā augstumā virs apkakles. Acis ir par 3,3 cm zemāk Aleksam un 2,7 cm zemāk Mijai. Skatiena virzienam un runas burbuļiem tagad izmantoju modeļa acu un cepures augstumu. Pielāgoju arī plecu kustību, roku pie deniņiem, telefonu pie auss, krūzes malu un galvas novietojumu guļus.
+
+### Ko pārņemt no cilvēka biomehānikas
+
+- [Gaitas sākums 157 pieaugušajiem](https://pubmed.ncbi.nlm.nih.gov/28651215/). Pirms pirmā soļa mainās pēdu slodze un spiediena centra novietojums. 24 % mēģinājumu iztrūka vismaz viens no četriem pētītajiem elementiem. Sākot iet, vērts pārbaudīt balsta maiņu un iegurņa virzienu pie dažāda soļa garuma.
+- [Galvas stabilizācija ejot](https://pubmed.ncbi.nlm.nih.gov/12206257/). Dalībnieki uz skrejceliņa skatījās uz mērķi. Pētnieki novēroja galvas pagriezienus, kas kompensē pārvietošanos augšup, lejup un uz sāniem. Spēlē var atsevišķi mērīt skatiena novirzi no mērķa un galvas kustību pret krūškurvi.
+- [Rajagopal un kolēģu muskuļu un skeleta modelis](https://pubmed.ncbi.nlm.nih.gov/27392337/) izmanto 37 brīvības pakāpes, 80 muskuļu un cīpslu vienības kājās un 17 spēka momentu avotus ķermeņa augšdaļai. Šādu modeli var izmantot atsevišķiem salīdzinājumiem ārpus spēles. Spēles skeletam vispirms jāpārbauda locītavu leņķi, pēdu atbalsts, līdzsvars un roku saskare ar priekšmetiem. Pilna muskuļu un saišu simulācija nav ieviesta.
+- [Acu apvidus mērījumi 200 jauniem pieaugušajiem Dienvidindijā](https://pubmed.ncbi.nlm.nih.gov/23386941/) dod konkrētas izlases vidējos attālumus starp acu zīlītēm. No šī mērījuma nevar noteikt universālu galvas un auguma attiecību.
+
+[Abu tēlu studijas attēli un modeļu ģenerēšana](../../prototypes/household/cafe/README.md). Proporcijas un sejas izteiksmes abos tērpos pārbauda `scripts/check-household.mjs`, bet kustības un saskari ar priekšmetiem pārbauda `scripts/check-household-poses.mjs`.
 
 ## Spēlē ieviestās izmaiņas
 
@@ -102,8 +147,6 @@ No repozitorija saknes palaid `node scripts/check-household-poses.mjs` eksportē
 
 Spēles izstaipīšanās animācijas (`stretch`) 4080. kadrā jeb 0,40 s pēc sākuma Alekss uz mirkli izpleš abas rokas gandrīz horizontāli. Elkoņi tad ir tikai 19 mm zem pleciem. Abi plecu centri visas piecas sekundes paliek uz vietas. Tas dod ekrānattēlam līdzīgu siluetu. Lai identificētu tieši attēlā redzamo darbību, vajadzētu redzēt arī iepriekšējos kadrus vai spēles aktīvās darbības nosaukumu.
 
-![Izstaipīšanās 0,40 un 2,50 sekundēs. Katrā pārī pa kreisi ir spēles kustība, pa labi izmēģinājums.](household-stretch.webp)
-
 *Pirmais pāris rāda kustības sākumu, otrais rāda izstiepšanos. Abos variantos kamera un kadra laiks sakrīt. Izmēģinājumā mainīts arī pats žests, tāpēc salīdzinājums parāda vienu iespējamu inscenējumu. Tas neizolē vienīgi pleca ietekmi.*
 
 ### Ko parāda spēles faili
@@ -117,7 +160,7 @@ Spēles izstaipīšanās animācijas (`stretch`) 4080. kadrā jeb 0,40 s pēc s�
 
 Sākotnējā pārbaudē abu tēlu rokas un kājas sastāvēja no atsevišķām stingrām daļām. Locītavu vietās tām trūka kopīgas virsmas, ko varētu deformēt ar kaulu svariem.
 
-Tagad [Blender ģenerators](../../scripts/3d/household.py#L426) spēles modeļiem veido vienlaidu piedurknes un bikšu staras. [Eksportētājs](../../scripts/3d/household_motion.py#L1002) sadala virsotņu svarus starp trim kauliem. Vidējais kauls pagriežas par pusi no locītavas leņķa. Pēc pēdu un plaukstu novietošanas [spēle pārrēķina ieloces](../../utils/native-household-cloth.ts) arī pidžamām. Pie saliekta elkoņa vai ceļa audums saspiežas uzreiz, bet vaļīgā kroka izlīdzinās ar nelielu aizturi. Vidukļa ieloci nosaka gurnu un krūškurvja savstarpējais slīpums. Paceļot roku, audums attiecīgajā sānā nostiepjas. Mainot [gaitu](../../scripts/3d/household_motion.py#L92) vai [klipu kadru robežas](../../constants/household-clips.json), pārbaudi abu apģērbu deformāciju spēles dzīvoklī.
+Tagad [Blender ģenerators](../../scripts/3d/cafe_models.py) spēles modeļiem veido vienlaidu piedurknes un bikšu staras. [Eksportētājs](../../scripts/3d/household_motion.py#L1002) sadala virsotņu svarus starp trim kauliem. Vidējais kauls pagriežas par pusi no locītavas leņķa. Pēc pēdu un plaukstu novietošanas [spēle pārrēķina ieloces](../../utils/native-household-cloth.ts) arī pidžamām. Pie saliekta elkoņa vai ceļa audums saspiežas uzreiz, bet vaļīgā kroka izlīdzinās ar nelielu aizturi. Vidukļa ieloci nosaka gurnu un krūškurvja savstarpējais slīpums. Paceļot roku, audums attiecīgajā sānā nostiepjas. Mainot [gaitu](../../scripts/3d/household_motion.py#L92) vai [klipu kadru robežas](../../constants/household-clips.json), pārbaudi abu apģērbu deformāciju spēles dzīvoklī.
 
 ## Kā uzbūvēt rokas un kājas Blenderī
 
@@ -154,8 +197,6 @@ Sakne
 Šie laiki ir šī piecu sekunžu žesta mākslinieciska izvēle.
 
 ### Iešana
-
-![Mijas gaitas salīdzinājums pie otrās kājas kontakta](household-walk.webp)
 
 Sāc ar četrām pozām katram solim. Papēdis skar zemi, kāja uzņem svaru, otra pēda paiet garām atbalsta kājai, tad ķermenis paceļas atspērienam. Kad balsts darbojas, pievieno plecu pretrotāciju un brīvi šūpojošos elkoni un plaukstu. Pārbaudi soli gan profilā, gan spēles leņķī. [Jason Martinsen demonstrē visu secību un apstāšanos.](https://www.animationmentor.com/blog/tutorial-animating-human-walk-cycle/) [Rigify kāju vadības aprakstā](https://docs.blender.org/manual/en/5.3/addons/rigify/rig_types/limbs.html) skatāmi pēdas pagrieziena punkti.
 

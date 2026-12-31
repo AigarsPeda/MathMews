@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 export type DeveloperTest = { id: string; title: string; titleKey?: string; group: string; load: () => ComponentType; usesSavedProgress?: boolean };
 
 export const DEVELOPER_TESTS: DeveloperTest[] = __DEV__ ? [
+  { id: 'apartment-play', title: 'Kaķa trase', group: 'Home', load: () => require('@/scripts/native/apartment-play/fixture').default },
   { id: 'room-decoration', title: '3D room decoration', titleKey: 'developer.decoration.title', group: 'Home', load: () => require('@/scripts/native/room-decoration/fixture').default },
   { id: 'result-scenes', title: 'Result animations', titleKey: 'developer.resultScenes.title', group: 'Puzzles', load: () => require('@/scripts/native/result-scenes/fixture').default },
   { id: 'puzzle-visuals', title: 'Puzzle visuals', titleKey: 'developer.puzzleVisuals.title', group: 'Puzzles', load: () => require('@/scripts/native/puzzle-visuals/fixture').default },

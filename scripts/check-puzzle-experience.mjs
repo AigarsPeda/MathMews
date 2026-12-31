@@ -628,6 +628,7 @@ percentageWrite.check().onPress(); percentageWrite.refresh();
 assert.equal(percentageWrite.proof().mode, 'attempt');
 assert.equal(percentageWrite.result(), undefined);
 retry(percentageWrite);
+assert.equal(percentageWrite.task().responseValue, null, 'Retry clears the price before the next digit');
 percentageWrite.task().onResponseChange(rightPrice); percentageWrite.refresh();
 percentageWrite.check().onPress(); percentageWrite.refresh();
 assert.equal(typeof percentageWrite.proof().onSolutionShown, 'function');
@@ -924,10 +925,23 @@ const judgeView = screen(judgePuzzle);
 const renderResponse = renderHarness('components/puzzle/PuzzleResponseTask.tsx', 'PuzzleResponseTask', {
   'react-i18next': { useTranslation: () => ({ t, i18n: { language: 'en' } }) },
 });
+const renderKeypad = renderHarness('components/puzzle/CompactKeypad.tsx', 'CompactKeypad');
+for (const wideRows of [false, true]) for (const text of ['', ',', '/', ':', '±']) {
+  const pad = renderKeypad({
+    wideRows, digitID: String, onDigit() {}, eraseID: 'erase', onErase() {}, canErase: true,
+    extraKey: text ? { text, label: text, testID: text, onPress() {} } : undefined,
+  });
+  const rows = nodes(pad).filter(n => n.props.style?.flexDirection === 'row');
+  const keys = row => nodes(row).filter(n => n.type === 'Pressable').map(n => n.props.testID);
+  assert.equal(rows.length, wideRows ? 2 : 4);
+  assert.deepEqual(keys(rows.at(-1)).slice(-2), ['0', 'erase'], 'Erase stays to the right of zero in the bottom row');
+  assert.deepEqual(rows.flatMap(keys).sort(), [...'0123456789', ...text, 'erase'].sort());
+}
 // Tall diagrams leave the bottom two rows for keys on phones that have room for six targets.
 {
   const ids = ['v2-medium-time-lesson-3-9', 'v2-medium-data-lesson-5-7', 'v2-hard-spatial-lesson-2-3', 'v2-hard-capacity-lesson-9-7',
-    'v2-hard-hard-operations-explore-9-path-review-2', 'v2-hard-hard-measurement-explore-6-path-review-1'];
+    'v2-hard-hard-operations-explore-9-path-review-2', 'v2-hard-hard-measurement-explore-6-path-review-1',
+    'v2-easy-times-tables-by-10-10', 'v2-easy-multiplication-lesson-2-boss-3', 'v2-easy-multiplication-explore-9-4'];
   for (const id of ids) {
     const puzzle = allPuzzles.find(p => p.id === id);
     const props = { puzzle, value: null, onChange() {}, answered: false };
@@ -1181,6 +1195,8 @@ for (const id of ['v2-medium-fractions-explore-9-1', 'v2-easy-fractions-lesson-8
     play.check().onPress();
     play.refresh();
     assert.equal(dockInScroll(), fontScale >= 2);
+    const scroll = nodes(play.tree()).find(n => n.props.testID === 'play-model-scroll');
+    assert.ok(!nodes(scroll).some(n => n.type === 'PuzzleButton'), 'The result action stays fixed even when the proof controls scroll');
     assert.equal(nodes(play.tree()).filter(n => n.props.testID === 'play-answer-dock').length, 1);
     seeResult(play);
     assert.equal(play.result().correct, true);
@@ -1418,15 +1434,23 @@ assert.equal(getPuzzleAttemptHint(budgetProps.puzzle, { kind: 'budget', indices:
 console.log('All four challenge types preserve local work, update the shared action, disable incomplete drafts and grade corrections.');
 
 const threeLives=screen({...base,type:'multiple_choice',choices:['4','5','6'],correctIndex:0});
+function checkPrimaryPosition(play) {
+  const dock = nodes(play.tree()).find(n => n.props.testID === 'play-answer-dock');
+  const actions = nodes(dock).filter(n => n.type === 'Pressable' || n.type === 'PuzzleButton');
+  assert.equal(actions.at(-1).type, 'PuzzleButton', 'Help and path links must not push the primary action up');
+}
 for(const [index,left] of [[1,2],[2,1],[1,0]]) {
   threeLives.task().onSelectChoice(index);threeLives.refresh();
+  checkPrimaryPosition(threeLives);
   const submit=threeLives.check().onPress;submit();submit();threeLives.refresh();
+  checkPrimaryPosition(threeLives);
   assert.equal(threeLives.game.progress.lives.current,left,'A submitted mistake uses exactly one life');
   assert.equal(getPuzzleCoinReward(base.difficulty),4,'Coin values stay fixed');
   if (left) retry(threeLives);
 }
 assert.equal(threeLives.attempts.length,3);
 assert.ok(threeLives.text().includes(en.lives.outOfLives));
+assert.ok(threeLives.text().includes(en.lives.nextFreeLife));
 assert.equal(threeLives.task().answered, true);
 assert.equal(threeLives.primary().label,en.lives.refillToRetry);
 assert.equal(threeLives.primary().disabled,false);
@@ -1609,7 +1633,9 @@ for (const mode of ['area','perimeter','compare','missing_area','missing_perimet
   assert.equal(state.check().disabled,true);
   state.task().onGeometryChange(0);state.refresh();state.check().onPress();state.refresh();
   assert.equal(state.game.progress.lives.current,2);assert.equal(state.attempts[0].correct,false);
-  retry(state);assert.equal(state.task().geometry,0);assert.equal(state.check().disabled,true,'Same wrong answer cannot spend another life');
+  retry(state);
+  assert.equal(state.task().geometry, mode === 'compare' ? 0 : null, 'Retry clears measurements but keeps the comparison choice');
+  assert.equal(state.check().disabled,true,'Same wrong answer cannot spend another life');
   state.task().onGeometryChange(null);state.refresh();assert.equal(state.check().disabled,true);
   state.task().onGeometryChange(target);state.refresh();const submit=state.check().onPress;submit();submit();state.refresh();
   assert.equal(state.result(), undefined);
@@ -1878,17 +1904,26 @@ for(const type of ['ratio_table','signed_line','equation_board','coordinate_map'
 }
 console.log('Bridge screen checks passed in every difficulty: empty drafts, correction, reset, one-life mistakes, duplicate submissions and rewards.');
 
-for (const kind of ['write', 'choose', 'judge']) {
-  const puzzle = allPuzzles.find(p => p.response?.kind === kind), r = puzzle.response;
+{
+  const distance = screen(allPuzzles.find(p => p.type === 'coordinate_map' && p.payload.mode === 'distance' && !p.response));
+  distance.task().onBridgeChange({ value: 99 }); distance.refresh();
+  distance.check().onPress(); distance.refresh();
+  retry(distance);
+  assert.equal(distance.task().bridge, null, 'Distance entry starts empty after retry');
+  assert.equal(distance.check().disabled, true);
+}
+
+for (const [kind, format, entry] of [['write', 'number', '999'], ['write', 'clock', '23:59'], ['write', 'fraction', '99/2'], ['choose'], ['judge']]) {
+  const puzzle = allPuzzles.find(p => p.response?.kind === kind && p.response.format === format), r = puzzle.response;
   const state = screen(puzzle), right = kind === 'write' ? r.answer : kind === 'choose' ? String(r.correctIndex) : r.isCorrect;
-  const wrong = kind === 'write' ? '999' : kind === 'choose' ? String((r.correctIndex + 1) % r.options.length) : !r.isCorrect;
+  const wrong = kind === 'write' ? entry : kind === 'choose' ? String((r.correctIndex + 1) % r.options.length) : !r.isCorrect;
   assert.equal(state.check().disabled, true);
   state.task().onResponseChange(wrong); state.refresh(); state.check().onPress(); state.refresh();
   assert.equal(state.game.progress.lives.current, 2); assert.equal(state.attempts.length, 1);
   assert.equal(state.proof().snapshot.draft.response, wrong);
   retry(state); assert.equal(state.check().disabled, true);
+  assert.equal(state.task().responseValue, kind === 'write' ? null : wrong, 'Retry clears written answers and keeps selections');
   if (kind === 'write') {
-    assert.equal(state.task().responseValue, wrong, 'Retry restores the submitted written answer');
     const scroll = nodes(state.tree()).find(node => node.type === 'ScrollView').props.ref.current;
     assert.equal(scroll.scrollCalls.at(-1).y, 0, 'Retry restores the model at the top while the keypad stays in the fixed dock');
     state.task().onResponseChange(wrong); state.refresh();
@@ -1906,12 +1941,12 @@ for (const kind of ['write', 'choose', 'judge']) {
   assert.equal(state.attempts.length, 2); assert.equal(state.result().correct, true);
   assert.equal(state.result().coinsEarned, getPuzzleCoinReward(puzzle.difficulty));
 }
-console.log('All alternate activities use the real shared Check, preserve drafts, charge one life per accepted mistake and prevent duplicate rewards.');
+console.log('Alternate activities clear written answers on retry, keep selections, charge one life per accepted mistake and prevent duplicate rewards.');
 
 const { checkBridgeFeedback } = await import('./puzzles/check-bridge-feedback.mjs');
 checkBridgeFeedback({ load: loadPure });
 
-// Real PlaySession: hints escalate only on accepted distinct mistakes, with drafts intact.
+// Real PlaySession: hints escalate only on accepted distinct mistakes.
 for (const locale of ['en','lv','ru']) for (const type of ['ratio_table','signed_line','equation_board','coordinate_map']) {
   // Only Hard balances keep the step buttons (owner decision, 2026-12-09), so the equation board is checked there.
   const puzzle=allPuzzles.find(p=>p.type===type&&p.difficulty===(type==='equation_board'?'hard':'medium') && !p.response);
@@ -1929,7 +1964,8 @@ for (const locale of ['en','lv','ru']) for (const type of ['ratio_table','signed
     assert.equal(host?.attemptKey, state.attempts[i].id, 'The proof uses the identity of this accepted submission');
     if (i > 0) assert.notEqual(host.attemptKey, state.attempts[i - 1].id);
     retry(state);
-    assert.deepEqual(json(state.task().bridge),json(draft),'The child keeps the work that needs correcting');
+    const keypad = type === 'ratio_table' || (type === 'coordinate_map' && puzzle.payload.mode === 'distance');
+    assert.deepEqual(json(state.task().bridge), keypad ? null : json(draft), 'Retry clears keypad entries and preserves board work');
     if (type === 'equation_board') {
       state.task().onBridgeChange({ ...draft, equationMoves: [{ operation: 'add', amount: 1 }, { operation: 'add', amount: -1 }] });
       state.refresh();
@@ -1948,7 +1984,7 @@ for (const locale of ['en','lv','ru']) for (const type of ['ratio_table','signed
   assert.equal(state.result().correct,true);
   assert.equal(state.result().coinsEarned,getPuzzleCoinReward(puzzle.difficulty));
 }
-console.log('Localized bridge retry flow passed: specific first hints, expanded second hints, unchanged drafts, duplicate-tap guards, life costs and normal solve rewards.');
+console.log('Localized bridge retry flow passed: specific first hints, expanded second hints, keypad resets, duplicate-tap guards, life costs and normal solve rewards.');
 
 // Completion hands the earned inventory item to the existing room placement flow.
 {

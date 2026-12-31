@@ -20,6 +20,7 @@ const { unit, seat } = load('@/constants/household-gaits.json');
 const clips = load('@/constants/household-clips.json');
 const { propsAt } = load('@/utils/household-props');
 const { nextBeat } = load('@/utils/household-routine');
+const { householdActions, sharedChoices } = load('@/utils/household-tasks');
 const { rearrangeHousehold } = load('@/utils/household-layout');
 const room = 'livingRoom',
   anchor = apartmentOffset(room);
@@ -211,6 +212,75 @@ for (const id of ['alex', 'mia']) {
     const hip = transforms.getTransform(rig.body).translation[1] * unit + FLOOR_Y - pose.drop;
     assert.ok(Math.abs(hip - trip.support[1] - seat.hip) < 0.001, id + ' sank through stool');
     seats++;
+  }
+}
+
+// Coffee is ordered at the table. Use a free seat only if the mug can
+// actually be reached from it, including after rotating the furniture.
+for (const id of ['alex', 'mia']) {
+  function coffee(seats, visitor = at(1.9, -1.95), available = true) {
+    const objects = layout([['livingSmallTable', 0, 0, 0.8, 35], ...seats]);
+    const floor = householdFloor(objects);
+    const table = floor.targets.find((o) => o.model === 'livingSmallTable');
+    const stock = { homes: { Mug: true }, spares: {} };
+    assert.equal(householdActions(room, floor, stock, undefined, table.id).includes('coffee'), available);
+    const positions = { alex: at(2.4, 1.9), mia: at(2.4, 1.9), maple: at(-2.2, 2.1) };
+    positions[id] = at(1.63, 1.62);
+    const tasks = { alex: [room, 'wait'], mia: [room, 'wait'], maple: [room, 'wait'] };
+    tasks[id] = [room, 'coffee'];
+    const task = { action: 'coffee', person: id, room, targetId: table.id };
+    const scene = planScene(
+      floor,
+      { tasks, chapter: 'afternoon', day: 1 },
+      visitor,
+      positions,
+      { locations: { Mug: id }, food: {} },
+      { [id]: { stop: tasks[id], task, item: 'Mug' } }
+    );
+    const trip = scene.trips[id];
+    assert.equal(trip.activity, 'coffee');
+    if (trip.sit) {
+      const chair = objects.find((o) => gap(o.position, trip.sit.sofa) < 0.001);
+      assert.ok(gap(trip.support, chair.seat) < 0.001 && trip.support[1] === chair.seat[1]);
+      assert.ok(Math.abs(trip.sit.mug[1] - table.height) < 0.0001);
+      assert.ok(gap(trip.sit.mug, table.center) < 0.28);
+      assert.ok(!trip.dining && !trip.sit.climb);
+    }
+    return trip;
+  }
+  const shell = ['chairShell', 0, -1.1, 1.3];
+  const upholstered = ['kitchenChairUpholstered', -1.16, 0, 1.3, 90];
+  const near = coffee([shell]);
+  assert.ok(near.sit);
+  assert.ok(!coffee([shell], near.support).sit, 'occupied chair');
+  const other = coffee([shell, upholstered], near.support);
+  assert.ok(other.sit && gap(other.sit.sofa, at(-1.16, 0)) < 0.01, 'use the other chair');
+  assert.ok(!coffee([[...shell, 180]], undefined, false).sit, 'chair faces away');
+  for (const seat of ['chairShell', 'sofaBlueClassic']) {
+    assert.ok(!coffee([[seat, 0, -2.35, 1.3]], undefined, false).sit, seat + ' too far away');
+  }
+}
+
+// Moving a stool to a dry counter or island unlocks a meal at that
+// specific surface. A sink or a stool across the room does not count.
+for (const model of ['kitchenModernCounterSage', 'kitchenModernIslandSage', 'kitchenModernSinkSage']) {
+  for (const distance of [2.3, 1.04]) {
+    const floor = householdFloor(layout([
+      [model, 0, 0, 1.3, 90],
+      ['kitchenBarStoolOak', -distance, 0, 1.1, 270],
+    ]));
+    const table = floor.targets.find((o) => o.model === model);
+    const available = sharedChoices(room, floor, table.id).some((o) => o.action === 'dine');
+    assert.equal(available, distance === 1.04 && model !== 'kitchenModernSinkSage', model);
+    if (!available) continue;
+    const tasks = { alex: [room, 'eat'], mia: [room, 'wait'], maple: [room, 'wait'] };
+    const task = { action: 'dine', person: 'alex', room, targetId: table.id };
+    const scene = planScene(
+      floor, { tasks, chapter: 'morning', day: 1 }, cat,
+      { alex: at(1.4, 2.4), mia: at(2.4, 1.9), maple: at(-2.2, 2.1) },
+      { locations: {}, food: {} }, { alex: { stop: tasks.alex, task, item: 'PlateA' } }
+    );
+    assert.ok(scene.trips.alex.sit && scene.trips.alex.dining, model + ' seated meal');
   }
 }
 

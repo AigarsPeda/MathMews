@@ -30,7 +30,7 @@ export function ArrayBoard({ model, description, measuredWidth, landed, running,
   const budget = viewport ? Math.max(1, viewport.availableModelHeight - 8) : undefined;
   const help = useContext(HelpProofContext);
   // A group remains one tap target, including when the plates wrap.
-  const showPlates = !help && !tiled && object === 'cookie' && columns >= 2 && columns <= 5;
+  const showPlates = !model.table && !help && !tiled && object === 'cookie' && columns >= 2 && columns <= 5;
   const plateFit = showPlates ? Math.max(1, Math.floor(width / (columns === 2 ? 80 : 104))) : 1;
   const plateRows = Math.ceil(rows / plateFit);
   const plateColumns = Math.ceil(rows / plateRows);

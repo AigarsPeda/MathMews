@@ -267,3 +267,36 @@ game.pet.homeRoomId = 'office';
 await card('windows', 'windowPlain').props.onBuy();
 assert.equal(events[1][1].item.decorationId, 'windowPlain');
 console.log('Verified window purchases and placement stay separate in the open living area.');
+
+// Suggestions can be previewed from another room without spending or moving
+// anything. Only an explicit purchase opens the intended room's editor.
+for (const [id, destination, owned] of [
+  ['tvBigAniA', 'livingRoom', []],
+  ['bathroomBathAni', 'bathroom', ['officeTvOff']],
+]) {
+  setup();
+  Object.assign(game.progress, { starterSuggestions: true, decorationsUnlocked: owned });
+  render().find(node => node.props?.testID === 'starter-suggestion').props.onPress();
+  const sheet = render().find(node => node.type === 'StorePreviewSheet');
+  assert.equal(sheet.props.item.id, id);
+  assert.equal(sheet.props.pet.homeRoomId, destination);
+  assert.equal(game.pet.homeRoomId, 'kitchen');
+  assert.deepEqual(events, []);
+  await sheet.props.item.onBuy();
+  assert.equal(events[1][1].roomId, destination);
+  assert.equal(events[1][1].item.decorationId, id);
+}
+setup();
+const suggestion = () => render().find(node => node.props?.testID === 'starter-suggestion');
+assert.equal(suggestion(), undefined);
+Object.assign(game.progress, { starterSuggestions: true, decorationsUnlocked: ['tvBigAniB', 'bathroomShowerSpa'] });
+game.progress.storeGoal = { kind: 'decoration', id: 'deskOffice' };
+assert.equal(suggestion(), undefined);
+game.progress.storeGoal = undefined;
+suggestion().props.onPress();
+assert.equal(render().find(node => node.type === 'StorePacks').props.featured, 'suiteModernKitchen');
+assert.deepEqual(events, []);
+const { starterSuggestion } = load('@/utils/store-goal');
+assert.equal(starterSuggestion({ ...game.progress, packsOwned: ['suiteKitchen'] }), undefined);
+assert.equal(starterSuggestion({ ...game.progress, starterSuggestions: false }), undefined);
+console.log('Verified optional starter suggestions, room previews, purchase destinations and personal goal priority.');

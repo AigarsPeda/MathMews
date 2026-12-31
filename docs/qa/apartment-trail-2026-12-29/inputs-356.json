@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-29T18:05:53.128Z",
+  "events": [
+    {
+      "kind": "tap",
+      "tMs": 611.130859375,
+      "x": 237,
+      "y": 449,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 2402.010986328125,
+      "x": 237,
+      "y": 146,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 27211.48681640625,
+      "x": 353,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 28374.4697265625,
+      "x": 105,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 29454.610107421875,
+      "x": 100,
+      "y": 275,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 56071.729736328125,
+      "x": 105,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 57138.2626953125,
+      "x": 100,
+      "y": 467,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 58438.58203125,
+      "x": 281,
+      "y": 387,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 59776.10546875,
+      "x": 105,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 60806.793212890625,
+      "x": 100,
+      "y": 227,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 62119.777587890625,
+      "x": 127,
+      "y": 363,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 75972.18969726562,
+      "x": 218,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 77436.74072265625,
+      "x": 110,
+      "y": 367,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 88055.10913085938,
+      "x": 259,
+      "y": 770,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 90356.53979492188,
+      "x": 353,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    },
+    {
+      "kind": "tap",
+      "tMs": 146436.16528320312,
+      "x": 294,
+      "y": 143,
+      "referenceWidth": 393,
+      "referenceHeight": 852
+    }
+  ]
+}

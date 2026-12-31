@@ -65,7 +65,14 @@ export function nightProgress(job: NightTask, elapsed: number) {
 // the breathing loop. Each clip plays forwards at the resident's pace.
 export function bedPhase(job: NightTask, elapsed: number) {
   'worklet';
-  if (job.kind === 'wake' && job.quick) return Math.max(0, 8 - (job.duration - elapsed) * 2);
+  if (job.kind === 'wake' && job.quick) {
+    // The scheduler assigns paired chairs at the end of this transfer.
+    // Keep that boundary and the exact start pose on a second tap. Mia
+    // leads at the pillow and takes longer to find her feet at the rim.
+    const u = nightProgress(job, elapsed);
+    const lead = (job.person === 'mia' ? 0.18 : -0.25) * job.duration * u * (1 - u);
+    return Math.max(0, 8 - 2 * (job.duration - elapsed - lead));
+  }
   if (job.kind === 'wake') return Math.max(0, 8 - (job.duration - elapsed) * (job.person === 'alex' ? 0.975 : 1.04));
   if (job.kind === 'sleep' && job.nap) return Math.min(8, Math.max(8 - elapsed, elapsed - 8 - job.nap));
   if (job.kind === 'sleep') return (job.settled ? 0 : 8) - elapsed * (8 / job.duration);

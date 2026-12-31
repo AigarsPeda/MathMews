@@ -14,7 +14,7 @@ import { fitToViewport, wallScaleLimit } from '@/utils/window-sizing';
 import { isWindowLightSource } from '@/utils/native-window-light';
 import type { RoomPlacementDraft } from '@/utils/room-edit';
 import { transformRoomObject, moveRoomSupportGroup, roomSupport, roomSupportGroup } from '@/utils/room-support';
-import { catFloorPoint, hasRoomItemSupport, isSurfacePlaceable, buildNativeRoomWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from "@/utils/native-room-world";
+import { catFloorPoint, catScreenPoint, hasRoomItemSupport, isSurfacePlaceable, buildNativeRoomWorld, ROOM_SPAN, NATIVE_MODEL_CATALOG, type NativeRoomObject, type Vec3 } from "@/utils/native-room-world";
 import { createRoomPlacementResolver, createRoomPlacementResolverCache, roomPlacementStatus, roomItemAnchor, type RoomPlacementFeedback } from '@/utils/room-item-placement';
 import { getRoomItemRotation } from "@/utils/room-rotation";
 import { isCurtainDecorationId } from "@/constants/decoration-motion";
@@ -33,7 +33,7 @@ import { byInstance, roomItemId, type PetStageProps, type useStageRoom } from '@
 import type { useStageCommands } from '@/hooks/use-stage-cat';
 
 function rotateRoomSelection(item: RoomLayerItem, degrees: number, origin: NativeRoomObject | undefined,
-  saved: ReturnType<typeof buildNativeRoomWorld>, options: Parameters<typeof buildNativeRoomWorld>[0], groupIds: string[]) {
+  saved: ReturnType<typeof buildNativeRoomWorld>, options: Parameters<typeof buildNativeRoomWorld>[0], groupIds: string[], topDown: boolean) {
   const id = roomItemId(item);
   const before = saved.objects.find(object => object.instanceId === id);
   if (!before) return { world: saved, allowed: false };
@@ -54,7 +54,7 @@ function rotateRoomSelection(item: RoomLayerItem, degrees: number, origin: Nativ
     rotated = preview.objects.find(object => object.instanceId === id);
   }
   const ids = roomSupportGroup(saved.objects, [id, ...groupIds]).map(object => object.instanceId);
-  const resolver = createRoomPlacementResolver(saved, ids);
+  const resolver = createRoomPlacementResolver(saved, ids, topDown);
   const adjusted = rotated && options.width > 0 ? resolver.rotate(base ?? before, rotated) : rotated;
   if (!adjusted) return { world: saved, allowed: false };
   const objects = moveRoomSupportGroup(saved.objects, before, adjusted, groupIds);
@@ -87,7 +87,7 @@ export function useStagePlacement(props: PetStageProps,
     setSelectedMoveItem, selectedMoveItem, placementFeedback, setPlacementFeedback, setEditNotice, setPendingMove,
     pendingMove, setDraggingRoomItem, draggingRoomItem, setTapToMove, tapToMove, groupIds, setSpotlightPreview,
     spotlightPreview, rotationPreview, setRotationPreview, rotationOrigin, setRotationOrigin, movingItem,
-    displayWidth, zoom, petSceneX, petSceneY, nativeWorldOptions, savedNativeWorld,
+    displayWidth, zoom, topDown, petSceneX, petSceneY, nativeWorldOptions, savedNativeWorld,
   } = stage;
 
   // A saved pose can reach React before the drawing thread installs its new transform.
@@ -120,8 +120,8 @@ export function useStagePlacement(props: PetStageProps,
     }
   }, [savedNativeWorld, clearRoomPreview]);
   const resolveRotation = useCallback((item: RoomLayerItem, degrees: number, origin = rotationOrigin) =>
-    rotateRoomSelection(item, degrees, origin, savedNativeWorld, nativeWorldOptions, groupIds),
-  [rotationOrigin, savedNativeWorld, nativeWorldOptions, groupIds]);
+    rotateRoomSelection(item, degrees, origin, savedNativeWorld, nativeWorldOptions, groupIds, topDown),
+  [rotationOrigin, savedNativeWorld, nativeWorldOptions, groupIds, topDown]);
   const rotationPlacement = useMemo(() => rotationPreview
     ? resolveRotation(rotationPreview.item, rotationPreview.degrees)
     : { world: savedNativeWorld, allowed: true, objects: undefined }, [resolveRotation, rotationPreview, savedNativeWorld]);
@@ -157,15 +157,26 @@ export function useStagePlacement(props: PetStageProps,
     ...(selectedMoveItem ? [roomItemId(selectedMoveItem)] : []), ...groupIds,
   ]).map(object => object.instanceId), [nativeWorld, selectedMoveItem, groupIds]);
   const resolvePlacement = useMemo(() => createRoomPlacementResolverCache(), []);
-  const placement = useMemo(() => resolvePlacement(nativeWorld, editingIds), [resolvePlacement, nativeWorld, editingIds]);
+  // Every apartment room stays mounted during a run. Build its detailed
+  // collision index only when an edit actually queries this layout.
+  const getPlacement = useMemo(() => {
+    let resolver: ReturnType<typeof resolvePlacement> | undefined;
+    return () => resolver ??= resolvePlacement(nativeWorld, editingIds, topDown);
+  }, [resolvePlacement, nativeWorld, editingIds, topDown]);
   const suggestionStarted = useRef<RoomPlacementDraft | undefined>(undefined);
   useEffect(() => {
-    if (!placementDraft || !movingItem || !roomVisible || viewport.width <= 0 || suggestionStarted.current?.item === placementDraft.item) return;
-    suggestionStarted.current = placementDraft;
-    markDecorationTiming('roomMounted');
-    const id = placementDraft.item.kind === 'bed' ? 'bed' : placementDraft.item.instanceId;
+    // A covered room clears its preview and cat-access feedback. Rebuild
+    // both when the store closes, even if the draft identity is unchanged.
+    if (!placementDraft || !movingItem || !roomVisible || viewport.width <= 0) {
+      suggestionStarted.current = undefined;
+      return;
+    }
+    if (suggestionStarted.current?.item === placementDraft.item) return;
+    const id = roomItemId(placementDraft.item);
     const object = nativeWorld.objects.find(object => object.instanceId === id);
     if (!object) return;
+    suggestionStarted.current = placementDraft;
+    markDecorationTiming('roomMounted');
     const controller = new AbortController(); suggestionAbort.current = controller;
     const frame = requestAnimationFrame(() => {
       setPendingMove(true);
@@ -176,6 +187,7 @@ export function useStagePlacement(props: PetStageProps,
       void (async () => {
       const window = isCurtainDecorationId(object.modelId) && nativeWorld.objects.find(other => isWindowLightSource(other.modelId) && other.wallAxis === object.wallAxis);
       const fitted = window ? curtainAtWindow(object, window) : undefined;
+      const placement = getPlacement();
       const suggestion = fitted && placement.canPlace(fitted) ? fitted : await placement.nearestFreeAsync(object, controller.signal, true);
       if (controller.signal.aborted) return;
       markDecorationTiming('suggestionReady');
@@ -185,7 +197,7 @@ export function useStagePlacement(props: PetStageProps,
       setPlacementFeedback(placement.feedback(candidate));
     })(); });
     return () => { if (!controller.signal.aborted) suggestionStarted.current = undefined; controller.abort(); cancelAnimationFrame(frame); };
-  }, [placementDraft, roomVisible, viewport.width, nativeWorld, placement, editingObject, movingItem, setPendingMove, setPlacementFeedback]);
+  }, [placementDraft, roomVisible, viewport.width, nativeWorld, getPlacement, editingObject, movingItem, setPendingMove, setPlacementFeedback]);
   const cancelMove = useCallback(() => {
     dragPlacement.current = undefined;
     committedPreview.current = undefined;
@@ -230,6 +242,7 @@ export function useStagePlacement(props: PetStageProps,
     const edits = objects.map(object => {
       const original = savedNativeWorld.objects.find(item => item.instanceId === object.instanceId)!;
       const item = layerOrder.find(item => roomItemId(item) === object.instanceId);
+      // Offsets always use the original room projection, independent of the editing camera.
       const point = roomItemAnchor(object, viewport.width);
       const size = object.scale * viewport.width * NATIVE_MODEL_CATALOG[object.modelId].renderScale / ROOM_SPAN;
       const parent = object.supportId && (objects.find(item => item.instanceId === object.supportId)
@@ -263,8 +276,8 @@ export function useStagePlacement(props: PetStageProps,
     const resolved = captured?.id === id && captured.session === session ? captured.resolve(point) : undefined;
     const previous = editingObject.value?.instanceId === id ? editingObject.value : undefined;
     const preview = resolved ? { object: resolved.object, point, snapped: false,
-      feedback: { ...placement.feedback(resolved.object), unsupportedSurfaceId: resolved.unsupportedSurfaceId } }
-      : placement.preview(id, point, zoom, heldSnap.current, snapping, previous);
+      feedback: { ...getPlacement().feedback(resolved.object), unsupportedSurfaceId: resolved.unsupportedSurfaceId } }
+      : getPlacement().preview(id, point, zoom, heldSnap.current, snapping, previous);
     const original = nativeWorld.objects.find(object => object.instanceId === id);
     if (!preview || !original) return undefined;
     const plan = resolved && captured?.arrange?.(preview.object, preview.feedback);
@@ -275,11 +288,11 @@ export function useStagePlacement(props: PetStageProps,
     }
     if (!resolved) heldSnap.current = preview.snapped ? preview.object : undefined;
     const objects = moveRoomSupportGroup(nativeWorld.objects, original, preview.object, groupIds);
-    const details = objects.map(object => object === preview.feedback.candidate ? preview.feedback : placement.feedback(object));
+    const details = objects.map(object => object === preview.feedback.candidate ? preview.feedback : getPlacement().feedback(object));
     const feedback = { candidate: preview.object, snapped: preview.snapped, unsupportedSurfaceId: preview.feedback.unsupportedSurfaceId, boundaries: [...new Set(details.flatMap(detail => detail.boundaries))],
       blockers: [...new Map(details.flatMap(detail => detail.blockers).map(blocker => [blocker.instanceId, blocker])).values()] };
     return { ...preview, objects, displaced: [], feedback, accepted: !feedback.boundaries.length && !feedback.blockers.length && !feedback.unsupportedSurfaceId };
-  }, [placement, nativeWorld, groupIds, zoom, editingObject]);
+  }, [getPlacement, nativeWorld, groupIds, zoom, editingObject]);
   const resizeSelection = useCallback((item: RoomLayerItem, direction: 'up' | 'down' | 'default' | 'fit') => {
     const id = roomItemId(item);
     const original = nativeWorld.objects.find(object => object.instanceId === id);
@@ -291,27 +304,27 @@ export function useStagePlacement(props: PetStageProps,
     const limit = supportsWallFit(before.modelId) ? wallScaleLimit(before.modelId, nativeWorld.width, nativeWorldOptions.sizeScale, before.wallEnd) : Infinity;
     let adjusted: NativeRoomObject | undefined;
     if (direction === 'fit') {
-      adjusted = placement.fitWall(before, previewScale, limit);
+      adjusted = getPlacement().fitWall(before, previewScale, limit);
     } else {
       const scale = direction === 'default' ? defaultRoomItemScale(item, bedId)
         : scaleDecorationBy(previewScale, direction, item.kind === 'decoration' ? item.decorationId : undefined);
       if (scale <= limit + .001) {
         const next = transformRoomObject(before, before.position, before.heading, original.scale * scale / currentScale);
-        adjusted = placement.resize(before, next);
+        adjusted = getPlacement().resize(before, next);
       }
     }
     if (!adjusted) { setEditNotice(t('home.resizeBlocked')); return; }
     const objects = moveRoomSupportGroup(nativeWorld.objects, original, adjusted);
     const arrangement = [...nativeWorld.objects.filter(entry => !editingIds.includes(entry.instanceId)), ...objects];
-    if (!objects.every(object => placement.canPlace(object) && hasRoomItemSupport(object, arrangement))) {
+    if (!objects.every(object => getPlacement().canPlace(object) && hasRoomItemSupport(object, arrangement))) {
       setEditNotice(t('home.resizeBlocked')); return;
     }
     setEditNotice(undefined);
     if (pendingMove || placementDraft) {
       setRoomPreview(editingObject, { ...adjusted, editingChildren: objects.slice(1) });
-      setPendingMove(true); setPlacementFeedback(placement.feedback(adjusted));
+      setPendingMove(true); setPlacementFeedback(getPlacement().feedback(adjusted));
     } else commitObjects(objects);
-  }, [nativeWorld, nativeWorldOptions.sizeScale, editingObject, itemScale, bedId, placement, editingIds, pendingMove, placementDraft, commitObjects, t, setEditNotice, setPendingMove, setPlacementFeedback]);
+  }, [nativeWorld, nativeWorldOptions.sizeScale, editingObject, itemScale, bedId, getPlacement, editingIds, pendingMove, placementDraft, commitObjects, t, setEditNotice, setPendingMove, setPlacementFeedback]);
   const livePosition = useCallback((id: string, point: { x: number; y: number }, motion?: RoomDragMotion) => {
     if (id === 'cat') { setLivePositions(current => ({ ...current, [id]: point })); return point; }
     suggestionAbort.current?.abort();
@@ -322,7 +335,7 @@ export function useStagePlacement(props: PetStageProps,
       editingChildren: moved.objects.filter(object => object.instanceId !== id) };
     if (motion) {
       dragBase.set({ session: motion.session, version: motion.sequence + 1, x: motion.x, y: motion.y,
-        width: viewport.width, anchor: roomItemAnchor(object, viewport.width), object,
+        width: viewport.width, topDown, anchor: roomItemAnchor(object, viewport.width, topDown), object,
         shifts: roomSlideTargets(nativeWorld.objects, moved.displaced) });
     } else setRoomPreview(editingObject, object);
     if (!motion || !sameRoomDragFeedback(dragFeedback.current, moved.feedback)) {
@@ -330,7 +343,7 @@ export function useStagePlacement(props: PetStageProps,
       setEditNotice(undefined); setPlacementFeedback(moved.feedback); setPendingMove(true);
     }
     return moved.point;
-  }, [dragBase, viewport.width, nativeWorld.objects, editingObject, previewPlacement, setPlacementFeedback, setPendingMove, setLivePositions, setEditNotice]);
+  }, [dragBase, viewport.width, topDown, nativeWorld.objects, editingObject, previewPlacement, setPlacementFeedback, setPendingMove, setLivePositions, setEditNotice]);
   const finishPlacement = useCallback((id: string, point: { x: number; y: number }, motion?: RoomDragMotion,
     resolved?: ReturnType<typeof previewPlacement>) => {
     setEditNotice(undefined);
@@ -364,7 +377,7 @@ export function useStagePlacement(props: PetStageProps,
     const object = nativeWorld.objects.find(object => object.instanceId === id);
     if (!object) return;
     const previous = editingObject.value?.instanceId === id ? editingObject.value : object;
-    const anchor = roomItemAnchor(previous, viewport.width), step = 8 / zoom;
+    const anchor = roomItemAnchor(previous, viewport.width, topDown), step = 8 / zoom;
     heldSnap.current = undefined;
     const point = { x: anchor.x + (direction === 'left' ? -step : direction === 'right' ? step : 0),
       y: anchor.y + (direction === 'up' ? -step : direction === 'down' ? step : 0) };
@@ -393,10 +406,10 @@ export function useStagePlacement(props: PetStageProps,
       object.editingChildren?.find(pose => pose.instanceId === child.instanceId) ?? child) });
     dragPlacement.current = { session: motion.session, id,
       arrange: group.length ? undefined : createRoomFurnitureDrag(nativeWorld, captured),
-      resolve: createRoomDragPlacement(captured, nativeWorld.objects, viewport.width, zoom, children.map(child => child.instanceId)) };
+      resolve: createRoomDragPlacement(captured, nativeWorld.objects, viewport.width, zoom, children.map(child => child.instanceId), topDown) };
     heldSnap.current = undefined;
     dragLastAnchor.set(anchor);
-    dragBase.set({ session: motion.session, version: 0, x: 0, y: 0, width: viewport.width, anchor,
+    dragBase.set({ session: motion.session, version: 0, x: 0, y: 0, width: viewport.width, topDown, anchor,
       object: captured });
     setDraggingRoomItem(true);
   };
@@ -406,6 +419,8 @@ export function useStagePlacement(props: PetStageProps,
   };
   const moveNativeItem = (id: string, point: { x: number; y: number }, motion?: RoomDragMotion) => {
     if (id !== 'cat') return livePosition(id, point, motion);
+    // Both livePositions and the controller's eventual commit use the saved projection.
+    if (topDown) point = catScreenPoint(catFloorPoint(point, nativeWorld, undefined, true), nativeWorld);
     const maxX = Math.max(0, (viewport.width - displayWidth) / 2), maxY = Math.max(0, (viewport.height - displayWidth) / 2);
     return livePosition(id, { x: Math.max(-maxX, Math.min(maxX, point.x)), y: Math.max(-maxY, Math.min(maxY, point.y)) });
   };
@@ -427,7 +442,7 @@ export function useStagePlacement(props: PetStageProps,
       if (snap) {
         const captured = dragPlacement.current;
         const support = captured?.id === id && captured.session === motion?.session
-          ? captured.resolve(point).object.supportId : placement.move(id, point)?.object.supportId;
+          ? captured.resolve(point).object.supportId : getPlacement().move(id, point)?.object.supportId;
         if (!support) {
           point = { x: Math.round(point.x / (12 / zoom)) * (12 / zoom), y: Math.round(point.y / (12 / zoom)) * (12 / zoom) };
           livePosition(id, point);
@@ -437,7 +452,7 @@ export function useStagePlacement(props: PetStageProps,
       const released = finishPlacement(id, point, motion, drop);
       stopNativeDrag(released);
       setReleasedRoomDrag(drop?.accepted && editingObject.value?.instanceId !== id
-        ? { id, anchor: released } : undefined);
+        ? { id, anchor: released, topDown } : undefined);
       dragPlacement.current = undefined;
       return;
     }
@@ -449,7 +464,7 @@ export function useStagePlacement(props: PetStageProps,
 
   return {
     selectedId, resolveRotation, rotationPlacement, nativeWorld, visualNativeWorld, suggestionAbort, openRotation,
-    editingIds, placement, cancelMove, checkAccess, itemScale, commitObjects, resizeSelection, livePosition,
+    editingIds, getPlacement, cancelMove, checkAccess, itemScale, commitObjects, resizeSelection, livePosition,
     finishPlacement, nudgeItem, prepareNativeDrag, stopNativeDrag, moveNativeItem, discardNativeDrag,
     commitNativeDrag,
   };
@@ -469,10 +484,10 @@ export function useStageEditing(props: PetStageProps,
     t, editingObject, pickNativeItem, viewport, decorationsById, toysById, layerOrder, decorating,
     snap, setSelectedMoveItem, setPlacementFeedback, placementFeedback, setEditNotice, pendingMove,
     draggingRoomItem, tapToMove, groupIds, setGroupIds, setSpotlightPreview, setRotationPreview, movingItem, sceneX,
-    sceneY, zoom, petSceneX, petSceneY, savedNativeWorld,
+    sceneY, zoom, topDown, petSceneX, petSceneY, savedNativeWorld,
   } = stage;
   const {
-    selectedId, resolveRotation, nativeWorld, suggestionAbort, openRotation, editingIds, placement, cancelMove,
+    selectedId, resolveRotation, nativeWorld, suggestionAbort, openRotation, editingIds, getPlacement, cancelMove,
     checkAccess, itemScale, commitObjects, resizeSelection, livePosition, finishPlacement,
   } = layout;
   const { buildRoomItemMenuActions, itemLabel, roomItemMenus } = actions;
@@ -482,9 +497,9 @@ export function useStageEditing(props: PetStageProps,
   const targetsSurface = useCallback((targetId: string, point: { x: number; y: number }) => {
     if (!canUseSurface || !selectedId || targetId === selectedId) return false;
     const pose = editingObject.value?.instanceId === selectedId ? editingObject.value : undefined;
-    const preview = placement.preview(selectedId, point, zoom, undefined, false, pose);
+    const preview = getPlacement().preview(selectedId, point, zoom, undefined, false, pose);
     return preview?.object.supportId === targetId || preview?.feedback.unsupportedSurfaceId === targetId;
-  }, [canUseSurface, selectedId, placement, zoom, editingObject]);
+  }, [canUseSurface, selectedId, getPlacement, zoom, editingObject]);
   const roomItemDragProps = useCallback(
     (item: RoomLayerItem, layerZIndex: number) => {
       const menuActions = roomItemMenus.get(item);
@@ -521,20 +536,23 @@ export function useStageEditing(props: PetStageProps,
     if (tapToMove) return undefined;
     const selected = editingObject.value?.instanceId === selectedId ? editingObject.value : selectedObject;
     const local = { x: point.x - viewport.width / 2, y: point.y - viewport.height / 2 };
-    const within = selected && selectedRoomItemAtPoint(selected, local, viewport.width, zoom);
+    const within = selected && selectedRoomItemAtPoint(selected, local, viewport.width, zoom, false, topDown);
     if (placementDraft) return within ? selected.instanceId : undefined;
     // Keep an occluded selection grabbable at its center. At the edges a
     // visible neighboring chair takes precedence over the table's outline.
-    if (within && selectedRoomItemAtPoint(selected, local, viewport.width, zoom, true)) return selected.instanceId;
+    if (within && selectedRoomItemAtPoint(selected, local, viewport.width, zoom, true, topDown)) return selected.instanceId;
     const picked = await pickNativeItem(point);
     if (picked && targetsSurface(picked, local)) return undefined;
     return picked ?? (within ? selected.instanceId : undefined);
   };
   const nativeDragAnchor = (id: string) => {
-    if (editingObject.value?.instanceId === id) return roomItemAnchor(editingObject.value, viewport.width);
-    if (id === 'cat') return { x: petSceneX.get(), y: petSceneY.get() };
+    if (editingObject.value?.instanceId === id) return roomItemAnchor(editingObject.value, viewport.width, topDown);
+    if (id === 'cat') {
+      const point = { x: petSceneX.get(), y: petSceneY.get() };
+      return topDown ? catScreenPoint(catFloorPoint(point, nativeWorld), nativeWorld, true) : point;
+    }
     const object = nativeWorld.objects.find(object => object.instanceId === id);
-    return object ? roomItemAnchor(object, viewport.width) : undefined;
+    return object ? roomItemAnchor(object, viewport.width, topDown) : undefined;
   };
   const panOrigin = useRef({ x: 0, y: 0 });
   const selectNativeItem = (id: string | undefined) => {
@@ -552,7 +570,7 @@ export function useStageEditing(props: PetStageProps,
     const object = editingObject.value;
     if (!object || !placementFeedback || roomPlacementStatus(placementFeedback) !== 'ready') return;
     const objects = [object, ...(object.editingChildren ?? [])];
-    if (objects.every(candidate => placement.canPlace(candidate))) commitObjects(objects);
+    if (objects.every(candidate => getPlacement().canPlace(candidate))) commitObjects(objects);
   };
   const putAwaySelection = () => {
     if (placementDraft) { cancelMove(); setSelectedMoveItem(null); return; }
@@ -628,7 +646,7 @@ export function useStageEditing(props: PetStageProps,
     const [root] = objects;
     if (placementDraft || pendingMove) {
       setRoomPreview(editingObject, { ...root, editingChildren: objects.slice(1) });
-      setPlacementFeedback(placement.feedback(root));
+      setPlacementFeedback(getPlacement().feedback(root));
     } else commitObjects(objects);
   };
   const selectedType = movingItem?.kind === 'bed' ? bedId : movingItem?.kind === 'toy' ? movingItem.toyId : movingItem?.decorationId;
@@ -685,7 +703,7 @@ export function useStageEditing(props: PetStageProps,
       }
       if (onScalePlacedDecoration) {
         const scale = selectedScale ?? getPlacedDecorationScale(placed);
-        addSizeActions(canScaleDecorationUp(scale, decorationId) && (wallLimit === undefined || scale < wallLimit - .001), canScaleDecorationDown(scale));
+        addSizeActions(canScaleDecorationUp(scale, decorationId) && (wallLimit === undefined || scale < wallLimit - .001), canScaleDecorationDown(scale, decorationId));
       }
     }
     if (item.kind === "toy" && onRotatePlacedToy && !onSetRoomItemRotation) {

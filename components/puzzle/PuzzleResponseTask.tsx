@@ -210,6 +210,8 @@ export function PuzzleResponseTask({ storyHostsAnswer = false, playbackOwnsContr
   const diagram = 'everyday' in puzzle ? puzzle.everyday?.model : undefined;
   // Give tall diagrams more vertical space without reducing the 44 pt tap target.
   const wideKeypad = puzzle.type === 'coordinate_map' || puzzle.type === 'equation_board'
+    || puzzle.topic === 'times-tables' || (puzzle.topic === 'multiplication' &&
+      (puzzle.type === 'balance' || (puzzle.type === 'multiple_choice' && puzzle.taskVisual?.kind === 'array')))
     || (puzzle.type === 'geometry_measure' && puzzle.payload.mode === 'missing_perimeter')
     || diagram?.kind === 'clock' || diagram?.kind === 'bars'
     || (diagram?.kind === 'capacity' && (diagram.task === 'containers' || diagram.task === 'servings'))

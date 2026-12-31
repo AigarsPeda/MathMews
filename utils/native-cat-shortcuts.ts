@@ -1,6 +1,7 @@
 import { CAT_FURNITURE } from '@/constants/cat-furniture';
 import navigation from '@/constants/cat-navigation.json';
-import { catClimbArc, catJumpDuration } from '@/utils/native-cat-locomotion';
+import { planCatJump } from '@/utils/cat-takeoff';
+import { catClimbArc, catJumpReach } from '@/utils/native-cat-locomotion';
 import { catFlightClear, catTopWalkClear, type CatTraversalLink } from '@/utils/native-cat-clearance';
 import { FLOOR_Y, NATIVE_MODEL_CATALOG, type NativeRoomObject, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-geometry';
 import { rotate } from '@/utils/native-room-physics';
@@ -53,6 +54,14 @@ function landings(object: NativeRoomObject, world: NativeRoomWorld): Landing[] {
       if (catTopWalkClear(point, point, world)) points.push({ object, point, top });
     }
   }
+  // A loose lamp can yield during the jump. Prefer a clear place to
+  // stand beside it, keeping the other pads for transfers and small tops.
+  const lamps = world.trailLandingObstacles?.filter(o => o.supportId === object.instanceId);
+  if (lamps?.length && points.length > 1) {
+    const occupied = { ...world, objects: lamps };
+    const free = points.filter(({ point }) => catTopWalkClear(point, point, occupied));
+    if (free.length) return [...free, ...points.filter(p => !free.includes(p))];
+  }
   return points;
 }
 
@@ -60,30 +69,65 @@ export function catLandingPoints(object: NativeRoomObject, world: NativeRoomWorl
   return landings(object, world).map(landing => landing.point);
 }
 
+// A support can have several disjoint boards at the same elevation.
+// Only shift takeoff or touchdown within the original convex top.
+export function catTopSteps(object: NativeRoomObject, at: Vec3, world: NativeRoomWorld): Vec3[] {
+  const pads = landings(object, world);
+  const base = pads.find(p => Math.hypot(...p.point.map((v, i) => v - at[i])) < 1e-5);
+  return base ? pads.filter(p => p !== base && p.top === base.top && catTopWalkClear(at, p.point, world))
+    .map(p => p.point) : [];
+}
+
 /** Additional edges for the same A* search as walking. Only build on a
  * blocked line or an explicit climb, never while rendering. */
 export function catShortcuts(world: NativeRoomWorld, free: (point: Vec3) => boolean, goal?: NativeRoomObject) {
   const links: CatTraversalLink[] = [], scale = world.catScale;
   const supports: Landing[] = [];
-  const reach = 5.55 * scale, step = 2.4 * scale;
+  const reach = 5.55 * scale, step = catJumpReach(2.4, scale);
   const connect = (a: Vec3, b: Vec3, id: string, backId = id, backrest = false) => {
     const span = Math.hypot(a[0] - b[0], a[2] - b[2]), rise = Math.abs(b[1] - a[1]);
     if (span < .5 * scale || span > reach || rise > step) return;
-    // Both directions use the same symmetric, lift-first trajectory.
+    // Require a way back. Uphill and downhill pushes have different loads.
+    const pair = (start: Vec3, end: Vec3, height: number, overBackrest = false) => {
+      const up = planCatJump(start, end, height, scale);
+      if (!up || !catFlightClear(start, end, up.arcHeight, world, true)) return false;
+      const down = planCatJump(end, start, height, scale);
+      if (!down || !catFlightClear(end, start, down.arcHeight, world, true)) return false;
+      for (const [from,to,supportId,flight] of [[start,end,id,up],[end,start,backId,down]] as const) {
+        const animation = to[1] === from[1] ? 'hop' : to[1] > from[1] ? 'jumpOn' : 'jumpOff';
+        links.push({ from, to, leg: { kind: 'hop', path: [from,to], ...flight, supportId, animation, overBackrest } });
+      }
+      return true;
+    };
     const minimum = Math.max(.4 * scale, catClimbArc(rise, scale));
-    const arcs = [minimum, .7 * scale, 1.05 * scale, 1.45 * scale, 1.85 * scale, 2.2 * scale];
-    if (backrest) arcs.push(2.8 * scale, 3.3 * scale, 3.9 * scale);
+    const arcs = [minimum, .7 * scale, 1.05 * scale, 1.45 * scale, 1.85 * scale, 2.2 * scale, 2.55 * scale];
     for (const height of arcs) {
       if (height + (a[1] + b[1]) / 2 + 1.55 * scale > 2.65) break;
-      if (height < minimum || !catFlightClear(a, b, height, world)) continue;
-      const duration = catJumpDuration(a, b, height, scale);
-      const add = (from: Vec3, to: Vec3, supportId: string) => {
-        const animation = to[1] === from[1] ? 'hop' : to[1] > from[1] ? 'jumpOn' : 'jumpOff';
-        links.push({ from, to, leg: { kind: 'hop', path: [from, to], arcHeight: height, duration, supportId, animation } });
-      };
-      add(a, b, id);
-      add(b, a, backId);
-      return;
+      if (height >= minimum && pair(a, b, height)) return;
+    }
+    // A wide, low obstacle can need more space on both sides to clear
+    // its near edges at constant horizontal speed.
+    if (a[1] === FLOOR_Y && b[1] === FLOOR_Y && span < reach) {
+      const extra = Math.min(.55*scale, (reach-span)/2);
+      const x = (b[0]-a[0])*extra/span, z = (b[2]-a[2])*extra/span;
+      const start: Vec3 = [a[0]-x, FLOOR_Y, a[2]-z], end: Vec3 = [b[0]+x, FLOOR_Y, b[2]+z];
+      if (free(start) && free(end)) {
+        for (const height of arcs) if (height >= minimum && pair(start, end, height)) return;
+      }
+    }
+    if (!backrest) return;
+    // Tall backs need room behind the landing for the trailing hindquarters
+    // and curled tail. A deeper landing and an earlier launch also let the
+    // entire crossing use a constant horizontal velocity in either direction.
+    const dx = (a[0]-b[0])/span, dz = (a[2]-b[2])/span;
+    if (!catTopWalkClear(b, [b[0]+dx*.5*scale,b[1],b[2]+dz*.5*scale], world)) return;
+    for (const height of [2.8 * scale, 3.3 * scale, 3.6 * scale, 3.9 * scale, catJumpReach(3.9, scale)]) {
+      if (height + (a[1] + b[1]) / 2 + 1.55 * scale > 2.65) break;
+      for (const extra of [.65, .85, 1]) {
+        if (span + extra * scale > reach) continue;
+        const start: Vec3 = [a[0]+dx*extra*scale, a[1], a[2]+dz*extra*scale];
+        if (free(start) && pair(start, b, height, true)) return;
+      }
     }
   };
   const margin = world.radius + .12 * scale;

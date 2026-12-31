@@ -173,16 +173,32 @@ function chapterAt(hour: number): Chapter {
   return 'bedtime';
 }
 
+// The first minute in a new home, before the first chapter. Its step
+// precedes breakfast, so the usual day starts from its beginning.
+export function welcomeAgenda(): Agenda {
+  return {
+    day: 1,
+    chapter: 'morning',
+    step: -1,
+    tasks: pair([living, 'book'], [living, 'throw'], [living, 'fetch']),
+    history: { alex: ['book'], mia: ['throw'], maple: ['fetch'] },
+    coffee: [],
+  };
+}
+
 export function nextAgenda(clock?: WorldClock, previous?: Agenda, now = Date.now()): Agenda {
   const { minute, day } = clock ? worldClockReading(clock, now) : { minute: 540, day: 1 };
   let chapter = chapterAt(minute / 60);
   const sameDay = previous?.day === day;
   // Finish returning a book and keep the after-meal exchange across an hour change.
+  // Breakfast also follows the welcome, unless the player kept everyone busy until lunch.
   const returning =
     previous &&
-    Object.values(previous.tasks).some(
-      ([, a]) => a === 'take' || a === 'book' || (sameDay && chapter !== 'night' && a === 'cook')
-    );
+    (previous.step < 0
+      ? sameDay && chapter === 'office'
+      : Object.values(previous.tasks).some(
+          ([, a]) => a === 'take' || a === 'book' || (sameDay && chapter !== 'night' && a === 'cook')
+        ));
   if (returning) chapter = previous.chapter;
   let step = (sameDay || returning) && previous.chapter === chapter ? previous.step + 1 : 0;
   // At accelerated clock speeds breakfast and fetch can run past 10:00.

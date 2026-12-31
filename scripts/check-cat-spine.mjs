@@ -5,7 +5,9 @@ import {openSkin,resetCatActor,render,drawCat,actorState,actorBones,load,walking
 const motion=load('@/utils/native-cat-locomotion'),spine=load('@/utils/native-cat-spine');
 const original=spine.catSpinePose,zero=original(0,0,0);
 let enabled=true;
-spine.catSpinePose=(...args)=>enabled?original(...args):zero;
+// The actor applies load and landing offsets in place. Give each pose
+// its own target so a previous stride cannot mutate the neutral control.
+spine.catSpinePose=(...args)=>enabled?original(...args):{...zero};
 const floor=.068,scale=.4,home=[-1,floor,-1],world={width:390,height:420,catScale:scale,radius:.16,home,objects:[]};
 const distance=(a,b)=>Math.hypot(...a.map((v,k)=>v-b[k]));
 const paws=['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'];
@@ -31,9 +33,11 @@ function record(skin,fps,kind,active) {
     records.push({nodes:bones,position:[...state.position],heading:state.heading,scale,time:frame/fps,gait:kind,contacts:state.gaitContacts.map(p=>p&&[...p]),follow:{...state.spinePose}});
     if(frame===Math.floor(fps*.7)) {
       render({...props,active:false});drawCat(.4);
-      for(const name of Object.keys(bones))assert.ok(distance(actorBones()[name],bones[name])<1e-7,'Pause holds the whole flexed pose');
+      const paused=actorBones();
+      for(const name of Object.keys(bones))assert.ok(distance(paused[name],bones[name])<1e-7,'Pause holds the whole flexed pose');
       render(props);drawCat(0);
-      for(const name of Object.keys(bones))assert.ok(distance(actorBones()[name],bones[name])<1e-6,'Zero-time resume cannot change torso/feet');
+      const resumed=actorBones();
+      for(const name of Object.keys(bones))assert.ok(distance(resumed[name],bones[name])<1e-6,'Zero-time resume cannot change torso/feet');
     }
   }
   render({...base,playback:idle,activityKey:'rest'});
@@ -43,6 +47,11 @@ function record(skin,fps,kind,active) {
 }
 for(const skin of ['orange','grey','white'])for(const fps of [30,60,120])for(const kind of ['walk','run','turn','jump','play']) {
   const before=record(skin,fps,kind,false),after=record(skin,fps,kind,true);
+  if(kind==='turn') for(const [base,tip] of [['T13','T1'],['L1','sacrum']]) {
+    const chord=nodes=>nodes[tip].slice(12,15).map((v,k)=>(v-nodes[base][12+k])/scale);
+    const deflection=Math.max(...after.map((pose,i)=>distance(chord(pose.nodes),chord(before[i].nodes))));
+    assert.ok(deflection>.004 && deflection<.18,`${skin}/${fps}: ${tip} follows steering (${deflection})`);
+  }
   let maximum=0,slip=0,head=0,bend=0,shoulder=0,rollMin=0,rollMax=0,tail=0,lag=0,peak=0,slipDetail;
   for(let i=0;i<before.length;i++) {
     const a=before[i],b=after[i];

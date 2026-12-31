@@ -3,18 +3,23 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { RenderCallbackContext, useFilamentContext, useModel } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
-import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
+import { actorInView, HIDDEN_HOUSEHOLD_POSITION, type RoomViewport } from '@/utils/native-room-camera';
 import { residentLanes } from '@/utils/native-cat-traffic';
 import { residents, roomAt, type Floor, type Scene } from '@/utils/household';
+import { pencilMark, type PencilMark } from '@/utils/household-drawing';
+import { conversationBeat } from '@/utils/household-conversation';
 import type { LeafFall } from '@/utils/household-attention';
 import { outfitAt } from '@/utils/household-bedtime';
 import { rearrangeHousehold } from '@/utils/household-layout';
-import { householdActions, seatId, sharedChoices, type HouseholdControls } from '@/utils/household-tasks';
-import { nextBeat, queueHouseholdTask, type Schedule } from '@/utils/household-routine';
-import { advanceInvitation, type Invitation, type PuzzleClock } from '@/utils/household-invitation';
+import { smooth } from '@/utils/household-steps';
+import { householdActions, sharedChoices, type HouseholdControls } from '@/utils/household-tasks';
+import { carryCleanup, cleanupDue, CLEANUP_RETRY, tidyHousehold, tidyingPerson, type CleanupJob } from '@/utils/household-cleanup';
+import { nextBeat, queueHouseholdTask, restartWelcome, type Schedule } from '@/utils/household-routine';
+import { advanceInvitation, residentCrownHeight, type Invitation, type PuzzleClock } from '@/utils/household-invitation';
 import { handTargets, propsAt, pieces, nightPieces, type Appliance } from '@/utils/household-props';
 import {
   advanceScene,
+  advanceTrailScene,
   avoidOccupant,
   beginScene,
   residentPoint,
@@ -31,10 +36,18 @@ import {
   invitePlayer,
   lookIntoTurn,
   quietPosture,
-  seatedConversation,
+  applySofaPose,
 } from '@/utils/native-household-gestures';
-import { drapeJoint, duvetWeights, garmentWeights, jointFolds } from '@/utils/native-household-cloth';
-import { braceOnSeat, clearWaist, climbPosture, reachHouseholdProps } from '@/utils/native-household-arms';
+import { articulateFingers, openGesture } from '@/utils/native-household-fingers';
+import { FINGER_BASE, fingerAngles } from '@/utils/household-fingers';
+import { SIDE_AXES, TRUNK_AXES, stepBody } from '@/utils/household-dynamics';
+import { handLoads, senseBody, yieldPelvis, yieldUpperBody } from '@/utils/native-household-dynamics';
+import { settleHair } from '@/utils/native-household-hair';
+import { breathe, flexFeet, moveJaw } from '@/utils/native-household-detail';
+import { aimEyes, articulateSpine, eyeCentre, eyeDirection, partnerGaze } from '@/utils/native-household-posture';
+import { duvetWeights, fitTrouserSeat, garmentJointWeights, garmentWeights } from '@/utils/native-household-cloth';
+import { shareShoulderFatigue, shoulderFrame, shoulderSupport } from '@/utils/native-household-girdle';
+import { braceOnSeat, carryFreeShoulders, clearWaist, climbPosture, finishShoulders, reachHouseholdProps } from '@/utils/native-household-arms';
 import { feetForPose, plantHouseholdFeet, residentRise } from '@/utils/native-household-legs';
 import type { Vec3 } from '@/utils/native-room-geometry';
 import { worldTime, type WorldClock } from '@/utils/world-clock';
@@ -43,13 +56,17 @@ import { useModelShadows } from './use-model-shadows';
 
 export type HouseholdLine = { key: string; point: Vec3; puzzle?: boolean };
 type Props = {
+  cleanup?: ISharedValue<CleanupJob[]>;
   controls?: HouseholdControls;
   registerPickEntities?: RegisterResident;
   outfits?: Partial<Record<HouseholdOutfit['person'], HouseholdOutfit>>;
-  viewport?: ISharedValue<RoomViewport>;
+  viewport?: ISharedValue<RoomViewport & { followingCat?: boolean }>;
   puzzleClock?: ISharedValue<PuzzleClock>;
   onLine?: (line: HouseholdLine | undefined) => void;
-  floor: Floor;
+  pencil: ISharedValue<PencilMark | undefined>;
+  onDraw: (id: string) => void;
+  onPower: (ids: string[]) => void;
+  readFloor: () => Floor;
   trafficLanes: ISharedValue<Vec3[]>;
   appliances: ISharedValue<Appliance | undefined>;
   cat: ISharedValue<Vec3>;
@@ -67,14 +84,18 @@ function hasDishes(trip: Scene['trips']['alex']) {
 }
 
 export const NativeHousehold = memo(function NativeHousehold({
+  cleanup,
   outfits,
   controls,
   registerPickEntities,
-  floor,
+  readFloor,
   trafficLanes,
   viewport,
   puzzleClock,
   onLine,
+  onPower,
+  onDraw,
+  pencil,
   appliances,
   cat,
   catLanding,
@@ -84,7 +105,11 @@ export const NativeHousehold = memo(function NativeHousehold({
   clock,
 }: Props) {
   'use no memo';
+  const floor = readFloor();
   const { rugs } = floor;
+  // A new jump target should not re-serialize the entire household rig.
+  const landing = useSharedValue(catLanding);
+  useEffect(() => { landing.value = catLanding; }, [catLanding, landing]);
   const alex = useHouseholdActor('alex', outfits?.alex, registerPickEntities);
   const mia = useHouseholdActor('mia', outfits?.mia, registerPickEntities);
   const maple = useHouseholdActor('maple');
@@ -112,11 +137,16 @@ export const NativeHousehold = memo(function NativeHousehold({
   const layout = useRef(floor);
   const schedule = useRef<Schedule | undefined>(undefined);
   const currentClock = useRef(clock);
+  const motionless = useRef(reduceMotion);
   const still = useSharedValue(false);
   const placed = useSharedValue(false);
+  const tidyAfter = useSharedValue(0);
   useEffect(() => {
     currentClock.current = clock;
   }, [clock]);
+  useEffect(() => {
+    motionless.current = reduceMotion;
+  }, [reduceMotion]);
   useEffect(() => {
     still.value = false;
     placed.value = false;
@@ -145,6 +175,17 @@ export const NativeHousehold = memo(function NativeHousehold({
     [appliances]
   );
 
+  const publish = useCallback((scene?: Scene) => {
+    currentScene.current = scene;
+    command.value = scene;
+    const ids: string[] = [];
+    if (scene) for (const { sit, page } of [scene.trips.alex, scene.trips.mia]) {
+      if (page) onDraw(page.id);
+      if (sit?.poweredId) ids.push(sit.room + ':' + sit.poweredId);
+    }
+    onPower(ids);
+  }, [command, onDraw, onPower]);
+
   // Planning is infrequent and happens on JS. Camera changes, clock ticks
   // and a cat crossing a room boundary do not interrupt a scene.
   const plan = useCallback(
@@ -152,10 +193,29 @@ export const NativeHousehold = memo(function NativeHousehold({
       const before = playback.value;
       const old = currentScene.current;
       if (!reset && !tapped && !before?.request) return;
-      if (!reset && !tapped && old && before?.request && before.request !== 'next') {
+      // Someone may be free right after planning, before their first step.
+      const tidy = (scene: Scene, frame: Playback, agenda: Schedule) => {
+        const jobs = cleanup?.value;
+        if (!jobs?.length || Date.now() < tidyAfter.value || !cleanupDue(jobs, scene, frame)) return;
+        const found = tidyHousehold(layout.current, scene, frame, agenda, jobs, cat.value, currentClock.current);
+        if (!found) tidyAfter.value = Date.now() + CLEANUP_RETRY;
+        return found;
+      };
+      if (!reset && !tapped && before?.request === 'tidy') {
+        const frame = { ...before, request: undefined };
+        const found = old && schedule.current && tidy(old, frame, schedule.current);
+        if (found) {
+          schedule.current = found.schedule;
+          publish(found.scene);
+          still.value = false;
+          placed.value = false;
+        }
+        playback.value = found ? found.playback : frame;
+        return;
+      }
+      if (!reset && !tapped && old && before?.request && before.request !== 'next' && before.request !== 'tidy') {
         const result = avoidOccupant(layout.current, old, before, before.request, cat.value);
-        currentScene.current = result.scene;
-        command.value = result.scene;
+        publish(result.scene);
         playback.value = result.playback;
         return;
       }
@@ -165,24 +225,33 @@ export const NativeHousehold = memo(function NativeHousehold({
         currentClock.current,
         reset ? undefined : schedule.current,
         reset ? undefined : old,
-        reset ? undefined : before
+        reset ? undefined : before,
+        undefined,
+        motionless.current
       );
       if (reset && schedule.current?.requests?.length) next.schedule.requests = schedule.current.requests;
-      schedule.current = next.schedule;
-      const scene = next.scene;
+      if (reset && cleanup?.value.some((job) => job.position && !job.done)) {
+        // The carrier starts over. Return the object to where it fell.
+        cleanup.value = cleanup.value.map((job) =>
+          job.done ? job : { ...job, position: undefined, lift: undefined, turn: undefined });
+      }
+      let scene = next.scene;
+      let frame = scene && beginScene(scene, reset ? undefined : before);
+      const found = scene && frame && tidy(scene, frame, next.schedule);
+      if (found) ({ scene, playback: frame } = found);
+      schedule.current = found ? found.schedule : next.schedule;
       for (const { task, success } of next.results) controls?.notify(task, success ? 'finished' : 'blocked');
       for (const id of ['alex', 'mia'] as const) {
         const task = scene?.trips[id].errand?.task;
         if (task && !(task.person === 'both' && id === 'mia') && task !== old?.trips[id].errand?.task)
           controls?.notify(task, 'started');
       }
-      currentScene.current = scene;
-      command.value = scene;
-      playback.value = scene && beginScene(scene, reset ? undefined : before);
+      publish(scene);
+      playback.value = frame;
       still.value = false;
       placed.value = false;
     },
-    [cat, command, controls, playback, placed, still]
+    [cat, cleanup, controls, playback, placed, publish, still, tidyAfter]
   );
   const request = useMemo(() => Worklets.createRunOnJS(plan), [plan]);
   useEffect(() => {
@@ -192,13 +261,13 @@ export const NativeHousehold = memo(function NativeHousehold({
     const before = playback.value;
     const agenda = schedule.current;
     if (!scene || !before || !agenda) return plan(true);
+    if (old !== floor && restartWelcome(floor, currentClock.current, agenda, before)) return plan(true);
     const updated = rearrangeHousehold(old, floor, scene, before, agenda, cat.value);
     if (!updated) return;
     schedule.current = updated.schedule;
-    currentScene.current = updated.scene;
-    command.value = updated.scene;
+    publish(updated.scene);
     playback.value = updated.playback;
-  }, [cat, command, floor, plan, playback]);
+  }, [cat, floor, plan, playback, publish]);
 
   useEffect(() => {
     if (!controls) return;
@@ -222,11 +291,17 @@ export const NativeHousehold = memo(function NativeHousehold({
       },
       seats() {
         const trips = currentScene.current?.trips;
-        return trips ? [trips.alex, trips.mia].flatMap((trip) => (trip.sit && trip.support && !trip.rise ? [trip.support] : [])) : [];
+        if (!trips) return [];
+        return [trips.alex, trips.mia].flatMap(({ sit, support, rise, desk }) => {
+          if (!sit || !support || rise) return [];
+          const surface = sit.mug ?? desk;
+          return surface ? [support, surface] : [support];
+        });
       },
       assign(order) {
         if (!schedule.current) return;
-        const catSeat = seatId(order) ? controls.catSeat() : undefined;
+        const catSeat = ['watch', 'rest', 'book', 'coffee', 'deskDraw', 'deskWork', 'fireside', 'readingNook', 'breakfast'].includes(order.action)
+          ? controls.catSeat() : undefined;
         const task = catSeat ? { ...order, catSeat } : order;
         schedule.current = queueHouseholdTask(schedule.current, task, currentScene.current);
         plan(false, true);
@@ -254,6 +329,11 @@ export const NativeHousehold = memo(function NativeHousehold({
       let frame = playback.value;
       if (!scene || !frame) return;
       const assigned = scene.trips.alex.errand?.task || scene.trips.mia.errand?.task;
+      // The system setting can arrive after the opening scene was planned
+      // with a book and a ball in hand. A still pose cannot hold them.
+      const welcoming = (schedule.current?.agenda.step ?? 0) < 0;
+      if (welcoming && !assigned && !schedule.current?.requests?.length && (scene.trips.alex.carrying || scene.trips.mia.carrying))
+        return plan(true);
       const hour = clock ? (worldTime(clock) / 3600000) % 24 : 9;
       if (
         !scene.overnight &&
@@ -262,24 +342,43 @@ export const NativeHousehold = memo(function NativeHousehold({
         (hour < 6 || hour >= 23) !== scene.night
       )
         return plan(true);
-      if ((scene.night && !schedule.current?.requests?.length) || (!assigned && !schedule.current?.requests?.length))
+      const jobs = cleanup?.value;
+      if (jobs?.length && !frame.request && Date.now() >= tidyAfter.value && cleanupDue(jobs, scene, frame)) {
+        playback.value = { ...frame, request: 'tidy' };
+        return plan();
+      }
+      const tidying = tidyingPerson(scene, frame);
+      if (!tidying &&
+        ((scene.night && !schedule.current?.requests?.length) || (!assigned && !schedule.current?.requests?.length)))
         return;
       const point = cat.value;
       for (let i = 0; i < 60 && !frame.request; i++) frame = advanceScene(scene, frame, 1 / 15, point);
+      // Reduced motion advances in batches, without continuous hand playback.
+      for (const id of ['alex', 'mia'] as const) {
+        const trip = scene.trips[id];
+        if (!trip.page) continue;
+        const mark = pencilMark(trip.page, trip.sit?.facing ?? trip.facing, frame.actors[id].elapsed);
+        if (mark?.progress === 1) pencil.value = mark;
+      }
       playback.value = frame;
+      // Without continuous motion the object goes straight back on arrival.
+      const returned = tidying && !tidyingPerson(scene, frame) && scene.inventory.loose?.id;
+      if (cleanup && returned && scene.inventory.locations.Loose === tidying)
+        cleanup.value = cleanup.value.map((job) =>
+          job.id === returned ? { ...job, position: job.to, lift: 1, turn: 0, done: true } : job);
       if (frame.request) plan();
     };
     sync();
     const timer = setInterval(sync, 250);
     return () => clearInterval(timer);
-  }, [active, reduceMotion, clock, plan, playback, cat]);
+  }, [active, reduceMotion, clock, plan, playback, cat, cleanup, pencil, tidyAfter]);
   RenderCallbackContext.useRenderCallback(
     ({ timeSinceLastFrame }) => {
       'worklet';
       if ((!active || reduceMotion) && still.value) return;
       const before = playback.value,
         scene = command.value;
-      const hide = identity.translate([0, -20, 0]);
+      const hide = identity.translate(HIDDEN_HOUSEHOLD_POSITION);
       if (
         !props ||
         !toy ||
@@ -302,17 +401,26 @@ export const NativeHousehold = memo(function NativeHousehold({
       }
       if (still.value !== (!active || reduceMotion)) still.value = !active || reduceMotion;
       let frame = before;
+      const view = active && !reduceMotion ? viewport?.value : undefined;
+      const followingCat = view?.followingCat;
       // Worklets exposes a live host object. Reading before.request after
       // writing playback.value would return the NEW request.
       const pending = before.request;
       if (active && !reduceMotion && (!pending || (pending === 'next' && !scene.night))) {
         const fall = leafFall.value;
         if (fall && Date.now() - fall.at > 700) leafFall.value = undefined;
-        frame = advanceScene(scene, before, timeSinceLastFrame, cat.value, leafFall.value, catLanding);
+        const advance = followingCat ? advanceTrailScene : advanceScene;
+        frame = advance(scene, before, timeSinceLastFrame, cat.value, leafFall.value, landing.value, {
+          alex: alex.dynamics.value?.pace ?? 1,
+          mia: mia.dynamics.value?.pace ?? 1,
+        });
         if (scene.night && clock) {
           const hour = (worldTime(clock) / 3600000) % 24;
           if (hour >= 6 && hour < 23) frame = { ...frame, request: 'next' };
         }
+        const fallen = !frame.request && !pending ? cleanup?.value : undefined;
+        if (fallen?.length && Date.now() >= tidyAfter.value && cleanupDue(fallen, scene, frame))
+          frame = { ...frame, request: 'tidy' };
         if (frame !== before) playback.value = frame;
         if (frame.request && !pending) request();
       }
@@ -336,6 +444,8 @@ export const NativeHousehold = memo(function NativeHousehold({
         evening ||
         a.screen ||
         b.screen ||
+        a.desk ||
+        b.desk ||
         a.contact ||
         b.contact ||
         a.carrying ||
@@ -344,31 +454,55 @@ export const NativeHousehold = memo(function NativeHousehold({
         b.errand?.item
           ? propsAt(scene, frame, rise, rugs)
           : undefined;
-      const view = active && !reduceMotion ? viewport?.value : undefined;
+      if (cleanup && !reduceMotion && frame !== before) {
+        const carried = carryCleanup(cleanup.value, scene, frame, placements?.result.Loose);
+        if (carried) cleanup.value = carried;
+      }
       const prior = invitation.value;
       const cue = advanceInvitation(prior, puzzleClock, scene, frame, points, view, timeSinceLastFrame);
       if (cue || prior) invitation.value = cue;
       const speaker = active && !reduceMotion ? speakingPerson(scene, frame) : undefined;
+      const seated = !!scene.sofaChat;
+      const dialogueClip = seated ? 'rest' : 'talk';
+      const chatting = active && !reduceMotion && !scene.night && scene.topic && !cue &&
+        frame.actors.alex.clip === dialogueClip && frame.actors.mia.clip === dialogueClip;
+      const priorEyes = chatting && !all ? {
+        alex: models.alex.posture && !models.alex.hidden.value ? eyeCentre(transformManager, models.alex.posture) : undefined,
+        mia: models.mia.posture && !models.mia.hidden.value ? eyeCentre(transformManager, models.mia.posture) : undefined,
+      } : undefined;
       for (const id of residents) {
         const { root, animator, hidden, legs, arms, garment, folds, layers, wearing } = models[id];
         if (!root || !animator) continue;
         const actor = frame.actors[id];
         const p = points[id];
-        // Only the visible pose depends on the camera. Errands, navigation
-        // and prop transfers continue on the apartment's common timeline.
-        if (view && !actorInView(p, id === 'maple' ? 0.8 : 2.1, view)) {
+        // Keep simulating residents out of view. Skip their cloth and skin,
+        // and sample the underlying skeleton at 15 Hz while off camera.
+        const offscreen = view && !actorInView(p, id === 'maple' ? 0.8 : 2.1, view);
+        const { dynamics, bodyTime } = models[id];
+        const dt = frame !== before ? Math.min(0.067, Math.max(0, timeSinceLastFrame)) : 0;
+        const resumeBody = bodyTime.value === undefined;
+        const elapsed = (bodyTime.value ?? 0) + dt;
+        if (followingCat && !resumeBody) bodyTime.value = undefined;
+        if (offscreen) {
           if (!hidden.value) {
             transformManager.setTransform(root, hide);
             hidden.value = true;
           }
-          continue;
+          // During a chase the household clock, routes, props and traffic
+          // above keep advancing. An invisible rig needs no skinning or IK.
+          if (id === 'maple' || followingCat) continue;
+          if (!resumeBody && elapsed < 1 / 15 - 1e-6) {
+            bodyTime.value = elapsed;
+            continue;
+          }
         }
-        const reappeared = hidden.value;
+        const reappeared = hidden.value && !offscreen;
         if (reappeared) hidden.value = false;
+        const body = !reduceMotion && !followingCat && id !== 'maple' ? dynamics.value : undefined;
         const y = p[1] + rise[id];
         animator.applyAnimation(0, reduceMotion && !scene.night ? 0 : actor.sample);
         const previousOutfit = wearing.value;
-        if (id !== 'maple' && layers) {
+        if (!offscreen && id !== 'maple' && layers) {
           const outfit = outfitAt(!!scene.inventory.nightwear?.[id], scene.trips[id].errand?.night, actor.elapsed);
           if (all || reappeared || outfit !== wearing.value) {
             const off = identity.scaling([0.0001, 0.0001, 0.0001]);
@@ -392,12 +526,26 @@ export const NativeHousehold = memo(function NativeHousehold({
           }
         }
         if (!reduceMotion && actor.fade < 1) animator.applyCrossFade(0, actor.previous, actor.fade);
+        // Ease the authored lean and the free arm back to standing. The
+        // prop solve below keeps each occupied hand on its moving grip.
+        if (!reduceMotion && actor.withdrawal) animator.applyCrossFade(0, 0, 1 - smooth(actor.withdrawal));
         const feet = !reduceMotion && legs && feetForPose(actor, p, rise[id], rugs, arms?.stance);
-        if (feet && legs) plantHouseholdFeet(transformManager, identity, legs, feet, actor);
+        if (feet && legs) {
+          if (body) yieldPelvis(transformManager, legs, actor, body);
+          plantHouseholdFeet(transformManager, identity, legs, feet, actor);
+        }
         const targets =
           id !== 'maple' && (placements || scene.trips[id].shelfEdge)
             ? handTargets(scene.trips[id], actor, placements?.result ?? {})
             : undefined;
+        const load = id === 'maple' ? [0, 0] : handLoads(actor, scene.trips[id], targets);
+        const shoulders = models[id].shoulders;
+        const nightJob = scene.trips[id].errand?.night;
+        const shoulderStep =
+          !reduceMotion && arms && legs && id !== 'maple' && (!followingCat || targets || actor.brace)
+            ? shoulderFrame(shoulders.value, elapsed, load, shoulderSupport(nightJob, actor.elapsed, !!actor.brace, targets))
+            : undefined;
+        let freeGesture = false;
         if (!reduceMotion && arms && legs && id !== 'maple') {
           const trip = scene.trips[id];
           const origin: Vec3 = [p[0], y, p[2]];
@@ -405,24 +553,38 @@ export const NativeHousehold = memo(function NativeHousehold({
           const item = trip.errand?.item;
           followAction(transformManager, arms, actor, item && placements?.result[item]?.p, trip);
           if (cue?.id === id) invitePlayer(transformManager, arms, actor, cue.elapsed, cue.reply);
-          if (scene.sofaChat || trip.screen || actor.relaxed || actor.clip === 'eat') {
+          const sofa = models[id].sofaPose;
+          if (reappeared || actor.clip !== 'rest') {
+            if (sofa.value) sofa.value = undefined;
+          }
+          if (scene.sofaChat || sofa.value || trip.screen || actor.relaxed || actor.clip === 'eat') {
             const partner = id === 'alex' ? 'mia' : 'alex';
             const peer = points[partner];
             const side = (peer[0] - p[0]) * Math.cos(actor.heading) - (peer[2] - p[2]) * Math.sin(actor.heading);
-            quietPosture(transformManager, arms, id, actor, trip, Math.max(-1, Math.min(1, side)));
-            if (scene.sofaChat && !trip.screen)
-              seatedConversation(
-                transformManager,
-                arms,
-                id,
-                side > 0 ? 1 : -1,
-                sofaClock(frame, id),
-                sofaClock(frame, partner)
-              );
+            quietPosture(transformManager, arms, id, actor, trip, Math.max(-1, Math.min(1, side)), shoulderStep);
+            if (scene.sofaChat && !trip.screen && actor.clip === 'rest') {
+              const seat = trip.support ?? p;
+              const otherSeat = scene.trips[partner].support ?? peer;
+              const front = trip.sit?.facing ?? trip.facing;
+              const across = (otherSeat[0] - seat[0]) * Math.cos(front) - (otherSeat[2] - seat[2]) * Math.sin(front);
+              sofa.value = applySofaPose(transformManager, arms, id, {
+                side: across > 0 ? 1 : -1,
+                t: sofaClock(frame, id),
+                peerTime: sofaClock(frame, partner),
+                seated: actor.seated,
+                height: trip.support?.[1],
+                release: 0,
+              }, 0);
+            } else if (sofa.value) {
+              sofa.value = applySofaPose(transformManager, arms, id, sofa.value, elapsed);
+            }
           }
           const holding =
             trip.activity === 'take' ? actor.done : trip.carrying && !(trip.activity === 'put' && actor.done);
+          if (body) yieldUpperBody(transformManager, arms, actor, targets, body);
           if (!holding && !actor.seated) clearWaist(transformManager, arms, actor);
+          freeGesture = !holding && !targets && !actor.brace;
+          if (freeGesture) carryFreeShoulders(transformManager, arms, actor, shoulderStep);
           if (actor.brace) climbPosture(transformManager, arms, actor.brace);
           if (targets)
             reachHouseholdProps(
@@ -433,7 +595,8 @@ export const NativeHousehold = memo(function NativeHousehold({
               targets,
               origin,
               actor.heading,
-              feet || undefined
+              feet || undefined,
+              shoulderStep
             );
           if (actor.brace && trip.support && trip.sit?.climb)
             braceOnSeat(
@@ -448,10 +611,23 @@ export const NativeHousehold = memo(function NativeHousehold({
               trip.activity === 'book'
             );
         }
+        transformManager.setTransform(root, identity.rotate(actor.heading, [0, 1, 0]).translate([p[0], y, p[2]]));
         if (id !== 'maple') {
-          const { fingers, grip, eyes, faces, expression } = models[id];
+          const { fingers, hands, grip, eyes, faces, expression, posture, gaze, spineState } = models[id];
           const trip = scene.trips[id];
-          if (fingers) {
+          if (arms) finishShoulders(transformManager, identity, arms, shoulderStep);
+          if (reduceMotion && shoulders.value) shoulders.value = undefined;
+          if (posture && !followingCat) {
+            const state = articulateSpine(transformManager, identity, posture, {
+              previous: reduceMotion ? undefined : spineState.value,
+              small: id === 'mia',
+              seconds: elapsed,
+              loads: { hands: 9.81 * (load[0] + load[1]), fatigue: body?.muscles.fatigue },
+            });
+            if (elapsed>0) spineState.value = reduceMotion ? undefined : state;
+          }
+          const jointAngles:number[][]=[];
+          if (fingers && !offscreen && (!followingCat || targets)) {
             const previous = grip.value;
             const update = all || reappeared || reduceMotion;
             const next: number[][] = [];
@@ -461,6 +637,26 @@ export const NativeHousehold = memo(function NativeHousehold({
               const goal = reduceMotion ? [0, 0] : fingerWeights(actor, trip, targets, i === 1);
               const was = previous[i] ?? [];
               const weights = update ? goal : blendFingers(goal, was, timeSinceLastFrame);
+              const angles = fingerAngles(
+                weights,
+                (actor.clip === 'walk' && !targets) || actor.clip === 'work' ? body?.offset : undefined,
+                TRUNK_AXES + i * SIDE_AXES + FINGER_BASE,
+                actor.clip === 'work' && trip.desk ? actor.elapsed : undefined,
+                i === 1 ? 1 : -1,
+                freeGesture ? shoulderStep?.next[i]?.reachCurl : undefined,
+                freeGesture ? shoulderStep?.next[i]?.trail : undefined
+              );
+              jointAngles.push(angles);
+              const spread =
+                freeGesture &&
+                arms &&
+                (actor.clip === 'wave' ||
+                  actor.previousClip === 'wave' ||
+                  actor.clip === 'stretch' ||
+                  actor.previousClip === 'stretch')
+                  ? openGesture(actor, transformManager.getTransform(arms.arms[i].shoulder), weights)
+                  : 0;
+              articulateFingers(transformManager, identity, hands?.[i], angles, spread, shoulderStep?.next[i]?.trail);
               if (mesh && (update || weights[0] !== was[0] || weights[1] !== was[1])) {
                 renderableManager.setMorphWeights(mesh, weights, 0);
                 changed = true;
@@ -469,27 +665,84 @@ export const NativeHousehold = memo(function NativeHousehold({
             }
             if (changed) grip.value = next;
           }
+          // While following the cat, animate background residents with
+          // their authored clips and live hand/foot constraints. The fine
+          // ligament solve can resume when the camera returns to the room.
+          if (followingCat) {
+            if (shoulderStep) shoulders.value = shoulderStep.next;
+          } else if (arms && legs && !reduceMotion && elapsed > 0) {
+            const sensed = senseBody(transformManager, arms, legs, actor, trip, targets, jointAngles);
+            // A whole chase can separate these poses. Preserve fatigue,
+            // but don't turn the entire pose change into one frame of speed.
+            const prior = resumeBody && body ? { ...body, angles: sensed.angles, speed: sensed.angles.map(() => 0) } : body;
+            const nextBody = stepBody(prior, sensed, arms.mia, elapsed);
+            if (shoulderStep) {
+              shareShoulderFatigue(nextBody, shoulderStep.next);
+              shoulders.value = shoulderStep.next;
+            }
+            dynamics.value = nextBody;
+            bodyTime.value = 0;
+          }
+          if (offscreen) {
+            transformManager.setTransform(root, hide);
+            continue;
+          }
+          const { detail, breathing, hair, hairState } = models[id];
+          if (hair && !followingCat) {
+            hairState.value = settleHair(
+              transformManager, identity, hair, reappeared ? undefined : hairState.value,
+              elapsed, actor.speed, id === 'mia', reduceMotion || !!(wearing.value & 8)
+            );
+          }
+          if (detail && !followingCat) {
+            flexFeet(transformManager, identity, detail, feet || undefined);
+            breathing.value = breathe(
+              transformManager, identity, detail, breathing.value, elapsed, actor.speed, id === 'mia', reduceMotion
+            );
+          }
           if (eyes) {
             const asleep = !!(wearing.value & 8);
             const blink = asleep ? 1 : reduceMotion ? 0 : eyelids(id, actor, trip);
+            const peer = id === 'alex' ? 'mia' : 'alex';
+            const beat = chatting && !asleep
+              ? conversationBeat(
+                  id, seated, seated ? sofaClock(frame, id) : actor.elapsed,
+                  seated ? sofaClock(frame, peer) : frame.actors[peer].elapsed
+                )
+              : undefined;
+            if (posture) {
+              const partner = beat?.contact
+                ? partnerGaze(transformManager, posture, peer, points[peer], rise[peer], beat, priorEyes?.[peer])
+                : undefined;
+              const next = asleep || reduceMotion
+                ? [0, 0]
+                : eyeDirection(actor, reappeared ? [] : gaze.value, timeSinceLastFrame, partner);
+              aimEyes(transformManager, identity, posture, next, blink);
+              gaze.value = next;
+            }
             const head = faces?.[wearing.value & 1];
             const fresh = reappeared || all || !!((previousOutfit ^ wearing.value) & 1);
             const was = expression.value;
             const pose = facialPose(
-              actor, speaker === id, cue?.id === id, asleep, reduceMotion, reappeared ? [] : was, timeSinceLastFrame
+              actor, speaker === id, cue?.id === id, asleep, reduceMotion, reappeared ? [] : was,
+              timeSinceLastFrame, cue?.id === id ? cue.elapsed : undefined, beat
             );
+            if (detail) moveJaw(transformManager, identity, detail, pose[3]);
             const changed = fresh || pose.some((weight, i) => weight !== was[i]);
-            if (head && changed) renderableManager.setMorphWeights(head, pose, 0);
+            // The eyelids belong to the face, the lashes ride on the eyes. Glasses come off for sleep.
+            const bare = asleep ? 1 : 0;
+            const redraw = changed || blink !== was[4] || bare !== was[5];
+            if (head && redraw) renderableManager.setMorphWeights(head, [...pose, blink, bare], 0);
             if (fresh || blink !== was[4] || pose[1] !== was[1]) {
               const lids = head ? [blink, (1 - blink) * pose[1]] : [blink];
               renderableManager.setMorphWeights(eyes, lids, 0);
             }
-            if (changed || blink !== was[4]) expression.value = [...pose, blink];
+            if (redraw) expression.value = [...pose, blink, bare];
           }
         }
         // The hem responds to the final world motion, including turns and steps.
-        transformManager.setTransform(root, identity.rotate(actor.heading, [0, 1, 0]).translate([p[0], y, p[2]]));
-        if (garment && legs) {
+        if (garment && legs && !followingCat) {
+          if (layers) fitTrouserSeat(transformManager, identity, legs, layers, !!(wearing.value & 2), actor.seated);
           // A new activity can start mid-stride. Preserve the fabric's
           // momentum across the blend, including changes to the head layer.
           const fresh = reappeared || !!((previousOutfit ^ wearing.value) & 6) || reduceMotion || !active;
@@ -523,12 +776,9 @@ export const NativeHousehold = memo(function NativeHousehold({
           const next: number[][] = [];
           for (let i = 0; i < garment.bends.length; i++) {
             const part = garment.bends[i];
-            const target = drapeJoint(transformManager, identity, part);
             const was = fresh ? [] : (previous[i] ?? []);
-            const values = part.fold
-              ? jointFolds(target, was, timeSinceLastFrame, garment.release, part.compress)
-              : [target];
-            if (values[0] !== was[0] || values[1] !== was[1] || values[2] !== was[2]) {
+            const values = garmentJointWeights(transformManager, identity, part, was, timeSinceLastFrame, garment.release);
+            if (values.some((value, j) => value !== was[j])) {
               renderableManager.setMorphWeights(wearing.value & part.mask ? part.night : part.day, values, 0);
             }
             next.push(values);
@@ -548,12 +798,13 @@ export const NativeHousehold = memo(function NativeHousehold({
         if (key !== spoken.value || track) {
           spoken.value = key;
           const p = points[id];
-          say(key, [p[0], p[1] + rise[id] + (id === 'alex' ? 1.94 : 1.72), p[2]], !!cue && !cue.reply);
+          say(key, [p[0], p[1] + rise[id] + residentCrownHeight(id), p[2]], !!cue && !cue.reply);
         }
       }
       // A prop at rest stays in Filament until its owner or station changes.
       if (!placements) return;
-      const { result, appliance } = placements;
+      const { result, appliance, mark } = placements;
+      if (mark && !reduceMotion) pencil.value = mark;
       if (appliance || appliances.value) appliances.value = appliance;
       for (const { name, node, night } of props) {
         if (!node) continue;
@@ -612,16 +863,19 @@ export const NativeHousehold = memo(function NativeHousehold({
     [
       active,
       alex,
+      cleanup,
+      tidyAfter,
       props,
       appliances,
       placed,
+      pencil,
       spoken,
       invitation,
       puzzleClock,
       say,
       cat,
       trafficLanes,
-      catLanding,
+      landing,
       leafFall,
       clock,
       command,

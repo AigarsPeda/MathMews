@@ -1,4 +1,8 @@
-import { seatId } from '@/utils/household-tasks';
+import { surfaceContains } from '@/utils/room-support-surface';
+import { officeLaptop } from '@/utils/office-laptop';
+import { drawingPage, type DrawingPage } from '@/utils/household-drawing';
+import { matchSeatActivities, type SeatActivity } from '@/utils/household-combinations';
+import { isCoffeeTable, seatId } from '@/utils/household-tasks';
 import {
   KIDS_CABINET,
   LANDING,
@@ -17,10 +21,11 @@ import gaits from '@/constants/household-gaits.json';
 import { isKitchenIslandDecorationId } from '@/constants/kitchen-activities';
 import { isPlantDecorationId } from '@/constants/plant-decorations';
 import { isSeatingSofaDecorationId } from '@/constants/sofa-decorations';
-import { APARTMENT_ORIGIN, apartmentOffset } from '@/utils/apartment-world';
+import { APARTMENT_DOORS, APARTMENT_ORIGIN, apartmentOffset, apartmentRoomsFor } from '@/utils/apartment-world';
 import type { Activity, Agenda, Person, Resident, Stop } from '@/utils/household-day';
 import type { NightTask } from '@/utils/household-bedtime';
-import { bedGap } from '@/utils/household-traffic';
+import { angleDelta } from '@/utils/household-steps';
+import { bedGap, mugBlocked } from '@/utils/household-traffic';
 import type { Errand, Inventory } from '@/utils/household-routine';
 import type { SightBlock } from '@/utils/household-attention';
 import { roundCatPath } from '@/utils/native-cat-locomotion';
@@ -70,7 +75,11 @@ function mark(
   const z1 = Math.min(rows, 1 + Math.floor((Math.max(z, endZ) + gap - top) / cell));
   for (let j = z0; j < z1; j++) {
     if (!inside) grid.fill(occupied, j * cols + x0, j * cols + x1);
-    else for (let k = j * cols + x0; k < j * cols + x1; k++) if (inside(gridPoint(k))) grid[k] = occupied;
+    // Overlapping cushions and rails share cells. Skip the polygon
+    // test once a previous part has already set the requested value.
+    else for (let k = j * cols + x0; k < j * cols + x1; k++) {
+      if (grid[k] !== occupied && inside(gridPoint(k))) grid[k] = occupied;
+    }
   }
 }
 
@@ -115,6 +124,7 @@ type Kind =
   | 'chair'
   | 'bath';
 export type Fixture = {
+  laptop?: ReturnType<typeof officeLaptop>;
   id: string;
   name: string;
   position: Vec3;
@@ -127,10 +137,23 @@ export type Fixture = {
   center: Vec3;
   front: number;
   height: number;
+  top?: number; // Worktop within reach of a standing resident.
+  breakfastSeats?: string[];
+  diningSeats?: string[]; // Chairs within reach of a kitchen counter or island.
   scale: number;
   cushion?: ReturnType<typeof cushionBounds>;
 };
 type ShelfBook = { position: Vec3; front: number };
+
+// The bounds of a sink or an island also include its tap or a vase.
+// Wipe the highest board that things can stand on instead.
+function worktop(o: NativeRoomObject, kind: Kind) {
+  if (!['desk', 'table', 'counter', 'storage', 'cupboard'].includes(kind)) return;
+  const boards = NATIVE_MODEL_CATALOG[o.modelId]?.supportSurfaces?.filter((s) => !s.kind || s.kind === 'top') ?? [];
+  const top = boards.length ? o.position[1] + Math.max(...boards.map((s) => s.max[1])) * o.scale : o.max[1];
+  const reach = top - FLOOR_Y;
+  return reach > 0.55 && reach < 1.2 ? top : undefined;
+}
 
 function fixture(o: NativeRoomObject): Fixture | undefined {
   const name = o.modelId;
@@ -146,7 +169,7 @@ function fixture(o: NativeRoomObject): Fixture | undefined {
   else if (o.bed && /^bedroom/.test(name)) kind = 'bed';
   else if (/^bathroom(WcFurniture|SpaVanity|DoubleVanity)$/.test(name)) kind = 'basin';
   else if (/Wardrobe|Nightstand|^bedroom(Dresser|LoftStand)/i.test(name)) kind = 'storage';
-  else if (/Induction|Range|GraphiteIsland/i.test(name)) kind = 'stove';
+  else if (/^kitchen.*(Induction|Range|GraphiteIsland)/i.test(name)) kind = 'stove';
   else if (/^kitchen.*(Counter|Island|Sink)/i.test(name)) kind = 'counter';
   else if (
     /shel[fv]|bookcase|officeRack|officeLongRack|bookCubby/i.test(name) &&
@@ -185,6 +208,7 @@ function fixture(o: NativeRoomObject): Fixture | undefined {
     center,
     front,
     height: o.seat?.[1] ?? o.max[1],
+    top: worktop(o, kind),
     scale: o.scale,
     cushion,
   };
@@ -205,13 +229,20 @@ export function householdFloor(objects: NativeRoomObject[]) {
     front: number;
     halfX: number;
     halfZ: number;
+    setups?: SeatActivity[];
+    page?: DrawingPage;
+    coffeeTable?: { position: Vec3; scale: number; seats: string[] };
   }[] = [];
   const sight: SightBlock[] = [];
   let book: ShelfBook | undefined;
   for (const item of objects) {
     const center: Vec3 = [(item.min[0] + item.max[0]) / 2, FLOOR_Y, (item.min[2] + item.max[2]) / 2];
     const room = item.apartmentTarget?.room ?? roomAt(center)?.id;
-    if (room)
+    const anchor = fixture(item);
+    if (room) {
+      const eating = room === 'kitchen' || room === 'diningRoom';
+      const coffee = isCoffeeTable(item.modelId) || (eating &&
+        (anchor?.kind === 'table' || (anchor?.kind === 'counter' && !/Sink/.test(item.modelId))));
       targets.push({
         room,
         id: item.apartmentTarget?.id ?? item.instanceId,
@@ -222,9 +253,12 @@ export function householdFloor(objects: NativeRoomObject[]) {
         front: item.heading,
         halfX: item.max[0] - center[0],
         halfZ: item.max[2] - center[2],
+        page: drawingPage(item),
+        coffeeTable: coffee ? { position: item.position, scale: item.scale, seats: [] } : undefined,
       });
+    }
     if (/rug|carpet/i.test(item.modelId)) continue;
-    const anchor = fixture(item);
+    if (anchor?.kind === 'desk' && anchor.room === 'office') anchor.laptop = officeLaptop(item, objects);
     if (anchor) fixtures.push(anchor);
     // Stand the volume in front of the built-in vase, clear of the box.
     // The cover extends 35 rig units below the spine pivot.
@@ -295,21 +329,33 @@ export function householdFloor(objects: NativeRoomObject[]) {
       block(adult, item.modelId === 'japaneseSeat' ? 0.29 : anchor?.kind === 'sofa' ? 0.245 : 0.235);
     }
   }
-  return { adult, dog, fixtures, targets, sight, book, rugs: buildRugSurfaces({ objects }) };
+  const floor = { adult, dog, fixtures, targets, sight, book, rooms: apartmentRoomsFor(objects), rugs: buildRugSurfaces({ objects }) };
+  matchTableSeats(floor);
+  return floor;
 }
 
 export type Floor = ReturnType<typeof householdFloor>;
-function nearest(grid: Uint8Array, target: Vec3) {
+function nearest(grid: Uint8Array, target: Vec3, tolerance = Infinity) {
   let best = -1,
     score = Infinity;
   const x = (target[0] - left) / cell,
     z = (target[2] - top) / cell;
-  for (let i = 0; i < grid.length; i++) {
-    if (grid[i]) continue;
-    const d = ((i % cols) - x) ** 2 + (Math.floor(i / cols) - z) ** 2;
-    if (d < score) {
-      best = i;
-      score = d;
+  // Standing checks are local to the fixture. Preserve row-major tie
+  // breaking and allow spawn recovery to search the entire apartment.
+  const radius = tolerance / cell;
+  const x0 = Math.max(0, Math.floor(x - radius)), x1 = Math.min(cols - 1, Math.ceil(x + radius));
+  const z0 = Math.max(0, Math.floor(z - radius)), z1 = Math.min(rows - 1, Math.ceil(z + radius));
+  for (let row = z0; row <= z1; row++) {
+    const dz2 = (row - z) ** 2;
+    if (dz2 >= score) continue;
+    for (let col = x0; col <= x1; col++) {
+      const i = row * cols + col;
+      if (grid[i]) continue;
+      const d = (col - x) ** 2 + dz2;
+      if (d < score) {
+        best = i;
+        score = d;
+      }
     }
   }
   return best;
@@ -341,9 +387,12 @@ function route(grid: Uint8Array, position: Vec3, goal: Vec3, roomCenter?: Vec3) 
     best = start;
   const x = (goal[0] - left) / cell,
     z = (goal[2] - top) / cell;
+  // Near a cell corner even the closest centre can be more than half
+  // a cell away. Stop as soon as the best possible score is reached.
+  const nearestScore = (Math.round(x) - x) ** 2 + (Math.round(z) - z) ** 2;
   const parent = flood(grid, start, (i) => {
     const col = i % cols,
-      row = Math.floor(i / cols);
+      row = (i - col) / cols;
     // A partition may have shelves on either side. Approach from the
     // requested room, even if a point in the next room is slightly closer.
     const outside =
@@ -354,13 +403,14 @@ function route(grid: Uint8Array, position: Vec3, goal: Vec3, roomCenter?: Vec3) 
       best = i;
       distance = d;
     }
-    return distance < 0.25;
+    return distance <= nearestScore;
   });
   return smoothRoute(grid, position, best, parent);
 }
 
 function smoothRoute(grid: Uint8Array, position: Vec3, best: number, parent: Int32Array) {
   const start = index(position[0], position[2]);
+  const { round } = Math;
   const clear = (a: Vec3, b: Vec3) => {
     const dx = b[0] - a[0],
       dz = b[2] - a[2];
@@ -371,13 +421,12 @@ function smoothRoute(grid: Uint8Array, position: Vec3, best: number, parent: Int
     for (let j = 1; j <= n; j++) {
       const x = a[0] + (j * dx) / n,
         z = a[2] + (j * dz) / n;
-      if (
-        grid[index(x - margin, z - margin)] ||
-        grid[index(x + margin, z - margin)] ||
-        grid[index(x - margin, z + margin)] ||
-        grid[index(x + margin, z + margin)]
-      )
-        return false;
+      // The four corners often share a cell. Check each distinct
+      // cell once, preserving the same margin and sampling interval.
+      const x0 = round((x - margin - left) / cell), x1 = round((x + margin - left) / cell);
+      const row0 = round((z - margin - top) / cell) * cols, row1 = round((z + margin - top) / cell) * cols;
+      if (grid[row0+x0] || (x1 !== x0 && grid[row0+x1])) return false;
+      if (row1 !== row0 && (grid[row1+x0] || (x1 !== x0 && grid[row1+x1]))) return false;
     }
     return true;
   };
@@ -409,17 +458,22 @@ function smoothRoute(grid: Uint8Array, position: Vec3, best: number, parent: Int
 
 export type Trip = {
   rise?: number; // Remaining fraction of a seat or bath exit after a new command.
+  riseMomentum?: number; // Incoming seat clip speed when reversing a descent.
   activity: Activity;
   path: Vec3[];
   facing: number;
   support?: Vec3; // Seat or centre of the bath, reached only during the gesture.
   shelfEdge?: Vec3;
   contact?: Vec3;
+  desk?: Vec3;
+  page?: DrawingPage;
   toyAxis?: number;
   dining?: { plate: Vec3; facing: number };
   screen?: { id: string; center: Vec3 };
   goal: Vec3;
   sit?: {
+    poweredId?: string;
+    mug?: Vec3;
     cushion?: boolean; // Part of a sofa with room for others alongside.
     facing?: number; // Pivot on the seat after backing in along trip.facing.
     stool?: boolean;
@@ -468,6 +522,9 @@ type Target = {
   facing?: number;
   sit?: Trip['sit'];
   dining?: Trip['dining'];
+  screen?: Trip['screen'];
+  desk?: Vec3;
+  page?: DrawingPage;
   path?: Vec3[];
 };
 
@@ -505,6 +562,60 @@ function unoccupied(base: Uint8Array, position: Vec3 | undefined, neighbors: Vec
   return grid;
 }
 
+// Sample the tapped top in model space. The round table in the living
+// room already holds a book and a teacup, both separate decorations.
+function mugPlaces(floor: Floor, table: Floor['targets'][number], cat: Vec3) {
+  const top = NATIVE_MODEL_CATALOG[table.model]?.supportSurfaces?.find((s) => !s.kind || s.kind === 'top');
+  const places: Vec3[] = [];
+  if (!top || !table.coffeeTable) return places;
+  const { position, scale } = table.coffeeTable;
+  const height = position[1] + top.max[1] * scale;
+  const items = floor.targets.filter(
+    (o) => o !== table && o.room === table.room && o.bottom < height + 0.17 && o.height > height + 0.01
+  );
+  const margin = 0.045 / scale, step = 0.022 / scale;
+  const start = top.min[2] + margin, end = Math.floor((top.max[2] - margin - start) / step);
+  for (let x = top.min[0] + margin; x <= top.max[0] - margin; x += step) {
+    // The footprint is convex. Only the ends of each row need an edge test.
+    let first = 0, last = end;
+    while (first <= last && !surfaceContains(top, x, start + first * step, -margin, -margin)) first++;
+    while (last > first && !surfaceContains(top, x, start + last * step, -margin, -margin)) last--;
+    for (let i = first; i <= last; i++) {
+      const z = start + i * step;
+      const p = facingPoint(position, table.front, z * scale, x * scale);
+      p[1] = height;
+      if (mugBlocked(p, cat)) continue;
+      if (
+        items.some((o) => Math.abs(o.center[0] - p[0]) < o.halfX + 0.065 && Math.abs(o.center[2] - p[2]) < o.halfZ + 0.065)
+      )
+        continue;
+      places.push(p);
+    }
+  }
+  return places;
+}
+
+// At full lean, the shoulder swings forward about the seated pelvis.
+// Leave room for a bent elbow and favour a grip just right of the knees.
+function reachableMug(places: Vec3[], support: Vec3, front: number, id: Person) {
+  const c = Math.cos(front), s = Math.sin(front);
+  const mia = id === 'mia';
+  let best: Vec3 | undefined, cost = Infinity;
+  for (const p of places) {
+    const dx = p[0] - support[0], dz = p[2] - support[2];
+    const depth = dx * s + dz * c, side = dx * c - dz * s;
+    if (depth < 0.5 || side < -0.15 || side > 0.43 || p[1] > support[1] + 0.42) continue;
+    const reach = Math.hypot(depth - (mia ? 0.45 : 0.55), side - 0.08, p[1] - support[1] - (mia ? 0.15 : 0.18));
+    if (reach > (mia ? 0.548 : 0.636)) continue;
+    const score = depth + 1.6 * (side - 0.08) ** 2;
+    if (score < cost) {
+      cost = score;
+      best = p;
+    }
+  }
+  return best;
+}
+
 function seatTarget(
   sofa: Fixture,
   grid: Uint8Array,
@@ -513,7 +624,9 @@ function seatTarget(
   id: Resident,
   rugs: RugSurface[],
   reachable?: Int32Array,
-  centered = false
+  centered = false,
+  places?: Vec3[],
+  nearPoint?: Vec3
 ): Target | undefined {
   const { cushion, height, front, center } = sofa;
   if (!cushion || id === 'maple') return;
@@ -554,7 +667,11 @@ function seatTarget(
       // The supporting arm must still be able to press down while the
       // knees are flexed. Reject a ledge above the loaded shoulder.
       if (high && (-drop > (id === 'mia' ? 0.26 : 0.35) || Math.abs(side) > width - 0.065)) continue;
-      const inset = high ? (id === 'mia' ? 0.18 : 0.2) : Math.min(0.16, 0.09 + 0.35 * drop);
+      // Sit near the front seam for the low reach. A climb needs both hands.
+      if (places && high) continue;
+      const inset = places
+        ? id === 'mia' ? 0.065 : 0.11
+        : high ? (id === 'mia' ? 0.18 : 0.2) : Math.min(0.16, 0.09 + 0.35 * drop);
       // Bring the heels under the knees before rolling onto the toes.
       // Keep some knee flexion even on the highest reachable cushion.
       const reach = high ? inset + 0.15 : Math.min(gaits.seat[id] - gaits.seat.step, 0.19 + 1.15 * drop);
@@ -566,11 +683,17 @@ function seatTarget(
       // somebody already sitting there leaves nothing else.
       const elsewhere = centered || side * own >= near ? 0 : side * own <= -near ? 2 : 4;
       const offset = centered ? 0 : elsewhere === 2 ? -place : place;
-      const cost = elsewhere + Math.abs(side - offset) + 2 * Math.abs(step - (high ? 0.17 : gaits.seat.step));
-      if (cost >= score) continue;
+      const stepCost = Math.abs(step - (high ? 0.17 : gaits.seat.step));
       const support = facingPoint(goal, front, -travel);
       support[1] = height;
       if (neighbors.some((p, i) => range(p, support) < (i ? 0.68 : 0.43))) continue;
+      const mug = places && reachableMug(places, support, front, id);
+      if (places && !mug) continue;
+      const focus = mug ?? nearPoint;
+      const cost = focus
+        ? range(support, focus) + 0.12 * stepCost
+        : elsewhere + Math.abs(side - offset) + 2 * stepCost;
+      if (cost >= score) continue;
       score = cost;
       const climb = high ? { inset, rise: -drop } : undefined;
       best = {
@@ -578,8 +701,9 @@ function seatTarget(
         goal,
         support,
         facing: front,
-        sit: { cushion: true, travel, step, roll, climb, sofa: sofa.position, room: sofa.room },
+        sit: { mug, cushion: true, travel, step, roll, climb, sofa: sofa.position, room: sofa.room },
       };
+      if (places && !reachable) return best; // Layout check only needs one possible seat.
     }
   return best;
 }
@@ -593,17 +717,21 @@ function chairTarget(
   activity: Activity,
   id: Resident,
   reachable?: Int32Array,
-  place?: Trip['dining'],
+  place?: Trip['dining'] | { facing: number; mug?: Vec3 },
   others: Vec3[] = []
 ): Target | undefined {
   if (id === 'maple' || neighbors.some((p) => range(p, seat.center) < 0.68)) return;
   const drop = (id === 'mia' ? 245 : 275) * gaits.unit + FLOOR_Y - seat.height - gaits.seat.hip;
   if (drop < -0.23 || drop > 0.58) return;
-  const front = place?.facing ?? seat.front;
+  const mug = place && 'mug' in place ? place.mug : undefined;
+  if (mug && drop < 0) return; // A climb requires an empty hand.
   const stool = !!place && CAT_FURNITURE[seat.name]?.allSides;
+  const front = place && !('plate' in place) && !stool ? seat.front : (place?.facing ?? seat.front);
   // Leave knee room against a solid island, keeping the hips within
   // the middle half of the seat even on the smallest stools.
-  const setback = stool ? Math.min(seat.depth / 2, Math.max(0, 0.63 - range(place.plate, seat.center))) : 0;
+  const setback = stool && 'plate' in place
+    ? Math.min(seat.depth / 2, Math.max(0, 0.63 - range(place.plate, seat.center)))
+    : 0;
   const support = facingPoint(seat.center, front, -setback);
   support[1] = seat.height;
   const turns = [0, 0.38, -0.38, 0.78, -0.78, 1.18, -1.18, 1.57, -1.57];
@@ -624,6 +752,7 @@ function chairTarget(
         activity,
         facing: Math.atan2(goal[0] - support[0], goal[2] - support[2]),
         sit: {
+          mug,
           facing: place?.facing,
           stool,
           room: seat.room,
@@ -642,8 +771,76 @@ function chairTarget(
   return cramped;
 }
 
+// Turn a little towards the table after sitting, without reaching
+// through the back of a chair. A stool can face any direction.
+function coffeePlace(chair: Fixture, table: Vec3, places: Vec3[], id: Person) {
+  const [x, , z] = chair.center;
+  const angle = Math.atan2(table[0] - x, table[2] - z);
+  const delta = angleDelta(angle - chair.front);
+  const facing = CAT_FURNITURE[chair.name]?.allSides
+    ? angle
+    : chair.front + Math.max(-0.55, Math.min(0.55, delta));
+  const mug = reachableMug(places, [x, chair.height, z], facing, id);
+  if (mug) return { facing, mug };
+}
+
 function otherChairs(floor: Floor, seat: Fixture) {
   return floor.fixtures.filter((f) => f.kind === 'chair' && f.room === seat.room && f !== seat).map((f) => f.center);
+}
+
+function coffeeSeat(
+  floor: Floor, seat: Fixture, table: Vec3, places: Vec3[], id: Person,
+  grid: Uint8Array, neighbors: Vec3[], reachable?: Int32Array
+) {
+  if (seat.kind !== 'chair')
+    return seatTarget(seat, grid, neighbors, 'coffee', id, floor.rugs, reachable, false, places);
+  const place = coffeePlace(seat, table, places, id);
+  if (place) return chairTarget(seat, grid, neighbors, 'coffee', id, reachable, place, otherChairs(floor, seat));
+}
+
+// Resolve furniture combinations when the room is built or edited. Keep
+// only seat IDs, since paths, pets and occupied places can change at runtime.
+function matchTableSeats(floor: Floor) {
+  const people: Person[] = ['alex', 'mia'];
+  const seats = floor.fixtures.filter((f) => f.cushion || f.kind === 'chair');
+  for (const table of floor.targets) {
+    const top = table.coffeeTable;
+    if (!top) continue;
+    const nearby = seats.filter((f) => {
+      if (f.room !== table.room) return false;
+      const half = f.cushion ? (f.cushion.right - f.cushion.left) / 2 : 0;
+      return range(f.center, table.center) <= half + Math.hypot(table.halfX, table.halfZ) + 1.3;
+    });
+    if (!nearby.length) continue;
+    const places = mugPlaces(floor, table, outside);
+    if (!places.length) continue;
+    nearby.sort((a, b) => range(a.center, table.center) - range(b.center, table.center));
+    for (const seat of nearby) {
+      if (people.some((id) => coffeeSeat(floor, seat, table.center, places, id, floor.adult, [])))
+        top.seats.push(seat.id);
+    }
+  }
+  for (const table of floor.fixtures) {
+    if (table.kind !== 'table' && !isKitchenIslandDecorationId(table.name) && !/^kitchen.*Counter/.test(table.name)) continue;
+    const { plateAt } = diningSurface(table);
+    const settings: { seat: Fixture; plate: Vec3 }[] = [];
+    for (const seat of seats) {
+      if (seat.room !== table.room || seat.kind !== 'chair') continue;
+      const place = plateAt(seat.center, seat.height);
+      if (!place || (!CAT_FURNITURE[seat.name]?.allSides && Math.cos(place.facing - seat.front) < 0.5)) continue;
+      if (people.some((id) => chairTarget(seat, floor.adult, [], 'eat', id, undefined, place)))
+        settings.push({ seat, plate: place.plate });
+    }
+    if (table.kind !== 'table') table.diningSeats = settings.map(({ seat }) => seat.id);
+    const pairs = settings.filter((a) => settings.some((b) =>
+      range(a.seat.center, b.seat.center) >= 0.68 && range(a.plate, b.plate) >= 0.39
+    ));
+    if (pairs.length) table.breakfastSeats = pairs.map(({ seat }) => seat.id);
+  }
+  matchSeatActivities(floor, seats);
+  for (const item of floor.targets) {
+    if (item.setups) item.setups = item.setups.filter((setup) => setup.seatId || drawingMark(setup.point, floor.adult));
+  }
 }
 
 // Project onto the nearest place at the table in its own coordinate system.
@@ -651,8 +848,9 @@ function diningSurface(table: Fixture, other?: Vec3) {
   const round = table.name === 'kitchenDiningTable';
   const scale = table.scale;
   const island = table.kind !== 'table';
-  const width = (island ? 1.15 : 0.85) * scale - 0.17;
-  const depth = (island ? 0.64 : 0.575) * scale - 0.17;
+  const counter = /^kitchen.*Counter/.test(table.name) && NATIVE_MODEL_CATALOG[table.name]?.supportSurfaces?.[0];
+  const width = (counter ? counter.max[0] : island ? 1.15 : 0.85) * scale - 0.17;
+  const depth = (counter ? counter.max[2] : island ? 0.64 : 0.575) * scale - 0.17;
   const radius = 0.95 * scale - 0.17;
   const front = table.front;
   const center = table.center;
@@ -699,12 +897,14 @@ function diningTarget(
   neighbors: Vec3[],
   table: Fixture,
   id: Person,
-  other?: Vec3
+  other?: Vec3,
+  breakfast = false
 ): Target | undefined {
   const reachable = flood(grid, index(from[0], from[2]));
   const { plateAt, width, depth } = diningSurface(table, other);
+  const allowed = breakfast ? table.breakfastSeats ?? [] : table.diningSeats;
   const chairs = floor.fixtures
-    .filter((o) => o.room === table.room && o.kind === 'chair')
+    .filter((o) => o.room === table.room && o.kind === 'chair' && (!allowed || allowed.includes(o.id)))
     .sort((a, b) => range(a.center, from) - range(b.center, from));
   for (const chair of chairs) {
     const dining = plateAt(chair.center, chair.height);
@@ -712,6 +912,7 @@ function diningTarget(
     const seat = chairTarget(chair, grid, neighbors, 'eat', id, reachable, dining, otherChairs(floor, chair));
     if (seat) return { ...seat, dining, path: smoothRoute(grid, from, index(seat.goal[0], seat.goal[2]), reachable) };
   }
+  if (breakfast) return;
   // With no chair at this side, use a reachable standing place. Leave
   // a clear gap between plates, including on a small round table.
   let best: Target | undefined,
@@ -745,8 +946,12 @@ function taskMark(grid: Uint8Array, position: Vec3, stop: Stop, object?: Floor['
   const parent = flood(grid, index(position[0], position[2]));
   // The other diner may still occupy the closest side of the tree.
   // Looking at it from across the table needs no hand contact.
-  const reach = rug ? 0.18 : activity === 'look' ? 2.35 : 1.3;
+  // A clock or a picture can hang behind the bed. It is seen from farther
+  // away, and never with someone pressed up against the wall.
+  const raised = activity === 'look' && !!object && object.bottom > FLOOR_Y + 0.5;
+  const reach = rug ? 0.18 : raised ? 3.2 : activity === 'look' ? 2.35 : 1.3;
   const radius = Math.ceil((object ? Math.max(object.halfX, object.halfZ) + reach : 3.2) / cell);
+  const gap = exercise || activity === 'sweep' ? 0.78 : raised ? 0.85 : 0.42;
   const origin = index(center[0], center[2]);
   let best = -1,
     score = Infinity;
@@ -772,7 +977,7 @@ function taskMark(grid: Uint8Array, position: Vec3, stop: Stop, object?: Floor['
           ? Math.abs(distance - 0.47)
           : !object || rug
             ? distance
-            : Math.abs(edge - (exercise || activity === 'sweep' ? 0.78 : 0.42)) + distance * 0.22) +
+            : Math.abs(edge - gap) + distance * 0.22) +
         range(position, p) * 0.08;
       if (cost >= score) continue;
       if (exercise && ![-2 * cols, 0, 2 * cols].every((r) => [-2, 0, 2].every((c) => grid[i + r + c] === 0))) continue;
@@ -787,6 +992,23 @@ function taskMark(grid: Uint8Array, position: Vec3, stop: Stop, object?: Floor['
     path: smoothRoute(grid, position, best, parent),
     focus: object && !rug && !exercise ? object.center : undefined,
   };
+}
+
+function drawingMark(sheet: Vec3, grid: Uint8Array, reachable?: Int32Array) {
+  const centre = index(sheet[0], sheet[2]);
+  let best: Vec3 | undefined, score = Infinity;
+  const radius = Math.ceil(0.7 / cell);
+  for (let row = -radius; row <= radius; row++)
+    for (let col = -radius; col <= radius; col++) {
+      const k = centre + row * cols + col;
+      if (grid[k] !== 0 || reachable?.[k] === -1) continue;
+      const goal = gridPoint(k);
+      const gap = range(goal, sheet);
+      if (gap < 0.4 || gap > 0.7 || Math.abs(gap - 0.52) >= score) continue;
+      best = goal;
+      score = Math.abs(gap - 0.52);
+    }
+  return best;
 }
 
 function destination(
@@ -814,6 +1036,49 @@ function destination(
   }
   const blocked: Target = { goal: position ?? goal, activity: 'wait' };
   if (targetId && !object) return blocked;
+  if (position && id !== 'maple' && request &&
+      (request.action === 'readingNook' || request.action === 'fireside' ||
+       request.action === 'deskWork' || request.action === 'deskDraw')) {
+    const reachable = flood(grid, index(position[0], position[2]));
+    for (const setup of object?.setups ?? []) {
+      if (setup.action !== request.action) continue;
+      const desk = setup.action === 'deskWork' || setup.action === 'deskDraw';
+      if (desk && mugBlocked(setup.point, neighbors[0])) continue;
+      if (!setup.seatId && setup.action === 'deskDraw') {
+        const goal = drawingMark(setup.point, grid, reachable);
+        if (!goal) continue;
+        const facing = Math.atan2(setup.point[0] - goal[0], setup.point[2] - goal[2]);
+        return { activity, goal, facing, desk: setup.point, page: setup.page, path: smoothRoute(grid, position, index(goal[0], goal[2]), reachable) };
+      }
+      const seat = floor.fixtures.find((f) => f.room === room && f.id === setup.seatId);
+      if (!seat) continue;
+      const target = seat.kind === 'chair'
+        ? chairTarget(seat, grid, neighbors, activity, id, reachable, setup, otherChairs(floor, seat))
+        : seatTarget(seat, grid, neighbors, activity, id, floor.rugs, reachable, false, undefined, setup.point);
+      if (!target?.sit) continue;
+      if (setup.action !== 'deskDraw') target.sit.poweredId = setup.focusId;
+      if (desk) target.desk = setup.point;
+      if (setup.page) target.page = setup.page;
+      if (setup.action === 'fireside') target.screen = { id: setup.focusId, center: setup.point };
+      target.path = smoothRoute(grid, position, index(target.goal[0], target.goal[2]), reachable);
+      return target;
+    }
+    return blocked;
+  }
+  if (request?.action === 'coffee' && activity === 'coffee' && position && object?.coffeeTable && id !== 'maple') {
+    const table = object;
+    const seats = object.coffeeTable.seats;
+    const places = seats.length ? mugPlaces(floor, table, neighbors[0]) : [];
+    if (places.length) {
+      const reachable = flood(grid, index(position[0], position[2]));
+      for (const seatId of seats) {
+        const fixture = floor.fixtures.find((f) => f.room === room && f.id === seatId);
+        if (!fixture) continue;
+        const seat = coffeeSeat(floor, fixture, table.center, places, id, grid, neighbors, reachable);
+        if (seat) return { ...seat, path: smoothRoute(grid, position, index(seat.goal[0], seat.goal[2]), reachable) };
+      }
+    }
+  }
   if (
     request &&
     position &&
@@ -846,7 +1111,7 @@ function destination(
     case 'water': {
       const item =
         request?.action === 'wipe'
-          ? fixtures.find((f) => ['desk', 'table', 'counter'].includes(f.kind))
+          ? fixtures.find((f) => f.top !== undefined)
           : find(activity === 'water' ? 'plant' : 'shelf');
       if (!item) return { goal, activity: 'look' };
       return { goal: item.center, focus: item.center, activity, shelf: activity === 'shelf' ? item : undefined };
@@ -923,10 +1188,10 @@ export function sweepObstructed(previous: Floor, floor: Floor, trip: Trip) {
   );
 }
 
-function sweepFacing(floor: Floor, trip: Trip, others: Vec3[]) {
+function sweepFacing(floor: Floor, trip: Trip, others: Vec3[], clearance = 0) {
   const end = trip.path.at(-1)!;
   let best = -Infinity;
-  let facing = trip.facing;
+  let facing: number | undefined;
   for (let i = 0; i < 16; i++) {
     const turn = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * (Math.PI / 8);
     const angle = trip.facing + turn;
@@ -938,6 +1203,7 @@ function sweepFacing(floor: Floor, trip: Trip, others: Vec3[]) {
         for (const other of others) gap = Math.min(gap, range(p, other));
       }
     }
+    if (gap < clearance) continue;
     const score = gap - Math.abs(turn) * 0.022;
     if (score > best) {
       best = score;
@@ -946,6 +1212,29 @@ function sweepFacing(floor: Floor, trip: Trip, others: Vec3[]) {
     if (gap === 0.67) break;
   }
   return facing;
+}
+
+// A pet can settle on the last step. Keep the chore in the same room
+// and check the whole brush stroke before moving to an adjacent patch.
+export function nearbySweep(floor: Floor, trip: Trip, position: Vec3, neighbors: Vec3[]) {
+  const grid = unoccupied(floor.adult, position, neighbors);
+  const start = index(position[0], position[2]);
+  grid[start] = 0;
+  const room = roomAt(position)?.id;
+  let stop = -1, facing = trip.facing;
+  const parent = flood(grid, start, i => {
+    const goal = i === start ? position : gridPoint(i);
+    if (range(position, goal) > .85 || range(trip.goal, goal) > 1.12 ||
+        roomAt(goal)?.id !== room || neighbors.some(p => range(p,goal) < .64)) return false;
+    const angle = sweepFacing(floor, { ...trip, path: [goal] }, neighbors, .62);
+    if (angle === undefined) return false;
+    stop = i;
+    facing = angle;
+    return true;
+  });
+  if (stop === -1) return;
+  const path = stop === start ? [position] : smoothRoute(grid, position, stop, parent);
+  return { ...trip, path, goal: path.at(-1)!, facing };
 }
 
 // Reserve a real, clear throw lane. The dog runs the same segment back,
@@ -985,12 +1274,97 @@ function fetchLane(floor: Floor, cat: Vec3, previous?: Vec3): [Target, Target] |
 
 // Reject a source on the other side of a wall or behind a second counter.
 export function standingPoint(floor: Floor, goal: Vec3, tolerance = 0.29) {
-  const best = nearest(floor.adult, goal);
+  const best = nearest(floor.adult, goal, tolerance);
   if (best >= 0 && range(gridPoint(best), goal) < tolerance) return gridPoint(best);
 }
 
 export function withinReach(floor: Floor, goal: Vec3) {
   return !!standingPoint(floor, goal);
+}
+
+const inWall = [...PARTITIONS, ...RETURNS];
+function wallBetween(a: Vec3, b: Vec3) {
+  const side = (px: number, pz: number, qx: number, qz: number, x: number, z: number) =>
+    (qx - px) * (z - pz) - (qz - pz) * (x - px) > 0;
+  const ax = a[0] + origin.x, az = a[2] + origin.z, bx = b[0] + origin.x, bz = b[2] + origin.z;
+  return inWall.some(([x, z, endX, endZ]) =>
+    side(ax, az, bx, bz, x, z) !== side(ax, az, bx, bz, endX, endZ) &&
+    side(x, z, endX, endZ, ax, az) !== side(x, z, endX, endZ, bx, bz));
+}
+
+// Farthest a resident leans over furniture for something that fell.
+const LOOSE_REACH = 0.98;
+
+// Distance at which both palms still close on an object at this height,
+// measured on the shipped models. Mia is shorter and leaves the top
+// shelves to Alex.
+export function armReach(id: 'alex' | 'mia', y: number) {
+  if (id === 'alex') return y > 1.7 ? 0.74 : 0.86;
+  return y > 1.75 ? 0 : y > 1.61 ? 0.45 : y > 1.35 ? 0.64 : 0.72;
+}
+
+function scanStances(parent: Int32Array, point: Vec3, minimum: number, maximum: number,
+  visit: (i: number, goal: Vec3, distance: number, room: HomeRoomId) => boolean) {
+  const room = roomAt(point);
+  if (!room) return false;
+  const x0 = Math.round((point[0] - left) / cell), z0 = Math.round((point[2] - top) / cell);
+  const n = Math.ceil(maximum / cell);
+  for (let z = Math.max(0, z0 - n); z <= Math.min(rows - 1, z0 + n); z++)
+    for (let x = Math.max(0, x0 - n); x <= Math.min(cols - 1, x0 + n); x++) {
+      const i = z * cols + x;
+      if (parent[i] === -1) continue;
+      const goal = gridPoint(i), d = range(goal, point);
+      if (d < minimum || d > maximum || roomAt(goal) !== room || wallBetween(goal, point)) continue;
+      if (visit(i, goal, d, room.id)) return true;
+    }
+  return false;
+}
+
+// Map the connected floor once per layout. An empty square between a
+// desk and a dresser need not have an aisle leading to it.
+export function pickupArea(floor: Floor) {
+  const [x, z, endX, endZ] = LANDING;
+  const start = nearest(floor.adult, [(x + endX) / 2 - origin.x, FLOOR_Y, (z + endZ) / 2 - origin.z], 1);
+  if (start < 0) return () => false;
+  const reachable = flood(floor.adult, start);
+  // .51 is the widest minimum stance used for a two-handed pickup.
+  return (point: Vec3) => scanStances(reachable, point, .51, armReach('alex', point[1]), () => true);
+}
+
+// Find a place to stand within reach of an object anywhere in a room.
+// Stop on the near side of it and face it past anything taller.
+export function reachStance(floor: Floor, position: Vec3, point: Vec3, neighbors: Vec3[], radius: number, reach: number) {
+  const grid = unoccupied(floor.adult, position, neighbors);
+  let start = index(position[0], position[2]);
+  // It may have landed right at their feet. Leave from the nearest free spot.
+  if (floor.adult[start]) start = nearest(grid, position);
+  if (start < 0) return;
+  grid[start] = 0;
+  const parent = flood(grid, start);
+  const ideal = Math.max(0.5, Math.min(0.62, radius + 0.36));
+  const covered = (goal: Vec3, d: number) => floor.targets.some((o) => {
+    // The object itself is still listed on its usual spot.
+    if (o.bottom > point[1] - 0.04 || o.height < point[1] + 0.04 || range(o.center, point) < 0.12) return false;
+    const inside = (x: number, z: number) => Math.abs(x - o.center[0]) < o.halfX && Math.abs(z - o.center[2]) < o.halfZ;
+    if (inside(point[0], point[2]))
+      return (goal[0] - point[0]) * Math.sin(o.front) + (goal[2] - point[2]) * Math.cos(o.front) < 0.75 * d;
+    return [0.25, 0.5, 0.75].some((t) =>
+      inside(goal[0] + (point[0] - goal[0]) * t, goal[2] + (point[2] - goal[2]) * t));
+  });
+  let best: { goal: Vec3; distance: number; short: number; room: HomeRoomId } | undefined, score = Infinity;
+  scanStances(parent, point, ideal - .11, LOOSE_REACH, (i, goal, d, room) => {
+    let steps = 0;
+    for (let k = i; k !== start; k = parent[k]) steps++;
+    // Walk around rather than stop where the hands fall short.
+    const short = Math.max(0, d - reach);
+    const cost = steps * cell + 6 * Math.abs(d - ideal) + 60 * short + (covered(goal, d) ? 5 : 0);
+    if (cost < score) {
+      score = cost;
+      best = { goal, distance: steps * cell, short, room };
+    }
+    return false;
+  });
+  return best;
 }
 
 export type FridgeStep = { forward: number; side: number; lean: number; pull?: FridgePose };
@@ -1250,7 +1624,8 @@ export function planScene(
   const trips = { ...active } as Group<Trip>;
   const chatting = agenda.tasks.alex[1] === 'talk' && agenda.tasks.mia[1] === 'talk';
   const gathering = chatting ? meeting(floor, agenda.tasks.alex[0], cat, positions) : undefined;
-  const lane = agenda.tasks.mia[1] === 'throw' ? fetchLane(floor, cat, positions.alex) : undefined;
+  const throwing = agenda.tasks.mia[1] === 'throw';
+  let lane = throwing ? fetchLane(floor, cat, positions.alex) : undefined;
   const sharing =
     !jobs.alex?.night &&
     !jobs.mia?.night &&
@@ -1260,12 +1635,16 @@ export function planScene(
   for (const id of order) {
     if (active?.[id]) continue;
     const dog = id === 'maple';
+    // In an opening scene Alex has no earlier position. Throw past his place.
+    if (throwing && id === 'mia' && !positions.alex && trips.alex)
+      lane = fetchLane(floor, cat, trips.alex.path.at(-1));
     let position = positions[id];
     // The cat may be standing on a sitter's approach while they wake up.
     // Plan for its reserved seat. Playback still tracks the moving cat.
     const sitting = agenda.tasks[id][1] === 'rest' || agenda.tasks[id][1] === 'book';
-    const request = sitting ? jobs[id]?.task : undefined;
-    const invited = request && seatId(request) ? request : undefined;
+    const request = jobs[id]?.task;
+    const reserved = request?.catSeat && ['coffee', 'eat', 'work', 'sketch', 'rest', 'book'].includes(agenda.tasks[id][1]);
+    const invited = request && (reserved || (sitting && seatId(request))) ? request : undefined;
     // A cat wandering past the sofa does not take anyone's place either.
     const passing = !!invited && !parked && cat[1] < FLOOR_Y + 0.1;
     let feet: Vec3 | undefined;
@@ -1333,11 +1712,11 @@ export function planScene(
     if (errand?.task?.action === 'lie' && errand.night) errand = { ...errand, night: undefined };
     const ritual = errand?.night;
     if (errand?.unavailable) target = { goal: position ?? apartmentOffset(stop[0]), activity: 'wait' };
-    else if (errand?.task?.action === 'dine' && id !== 'maple' && position) {
+    else if ((errand?.task?.action === 'dine' || errand?.task?.action === 'breakfast') && id !== 'maple' && position) {
       const task = errand.task;
       const table = floor.fixtures.find((o) => o.room === task.room && o.id === task.targetId);
       const peer = id === 'alex' ? 'mia' : 'alex';
-      target = (table && diningTarget(floor, grid, position, neighbors, table, id, trips[peer]?.dining?.plate)) ?? {
+      target = (table && diningTarget(floor, grid, position, neighbors, table, id, trips[peer]?.dining?.plate, task.action === 'breakfast')) ?? {
         goal: position,
         activity: 'wait',
       };
@@ -1346,9 +1725,10 @@ export function planScene(
       target = { goal, facing: fixture.front + Math.PI, activity: stop[1] };
       if (ritual.kind === 'sleep' || ritual.kind === 'wake') {
         target = { ...target, ...bedTarget(floor, ritual, neighbors) };
-        // A waking resident already occupies the mattress. Only
-        // reserve the landing and walk after standing up.
-        if (ritual.kind === 'wake') target.path = [target.goal];
+        // On a nighttime reload both residents are already on their
+        // pillows. A shared aisle at the foot of the bed is only needed
+        // when walking up to it, never for spawning or waking in bed.
+        if (ritual.kind === 'wake' || ritual.settled) target.path = [target.goal];
       }
     } else if (stop[1] === 'talk' && id !== 'maple') {
       target = gathering
@@ -1471,7 +1851,8 @@ export function planScene(
         target.activity === 'book' ||
         target.activity === 'rest') &&
         range(end, goal) > 0.02) ||
-      (spot && !spot.stepIn && range(end, spot.point) > (spot.appliance === 'rack' ? 0.99 : 0.84)) ||
+      (spot && !spot.stepIn &&
+        range(end, spot.point) > (spot.appliance === 'rack' ? 0.99 : errand?.item === 'Loose' ? LOOSE_REACH + 0.02 : 0.84)) ||
       range(end, goal) >
         (spot?.stepIn ? 0.01 : spot ? 0.32 : precise ? 0.29 : target.activity === 'bath' ? 1.38 : 1.12);
     // A personal errand is optional. Don't cross the apartment for a
@@ -1507,6 +1888,9 @@ export function planScene(
       sit: missed ? undefined : target.sit,
     };
     const task = errand?.task;
+    if (!missed && target.desk) trips[id].desk = target.desk;
+    if (!missed && target.page) trips[id].page = target.page;
+    if (!missed && target.screen) trips[id].screen = target.screen;
     if (activity === 'eat' && target.dining) trips[id].dining = target.dining;
     if (task?.action === 'watch' && activity === 'rest') {
       const tv = floor.targets.find((o) => o.id === task.screenId && o.room === task.room);
@@ -1515,7 +1899,7 @@ export function planScene(
     }
     if (task?.targetId && !spot && (activity === 'work' || task.action === 'play')) {
       const object = floor.targets.find((o) => o.id === task.targetId && o.room === task.room);
-      if (object && activity === 'work') {
+      if (object && activity === 'work' && !target.sit) {
         const key = facingPoint(end, facing, Math.min(0.52, range(end, target.focus ?? object.center) - 0.03));
         key[1] = object.bottom + 0.055;
         trips[id].contact = key;
@@ -1538,7 +1922,7 @@ export function planScene(
       const point = facingPoint(end, facing, depth, -0.148);
       point[1] =
         errand?.task?.action === 'wipe'
-          ? shelf.height + 0.045
+          ? shelf.top! + 0.045
           : Math.min(shelf.height - 0.038, id === 'alex' ? 1.49 : 1.32);
       trips[id].shelfEdge = point;
     }
@@ -1547,7 +1931,7 @@ export function planScene(
     const trip = trips[id];
     if (trip.activity !== 'sweep' || active?.[id]) continue;
     const peer = trips[id === 'alex' ? 'mia' : 'alex'];
-    trip.facing = sweepFacing(floor, trip, [cat, trips.maple.path.at(-1)!, peer.path.at(-1)!]);
+    trip.facing = sweepFacing(floor, trip, [cat, trips.maple.path.at(-1)!, peer.path.at(-1)!]) ?? trip.facing;
   }
   // If one person is already in the only entrance, let them lead.
   // Reserve the deeper seat before anyone occupies the narrow approach.
@@ -1558,6 +1942,17 @@ export function planScene(
     } else if (!miaFirst && !active?.alex && !active?.mia) {
       const reverse = planScene(floor, agenda, cat, positions, inventory, jobs, true, undefined, undefined, parked);
       if (reverse?.trips.alex.sit && reverse.trips.mia.sit) return reverse;
+    }
+  }
+  // A joint order needs both settings. Try the other approach order before
+  // releasing the two reservations if a pet or another obstacle blocks one.
+  if (jobs.alex?.task?.action === 'breakfast' && jobs.mia?.task?.action === 'breakfast' &&
+      (!trips.alex.sit || !trips.mia.sit)) {
+    if (!miaFirst && !active?.alex && !active?.mia)
+      return planScene(floor, agenda, cat, positions, inventory, jobs, true, active, progress, parked);
+    for (const who of ['alex', 'mia'] as const) {
+      const p = trips[who].path[0];
+      trips[who] = { goal: p, path: [p], facing: trips[who].facing, activity: 'wait', errand: jobs[who] };
     }
   }
   if (trips.mia.activity === 'wave' && !trips.mia.errand?.task) {
@@ -1685,6 +2080,12 @@ export function anotherSeat(floor: Floor, id: Resident, trip: Trip, position: Ve
     trip.sit.sofa,
     trip.errand?.task
   );
+  if (trip.sit.mug && !target.sit && target.path && target.focus) {
+    // A pet claimed the last reachable seat. Keep the mug and use
+    // the same standing fallback as a freshly issued table request.
+    const facing = Math.atan2(target.focus[0] - target.goal[0], target.focus[2] - target.goal[2]);
+    return { ...trip, goal: target.goal, path: target.path, facing, sit: undefined, support: undefined };
+  }
   if (!target.path || !target.sit || target.facing === undefined) return;
   return { ...trip, ...target, path: target.path, facing: target.facing };
 }
@@ -1693,13 +2094,20 @@ function pathLength(path: Vec3[]) {
   return path.reduce((d, p, i) => (i ? d + range(path[i - 1], p) : 0), 0);
 }
 
+// Short lateral deviations use the same occupancy grid as full detours.
+export function catFloorFree(floor: Floor, p: Vec3) {
+  const x = Math.round((p[0] - left) / cell);
+  return x >= 0 && x < cols && floor.dog[index(p[0], p[2])] === 0;
+}
+
 // Plan in apartment space on the JS thread. Keep the requested endpoint
 // exact, including the final approach to a toy or bowl.
 export function catFloorRoute(floor: Floor, from: Vec3, goal: Vec3, occupants: Vec3[]) {
   const grid = unoccupied(floor.dog, from, occupants, 0.81);
   grid[index(from[0], from[2])] = 0;
+  if (grid[index(goal[0], goal[2])]) return;
   const path = route(grid, from, goal);
-  if (path.length < 2 || range(path.at(-1)!, goal) > 0.08 || grid[index(goal[0], goal[2])]) return;
+  if (path.length < 2 || range(path.at(-1)!, goal) > 0.08) return;
   path[path.length - 1] = goal;
   return path;
 }
@@ -1719,6 +2127,68 @@ export function detour(floor: Floor, id: Resident, trip: Trip, position: Vec3, n
   const path = route(grid, position, goal);
   const precise = trip.errand?.spot?.stepIn || trip.errand?.night?.kind === 'sleep';
   return range(path.at(-1)!, goal) < (precise ? 0.01 : 0.15) ? path : undefined;
+}
+
+// Back out of a single-file opening, then move sideways so the cat can
+// keep going straight past the jamb. The nearest point straight back
+// would only move the blockage down the same corridor.
+export function stepAsideAtDoor(floor: Floor, id: Resident, position: Vec3, door: Vec3, neighbors: Vec3[], gap = id === 'maple' ? .85 : .65): Vec3[] | undefined {
+  // The dog may yield while the cat is still running. Leave space for
+  // its next stride. unoccupied still permits steps away from the cat.
+  const grid = unoccupied(id === 'maple' ? floor.dog : floor.adult, position, neighbors, gap);
+  const start = index(position[0], position[2]);
+  grid[start] = 0;
+  const opening = PLAN_ROOMS.find(({ door: d }) => d &&
+    Math.hypot(d.x - origin.x - door[0], d.z - origin.z - door[2]) < .01)?.door;
+  if (!opening) return;
+  const side = opening.vertical ? 2 : 0;
+  const normal = opening.vertical ? 0 : 2;
+  let stop = -1, nearJamb = -1, acrossDoor = -1;
+  const parent = flood(grid, start, (i) => {
+    const p = gridPoint(i);
+    if (range(p, position) > 2.5 || Math.abs(p[side] - door[side]) < 1.15 ||
+        range(p, neighbors[0]) < 1.5 || range(p, door) < 1.35) return false;
+    // Prefer a recess on this side. Crossing through the doorway to
+    // yield can put the dog in front of the cat again on the far side.
+    if (id === 'maple' && (position[normal]-door[normal])*(p[normal]-door[normal]) < 0) {
+      if (acrossDoor === -1) acrossDoor = i;
+      return false;
+    }
+    // The cat may already be going around the dog. Leave its side
+    // of the opening free, unless the opposite recess is blocked.
+    if (id === 'maple' && (neighbors[0][side]-door[side])*(p[side]-door[side]) > 0) {
+      if (nearJamb === -1) nearJamb = i;
+      return false;
+    }
+    stop = i;
+    return true;
+  });
+  if (stop === -1) stop = nearJamb === -1 ? acrossDoor : nearJamb;
+  if (stop !== -1) return smoothRoute(grid, position, stop, parent);
+  // In a narrow recess there may be room to step away only with the
+  // normal clearance. Keep the same checks on the final waiting spot.
+  if (gap > .65) return stepAsideAtDoor(floor, id, position, door, neighbors, .65);
+}
+
+// Leave the spot to a cat waiting right behind, well to the side of its
+// line of travel. It may be heading for this very place or straight on.
+export function stepClearOfCat(floor: Floor, position: Vec3, neighbors: Vec3[], id: Resident) {
+  const cat = neighbors[0], room = roomAt(position)?.id, gap = range(position, cat);
+  if (gap < .01) return;
+  const x = (position[0] - cat[0]) / gap, z = (position[2] - cat[2]) / gap;
+  const grid = unoccupied(id === 'maple' ? floor.dog : floor.adult, position, neighbors, .65);
+  const start = index(position[0], position[2]);
+  grid[start] = 0;
+  let stop = -1;
+  const parent = flood(grid, start, (i) => {
+    const p = gridPoint(i);
+    const side = Math.abs((p[0] - cat[0]) * z - (p[2] - cat[2]) * x);
+    if (side < .95 || range(p, position) > 2.5 || range(p, cat) < 1.2 || roomAt(p)?.id !== room ||
+        APARTMENT_DOORS.some((door) => range(p, door) < 1.35)) return false;
+    stop = i;
+    return true;
+  });
+  if (stop !== -1) return smoothRoute(grid, position, stop, parent);
 }
 
 // When a doorway cannot accommodate two walkers abreast, step clear

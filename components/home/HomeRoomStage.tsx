@@ -46,14 +46,19 @@ export function HomeRoomStage({ savedRoom, commitRoomEdit, completeRoomActivity,
   const removeBed = useCallback(() => removals.current.onBedRemove?.(), []);
   // Home's navigation closures follow the current room and pending transition.
   // Keep their latest behavior without invalidating every hidden room's menus.
-  const { onVisitHomeRoom, onSendCatToRoom } = props;
-  const navigation = useRef({ onVisitHomeRoom, onSendCatToRoom });
-  useLayoutEffect(() => { navigation.current = { onVisitHomeRoom, onSendCatToRoom }; },
-    [onVisitHomeRoom, onSendCatToRoom]);
+  // Opening a trail follows the cat's last landing in the same way.
+  const { onVisitHomeRoom, onSendCatToRoom, onCreateTrail, onPetPress } = props;
+  const navigation = useRef({ onVisitHomeRoom, onSendCatToRoom, onCreateTrail, onPetPress });
+  useLayoutEffect(() => { navigation.current = { onVisitHomeRoom, onSendCatToRoom, onCreateTrail, onPetPress }; },
+    [onVisitHomeRoom, onSendCatToRoom, onCreateTrail, onPetPress]);
   const visitRoom = useCallback<NonNullable<typeof onVisitHomeRoom>>(
     (...args) => navigation.current.onVisitHomeRoom?.(...args), []);
   const sendCat = useCallback<NonNullable<typeof onSendCatToRoom>>(
     (...args) => navigation.current.onSendCatToRoom?.(...args), []);
+  const petHere = useCallback<NonNullable<typeof onPetPress>>(
+    (...args) => navigation.current.onPetPress?.(...args), []);
+  const createTrail = useCallback<NonNullable<typeof onCreateTrail>>(
+    (...args) => navigation.current.onCreateTrail?.(...args), []);
   const onCommitRoomEdit = useCallback<NonNullable<ComponentProps<typeof PetStage>['onCommitRoomEdit']>>(
     (edits, remove) => commitRoomEdit(homeRoomId ?? 'livingRoom', edits, remove, version),
     [commitRoomEdit, homeRoomId, version]);
@@ -69,6 +74,8 @@ export function HomeRoomStage({ savedRoom, commitRoomEdit, completeRoomActivity,
     storedItems={decorating === false ? undefined : props.storedItems}
     onVisitHomeRoom={onVisitHomeRoom ? visitRoom : undefined}
     onSendCatToRoom={onSendCatToRoom ? sendCat : undefined}
+    onPetPress={onPetPress ? petHere : undefined}
+    onCreateTrail={onCreateTrail ? createTrail : undefined}
     onBedRemove={onBedRemove ? removeBed : undefined}
     onPlacedToyRemove={onPlacedToyRemove ? removeToy : undefined}
     onPlacedDecorationRemove={onPlacedDecorationRemove ? removeDecoration : undefined}

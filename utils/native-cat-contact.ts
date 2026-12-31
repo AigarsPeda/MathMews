@@ -1,3 +1,4 @@
+import { APARTMENT_WALL_BOUNDS, PLAN_ROOMS } from '@/constants/apartment-layout';
 import { isPlayablePlant } from '@/constants/plant-play';
 import { SOFA_DECORATION_IDS } from '@/constants/sofa-decorations';
 import { FLOOR_Y, NATIVE_MODEL_CATALOG, type CollisionBox, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-geometry';
@@ -6,6 +7,9 @@ import { FLOOR_Y, NATIVE_MODEL_CATALOG, type CollisionBox, type NativeRoomWorld,
 export type TailContact = { angle: number; axis: Vec3; blocked: boolean };
 export type TailBody = { pelvis: Vec3; chest: Vec3; radius: number };
 const REST: TailContact = { angle: 0, axis: [0, 1, 0], blocked: false };
+const origin = PLAN_ROOMS.find(room => room.id === 'diningRoom')!;
+const shell = APARTMENT_WALL_BOUNDS.map(([x,z,right,bottom]) =>
+  [x-origin.x-.115,z-origin.z-.115,right-origin.x+.115,bottom-origin.z+.115]);
 const MAX_BEND = 125 * Math.PI / 180;
 
 // Capture only the dimensions needed for sofa contact in the worklet.
@@ -74,7 +78,7 @@ function boxDistance(point: Vec3, box: TailBox): number {
   return Math.hypot(Math.max(0,x), Math.max(0,y), Math.max(0,z));
 }
 
-function evaluate(points: Vec3[], boxes: TailBox[], radius: number, contact: TailContact, body?: TailBody): { depth: number; safe: boolean; lift: number } {
+function evaluate(points: Vec3[], boxes: TailBox[], radius: number, contact: TailContact, body?: TailBody, roomEdge = true): { depth: number; safe: boolean; lift: number } {
   'worklet';
   const bent = contact.angle === 0 ? points : bendTailPoints(points, contact);
   let depth = 0, count = 0, safe = true;
@@ -86,7 +90,11 @@ function evaluate(points: Vec3[], boxes: TailBox[], radius: number, contact: Tai
       const t = j / samples;
       const p: Vec3 = [a[0] + dx*t, a[1] + dy*t, a[2] + dz*t];
       depth += Math.max(0, FLOOR_Y + radius - p[1]);
-      depth += Math.max(0, Math.abs(p[0]) + radius - 2.35) + Math.max(0, Math.abs(p[2]) + radius - 2.35);
+      // Start folding the free end before the wall. The rate-limited bend
+      // needs about one tail radius of travel during a fast push-off.
+      // Keep the attachment at its physical radius so it cannot pin early.
+      const wallRadius = radius * (1 + Math.min(1, (i - 1 + t) / 3));
+      if (roomEdge) depth += Math.max(0, Math.abs(p[0]) + wallRadius - 2.35) + Math.max(0, Math.abs(p[2]) + wallRadius - 2.35);
       for (const box of boxes) {
         // Nearly every sample misses most of a sofa's separate meshes.
         if (p[0] < box.min[0]-radius || p[0] > box.max[0]+radius ||
@@ -125,7 +133,7 @@ function keepOutsideBody(points: Vec3[], radius: number, contact: TailContact, b
 }
 
 /** Contact constraints run after animation, including Reduce Motion. */
-export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previous: TailContact, delta: number, body?: TailBody): TailContact {
+export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previous: TailContact, delta: number, body?: TailBody, offset?: Vec3): TailContact {
   'worklet';
   if (points.length < 2) return REST;
   const radius = .105 * world.catScale + .006;
@@ -134,6 +142,15 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
   let reach = radius;
   for (let i = 1; i < points.length; i++) reach += Math.hypot(...points[i].map((v, k) => v - points[i - 1][k]));
   const boxes: TailBox[] = [];
+  // The apartment is continuous across the editor's five-metre squares.
+  // Keep the actual wall spans in reach, along with floor and prop contact.
+  if (offset) {
+    const x = points[0][0] + offset[0], z = points[0][2] + offset[2];
+    for (const [left, top, right, bottom] of shell) {
+      if (x + reach < left || x - reach > right || z + reach < top || z - reach > bottom) continue;
+      boxes.push({ min: [left-offset[0], FLOOR_Y, top-offset[2]], max: [right-offset[0], 3, bottom-offset[2]] });
+    }
+  }
   for (const object of world.objects) {
     if (!(object.collidable ?? object.solid) || object.movable) continue;
     // Plant collision boxes describe the pot/trunk. The whole bounds include
@@ -162,18 +179,18 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
   const prior = { ...previous, angle: Math.max(0, Math.min(MAX_BEND, previous.angle)) };
   const dt = Math.max(0, delta);
   const anchor = points[0];
-  const pinned = anchor[1] < FLOOR_Y + radius || Math.abs(anchor[0]) + radius > 2.35 || Math.abs(anchor[2]) + radius > 2.35
+  const pinned = anchor[1] < FLOOR_Y + radius || !offset && (Math.abs(anchor[0]) + radius > 2.35 || Math.abs(anchor[2]) + radius > 2.35)
     || boxes.some(box => boxDistance(anchor, box) < radius);
   if (pinned) {
     const relaxed = keepOutsideBody(points, radius, { ...prior, angle: prior.angle * Math.exp(-dt * 12), blocked: true }, body);
     return relaxed.angle < .001 ? { ...REST, blocked: true } : relaxed;
   }
-  const rest = evaluate(points, boxes, radius, REST, body);
+  const rest = evaluate(points, boxes, radius, REST, body, !offset);
   if (prior.angle === 0 && rest.depth < 1e-8) return REST;
   const relaxed = { ...prior, angle: prior.angle * Math.exp(-dt * 4), blocked: false };
-  const releasing = evaluate(points, boxes, radius + .008, relaxed, body);
+  const releasing = evaluate(points, boxes, radius + .008, relaxed, body, !offset);
   if (releasing.depth < 1e-8 && releasing.safe) return relaxed.angle < .001 ? REST : relaxed;
-  const current = prior.angle === 0 ? rest : evaluate(points, boxes, radius, prior, body);
+  const current = prior.angle === 0 ? rest : evaluate(points, boxes, radius, prior, body, !offset);
   if (current.depth < 1e-8 && current.safe) return { ...prior, blocked: false };
 
   let target = REST, bestScore = rest.depth, bestDepth = rest.depth;
@@ -196,18 +213,18 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
     let low = 0;
     for (let degrees = 5; degrees <= 125; degrees += 10) {
       let candidate: TailContact = { angle: degrees * Math.PI / 180, axis, blocked: false };
-      let result = evaluate(points, boxes, radius, candidate, body);
+      let result = evaluate(points, boxes, radius, candidate, body, !offset);
       // Do not cross a forbidden body pose to reach a nominally clear endpoint.
       if (!result.safe) break;
       if (result.depth < 1e-8) {
         let high = candidate.angle;
         for (let i = 0; i < 6; i++) {
           const mid = (low + high) / 2;
-          const refined = evaluate(points, boxes, radius, { ...candidate, angle: mid }, body);
+          const refined = evaluate(points, boxes, radius, { ...candidate, angle: mid }, body, !offset);
           if (refined.depth < 1e-8 && refined.safe) high = mid; else low = mid;
         }
         candidate = { ...candidate, angle: high };
-        result = evaluate(points, boxes, radius, candidate, body);
+        result = evaluate(points, boxes, radius, candidate, body, !offset);
       }
       const value = score(candidate, result);
       const clears = result.depth < 1e-8, bestClears = bestDepth < 1e-8;
@@ -229,7 +246,7 @@ export function resolveTailContact(points: Vec3[], world: NativeRoomWorld, previ
   const next = keepOutsideBody(points, radius, {
     angle, axis: angle > 1e-8 ? vector.map(v => v / angle) as Vec3 : prior.axis, blocked: false,
   }, body);
-  const blocked = evaluate(points, boxes, radius, target, body).depth > 1e-8;
+  const blocked = evaluate(points, boxes, radius, target, body, !offset).depth > 1e-8;
   return next.angle < .001 && target.angle === 0 ? { ...REST, blocked } : { ...next, blocked };
 }
 

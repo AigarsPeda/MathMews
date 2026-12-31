@@ -45,3 +45,18 @@ export function catSpinePose(phase: number, speed: number, turn: number, jump?: 
     tailFollowYaw:0,tailFollowPitch:0,tailTipYaw:0,tailTipPitch:0,
   };
 }
+
+/** Level walk, two head cycles per stride. The authored pose already rises
+ * during forelimb swing, but pitches nose-up at the same instant. Remove
+ * its dominant pitch harmonic and return it about 65 degrees later.
+ * See the measured pose and Fig. 8 in docs/art/cat-motion-study.md. */
+export function catWalkHead(phase: number, speed: number) {
+  'worklet';
+  const weight = Math.max(0, Math.min(1, speed / CAT_GAITS.walk.speed, (2.24 - speed) / .44));
+  const wave = 2 * Math.PI * phase;
+  const step = 2 * wave;
+  return {
+    lift: weight * .012 * Math.cos(step),
+    pitch: weight * (.027 * Math.cos(step) + .009 * Math.cos(wave) - .016 * Math.cos(step - 1.14)),
+  };
+}

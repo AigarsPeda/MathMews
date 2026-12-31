@@ -11,7 +11,8 @@
         "simulator": true
       },
       "env": {
-        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox"
+        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox",
+        "EXPO_PUBLIC_APPLE_AUTH_ENABLED": "true"
       }
     },
     "development-device": {
@@ -21,19 +22,22 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox"
+        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox",
+        "EXPO_PUBLIC_APPLE_AUTH_ENABLED": "true"
       }
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox"
+        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox",
+        "EXPO_PUBLIC_APPLE_AUTH_ENABLED": "true"
       }
     },
     "production": {
       "environment": "production",
       "env": {
-        "EXPO_PUBLIC_APP_ENVIRONMENT": "production"
+        "EXPO_PUBLIC_APP_ENVIRONMENT": "production",
+        "EXPO_PUBLIC_APPLE_AUTH_ENABLED": "true"
       },
       "autoIncrement": true
     },
@@ -41,7 +45,8 @@
       "distribution": "store",
       "environment": "preview",
       "env": {
-        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox"
+        "EXPO_PUBLIC_APP_ENVIRONMENT": "sandbox",
+        "EXPO_PUBLIC_APPLE_AUTH_ENABLED": "true"
       },
       "autoIncrement": true
     }

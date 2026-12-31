@@ -1,3 +1,4 @@
+import { unprojectApartmentFloor } from "@/utils/native-room-camera";
 import { apartmentRoute } from '@/utils/apartment-route';
 import { apartmentOffset, translated } from '@/utils/apartment-world';
 import type { CatSeating } from '@/components/pet/household-menu';
@@ -8,7 +9,7 @@ import { isOpenableDecorationId, isDecorationOpen, itemInteraction } from '@/con
 import { setSpotlightAim } from '@/utils/native-spotlight-aim';
 import { ROOM_COMMANDS, getRoomCommands, roomCommandLabel } from "@/constants/room-commands";
 import { CAT_FACES, resolveCatSkinId } from "@/constants/cat-skins";
-import { FLOOR_Y, ballSwipeImpulse, isFree, sharedSofaSeat, unprojectFloor, nativeObjectPlacementOffset, nativeRoomEdge, type Vec3 } from "@/utils/native-room-world";
+import { FLOOR_Y, ballSwipeImpulse, isFree, sharedSofaSeat, projectWorld, unprojectFloor, nativeObjectPlacementOffset, nativeRoomEdge, type Vec3 } from "@/utils/native-room-world";
 import { roomItemAnchor } from '@/utils/room-item-placement';
 import { DEFAULT_HOME_ROOM_ID, HOME_ROOM_ICONS, isRoomDoor } from "@/constants/home-rooms";
 import { roomOffsetToPoint, type GroupSeat, type RoomActivityKind } from "@/utils/room-activities";
@@ -20,7 +21,7 @@ import { ToySpriteImage } from "@/components/pet/ToySpriteImage";
 import { getCatBedSource } from "@/constants/cat-beds";
 import type { CatToyId } from "@/constants/cat-toys";
 import { getPlacedDecorationDragSize, getPlacedDecorationSpriteId, getPlacedDecorationWallFlipped } from "@/constants/decoration-variants";
-import { ROOM_OBJECT_SCALE } from "@/constants/room-scale";
+import { roomObjectScale } from "@/constants/room-scale";
 import type { RoomLayerItem } from "@/types/game";
 import { moderateScale } from "@/utils/scale";
 import { getRoomObjectDepthAnchor } from "@/utils/room-depth";
@@ -37,12 +38,13 @@ export function useStageCat(props: PetStageProps,
     onCommitRoomEdit, decorationEntry, onDecorationEntryConsumed, homeRoomId = DEFAULT_HOME_ROOM_ID,
     onVisitHomeRoom, roomVisible = true, roomEntry, sceneSlide, onSendCatToRoom, roomCommand, onRoomCommandAccepted,
     stats, roomPetOffset, bedId, roomBedOffset, placedToys, ownedToyIds, lastInteractionAt,
-    roomActivityBlocked = false, onRoomInteraction, onRoomActivityChange, onFeed, onRoomActivityCompleted,
-    compact = false, onPetPress, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange,
+    onRoomInteraction, onRoomActivityChange, onFeed, onRoomActivityCompleted,
+    compact = false, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange,
   } = props;
   const {
+    roomActivityBlocked,
     usesNativeCat, graphicsMode, nativeRendering, nativeHitPositions, setNativeHitPositions, catPresent,
-    reduceMotion, viewport, roomPlacedDecorations, decorationsById, toysById, decorating, getSceneStatus,
+    reduceMotion, topDown, viewport, roomPlacedDecorations, decorationsById, toysById, decorating, getSceneStatus,
     setDecorating, setWaitingToDecorate, setEditorTab, setSelectedMoveItem, setPlacementFeedback,
     setGroupIds, setOverlapChoices, setTapToMove, setEditNotice, setRotationOrigin,
     setSpotlightPreview, setRotationPreview, displayWidth, ballHit, bindBallSwipe, careView, petSceneX, petSceneY,
@@ -56,12 +58,12 @@ export function useStageCat(props: PetStageProps,
   const activityOptions = useMemo(() => ({
     nativeWorld, nativeStepCompletion: nativeRendering,
     homeRoomId, entry: roomEntry, awaitingEntryCommand,
-    apartmentRoute: apartment ? (to: typeof homeRoomId, start: Vec3) => {
-      const { worlds, rooms } = apartment.read();
-      return apartmentRoute(worlds, homeRoomId, to, start, nextAction, rooms[to]?.activity);
+    navigationWorld: apartment ? (world: typeof nativeWorld) => apartment.navigationWorld(homeRoomId, world) : undefined,
+    apartmentRoute: apartment ? (to: typeof homeRoomId, start: Vec3, action = nextAction) => {
+      return apartmentRoute(apartment.navigationWorlds(), homeRoomId, to, start, action, apartment.read().rooms[to]?.activity);
     } : undefined,
     width: viewport.width, height: viewport.height, petSize: displayWidth,
-    sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
+    sizeScale: roomObjectScale(viewport.width),
     homeOffset: roomPetOffset ?? { x: 0, y: 0.12 },
     decorations: roomPlacedDecorations,
     toys: placedToys ?? [], ownedToyIds: ownedToyIds ?? [],
@@ -84,7 +86,7 @@ export function useStageCat(props: PetStageProps,
     const offset = nativeObjectPlacementOffset(nativeWorld,ball,roll.end);
     return onCommitRoomEdit?.([{ instanceId: ball.instanceId, offset, support: undefined }]) ?? false;
   }, [nativeWorld,roomVisible,decorating,catPresent,onCommitRoomEdit]);
-  const { activity: roomActivity, mealProgress, sparkCaught, commandAttention, blockedActivity, clearBlockedActivity, scale: activityScale, facing: activityFacing,
+  const { nativePosition, interruptHere, activity: roomActivity, mealProgress, sparkCaught, commandAttention, blockedActivity, clearBlockedActivity, scale: activityScale, facing: activityFacing,
     objectX, objectY, chaseSpark, swipeBall, startActivity, returnHome, stopActivity, updateNativeHeight, updateObjectPosition, completeNativeStep, releaseSofaBall } = useRoomActivity(activityOptions, stats.hunger,
     compact && usesNativeCat && graphicsMode !== "loading" && catPresent && !decorating && !roomActivityBlocked,
     lastInteractionAt, petSceneX, petSceneY, (instanceId, motion) => {
@@ -93,7 +95,7 @@ export function useStageCat(props: PetStageProps,
         if(onSendCatToRoom)onSendCatToRoom(door.doorDestination,undefined,motion);
         else onVisitHomeRoom?.(door.doorDestination);
       }
-    }, onFeed, onSendCatToRoom, roomVisible || (!!apartment && catPresent), decorating, handleReadyToDecorate, onRoomActivityCompleted,
+    }, onFeed, onSendCatToRoom, roomVisible || (!!apartment && catPresent), decorating || !!apartment, handleReadyToDecorate, onRoomActivityCompleted,
     failure => blockedActivityHandler.current?.(failure), saveReleasedBall);
   // Activity actions capture the current visibility/travel guards. Menus only
   // need their latest implementation when pressed, not a rebuild on navigation.
@@ -146,7 +148,7 @@ export function useStageCat(props: PetStageProps,
   const sofaGroundY = sofaApproach ? roomPlacedDecorations
     .filter(item => /^sofa[AB]$/.test(getPlacedDecorationSpriteId(item)))
     .map(item => {
-      const size = moderateScale(getPlacedDecorationDragSize(item) * ROOM_OBJECT_SCALE);
+      const size = getPlacedDecorationDragSize(item) * roomObjectScale(viewport.width);
       const center = roomOffsetToPoint(item.offset, viewport.width, viewport.height, size);
       return { ground: center.y + size * getRoomObjectDepthAnchor(getPlacedDecorationSpriteId(item)),
         distance: Math.hypot(center.x - sofaApproach.x, center.y + size * .4 - displayWidth * .31 - sofaApproach.y) };
@@ -168,7 +170,8 @@ export function useStageCat(props: PetStageProps,
     if (!roomActivityBlocked && !decorating && !sceneSlide && !reduceMotion && roomVisible && catPresent
       && !asleep && (!roomActivity || roomActivity.plan.kind === 'wander')) {
       const focus = careView.get();
-      const spark = unprojectFloor({
+      const spark = topDown ? unprojectApartmentFloor(nativeEvent.locationX, nativeEvent.locationY,
+        focus, viewport.width, viewport.height, true) : unprojectFloor({
         x: (nativeEvent.locationX - viewport.width / 2 - focus.x) / focus.scale,
         y: (nativeEvent.locationY - viewport.height / 2 - focus.y) / focus.scale,
       }, FLOOR_Y, viewport.width);
@@ -180,20 +183,19 @@ export function useStageCat(props: PetStageProps,
     }
     handleRoomTouch();
   }, [asleep, careView, catPresent, chaseSpark, decorating, handleRoomTouch, nativeWorld, onRoomInteraction,
-    reduceMotion, roomActivity, roomActivityBlocked, roomVisible, sceneSlide, viewport]);
-  const handleCatTap = useCallback(() => {
-    if (roomActivity) returnHome();
-    else onPetPress?.();
-  }, [onPetPress, returnHome, roomActivity]);
+    reduceMotion, roomActivity, roomActivityBlocked, roomVisible, sceneSlide, topDown, viewport]);
   const playingId = roomActivity?.plan.targetInstanceId;
   const activeBall = roomActivity?.plan.kind === 'toyPlay' && !decorating && !sceneSlide && roomVisible && catPresent
     && nativeRendering && !reduceMotion && !roomActivityBlocked && !asleep && !roomActivity.plan.steps[roomActivity.stepIndex].native?.blocked
     ? nativeWorld.objects.find(o => o.instanceId === playingId && o.movable && !o.supportId && /^toy-(orange|blue|pink)Ball$/.test(o.modelId))
     : undefined;
   useEffect(() => {
-    const point = activeBall && (nativeHitPositions[activeBall.instanceId] ?? roomItemAnchor(activeBall, viewport.width));
+    const hit = activeBall && nativeHitPositions[activeBall.instanceId];
+    const point = activeBall && (hit ? topDown
+      ? projectWorld(unprojectFloor(hit, activeBall.position[1], viewport.width), viewport.width, true)
+      : hit : roomItemAnchor(activeBall, viewport.width, topDown));
     ballHit.set(activeBall && point ? { id: activeBall.instanceId, x: point.x, y: point.y } : undefined);
-  }, [activeBall, ballHit, nativeHitPositions, viewport.width]);
+  }, [activeBall, ballHit, nativeHitPositions, topDown, viewport.width]);
   useEffect(() => {
     bindBallSwipe((id, dx, dy, speed) => {
       if (id !== activeBall?.instanceId) return;
@@ -226,10 +228,10 @@ export function useStageCat(props: PetStageProps,
   }, [updateObjectPosition, setNativeHitPositions, playingId, getSceneStatus, objectX, objectY, nativeWorld, toysById, decorationsById, onPlacedToyOffsetChange, onPlacedDecorationOffsetChange]);
 
   return {
-    activityOptions, entryPosition, bindBlockedActivity, roomActivity, clearBlockedActivity, blockedActivity,
+    activityOptions, nativePosition, entryPosition, bindBlockedActivity, roomActivity, clearBlockedActivity, blockedActivity,
     mealProgress, activityScale, activityFacing, sparkCaught, commandAttention, stopActivity, objectX, objectY,
     completeNativeStep, releaseSofaBall, updateNativeHeight, startMenuActivity, returnFromMenuActivity, catDepthY,
-    handleRoomTouch, handleFloorTap, handleCatTap, playingId, activeBall, handleNativeObjectPosition,
+    handleRoomTouch, handleFloorTap, interruptHere, playingId, activeBall, handleNativeObjectPosition,
   };
 }
 

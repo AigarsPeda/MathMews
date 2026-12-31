@@ -1,8 +1,9 @@
 import clips from '@/constants/household-clips.json';
 import gaits from '@/constants/household-gaits.json';
 import { KIDS_CABINET, PLAN_ROOMS } from '@/constants/apartment-layout';
-import { seatId, taskAvailable, taskTools, type HouseholdTask } from '@/utils/household-tasks';
+import { seatId, sightAction, taskAvailable, taskTools, type HouseholdTask } from '@/utils/household-tasks';
 import { settledCat } from '@/utils/household-traffic';
+import { sofaSample } from '@/utils/household-conversation';
 import {
   facingPoint,
   fridgeApproach,
@@ -19,12 +20,12 @@ import {
   type Trip,
 } from '@/utils/household';
 import { bedPhase, nightStations, pyjamas, type NightStations, type NightTask } from '@/utils/household-bedtime';
-import { nextAgenda, type Activity, type Agenda, type Person, type Stop } from '@/utils/household-day';
+import { nextAgenda, welcomeAgenda, type Activity, type Agenda, type Person, type Stop } from '@/utils/household-day';
 import { apartmentOffset } from '@/utils/apartment-world';
 import { isFridgeDecorationId } from '@/constants/decoration-motion';
 import type { Playback } from '@/utils/household-motion';
 import { FLOOR_Y, type Vec3 } from '@/utils/native-room-geometry';
-import type { WorldClock } from '@/utils/world-clock';
+import { worldClockReading, type WorldClock } from '@/utils/world-clock';
 
 type Plate = 'PlateA' | 'PlateB';
 export type Item =
@@ -38,26 +39,34 @@ export type Item =
   | 'Ball'
   | 'Broom'
   | 'Laptop'
-  | 'Sketchpad';
+  | 'Sketchpad'
+  | 'Loose'; // A decoration the cat knocked over. Its mesh stays with the room.
 export type Spot = {
   room: Stop[0];
   id?: string;
   point: Vec3;
   goal: Vec3;
   front: number;
+  restYaw?: number;
   appliance?: 'open' | 'stove' | 'rack';
   base?: Vec3;
   stepIn?: FridgeStep;
 };
 type Stock = Partial<Record<Item, Spot>>;
+type Loose = { id: string; key: string; radius: number; gripHeight: number; yaw: number; home: Spot };
+// Pick up and return, only return again, or let go of a removed object.
+// Someone idle in front of the shelf steps aside for the carrier.
+export type Tidy = { person: Person; loose?: Loose; take?: Spot; aside?: Vec3 };
 export type Inventory = {
   stations?: NightStations;
   nightwear?: Partial<Record<Person, boolean>>;
   locations: Partial<Record<Item, Spot | Person>>;
   food: Record<Plate, 'pot' | 'served' | 'tasted' | 'empty'>;
   rack?: Spot;
+  loose?: Loose;
 };
 export type Errand = {
+  loose?: string; // Key of the pickup. The same decoration can fall again later.
   task?: HouseholdTask;
   unavailable?: boolean;
   night?: NightTask;
@@ -68,6 +77,7 @@ export type Errand = {
   nextJob?: Errand;
   personal?: boolean;
   extra?: number;
+  gaze?: boolean; // Take in the thing in front of them.
 };
 type Beat = Record<Person, Errand> & { maple: Stop; miaFirst?: boolean };
 export type { HouseholdTask } from '@/utils/household-tasks';
@@ -82,6 +92,7 @@ const people: Person[] = ['alex', 'mia'];
 
 function reservedItem(task: HouseholdTask, layout: Schedule['layout']) {
   if (task.person === 'both') return;
+  if (task.action === 'deskDraw') return 'Sketchpad';
   // A fixed monitor does not reserve the portable laptop.
   if (task.action === 'work' && task.targetId && task.targetId !== layout.homes.Laptop?.id) return;
   return taskTools[task.action];
@@ -190,6 +201,7 @@ function nearbyJob(
 
 const tools: Partial<Record<Activity, Item>> = {
   ...taskTools,
+  photo: 'Phone', // Only on their own initiative, never from a menu.
   read: 'Paper',
   cook: undefined,
   throw: 'Ball',
@@ -236,7 +248,7 @@ export function furnishing(floor: Floor, cat?: Vec3) {
       assign('Broom', place(f, 0, -0.8, FLOOR_Y, 0.58));
       assign('Sketchpad', place(f, 0.04, 0.22, FLOOR_Y + 1.375 * k + 0.035, 0.55));
     }
-    if (f.kind === 'desk' && f.room === 'office') assign('Laptop', place(f, 0.29, -0.61 * k, f.height + 0.01, 0.44));
+    if (f.laptop) assign('Laptop', place(f, f.laptop.depth, f.laptop.side, f.laptop.y, 0.44));
     if (/Nightstand/.test(f.name)) assign('Phone', place(f, 0.18, -0.13, f.height + 0.017, 0.55));
     if (/Wardrobe/.test(f.name)) assign('Broom', place(f, 0.12, -0.32, FLOOR_Y + 0.14, 0.71, 'open'));
     if (f.room === 'livingRoom' && /^shelf(Wood|Green)/.test(f.name))
@@ -246,6 +258,7 @@ export function furnishing(floor: Floor, cat?: Vec3) {
   const stands = items.filter((f) => f.name === 'bedroomLoftStand');
   if (stands.length > 1) assign('Phone', place(stands[1], 0.16, -0.07, stands[1].height + 0.017, 0.54));
   const counters = kitchen.filter((f) => /Counter/.test(f.name));
+  let canCounter: Fixture | undefined;
   for (const f of kitchen.filter((o) => /Sink/.test(o.name))) {
     // Keep the pickup in front of the sink so two people can use the aisle.
     // On fitted kitchens the can sits just across the join on the adjacent
@@ -257,12 +270,21 @@ export function furnishing(floor: Floor, cat?: Vec3) {
         (c) =>
           Math.hypot(c.position[0] - right[0], c.position[2] - right[2]) < 0.08 && Math.cos(c.front - f.front) > 0.99
       );
-      if (counter) can.point = place(counter, 0.225, -0.64 * counter.scale, counter.height + 0.141).point;
+      if (counter && counter.scale >= 0.6) {
+        // The fixed-size spout fits along the worktop behind the landing.
+        // Keep the can within arm's reach from the sink side of the join.
+        can.point = place(counter, -0.10, -0.79 * counter.scale, counter.height + 0.141).point;
+        can.restYaw = counter.front + Math.PI / 2;
+        canCounter = counter;
+      } else if (counter) can.point = place(counter, 0.225, -0.64 * counter.scale, counter.height + 0.141).point;
     }
     assign('Can', can);
   }
-  for (const f of counters)
-    assign('Mug', place(f, 0.21, /^kitchenModern/.test(f.name) ? -0.06 : -0.19, f.height, 0.54));
+  for (const f of counters) {
+    const mug = place(f, 0.21, /^kitchenModern/.test(f.name) ? -0.06 : -0.19, f.height, 0.54);
+    if (f === canCounter) mug.point = place(f, -0.05, 0.015, f.height).point;
+    assign('Mug', mug);
+  }
   const fridge = kitchen.find((f) => f.kind === 'fridge');
   if (fridge) {
     const retro = fridge.name === 'kitchenFridge';
@@ -603,6 +625,45 @@ function routine(
   return [{ alex: chain(left), mia: chain(right), maple: fetch ? ['livingRoom', 'sniff', 1, 2.4] : maple }];
 }
 
+// A new game opens on the whole family in the living room. Only its own
+// starter furniture on the first morning qualifies, never an older save.
+function isWelcome(floor: Floor, clock: WorldClock | undefined, now: number) {
+  if (!clock) return false;
+  const { day, minute } = worldClockReading(clock, now);
+  const has = (id: string, kind: Fixture['kind']) =>
+    floor.fixtures.some((f) => f.id === id && f.kind === kind && f.room === 'livingRoom');
+  return day === 1 && minute >= 540 && minute < 600 && has('starter-sofa', 'sofa') && has('starter-shelf', 'shelf');
+}
+
+// The starter furniture is fitted to the screen just after the first plan.
+// Until somebody has moved, plan again instead of adjusting that scene.
+export function restartWelcome(
+  floor: Floor,
+  clock: WorldClock | undefined,
+  schedule: Schedule,
+  state: Playback,
+  now = Date.now()
+) {
+  return !state.actors.alex.clock && !schedule.requests?.length && isWelcome(floor, clock, now);
+}
+
+function welcome({ homes }: Schedule['layout'], inventory: Inventory, still: boolean): Beat | undefined {
+  const room = 'livingRoom';
+  // A still picture has no grips. Leave the ball and the book on the shelf.
+  if (still) return { alex: { stop: [room, 'rest'] }, mia: { stop: [room, 'look'] }, maple: [room, 'sniff'] };
+  const { Book, Ball } = homes;
+  if (!Book || !Ball) return;
+  inventory.locations.Book = 'alex';
+  inventory.locations.Ball = 'mia';
+  const throwBall: Errand = { stop: [room, 'throw'], item: 'Ball' };
+  return {
+    alex: chain([{ stop: [room, 'book'], item: 'Book', extra: 2 }, at('put', 'Book', Book)]),
+    // Joining Alex on the sofa also leaves the shelf free for his book.
+    mia: chain([throwBall, throwBall, throwBall, throwBall, at('put', 'Ball', Ball), { stop: [room, 'rest'], extra: 4 }]),
+    maple: [room, 'fetch'],
+  };
+}
+
 // They use different rooms first, then swap. Each can get into bed as
 // soon as their own things are put away, even if the other is still busy.
 function bedtime(stations: NightStations, agenda: Agenda, old?: Scene): Beat {
@@ -651,6 +712,7 @@ function bedtime(stations: NightStations, agenda: Agenda, old?: Scene): Beat {
 // with its last owner, and no subsequent action can borrow it remotely.
 function finish(scene: Scene, state: Playback): Inventory {
   const prev = scene.inventory;
+  let loose = prev.loose;
   const nightwear = { ...prev.nightwear };
   const locations = { ...prev.locations },
     food = { ...prev.food };
@@ -658,8 +720,18 @@ function finish(scene: Scene, state: Playback): Inventory {
     const { activity, errand } = scene.trips[id];
     if (errand?.night && state.actors[id].done)
       nightwear[id] = pyjamas(!!nightwear[id], errand.night, state.actors[id].elapsed);
-    if (!state.actors[id].done || !errand?.item || errand.task?.action === 'dine') continue;
+    if (!state.actors[id].done || !errand?.item || errand.task?.action === 'dine' || errand.task?.action === 'breakfast') continue;
     const { item, spot } = errand;
+    if (item === 'Loose') {
+      // A finished trip can outlive its errand while the other one tidies.
+      if (errand.loose !== loose?.key) continue;
+      if (activity === 'take') locations.Loose = id;
+      else if (activity === 'put' || locations.Loose !== id) {
+        delete locations.Loose;
+        loose = undefined;
+      }
+      continue;
+    }
     if (activity === 'take') locations[item] = id;
     if (activity === 'put' && spot) locations[item] = spot;
     if (item === 'PlateA' || item === 'PlateB') {
@@ -671,8 +743,10 @@ function finish(scene: Scene, state: Playback): Inventory {
     const front = scene.trips.mia.facing + Math.PI;
     locations.Ball = { room: 'livingRoom', point: state.ball, front, goal: facingPoint(state.ball, front, 0.55) };
   }
-  return { ...prev, locations, food, nightwear };
+  return { ...prev, locations, food, nightwear, loose };
 }
+
+const putBack = (loose: Loose): Errand => ({ ...at('put', 'Loose', loose.home), loose: loose.key });
 
 function sameSpot(a: Spot | Person | undefined, b: Spot | undefined) {
   return (
@@ -694,13 +768,16 @@ function requestedJob(
   const { room } = task;
   const step = (activity: Activity, x?: number, z?: number): Errand => ({ task, stop: [room, activity, x, z] });
   if (task.person === 'both') {
-    return step(task.action);
+    return step(task.action === 'breakfast' ? 'eat' : task.action);
   }
   const { action } = task;
   if (action === 'dine') return step('eat');
+  if (action === 'deskWork') return step('work');
+  if (action === 'deskDraw') return step('sketch');
   // Stay long enough for the others to come and sit down too.
-  if (action === 'watch' || action === 'rest') return { ...step('rest'), extra: 26 };
-  if (action === 'tree') return { ...step('look'), extra: 3 };
+  if (action === 'watch' || action === 'fireside' || action === 'rest') return { ...step('rest'), extra: 26 };
+  const object = floor.targets.find((o) => o.id === task.targetId && o.room === room);
+  if (object && action === sightAction(object.model)) return { ...step('look'), extra: 3, gaze: true };
   if (action === 'play') return step('shelf');
   if (action === 'lie') return step('rest');
   if (action === 'sleep') {
@@ -740,12 +817,13 @@ function requestedJob(
       night: { person, kind: 'brush', station: inventory.stations!.basin!, duration: person === 'mia' ? 19.9 : 18.6 },
     };
   }
+  const activity = action === 'readingNook' ? 'book' : action === 'drink' ? 'coffee' : (action as Activity);
   const item = taskTools[task.action];
-  if (!item) return step(action);
+  if (!item) return step(activity);
   const home = layout.homes[item] ?? layout.spares[item]!;
   if (action === 'work') return { ...at(action, item, home), task };
   const source = (inventory.locations[item] ??= home);
-  const use = action === 'sweep' && !task.targetId ? [step(action), step(action, -0.85, 1.65)] : [step(action)];
+  const use = action === 'sweep' && !task.targetId ? [step(action), step(action, -0.85, 1.65)] : [step(activity)];
   return chain([
     { ...at('take', item, typeof source === 'string' ? home : source), task },
     ...use.map((job) => ({ ...job, item })),
@@ -775,7 +853,13 @@ function standUp(trip: Trip, actor: Playback['actors'][Person], id: Person): Tri
   const [first, last] = trip.activity === 'book' ? clips.book : clips[activity];
   const phase = (actor.sample * 60 - first) / (last - first);
   const rise = Math.min(phase, 1 - phase, 0.25);
-  if (rise > 0.001) return { ...base, activity, rise };
+  if (rise <= 0.001) return;
+  if (trip.activity === 'rest' && phase > 0 && phase < 1.7 / 8 && !trip.rise && !trip.sit?.climb && !trip.sit?.mug) {
+    const t = actor.elapsed;
+    const riseMomentum = actor.pairedEntry ? (sofaSample(id, t + 0.005) - sofaSample(id, t - 0.005)) / 0.01 : 1;
+    return { ...base, activity, rise, riseMomentum };
+  }
+  return { ...base, activity, rise };
 }
 
 // An interrupted project never makes a detour to its shelf. Return
@@ -804,7 +888,9 @@ export function nextBeat(
   schedule?: Schedule,
   old?: Scene,
   state?: Playback,
-  now = Date.now()
+  now = Date.now(),
+  still = false,
+  tidy?: Tidy
 ) {
   let layout = schedule?.layout ?? furnishing(floor, cat);
   const inventory: Inventory =
@@ -862,10 +948,23 @@ export function nextBeat(
       !!shared ||
       (old.trips.alex.activity === 'talk' && old.trips.mia.activity === 'talk');
     if (meal) releaseItem(inventory, layout, 'Bowl');
+    // Never drop a decoration in mid-air. The new order can wait until
+    // it is back on its shelf. One still on the floor is left for later.
+    const holding = new Set<Person>();
     for (const id of people) {
       const trip = old.trips[id],
         actor = state.actors[id];
       const job = trip.errand?.night;
+      const { loose } = inventory;
+      const lifting = trip.activity === 'take' && !!actor.elapsed && !actor.done && !!loose && trip.errand?.loose === loose.key;
+      if (loose && (lifting || inventory.locations.Loose === id)) {
+        holding.add(id);
+        if (!actor.done) {
+          active[id] = trip;
+          continuing[id] = true;
+        } else next[id] = putBack(loose);
+        continue;
+      }
       const selected = pending.some((task) => task.person === id || task.person === 'both');
       // Keep the remaining diner's plate and partially eaten portion.
       if (meal && (!dining || selected || actor.done))
@@ -879,6 +978,10 @@ export function nextBeat(
         continue;
       }
       interrupted.add(id);
+      if (loose && trip.errand?.loose === loose.key) {
+        delete inventory.locations.Loose;
+        delete inventory.loose;
+      }
       if (job)
         inventory.nightwear = {
           ...inventory.nightwear,
@@ -904,7 +1007,8 @@ export function nextBeat(
       const sofa = floor.fixtures.find((f) => f.room === task.room && f.id === seatId(task));
       const busy = (id: Person) => {
         const trip = active[id];
-        if (!trip || task.person === id || task.person === 'both') return !!trip;
+        if (!trip || task.person === id || task.person === 'both')
+          return !!trip || (holding.has(id) && (task.person === id || task.person === 'both'));
         // Wait for the other one to get off the same sofa.
         const leaving = trip.rise || trip.errand?.night?.kind === 'wake';
         return !!leaving && !!sofa && !!trip.sit?.sofa.every((v, i) => v === sofa.position[i]);
@@ -938,7 +1042,7 @@ export function nextBeat(
     old &&
     state &&
     agenda &&
-    (state.free || people.some((id) => state.actors[id].done && old.trips[id].errand?.nextJob))
+    (tidy || state.free || people.some((id) => state.actors[id].done && old.trips[id].errand?.nextJob))
   ) {
     const next: Beat = { alex: wait, mia: wait, maple: pause };
     for (const id of people) {
@@ -951,7 +1055,39 @@ export function nextBeat(
         const home = held && (layout.homes[held] ?? layout.spares[held]);
         job = held && home && inventory.locations[held] === id ? at('put', held, home) : wait;
       }
-      if (state.free?.id === id) next[id] = nearbyJob(floor, old, state, inventory, state.free);
+      // The cat was in the way of the pickup. Carry on without it.
+      if (job && job.loose && inventory.locations.Loose !== id) job = job.nextJob ?? wait;
+      if (tidy?.person === id) {
+        const { errand } = previous;
+        const { done, elapsed } = state.actors[id];
+        let rest = done || elapsed ? errand?.nextJob : errand;
+        while (rest?.loose) rest = rest.nextJob;
+        if (rest?.personal) rest = undefined;
+        const { loose, take } = tidy;
+        const steps = loose ? [putBack(loose)] : [];
+        if (loose && take) {
+          steps.unshift({ ...at('take', 'Loose', take), loose: loose.key });
+          inventory.locations.Loose = take;
+        }
+        if (loose) inventory.loose = loose;
+        else {
+          delete inventory.locations.Loose;
+          delete inventory.loose;
+        }
+        if (rest) steps.push(rest);
+        next[id] = steps.length ? chain(steps) : wait;
+      } else if (tidy?.aside) {
+        const room = roomAt(tidy.aside)!.id;
+        const centre = apartmentOffset(room);
+        const { errand } = previous;
+        let rest = job || (state.actors[id].done || state.actors[id].elapsed ? undefined : errand);
+        if (rest && rest.personal) rest = undefined;
+        next[id] = {
+          stop: [room, 'look', tidy.aside[0] - centre[0], tidy.aside[2] - centre[2]],
+          personal: true,
+          nextJob: rest || undefined,
+        };
+      } else if (state.free?.id === id) next[id] = nearbyJob(floor, old, state, inventory, state.free);
       else if (job) next[id] = job;
       else {
         active[id] = old.trips[id];
@@ -986,6 +1122,11 @@ export function nextBeat(
     }
     queue = [next, ...queue];
   } else if (collect) queue = [collect, ...queue];
+  const opening = !agenda && isWelcome(floor, clock, now) ? welcome(layout, inventory, still) : undefined;
+  if (opening) {
+    agenda = welcomeAgenda();
+    queue = [opening];
+  }
   if (!agenda || !queue.length) {
     agenda = nextAgenda(clock, agenda, now);
     if (schedule && agenda.tasks.alex[1] === 'cook') layout = furnishing(floor, cat);
@@ -1052,7 +1193,9 @@ export function nextBeat(
           (action !== 'eat' || inventory.food[item as Plate] === 'served' || inventory.food[item as Plate] === 'tasted')
         : source === id && (action !== 'serve' || sameSpot(inventory.locations.Bowl, spot)));
     const home = held && (layout.homes[held] ?? layout.spares[held]);
-    if (
+    if (held === 'Loose' && item !== 'Loose' && inventory.loose) {
+      job = { ...putBack(inventory.loose), nextJob: job === wait ? undefined : job };
+    } else if (
       job.task &&
       (job.unavailable ||
         (job.task.targetId &&
@@ -1070,11 +1213,23 @@ export function nextBeat(
     }
     // The pair use the plate meshes while the normal meal is paused.
     // The cupboard, cooking pot and any interrupted portions stay intact.
-    if (job.task?.action === 'dine') job = { ...job, item: id === 'alex' ? 'PlateA' : 'PlateB' };
+    if (job.task?.action === 'dine' || job.task?.action === 'breakfast')
+      job = { ...job, item: id === 'alex' ? 'PlateA' : 'PlateB' };
+    // Reserve the shared pencil without borrowing the portable drawing board.
+    if (job.task?.action === 'deskDraw') job = { ...job, item: 'Sketchpad' };
     jobs[id] = held && !job.item ? { ...job, item: held } : job;
     tasks[id] = job.stop;
   }
   if (tasks.mia[1] !== 'throw' && tasks.maple[1] === 'fetch') tasks.maple = ['livingRoom', 'bow'];
+  // Nobody is on their way any more. Leave the object for the next one.
+  if (inventory.loose && !people.some((id) => {
+    let job = active[id] ? active[id].errand : jobs[id];
+    while (job && !job.loose) job = job.nextJob;
+    return !!job;
+  })) {
+    delete inventory.locations.Loose;
+    delete inventory.loose;
+  }
   const p = state?.actors;
   const scene = planScene(
     floor,
@@ -1090,6 +1245,15 @@ export function nextBeat(
   );
   if (scene && Object.keys(active).length) scene.continuing = continuing;
   if (scene) {
+    // A companion arriving during the last two seconds of a sit can
+    // take the free seat, but cannot pull a standing person back down.
+    if (scene.sofaChat && state && people.some((id) => {
+      const actor = state.actors[id];
+      return continuing[id] && actor.clip === 'rest' && actor.sample > clips.rest[0] / 60 + 6;
+    })) {
+      scene.sofaChat = false;
+      scene.topic = undefined;
+    }
     // Cleanup after an interrupted meal only needs one person. In a
     // normal meal both are responsible for the dishes until the end.
     const preparing = !!scene.trips.alex.errand?.night || !!scene.trips.mia.errand?.night;

@@ -1261,18 +1261,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
         activeSaveIdRef.current = saveId;
       }
 
+      const fresh = createDefaultGameSave();
       const nextSave: GameSave = {
-        ...createDefaultGameSave(),
+        ...fresh,
         accountOwnerId: userId,
         pet: {
-          ...createDefaultGameSave().pet,
+          ...fresh.pet,
           name: trimmed,
           type: "cat",
           catSkinId: skinId,
           lastCareAt: Date.now(),
         },
         progress: {
-          ...createDefaultGameSave().progress,
+          ...fresh.progress,
           skinsUnlocked: [skinId],
         },
         hasCompletedOnboarding: true,

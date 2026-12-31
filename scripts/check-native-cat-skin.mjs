@@ -110,12 +110,36 @@ for (const coat of ['orange', 'grey', 'white']) {
   for (const joint of ['spine','head','neck','ear.L','ear.R','L.forelegjoint0','R.forelegjoint0','L.hindlegjoint0','R.hindlegjoint0','tailjoint0'])
     assert.ok(bodyJoints.has(joint), `${coat}: ${joint} deforms the same connected body`);
   const named = new Map(model.nodes.map((n, i) => [n.name, i]));
-  for (const side of ['L','R']) for (const [limb,paw] of [['foreleg','front'],['hindleg','rear']]) {
-    const upperLength=Math.hypot(...model.nodes[named.get(`${side}.${limb}joint1`)].translation);
-    const lowerLength=Math.hypot(...model.nodes[named.get(`${side}.${paw}.paw`)].translation);
-    assert.ok(upperLength<lowerLength*.85, `${coat}: the ${limb} retains the higher cartoon bend proportions`);
+  assert.ok(jointNames.length <= 255, coat+' exceeds the Filament bone palette');
+  const vertebrae = (region,count) => Array.from({length:count},(_,i)=>region+(i+1));
+  const details = [
+    ['neck',...vertebrae('C',7).reverse()], ['spine',...vertebrae('T',13).reverse()],
+    ['spine',...vertebrae('L',7),'sacrum'],
+  ];
+  for (const side of ['L','R']) {
+    details.push([side+'.carpus',side+'.front.D1.1',side+'.front.D1.2']);
+    for (const foot of ['front','rear']) for (const digit of [2,3,4,5]) {
+      const base = side+'.'+foot+'.';
+      details.push([base+'paw',...[1,2,3].map(n=>base+'D'+digit+'.'+n)]);
+    }
+    for (const [anchor,groups] of [
+      [side+'.forelegjoint0',['triceps','biceps']], [side+'.hindlegjoint0',['quadriceps','hamstrings']],
+      [side+'.hindlegjoint1',['gastrocnemius']], ['spine',['longissimus','abdominal']],
+    ]) for (const group of groups) details.push([anchor,side+'.'+group]);
   }
-  for (const [parent, child] of [['head', 'ear.L'], ['head', 'ear.R'], ['spine', 'chest'], ['chest', 'neck'], ['neck', 'head'], ['chest', 'L.forelegjoint0'], ['pelvis', 'L.hindlegjoint0'], ['L.forelegjoint1', 'L.front.paw'], ['spine', 'tailjoint0']]) {
+  for (const [, ...bones] of details) for (const name of bones)
+    assert.ok(bodyJoints.has(name), coat+' '+name+' lacks weights on the main skin');
+  const chains = [['spine','chest','neck','head','ear.L'], ['head','ear.R'], ['spine','tailjoint0'], ['spine','pelvis']];
+  chains.push(...details);
+  for (const side of ['L','R']) {
+    chains.push(['chest',side+'.scapula',side+'.forelegjoint0',side+'.forelegjoint1',side+'.carpus',side+'.front.paw'],
+      ['pelvis',side+'.hindlegjoint0',side+'.hindlegjoint1',side+'.hock',side+'.rear.paw']);
+    for (const bone of ['scapula','carpus','hock']) {
+      assert.ok(bodyJoints.has(side+'.'+bone), coat+' '+side+'.'+bone+' must deform the connected skin');
+    }
+  }
+  for (const chain of chains) for (let i=1;i<chain.length;i++) {
+    const parent=chain[i-1], child=chain[i];
     assert.ok(model.nodes[named.get(parent)]?.children?.includes(named.get(child)), `${coat}: anatomical ${parent} → ${child} hierarchy`);
   }
   console.log(`${coat}: connected body and sealed ear inserts, ${welded.size} vertices, safe normalized four-joint weights and anatomical hierarchy.`);

@@ -1,4 +1,4 @@
-import { useEffect, type ComponentProps, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
@@ -12,8 +12,12 @@ export function RoomControlsTransition({ visible, children, style, offsetY = 0, 
   layout?: ComponentProps<typeof Animated.View>["layout"];
 }) {
   const progress = useSharedValue(visible ? 1 : 0);
-  useEffect(() => {
-    progress.set(instant ? Number(visible) : withTiming(Number(visible), {
+  // Leaving the trail should restore the ordinary controls in the same commit.
+  const wasInstant = useRef(instant);
+  useLayoutEffect(() => {
+    const immediate = instant || wasInstant.current;
+    wasInstant.current = instant;
+    progress.set(immediate ? Number(visible) : withTiming(Number(visible), {
       duration: 220, easing: Easing.out(Easing.cubic),
     }));
   }, [visible, instant, progress]);

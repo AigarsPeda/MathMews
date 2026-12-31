@@ -164,6 +164,10 @@ test('store configuration excludes development/storage permissions and private b
   assert.ok(!module.exports({config:base}).android.blockedPermissions.includes('android.permission.SYSTEM_ALERT_WINDOW'));
   env.EAS_BUILD_PROFILE='production';env.EXPO_PUBLIC_APP_ENVIRONMENT='sandbox';
   assert.throws(()=>module.exports({config:base}),/production data/);
+  env.EAS_BUILD_PROFILE='store-sandbox';
+  assert.doesNotThrow(()=>module.exports({config:base}));
+  env.EXPO_PUBLIC_APP_ENVIRONMENT='production';
+  assert.throws(()=>module.exports({config:base}),/must use sandbox data/);
 });
 
 test('RevenueCat identity changes wait until the previous purchase completes',async()=>{
@@ -189,9 +193,14 @@ test('RevenueCat identity changes wait until the previous purchase completes',as
   assert.deepEqual(events,[['configure','a'],['purchase','a'],['finished','a'],['login','b'],['purchase','b']]);
 });
 
-test('the parent gate and coin catalog share one native sheet',()=>{
+test('the parent gate and Apple linking share the coin sheet and never initiate checkout',async()=>{
   let cursor=0;
   const slots=[];
+  const events=[];
+  const auth={platformRestoreProvider:'apple',isPlatformAuthAvailable:true,isAuthReady:true,userId:'guest',
+    protectProgress:async()=>{events.push('link');return {ok:false,cancelled:true};}};
+  const iap={isSupported:false,isReady:false,requiresAccountLink:true,coinPackCatalog:[],
+    refreshOfferings:async()=>{},purchaseCoinPack:async()=>{events.push('checkout');}};
   const react={useCallback:fn=>fn,useEffect(){},useState:value=>{const i=cursor++;if(!(i in slots)) slots[i]=value;return [slots[i],next=>{slots[i]=next;}];}};
   const module={exports:{}};
   const jsx=(type,props)=>({type,props});
@@ -204,7 +213,9 @@ test('the parent gate and coin catalog share one native sheet',()=>{
       if(id==='expo-router') return {useRouter:()=>({push(){}})};
       if(id==='expo-haptics') return {ImpactFeedbackStyle:{Light:0}};
       if(id==='@/utils/haptics') return {triggerHaptic(){}};
-      if(id==='@/contexts/IAPProvider') return {useIAP:()=>({isSupported:true,isReady:true,coinPackCatalog:[],refreshOfferings:async()=>{}})};
+      if(id==='@/contexts/IAPProvider') return {useIAP:()=>iap};
+      if(id==='@/contexts/AuthProvider') return {useAuth:()=>auth};
+      if(id==='@/contexts/GameProvider') return {useGameActions:()=>({syncToCloud:async()=>events.push('save')})};
       if(id==='@/constants/game') return {GameColors:{}};
       if(id==='@/utils/scale') return {moderateScale:n=>n};
       if(id.startsWith('@/components/')) {const name=path.basename(id);return {[name]:name};}
@@ -212,10 +223,26 @@ test('the parent gate and coin catalog share one native sheet',()=>{
     }});
   const render=()=>{cursor=0;return module.exports.CoinPackSheet({visible:true,onClose(){}});};
   let sheet=render();assert.equal(sheet.type,'AppBottomSheet');assert.equal(sheet.props.visible,true);
-  assert.equal(sheet.props.children.type,'ParentGateSheet');assert.equal(sheet.props.children.props.embedded,true);
+  iap.isSupported=true;
+  sheet=render();
+  assert.equal(sheet.props.children.type,'ParentGateSheet','Reconnecting to billing cannot bypass the parent check');
+  assert.equal(sheet.props.children.props.embedded,true);
   sheet.props.children.props.onPass();
   sheet=render();assert.equal(sheet.type,'AppBottomSheet');assert.equal(sheet.props.visible,true);
   assert.equal(sheet.props.children.type,'View','Passing the gate replaces content without dismissing the native sheet');
+  const appleButton=()=>render().props.children.props.children
+    .flatMap(node=>[node,node?.props?.children].flat())
+    .find(node=>node?.type==='AppleContinueButton');
+  assert.deepEqual(events,[]);
+  await appleButton().props.onPress();
+  assert.deepEqual(events,['save','link']);assert.ok(appleButton(),'Cancelled linking allows retry');
+  auth.isPlatformAuthAvailable=false;
+  assert.equal(appleButton(),undefined);
+  auth.isPlatformAuthAvailable=true;
+  auth.protectProgress=async()=>{events.push('link');iap.requiresAccountLink=false;iap.isReady=true;return {ok:true};};
+  await appleButton().props.onPress();
+  assert.equal(appleButton(),undefined);
+  assert.deepEqual(events,['save','link','save','link'],'Only an explicit pack tap can start a purchase');
 });
 
 
@@ -338,8 +365,8 @@ test('the purchase dance waits for Home, supports reduced motion, and cleans up 
   h=run();h.cleanup();h.fire();assert.equal(h.calls.length,0,'Navigation cancels the timer without consuming feedback');
 });
 
-test('production checkout requires a linked account while sandbox guests remain usable',async()=>{
-  for(const environment of ['production','sandbox']) for(const linked of [false,true]) {
+test('Apple checkout always requires a linked account; Google sandbox keeps guest testing',async()=>{
+  for(const environment of ['production','sandbox']) for(const linked of [false,true]) for(const provider of ['apple','google']) {
     let slot=0,sdkCalls=0;
     const module={exports:{}};
     const jsx=(type,props)=>({type,props});
@@ -349,7 +376,7 @@ test('production checkout requires a linked account while sandbox guests remain 
       {module,exports:module.exports,require:id=>{
         if(id==='react')return react;
         if(id==='react/jsx-runtime')return {jsx,jsxs:jsx};
-        if(id==='@/contexts/AuthProvider')return {useAuth:()=>({isAuthReady:true,userId:'a',isPlatformAccountLinked:linked})};
+        if(id==='@/contexts/AuthProvider')return {useAuth:()=>({isAuthReady:true,userId:'a',isPlatformAccountLinked:linked,platformRestoreProvider:provider})};
         if(id==='@/contexts/GameProvider')return {useGame:()=>({refreshWallet:async()=>{},isWalletReady:true})};
         if(id==='@/services/wallet/environment')return {getWalletEnvironment:()=>environment};
         if(id==='@/services/auth/account-operation')return accountOperations();
@@ -359,7 +386,7 @@ test('production checkout requires a linked account while sandbox guests remain 
         throw new Error(id);
       }});
     const api=module.exports.IAPProvider({children:null}).props.value;
-    const blocked=environment==='production'&&!linked;
+    const blocked=(provider==='apple'||environment==='production')&&!linked;
     assert.equal(api.requiresAccountLink,blocked);assert.equal(api.isReady,!blocked);
     await api.purchaseCoinPack('coins_100');assert.equal(sdkCalls,blocked?0:1);
   }

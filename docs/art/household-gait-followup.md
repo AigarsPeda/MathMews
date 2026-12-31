@@ -1,10 +1,8 @@
 # Aleksa un Mijas skrējiens un solis aiz gurna
 
-[Skatīties 48 sekunžu salīdzinājumu](household-gait-followup.mp4) · [Iepriekšējā versija](household-gait-results.md)
+[Iepriekšējā versija](household-gait-results.md)
 
 [Nākamais salīdzinājums par roku vēzienu un rumpja stāju ejot](household-walk-arms.md)
-
-![Skrējiens profilā pirms un pēc izmaiņām](household-gait-followup.webp)
 
 ## Kur skatīties
 

@@ -1,12 +1,10 @@
 # Aleksa un Mijas apakšdelmu slīpums ierastajā gaitā
 
-[Skatīties video pirms un pēc, 59 s](household-normal-forearm.mp4) · [Iepriekšējais salīdzinājums lēnajā gaitā](household-forearm-walk.md)
+[Iepriekšējais salīdzinājums lēnajā gaitā](household-forearm-walk.md)
 
 [Nākamais salīdzinājums par augšdelmu novietojumu un plaukstu vēzienu uz priekšu](household-normal-arm-reach.md)
 
 **Apturi video pie 7,3 s Aleksam vai 13,3 s Mijai.** Uzreiz pēc labās pēdas piezemēšanās plauksta vēl atrodas aiz gurna. Agrāk tā bija gandrīz tieši zem elkoņa. Tagad elkonis ir mazliet tālāk aizmugurē. Abiem tēliem labā apakšdelma slīpums šajā kadrā mainījās no 2° uz 8°. Cilvēka ierakstā tas ir 12°.
-
-![Alekss un Mija ierastajā tempā pirms un pēc izmaiņām](household-normal-forearm.webp)
 
 ## Ko vērot video
 

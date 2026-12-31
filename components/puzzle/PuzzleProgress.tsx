@@ -1,19 +1,13 @@
 import { PuzzleColors } from "@/constants/puzzle-theme";
-import { PawMark } from "./kit/PawMark";
 import { moderateScale } from "@/utils/scale";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 
-const BADGE = moderateScale(24);
 const RAIL = moderateScale(12);
 const SLIM_RAIL = moderateScale(8);
 const timing = (duration: number) => ({ duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
 
-/**
- * Lesson progress as a Berry rail with one notch per step. The regular size carries a paw
- * badge on the fill's front edge, which lands exactly on a notch after each solved step.
- */
 export function PuzzleProgress({ steps, label, total = steps.length, size = "regular", animated = true }: {
   steps: readonly boolean[]; label: string; total?: number; size?: "regular" | "slim"; animated?: boolean;
 }) {
@@ -23,41 +17,30 @@ export function PuzzleProgress({ steps, label, total = steps.length, size = "reg
   // The resume card already knows its fraction. Paint it before onLayout and
   // avoid a transient full bar while Android attaches the animated transform.
   const snapshot = slim && !animated;
-  const inset = slim ? 0 : BADGE / 2;
   const [width, setWidth] = useState(0);
   const fill = useSharedValue(progress);
-  const pop = useSharedValue(1);
-  const previous = useRef(completed);
   useEffect(() => {
     if (!animated) { fill.set(progress); return; }
     fill.set(withTiming(progress, timing(420)));
-    if (completed > previous.current) pop.set(withSequence(withTiming(1.18, timing(160)), withTiming(1, timing(220))));
-    previous.current = completed;
-  }, [progress, completed, fill, pop, animated]);
-  // Both layers slide at a fixed size so the rail never relayouts mid-animation.
-  const travel = Math.max(0, width - inset * 2);
-  const fillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: inset + fill.get() * travel - width }] }));
-  const badgeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: fill.get() * travel }, { scale: pop.get() }] }));
+  }, [progress, fill, animated]);
+  const fillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: fill.get() * width - width }] }));
   return <View style={slim ? styles.slimFrame : styles.frame} accessible accessibilityRole="progressbar" accessibilityLabel={label}
     accessibilityValue={{ min: 0, max: total, now: completed }} onLayout={snapshot ? undefined : event => setWidth(event.nativeEvent.layout.width)}>
     <View pointerEvents="none" style={[styles.rail, slim && styles.slimRail]}>
       {snapshot ? <View style={[styles.fill, { width: `${progress * 100}%` }]} />
         : width > 0 ? <Animated.View style={[styles.fill, { width }, fillStyle]} /> : null}
       {(snapshot || width > 0) && total > 1 ? Array.from({ length: total - 1 }, (_, index) =>
-        <View key={index} style={[styles.tick, slim && styles.slimTick, { left: snapshot ? `${100 * (index + 1) / total}%` : inset + travel * (index + 1) / total, marginLeft: -1 }]} />) : null}
+        <View key={index} style={[styles.tick, slim && styles.slimTick, { left: `${100 * (index + 1) / total}%`, marginLeft: -1 }]} />) : null}
     </View>
-    {!slim && width > 0 ? <Animated.View pointerEvents="none" style={[styles.badge, badgeStyle]}><PawMark size={moderateScale(15)} color={PuzzleColors.progress} /></Animated.View> : null}
   </View>;
 }
 
 const styles = StyleSheet.create({
-  frame: { height: BADGE, justifyContent: "center" },
+  frame: { height: moderateScale(24), justifyContent: "center" },
   slimFrame: { height: SLIM_RAIL, justifyContent: "center" },
   rail: { height: RAIL, borderRadius: RAIL / 2, backgroundColor: PuzzleColors.progressRail, overflow: "hidden" },
   slimRail: { height: SLIM_RAIL, borderRadius: SLIM_RAIL / 2 },
   fill: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: RAIL / 2, backgroundColor: PuzzleColors.progress },
   tick: { position: "absolute", top: moderateScale(3), bottom: moderateScale(3), width: 2, borderRadius: 1, backgroundColor: PuzzleColors.progressTick },
   slimTick: { top: moderateScale(2), bottom: moderateScale(2) },
-  badge: { position: "absolute", left: 0, width: BADGE, height: BADGE, borderRadius: BADGE / 2, borderWidth: moderateScale(2.5),
-    borderColor: PuzzleColors.progress, backgroundColor: PuzzleColors.background, alignItems: "center", justifyContent: "center" },
 });

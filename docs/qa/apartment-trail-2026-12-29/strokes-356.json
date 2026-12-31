@@ -1,0 +1,188 @@
+{
+  "width": 393,
+  "height": 852,
+  "strokes": [
+    {
+      "room": "office",
+      "view": "side",
+      "durationMs": 1200,
+      "samples": [
+        {
+          "offsetMs": 0,
+          "point": {
+            "x": 235,
+            "y": 464
+          }
+        },
+        {
+          "offsetMs": 150,
+          "point": {
+            "x": 213,
+            "y": 450
+          }
+        },
+        {
+          "offsetMs": 300,
+          "point": {
+            "x": 185,
+            "y": 441
+          }
+        },
+        {
+          "offsetMs": 450,
+          "point": {
+            "x": 153,
+            "y": 439
+          }
+        },
+        {
+          "offsetMs": 600,
+          "point": {
+            "x": 124,
+            "y": 448
+          }
+        },
+        {
+          "offsetMs": 750,
+          "point": {
+            "x": 110,
+            "y": 473
+          }
+        },
+        {
+          "offsetMs": 900,
+          "point": {
+            "x": 123,
+            "y": 493
+          }
+        },
+        {
+          "offsetMs": 1050,
+          "point": {
+            "x": 153,
+            "y": 510
+          }
+        },
+        {
+          "offsetMs": 1200,
+          "point": {
+            "x": 177,
+            "y": 522
+          }
+        }
+      ]
+    },
+    {
+      "room": "kitchen",
+      "view": "top",
+      "durationMs": 1040,
+      "samples": [
+        {
+          "offsetMs": 0,
+          "point": {
+            "x": 29,
+            "y": 390
+          }
+        },
+        {
+          "offsetMs": 149,
+          "point": {
+            "x": 33,
+            "y": 423
+          }
+        },
+        {
+          "offsetMs": 297,
+          "point": {
+            "x": 46,
+            "y": 448
+          }
+        },
+        {
+          "offsetMs": 446,
+          "point": {
+            "x": 72,
+            "y": 472
+          }
+        },
+        {
+          "offsetMs": 594,
+          "point": {
+            "x": 103,
+            "y": 478
+          }
+        },
+        {
+          "offsetMs": 743,
+          "point": {
+            "x": 134,
+            "y": 464
+          }
+        },
+        {
+          "offsetMs": 891,
+          "point": {
+            "x": 155,
+            "y": 450
+          }
+        },
+        {
+          "offsetMs": 1040,
+          "point": {
+            "x": 176,
+            "y": 439
+          }
+        }
+      ]
+    },
+    {
+      "room": "livingRoom",
+      "view": "top",
+      "durationMs": 760,
+      "samples": [
+        {
+          "offsetMs": 0,
+          "point": {
+            "x": 132,
+            "y": 377
+          }
+        },
+        {
+          "offsetMs": 152,
+          "point": {
+            "x": 144,
+            "y": 355
+          }
+        },
+        {
+          "offsetMs": 304,
+          "point": {
+            "x": 160,
+            "y": 331
+          }
+        },
+        {
+          "offsetMs": 456,
+          "point": {
+            "x": 174,
+            "y": 310
+          }
+        },
+        {
+          "offsetMs": 608,
+          "point": {
+            "x": 189,
+            "y": 291
+          }
+        },
+        {
+          "offsetMs": 760,
+          "point": {
+            "x": 203,
+            "y": 281
+          }
+        }
+      ]
+    }
+  ]
+}

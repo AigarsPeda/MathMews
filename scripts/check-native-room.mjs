@@ -423,11 +423,14 @@ for (const decorationId of ['sofaA','sofaB']) for (const wallFlipped of [false,t
     assert.ok(w.pathLength([object[name],expected])<1e-6, `${decorationId}/${wallFlipped}/${scale}: ${name} follows the real sofa GLB orientation`);
   }
 }
+const animationTimes=new Map();
 function posedTail(clip,time,position,heading,scale,names=['tailjoint0','tailjoint1','tailjoint2','tailjoint3','tailTip'], localsOnly=false) {
   const nodes=skeleton.nodes.map(n=>({ ...n }));
   const animation=skeleton.animations.find(a=>a.name===clip);
   for(const channel of animation.channels) {
-    const sampler=animation.samplers[channel.sampler],times=values(sampler.input).flat(),output=values(sampler.output);
+    const sampler=animation.samplers[channel.sampler];
+    if(!animationTimes.has(sampler.input))animationTimes.set(sampler.input,values(sampler.input).flat());
+    const times=animationTimes.get(sampler.input),output=values(sampler.output);
     let i=times.findIndex(t=>t>=time);if(i<0)i=times.length-1;
     const from=Math.max(0,i-1),fraction=i===from?0:Math.max(0,Math.min(1,(time-times[from])/(times[i]-times[from])));
     let next=output[i];
@@ -654,6 +657,7 @@ let slots = [], cursor = 0, effects = [], renderFrame, applies = [], scale, posi
 const contactCalls = [];
 function memo(fn, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((v, n) => !Object.is(v, old.deps[n]))) slots[i] = { deps, value: fn() };return slots[i].value; }
 const React = { useMemo: memo, useCallback: (fn, deps) => memo(() => fn, deps), useRef: v => memo(() => ({ current: v }), []), useEffect: (fn, deps) => { const i = cursor++, old = slots[i];if (!old || deps.some((v,n) => !Object.is(v, old.deps[n]))) { slots[i] = { deps };effects.push(fn); } } };
+React.useLayoutEffect = React.useEffect;
 mocks.react = React;mocks['react/jsx-runtime'] = {};
 mocks['react-native-worklets-core'] = { Worklets: { createRunOnJS: fn => fn, createSharedValue: value => ({ value }) }, useSharedValue: v => memo(() => ({ value: v }), []) };
 const catModel = glb('cat-orange');
@@ -1097,6 +1101,7 @@ mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
 mocks['./NativeWallWeather'] = { NativeWallWeather: 'WallWeather' };
 mocks['./NativeFireplace'] = { NativeFireplace: 'Fireplace' };
+mocks['./NativePageDrawing'] = { NativePageDrawing: 'Drawing' };
 mocks['./NativeHousehold'] = { NativeHousehold: 'Household' };
 mocks['./NativeLampLight'] = { NativeLampLight: 'LampLight' };
 mocks['./NativeSpotlightHead'] = { NativeSpotlightHead: 'SpotlightHead' };
@@ -1141,6 +1146,13 @@ const featherPlayback = { kind: 'segment', segment: registry.getSegment('playFea
 const pointer = { value: undefined };
 const featherScene = sceneChildren({ world: empty, playback: featherPlayback, featherTouch: pointer });
 assert.ok(!featherScene.some(child => child.type === 'Household'), 'Standalone rooms and previews must not spawn residents');
+const occupiedScene = sceneChildren({ world: empty, playback: featherPlayback, surroundings: () => null,
+  apartmentObjects: { objects: [], targets: new Map(), offset: [0,0,0] } });
+const familyProps = occupiedScene.find(child => child.type === 'Household').props;
+const actorProps = occupiedScene.find(child => child.type === 'Cat').props;
+assert.equal(typeof familyProps.readFloor, 'function');
+assert.equal(familyProps.readFloor(), actorProps.readFloor(), 'All residents and the cat share one navigation grid');
+assert.ok(!('floor' in familyProps) && !('household' in actorProps), 'No grid cells in React prop diffs');
 const guide = featherScene.find(child => child.type === 'GuidedFeather');
 const playingCat = featherScene.find(child => child.type === 'Cat');
 assert.equal(playingCat.props.featherTouch, pointer);
@@ -1185,8 +1197,8 @@ React.useState = initial => {
   const state = slots[i];
   return [value, next => { state.value = typeof next === 'function' ? next(state.value) : next; }];
 };
-function memoState(i, initial) { if (!slots[i]) slots[i] = { value: initial }; return slots[i].value; }
-React.useEffect = (fn, deps) => {
+function memoState(i, initial) { if (!slots[i]) slots[i] = { value: typeof initial === 'function' ? initial() : initial }; return slots[i].value; }
+React.useLayoutEffect = React.useEffect = (fn, deps) => {
   const i = cursor++, old = slots[i];
   if (!old || deps.some((v, j) => !Object.is(v, old.deps[j]))) effects.push(() => {
     old?.cleanup?.(); slots[i] = { deps, cleanup: fn() };
@@ -1332,8 +1344,7 @@ for (const scale of [1.08, 1.2, 3, 5.15]) {
 testFocus.value = { x: 0, y: 0, scale: 1 };
 const outside = { id: 8, visible: { value: true }, asset: { id: 8, isValid: true },
   bounds: { left: 1.9, right: 2.1, top: 0, bottom: .1 } };
-flatRegistry.entries.value = [outside, { ...outside, id: 9, visible: { value: true }, asset: { id: 9, isValid: false } }];
-flatRegistry.dirty.value = true;
+flatRegistry.value = { current: { revision: 1, items: [outside, { ...outside, id: 9, visible: { value: true }, asset: { id: 9, isValid: false } }] } };
 paintFrame(); paintFrame();
 testFocus.value.x = -2 * flat.world.width;
 paintFrame(); paintFrame();
@@ -1351,7 +1362,68 @@ paintFrame(); paintFrame();
 testFocus.value.x = 0;
 assert.deepEqual(furnitureDraws, [['hide',8],['show',8],['hide',8],['show',8]],
   'Visible neighbours return on viewport entry while decorating, without reloading assets');
-flatRegistry.entries.value = [];
+flatRegistry.value = { current: { revision: 2, items: [] } };
+paintFrame();
+assert.equal(furnitureDraws.length, 4, 'A room handoff cannot use the old draw mask after unloading the list');
+flatRegistry.value = { current: { revision: 3, items: [outside] } };
+paintFrame();
+flatRegistry.value = { current: { revision: 4, items: [{ ...outside, asset: { id: 10, isValid: true }, visible: { value: true } }] } };
+paintFrame();
+assert.deepEqual(furnitureDraws.slice(-2), [['hide',8],['hide',10]], 'Equal-size changes invalidate the old mask even if the lens is stationary');
+flatRegistry.value = { current: { revision: 5, items: [] } };
+{
+  const views = [], inkPan = { value: undefined };
+  const walls = mocks['./use-apartment-walls'], originalCuts = walls.useCutaways;
+  const wall = { target: 'kitchen', x: 2, y: 2, radius: .4, progress: { value: 1 } };
+  walls.useCutaways = () => [wall];
+  mocks['react-native-filament'].useWorld = () => ({ stepSimulation() {} });
+  const choose = (inkView, x, scale, topDown = false) => renderCachedScene({
+    ...flat, paused: false, trailCamera: false, inkPan,
+    inkLens: { x, y: 0, scale, topDown, inkView }, onInkView: id => views.push(id),
+  });
+  const advance = n => { for (let i=0; i<n; i++) paintFrame(); };
+  choose('room', 0, 1.08);
+  advance(3);
+  assert.deepEqual(views, ['room']);
+  const roomAim = cameraAim[0];
+  choose('overview', 92, .3);
+  advance(4);
+  assert.ok(Math.abs(wall.progress.value - 2/3) < 1e-6, 'the wall lowers over 200 ms without snapping');
+  const midAim = cameraAim[0];
+  assert.notEqual(midAim, roomAim);
+  advance(5);
+  assert.ok(Math.abs(cameraAim[0]-roomAim) > Math.abs(midAim-roomAim));
+  assert.deepEqual(views, ['room'], 'wait for the two queued frames after the zoom');
+  advance(2);
+  assert.deepEqual(views, ['room','overview']);
+  assert.ok(wall.progress.value > 0, 'wall easing continues after camera arrival');
+  advance(2);
+  assert.equal(wall.progress.value, 0, 'the wall settles even with a stationary camera');
+  choose('above', 70, .29, true);
+  advance(4);
+  const midRise = cameraEye[1] - cameraAim[1];
+  assert.ok(midRise > 43 && midRise < 85);
+  choose('return', 92, .3);
+  advance(11);
+  assert.deepEqual(views, ['room','overview','return'], 'no stale arrows on a mid-tilt reversal');
+  choose('kitchen', -130, 1);
+  advance(2);
+  const moving = cameraAim[0];
+  inkPan.value = { x: -130, y: 0, scale: 1, inkView: 'kitchen' };
+  advance(3);
+  assert.equal(views.at(-1), 'kitchen', 'touch immediately takes control of the destination view');
+  assert.notEqual(cameraAim[0], moving);
+  sceneReduced = true;
+  choose('reduced', 0, 1, true);
+  advance(3);
+  assert.equal(views.at(-1), 'reduced');
+  assert.ok(cameraEye[1]-cameraAim[1] > 85);
+  sceneReduced = false;
+  walls.useCutaways = originalCuts;
+  renderCachedScene(flat);
+  paintFrame();
+  console.log('Verified native trail zoom, room change, tilt reversal, touch takeover and Reduce Motion.');
+}
 console.log('Verified native first-frame handoff, retained hidden surfaces, paused GPU clocks and new-cat readiness in cached rooms.');
 
 sceneReduced = false;
@@ -1448,7 +1520,7 @@ const skinPositions = skinAccessor(skinPrimitive.attributes.POSITION);
 const skinJoints = skinAccessor(skinPrimitive.attributes.JOINTS_0);
 const skinWeights = skinAccessor(skinPrimitive.attributes.WEIGHTS_0);
 const inverseBinds = skinAccessor(catSkin.inverseBindMatrices);
-const pawJointIds = catSkin.joints.flatMap((node, index) => /\.(front|rear)\.paw$/.test(skeleton.nodes[node].name) ? [index] : []);
+const pawJointIds = catSkin.joints.flatMap((node, index) => /\.(front|rear)\.(paw|D[2-5]\.[123])$/.test(skeleton.nodes[node].name) ? [index] : []);
 const pawVertices = skinPositions.flatMap((point, i) => skinWeights[i].some((weight, k) => weight > .5 && pawJointIds.includes(skinJoints[i][k])) ? [i] : []);
 assert.ok(pawVertices.length > 40, 'Support checks cover the actual toe-pad mesh');
 function transformedPawVertices() {
@@ -1577,6 +1649,64 @@ Object.assign(mocks['react-native-filament'], {
   useFilamentContext: () => context,
   useSphereShape() {}, useWorkletEffect: fn => fn(),
 });
+// A trail closing during the fall, another run and a reload must all leave
+// the prop where it landed. Only a completed return restores the root.
+{
+  const { trailKnockPlan } = load('@/utils/native-trail-knock');
+  const world = w.buildNativeRoomWorld({ ...base, decorations: [{ decorationId:'japaneseVase', instanceId:'vase', offset:{x:0,y:0} }] });
+  const object = world.objects[0];
+  const plan = trailKnockPlan(object, world.objects);
+  const exit = plan.exits[0];
+  const cleanup = { value: [] }, updates = [];
+  const child = sceneChildren({ world, catPresent:true }).find(c => c.type.name === 'RoomObject');
+  const renderProp = (armed, savedFall, fresh = false, knockPlan = plan) => {
+    if (fresh) { slots = []; toyRoot = matrix(); }
+    cursor = 0; effects = [];
+    child.type({ ...child.props, cleanup, savedFall, saveFall: (id, value) => updates.push([id, value]),
+      readyKey:'livingRoom:vase:japaneseVase', armed, knockPlan });
+    effects.forEach(fn => fn());
+  };
+  toyNodes = new Map();
+  plan.resting = {cat:world.home, paws:[], fall:{exit, time:.01, slide:.1, flight:exit.flight, settled:false}};
+  renderProp(true, undefined, true);
+  const initial = [...toyRoot];
+  const tick = () => renderFrame({timestamp:1, timeSinceLastFrame:1/60});
+  tick();
+  delete plan.resting;
+  renderProp(false);
+  for (let i=0; i<180; i++) tick();
+  assert.equal(updates.length, 1, 'Only the resting position goes to the save');
+  assert.equal(cleanup.value.length, 1);
+  const saved = JSON.parse(JSON.stringify(updates[0][1]));
+  const fallen = [...toyRoot];
+  assert.notDeepEqual(fallen, initial);
+  renderProp(true, saved);
+  tick();
+  assert.deepEqual([...toyRoot], fallen, 'Replay preserves the fallen vase');
+  cleanup.value = [];
+  renderProp(false, saved, true);
+  tick();
+  assert.deepEqual([...toyRoot], fallen, 'Restoring the apartment keeps the fallen pose');
+  assert.equal(cleanup.value.length, 1);
+  cleanup.value[0].position = [1,1.3,1];
+  cleanup.value[0].lift = 1;
+  tick();
+  assert.notDeepEqual([...toyRoot], fallen);
+  assert.notDeepEqual([...toyRoot], initial);
+  cleanup.value[0].done = true;
+  tick();
+  assert.deepEqual([...toyRoot], initial);
+  assert.equal(cleanup.value.length, 0);
+  assert.equal(updates.length, 2);
+  assert.equal(updates[1][1], undefined);
+  // Block every exit by moving furniture, then open the space again.
+  renderProp(false, undefined, false, null);
+  renderProp(false);
+  tick();
+  assert.equal(cleanup.value.length, 0, 'Re-enabling knockover must not replay a collected save');
+  assert.deepEqual([...toyRoot], initial);
+  console.log('Verified native fall across Close, Replay, reload, pickup, return and rearranging furniture.');
+}
 // The shipped clock's hands rotate around the dial, rather than the mesh origin.
 {
   const clockWorld = w.buildNativeRoomWorld({ ...base, decorations: [{ decorationId: 'officeClockAni', instanceId: 'clock', offset: { x: 0, y: 0 } }] });
@@ -2266,11 +2396,13 @@ const repairCode=ts.transpileModule(`(${repairEffect})();`,{compilerOptions:{tar
 const repairLayout={...base,decorations:[{decorationId:'windowOakWide',instanceId:'cached-window',scale:1.6,offset:{x:.3,y:.2}}]};
 let repairWorld=w.buildNativeRoomWorld(repairLayout),saves=0,repairFrame;
 const repairContext={roomVisible:false,placementDraft:undefined,movingItem:undefined,viewport:{width:base.width,height:base.height},nativeWorld:repairWorld,
+  roomItemId:item=>item.kind==='bed'?'bed':item.instanceId,
   isCurtainDecorationId:load('@/constants/decoration-motion').isCurtainDecorationId,
   isWindowLightSource:()=>false,curtainAtWindow:()=>undefined,
   suggestionStarted:{current:undefined},suggestionAbort:{current:undefined},AbortController,
   requestAnimationFrame(fn){repairFrame=fn;return 1;},cancelAnimationFrame(){},
   placement:load('@/utils/room-item-placement').createRoomPlacementResolver(repairWorld),
+  getPlacement:()=>repairContext.placement,
   editingObject:{value:undefined},setRoomPreview:(shared,value)=>{shared.value=value;},setPendingMove(){},setPlacementFeedback(){},markDecorationTiming(){},
   onPlacedDecorationOffsetChange(){saves++;}};
 for(let render=0;render<100;render++) vm.runInNewContext(repairCode,repairContext);
@@ -2290,7 +2422,10 @@ for(let i=0;i<100 && !repairContext.suggestionAbort.current.signal.aborted;i++)a
 assert.ok(repairContext.editingObject.value,'An owned draft receives a visible starting suggestion');
 assert.equal(saves,0,'A suggestion never commits until the user places it');
 let finishSearch;
-repairContext.suggestionStarted.current=undefined;repairContext.editingObject.value=undefined;
+repairContext.roomVisible=false;
+vm.runInNewContext(repairCode,repairContext);
+assert.equal(repairContext.suggestionStarted.current,undefined,'Covering the room releases the draft for a fresh suggestion');
+repairContext.roomVisible=true;repairContext.editingObject.value=undefined;repairFrame=undefined;
 repairContext.placement={canPlace:()=>false,nearestFreeAsync:()=>new Promise(resolve=>{finishSearch=resolve;}),feedback:()=>({blockers:[],boundaries:[]})};
 const cancelRepair=vm.runInNewContext(repairCode,repairContext);repairFrame();cancelRepair();const previewAtCancel=repairContext.editingObject.value;finishSearch({...repairWorld.objects[0],position:[9,9,9]});
 for(let i=0;i<5;i++)await Promise.resolve();

@@ -1,3 +1,6 @@
+import { APARTMENT_DOORS } from '@/utils/apartment-world';
+import { conversationSample, lines, sofaRise, sofaSample } from '@/utils/household-conversation';
+import { counterPause } from '@/utils/household-counter';
 import { idleGesture, idleHands, initialFocus, observe, type LeafFall } from '@/utils/household-attention';
 import { bedPhase } from '@/utils/household-bedtime';
 import clips from '@/constants/household-clips.json';
@@ -20,12 +23,15 @@ import {
   type Turn,
   type Walk,
 } from '@/utils/household-steps';
-import { crossing, seatTaken, settledCat, strolling, trackedCat, type Traffic } from '@/utils/household-traffic';
+import { catJumpCut, crossing, seatTaken, settledCat, strolling, trackedCat, type Traffic } from '@/utils/household-traffic';
 import {
   anotherSeat,
   detour,
   passingPath,
   clearDogLane,
+  stepAsideAtDoor,
+  stepClearOfCat,
+  nearbySweep,
   fridgeStepPoint,
   facingPoint,
   type Floor,
@@ -48,6 +54,8 @@ function atRest(trip: Trip, id: Resident, heading?: number) {
     clock: 0,
     relaxed: 0,
     atCounter: 0,
+    withdrawal: 0,
+    hoist: 0, // 1 with a carried decoration held above its shelf.
     ...idleHands(),
     focus: initialFocus(),
     glance: 0,
@@ -58,6 +66,10 @@ function atRest(trip: Trip, id: Resident, heading?: number) {
     walk: undefined as Walk | undefined,
     turn: undefined as Turn | undefined,
     seated: 0,
+    pairedEntry: false,
+    exitAge: 0,
+    talkTime: 0,
+    seatLoop: undefined as { anchor: number; age: number } | undefined,
     brace: 0,
     feet: undefined as Feet | undefined,
     fridge: undefined as (ReturnType<typeof fridgeTiming> & { point: Vec3 }) | undefined,
@@ -76,42 +88,44 @@ function atRest(trip: Trip, id: Resident, heading?: number) {
     walking: false,
   };
 }
-type Motion = ReturnType<typeof atRest>;
+type Motion = ReturnType<typeof atRest> & {
+  doorYield?: boolean;
+  aside?: { door: Vec3; next: number; until: number };
+};
 export type Playback = {
   actors: Group<Motion>;
-  request: Resident | 'next' | undefined;
+  request: Resident | 'next' | 'tidy' | undefined; // 'tidy' holds the frame while JS picks who cleans up.
   ball?: Vec3;
   looseBall?: boolean;
   seconds: number;
   cat?: Traffic;
+  catFrame?: number;
+  course?: { x: number; z: number }; // The cat's velocity over the last second or so.
   ahead?: ReturnType<typeof crossing>;
+  blockedDoor?: Vec3;
+  crowded?: boolean; // The requested resident stands in a waiting cat's way.
   landing?: Vec3;
   free?: { id: Person; seconds: number; local?: boolean };
 };
 
-// Each speaker has an independent clock, especially while settling
-// onto adjacent cushions. A delayed arrival must delay the answer too.
-// When someone joins later, the exchange follows the later arrival.
+// A second independent order can make either actor arrive first.
+// Anchor both lines to the later arrival and keep Mia's reaction delay.
+const SOFA_DELAY = 0.34;
 export function sofaClock(frame: Playback, id: Person) {
   'worklet';
-  const own = frame.actors[id].elapsed;
-  const peer = frame.actors[id === 'alex' ? 'mia' : 'alex'].elapsed;
-  return Math.abs(own - peer) < 2 ? own : Math.min(own, peer);
+  const { alex, mia } = frame.actors;
+  return Math.min(alex.elapsed, mia.elapsed + (id === 'alex' ? SOFA_DELAY : 0));
 }
 
 export function speakingPerson(scene: Scene, frame: Playback): Person | undefined {
   'worklet';
   if (!scene.topic || scene.night) return;
   const { alex, mia } = frame.actors;
-  if (scene.sofaChat) {
-    const a = sofaClock(frame, 'alex'),
-      m = sofaClock(frame, 'mia');
-    if (a > 2.28 && a < 3.97) return 'alex';
-    if (m > 4.1 && m < 5.86) return 'mia';
-  } else {
-    if (alex.clip === 'talk' && alex.elapsed > 0.3 && alex.elapsed < 3.82) return 'alex';
-    if (mia.clip === 'talk' && mia.elapsed > 4.1 && mia.elapsed < 7.7) return 'mia';
-  }
+  const timing = scene.sofaChat ? lines.seated : lines.standing;
+  const a = scene.sofaChat ? sofaClock(frame, 'alex') : alex.elapsed;
+  const m = scene.sofaChat ? sofaClock(frame, 'mia') : mia.elapsed;
+  if ((scene.sofaChat || alex.clip === 'talk') && a > timing.alex[0] && a < timing.alex[1]) return 'alex';
+  if ((scene.sofaChat || mia.clip === 'talk') && m > timing.mia[0] && m < timing.mia[1]) return 'mia';
 }
 
 export function beginScene(scene: Scene, from?: Playback): Playback {
@@ -123,8 +137,10 @@ export function beginScene(scene: Scene, from?: Playback): Playback {
     if (trip.carrying) state.sample = clips.take[1] / 60;
     if (old) {
       state.clock = old.clock;
+      state.talkTime = old.talkTime;
       state.relaxed = old.relaxed;
       state.atCounter = old.atCounter;
+      state.hoist = old.hoist;
       state.spare = old.spare;
       state.lastGesture = old.lastGesture;
       state.priorGesture = old.priorGesture;
@@ -143,10 +159,14 @@ export function beginScene(scene: Scene, from?: Playback): Playback {
       state.ready = true;
       state.seated = old.seated;
       state.clip = trip.activity;
-      state.previousClip = old.clip;
-      state.previous = old.sample;
-      state.fade = 0;
-      state.sample = exitSample(trip, 0).sample;
+      // If the turn is still fading out, the two ends of the rest
+      // clip are nearly identical. Keep the visible turn contribution.
+      if (!(old.clip === 'rest' && old.previousClip === 'turn' && old.fade < 1)) {
+        state.previousClip = old.clip;
+        state.previous = old.sample;
+        state.fade = 0;
+      }
+      state.sample = exitSample(trip, 0, id).sample;
     }
     const job = trip.errand?.night;
     if ((job?.kind === 'sleep' && job.settled) || job?.kind === 'wake') {
@@ -164,6 +184,7 @@ export function beginScene(scene: Scene, from?: Playback): Playback {
     request: undefined,
     seconds: 0,
     cat: from?.cat,
+    course: from?.course,
     ball: scene.continuing?.maple ? from?.ball : undefined,
     looseBall: scene.continuing?.maple ? from?.looseBall : undefined,
   };
@@ -200,7 +221,7 @@ export function residentPoint(trip: Trip, actor: Motion, id: Resident): Vec3 {
     edge[1] -= pose.drop;
     return edge;
   }
-  if (id !== 'maple' && (trip.activity === 'rest' || trip.activity === 'book' || trip.dining)) {
+  if (id !== 'maple' && (trip.activity === 'rest' || trip.activity === 'book' || trip.dining || trip.desk || trip.sit?.mug)) {
     const [first, last] = trip.activity === 'book' ? clips.book : clips.rest;
     const pose = seatPose(id, (actor.sample * 60 - first) / (last - first), support[1], trip.sit);
     // Pivot around the seat centre, keeping the transfer on the approach axis.
@@ -251,6 +272,60 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
   };
 }
 
+// A walker this close to a door shares the lane that leads to it.
+const DOOR_LANE = 3.2;
+const DOOR_STEP = .25;
+function inDoorLane(p: Vec3) {
+  'worklet';
+  for (const door of APARTMENT_DOORS) if (Math.hypot(p[0] - door[0], p[2] - door[2]) < DOOR_LANE) return true;
+  return false;
+}
+
+// The feet can follow this much of a turn without stopping.
+const OPEN_TURN = .85;
+
+// A route planned beside the cat can begin with a small step back or
+// straight out from its reserved circle. That turn would stop the walker
+// at the next contact, in the very lane they are clearing. Aim for a
+// later point on the same route if the way there is free and no closer.
+function openTurns(floor: Floor, id: Resident, trip: Trip, route: Vec3[], position: Vec3, neighbors: Vec3[]) {
+  const path = [...route];
+  let before = position, travelled = 0;
+  for (let k = 0; k < path.length - 2 && travelled < 1.2; k++) {
+    const from = path[k];
+    const far = (p: Vec3) => Math.hypot(p[0] - from[0], p[2] - from[2]);
+    // Skip a point that only repeats the contact itself.
+    while (path.length > k + 2 && far(path[k + 1]) < .03) path.splice(k + 1, 1);
+    if (far(before) > .03) {
+      const heading = Math.atan2(from[0] - before[0], from[2] - before[2]);
+      const sharp = (p: Vec3) =>
+        Math.abs(angleDelta(Math.atan2(p[0] - from[0], p[2] - from[2]) - heading)) >= OPEN_TURN;
+      const clear = (p: Vec3) => neighbors.every((q) => {
+        const dx = p[0] - from[0], dz = p[2] - from[2], ox = q[0] - from[0], oz = q[2] - from[2];
+        const t = Math.max(0, Math.min(1, (ox * dx + oz * dz) / Math.max(1e-6, dx * dx + dz * dz)));
+        return Math.hypot(ox - dx * t, oz - dz * t) >= Math.min(.76, Math.hypot(ox, oz) - .01);
+      });
+      let joined = !sharp(path[k + 1]);
+      for (let i = k + 2; i < path.length && !joined && far(path[i - 1]) < 1.4; i++) {
+        const a = path[i - 1], b = path[i];
+        // The next bend can be half a metre on. Join partway along as well.
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / .12));
+        for (let j = 1; j <= steps && !joined; j++) {
+          const p: Vec3 = j === steps ? b : [a[0] + ((b[0] - a[0]) * j) / steps, a[1], a[2] + ((b[2] - a[2]) * j) / steps];
+          if (far(p) < .2 || far(p) > 1.4 || sharp(p) || !clear(p)) continue;
+          // Two points mean an unbroken line past the furniture.
+          if (detour(floor, id, { ...trip, path: [p] }, from, [])?.length !== 2) continue;
+          path.splice(k + 1, i - k - (j === steps ? 0 : 1), p);
+          joined = true;
+        }
+      }
+    }
+    travelled += far(path[k + 1]);
+    before = from;
+  }
+  return path;
+}
+
 function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3) {
   const state = playback.actors[id];
   const others = residents.filter((i) => i !== id).map((i) => trafficPoint(scene.trips[i], playback.actors[i]));
@@ -262,19 +337,62 @@ function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Res
     if (peer !== id && scene.trips[peer].sit) neighbors.push(scene.trips[peer].support!);
   }
   if (playback.landing) neighbors.push(playback.landing);
+  if (playback.blockedDoor) {
+    const door = playback.blockedDoor;
+    const out = stepAsideAtDoor(floor, id, state.position, door, neighbors);
+    const actor = { ...state, checkIn: .55 };
+    if (out) {
+      // Retrace the checked path after the cat passes. Preserve every
+      // remaining waypoint, including the precise end of a night errand.
+      const path = [...out, ...out.slice(0, -1).reverse(), ...trip.path.slice(state.next)];
+      scene = { ...scene, trips: { ...scene.trips, [id]: { ...trip, path } } };
+      actor.aside = { door, next: out.length, until: playback.seconds + 7 };
+      actor.walk = undefined;
+      actor.next = 1;
+      actor.waiting = actor.elapsed = 0;
+      actor.ready = actor.done = false;
+    }
+    return { scene, playback: { ...playback, request: undefined, blockedDoor: undefined,
+      actors: { ...playback.actors, [id]: actor } } };
+  }
+  if (playback.crowded) {
+    // The cat may have moved on while this request reached JS.
+    const near = Math.hypot(cat[0] - state.position[0], cat[2] - state.position[2]) < YIELD_DISTANCE;
+    const path = near ? stepClearOfCat(floor, state.position, neighbors, id) : undefined;
+    const actor = { ...state, checkIn: 1 };
+    if (path) {
+      // Preserve the activity clock. A person stays finished, and
+      // a dog interrupted mid-sniff can resume at the new spot.
+      const [p, q] = [path.at(-1)!, state.position];
+      const step = { ...trip, path, goal: p, facing: Math.atan2(q[0] - p[0], q[2] - p[2]) };
+      scene = { ...scene, trips: { ...scene.trips, [id]: step } };
+      actor.next = 1;
+      actor.ready = false;
+      actor.waiting = actor.attempts = 0;
+    }
+    return { scene, playback: { ...playback, request: undefined, crowded: undefined,
+      actors: { ...playback.actors, [id]: actor } } };
+  }
   const occupied = seatTaken(trip, cat, playback.actors.maple.position, playback.landing, strolling(playback.cat));
   // A cat in mid-air needs its landing kept free, not the cushion below it.
   const seated = playback.landing ? [playback.landing, ...neighbors.slice(1, -1)] : neighbors;
   const replacement = occupied ? anotherSeat(floor, id, trip, state.position, seated) : undefined;
   const planned = replacement ?? trip;
   if (playback.ahead && !occupied) {
-    const { index, point } = playback.ahead;
+    const { index, point, keepOrigin } = playback.ahead;
     neighbors[index] = point;
-    if (index === 0) neighbors.push([...point]);
+    if (index === 0) {
+      // A cat waiting to pass moves up as soon as there is room. Start
+      // the arc around its next step instead of its present place.
+      const x = state.position[0] - point[0], z = state.position[2] - point[2], gap = Math.hypot(x, z);
+      const step = inDoorLane(state.position) && gap > 1 ? DOOR_STEP / gap : 0;
+      neighbors.push(keepOrigin && id !== 'maple' ? cat : [point[0] + x * step, point[1], point[2] + z * step]);
+    }
   }
   const reroute = (from: Vec3) => {
-    const path = detour(floor, id, planned, from, neighbors);
+    let path = detour(floor, id, planned, from, neighbors);
     if (!path) return path;
+    if (playback.ahead && state.walk) path = openTurns(floor, id, planned, path, state.position, neighbors);
     // Once walkers have actually stopped nose to nose, a longer
     // route can be the only way out of a single-file room.
     if (settledCat(playback.cat) || (!playback.ahead && Math.hypot(cat[0] - from[0], cat[2] - from[2]) > 1.3))
@@ -293,7 +411,9 @@ function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Res
     if (redirected) {
       candidate = { ...planned, path: redirected.path };
       actor.walk = redirected.walk;
-    } else if (occupied || (!state.speed && !state.turn && !state.walk?.settle)) {
+    } else if (occupied || (id === 'maple' && trip.activity === 'sniff') || (!state.speed && !state.turn && !state.walk?.settle)) {
+      // The dog steers from its live position. Keep the current stride
+      // and heading so a new path still obeys the normal turn rate.
       const path = occupied ? replacement?.path : reroute(state.position);
       if (path || occupied) {
         candidate = path
@@ -427,10 +547,15 @@ function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Res
   const actor = { ...state, attempts: state.attempts + 1, waiting: petAtGoal ? -0.8 : 0 };
   const trips = { ...scene.trips };
   const actors = { ...playback.actors, [id]: actor };
-  // Something keeps standing where this person wanted to sit down. Take
-  // the other end of the sofa, or the nearest free seat.
-  const beside = !path && trip.sit && actor.attempts > 1 ? anotherSeat(floor, id, trip, state.position, neighbors) : undefined;
-  if (beside) path = beside.path;
+  // Only activities with interchangeable spots can move their destination.
+  let beside: Trip | undefined;
+  if (!path && actor.attempts > 1) {
+    if (trip.sit) beside = anotherSeat(floor, id, trip, state.position, neighbors);
+    else if (trip.activity === 'sweep' && !state.speed && !strolling(playback.cat) &&
+             Math.hypot(goal[0]-state.position[0], goal[2]-state.position[2]) < .75)
+      beside = nearbySweep(floor, trip, state.position, neighbors);
+    if (beside) path = beside.path;
+  }
   if (path && actor.attempts < 4) {
     trips[id] = { ...(beside ?? trip), path };
     actor.next = 1;
@@ -513,6 +638,41 @@ export function mealTiming(trip: Trip, elapsed: number) {
   return { phase, eaten, pause, done: t >= end };
 }
 
+// Sit and rise once. The mug rests between two sips and is picked up
+// again before standing. Close the hand before moving the cup each time.
+const coffeeDuration = 19;
+const deskDuration = 21;
+
+export function deskTiming(t: number) {
+  'worklet';
+  const edge = Math.min(t, deskDuration - t);
+  return { reach: smooth((edge - 2.45) / 0.94), stroke: smooth((edge - 3.42) / 0.63) };
+}
+
+export function coffeeTiming(t: number, mia: boolean) {
+  'worklet';
+  const edge = Math.min(t, coffeeDuration - t);
+  const carry = 1 - smooth((edge - 2) / 1.14);
+  const transfer = smooth((edge - 0.58) / 0.48) * smooth((1.85 - edge) / 0.48);
+  const free = smooth((edge - 1.55) / 0.67);
+  const first = t < 9.3;
+  const start = first ? 5 : 10.36;
+  const lips = start + (mia ? 1.16 : 1.29);
+  const lower = lips + (mia ? 0.66 : 0.85) + (first ? 0 : 0.13);
+  const down = lower + 1.21;
+  const lift = smooth((t - start) / (lips - start)) * smooth((down - t) / (down - lower));
+  const sip = Math.sin(Math.PI * smooth((t - lips) / (lower - lips))) ** 2;
+  const grip = Math.max(
+    1 - smooth((edge - 3.14) / 0.69),
+    smooth((t - start + 0.69) / 0.69) * smooth((down + 0.69 - t) / 0.69)
+  );
+  // Match the chest and neck motion baked into the middle of rest.
+  const phase = Math.PI * (0.5 + (t - 2) / (coffeeDuration - 4));
+  const breath = mia ? Math.sin(1.63 * phase + 0.73) : Math.sin(2 * phase);
+  const nod = 0.16 - 0.115 * sip;
+  return { carry, lift, sip, grip, breath, nod, transfer, free };
+}
+
 function extraSeconds(action: Trip['activity']) {
   'worklet';
   if (action === 'work') return 13;
@@ -523,16 +683,44 @@ function extraSeconds(action: Trip['activity']) {
 
 // The last quarter of the clip returns from the cushion or bath to
 // the exact standing mark. Start there even when interrupted mid-entry.
-function exitSample(trip: Trip, elapsed: number) {
+function exitSample(trip: Trip, elapsed: number, id: Resident) {
   'worklet';
   const [first, last] = trip.activity === 'bath' ? clips.bath : clips.rest;
-  const left = Math.max(0, (trip.rise ?? 0) - elapsed / 4.8);
+  let start = trip.rise ?? 0;
+  // Brake in the current direction, then accelerate out of the reversal.
+  // The area under each linear velocity ramp is half its duration.
+  if (trip.riseMomentum) {
+    const brake = id === 'mia' ? 0.17 : 0.12;
+    const t = Math.min(brake, elapsed);
+    start += (trip.riseMomentum * t * (1 - 0.5 * t / brake)) / 8;
+    const out = Math.max(0, elapsed - brake);
+    elapsed = out < 0.18 ? (out * out) / 0.36 : out - 0.09;
+  }
+  const u = start ? Math.min(1, elapsed / (4.8 * start)) : 1;
+  const lead = (id === 'mia' ? 0.26 : -0.32) * u * (1 - u);
+  const left = start * Math.max(0, 1 - u - lead);
   return { sample: (last - left * (last - first)) / 60, done: !left };
+}
+
+// Accelerate for the first fifth and brake over the last fifth.
+// The straight middle keeps a high arm from whipping past the shoulder.
+// Invert the displayed weight so a reversed blend needs no extra timer.
+function releaseFade(weight: number, step: number) {
+  'worklet';
+  const ramp = 0.2;
+  const speed = 1 / (1 - ramp);
+  const w = Math.min(weight, 1 - weight);
+  const t = w < (speed * ramp) / 2 ? Math.sqrt((2 * ramp * w) / speed) : ramp / 2 + w / speed;
+  const phase = (weight < 0.5 ? t : 1 - t) + step;
+  if (phase >= 1) return 1;
+  const u = Math.min(phase, 1 - phase);
+  const value = speed * (u < ramp ? (u * u) / (2 * ramp) : u - ramp / 2);
+  return phase < 0.5 ? value : 1 - value;
 }
 
 function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) {
   'worklet';
-  if (trip.rise) return exitSample(trip, elapsed);
+  if (trip.rise) return exitSample(trip, elapsed, id);
   const action = trip.activity;
   const job = trip.errand?.night;
   if (job) {
@@ -553,11 +741,12 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
     return { sample: 0, done: elapsed >= job.duration };
   }
   const hold = clips.take[1] / 60;
-  if (action === 'eat' && trip.dining && trip.sit) {
-    // Let both diners settle and finish two bites before rising. The
-    // seated loop drives the pelvis, with independent spoon timing.
-    const u = elapsed < 2 ? elapsed : elapsed < 14 ? 2 + (elapsed - 2) / 3 : elapsed - 8;
-    return { sample: elapsed >= 16 ? 0 : clips.rest[0] / 60 + u, done: elapsed >= 16 };
+  if (trip.sit && (trip.sit.mug || trip.desk || (action === 'eat' && trip.dining))) {
+    // Keep the two-second transfers and stretch only the seated loop.
+    const duration = trip.desk ? deskDuration : trip.sit.mug ? coffeeDuration : 16;
+    if (elapsed >= duration) return { sample: trip.sit.mug ? hold : 0, done: true };
+    const u = elapsed < 2 ? elapsed : elapsed < duration - 2 ? 2 + (4 * (elapsed - 2)) / (duration - 4) : 8 + elapsed - duration;
+    return { sample: clips.rest[0] / 60 + u, done: false };
   }
   if (action === 'eat') {
     const { phase, done } = mealTiming(trip, elapsed);
@@ -568,7 +757,7 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
     return { sample: trip.carrying ? hold : id === 'maple' ? elapsed % 3 : 0, done: elapsed > 0.2 };
   if (action === 'look' && id !== 'maple')
     return {
-      sample: trip.errand?.task?.action === 'tree' ? elapsed % 3 : 0,
+      sample: trip.errand?.gaze ? elapsed % 3 : 0,
       done: elapsed >= (id === 'alex' ? 2.8 : 2.16) + (trip.errand?.extra ?? 0),
     };
   if (action === 'shelf' && trip.errand?.task?.action === 'play') {
@@ -604,7 +793,7 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
   }
   // Only extend the active middle. A reader sits and stands once. People
   // don't keep putting down and picking up their laptop on every loop.
-  const extra = extraSeconds(action) + (trip.errand?.extra ?? 0);
+  const extra = trip.desk ? deskDuration - duration : extraSeconds(action) + (trip.errand?.extra ?? 0);
   if (night && (action === 'rest' || action === 'nap') && time > 3) time = 4 - Math.cos((time - 3) * 1.6);
   else if (extra) {
     const edge = duration * 0.25;
@@ -619,10 +808,28 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
       time = edge + (duration - 2 * edge) * fraction;
     }
   }
+  // Borrow a little time from the overhead hold. The hand starts
+  // coming down earlier without moving the end of the five-second clip.
+  if (action === 'stretch' && id !== 'maple') {
+    time += 0.19 * smooth((time - 2.45) / 1.01) * smooth((duration - time) / 1.54);
+  }
+  // A standalone wave is not a contact cue. Mia leads with a quicker
+  // lift and lingers at the wrist. Leave the greeting within talk intact.
+  if (action === 'wave' && id === 'mia') {
+    time = elapsed * 1.085;
+    time += 0.095 * smooth(time / 0.61) * smooth((duration - time) / 1.5);
+  }
+  if (action === 'talk' && id !== 'maple') time = conversationSample(id, time, trip.wave);
   if (action === 'talk' && trip.embrace && time >= duration) {
     const hug = (clips.hug[1] - clips.hug[0]) / 60;
     const done = time >= duration + hug;
-    return { sample: done ? 0 : clips.hug[0] / 60 + time - duration, done };
+    const t = time - duration;
+    // Keep the full embrace and final landing shared. The individual
+    // transfers have a different lead on approach and when stepping back.
+    const lead = id === 'mia' ? 0.085 : -0.055;
+    const enter = smooth(t / 0.55) * smooth((1.46 - t) / 0.68);
+    const leave = smooth((t - 3.04) / 0.8) * smooth((hug - t) / 0.52);
+    return { sample: done ? 0 : clips.hug[0] / 60 + t + lead * (enter - leave), done };
   }
   const done = time >= duration;
   let sample = action === 'put' ? end / 60 - time : start / 60 + time;
@@ -635,13 +842,25 @@ function sampleFrame(trip: Trip, elapsed: number, night: boolean, id: Resident) 
 
 // A full cup or plate needs a calmer stride, especially entering bends.
 // Keep the speed used to predict crossings in step with the walker.
-function approachPace(trip: Trip, id: Person) {
+type PaceFactors = { alex: number; mia: number };
+
+function approachPace(trip: Trip, id: Person, factors?: PaceFactors) {
   'worklet';
-  const base = baseWalkSpeed(id) * (trip.paceScale ?? 1);
+  const base = baseWalkSpeed(id) * (trip.paceScale ?? 1) * (factors?.[id] ?? 1);
   const item = trip.errand?.item;
   const careful = trip.carrying && (item === 'Mug' || item === 'Bowl' || item === 'PlateA' || item === 'PlateB');
   return careful ? base * 0.91 : base;
 }
+
+// Wait, look and idle show the same relaxed or carrying pose.
+function standing(clip: string) {
+  'worklet';
+  return clip === 'idle' || clip === 'wait' || clip === 'look';
+}
+
+// From rest the last few centimetres take less time than the blend into
+// the walk pose, so the walk would be cut off as soon as it appeared.
+const LAST_REACH = 0.045;
 
 function advanceResident(
   state: Motion,
@@ -654,7 +873,10 @@ function advanceResident(
   partnerTravelling: boolean,
   scene: Scene,
   yielding: boolean,
-  fall?: LeafFall
+  previousFrame: Playback,
+  peerExitAge: number,
+  fall?: LeafFall,
+  factors?: PaceFactors
 ): Motion {
   'worklet';
   const dog = id === 'maple';
@@ -683,6 +905,10 @@ function advanceResident(
   let sample = trip.carrying ? clips.take[1] / 60 : 0;
   let seated = 0,
     brace = 0;
+  let pairedEntry = state.pairedEntry;
+  let withdrawal = 0;
+  let exitAge = 0;
+  let seatLoop: Motion['seatLoop'];
   let feet: Feet | undefined;
   let fridge: Motion['fridge'];
   const target = yielding ? undefined : trip.path[next];
@@ -735,7 +961,19 @@ function advanceResident(
     const blocked = safe <= 0.001;
     waiting = blocked ? waiting + dt : 0;
     if (dog) {
-      speed = blocked || Math.abs(delta) > 0.84 ? 0 : Math.min(safe, 0.94, speed + dt * 2.4);
+      // Trot clear of a shared lane before the cat has to brake and
+      // pass twice. At a door, keep going even when already alongside.
+      const tx = position[0]-cat[0], tz = position[2]-cat[2];
+      const behind = tx*dx + tz*dz;
+      const runner = previousFrame.cat;
+      const followed = previousFrame.catFrame && trip.activity === 'sniff' && !state.aside &&
+        behind > -.55*left && tx*tx+tz*tz < 2.8**2 && (
+          (behind > .5*left && Math.abs(tx*dz - tz*dx) < .8*left && runner &&
+            runner.vx*dx + runner.vz*dz > 1.45*left) ||
+          APARTMENT_DOORS.some(door => Math.hypot(door[0]-target[0],door[2]-target[2]) < 1.25)
+        );
+      const pace = followed ? 1.45 : Math.max(.94, speed - dt*2.4);
+      speed = blocked || Math.abs(delta) > 0.84 ? 0 : Math.min(safe, pace, speed + dt * 2.4);
       const step = Math.min(speed * dt, left);
       if (step > 0) {
         position = [position[0] + (dx * step) / left, FLOOR_Y, position[2] + (dz * step) / left];
@@ -747,7 +985,7 @@ function advanceResident(
       const remaining = walk.length - walk.distance;
       // Keep short alternating steps at a walk through the transition
       // from a single transfer to a normal stride.
-      const straight = Math.min(approachPace(trip, id), 0.51 + 0.33 * smooth((walk.length - 0.39) / 0.48));
+      const straight = Math.min(approachPace(trip, id, factors), 0.51 + 0.33 * smooth((walk.length - 0.39) / 0.48));
       const curve = smooth((Math.abs(state.bend ?? 0) - 0.25) / 0.64);
       const pace = close?.pace ?? Math.max(speed - 1.6 * dt, straight - 0.18 * curve);
       // Integrate the braking envelope over the frame, including a stop
@@ -760,6 +998,11 @@ function advanceResident(
       const v = braking ? 0 : Math.min(pace, safe, speed + dv, Math.max(0, brake - dv));
       const step = braking ? 0 : Math.min(remaining, 0.5 * (speed + v) * dt);
       speed = v;
+      // Resumed almost at the mark. Finish from the standing pose, with
+      // the footprints of the walk guiding the shoes. After a brief hold
+      // the walk pose still dominates, so blend back into it.
+      const reaching =
+        walk.distance > 0 && remaining < LAST_REACH && standing(state.clip) && state.fade >= 0.5;
       const arrived = remaining - step < 1e-8 || (!braking && brake <= dv);
       walk = { ...walk, settle, distance: arrived ? walk.length : walk.distance + step };
       const pose = walkPose(trip, id, walk);
@@ -770,7 +1013,7 @@ function advanceResident(
       bend = pose.bend;
       preview = pose.preview;
       next = arrived ? walk.end + 1 : pose.next;
-      walking = !braking;
+      walking = !braking && !reaching;
       if (arrived) {
         speed = 0;
         walk = undefined;
@@ -791,7 +1034,11 @@ function advanceResident(
     if (ready && partnerReady) {
       // Sit down first, then wait with the meal for someone on their way.
       const waitToEat = trip.dining && partnerTravelling && elapsed >= 2.5 && elapsed < 2.7;
-      if (!waitToEat) elapsed += dt;
+      // Stop only this action clock. Preserve the bite, grip and dish owner
+      // through withdrawal and return while the other actors keep moving.
+      if (!dog && !done && trip.errand?.spot)
+        withdrawal = counterPause(trip, state.withdrawal, dt, cat, previousFrame.cat, previousFrame.landing);
+      if (!waitToEat && !withdrawal) elapsed += dt;
       // When one route is much longer, stay with the open book, desk
       // or bath. Insert whole cycles in the active middle, matching both
       // time and velocity at the join. Keep the real clock for handoffs.
@@ -800,6 +1047,7 @@ function advanceResident(
       if (
         !night &&
         !trip.errand?.night &&
+        !trip.desk &&
         (action === 'book' ||
           action === 'cook' ||
           action === 'work' ||
@@ -812,15 +1060,74 @@ function advanceResident(
         const [start, end] = clips[action];
         const middle = ((end - start) / 60 + extraSeconds(action)) / 2;
         const cycle = id === 'alex' ? 5.2 : 4.7;
-        if (partnerTravelling && !done && elapsed - extension >= middle) extension += cycle;
+        // A continuing sitter already owns a place. A partner leaving
+        // for an unrelated job must not extend that resident's rest.
+        const waitingOnSeat = action === 'rest' && (scene.sofaChat || scene.continuing?.[id]);
+        if (partnerTravelling && !waitingOnSeat && !done && elapsed - extension >= middle) extension += cycle;
         local = elapsed - extension;
         if (extension && local < middle)
           local = middle + (Math.sin(((local - middle) * 2 * Math.PI) / cycle) * cycle) / (2 * Math.PI);
+      }
+      // Keep the entry chosen on the first frame even if the other
+      // resident joins or leaves halfway through the weight transfer.
+      if (!state.elapsed) pairedEntry = action === 'rest' && !!scene.sofaChat;
+      if (id !== 'maple' && action === 'rest' && !trip.rise && !trip.sit?.mug && !trip.errand?.night &&
+          (pairedEntry || scene.sofaChat || scene.continuing?.[id])) {
+        if (local < 2 ? pairedEntry : scene.sofaChat) local = sofaSample(id, local);
+        // Keep a resident who sat first on the cushion through the reply.
+        // On a later order never reverse an already visible transfer.
+        const extra = trip.errand?.extra ?? 0;
+        if (state.elapsed && state.clip === 'rest' && state.sample >= clips.rest[0] / 60 + 2) {
+          const prior = state.seatLoop?.anchor ?? state.sample - clips.rest[0] / 60;
+          const peer = id === 'alex' ? 'mia' : 'alex';
+          const companion = scene.trips[peer];
+          // Two orders can lead to nearby chairs instead of one sofa.
+          // Give the second sitter time to settle there too.
+          const nearby = companion.activity === 'rest' && !companion.rise && trip.errand?.task &&
+            companion.errand?.task?.room === trip.errand.task.room && !previousFrame.actors[peer].done;
+          const shared = scene.sofaChat ? sofaSample(id, sofaClock(previousFrame, id) + dt)
+            : nearby && previousFrame.actors[peer].elapsed < 12 ? 0 : local;
+          // Invert the linear stretch in sampleFrame before limiting the
+          // step. A late join must never replay the descent or skip the rise.
+          const last = prior + extra * Math.min(1, (prior - 2) / 4);
+          const limit = Math.max(5.8 + extra, shared);
+          local = prior > 6 ? last + dt : Math.max(last, Math.min(last + dt, local, limit));
+          // Repeat only the breathing portion, never a step or a rise.
+          // The logical clock stays at the anchor. Return to that pose
+          // at zero speed before handing control back to the exit.
+          const held = prior <= 6 && last >= limit - 1e-6 && shared < last - 0.1;
+          if (held || state.seatLoop) {
+            const period = id === 'alex' ? 5.2 : 4.7;
+            const age = (state.seatLoop?.age ?? 0) + dt;
+            if (held || age < period) {
+              seatLoop = { anchor: prior, age: age % period };
+              local = last;
+            }
+          }
+          // A breathing loop can end on exactly the other actor's exit.
+          // Reserve the first part of the transfer for whoever starts it.
+          // Read the live peer age so even same-frame ties have one lead.
+          if (local > 6 + extra) {
+            const busy = scene.sofaChat && peerExitAge > 0 && peerExitAge < 0.76;
+            if (state.exitAge) exitAge = state.exitAge + dt;
+            else if (!busy) exitAge = local - 6 - extra;
+            local = 6 + extra + sofaRise(id, exitAge);
+          }
+        }
       }
       const stepIn = (action === 'take' || action === 'put') && trip.errand?.spot?.stepIn;
       const timing = stepIn ? fridgeTiming(stepIn, action === 'take', elapsed) : undefined;
       const frame = sampleFrame(trip, timing?.pickup ?? local, night, id);
       sample = frame.sample;
+      if (trip.riseMomentum && previousClip === 'rest' && fade < 1) {
+        // Continue the descending arm arc during braking. Freezing the
+        // source frame here would stop the wrists ahead of the pelvis.
+        previous = (clips.rest[0] + clips.rest[1]) / 60 - sample;
+      }
+      if (seatLoop) {
+        const phase = (2 * Math.PI * seatLoop.age) / (id === 'alex' ? 5.2 : 4.7);
+        sample -= 0.68 * (1 - Math.cos(phase));
+      }
       done = timing ? elapsed >= timing.duration : frame.done;
       if (!dog && stepIn && timing && !done) {
         const w = smooth(timing.step);
@@ -828,13 +1135,18 @@ function advanceResident(
         if (w > 0 && (w < 1 || stepIn.lean)) feet = fridgeFeet(id, stepIn, timing);
       }
       if (!done) clip = trip.activity === 'talk' && elapsed >= 8 ? 'hug' : trip.activity;
-      if (!dog && !done && trip.support && (trip.activity === 'book' || trip.activity === 'rest' || trip.dining)) {
+      // The scheduler starts the new route on the next frame. Keep the
+      // actual landing pose as its source instead of inserting one idle
+      // frame that would discard the visible hand position.
+      else if (trip.rise && scene.pendingCommand && action === 'rest') clip = 'rest';
+      if (!dog && !done && trip.support && (action === 'book' || action === 'rest' || trip.dining || trip.desk || trip.sit?.mug)) {
         const [start, end] = trip.activity === 'book' ? clips.book : clips.rest;
         if (trip.sit?.facing !== undefined && !trip.rise) {
           // The reading clip loops in the middle. Turn once after sitting
           // down and once before rising, even when the stay is extended.
           const duration = (end - start) / 60;
-          const stay = trip.dining ? 16 : duration + extraSeconds(action) + (trip.errand?.extra ?? 0);
+          const stay = trip.desk ? deskDuration : trip.sit.mug ? coffeeDuration :
+            trip.dining ? 16 : duration + extraSeconds(action) + (trip.errand?.extra ?? 0);
           const pivot = smooth((Math.min(local, stay - local) - (1.65 / 8) * duration) / 0.94);
           heading += angleDelta(trip.sit.facing - heading) * pivot;
         }
@@ -871,10 +1183,38 @@ function advanceResident(
     const [start, end] = clips.look;
     sample = start / 60 + ((clock * (id === 'alex' ? 0.79 : 0.91)) % ((end - start) / 60));
   }
-  if (clip !== state.clip || ready !== state.ready || done !== state.done) {
+  // Wait, look and idle share the same head-motion clock. Keep the
+  // outgoing raised pose if a fresh gesture starts during its return.
+  // Its first sample is neutral, so reversing the blend would snap
+  // the hand to the hip even when repeating the very same gesture.
+  const gesture = clip === 'wave' || clip === 'stretch';
+  const continuingRelease =
+    (free || gesture) &&
+    fade < 1 &&
+    (previousClip === 'wave' || previousClip === 'stretch') &&
+    (state.clip === 'wait' || state.clip === 'idle' || state.clip === 'look');
+  // A carried cup is only looked at briefly. Finish leaving the last step
+  // when look turns into idle, which shows the very same pose.
+  const hold = clips.take[1] / 60;
+  const continuingStep =
+    !dog &&
+    fade < 1 &&
+    standing(clip) &&
+    standing(state.clip) &&
+    (previousClip === 'walk' || previousClip === 'carry' || previousClip === 'turn') &&
+    (sample === hold) === (state.sample === hold);
+  // The walk may end while still blending in after a brief hold. Leave from
+  // that visible mix, not from the full walk pose.
+  const undoingStep =
+    !dog &&
+    (state.clip === 'walk' || state.clip === 'carry' || state.clip === 'turn') &&
+    standing(clip) &&
+    standing(state.previousClip) &&
+    (sample === hold) === (state.previous === hold);
+  if (!continuingRelease && !continuingStep && (clip !== state.clip || ready !== state.ready || done !== state.done)) {
     // Reverse the same pair in place. A new scene can introduce a third
     // clip immediately after a pickup, already at the shared grip pose.
-    const reversing = clip === state.previousClip;
+    const reversing = clip === state.previousClip || (undoingStep && state.fade < 1);
     if (reversing || state.fade >= 1 || state.clip !== 'idle' || !ready) {
       previous = state.sample;
       previousClip = state.clip;
@@ -883,12 +1223,38 @@ function advanceResident(
   }
   const strideBlend = clip === 'walk' || clip === 'carry' || previousClip === 'walk' || previousClip === 'carry';
   const pivotBlend = clip === 'turn' || previousClip === 'turn';
-  if (!dog && (strideBlend || pivotBlend) && fade < 1 && !walk?.settle && !state.walk?.settle) {
+  // Crossfades hold the last sample of the outgoing clip. A high hand
+  // has much farther to travel than one already resting at the hip.
+  // Use the lift envelope from gesture() without delaying a walk or grip.
+  let releaseTime = 0;
+  if ((free || gesture) && fade < 1 && (previousClip === 'wave' || previousClip === 'stretch')) {
+    const [start, end] = clips[previousClip];
+    const phase = (previous * 60 - start) / (end - start);
+    // Let a fully extended arm travel at close to its normal descent
+    // speed. The shorter reach covers less distance in the same arc.
+    const overhead = id === 'mia' ? 1.15 : 1.31;
+    releaseTime =
+      previousClip === 'wave'
+        ? 0.21 + 0.78 * smooth((phase - 0.04) / 0.32) * smooth((0.98 - phase) / 0.34)
+        : 0.21 + overhead * smooth((phase - 0.06) / 0.26) * smooth((0.96 - phase) / 0.31);
+    // The incoming gesture is already lifting its own arm. Complete
+    // the handoff in time for the first wave or the overhead hold.
+    if (gesture) {
+      const overlap = clip === 'wave' ? 0.76 : previousClip === 'stretch' ? 0.84 : 1.1;
+      releaseTime -= Math.max(0, releaseTime - overlap) * smooth(elapsed / 0.3);
+    }
+  }
+  if (releaseTime) fade = releaseFade(fade, dt / releaseTime);
+  else if (!dog && (strideBlend || pivotBlend) && fade < 1 && !walk?.settle && !state.walk?.settle) {
     // At full extension a linear drop of the pelvis bends the knee
     // abruptly. Recover time from the displayed smoothstep weight,
     // so an interrupted blend can still reverse from its visible pose.
     const time = 0.5 - Math.sin(Math.asin(1 - 2 * fade) / 3);
     fade = smooth(time + dt / (strideBlend ? 0.26 : 0.21));
+  } else if (!dog && fade < 1 && (clip === 'rest' || previousClip === 'rest' || clip === 'talk' || previousClip === 'talk')) {
+    // Soften the first and last frames of the seated/standing handoff.
+    // Keep the contact schedule and reverse from the displayed weight.
+    fade = releaseFade(fade, dt / (trip.riseMomentum ? 0.38 : 0.21));
   } else fade = Math.min(1, fade + dt / 0.21);
   if (!feet && !dog && fade < 1 && (previousClip === 'walk' || previousClip === 'carry'))
     feet = turnFeet(id, { start: heading, angle: 0, t: 0 });
@@ -902,6 +1268,13 @@ function advanceResident(
   // can happen partway through a gesture, while still beside the counter.
   const close = (trip.errand?.spot || trip.shelfEdge) && done;
   const atCounter = Math.max(0, Math.min(1, state.atCounter + (close ? dt : -dt) / 0.46));
+  // Raise a decoration above its shelf over the last steps, before the
+  // turn swings it in. Start at the pickup if it landed close by.
+  const loose = scene.inventory?.loose;
+  const raising = !!loose && trip.errand?.item === 'Loose' && trip.errand.loose === loose.key &&
+    (trip.carrying ? trip.activity === 'put' : trip.activity === 'take' && elapsed > 1.5) &&
+    Math.hypot(position[0] - loose.home.goal[0], position[2] - loose.home.goal[2]) < 1.15;
+  const hoist = Math.max(0, Math.min(1, state.hoist + (raising ? dt : -dt) / 0.8));
   const focus =
     !dog && (free || walking || state.focus.warning > 0)
       ? observe(state.focus, id, position, heading, others, dt, scene.sight, fall)
@@ -936,6 +1309,8 @@ function advanceResident(
     clock,
     relaxed,
     atCounter,
+    withdrawal,
+    hoist,
     phase,
     bend,
     preview,
@@ -953,6 +1328,10 @@ function advanceResident(
     feet,
     fridge,
     seated,
+    pairedEntry,
+    exitAge,
+    talkTime: clip === 'talk' ? elapsed : previousClip === 'talk' && fade < 1 ? state.talkTime : 0,
+    seatLoop,
     brace,
     clip,
     previousClip,
@@ -989,7 +1368,8 @@ function fetchBall(frame: Playback, scene: Scene, cat: Vec3, last?: Vec3): Vec3 
   }
   const dip = smooth((t - 2.45) / 0.33) * smooth((3.14 - t) / 0.32);
   if (frame.looseBall) {
-    maple.sample = t % 3;
+    // Mia's clock pauses while she steps aside.
+    maple.sample = maple.elapsed % 3;
     if (t >= 2.8 && last) return [last[0], Math.max(FLOOR_Y + 0.083, last[1] - 0.06), last[2]];
   } else {
     maple.position = p;
@@ -1037,7 +1417,7 @@ function fetchBall(frame: Playback, scene: Scene, cat: Vec3, last?: Vec3): Vec3 
 
 // A nearby project must fit in the other person's remaining journey.
 // Count the routed distance, including detours around furniture and pets.
-function timeAvailable(scene: Scene, actors: Playback['actors'], id: Person) {
+function timeAvailable(scene: Scene, actors: Playback['actors'], id: Person, factors?: PaceFactors) {
   'worklet';
   const peer = id === 'alex' ? 'mia' : 'alex';
   const other = actors[peer];
@@ -1061,6 +1441,7 @@ function timeAvailable(scene: Scene, actors: Playback['actors'], id: Person) {
   const action = job.activity === 'tidy' ? 'cook' : job.activity;
   const duration =
     job.errand?.night?.duration ??
+    (job.desk ? deskDuration : job.sit?.mug ? coffeeDuration : undefined) ??
     (action === 'put' || action === 'take'
       ? job.errand?.spot?.stepIn
         ? fridgeTiming(job.errand.spot.stepIn, action === 'take', 0).duration
@@ -1068,7 +1449,103 @@ function timeAvailable(scene: Scene, actors: Playback['actors'], id: Person) {
       : action === 'wait' || action === 'fetch'
         ? 0
         : (clips[action][1] - clips[action][0]) / 60 + extraSeconds(action));
-  return d / approachPace(job, peer) + Math.max(0, duration + other.extension - other.elapsed);
+  return d / approachPace(job, peer, factors) + Math.max(0, duration + other.extension - other.elapsed);
+}
+
+// How far inside the cat can be and still reach the door first. The dog
+// sets off at once and trots; a person has to turn before the first step.
+const DOOR_REACH = 4;
+const DOG_DOOR_REACH = 3.5;
+const DOOR_CLOSING = .05;
+const DOOR_LOOK = 1;
+const DOOR_BACKING = .5;
+// Everyone gives way this long. Only a cat still on its way to the door
+// can hold them for the extra seconds.
+const DOOR_WAIT = 3;
+const DOOR_EXTRA = 6;
+
+// Remember which way the cat was going through a short stop in traffic.
+function catCourse(state: Playback, tracked: Traffic, dt: number): Playback['course'] {
+  'worklet';
+  if (!state.cat) return;
+  if (catJumpCut(state.cat.point, tracked.point, dt)) return { x: 0, z: 0 };
+  const old = state.course ?? { x: tracked.vx, z: tracked.vz };
+  const keep = Math.exp(-dt);
+  return { x: tracked.vx + keep * (old.x - tracked.vx), z: tracked.vz + keep * (old.z - tracked.vz) };
+}
+
+// A walker starting outside a narrow doorway can leave the first stride
+// to an arriving cat. Keep the standing position clear of the opening.
+// Never interrupt a turn, a planted stride or a trip already under way.
+function giveWayAtDoor(actor: Motion, trip: Trip, tracked: Traffic, course: Playback['course'], seconds: number, late: boolean) {
+  'worklet';
+  const first = trip.path[1];
+  if (!first || actor.next !== 1 || actor.walk || actor.turn || actor.speed || actor.ready || actor.elapsed) return false;
+  const cat = tracked.point;
+  const end = trip.path[trip.path.length - 1];
+  for (const door of APARTMENT_DOORS) {
+    const gap = Math.hypot(actor.position[0]-door[0],actor.position[2]-door[2]);
+    // A metre away there is still room to pass someone beside the jamb.
+    if (gap < 1 || gap > 2.5) continue;
+    const dx = cat[0]-door[0], dz = cat[2]-door[2], d = Math.hypot(dx,dz);
+    // Maple can approach the exit sideways around a waiting resident.
+    // In that case the sniff target, not the first step, occupies the lane.
+    // Start yielding only for a cat already close to the crossing.
+    if (Math.hypot(first[0]-door[0],first[2]-door[2]) > .9 &&
+        (trip.activity !== 'sniff' || Math.hypot(end[0]-door[0],end[2]-door[2]) > 1.25 ||
+         (!actor.doorYield && d > 2.8))) continue;
+    const approaching = dx*(actor.position[0]-door[0]) + dz*(actor.position[2]-door[2]) < 0;
+    // Turning and walking through takes the resident about three seconds.
+    // A cat held up behind someone else still gets there first, so judge
+    // it by its recent course. A new trip starts with a look: a cat that
+    // has only paused isn't mistaken for one that is staying. Someone
+    // already waiting also lets it back up to get around another walker.
+    const least = actor.doorYield ? -DOOR_BACKING : seconds < DOOR_LOOK ? -DOOR_CLOSING : DOOR_CLOSING;
+    // A turn around a blocker can briefly take the cat sideways. Its
+    // current stride already points back to the door before the filtered
+    // course catches up. Extend only an existing yield during that turn.
+    const returning = actor.doorYield && -(dx*tracked.vx + dz*tracked.vz) > DOOR_CLOSING*d;
+    const circling = actor.doorYield && Math.hypot(tracked.vx, tracked.vz) > .15;
+    const closing = circling || returning || !course || -(dx*course.x + dz*course.z) > (late ? DOOR_CLOSING : least)*d;
+    // At timeout the cat may have just crossed the centre and still
+    // be turning past the jamb. Starting a walk now projects that turn
+    // straight down the aisle and sends the walker on a long detour.
+    if (late && !approaching && circling && d < .75 && trip.activity !== 'sniff') return true;
+    if (approaching && d < (trip.activity === 'sniff' ? DOG_DOOR_REACH : DOOR_REACH) && closing) return true;
+    // Let the walker depart as soon as the cat clears the near side.
+    if (!late && d < (approaching ? 2.2 : 1.25)) return true;
+  }
+  return false;
+}
+
+// Close enough to be what a waiting cat is waiting for.
+const CROWDED = 1.05;
+const YIELD_DISTANCE = 2;
+
+function blockingCat(id: Resident, point: Vec3, cat: Vec3, tracked: Traffic, done: boolean) {
+  'worklet';
+  const x = point[0] - cat[0], z = point[2] - cat[2];
+  const gap = Math.hypot(x, z);
+  if (gap < CROWDED && (tracked.stationary ?? 0) > (id === 'maple' ? .12 : .55)) return true;
+  // A finished resident can step clear before the cat brakes. Only
+  // react to a direct approach, not to a route passing alongside.
+  if (gap >= YIELD_DISTANCE) return false;
+  const speed = Math.hypot(tracked.vx, tracked.vz);
+  // An active sniff can move only at close quarters, on a direct
+  // collision course. Leave the dog alone when the cat runs past.
+  if (!done) return gap < CROWDED && speed > .4 && x*tracked.vx + z*tracked.vz > .7*speed &&
+    Math.abs(x*tracked.vz - z*tracked.vx) < .20*speed;
+  return speed > .4 && x*tracked.vx + z*tracked.vz > .8*speed &&
+    Math.abs(x*tracked.vz - z*tracked.vx) < (id === 'maple' ? .65 : .42)*speed;
+}
+
+// Stay put when seated or committed to a task, partner or piece of furniture.
+function freeToMove(trip: Trip, actor: Motion, dog: boolean) {
+  'worklet';
+  const errand = trip.errand;
+  return (dog ? trip.activity === 'sniff' : actor.done) && actor.ready && !actor.speed && !actor.walk && !actor.turn && !actor.seated && !actor.fridge &&
+    !trip.support && !trip.sit && !trip.rise && !trip.carrying && trip.activity !== 'take' &&
+    !errand?.spot && !errand?.night && !errand?.nextJob && errand?.task?.person !== 'both';
 }
 
 export function advanceScene(
@@ -1077,7 +1554,9 @@ export function advanceScene(
   seconds: number,
   cat: Vec3,
   fall?: LeafFall,
-  catLanding?: Vec3
+  catLanding?: Vec3,
+  factors?: PaceFactors,
+  trailSampleSeconds?: number
 ): Playback {
   'worklet';
   // JS can still be applying a furniture edit when a job ends. Keep the
@@ -1099,10 +1578,14 @@ export function advanceScene(
       (trips.alex.activity === 'talk' && trips.mia.activity === 'talk'));
   const play = trips.mia.activity === 'throw' && trips.maple.activity === 'fetch';
   const partnersReady = !paired || (actors.alex.ready && actors.mia.ready);
-  const playing = !play || (actors.mia.ready && actors.maple.ready);
+  // Mia can step aside after the throw. Keep the loose ball and Maple going.
+  const playing = !play || ((actors.mia.ready || actors.mia.done) && actors.maple.ready);
   let request: Playback['request'];
-  const tracked = trackedCat(state.cat, cat, dt);
+  const tracked = trackedCat(state.cat, cat, trailSampleSeconds ?? dt);
+  const course = catCourse(state, tracked, trailSampleSeconds ?? dt);
   let ahead: Playback['ahead'];
+  let blockedDoor: Vec3 | undefined;
+  let crowded: boolean | undefined;
   for (const id of residents) {
     const first = trips[id].yieldTo;
     const leader = first && actors[first];
@@ -1116,17 +1599,112 @@ export function advanceScene(
         Math.max(0.88, Math.hypot(origin[0] - trips[id].path[0][0], origin[2] - trips[id].path[0][2]));
     // Let the leader enter the aisle. Keep the follower's gaze, hands
     // and blend clock live while holding their route at the first step.
-    const yielding =
+    const moving = actors[id];
+    const aside = moving.aside;
+    // A queued resident may spend the entire initial crossing window
+    // waiting for the leader. Give them the same bounded opportunity
+    // to yield before they start their own first step.
+    const queueWindow = first ? (trips[id].yieldFrom ? 4.3 : 2.6) : 0;
+    const doorYield = !!trailSampleSeconds && (aside
+      ? moving.next === aside.next && state.seconds < aside.until &&
+        Math.hypot(cat[0] - aside.door[0], cat[2] - aside.door[2]) < 1.7
+      : (id !== 'maple' || trips[id].activity === 'sniff') &&
+        state.seconds < queueWindow + DOOR_WAIT + DOOR_EXTRA &&
+        giveWayAtDoor(moving, trips[id], tracked, course, state.seconds, state.seconds >= queueWindow + DOOR_WAIT));
+    // Two simultaneous departures can close both sides of the cat's
+    // escape lane. Let the walker take the first stride before Maple
+    // sets off towards the cat. Never interrupt an existing stride.
+    let waitForWalker = false;
+    if (trailSampleSeconds && id === 'maple' && trips.maple.activity === 'sniff' &&
+        state.seconds < 1.65 && moving.next === 1 && !moving.turn && !moving.speed && !moving.ready) {
+      const p = moving.position, goal = trips.maple.goal;
+      const dx = cat[0]-p[0], dz = cat[2]-p[2], gap = Math.hypot(dx,dz);
+      const x = goal[0]-p[0], z = goal[2]-p[2];
+      // If the cat is already alongside, release the dog after the
+      // first step. The normal crossing check can then steer it away.
+      waitForWalker = (state.seconds < .85 || gap > 1.3) && gap < 5.12 &&
+        dx*x+dz*z > .35*gap*Math.hypot(x,z) &&
+        [trips.alex, trips.mia].some(t => t.path.length > 1 &&
+          Math.hypot(p[0]-t.path[0][0],p[2]-t.path[0][2]) < 3.6);
+    }
+    const yielding = waitForWalker || doorYield || (
       !!leader &&
       !cleared &&
       !leader.ready &&
       !leader.done &&
-      state.seconds < (trips[id].yieldFrom ? 4.3 : 2.6) &&
+      state.seconds < queueWindow &&
       !actors[id].walk &&
       !actors[id].turn &&
       actors[id].next === 1 &&
-      !actors[id].ready;
-    const moving = actors[id];
+      !actors[id].ready);
+    // A dog that finished sniffing on the last tile in a doorway can
+    // start stepping out of the way as the cat approaches. Others wait
+    // for a confirmed stop so a passing cat doesn't disrupt an errand.
+    // Leave fixed blockers, seated residents and planted turns alone.
+    if (trailSampleSeconds && !request && !yielding && !aside && !moving.checkIn &&
+        !moving.speed && !moving.turn && !moving.seated && !trips[id].rise &&
+        (id === 'maple' ? trips[id].activity === 'sniff' : moving.next < trips[id].path.length) &&
+        // A detour can end at its first point when the door is blocked.
+        (moving.next > 1 || moving.waiting > 0 || (id === 'maple' && trips[id].path.length === 1 && moving.ready)) &&
+        cat[1] < FLOOR_Y + .1) {
+      const dx = moving.position[0] - cat[0], dz = moving.position[2] - cat[2];
+      const gap = Math.hypot(dx, dz);
+      const approaching = id === 'maple' && moving.next >= trips[id].path.length &&
+        gap < DOG_DOOR_REACH && dx*tracked.vx + dz*tracked.vz > .25*gap;
+      if (approaching || ((tracked.stationary ?? 0) > .12 && gap < 1.05)) {
+        for (const door of APARTMENT_DOORS) {
+          if (Math.hypot(moving.position[0] - door[0], moving.position[2] - door[2]) < (id === 'maple' ? 1.65 : 1) &&
+              Math.hypot(cat[0] - door[0], cat[2] - door[2]) < (approaching ? 2 : 1.6)) {
+            blockedDoor = door;
+            break;
+          }
+        }
+      }
+      if (blockedDoor) {
+        request = id;
+        continue;
+      }
+    }
+    // An idle resident may be standing on the flag itself.
+    if (trailSampleSeconds && !request && !yielding && !aside && !moving.checkIn && !catLanding &&
+        freeToMove(trips[id], moving, id === 'maple') && cat[1] < FLOOR_Y + .1 &&
+        blockingCat(id, moving.position, cat, tracked, moving.done)) {
+      let atDoor = false;
+      for (const door of APARTMENT_DOORS)
+        if (Math.hypot(moving.position[0] - door[0], moving.position[2] - door[2]) < 1) atDoor = true;
+      if (!atDoor) {
+        crowded = true;
+        request = id;
+        continue;
+      }
+    }
+    // At 3.5 + .95 m/s the animals close 3.2 m in .72 s. If the
+    // cat is still outside the dog's lane, steer before it enters.
+    // Once aligned, a long prediction tends to send the dog back
+    // across the approaching cat as it slows.
+    // Keep an active sidestep intact. Replanning towards the sniff target
+    // here can turn Maple back into the doorway before the cat passes.
+    if (trailSampleSeconds && id === 'maple' && !aside && trips[id].activity === 'sniff' &&
+        !request && !yielding && !moving.checkIn && !moving.waiting &&
+        moving.next < trips[id].path.length) {
+      const dx = moving.position[0] - cat[0], dz = moving.position[2] - cat[2];
+      const gap = Math.hypot(dx, dz);
+      let headOn = false;
+      if (moving.speed > 0 && gap < 3.7) {
+        const sin = Math.sin(moving.heading), cos = Math.cos(moving.heading);
+        const across = Math.abs(dx*cos - dz*sin);
+        headOn = sin*tracked.vx + cos*tracked.vz < -1.5 && (gap < 3.2 || across > .76);
+      }
+      // When both are braking, steer before they stop nose to nose.
+      const close = gap < 1.65 && (!moving.speed || Math.hypot(tracked.vx, tracked.vz) < (moving.speed < .5 ? .5 : .3));
+      if (headOn || close) {
+        ahead = crossing(trips[id], moving.next, moving.position, [tracked], .95, .76);
+        if (ahead) {
+          request = id;
+          continue;
+        }
+      }
+    }
     if (!yielding && id !== 'maple' && !trips[id].rise && !moving.elapsed && !request) {
       if (
         trips[id].errand?.night?.kind !== 'wake' &&
@@ -1148,7 +1726,10 @@ export function advanceScene(
           const rate = peer.speed / Math.max(0.01, Math.hypot(dx, dz));
           traffic.push({ point: trafficPoint(trips[key], peer), vx: dx * rate, vz: dz * rate });
         }
-        ahead = crossing(trips[id], moving.next, moving.position, traffic, approachPace(trips[id], id));
+        // The cat has to come back past a walker near the only way out.
+        // Give it a full lane there. In the open it can go around.
+        ahead = crossing(trips[id], moving.next, moving.position, traffic, approachPace(trips[id], id, factors),
+          trailSampleSeconds ? (inDoorLane(moving.position) ? .8 : .59) : undefined);
         if (ahead) request = id;
         actors[id] = { ...moving, checkIn: 0.14 };
       }
@@ -1165,7 +1746,7 @@ export function advanceScene(
     // other without performing the same weight transfer in lockstep.
     const peer = id === 'alex' ? 'mia' : 'alex';
     const follow =
-      (scene.sofaChat && paired && id === 'mia' && actors.alex.elapsed < 0.34) ||
+      (scene.sofaChat && paired && id === 'mia' && actors.alex.elapsed < SOFA_DELAY) ||
       (trips[id].secondDiner && paired && state.actors[peer].elapsed < 1.19) ||
       (id === 'maple' && trips.mia.activity === 'wave' && state.actors.mia.elapsed < 0.52);
     const reach = !moving.elapsed && fridgeStepPoint(trips[id]);
@@ -1197,7 +1778,10 @@ export function advanceScene(
       travelling || joining,
       scene,
       yielding,
-      fall
+      state,
+      actors[peer].exitAge,
+      fall,
+      factors
     );
     // A final look around the room is optional when a partner has
     // finished collecting the dishes. Finish the walk and glance before
@@ -1213,6 +1797,8 @@ export function advanceScene(
       !trips[peer].errand?.nextJob
     )
       motion.done = true;
+    if (doorYield) motion.doorYield = true;
+    if (aside && motion.next <= aside.next) motion.aside = aside;
     actors[id] = motion;
     if (!request && motion.waiting > (id === 'maple' ? 0.7 : id === 'mia' ? 0.88 : 1.2)) request = id;
   }
@@ -1223,10 +1809,17 @@ export function advanceScene(
   const inFlight = play && actors.mia.elapsed > 0 && !actors.mia.done;
   // An independent sniff or nap can end when the people leave. Only
   // wait for the dog's part of a shared activity.
+  // The greeting was aimed at the cat's original position. Once the
+  // cat has gone, don't keep both people waiting for an empty spot.
+  const greeting = trips.maple.goal;
+  const missedGreeting = trips.maple.activity === 'greet' &&
+    Math.hypot(cat[0]-greeting[0],cat[2]-greeting[2]) > 1.5 &&
+    Math.max(actors.alex.spareTime, actors.mia.spareTime) > 6 &&
+    Math.min(actors.alex.spareTime, actors.mia.spareTime) > 1;
   const finished =
     actors.alex.done &&
     actors.mia.done &&
-    (actors.maple.done ||
+    (actors.maple.done || missedGreeting ||
       (scene.independent !== undefined && !play && Math.min(actors.alex.spareTime, actors.mia.spareTime) > 2.4));
   // During a night command a sleeping partner keeps breathing and
   // never signals 'done'. Only the requested residents must finish.
@@ -1242,15 +1835,22 @@ export function advanceScene(
     scene.pendingCommand &&
     (['alex', 'mia'] as const).some((id) => {
       const job = trips[id].errand?.night;
-      return actors[id].done && !state.actors[id].done && (trips[id].rise || (job?.kind === 'wake' && job.quick));
+      return actors[id].done && !state.actors[id].done &&
+        (trips[id].rise || trips[id].errand?.item === 'Loose' || (job?.kind === 'wake' && job.quick));
     });
-  if (stoodUp || calledDone || (!request && nextJob && !inFlight) || finished || (!night && time > 75))
+  // An object on its way back to the shelf outlasts the usual scene.
+  const tidying = (['alex', 'mia'] as const).some((id) => trips[id].errand?.item === 'Loose' && !actors[id].done);
+  // Let someone making room for the cat plant both feet first.
+  const stepping = (crowded && request === 'maple') || (actors.maple.done && !actors.maple.ready) ||
+    (actors.alex.done && !actors.alex.ready) || (actors.mia.done && !actors.mia.ready);
+  if (stoodUp || (!night && time > (tidying ? 150 : 75)) || (!stepping && (calledDone || (!request && nextJob && !inFlight) || finished)))
     request = 'next';
-  const frame: Playback = { actors, request, seconds: time, cat: tracked, ahead, landing: catLanding };
+  const frame: Playback = { actors, request, seconds: time, cat: tracked, course, ahead, blockedDoor, crowded, landing: catLanding };
   // Only scheduled scenes have a queue that can accept an extra job.
   // Standalone animated scenes must finish both original clips.
   if (
     !request &&
+    !stepping &&
     scene.independent !== undefined &&
     !night &&
     !scene.overnight &&
@@ -1260,7 +1860,7 @@ export function advanceScene(
     actors.alex.done !== actors.mia.done
   ) {
     const id = actors.alex.done ? 'alex' : 'mia';
-    const seconds = timeAvailable(scene, actors, id);
+    const seconds = timeAvailable(scene, actors, id, factors);
     // Both are returning items. Once the first has put theirs away,
     // a short local activity fits while the other finishes the trip.
     const returning = trips.alex.activity === 'put' && trips.mia.activity === 'put';
@@ -1292,4 +1892,30 @@ export function advanceScene(
     frame.ball = fetchBall(frame, scene, cat, state.ball);
   }
   return frame;
+}
+
+// Keep pace with the cat's live trail clock during a slow frame. Each
+// collision check still spans at most 67 ms. A detour request from the
+// first half stops both steps until JS supplies the new household route.
+export function advanceTrailScene(
+  scene: Scene, state: Playback, seconds: number, cat: Vec3,
+  fall?: LeafFall, catLanding?: Vec3, factors?: PaceFactors
+) {
+  'worklet';
+  const dt = Math.min(1 / 8, seconds);
+  // Household runs before the cat. Its latest position therefore covers
+  // the *previous* frame, which can be much longer than the current one.
+  const sample = state.catFrame ?? dt;
+  let next: Playback;
+  if (dt <= .067) {
+    next = advanceScene(scene, state, dt, cat, fall, catLanding, factors, sample);
+  } else {
+    const from = state.cat?.point;
+    const mid: Vec3 = from && !catJumpCut(from, cat, sample)
+      ? [(from[0] + cat[0]) / 2, (from[1] + cat[1]) / 2, (from[2] + cat[2]) / 2] : cat;
+    const half = advanceScene(scene, state, dt / 2, mid, fall, catLanding, factors, sample / 2);
+    next = advanceScene(scene, half, dt / 2, cat, fall, catLanding, factors, sample / 2);
+  }
+  if (next !== state) next.catFrame = dt;
+  return next;
 }

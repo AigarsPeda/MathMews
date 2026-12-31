@@ -7,6 +7,15 @@ const {resolveTailContact}=load('@/utils/native-cat-contact');
 const rest={angle:0,axis:[0,1,0],blocked:false};
 const points=[[0,.5,0],[0,.7,-.2],[0,.9,-.3],[0,1.1,-.3]];
 const base={width:390,height:420,catScale:.5,radius:.52,home:[0,w.FLOOR_Y,0],objects:[]};
+// From the dining area the south edge is open, but the north partition
+// is solid on both sides of the bedroom door.
+const boundary = (x,z) => [0,.15,.3,.45].map(d=>[x,.5,z*(2.1+d)]);
+const dining = [0,0,0];
+assert.equal(resolveTailContact(boundary(0,1),base,rest,1/60,undefined,dining).angle,0);
+assert.equal(resolveTailContact(boundary(3.33,-1),base,rest,1/60,undefined,dining).angle,0);
+assert.ok(resolveTailContact(boundary(0,-1),base,rest,1/60,undefined,dining).angle>0);
+assert.ok(resolveTailContact(boundary(0,1),{...base,objects:[{solid:true,min:[-.1,.3,2.38],max:[.1,.8,2.6]}]},
+  rest,1/60,undefined,dining).angle>0,'Furniture in the opening still deflects the tail');
 const pinned={...base,objects:[{instanceId:'backrest',solid:true,collidable:true,movable:false,
   min:[-.1,.4,-.1],max:[.1,.6,.1]}]};
 assert.equal(resolveTailContact(points,pinned,rest,1/60).angle,0,'An immovable attachment cannot be cleared by rotating its tail');
@@ -39,6 +48,7 @@ assert.equal(boundReads,2,'Read each shared bound once per tail solve');
 
 const fixture=JSON.parse(fs.readFileSync('scripts/fixtures/rocking-chair-navigation.json'));
 const {STORE_PLACEMENT_SCALES}=load('@/constants/store-placement-scales');
+const {roomCatSize,roomObjectScale}=load('@/constants/room-scale');
 const names=['tailjoint0','tailjoint1','tailjoint2','tailjoint3','tailTip'];
 enableActorCrossfade();
 function pose(world,position,heading,clip,fps) {
@@ -61,12 +71,15 @@ function pose(world,position,heading,clip,fps) {
 for(const coat of ['orange','grey','white']) {
   openSkin(coat);
   // The white throw used to pin the tail root as the cat curled up at purchase size.
+  // Keep the original large preview fixture and exercise a new purchase
+  // with the cat and furniture at their actual apartment scales.
+  for(const [petSize,sizeScale,scale] of [[96,1,1.5],[roomCatSize(390),roomObjectScale(390),STORE_PLACEMENT_SCALES.sofaPoppy]])
   for(const wallFlipped of [false,true])for(const rotationDegrees of [0,30]) {
-    const world=w.buildNativeRoomWorld({width:390,height:420,petSize:96,sizeScale:1,toys:[],
+    const world=w.buildNativeRoomWorld({width:390,height:420,petSize,sizeScale,toys:[],
       decorations:[{instanceId:'sofa',decorationId:'sofaPoppy',offset:{x:0,y:0},
-        scale:STORE_PLACEMENT_SCALES.sofaPoppy,wallFlipped,rotationDegrees}]});
+        scale,wallFlipped,rotationDegrees}]});
     const sofa=world.objects[0];
-    const label=`sofaPoppy/${coat}/${wallFlipped}/${rotationDegrees}`;
+    const label=`sofaPoppy/${coat}/${petSize}/${wallFlipped}/${rotationDegrees}`;
     for(const {min,max} of sofa.collisionBoxes) {
       const center=min.map((v,i)=>(v+max[i])/2);
       assert.ok(resolveTailContact([center,sofa.seat],world,rest,1/60).blocked,`${label}: sofa parts remain solid`);

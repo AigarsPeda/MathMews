@@ -17,7 +17,9 @@ import { BackButtonLabel } from "@/components/ui/BackButtonLabel";
 import type { AppIconName } from "@/constants/app-icons";
 import { StorePreviewSheet, type StorePreviewItem } from "@/components/store/StorePreviewSheet";
 import { AppActionMenu } from "@/components/ui/AppActionMenu";
-import { getStoreGoalDetails } from "@/utils/store-goal";
+import { previewHomeRoom } from '@/utils/home-rooms';
+import type { HomeRoomId } from '@/constants/home-rooms';
+import { getStoreGoalDetails, starterSuggestion } from "@/utils/store-goal";
 import { GameHeaderStats } from "@/components/economy/GameHeaderStats";
 import { CatSkinStoreCard } from "@/components/store/CatSkinStoreCard";
 import { DecorationStoreCard } from "@/components/store/DecorationStoreCard";
@@ -146,8 +148,9 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
   const [activeTab, setActiveTab] = useState<StoreTab>(() => ROOM_TAB[pet.homeRoomId ?? "livingRoom"]);
   const [packGroup, setPackGroup] = useState<"rooms" | "collections">("rooms");
   const [ownedOnly, setOwnedOnly] = useState(false);
-  const [preview, setPreview] = useState<StorePreviewItem | null>(null);
+  const [preview, setPreview] = useState<(StorePreviewItem & { destination?: HomeRoomId }) | null>(null);
   const sales = getActiveStoreSales();
+  const suggestion = starterSuggestion(progress);
   const goal = getStoreGoalDetails(progress.storeGoal, wallet.coins, t);
   const [feedback, setFeedback] = useState<StoreFeedback | null>(null);
   const [feedbackVisible, setFeedbackVisible] = useState(false);
@@ -230,9 +233,9 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     handleTabChange(tab);
   }, [activeTab, handleTabChange]);
 
-  const openDecoration = useCallback((target?: RoomDecorationTarget) => {
+  const openDecoration = useCallback((target?: RoomDecorationTarget, destination = homeRoomId ?? "livingRoom") => {
     if (leavingForDecoration.current) return;
-    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, homeRoomId)) {
+    if (target?.kind === 'decoration' && !canPlaceInRoom(target.id, destination)) {
       setPreview(null);
       showFeedback('home', t('store.windowExteriorOnly'));
       return;
@@ -240,7 +243,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     leavingForDecoration.current = true;
     setPreview(null);
     markDecorationTiming('navigationRequested');
-    requestRoomDecoration(target, homeRoomId ?? "livingRoom");
+    requestRoomDecoration(target, destination);
     router.dismissTo("/");
   }, [homeRoomId, requestRoomDecoration, router, showFeedback, t]);
 
@@ -254,7 +257,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     router.replace("/");
   }, [recordInteraction, router]);
 
-  const buy = useCallback(async (item: Product, expectedPrice?: number) => {
+  const buy = useCallback(async (item: Product, expectedPrice?: number, destination?: HomeRoomId) => {
     const furniture = item.kind !== "room" && item.kind !== "skin";
     if (furniture) {
       if (leavingForDecoration.current || purchasingFurniture.current) return;
@@ -282,7 +285,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     }
 
     if (result === "purchased" || result === "queued") {
-      if (furniture) return openDecoration(item);
+      if (furniture) return openDecoration(item, destination);
       triggerHaptic();
       if (result === "queued") return showFeedback("coin", t("store.purchaseQueued"));
       if (item.kind === "room") {
@@ -459,6 +462,20 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
     equippedRoomId, equippedSkinId, equippedBedId, placedToys, placedDecorations,
     inventory, availabilityLabel, t, buy, place, remove, handleEquip, handleEquipSkin]);
 
+  function previewSuggestion() {
+    if (!suggestion) return;
+    if (suggestion.kind === 'pack') {
+      setPackGroup('rooms');
+      handleTabChange('packs');
+      return;
+    }
+    const { kind, id, room } = suggestion;
+    setPreview({
+      kind, id, name: t('store.decorationName.' + id), owned: false, destination: room,
+      onBuy: (cost, furnitureColor) => buy({ kind, id, furnitureColor }, cost, room),
+    });
+  }
+
   const previewStock = preview?.kind === 'decoration' ? modelStock(preview.id as CatDecorationId, inventory) : undefined;
   if (!isReady) {
     return (
@@ -546,6 +563,19 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
         </View>
         {goal ? <Text style={styles.goal}>{t("store.goalProgress", { name: goal.name, remaining: goal.remaining })}</Text> : null}
 
+        {suggestion && !ownedOnly && activeTab !== 'packs' && (
+          <View style={styles.suggestion}>
+            <Pressable testID="starter-suggestion" accessibilityRole="button" onPress={previewSuggestion} style={styles.suggestionLink}>
+              <AppIcon name={suggestion.kind === 'pack' ? 'cooking-pot' : suggestion.room === 'bathroom' ? 'bathtub' : 'sofa'} size={21} />
+              <Text style={styles.suggestionText}>{t('store.starterIdeas.' + suggestion.id)}</Text>
+              <AppIcon name="chevron-right" size={14} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('store.hideStarterIdeas')} style={styles.dismissSuggestion}
+              onPress={() => setProgress(current => ({ ...current, starterSuggestions: false }))}>
+              <Text style={styles.dismissText}>×</Text>
+            </Pressable>
+          </View>
+        )}
         <View style={styles.content}>
           <SlideInNotificationSlot
             visible={feedbackVisible}
@@ -561,7 +591,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
 
           {pendingPurchaseCount > 0 ? <Text style={styles.subtitle}>{t("store.pendingPurchases", { count: pendingPurchaseCount })}</Text> : null}
           {activeTab === "packs" ? (
-            <StorePacks group={packGroup} homeRoomNames={homeRoomNames} skinId={pet.catSkinId} worldClock={game.worldClock} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
+            <StorePacks group={packGroup} featured={suggestion?.kind === 'pack' ? suggestion.id : undefined} homeRoomNames={homeRoomNames} skinId={pet.catSkinId} worldClock={game.worldClock} applyRoomPack={game.applyRoomPack} onFurnished={() => router.dismissTo("/")}
               ownedOnly={ownedOnly} coins={wallet.coins} owned={progress.packsOwned}
               pendingIds={game.pendingPackIds} purchasePack={game.purchasePack} showFeedback={showFeedback} />
           ) : <FlatList<string>
@@ -591,7 +621,7 @@ const StoreContent = memo(function StoreContent({ game }: { game: ReturnType<typ
           if (preview.kind === "toy") place({ kind: "toy", id: preview.id as CatToyId });
           if (previewStock?.spare) place({ kind: "decoration", id: previewStock.spare, furnitureColor });
           if (preview.kind === "bed") place({ kind: "bed", id: preview.id as CatBedId, furnitureColor });
-        } : undefined} pet={pet} coins={wallet.coins} onClose={() => setPreview(null)} onSaveGoal={() => {
+        } : undefined} pet={preview?.destination ? previewHomeRoom(pet, preview.destination) : pet} coins={wallet.coins} onClose={() => setPreview(null)} onSaveGoal={() => {
         if (!preview) return;
         setProgress(current => ({ ...current, storeGoal: { kind: preview.kind, id: preview.id } }));
         setPreview(null);
@@ -616,6 +646,11 @@ const styles = StyleSheet.create({
   checkbox: { width: moderateScale(18), height: moderateScale(18), borderWidth: 1.5, borderColor: GameColors.textMuted, borderRadius: 3, alignItems: "center", justifyContent: "center" },
   filter: { flexDirection: "row", alignItems: "center", gap: moderateScale(6), minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderRadius: 12, backgroundColor: GameColors.card },
   filterText: { color: GameColors.text, fontSize: 14, fontWeight: "700" },
+  suggestion: { flexDirection: 'row', backgroundColor: '#E8FAF8', borderRadius: 12 },
+  suggestionLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingVertical: 6, minHeight: 44 },
+  suggestionText: { flex: 1, fontSize: 14, fontWeight: '600', color: GameColors.secondaryDark },
+  dismissSuggestion: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  dismissText: { fontSize: 23, color: GameColors.secondaryDark },
   goal: { color: GameColors.text, fontSize: 14 },
   loading: {
     flex: 1,

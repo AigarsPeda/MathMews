@@ -18,12 +18,33 @@ function turnCycles(angle: number, onCushion: boolean) {
   return Math.max(1, Math.ceil(Math.abs(angle) / sweep - 1e-6));
 }
 
-function turnTravel(progress: number) {
+export function turnTravel(progress: number) {
   'worklet';
   const t = Math.max(0, Math.min(1, progress)), ramp = .12;
   if (t < ramp) return t * t / (2 * ramp * (1 - ramp));
   if (t > 1 - ramp) return 1 - (1 - t) ** 2 / (2 * ramp * (1 - ramp));
   return (t - ramp / 2) / (1 - ramp);
+}
+
+// The vertical impulse is mgT plus the momentum absorbed at touchdown.
+// Blend ordinary turning with the integral of the half-sine impact pulse.
+export function landingPulse(vertical: number, seconds: number, paired=false) {
+  'worklet';
+  // Both wrists brace for the first part of a linked descent. Spread
+  // the change of heading over that support instead of waiting for
+  // peak impact. This changes neither the vertical pulse nor the yaw cap.
+  return (paired ? .27 : 1)*vertical/(vertical+9.81*seconds);
+}
+
+export function landingTravel(progress: number, pulse: number) {
+  'worklet';
+  return (1-pulse)*turnTravel(progress)+pulse*(1-Math.cos(Math.PI*progress))/2;
+}
+
+export function landingTurnCapacity(seconds: number, vertical: number, paired=false) {
+  const pulse=landingPulse(vertical,seconds,paired);
+  // Both curves peak at mid-stance. Limit the sum, in radians/second.
+  return seconds*4.74/((1-pulse)/.88+pulse*Math.PI/2);
 }
 
 // The paws and the body share angular progress, including the ease into and out of a turn.
@@ -56,10 +77,10 @@ export function catTurnPose(angle: number, progress: number, initialHead = 0, in
   };
 }
 
-function turnStep(angle: number, progress: number, paw: number, onCushion = false) {
+function turnStep(angle: number, progress: number, paw: number, onCushion = false, contactTravel?: number) {
   'worklet';
   const cycles = turnCycles(angle, onCushion);
-  const travel = bodyTravel(progress) * cycles;
+  const travel = (contactTravel ?? bodyTravel(progress)) * cycles;
   const cycle = Math.min(cycles - 1, Math.floor(travel));
   const lead = angle > 0 ? paw === 1 || paw === 2 : paw === 0 || paw === 3;
   const onset = (lead ? 0 : .5) + (paw >= 2 ? .035 : 0);
@@ -73,16 +94,16 @@ function turnStep(angle: number, progress: number, paw: number, onCushion = fals
   return { before, after, step, blend };
 }
 
-export function catTurnPawOrientation(angle: number, progress: number, paw: number, onCushion = false) {
+export function catTurnPawOrientation(angle: number, progress: number, paw: number, onCushion = false, contactTravel?: number) {
   'worklet';
-  const { before, after, step, blend } = turnStep(angle, progress, paw, onCushion);
+  const { before, after, step, blend } = turnStep(angle, progress, paw, onCushion, contactTravel);
   return { heading: before + (after - before) * blend, pitch: .24 * Math.sin(Math.PI * step) ** 2, settled: before === 0 ? blend : 1 };
 }
 
 /** Paw targets in the starting heading's frame, in left fore, right fore, left hind, right hind order. */
-export function catTurnPaw(neutral: Vec3, initial: Vec3, angle: number, progress: number, paw: number, onCushion = false): Vec3 {
+export function catTurnPaw(neutral: Vec3, initial: Vec3, angle: number, progress: number, paw: number, onCushion = false, contactTravel?: number): Vec3 {
   'worklet';
-  const { before, after, step, blend } = turnStep(angle, progress, paw, onCushion);
+  const { before, after, step, blend } = turnStep(angle, progress, paw, onCushion, contactTravel);
   const heading = before + (after - before) * blend;
   const c = Math.cos(heading), s = Math.sin(heading);
   // Sweep the paw around the planted pair. Carry the visible starting pose into its first lift.

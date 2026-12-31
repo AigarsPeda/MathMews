@@ -33,6 +33,7 @@ yarn-error.*
 # local env files
 .env
 .env*.local
+/supabase/.temp/
 
 # typescript
 *.tsbuildinfo
@@ -46,8 +47,6 @@ doc
 # Blender render intermediates and household previews
 assets/3d/frames/
 assets/3d/blender/
-/prototypes/household/standing.png
-/prototypes/household/portrait.png
 
 # Disposable compiler caches, Blender backups and raw QA captures
 __pycache__/

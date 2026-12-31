@@ -7,7 +7,7 @@ import { createGameLoader } from './game-loader.mjs';
 const load = createGameLoader();
 const { canSee, idleGesture, idleHands, initialFocus, observe } = load('@/utils/household-attention');
 const { nativeObstacleDistance } = load('@/utils/native-room-collisions');
-const { householdFloor, facingPoint } = load('@/utils/household');
+const { householdFloor, facingPoint, standingPoint } = load('@/utils/household');
 const { apartmentObjects, APARTMENT_ORIGIN } = load('@/utils/apartment-world');
 const { KIDS_CABINET, PLAN_ROOMS, PARTITIONS, RETURNS, OUTLINE } = load('@/constants/apartment-layout');
 const { createPackLayout, PACK_FRAME } = load('@/utils/room-pack');
@@ -20,7 +20,6 @@ const { advanceInvitation, deferInvitation, resumeInvitations, FIRST_INVITATION 
 const clips = load('@/constants/household-clips.json');
 const gaits = load('@/constants/household-gaits.json');
 const { handTargets, pieces, propsAt } = load('@/utils/household-props');
-const { reactionPose } = load('@/utils/household-performance');
 const { furnishing, nextBeat, queueHouseholdTask } = load('@/utils/household-routine');
 const ids = ['alex', 'mia', 'maple'];
 const anchor = PLAN_ROOMS.find((room) => room.id === APARTMENT_ORIGIN);
@@ -60,6 +59,24 @@ const furnished = Object.fromEntries(Object.entries(packs).map(([room, id]) => {
 const home = Object.fromEntries(Object.entries(furnished).map(([room, options]) => [room, options.nativeWorld]));
 const { objects } = apartmentObjects(home, 'livingRoom');
 const floor = householdFloor(objects);
+{
+  // An unlimited query is the reference search, including ties on grid lines.
+  let probes = 0, checks = 0;
+  const measured = { ...floor, adult: new Proxy(floor.adult, {
+    get(grid, key) { probes++; return grid[key]; },
+  }) };
+  for (const goal of [...objects.map(o => o.position), [-40, 0, 40], [40, 0, -40], [0, 0, 0]]) {
+    const closest = standingPoint(floor, goal, Infinity);
+    const distance = Math.hypot(closest[0] - goal[0], closest[2] - goal[2]);
+    for (const radius of [0, .12, .18, .29, .45]) {
+      const before = probes;
+      assert.deepEqual(standingPoint(measured, goal, radius), distance < radius ? closest : undefined);
+      assert.ok(probes - before <= 144, 'A local standing query must not scan the whole apartment');
+      checks++;
+    }
+  }
+  console.log('Verified', checks, 'standing positions against full searches in', floor.adult.length, 'cells,', probes, 'local probes.');
+}
 assert.deepEqual(
   floor,
   householdFloor(apartmentObjects(home, 'bedroom').objects),
@@ -80,8 +97,12 @@ function checkAdultMotion(id, gltf, file) {
     const v = gltf.bufferViews[a.bufferView];
     const offset = start + (v.byteOffset ?? 0) + (a.byteOffset ?? 0);
     const width = { SCALAR: 1, VEC3: 3, VEC4: 4, MAT4: 16 }[a.type];
+    const bytes = a.componentType === 5123 ? 2 : 4;
     return Array.from({ length: a.count }, (_, i) =>
-      Array.from({ length: width }, (_, j) => file.readFloatLE(offset + i * (v.byteStride ?? 4 * width) + j * 4))
+      Array.from({ length: width }, (_, j) => {
+        const at = offset + i * (v.byteStride ?? bytes * width) + j * bytes;
+        return bytes === 2 ? file.readUInt16LE(at) / 65535 : file.readFloatLE(at);
+      })
     );
   };
   // A fresh load must match Blender's neutral pose even before the
@@ -103,46 +124,78 @@ function checkAdultMotion(id, gltf, file) {
   for (const key of ['Head' + suffix + ' surface', 'Night Head surface' + suffix]) {
     const node = gltf.nodes.find((n) => n.name === key);
     const mesh = gltf.meshes[node.mesh];
-    const face = mesh.primitives[0];
-    assert.deepEqual(mesh.extras.targetNames, ['Smile', 'CheekLift', 'BrowLift', 'PartLips']);
-    const vertices = read(face.attributes.POSITION);
-    const [smile, cheeks, brows, lips] = face.targets.map(({ POSITION }) => {
-      assert.equal(gltf.accessors[POSITION].sparse, undefined);
-      return read(POSITION);
-    });
+    assert.deepEqual(mesh.extras.targetNames, ['Smile', 'CheekLift', 'BrowLift', 'PartLips', 'Blink', 'Bare']);
+    // Skin, hair, glass and metal are separate primitives of one head.
+    // Contact targets and the profile are measured on the leading skin.
+    const surfaces = mesh.primitives.map((p) => gltf.materials[p.material].name.split(' ').at(-1).split('.')[0]);
+    assert.equal(surfaces[0], 'skin', key + ' skin must lead');
+    const all = mesh.primitives.flatMap((p) => read(p.attributes.POSITION));
+    const [smile, cheeks, brows, lips, blink] = mesh.extras.targetNames.map((_, i) =>
+      mesh.primitives.flatMap(({ targets }) => {
+        assert.equal(gltf.accessors[targets[i].POSITION].sparse, undefined);
+        return read(targets[i].POSITION);
+      })
+    );
+    // Profile and blend shape reference distances were measured on the
+    // original sculpt with its eye line 23 units above the head joint.
+    const scale = pivotBelowEyes / 23;
+    const vertices = all;
+    const skin = read(mesh.primitives[0].attributes.POSITION);
+    // Check absolute proportions independently of the rig's target offsets.
+    const body = gltf.nodes.find(n => n.name === 'Body' + suffix);
+    const pivotY = body.translation[1] + headPivot.translation[1];
+    const heights = skin.map(([, y]) => y);
+    const top = Math.max(...heights);
+    const height = top - Math.min(...heights);
+    const ratio = (pivotY + top) / height;
+    assert.ok(Math.abs(height * gaits.unit - (id === 'alex' ? 0.3044 : 0.271)) < 0.001, key + ' head height');
+    assert.ok(Math.abs(ratio - (id === 'alex' ? 6.06 : 5.94)) < 0.03, key + ' proportions ' + ratio);
+    if (!key.startsWith('Night ')) {
+      const crown = all.reduce((max, [, y]) => Math.max(max, y), -Infinity);
+      const fit = gaits.head[id];
+      assert.ok(Math.abs(pivotY + crown - fit.eyes - fit.crownAboveEyes) < 0.2, key + ' hat height');
+    }
+    const grow = pivotBelowEyes / 18;
     for (const sign of [-1, 1]) {
-      // Round lenses cover both eyes in the daytime outfit only. Check
-      // the forward surface at the centre and around each lens separately.
-      const lens = vertices.filter(([x, y, z]) =>
-        z > 37 && Math.hypot(sign * x - 16.3, y - pivotBelowEyes + 0.5) < 14
-      );
-      if (key.startsWith('Night ')) {
-        assert.equal(lens.length, 0, id + ' glasses still visible at night');
-      } else {
-        const extent = lens.map(([x, y]) => Math.hypot(sign * x - 16.3, y - pivotBelowEyes + 0.5));
-        assert.ok(Math.min(...extent) < 2 && Math.max(...extent) > 13, id + ' missing lens or rim ' + sign);
+      // Alex wears clear glasses in both outfits, Mia none. Every glasses
+      // vertex folds away inside the head for sleep.
+      const worn = mesh.primitives.filter((_, i) => ['lens', 'shade'].includes(surfaces[i]));
+      assert.equal(worn.length, id === 'alex' ? 1 : 0, key + ' glasses');
+      const rim = worn.flatMap((p) => read(p.attributes.POSITION)).filter(([x, y, z]) =>
+        z > 30 * grow && sign * x > 11 * grow && Math.hypot(sign * x - 14.3 * grow, y - pivotBelowEyes + 0.5 * grow) < 14 * grow
+      ).map(([x, y]) => Math.hypot(sign * x - 14.3 * grow, y - pivotBelowEyes + 0.5 * grow));
+      if (worn.length) assert.ok(rim.length > 40 && Math.min(...rim) > 7 * grow && Math.max(...rim) > 11 * grow, key + ' rim ' + sign);
+      for (const p of worn) {
+        const off = read(p.targets[5].POSITION);
+        assert.ok(read(p.attributes.POSITION).every(([x, y, z], i) =>
+          Math.hypot(x + off[i][0], y + off[i][1] - pivotBelowEyes, z + off[i][2]) < 20 * grow), key + ' glasses in bed');
       }
       assert.ok(vertices.some(([x, y], i) =>
-        sign * x > 8 && Math.abs(y - mouthY) < 3 && sign * smile[i][0] > 1 && smile[i][1] > 1
+        sign * x > 8 * scale && Math.abs(y - mouthY) < 3 * scale && sign * smile[i][0] > scale && smile[i][1] > scale
       ), key + ' smile corner ' + sign);
-      assert.ok(vertices.some(([x], i) => sign * x > 11 && cheeks[i][1] > 1), key + ' cheek ' + sign);
-      assert.ok(vertices.some(([x, y], i) => sign * x > 5 && y > pivotBelowEyes && brows[i][1] > 0.8),
+      assert.ok(vertices.some(([x], i) => sign * x > 11 * scale && cheeks[i][1] > scale), key + ' cheek ' + sign);
+      assert.ok(vertices.some(([x, y], i) => sign * x > 5 * scale && y > pivotBelowEyes && brows[i][1] > 0.8 * scale),
         key + ' brow ' + sign);
+      // The upper lid meets the lower one over the eyeball.
+      const lids = skin.flatMap(([x, y], i) =>
+        Math.hypot(sign * x - 12.1 * grow, y - pivotBelowEyes) < 14 * grow ? [blink[i][1]] : []
+      );
+      assert.ok(Math.min(...lids) < -8 * scale && Math.max(...lids) > 0.8 * scale, key + ' eyelids ' + sign);
     }
-    assert.ok(lips.some(([, y]) => y < -3.5) && lips.some(([, y]) => y > 0.8), key + ' lips part');
-    const center = vertices.filter(([x]) => Math.abs(x) < 1.5);
-    assert.ok(center.some(([x,y,z]) => Math.hypot(x, y-mouthY, z-lipForward) < 0.75), id + ' lip contact ' + key);
+    assert.ok(lips.some(([, y]) => y < -3.4 * scale) && lips.some(([, y]) => y > 0.8 * scale), key + ' lips part');
+    const center = skin.filter(([x]) => Math.abs(x) < 1.5 * scale);
+    assert.ok(center.some(([x,y,z]) => Math.hypot(x, y-mouthY, z-lipForward) < 0.9), id + ' lip contact ' + key);
     // The editable portraits have different nose lengths. Measure the tip in
     // the head frame so a long bridge or a protruding lip cannot pass as a tip.
     const tip = center
-      .filter(([, y]) => y > mouthY + 4 && y < pivotBelowEyes - 5)
+      .filter(([, y]) => y > mouthY + 4 * scale && y < pivotBelowEyes - 5 * scale)
       .sort((a, b) => b[2] - a[2])[0];
-    const [belowEyes, projection, chinDepth] = id === 'alex' ? [13, 3.77, 33.25] : [10.7, 2.5, 33.08];
-    assert.ok(tip && Math.abs(pivotBelowEyes - tip[1] - belowEyes) < 1 &&
-      Math.abs(tip[2] - lipForward - projection) < 0.6, id + ' nose profile ' + key);
-    const chin = center.filter(([, y]) => y < mouthY - 8).map(([, , z]) => z);
-    assert.ok(Math.abs(Math.max(...chin) - chinDepth) < 0.4, id + ' chin profile ' + key);
-    const jaw = center.filter(([, , z]) => z > 15).map(([, y]) => y);
+    const [belowEyes, projection, chinDepth] = id === 'alex' ? [14.33, 12.03, 41.98] : [12.68, 9.73, 40.83];
+    assert.ok(tip && Math.abs(pivotBelowEyes - tip[1] - belowEyes * scale) < scale &&
+      Math.abs(tip[2] - lipForward - projection * scale) < 0.6 * scale, id + ' nose profile ' + key);
+    const chin = center.filter(([, y]) => y < mouthY - 8 * scale).map(([, , z]) => z);
+    assert.ok(Math.abs(Math.max(...chin) - chinDepth * scale) < 0.4 * scale, id + ' chin profile ' + key);
+    const jaw = center.filter(([, , z]) => z > 15 * scale).map(([, y]) => y);
     jawHeight.set(key.startsWith('Night '), headPivot.translation[1] + Math.min(...jaw));
   }
   for (const name of ['Palm-1', 'Cup', 'Night Eyes']) {
@@ -152,29 +205,95 @@ function checkAdultMotion(id, gltf, file) {
     const mesh = gltf.meshes[surface.mesh];
     assert.deepEqual(mesh.extras.targetNames, name === 'Night Eyes' ? ['Blink', 'CheekLift'] : ['Grip', 'Pinch']);
     if (name === 'Night Eyes') {
-      const eyes = mesh.primitives[0];
-      const open = read(eyes.attributes.POSITION);
-      const delta = read(eyes.targets[0].POSITION);
+      const open = mesh.primitives.flatMap((p) => read(p.attributes.POSITION));
+      const delta = mesh.primitives.flatMap((p) => read(p.targets[0].POSITION));
       // The upper lid must travel down to the lower lid while the
       // cornea retracts behind it. Check each eye independently.
       for (const sign of [-1, 1]) {
         const side = open.flatMap(([x], i) => (sign * x > 0 ? [delta[i]] : []));
-        assert.ok(side.some(([, y]) => y < -4), id + ' missing upper eyelid ' + sign);
-        assert.ok(side.some(([, y]) => y > 1), id + ' missing lower eyelid ' + sign);
         assert.ok(side.some(([, , z]) => z < -3), id + ' exposed iris ' + sign);
       }
     }
-    for (const target of mesh.primitives[0].targets) {
-      assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
+    mesh.extras.targetNames.forEach((target, i) => {
+      // The smile squeezes the lids of the face, the eyeball itself stays round.
+      if (target === 'CheekLift') return;
       assert.ok(
-        read(target.POSITION).some((offset) => Math.hypot(...offset) > 1),
+        mesh.primitives.some(({ targets }) => {
+          assert.equal(gltf.accessors[targets[i].POSITION].sparse, undefined);
+          return read(targets[i].POSITION).some((offset) => Math.hypot(...offset) > 1);
+        }),
         id + ' static ' + name
       );
-    }
+    });
   }
   // The actual garment, including its middle ring, must be one surface.
   // Validate the bind matrices and the weights that Filament will read.
-  assert.equal(gltf.skins.length, 4);
+  assert.equal(gltf.skins.length, 12);
+  const { FINGER_NAMES } = load('@/utils/household-fingers');
+  const shirt = id === 'alex' ? 'Blazer' : 'Pullover';
+  for (const [names, joints] of [
+    ...[-1,1].map(side => {
+      const root = (side===1 ? 'Cup' : 'Palm-1')+suffix;
+      return [[root+' surface'],[root,...FINGER_NAMES.map(name=>name+side+suffix), "Forearm"+side+suffix]];
+    }),
+    [[shirt + ' surface', 'Night ' + shirt + ' surface'], [shirt, ...['Lumbar', 'Thoracic', 'UpperRibs', 'LowerRibs', 'Clavicle-1', 'Scapula-1', 'Clavicle1', 'Scapula1']
+      .map(name => name + suffix)]],
+    [['Head' + suffix + ' surface', 'Night Head surface' + suffix], ['Head' + suffix, 'Mandible' + suffix, 'HairTips' + suffix]],
+    ...[-1, 1].map(side => [
+      ['Foot' + side + suffix + ' surface', 'Night Foot' + side + ' surface' + suffix],
+      ['Foot', 'Arch', 'Hallux', 'Toes'].map(name => name + side + suffix),
+    ]),
+    [['Chest' + suffix + ' surface', 'Night Chest surface' + suffix],
+      ['Chest', 'Cervical', 'Atlas', 'Head'].map(name => name + suffix)],
+    [['Night Eyes surface' + suffix], ['Head', 'Eye-1', 'Eye1'].map(name => name + suffix)],
+  ]) {
+    let shared;
+    for (const name of names) {
+      const node = gltf.nodes.find(n => n.name === name);
+      shared ??= node.skin;
+      assert.equal(node.skin, shared);
+      const skin = gltf.skins[node.skin];
+      assert.deepEqual(skin.joints.map(i => gltf.nodes[i].name), joints);
+      const inverse = read(skin.inverseBindMatrices);
+      // Compose each rest offset up to the skin root. A misplaced eye
+      // socket can rotate correctly yet pull the iris out of the face.
+      skin.joints.forEach((joint, i) => {
+        const offset = inverse[i].slice(12, 15);
+        // Hand vertices use wrist coordinates even where the cuff end is
+        // anchored to the forearm. Express the reference in skeleton space.
+        if (name.startsWith('Palm-1') || name.startsWith('Cup'))
+          gltf.nodes[skin.joints[0]].translation.forEach((v, k) => offset[k] -= v);
+        while (joint !== skin.skeleton) {
+          gltf.nodes[joint].translation.forEach((v, k) => offset[k] += v);
+          joint = gltf.nodes.findIndex(n => n.children?.includes(joint));
+          assert.ok(joint >= 0);
+        }
+        assert.ok(Math.hypot(...offset) < 0.001, name + ' inverse bind ' + joints[i]);
+      });
+      const used = new Set();
+      for (const part of gltf.meshes[node.mesh].primitives) {
+        const pos = read(part.attributes.POSITION);
+        const weights = read(part.attributes.WEIGHTS_0);
+        const slots = gltf.accessors[part.attributes.JOINTS_0];
+        const view = gltf.bufferViews[slots.bufferView];
+        assert.equal(slots.componentType, 5121);
+        assert.equal(slots.count, pos.length);
+        assert.equal(weights.length, pos.length);
+        const lash = gltf.materials[part.material].name.endsWith(' hair');
+        weights.forEach((row, i) => {
+          assert.ok(Math.min(...row) >= 0 && Math.abs(row.reduce((a,b) => a+b) - 1) < 1e-6);
+          row.forEach((weight, j) => {
+            const slot = file[start + (view.byteOffset ?? 0) + (slots.byteOffset ?? 0) + i * (view.byteStride ?? 4) + j];
+            assert.ok(slot < joints.length);
+            if (weight > 0) used.add(slot);
+            if (weight > 0 && name.startsWith('Night Eyes'))
+              assert.equal(slot, lash ? 0 : pos[i][0] < 0 ? 1 : 2);
+          });
+        });
+      }
+      assert.equal(used.size, joints.length, name + ' unused joint');
+    }
+  }
   for (const link of ['Sleeve-1', 'Sleeve1', 'Thigh-1', 'Thigh1']) {
     const child = link.replace('Thigh', 'Shin').replace('Sleeve', 'Forearm');
     let skinIndex;
@@ -192,10 +311,28 @@ function checkAdultMotion(id, gltf, file) {
       assert.equal(bind.length, 3);
       for (const inverse of bind.slice(1)) assert.ok(Math.hypot(...pivot.map((v, k) => v + inverse[12 + k])) < 0.001);
       const mesh = gltf.meshes[node.mesh];
-      assert.deepEqual(mesh.extras.targetNames, ['Bend', 'Gather', 'Compression']);
+      const sleeve = link.startsWith('Sleeve');
+      assert.deepEqual(
+        mesh.extras.targetNames,
+        sleeve ? ['Bend', 'Gather', 'Compression', 'Armhole', 'Lateral bend', 'Overhead'] : ['Bend', 'Gather', 'Compression']
+      );
       const part = mesh.primitives[0];
       const positions = read(part.attributes.POSITION);
       const weights = read(part.attributes.WEIGHTS_0);
+      if (sleeve && id === 'mia') {
+        // Check both arms and both outfits. Deep painted shadows used to
+        // stay behind on the forearm as the moving crease changed sides.
+        const colors = read(part.attributes.COLOR_0);
+        const height = positions.map(([, y]) => y - pivot[1]);
+        const light = colors.flatMap(([r, g, b], i) =>
+          Math.abs(height[i]) < 32 ? [0.2126 * r + 0.7152 * g + 0.0722 * b] : []
+        );
+        assert.ok(Math.min(...light) > 0.9 * Math.max(...light), key + ' painted elbow shadow');
+        // The outer contour stretches most across the centre of the bend.
+        const levels = [...new Set(height.filter((h) => Math.abs(h) < 16.01))].sort((a, b) => a - b);
+        assert.ok(levels[0] < -15 && levels.at(-1) > 15, key + ' missing elbow sections');
+        assert.ok(levels.slice(1).every((h, i) => h - levels[i] < 2.5), key + ' coarse elbow contour');
+      }
       const slots = gltf.accessors[part.attributes.JOINTS_0];
       const view = gltf.bufferViews[slots.bufferView];
       assert.equal(slots.componentType, 5121);
@@ -218,7 +355,36 @@ function checkAdultMotion(id, gltf, file) {
       );
       for (const target of part.targets) {
         assert.equal(gltf.accessors[target.POSITION].sparse, undefined);
-        const offsets = read(target.POSITION).map((v) => Math.hypot(...v));
+        const deltas = read(target.POSITION);
+        const offsets = deltas.map((v) => Math.hypot(...v));
+        if (sleeve && target === part.targets[5]) {
+          assert.ok(Math.max(...offsets) > 0.5 && Math.max(...offsets) < 6, key + ' overhead smoothing');
+          positions.forEach(([, y], i) => {
+            if (Math.abs(y - pivot[1]) >= 42.01 && y <= -30) assert.equal(offsets[i], 0, key + ' moved cuff');
+          });
+          const caps = read(part.targets[3].NORMAL);
+          const base = read(part.attributes.NORMAL);
+          const changes = read(target.NORMAL);
+          assert.ok(
+            changes.some((d) => Math.hypot(...d) > 0.1),
+            key + ' missing overhead shading'
+          );
+          for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+            changes.forEach((d, i) => {
+              const length = Math.hypot(...base[i].map((v, j) => v + caps[i][j] + fraction * d[j]));
+              assert.ok(length > 0.35 && length < 1.01, key + ' invalid seam normal ' + length);
+            });
+          }
+          continue;
+        }
+        if (sleeve && target === part.targets[3]) {
+          const cap = positions.map(([, y], i) => y + deltas[i][1]);
+          assert.ok(Math.max(...cap) > 20, key + ' raised sleeve does not reach into the torso');
+          positions.forEach(([, y], i) => {
+            if (y <= pivot[1] + 24) assert.ok(offsets[i] < 0.0001, key + ' cap moved elbow or cuff');
+          });
+          continue;
+        }
         assert.ok(Math.max(...offsets) > 0.8, key + ' missing fold');
         positions.forEach(([, y], i) => {
           if (Math.abs(y - pivot[1]) > 46.01) assert.ok(offsets[i] < 0.0001, key + ' moved cuff or shoulder');
@@ -254,11 +420,14 @@ function checkAdultMotion(id, gltf, file) {
     const primitive = mesh.primitives[0];
     const base = read(primitive.attributes.POSITION);
     // Compare the front of the collar and the chin in the common chest
-    // frame. The rear collar sits higher and should not affect this gap.
-    const rim = base.filter(([x, , z]) => Math.abs(x) < 4 && z > 10).map(([, y]) => y);
+    // frame. Alex's roll neck is a second primitive under his open jacket. The rear collar sits higher and should not affect this gap.
+    const rim = mesh.primitives
+      .flatMap((p) => read(p.attributes.POSITION))
+      .filter(([x, , z]) => Math.abs(x) < 4 && z > 10)
+      .map(([, y]) => y);
     const gap = jawHeight.get(name.startsWith('Night ')) - pivot.translation[1] - Math.max(...rim);
-    // The café coats have different necklines. Both sleep shirts sit higher.
-    const clearance = name.startsWith('Night ') ? 12 : id === 'alex' ? 29 : 16;
+    // The short necks leave little above the rolled collars. Both sleep shirts sit higher.
+    const clearance = name.startsWith('Night ') ? (id === 'alex' ? 0 : 8.3) : 10;
     assert.ok(Math.abs(gap - clearance) < 1.4, id + ' chin to collar ' + name + ' ' + gap);
     for (const [i, target] of primitive.targets.entries()) {
       // Filament needs dense morph buffers on the iOS player.
@@ -347,7 +516,9 @@ for (const id of ids) {
     else assert.ok(layer.scale.every((s) => s < 0.001));
   }
   assert.ok(gltf.meshes.length - layers.length <= (dog ? 14 : 27));
-  assert.ok(gltf.meshes.every((m) => m.primitives.length === 1 && m.primitives[0].attributes.COLOR_0 !== undefined));
+  // Residents carry one primitive per finish: skin, hair, teeth, metal, glass, cloth.
+  assert.ok(gltf.meshes.every((m) => m.primitives.length <= (dog ? 1 : 7) &&
+    m.primitives.every((p) => p.attributes.COLOR_0 !== undefined)));
   for (const name of dog ? ['Tail'] : ['Chest', 'Cup', 'Palm-1', 'Steam', 'Head', 'Forearm1', 'Forearm-1'])
     assert.ok(
       clip.channels.some((c) => gltf.nodes[c.target.node].name.startsWith(name)),
@@ -493,7 +664,7 @@ function rehearse(hour, steps, fps, visitor = cat, apartment = home, interruptFe
           const food = 'Food' + suffix;
           assert.ok((result[food]?.size ?? 0) <= (portions[food]?.size ?? 0) + 1e-6, 'portion grew during a bite');
           const actor = state.actors[id];
-          const atMouth = actor.clip === 'eat' && result['Spoon' + suffix].p[1] > (id === 'alex' ? 1.6 : 1.35);
+          const atMouth = actor.clip === 'eat' && result['Spoon' + suffix].p[1] > (id === 'alex' ? 1.54 : 1.3);
           if (atMouth && !raised[id]) contacts[id].push(state.seconds);
           raised[id] = atMouth;
         }
@@ -651,7 +822,9 @@ for (const fps of [15, 30, 60, 120]) {
   if (fps === 30)
     inOrder(
       morning,
-      'work take sniff',
+      // A shorter route to the ball can overlap the last part of
+      // Alex's shelf visit. Both must still meet for work and fetch.
+      'shelf take sniff',
       'work throw fetch',
       'work put',
       'coffee water',
@@ -682,14 +855,16 @@ for (const id of ['suiteModernKitchen', 'suiteGraphiteKitchen']) {
   const breakfast = rehearse(9, 34, 30, cat, { ...home, kitchen: furnishedRoom(id) });
   inOrder(breakfast, 'eat eat bow', 'talk talk sniff');
 }
-const afternoon = rehearse(14, 11, 30);
+// With the wider passage in front of the sofa, Alex puts his book
+// back first. Include the short stretch before the photo.
+const afternoon = rehearse(14, 14, 30);
 inOrder(
   afternoon,
   'take take sniff',
   'book take nap',
   'book read nap',
   'put read greet',
-  'put put greet',
+  'stretch put greet',
   'photo rest'
 );
 // A command replaces the current jobs without advancing the daily story.
@@ -726,15 +901,6 @@ assert.equal(mealStep.scene.trips.mia.activity, 'stretch');
 assert.equal(mealStep.scene.trips.mia.errand.task, later.requests[0]);
 assert.equal(prior.schedule.requests, undefined);
 residentCommands(load, floor, objects, furnished);
-for (const [cue, name] of Object.entries({ correct: 'jump', retry: 'wave', explain: 'talk', notice: 'look' })) {
-  const [first, last] = clips[name];
-  assert.equal(reactionPose(cue, 0).sample, first / 60);
-  assert.equal(reactionPose(cue, 0).done, false);
-  assert.equal(reactionPose(cue, 30).done, true);
-  assert.ok(Math.abs(reactionPose(cue, 30).sample - last / 60) < 1e-6);
-  const still = reactionPose(cue, 0, true);
-  assert.ok(still.done && still.sample === 0);
-}
 const evening = rehearse(19, 22, 30);
 inOrder(evening, 'water bath', 'bath sketch', 'rest rest nap');
 

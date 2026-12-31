@@ -1,6 +1,6 @@
 """Build the original cartoon cat and bake its game actions for mobile.
 
-The mesh and skeleton share one rest pose. Two-segment IK keeps planted paws
+The mesh and skeleton share one rest pose. Three-segment IK keeps planted paws
 at their targets while the body sits, walks or lands.
 """
 from pathlib import Path
@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 JUMP = __import__('json').loads((ROOT/'constants/cat-jump.json').read_text())
 from original_cat import create_cat as create_original_cat, EAR, join
 from cat_gaits import GAITS, pose_gait
+from cat_anatomy import CatAnatomy, TOES
 from box_play import arrival as box_arrival, build_box, pose_box, pose_box_cat
 from cat_acting import performance, meal_motion, hold
 from cat_playful import (build_butterfly, pose_butterfly, chase_insect, chase_tail,
@@ -141,10 +142,12 @@ def coat_pixels(points, skin):
     dark = np.maximum.reduce((forehead, band, ring, tip))*(1-ivory)
     coat, cream, stripe = [np.array(rgba(c)[:3]) for c in (COATS[skin], IVORY.get(skin, 'FFF5E5'), STRIPES[skin])]
     color = coat[None, :]*((1-dark)*(1-ivory))[:, None]+stripe[None, :]*dark[:, None]+cream[None, :]*ivory[:, None]
-    # Two short toe lines over the front of every mitten.
-    front_edge = leg_y-.226
-    toes = 1-ramp(.0045, .0105, np.min(np.abs(ax[:, None]-np.array([.167, .263])), axis=1))
-    toes *= ramp(front_edge-.004, front_edge+.012, y)*(1-ramp(front_edge+.085, front_edge+.125, y))*(1-ramp(.15, .19, z))*ramp(.012, .03, z)
+    # Three tapered grooves between the four digital lobes. The shorter
+    # outside toes start slightly behind the two middle toes.
+    dividers = np.array([.215+(a+b)*.5 for a,b in zip(TOES,TOES[1:])])
+    front_edge = leg_y-.248+.021*ramp(.02,.068,np.abs(ax-.215))
+    toes = 1-ramp(.003, .010, np.min(np.abs(ax[:, None]-dividers), axis=1))
+    toes *= ramp(front_edge-.003, front_edge+.013, y)*(1-ramp(front_edge+.080, front_edge+.123, y))*ramp(.028, .058, z)*(1-ramp(.145, .177, z))
     color = color*(1-.75*toes[:, None])+np.array(rgba('C9B8A6')[:3])*.75*toes[:, None]
     # Soft cheek blush under the outer corner of each eye.
     blush = .61*np.exp(-(((ax-.339)/.092)**2+((z-1.192)/.053)**2))*(1-ramp(-.74, -.62, y))
@@ -366,38 +369,69 @@ def joint_matrix(bone, position, rotation=None):
     return Matrix.Translation(position) @ rotation.to_4x4() @ bone.matrix_local.to_3x3().to_4x4()
 
 
-def limb_pose(bones, names, shoulder, toe, soft=0):
-    """Two-segment IK. `soft` is the extension below which the limb telescopes.
+def limb_pose(bones, names, shoulder, toe, soft=0, fold=0):
+    """Solve the elbow/knee and carpus/hock in the limb's bend plane.
 
-    A plush limb that is as thick as it is long cannot fold tightly: the
-    upper segment shears into a fin and the joint pinches. Resting poses
-    therefore keep a gentle bend at `soft` of full reach and draw the whole
-    limb in toward the body beyond that, leaving the mitten where it belongs.
-    The paw itself is never scaled.
+    Select distal flexion from reach and the recovery phase. The chord from
+    knee to paw then defines a second triangle with the femur and reach.
+    The two triangles share one pole, with the hock on the opposite side.
+    Only deep plush resting folds compress the chain. Pads keep their size.
     """
-    a, b, c = [bones[name].head_local for name in names]
-    upper, lower = (b-a).length, (c-b).length
+    rear = 'hindleg' in names[0]
+    distal = names[0][0]+('.hock' if rear else '.carpus')
+    chain = (names[0], names[1], distal, names[2])
+    a, b, d, c = [bones[name].head_local for name in chain]
+    upper, shin, foot = (b-a).length, (d-b).length, (c-d).length
     direction = toe-shoulder
     reach, scale = direction.length, 1
-    if soft and reach < soft*(upper+lower):
-        scale = max(.2, reach/(soft*(upper+lower)))
-        reach = soft*(upper+lower)
-    distance = max(abs(upper-lower)+.0001, min(reach, upper+lower-.0001))
+    # Keep authored contact envelopes for stretches, sitting and sleep.
+    envelope = .843 if rear else .808
+    if soft and reach < soft*envelope:
+        scale = max(.2, reach/(soft*envelope))
+        reach = soft*envelope
+    distance = min(reach, envelope-.0001)
     direction.normalize()
-    along = (upper*upper-lower*lower+distance*distance)/(2*distance)
-    # Stable anatomical poles keep elbows bending back and rear knees forward.
-    # Inferring a pole from an almost straight leg can flip during a stride.
-    bend = Vector((0, -1 if 'hindleg' in names[0] else 1, 0))
-    bend -= direction*bend.dot(direction)
-    if bend.length < .001:
-        bend = Vector((1, 0, 0))
-    elbow = shoulder+(direction*along+bend.normalized()*math.sqrt(max(0, upper*upper-along*along)))*scale
+    # Flexion increases under load. A swinging wrist folds more, then
+    # opens before contact. These are control curves in degrees.
+    angle = (keyed(distance, [(0, 45), (.34, 60), (.50, 84), (.64, 104), (.815, 130), (.843, 154)]) - 4*fold
+             if rear else keyed(distance, [(0, 111), (.56, 137), (.75, 163), (.81, 172)]) - 25*fold)
+    chord = math.sqrt(shin*shin+foot*foot-2*shin*foot*math.cos(math.radians(angle)))
+    # Unfold the distal joint first if needed to reach a planted target.
+    chord = max(chord, distance-upper+.001)
+    distance = max(abs(upper-chord)+.0001, distance)
+    along = (upper*upper-chord*chord+distance*distance)/(2*distance)
+    pole = Vector((0, -1 if rear else 1, 0))
+    pole -= direction*pole.dot(direction)
+    if pole.length < .001:
+        pole = Vector((1, 0, 0))
+    pole.normalize()
+    offset = math.sqrt(max(0, upper*upper-along*along))
+    elbow = shoulder+(direction*along+pole*offset)*scale
     toe = shoulder+direction*distance*scale
-    rotations = [(b-a).rotation_difference(elbow-shoulder).to_matrix(),
-                 (c-b).rotation_difference(toe-elbow).to_matrix(), Matrix.Identity(3)]
+    axis = (toe-elbow).normalized()
+    opposite = (pole*(distance-along)+direction*offset).normalized()
+    advance = (shin*shin-foot*foot+chord*chord)/(2*chord)
+    ankle = elbow+(axis*advance-opposite*math.sqrt(max(0, shin*shin-advance*advance)))*scale
     size = Matrix.Diagonal((scale, scale, scale, 1))
-    return {name: joint_matrix(bones[name], position, rotation) @ (Matrix.Identity(4) if name == names[2] else size)
-            for name, position, rotation in zip(names, (shoulder, elbow, toe), rotations)}
+    result = {names[2]: joint_matrix(bones[names[2]], toe)}
+    for name, start, end, rest in zip(chain, (shoulder, elbow, ankle), (elbow, ankle, toe), (b-a, d-b, c-d)):
+        result[name] = joint_matrix(bones[name], start, rest.rotation_difference(end-start).to_matrix()) @ size
+    return result
+
+
+def pose_scapulae(bones, desired):
+    """A floating blade rotates and glides on the ribs, ending at the shoulder."""
+    chest = desired['chest'] @ bones['chest'].matrix_local.inverted()
+    for side in ('L', 'R'):
+        blade = bones[side+'.scapula']
+        shoulder = desired[side+'.forelegjoint0'].translation
+        rest = blade.tail_local-blade.head_local
+        # The dorsal end follows part of the stride. Preserve blade length
+        # as the shoulder glides, including when the whole cat rolls over.
+        anchor = chest @ blade.head_local + .52*(shoulder-chest @ blade.tail_local)
+        base = chest.to_quaternion()
+        rotation = (base @ rest).rotation_difference(shoulder-anchor) @ base
+        desired[blade.name] = joint_matrix(blade, shoulder-rotation @ rest, rotation.to_matrix())
 
 
 RESTING_STATES = ('idle', 'idle2', 'blinkIdle', 'waiting', 'sit', 'blinkSit')
@@ -479,13 +513,11 @@ def pose(arm, driver, state, t, idle_controls):
     standing = 1 if jumping else 0 if state in ('sit', 'blinkSit', 'wash') or sleeping else 1
     seated = (1-standing)*(1-settle)
     bones = arm.data.bones
-    # Share of reach kept before a limb draws in, for the deep bends of a
-    # jump, a crawl under furniture and a cat packed into its box.
-    gathered = .86 if jumping else .80 if state == 'crawl' else 0
     # Sitting lowers the pelvis around the shoulders; normal idle is standing.
     eating_time = care_action_time(state, t)
     eating_lean = smooth_window(t, .025, .978, .14) if state == 'eating' else 0
-    origin = bones['pelvis'].head_local if state == 'eating' else (bones['L.forelegjoint0'].head_local+bones['R.forelegjoint0'].head_local)/2
+    # Pitch around the ribcage, independent of the shoulder blade height.
+    origin = bones['pelvis'].head_local if state == 'eating' else Vector((0, -.40, .79))
     lean = .045 if state == 'trot' else .075+.025*math.sin(t*math.tau) if state == 'run' else 0
     if jumping:
         crouch, landing, lean, fore_lift, fore_reach, rear_lift, rear_reach, gather = jump_pose(state, t, effort)
@@ -501,12 +533,14 @@ def pose(arm, driver, state, t, idle_controls):
         # pads, and carry the torso past forepaw contact before it settles.
         drive = keyed(t, [(0, 0), (.115, 0), (.22, 1), (.41, 0), (1, 0)])
         shift.y += .065*crouch - (.090 if state == 'jumpOff' else .060)*drive*effort
-    if state.startswith('walk') or state in ('crawl', 'turn', 'trot', 'run', 'rubLeft', 'rubRight'):
-        shift.z -= .045 if state.startswith('walk') or state in ('trot', 'run') else .07
-    if state in ('trot','run'):
-        # Leave enough bend for the hind paws at both stance extremes. The
-        # forward lean otherwise raises the hips beyond their reachable length.
-        shift.z -= .035 if state == 'trot' else .065
+    if state in GAITS:
+        # Keep the chest up in walk, then load the longer hind legs for a
+        # low, elastic run. Let the back rise once in suspended recovery.
+        shift.z -= {'walk': .009, 'trot': .032, 'run': .058}[state]
+        if state == 'run':
+            shift.z += .036*math.cos((t-.615)*math.tau)
+    elif state in ('crawl', 'turn', 'rubLeft', 'rubRight'):
+        shift.z -= .07
     if state == 'crawl':
         shift.z -= .20
     # A resting cat is never a statue: two slow breaths lift and fill the
@@ -541,10 +575,10 @@ def pose(arm, driver, state, t, idle_controls):
             return body @ Matrix.Translation(pivot) @ Matrix.Rotation(angle, 4, 'X') @ Matrix.Translation(-pivot)
         # Gather during the suspended recovery; lengthen into the fore landing.
         # Translation brings the haunch under the back without moving the paws.
-        fore_body = Matrix.Translation((0, .087*flex, -.020*flex)) @ bend_at('chest', .25*flex)
-        hind_body = Matrix.Translation((0, -.105*flex, .020*flex)) @ bend_at('pelvis', -.30*flex)
+        fore_body = Matrix.Translation((0, .108*flex, -.026*flex)) @ bend_at('chest', .25*flex)
+        hind_body = Matrix.Translation((0, -.130*flex, .026*flex)) @ bend_at('pelvis', -.30*flex)
         # Lift the middle of the back most when the hind legs tuck under it.
-        body = Matrix.Translation((0, 0, .082*flex+.039*flex*flex)) @ body
+        body = Matrix.Translation((0, 0, .105*flex+.045*flex*flex)) @ body
     if jumping:
         # The short torso bends through the gathering/impact, rather than
         # travelling as one rigid block. No axial twist or airborne yaw.
@@ -679,7 +713,7 @@ def pose(arm, driver, state, t, idle_controls):
                 spec = GAITS[gait]
                 local_phase = t-spec['offsets'][i + (2 if rear else 0)]
                 swing = math.sin(math.tau*(local_phase-spec['stance']/2))
-                shoulder.y += (.070 if rear else .068)*swing
+                shoulder.y += (.100 if rear else .111)*swing
                 shoulder.y += spec.get('spread', 0)*(1 if rear else -1)
             toe = bones[names[2]].head_local.copy()
             if seated:
@@ -717,7 +751,16 @@ def pose(arm, driver, state, t, idle_controls):
                 face = desired['head'] @ bones['head'].matrix_local.inverted()
                 pad = Vector((.10+.30*stroke, -.94+.25*stroke, 1.05+.37*stroke))
                 toe = toe.lerp(face @ pad, lift)
-            desired.update(limb_pose(bones, names, shoulder, toe, max(SEATED_HAUNCH*seated if rear else 0, .90*settle, gathered)))
+            fold = 0
+            if gait in GAITS:
+                recovery = max(0, (local_phase % 1-spec['stance'])/(1-spec['stance']))
+                fold = math.sin(math.pi*recovery)**2
+                if rear and gait == 'walk':
+                    shoulder.z += .018*fold
+            elif jumping:
+                fold = keyed(t, [(0, 0), (.24, 0), (.43, 1), (.62, 0), (1, 0)])*effort
+            desired.update(limb_pose(bones, names, shoulder, toe,
+                max(SEATED_HAUNCH*seated if rear else 0, .90*settle), fold))
             if state.startswith('walk') or state in ('trot', 'run'):
                 # Let the airborne paw curl, then open before contact. The
                 # driver already holds a level pad throughout the stance.
@@ -726,9 +769,8 @@ def pose(arm, driver, state, t, idle_controls):
             if jumping:
                 # Fold the wrists/hocks with the gathered legs. Unfold before
                 # reaching so the pads are level for their existing contacts.
-                fold = keyed(t, [(0, 0), (.24, 0), (.43, 1), (.62, 0), (1, 0)])
                 desired[names[2]] = joint_matrix(bones[names[2]], desired[names[2]].translation,
-                    Matrix.Rotation((.32 if rear else .46)*fold*effort, 3, 'X'))
+                    Matrix.Rotation((.32 if rear else .46)*fold, 3, 'X'))
             if acting and acting.get('wrists'):
                 desired[names[2]] = joint_matrix(bones[names[2]], desired[names[2]].translation, Matrix.Rotation(acting['wrists'][(2 if rear else 0)+i], 3, 'X'))
             if reaction and not rear and side == 'R' and reaction['wrist']:
@@ -917,6 +959,9 @@ def export_cats(scope, args, export):
             out.parent = arm
             exports.append(out)
         arm.animation_data_create()
+        anatomy = CatAnatomy(arm)
+        controls = [b for b in arm.pose.bones if b.name not in anatomy.rotations
+                    and b.name not in anatomy.scales and b.name != 'sacrum']
         # Denser keys keep planted toes from dipping between large knee/hip
         # rotations when glTF interpolates the baked bone quaternions.
         scene.render.fps = 60
@@ -928,6 +973,7 @@ def export_cats(scope, args, export):
                 t = frame/frames
                 driver['boxed'] = clip.startswith('box')
                 desired = pose(arm, driver, 'walk' if clip.startswith('walk') else clip, t, idle_controls)
+                pose_scapulae(arm.data.bones, desired)
                 if clip == 'chaseBug':
                     pose_butterfly(groups[clip], t)
                 elif clip.startswith('box') or clip == 'peekBox':
@@ -941,7 +987,14 @@ def export_cats(scope, args, export):
                     visible = category == clip or category == 'box1' and (clip.startswith('box') or clip == 'peekBox')
                     motion = obj.matrix_world @ bind.inverted_safe() if visible else Matrix.Diagonal((0, 0, 0, 1))
                     desired[name] = motion @ arm.data.bones[name].matrix_local
-                for bone in arm.pose.bones:
+                # The secondary chains use fixed local offsets. Only rotation
+                # or muscle scale changes, leaving the IK controls untouched.
+                anatomy.pose(desired, clip, t)
+                for bone in anatomy.rotations.values():
+                    bone.keyframe_insert(data_path='rotation_quaternion', frame=frame+1)
+                for bone in anatomy.scales.values():
+                    bone.keyframe_insert(data_path='scale', frame=frame+1)
+                for bone in controls:
                     parent = bone.parent
                     bone.matrix_basis = bone.bone.convert_local_to_pose(desired[bone.name], bone.bone.matrix_local,
                         parent_matrix=desired[parent.name] if parent else Matrix.Identity(4),

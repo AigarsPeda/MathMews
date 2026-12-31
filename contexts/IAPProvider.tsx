@@ -17,7 +17,7 @@ type IAPContextValue = {
 const IAPContext=createContext<IAPContextValue|null>(null);
 
 export function IAPProvider({children}:{children:ReactNode}) {
-  const {isAuthReady,userId,isPlatformAccountLinked}=useAuth();
+  const {isAuthReady,isAccountChanging,userId,isPlatformAccountLinked,platformRestoreProvider}=useAuth();
   const {refreshWallet,isWalletReady}=useGame();
   const [readyUser,setReadyUser]=useState<string|null>(null);
   const [configurationFailed,setConfigurationFailed]=useState(false);
@@ -30,8 +30,9 @@ export function IAPProvider({children}:{children:ReactNode}) {
   useLayoutEffect(()=>{userRef.current=userId;},[userId]);
   const nativeSupported=isRevenueCatSupported();
   const isSupported=nativeSupported && !configurationFailed;
-  const requiresAccountLink=getWalletEnvironment()==='production' && !isPlatformAccountLinked;
-  const isReady=isSupported && isAuthReady && !!userId && readyUser===userId && isWalletReady && !requiresAccountLink;
+  const requiresAccountLink=!isPlatformAccountLinked &&
+    (platformRestoreProvider==='apple' || getWalletEnvironment()==='production');
+  const isReady=isSupported && isAuthReady && !isAccountChanging && !!userId && readyUser===userId && isWalletReady && !requiresAccountLink;
   const refreshOfferings=useCallback(async()=>{
     if (!nativeSupported || !isAuthReady || !userId) return;
     try {

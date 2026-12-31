@@ -158,6 +158,29 @@ export function residentCommands(load, floor, objects, rooms) {
     assert.equal(assigned.targetId, target.id);
     return assigned;
   }
+  // Every option belongs to the thing that was tapped. Chores that suit any
+  // room are offered on a resident, not on a lamp or a bookcase.
+  for (const target of floor.targets) {
+    const actions = householdActions(target.room, floor, layout, stations, target.id);
+    assert.ok(!actions.includes('photo'), target.model);
+    assert.equal(actions.includes('sweep'), /rug|carpet|trash/i.test(target.model), target.model);
+  }
+  for (const [model, expected] of [
+    ['lampTableMushroom', ''],
+    ['shelfWood', 'dust read'],
+    ['windowOakWide', 'window'],
+    ['bathroomMirror', 'mirror'],
+    ['kitchenModernSinkSage', 'wipe drink'],
+    ['computerMacbookOpen', 'work'],
+    ['kidsSketchbook', 'sketch'],
+    ['livingFireplaceCream', 'fireplace'],
+    ['officeTrashFull', 'sweep'],
+  ]) {
+    const known = floor.targets.find((o) => o.model === model);
+    const target = known ?? { ...floor.targets[0], id: 'sample', model };
+    const world = known ? floor : { ...floor, targets: [...floor.targets, target] };
+    assert.equal(householdActions(target.room, world, layout, stations, target.id).join(' '), expected, model);
+  }
   const both = (model, action, which, world) => ['alex', 'mia'].map((person) => pick(model, action, person, which, world));
   for (const person of ['alex', 'mia']) {
     for (const [model, action, sequence] of [
@@ -180,6 +203,14 @@ export function residentCommands(load, floor, objects, rooms) {
       ['shelfWood', 'dust', 'shelf'],
       ['bedroomRug', 'workout', 'stretch jump jump jump stretch'],
       ['plantTallBlue', 'water', 'take water put'],
+      ['windowOakWide', 'window', 'look'],
+      ['bathroomMirror', 'mirror', 'look'],
+      ['officeClockAni', 'time', 'look'],
+      ['poster1', 'view', 'look'],
+      ['livingSpeaker', 'listen', 'look'],
+      ['kitchenModernSinkSage', 'wipe', 'shelf'],
+      ['kitchenModernSinkSage', 'drink', 'take coffee put'],
+      ['kitchenModernFridgeSage', 'drink', 'take coffee put'],
     ]) {
       const task = pick(model, action, person);
       assert.equal(drive(floor, [task]).get(task).join(' '), sequence);

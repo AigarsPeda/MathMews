@@ -22,7 +22,7 @@ export const PuzzleColors = {
   rewardSurface: "#FFF3BF",
   success: "#267324",
   successSurface: "#EEFBDE",
-  /** Lesson progress: matte Berry fill on a blush rail, with a paw badge at the front edge. */
+  /** Lesson progress: matte Berry fill on a blush rail. */
   progress: "#C32468",
   progressRail: "#F4E4EC",
   progressTick: "#E5C3D3",

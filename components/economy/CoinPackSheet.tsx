@@ -2,10 +2,13 @@ import { triggerHaptic } from "@/utils/haptics";
 import { ParentGateSheet } from "@/components/economy/ParentGateSheet";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { AppBottomSheet } from "@/components/ui/AppBottomSheet";
+import { AppleContinueButton } from "@/components/ui/AppleContinueButton";
 import type { CoinPackProductId } from "@/constants/iap-products";
 import { GameColors } from "@/constants/game";
 import { RestoreMenuContent } from "@/components/economy/RestoreMenuContent";
 import { useIAP } from "@/contexts/IAPProvider";
+import { useAuth } from "@/contexts/AuthProvider";
+import { useGameActions } from "@/contexts/GameProvider";
 import { moderateScale } from "@/utils/scale";
 import * as Haptics from "expo-haptics";
 import { useRouter } from 'expo-router';
@@ -28,6 +31,8 @@ type CoinPackSheetProps = {
 export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
   const { t } = useTranslation();
   const router = useRouter();
+  const { platformRestoreProvider, isPlatformAuthAvailable, isAuthReady, isAccountChanging, userId, protectProgress } = useAuth();
+  const { syncToCloud } = useGameActions();
   const {
     isReady,
     isSupported,
@@ -36,7 +41,9 @@ export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
     purchaseCoinPack,
     refreshOfferings,
   } = useIAP();
-  const [view, setView] = useState<"parent" | "coins" | "restore">(isSupported ? "parent" : "coins");
+  // Store availability can recover while this sheet is open. It must never
+  // count as a successful parent check.
+  const [view, setView] = useState<"parent" | "coins" | "restore">("parent");
   const [purchasingId, setPurchasingId] = useState<CoinPackProductId | null>(
     null,
   );
@@ -44,13 +51,14 @@ export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
   const [statusKind, setStatusKind] = useState<"error" | "info" | null>(
     null,
   );
+  const [linking, setLinking] = useState(false);
 
   const displayItems = coinPackCatalog;
 
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible); setStatusMessage(null); setStatusKind(null);
-    if (visible) setView(isSupported ? "parent" : "coins");
+    if (visible) setView("parent");
     if (!visible) setPurchasingId(null);
   }
   useEffect(() => { if (visible) void refreshOfferings(); }, [refreshOfferings, visible]);
@@ -105,6 +113,28 @@ export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
     setView("restore");
   }, []);
 
+  const linkGuest = async () => {
+    if (!visible || view !== "coins" || !requiresAccountLink || !isPlatformAuthAvailable ||
+        !isAuthReady || !userId || isAccountChanging || linking) return;
+    setLinking(true);
+    setStatusMessage(null);
+    try {
+      await syncToCloud();
+      // Link the current owner. Never restore another wallet or start a purchase here.
+      const result = await protectProgress();
+      if (!result.ok && !result.cancelled) {
+        setStatusKind("error");
+        setStatusMessage(t(result.error === "identity_already_exists"
+          ? "settings.account.alreadyLinked" : "settings.account.failed"));
+      }
+    } catch {
+      setStatusKind("error");
+      setStatusMessage(t("settings.account.failed"));
+    } finally {
+      setLinking(false);
+    }
+  };
+
   const isLoadingOfferings = visible && isSupported && !isReady;
 
   return (
@@ -134,6 +164,15 @@ export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
 
           {!isSupported ? (
             <Text style={styles.hint}>{t("iap.notAvailable")}</Text>
+          ) : linking || isAccountChanging ? (
+            <ActivityIndicator color={GameColors.primary} style={styles.loader} />
+          ) : requiresAccountLink && platformRestoreProvider === "apple" ? (
+            !isPlatformAuthAvailable ? <Text style={styles.hint}>{t("settings.account.unavailable")}</Text>
+              : !isAuthReady || !userId ? <Text style={styles.hint}>{t("onboarding.needsConnection")}</Text>
+              : <>
+                  <Text style={styles.hint}>{t("iap.linkApple")}</Text>
+                  <AppleContinueButton onPress={linkGuest} />
+                </>
           ) : requiresAccountLink ? (
             <>
               <Text style={styles.hint}>{t('iap.protectAccountFirst')}</Text>
@@ -212,6 +251,7 @@ export function CoinPackSheet({ visible, onClose }: CoinPackSheetProps) {
 
           <Pressable
             style={styles.restoreBtn}
+            disabled={linking || isAccountChanging}
             onPress={handleOpenRestoreMenu}
             accessibilityRole="button"
             accessibilityLabel={t("cloudRestore.openMenu")}

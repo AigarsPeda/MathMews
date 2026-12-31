@@ -1,5 +1,5 @@
 import { triggerHaptic } from "@/utils/haptics";
-import { PRIVACY_POLICY_URL } from "@/constants/legal";
+import { privacyPolicyUrl } from "@/constants/legal";
 import { ParentGateSheet } from '@/components/economy/ParentGateSheet';
 import { GameColors } from "@/constants/game";
 import { useLocale } from "@/contexts/LocaleProvider";
@@ -16,6 +16,7 @@ type PrivacyPolicyViewProps = {
 export function PrivacyPolicyView({ style }: PrivacyPolicyViewProps) {
   const { locale } = useLocale();
   const content = getPrivacyPolicyContent(locale);
+  const policyUrl = privacyPolicyUrl(locale);
   const [showParentGate,setShowParentGate] = useState(false);
 
   const handleViewOnline = useCallback(() => {
@@ -39,7 +40,7 @@ export function PrivacyPolicyView({ style }: PrivacyPolicyViewProps) {
       <View style={styles.footer}>
         <Text style={styles.updated}>{content.lastUpdatedLabel}</Text>
 
-        {PRIVACY_POLICY_URL ? <Pressable
+        {policyUrl ? <Pressable
           onPress={handleViewOnline}
           style={styles.onlineBtn}
           accessibilityRole="link"
@@ -50,7 +51,7 @@ export function PrivacyPolicyView({ style }: PrivacyPolicyViewProps) {
       </View>
       <ParentGateSheet visible={showParentGate} onClose={() => setShowParentGate(false)} onPass={() => {
         // Keep the sheet in place while Safari is presented, then dismiss it.
-        void openBrowserAsync(PRIVACY_POLICY_URL).catch(() => undefined).finally(() => setShowParentGate(false));
+        void openBrowserAsync(policyUrl).catch(() => undefined).finally(() => setShowParentGate(false));
       }}/>
     </View>
   );

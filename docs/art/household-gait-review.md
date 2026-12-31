@@ -4,13 +4,11 @@
 
 **Vispirms ieteiktu labot īso gājienu ritmu.** Pašlaik abi tēli 48 cm noiet apmēram par 0,6 sekundēm ātrāk nekā 47 cm. Turklāt garākajā ceļā katrs sper par vienu soli mazāk. Šī atšķirība rodas spēles soļu plānotājā. To var novērst, saglabājot esošos Blender modeļus.
 
-[Skatīties abu tēlu gaitas salīdzinājumu, 22 s](household-gait-review.mp4) · [Blender uzbūve](#kā-sagatavot-modeli-blenderī) · [Raksti un video](#ko-skatīties-un-lasīt) · [Pārbaudes atkārtošana](#kā-atkārtot-pārbaudi)
+Skatīties abu tēlu gaitas salīdzinājumu, 22 s · [Blender uzbūve](#kā-sagatavot-modeli-blenderī) · [Raksti un video](#ko-skatīties-un-lasīt) · [Pārbaudes atkārtošana](#kā-atkārtot-pārbaudi)
 
 Video sākumā abi iet 3,70 m normālā ātrumā. Pēc 6 sekundēm sākas 47 un 48 cm salīdzinājums palēninājumā. Pēc 10,5 sekundēm redzami 94 un 95 cm gājieni, bet pēc 15 sekundēm seko līkums un apgriešanās. Labajā augšējā stūrī ir katra izmēģinājuma laiks. Attēls veidots no spēles GLB modeļiem un simulētajām spēles pozām ar vienkāršotu apgaismojumu. Ierīcē spēles darbība nav filmēta.
 
 ## 1. Viens centimetrs maina soļu ritmu
-
-![Alekss un Mija vienlaikus sāk 47 un 48 cm gājienu. Pie 48 cm abi apstājas agrāk.](household-short-walk.webp)
 
 *Atskaņojums pusātrumā. Katrā pārī vispirms skaties uz apaviem, pēc tam uz rokām. Ap 1,08 s pēc testa pulksteņa abi 48 cm gājēji jau stāv, bet 47 cm gājēji vēl pārnes svaru.*
 
@@ -35,8 +33,6 @@ Pie 94 un 95 cm paliek viens gaitas režīms. [Plānotājs](../../utils/househol
 Šo izvēli pamato [pētījums par īsiem gājieniem](https://pubmed.ncbi.nlm.nih.gov/36779697/), kuros lielu daļu kustības aizņem paātrināšanās un bremzēšana. [Epic Games apraksta](https://dev.epicgames.com/documentation/unreal-engine/animation-in-lyra-sample-game-in-unreal-engine) piemēru, kā atsevišķi pielāgot animācijas laiku un soļa garumu. Konkrētie attālumi un problēmas lielums izmērīti BrainPet.
 
 ## 2. Garajā gājienā balsts ir stabils, atspēriens ir grūti saskatāms
-
-![Aleksa un Mijas gaitas fāzes no viena papēža kontakta līdz otras pēdas kontaktam](household-gait-poses.webp)
 
 Attēlā redzama puse cikla. Pilns cikls ilgst no vienas pēdas piezemēšanās līdz tās pašas pēdas nākamajai piezemēšanās reizei. Abu tēlu potītes profilā paiet viena otrai garām ap 29,6 % cikla. Iegurnis sasniedz augstāko punktu gandrīz vienlaikus. Tāpēc pozas, kurās kājas sakrīt un ķermenis paceļas, no sāniem ir grūti atšķirt.
 
@@ -67,7 +63,7 @@ Pie 44 % Alekss jau neizpilda projekta [pozu testa](../../scripts/check-househol
 
 ## Kā sagatavot modeli Blenderī
 
-Esošo uzbūvi var saglabāt. [Modeļu ģenerators](../../scripts/3d/household.py) veido nosauktus locītavu centrus ar `Empty` objektiem. [Eksportētājs](../../scripts/3d/household_motion.py#L1046) izveido piedurkņu un bikšu staru deformācijas saites. [Spēle](../../components/pet/native/NativeHousehold.tsx) pēc klipu sapludināšanas novieto pēdas, koriģē ķermeņa augšdaļu un atjaunina apģērbu. Studijas fails `standing.blend` rāda citu animāciju.
+Esošo uzbūvi var saglabāt. [Modeļu ģenerators](../../scripts/3d/cafe_models.py) veido nosauktus locītavu centrus ar `Empty` objektiem. [Eksportētājs](../../scripts/3d/household_motion.py#L1046) izveido piedurkņu un bikšu staru deformācijas saites. [Spēle](../../components/pet/native/NativeHousehold.tsx) pēc klipu sapludināšanas novieto pēdas, koriģē ķermeņa augšdaļu un atjaunina apģērbu. Studijas fails `standing.blend` rāda citu animāciju.
 
 | Daļa | Kā sagatavot un ko pārbaudīt |
 | --- | --- |

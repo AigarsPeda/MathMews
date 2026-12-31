@@ -20,6 +20,7 @@ const ENVIRONMENT = { uri: 'RNF_default_env_ibl.ktx' };
 
 export type Daylight = ISharedValue<{ daylight: number; transmission?: number }>;
 type Props = {
+  overheadLight?: boolean;
   clock: WorldClock; active: boolean; lightning?: ISharedValue<number>;
   curtainProgress?: ISharedValue<CurtainProgress>; objects?: NativeRoomObject[];
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
@@ -28,7 +29,7 @@ type Props = {
   renderSurroundings?: (level: Daylight) => React.ReactNode;
 };
 
-export function NativeWorldLighting({ viewport, clock, active, objects = [], editingObject, curtainProgress, lightning, origin, rugs, reduceMotion = false, renderSurroundings }: Props) {
+export function NativeWorldLighting({ overheadLight = false, viewport, clock, active, objects = [], editingObject, curtainProgress, lightning, origin, rugs, reduceMotion = false, renderSurroundings }: Props) {
   const bays = useMemo(() => origin ? [...GLASS_BAYS, DINING_SKYLIGHT].map(bay => ({
     ...bay, position: relativePoint(bay.position, origin),
   })) : [], [origin]);
@@ -42,8 +43,10 @@ export function NativeWorldLighting({ viewport, clock, active, objects = [], edi
   // In the apartment, light enters through the windows and skylight.
   // Use the directional light as fill instead of casting a second set of
   // shadows across every room. Standalone previews keep their sun map.
+  // A steeper key and diffuse fill soften the airborne silhouette on
+  // the two walls behind the shelf exercise.
   const sun = useLightEntity(lightManager, { type: 'directional', intensity: 1000,
-    direction: origin ? [-.22, -1, -.92] : [-1, -1, -1], castShadows: !origin && lightManager.shadowMapsSupported === true });
+    direction: origin ? [-.22, -1, -.92] : overheadLight ? [-.68, -1, -.68] : [-1, -1, -1], castShadows: !origin && lightManager.shadowMapsSupported === true });
   // One broad skylight in a fixed position above the plan. A room-local
   // fill would follow the player and brighten the floor after every snap.
   const fillScale = origin ? 6 : 1;
@@ -72,15 +75,15 @@ export function NativeWorldLighting({ viewport, clock, active, objects = [], edi
     const color: [number, number, number] = [.48 + .52 * next + .1 * warmth, .58 + .38 * next - .12 * warmth, 1 - .1 * next - .38 * warmth];
     // Clouds scatter direct sunlight. Keep the furniture legible under
     // overcast skies while reducing the contrast of directional shadows.
-    const diffuse = origin ? 1 - clouds : 0;
+    const diffuse = origin ? 1 - clouds : overheadLight ? .18 : 0;
     lightManager.setIntensity(sun, (1000 + 99_000 * next) * clouds * (1 - 1.38 * diffuse));
     lightManager.setIntensity(fill, (10_000 + 5_000_000 * next) * clouds * fillScale * (1 + 1.6 * diffuse));
     lightManager.setColor(sun, color);
     lightManager.setColor(fill, color);
-  }, [active, target, transmission, level, lightManager, sun, fill, fillScale, origin]);
+  }, [active, target, transmission, level, lightManager, sun, fill, fillScale, origin, overheadLight]);
   // Load the environment once. Changing its intensity would reload native textures.
   return <>
-    <EnvironmentalLight source={ENVIRONMENT} intensity={2200}/>
+    <EnvironmentalLight source={ENVIRONMENT} intensity={overheadLight ? 18500 : 2200}/>
     {origin && <NativeFloorWeather origin={origin} weather={weather} daylight={level} lightning={lightning}
       windows={windows} rugs={rugs} editingObject={editingObject} curtainProgress={curtainProgress}
       active={active} reduceMotion={reduceMotion}/>}

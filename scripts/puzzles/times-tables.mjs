@@ -54,6 +54,9 @@ function helpFor(a, b, missing) {
   return (missing ? 'factor_' : 'times_') + (useFives ? 'fives' : 'fours');
 }
 
+// Keep each picture uniform and stable across retries, languages and the worked solution.
+const counters = ['ball', 'cookie', 'shell', 'mouse', 'star', 'leaf', 'book'];
+
 function task(a, b, format, seed) {
   const missing = format === 'factor', total = a * b, answer = missing ? b : total;
   // Offer nearby table entries, varying the rank of the correct answer.
@@ -67,7 +70,7 @@ function task(a, b, format, seed) {
     question: W(`${a} × ? = ${total}. Which factor is missing?`, `${a} × ? = ${total}. Kura reizinātāja trūkst?`, `${a} × ? = ${total}. Какой множитель пропущен?`), hint: factorHint };
   const question = W(`What is ${a} × ${b}?`, `Cik ir ${a} × ${b}?`, `Сколько будет ${a} × ${b}?`);
   const result = { ...common, type: 'multiple_choice', question, choices, hint: productHint,
-    taskVisual: { kind: 'array', rows: a, columns: b, object: 'star', table: true } };
+    taskVisual: { kind: 'array', rows: a, columns: b, object: counters[seed % counters.length], table: true } };
   if (format === 'write') result.response = { kind: 'write', answer: String(answer), format: 'number' };
   if (format === 'yes' || format === 'no') result.response = { kind: 'judge', isCorrect: format === 'yes',
     proposed: format === 'yes' ? String(answer) : choices[(correctIndex + 1 + seed % 2) % 3] };

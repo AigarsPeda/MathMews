@@ -11,26 +11,26 @@ import { WALL_MOUNT_PLANE, WALL_PLACEMENT_MIN, WALL_PLACEMENT_MAX, WALL_PLACEMEN
 import { FLOOR_Y, projectWorld, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-world';
 import { ROOM_PLACEMENT_MAX, ROOM_PLACEMENT_MIN, roomPlacementStatus, type RoomPlacementFeedback } from '@/utils/room-item-placement';
 
-function line(path: ReturnType<typeof Skia.Path.Make>, points: Vec3[], width: number, height: number, close = false) {
+function line(path: ReturnType<typeof Skia.Path.Make>, points: Vec3[], width: number, height: number, topDown: boolean, close = false) {
   points.forEach((p, i) => {
-    const point = projectWorld(p, width), x = point.x + width / 2, y = point.y + height / 2;
+    const point = projectWorld(p, width, topDown), x = point.x + width / 2, y = point.y + height / 2;
     if (i === 0) path.moveTo(x, y); else path.lineTo(x, y);
   });
   if (close) path.close();
 }
 /** Live placement diagnostics stay visible outside the finger's contact area. */
-export function RoomPlacementOverlay({ world, feedback, visible = true, dragMotion, dragBase }: {
-  world: NativeRoomWorld; feedback: RoomPlacementFeedback; visible?: boolean;
+export function RoomPlacementOverlay({ world, feedback, topDown = false, visible = true, dragMotion, dragBase }: {
+  world: NativeRoomWorld; feedback: RoomPlacementFeedback; topDown?: boolean; visible?: boolean;
   dragMotion?: SharedValue<RoomDragMotion>; dragBase?: SharedValue<RoomDragBase | undefined>;
 }) {
   const { t } = useTranslation();
   const paths = useMemo(() => {
     const blockers = Skia.Path.Make(), edges = Skia.Path.Make();
-    const edgeLine = (points: Vec3[]) => line(edges, points, world.width, world.height);
+    const edgeLine = (points: Vec3[]) => line(edges, points, world.width, world.height, topDown);
     for (const blocker of feedback.blockers) for (const corners of blocker.boxes) {
-      line(blockers, corners.slice(0, 4), world.width, world.height, true);
-      line(blockers, corners.slice(4), world.width, world.height, true);
-      for (let i = 0; i < 4; i++) line(blockers, [corners[i], corners[i + 4]], world.width, world.height);
+      line(blockers, corners.slice(0, 4), world.width, world.height, topDown, true);
+      line(blockers, corners.slice(4), world.width, world.height, topDown, true);
+      for (let i = 0; i < 4; i++) line(blockers, [corners[i], corners[i + 4]], world.width, world.height, topDown);
     }
     const floor = feedback.candidate.wallAxis === undefined;
     const lo = floor ? ROOM_PLACEMENT_MIN : WALL_PLACEMENT_MIN, hi = floor ? ROOM_PLACEMENT_MAX : feedback.candidate.wallEnd ?? WALL_PLACEMENT_MAX;
@@ -52,16 +52,16 @@ export function RoomPlacementOverlay({ world, feedback, visible = true, dragMoti
       }
     }
     return {blockers,edges};
-  },[world.width,world.height,feedback]);
+  },[world.width,world.height,feedback,topDown]);
   const candidate = feedback.candidate;
   const width = world.width, height = world.height;
   const pose = useDerivedValue(() => {
     const base = dragBase?.get(), motion = dragMotion?.get();
     const live = base && motion?.active && motion.moved && base.session === motion.session;
     const object = live ? base.object : candidate;
-    const delta = live ? roomDragDelta(motion.x - base.x, motion.y - base.y, width, object.wallAxis) : [0, 0, 0];
+    const delta = live ? roomDragDelta(motion.x - base.x, motion.y - base.y, width, object.wallAxis, base.topDown) : [0, 0, 0];
     const label = projectWorld([(object.min[0] + object.max[0]) / 2 + delta[0], object.max[1] + .08 + delta[1],
-      (object.min[2] + object.max[2]) / 2 + delta[2]], width);
+      (object.min[2] + object.max[2]) / 2 + delta[2]], width, topDown);
     return label;
   });
   const labelWidth = moderateScale(128);

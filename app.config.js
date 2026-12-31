@@ -6,6 +6,9 @@ module.exports = ({ config }) => {
     if (process.env.EAS_BUILD_PROFILE==='production' && process.env.EXPO_PUBLIC_APP_ENVIRONMENT!=='production') {
       throw new Error('The production build must use production data. Use store-sandbox for billing tests.');
     }
+    if (process.env.EAS_BUILD_PROFILE==='store-sandbox' && process.env.EXPO_PUBLIC_APP_ENVIRONMENT!=='sandbox') {
+      throw new Error('The store-sandbox build must use sandbox data. Set EXPO_PUBLIC_APP_ENVIRONMENT=sandbox.');
+    }
   }
   return ({
   ...config,

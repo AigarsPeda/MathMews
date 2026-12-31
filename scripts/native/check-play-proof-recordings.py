@@ -116,8 +116,7 @@ def frame_checks(audit, screen, failures, pending, dock_scrolls):
                 failures.add(f'Frame {index} missing locked answer')
             continue
         ceiling = controls or result
-        # A dense XL proof can put the dock inside the same ScrollView as the board.
-        # Each row must still fit inside the measured dock and viewport width.
+        # On dense XL boards the answer and replay scroll, while the result stays below the viewport.
         dock = first('scrolling-dock')
         scroll = first('scroll')
         boundary = screen
@@ -128,13 +127,15 @@ def frame_checks(audit, screen, failures, pending, dock_scrolls):
                 boundary = (max(dock[0], scroll[0]), max(dock[1], scroll[1]), min(dock[2], scroll[2]), dock[3])
             if not inside(scroll, screen):
                 failures.add(f'Frame {index} invalid scrollable dock')
-            if any(box and not inside(box, scroll) for box in (answer, controls, result)):
+            if result and result[1] < scroll[3] - 1:
+                failures.add(f'Frame {index} result overlaps the scrolling proof')
+            if any(box and not inside(box, scroll) for box in (answer, controls)):
                 pending.add('Scroll to the controls and activate the result action on device')
-        if not result or not inside(answer, boundary) or not inside(result, boundary):
+        if not result or not inside(answer, boundary) or not inside(result, screen):
             failures.add(f'Frame {index} result or answer outside its container')
-        if ceiling and answer[3] > ceiling[1] + 1:
+        if ceiling and (controls or not dock_scrolls) and answer[3] > ceiling[1] + 1:
             failures.add(f'Frame {index} answer overlaps controls')
-        if controls and result and (not inside(controls, boundary) or controls[3] > result[1] + 1):
+        if controls and result and (not inside(controls, boundary) or (not dock_scrolls and controls[3] > result[1] + 1)):
             failures.add(f'Frame {index} controls overlap result or screen edge')
         proof_lane = (*screen[:3], answer[1])
         for name in ('model', 'detail', 'caption', 'equation'):

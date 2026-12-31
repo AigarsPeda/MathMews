@@ -155,7 +155,9 @@ function runPlayback(scene, hz, stall) {
   }
   assert.equal(frame, scene.frames);
   assert.equal(elapsed, times.at(-1));
-  assert.ok(wall >= times.at(-1) + stall - 50, scene.id + ' replay too early');
+  // The stall swallows what was left of the frame on screen.
+  const shown = Math.max(50, times[cue - 2] - times[cue - 3]);
+  assert.ok(wall >= times.at(-1) + stall - shown - 1000 / hz, scene.id + ' replay too early');
   tick({ timeSincePreviousFrame: 1000 });
   assert.equal(ended, 1);
   assert.equal(replies, scene.followUpFrame ? 1 : 0, scene.id);
@@ -215,8 +217,8 @@ const challenge = { ...last, challengeComplete: true };
 assert.equal(selectScene(challenge).moment, 'challenge');
 assert.equal(selectScene({ ...challenge, correct: false }).moment, 'retry');
 
-const specialDays = new Map([[3, 'kamoli'], [5, 'pankukas'], [7, 'margrietinas'], [10, 'cipari'],
-  [14, 'lidzsvars'], [21, 'lidojums'], [30, 'torte'], [50, 'sacikstes'], [100, 'simts']]);
+const specialDays = new Map([[2, 'spogulis'], [3, 'kamoli'], [5, 'pankukas'], [7, 'margrietinas'], [10, 'cipari'],
+  [14, 'lidzsvars'], [20, 'domino'], [21, 'lidojums'], [25, 'mozaika'], [30, 'torte'], [40, 'lade'], [50, 'sacikstes'], [100, 'simts']]);
 assert.equal(scenesIn('streak').length, specialDays.size);
 for (let streakDays = 1; streakDays <= 365; streakDays++) {
   const special = specialDays.has(streakDays) || (streakDays > 30 && streakDays % 10 === 0);
@@ -233,11 +235,11 @@ for (let streakDays = 1; streakDays <= 365; streakDays++) {
   }
 }
 // The regular sequence resumes after both one-off scenes, including after a restart.
-const regularDays = [40, 60, 70, 80, 90, 110];
+const regularDays = [60, 70, 80, 90, 110, 120, 130];
 const later = regularDays.map(streakDays => selectScene({ ...first, streakDays }));
-assert.deepEqual(later.map(scene => scene.id), ['kamoli', 'pankukas', 'margrietinas', 'lidzsvars', 'lidojums', 'torte']);
+assert.deepEqual(later.map(scene => scene.id), ['kamoli', 'pankukas', 'margrietinas', 'lidzsvars', 'lidojums', 'torte', 'lade']);
 for (const [index, scene] of later.entries()) {
-  assert.equal(selectScene({ ...first, streakDays: 120 + index * 10 }), scene);
+  assert.equal(selectScene({ ...first, streakDays: 140 + index * 10 }), scene);
 }
 for (const streakDays of [50, 100]) {
   const result = { ...challenge, streakDays, submissionId: 'streak-' + streakDays };
@@ -316,4 +318,25 @@ for (let n = 0; n < 4; n++) {
     seen.add(scene);
   }
 }
+// The next launch continues where the last one stopped.
+let stored;
+const before = catalog.createSceneRotation(ids => { stored = JSON.stringify(ids); });
+const daily = scenesIn('puzzle').filter(scene => scene.moment === 'solved');
+const met = new Set();
+for (let i = 0; i < daily.length; i++) {
+  const launch = i ? catalog.createSceneRotation(ids => { stored = JSON.stringify(ids); }) : before;
+  if (i) launch.restore([...JSON.parse(stored), 'removed-clip', 7]);
+  const scene = launch.choose(first);
+  assert.ok(!met.has(scene), 'A new launch must not repeat ' + scene.id);
+  launch.shown(scene, 'launch-' + i);
+  met.add(scene);
+}
+const late = catalog.createSceneRotation();
+const early = late.choose(first);
+late.shown(early, 'early');
+late.restore(daily.map(scene => scene.id));
+assert.equal(late.choose({ ...first, submissionId: 'early' }), early, 'A clip shown during loading stays the newest');
+assert.notEqual(late.choose({ ...first, submissionId: 'later' }), early);
+for (const broken of [null, {}, 'text', [null, {}]]) late.restore(broken);
+assert.equal(late.choose({ ...first, submissionId: 'early' }), early);
 console.log('Verified ' + reachable.size + ' playable scenes, transparent posters, translations, timing and selection priorities.');

@@ -1,4 +1,5 @@
 import { MIN as ROOM_PLACEMENT_MIN, MAX as ROOM_PLACEMENT_MAX } from '@/utils/room-floor-layout';
+import { roomDragDelta } from '@/utils/room-drag-motion';
 import { surfaceOutline } from '@/utils/room-support-surface';
 import { FLOOR_Y, hasRoomItemSupport, isLooseRoomToy, isSurfacePlaceable, placeObjectOnSurface, placeObjectOnRugs, nativeWallPlacementBounds, NATIVE_MODEL_CATALOG, ROOM_SPAN, projectWorld, unprojectFloor, type NativeRoomObject, type NativeRoomWorld, type Vec3 } from '@/utils/native-room-world';
 import type { RoomPoint } from '@/utils/room-activities';
@@ -43,12 +44,12 @@ function translateObject(object: NativeRoomObject, delta: Vec3): NativeRoomObjec
 }
 
 /** Use mesh edges and a screen-sized magnet, independent of model framing. */
-function wallSnapCandidates(object: NativeRoomObject, world: NativeRoomWorld, zoom: number, snapInside: boolean): NativeRoomObject[] {
+function wallSnapCandidates(object: NativeRoomObject, world: NativeRoomWorld, zoom: number, snapInside: boolean, topDown: boolean): NativeRoomObject[] {
   if (object.supportId || isCurtainDecorationId(object.modelId)) return [];
   const near = (delta: Vec3, gap: number) => {
     if (!snapInside && gap >= 0) return false;
-    const a = projectWorld(object.position, world.width);
-    const b = projectWorld(object.position.map((v, i) => v + delta[i]) as Vec3, world.width);
+    const a = projectWorld(object.position, world.width, topDown);
+    const b = projectWorld(object.position.map((v, i) => v + delta[i]) as Vec3, world.width, topDown);
     return Math.hypot(b.x - a.x, b.y - a.y) * zoom <= WALL_SNAP_POINTS;
   };
   if (object.wallAxis !== undefined) {
@@ -134,25 +135,24 @@ function kitchenJoinCandidates(object: NativeRoomObject, world: NativeRoomWorld,
   return shifts.map(shift => translateObject(object, rotate([shift.x, 0, shift.z], object.heading)));
 }
 
-export function roomItemAnchor(object: NativeRoomObject, width: number): RoomPoint {
+export function roomItemAnchor(object: NativeRoomObject, width: number, topDown = false): RoomPoint {
   const center = rotate(NATIVE_MODEL_CATALOG[object.modelId].center, object.heading);
-  return projectWorld(center.map((v, i) => v * object.scale + object.position[i]) as Vec3, width);
+  return projectWorld(center.map((v, i) => v * object.scale + object.position[i]) as Vec3, width, topDown);
 }
 
 /** Move the model's anchor without changing its saved heading or scale. */
-export function roomItemAtPoint(object: NativeRoomObject, point: RoomPoint, width: number): NativeRoomObject {
+export function roomItemAtPoint(object: NativeRoomObject, point: RoomPoint, width: number, topDown = false): NativeRoomObject {
   const center = rotate(NATIVE_MODEL_CATALOG[object.modelId].center, object.heading)
     .map((v, i) => v * object.scale + object.position[i]) as Vec3;
-  const desired = unprojectFloor(point, isSurfacePlaceable(object.modelId)
-    ? FLOOR_Y + NATIVE_MODEL_CATALOG[object.modelId].center[1] * object.scale : center[1], width);
+  let delta: number[];
   if (object.wallAxis !== undefined) {
-    const difference = point.x / (width / ROOM_SPAN) / Math.SQRT1_2;
-    if (object.wallAxis === 2) { desired[2] = center[2]; desired[0] = center[2] + difference; }
-    else { desired[0] = center[0]; desired[2] = center[0] - difference; }
-    const elevation = 6.1 / Math.hypot(8, 8, 6.1), vertical = Math.sqrt(1 - elevation * elevation);
-    desired[1] = center[1] + (projectWorld(desired, width).y - point.y) / (width / ROOM_SPAN * vertical);
+    const anchor = projectWorld(center, width, topDown);
+    delta = roomDragDelta(point.x - anchor.x, point.y - anchor.y, width, object.wallAxis, topDown);
+  } else {
+    const y = isSurfacePlaceable(object.modelId)
+      ? FLOOR_Y + NATIVE_MODEL_CATALOG[object.modelId].center[1] * object.scale : center[1];
+    delta = unprojectFloor(point, y, width, topDown).map((v, i) => v - center[i]);
   }
-  const delta = desired.map((v, i) => v - center[i]);
   const move = (value: Vec3) => value.map((v, i) => v + delta[i]) as Vec3;
   return { ...object, supportId: undefined, movable: object.movable || isLooseRoomToy(object.modelId), rugLift: isSurfacePlaceable(object.modelId) ? undefined : object.rugLift,
     position: move(object.position), min: move(object.min), max: move(object.max),
@@ -373,11 +373,11 @@ type PlacementIndexCache = Map<string, { key: string; index: ReturnType<typeof i
 /** Own one cache per room, retaining only the latest geometry of its live items. */
 export function createRoomPlacementResolverCache() {
   const cache: PlacementIndexCache = new Map();
-  return (world: NativeRoomWorld, ignoredIds: string[] = []) => createRoomPlacementResolver(world, ignoredIds, cache);
+  return (world: NativeRoomWorld, ignoredIds: string[] = [], topDown = false) => createRoomPlacementResolver(world, ignoredIds, topDown, cache);
 }
 
 /** Cache fixed obstacles once per layout, rather than rebuild the room while dragging. */
-export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: string[] = [], cache?: PlacementIndexCache) {
+export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: string[] = [], topDown = false, cache?: PlacementIndexCache) {
   const ignored = new Set(ignoredIds);
   if (cache) {
     const retained = new Set(world.objects.map(object => object.instanceId));
@@ -514,7 +514,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     const allowed: Vec3[] = [[1, 0, 0], [0, 0, 1], ...(object.wallAxis !== undefined ? [[0, 1, 0] as Vec3] : [])];
     const directions = allowed.filter(axis => locked.every(index => axis[index] === 0));
     if (constrained && !directions.length) return [];
-    const zero = projectWorld([0, 0, 0], world.width);
+    const zero = projectWorld([0, 0, 0], world.width, topDown);
     const reach = OBJECT_SNAP_POINTS * ROOM_SPAN / (world.width * zoom * .47);
     const shifts = new Map<string, { delta: Vec3; distance: number }>();
     const own = magnetBoxes(object);
@@ -571,7 +571,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
         for (const direction of axes) {
           const delta = contact(direction);
           if (!delta) continue;
-          const point = projectWorld(delta, world.width);
+          const point = projectWorld(delta, world.width, topDown);
           const distance = Math.hypot(point.x - zero.x, point.y - zero.y) * zoom;
           if (distance > OBJECT_SNAP_POINTS || distance < .00001) continue;
           const key = delta.map(v => v.toFixed(5)).join(':');
@@ -584,7 +584,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     // solid-part collision validation before they can be displayed or saved.
     const pixels = new Set<string>();
     return [...shifts.values()].sort((a, b) => a.distance - b.distance).filter(({ delta }) => {
-      const p = projectWorld(delta, world.width);
+      const p = projectWorld(delta, world.width, topDown);
       const key = `${Math.round((p.x - zero.x) * zoom * 2)}:${Math.round((p.y - zero.y) * zoom * 2)}`;
       if (pixels.has(key)) return false;
       pixels.add(key); return true;
@@ -597,7 +597,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     return { candidate, boundaries, blockers };
   };
   const snapObject = (moved: NativeRoomObject, zoom = 1, snapInsideWalls = true): NativeRoomObject => {
-    const wallCandidates = wallSnapCandidates(moved, world, zoom, snapInsideWalls);
+    const wallCandidates = wallSnapCandidates(moved, world, zoom, snapInsideWalls, topDown);
     const joins = (object: NativeRoomObject) => snapInsideWalls || !canPlace(object) ? kitchenJoinCandidates(object, world, snapInsideWalls) : [];
     // Keep an established row's clearance first. Otherwise use the wall as
     // the common line and try side joins from the corrected wall pose.
@@ -622,7 +622,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     // is only a ranking heuristic; physical legality still uses exact geometry.
     const projectedBounds = (item: NativeRoomObject) => {
       const points = [item.min[0], item.max[0]].flatMap(x => [item.min[1], item.max[1]]
-        .flatMap(y => [item.min[2], item.max[2]].map(z => projectWorld([x, y, z], world.width))));
+        .flatMap(y => [item.min[2], item.max[2]].map(z => projectWorld([x, y, z], world.width, topDown))));
       return { left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
         top: Math.min(...points.map(p => p.y)), bottom: Math.max(...points.map(p => p.y)) };
     };
@@ -656,12 +656,12 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       .map((v, i) => v * object.scale + object.position[i]) as Vec3;
     if (object.wallAxis === undefined) {
       for (let x = -2.2; x <= 2.2; x += .15) for (let z = -2.2; z <= 2.2; z += .15)
-        candidates.push({ point: projectWorld([x, center[1], z], world.width), distance: Math.hypot(x - center[0], z - center[2]) });
+        candidates.push({ point: projectWorld([x, center[1], z], world.width, topDown), distance: Math.hypot(x - center[0], z - center[2]) });
     } else {
       const along = object.wallAxis === 0 ? 2 : 0;
       for (let horizontal = -2.2; horizontal <= 2.2; horizontal += .15) for (let y = .2; y <= 2.6; y += .15) {
         const target: Vec3 = [...center]; target[along] = horizontal; target[1] = y;
-        candidates.push({ point: projectWorld(target, world.width), distance: Math.hypot(horizontal - center[along], y - center[1]) });
+        candidates.push({ point: projectWorld(target, world.width, topDown), distance: Math.hypot(horizontal - center[along], y - center[1]) });
       }
     }
     candidates.sort((a, b) => a.distance - b.distance);
@@ -669,7 +669,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     for (const { point } of candidates) {
       yield;
       if (Math.abs(point.x) > (world.width - size) / 2 || Math.abs(point.y) > (world.height - size) / 2) continue;
-      const moved = roomItemAtPoint(object, point, world.width);
+      const moved = roomItemAtPoint(object, point, world.width, topDown);
       const candidate = kitchenUnits.has(object.modelId) ? snapObject(moved) : moved;
       if (consider(candidate)) return candidate;
     }
@@ -683,7 +683,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
         if (owner.instanceId === candidate.instanceId) continue;
         for (const top of NATIVE_MODEL_CATALOG[owner.modelId].supportSurfaces ?? []) {
           const corners = surfaceOutline(top)
-            .map(([x, z]) => projectWorld(rotate([x, top.max[1], z], owner.heading).map((v, i) => v * owner.scale + owner.position[i]) as Vec3, world.width));
+            .map(([x, z]) => projectWorld(rotate([x, top.max[1], z], owner.heading).map((v, i) => v * owner.scale + owner.position[i]) as Vec3, world.width, topDown));
           const sides = corners.map((a, i) => { const b = corners[(i + 1) % corners.length]; return (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x); });
           if (sides.every(value => value >= 0) || sides.every(value => value <= 0)) return owner.instanceId;
         }
@@ -691,7 +691,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
     }
   }
   function moveTo(original: NativeRoomObject, point: RoomPoint) {
-    return placeObjectOnSurface(roomItemAtPoint(original, point, world.width), fixedObjects, world.width, true);
+    return placeObjectOnSurface(roomItemAtPoint(original, point, world.width, topDown), fixedObjects, world.width, true, false, topDown);
   }
   // Keep the rear face on the wall as the frame and sill get deeper. Manual
   // edits grow around the current centre, sliding only enough to clear an edge.
@@ -732,14 +732,14 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
   }) {
     const { heldSnap, snapping = true, snapInsideWalls = true } = options;
     const moved = moveTo(original, point);
-    const anchor = heldSnap && roomItemAnchor(heldSnap, world.width);
+    const anchor = heldSnap && roomItemAnchor(heldSnap, world.width, topDown);
     const keepSnap = snapping && heldSnap && anchor
       && Math.hypot(anchor.x - point.x, anchor.y - point.y) * zoom <= OBJECT_SNAP_POINTS * 1.5
       && canPlace(heldSnap);
-    const object = keepSnap ? heldSnap : placeObjectOnRugs(snapping ? snapObject(moved, zoom, snapInsideWalls) : moved, world.objects);
+    const object = keepSnap ? heldSnap : placeObjectOnRugs(snapping ? snapObject(moved, zoom, snapInsideWalls) : moved, world.objects, topDown);
     const details = feedback(object);
     details.unsupportedSurfaceId = unsupportedTarget(object, point);
-    return { object, point: roomItemAnchor(object, world.width), feedback: details,
+    return { object, point: roomItemAnchor(object, world.width, topDown), feedback: details,
       accepted: roomPlacementStatus(details) !== 'blocked',
       snapped: object.position.some((value, i) => Math.abs(value - moved.position[i]) > .00001) };
   }
@@ -810,10 +810,10 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
         shift[axis] = low < ROOM_PLACEMENT_MIN ? ROOM_PLACEMENT_MIN - low : high > ROOM_PLACEMENT_MAX ? ROOM_PLACEMENT_MAX - high : 0;
       }
       const inside = translateObject(after, shift);
-      const zero = projectWorld(after.position, world.width);
+      const zero = projectWorld(after.position, world.width, topDown);
       const candidates = [inside, ...objectSnapCandidates(inside, 1, false)];
       return candidates.find(candidate => {
-        const point = projectWorld(candidate.position, world.width);
+        const point = projectWorld(candidate.position, world.width, topDown);
         return Math.hypot(point.x - zero.x, point.y - zero.y) <= OBJECT_SNAP_POINTS
           && preservesSupport(candidate) && canPlace(candidate);
       }) ?? (preservesSupport(after) && canChange(before, after) ? after : undefined);
@@ -823,7 +823,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       const original = world.objects.find(object => object.instanceId === id);
       if (!original) return undefined;
       const object = moveTo(original, point);
-      return { object, point: roomItemAnchor(object, world.width) };
+      return { object, point: roomItemAnchor(object, world.width, topDown) };
     },
     /** An invalid drop returns to the saved pose without changing the room. */
     drop(id: string, point: RoomPoint, { zoom = 1, snapInsideWalls = true } = {}) {
@@ -831,7 +831,7 @@ export function createRoomPlacementResolver(world: NativeRoomWorld, ignoredIds: 
       if (!original) return undefined;
       const result = evaluate(original, point, zoom, { snapInsideWalls });
       if (result.accepted) return { accepted: true, object: result.object, point: result.point, feedback: undefined };
-      return { accepted: false, object: original, point: roomItemAnchor(original, world.width), feedback: result.feedback };
+      return { accepted: false, object: original, point: roomItemAnchor(original, world.width, topDown), feedback: result.feedback };
     },
   };
 }

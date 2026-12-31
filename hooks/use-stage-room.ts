@@ -1,4 +1,4 @@
-import { fitApartment, visibleHome } from '@/utils/apartment-world';
+import { fitApartment, roomOffset, switchApartmentView, visibleHome } from '@/utils/apartment-world';
 import type { PetAreas, PetStroke } from '@/utils/cat-petting';
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
 import type { HomeRoomNames } from '@/utils/home-room-names';
@@ -18,7 +18,7 @@ import { useRoomCamera, type BallHit, type BallSwipe } from "@/hooks/use-room-ca
 import { measureHomeRoom } from '@/hooks/use-home-room-viewport';
 import { type NativeRoomPicker } from "@/components/pet/native/NativeRoomScene";
 import type { RoomObjectEdit, RoomPlacementDraft, storedRoomItems } from '@/utils/room-edit';
-import { projectWorld, buildNativeRoomWorld, type NativeRoomObject } from "@/utils/native-room-world";
+import { buildNativeRoomWorld, type NativeRoomObject, type Vec3 } from "@/utils/native-room-world";
 import { type RoomPlacementFeedback } from '@/utils/room-item-placement';
 import { useSharedValue as useDrawingSharedValue, type ISharedValue } from 'react-native-worklets-core';
 import type { PuzzleClock } from '@/utils/household-invitation';
@@ -29,7 +29,7 @@ import { type RoomActivityCommand, type RoomActivityKind } from "@/utils/room-ac
 import type { WorldClock, WorldPeriod } from '@/utils/world-clock';
 import { useWorldPeriod } from '@/hooks/use-world-period';
 import { getBedDisplaySize, getCatBedSource, getEquippedBedScale } from "@/constants/cat-beds";
-import { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } from "@/constants/room-scale";
+import { roomCatSize, roomObjectScale } from "@/constants/room-scale";
 import type { PetPlaybackState } from "@/pet-display/types";
 import type { PetStats, PetType, PlacedDecoration, PlacedToy, RoomItemOffset, RoomLayerItem } from "@/types/game";
 import { isSameRoomLayerItem, normalizeRoomLayerOrder } from "@/utils/room-layer-order";
@@ -50,7 +50,7 @@ export function byInstance<T extends { instanceId: string }>(items: readonly T[]
 function compactPetWidth(petType: PetType, compact: boolean) {
   const usesNativeCat = petType === "cat";
   if (compact && usesNativeCat) {
-    return moderateScale(ROOM_CAT_SIZE);
+    return roomCatSize(0);
   }
   return moderateScale(compact ? 260 : 200);
 }
@@ -63,6 +63,7 @@ export type RoomActivityFailureNotice = {
 };
 
 export type PetStageProps = {
+  topDown?: boolean;
   placementDraft?: RoomPlacementDraft;
   onCancelPlacementDraft?: () => void;
   onCommitRoomEdit?: (edits: RoomObjectEdit[], remove?: string[]) => boolean;
@@ -108,7 +109,11 @@ export type PetStageProps = {
   roomLayerOrder?: RoomLayerItem[];
   ownedToyIds?: string[];
   lastInteractionAt?: number;
+  onCreateTrail?: import('@/components/home/ApartmentTrail').OpenTrail;
   roomActivityBlocked?: boolean;
+  // Home hides the touch layer during a trail. Pause the cat without
+  // removing and rebuilding every furniture menu under that layer.
+  trailActive?: boolean;
   onRoomInteraction?: () => number | void;
   onRoomActivityChange?: (active: boolean, returnHome: () => void) => void;
   onFeed?: (finished: boolean, amount: number) => void;
@@ -118,7 +123,7 @@ export type PetStageProps = {
   speechMessage?: string | null;
   playback: PetPlaybackState;
   compact?: boolean;
-  onPetPress?: () => void;
+  onPetPress?: (position?: Vec3) => void;
   onRoomPetOffsetChange?: (offset: { x: number; y: number }) => void;
   onRoomBedOffsetChange?: (offset: { x: number; y: number }) => void;
   onPlacedToyOffsetChange?: (instanceId: string, offset: RoomItemOffset) => void;
@@ -178,7 +183,7 @@ export function useStageRoom(props: PetStageProps) {
   const dragMotion = useSharedValue<RoomDragMotion>(IDLE_ROOM_DRAG);
   const dragBase = useSharedValue<RoomDragBase | undefined>(undefined);
   const dragLastAnchor = useSharedValue({ x: 0, y: 0 });
-  const [releasedRoomDrag, setReleasedRoomDrag] = useState<{ id: string; anchor: { x: number; y: number } } | undefined>();
+  const [releasedRoomDrag, setReleasedRoomDrag] = useState<{ id: string; topDown: boolean; anchor: { x: number; y: number } } | undefined>();
   const measureDrag = useSharedValue(false);
   useEffect(() => registerRoomDragLatency(measureDrag), [measureDrag]);
   const dragX = useDerivedValue(() => roomDragAnchor(dragBase.get(), dragMotion.get(), dragLastAnchor.get()).x);
@@ -194,7 +199,7 @@ export function useStageRoom(props: PetStageProps) {
   }), []);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const bedScaleMultiplier = getEquippedBedScale(bedScale);
-  const bedSize = moderateScale(getBedDisplaySize(bedId) * bedScaleMultiplier * ROOM_OBJECT_SCALE);
+  const bedSize = getBedDisplaySize(bedId) * bedScaleMultiplier * roomObjectScale(viewport.width);
   const bedSource = usesNativeCat ? getCatBedSource(bedId) : undefined;
   const roomPlacedToys = useMemo(
     () => usesNativeCat ? (placedToys ?? []) : [],
@@ -258,7 +263,7 @@ export function useStageRoom(props: PetStageProps) {
     setRotationPreview(null);
     setSpotlightPreview(null);
   }
-  const displayWidth = avatarWidth;
+  const displayWidth = compact && usesNativeCat ? roomCatSize(viewport.width) : avatarWidth;
   const isHomeRoom = compact && usesNativeCat && !!onVisitHomeRoom;
   useLayoutEffect(() => {
     if (isHomeRoom && roomVisible) measureHomeRoom(viewport.width, viewport.height);
@@ -274,19 +279,23 @@ export function useStageRoom(props: PetStageProps) {
   const handleBallSwipe = useCallback<BallSwipe>((...args) => ballHandler.current?.(...args), []);
   const careView = useSharedValue<CareView>({ x: 0, y: 0, scale: 1 });
   const apartmentStore = isHomeRoom && nativeRendering ? props.apartmentStore : undefined;
+  const topDown = !!apartmentStore && !!props.topDown;
+  const previousView = useRef(topDown);
+  const roomActivityBlocked = !!(props.roomActivityBlocked || props.trailActive);
   const explore = !!apartmentStore && roomVisible
-    && !props.roomActivityBlocked && !decorating && !sceneSlide && !guidingFeather && !petMode;
+    && !roomActivityBlocked && !decorating && !sceneSlide && !guidingFeather && !petMode;
   const stops = useMemo(() => {
     if (!explore || !viewport.width) return;
-    const active = PLAN_ROOMS.find(room => room.id === homeRoomId)!;
-    return PLAN_ROOMS.map(({ id, x, z }) => {
-      const offset = projectWorld([active.x - x, .9, active.z - z], viewport.width);
-      return { id, x: offset.x * APARTMENT_ZOOM, y: offset.y * APARTMENT_ZOOM };
-    });
-  }, [explore, homeRoomId, viewport.width]);
+    return PLAN_ROOMS.map(({ id }) => ({ id, ...roomOffset(homeRoomId, id, viewport.width * APARTMENT_ZOOM, topDown) }));
+  }, [explore, homeRoomId, viewport.width, topDown]);
   const fit = useMemo(() => stops && viewport.height > 0
-    ? fitApartment(homeRoomId, viewport.width, viewport.height) : undefined,
-  [stops, homeRoomId, viewport.width, viewport.height]);
+    ? fitApartment(homeRoomId, viewport.width, viewport.height, topDown) : undefined,
+  [stops, homeRoomId, viewport.width, viewport.height, topDown]);
+  useLayoutEffect(() => {
+    if (previousView.current === topDown) return;
+    previousView.current = topDown;
+    if (fit && stops) careView.set(switchApartmentView(homeRoomId, careView.get(), viewport.width, viewport.height, topDown, fit, stops));
+  }, [careView, fit, homeRoomId, stops, topDown, viewport.width, viewport.height]);
   const arrive = useCallback((id: HomeRoomId, zoom: number) => {
     // The incoming room is already mounted and may still have the detail
     // zoom and pan from an earlier visit. Match the last frame of the swipe.
@@ -315,7 +324,7 @@ export function useStageRoom(props: PetStageProps) {
     ? PLAN_ROOMS.find(room => room.id === homeRoomId) : undefined;
   const nativeWorldOptions = useMemo(() => ({
       onlyWall: slot?.onlyWall, backWallEnd: slot?.backWallEnd, leftWindowEnd: slot?.leftWindowEnd, windowSides: slot?.windowSides,
-      width: viewport.width, height: viewport.height, petSize: displayWidth, sizeScale: moderateScale(100) / 100 * ROOM_OBJECT_SCALE,
+      width: viewport.width, height: viewport.height, petSize: displayWidth, sizeScale: roomObjectScale(viewport.width),
       homeOffset: roomPetOffset, bedId, bedOffset: roomBedOffset, bedColor, bedFlipped, bedScale,
       bedRotationDegrees, decorations: roomPlacedDecorations, toys: roomPlacedToys, livePositions, layerOrder: roomLayerOrder,
     }), [slot, bedFlipped, bedColor, bedRotationDegrees, bedId, bedScale, displayWidth, livePositions, roomBedOffset, roomPetOffset, roomPlacedDecorations, roomPlacedToys, roomLayerOrder, viewport.height, viewport.width]);
@@ -325,7 +334,7 @@ export function useStageRoom(props: PetStageProps) {
   }, [nativeWorldOptions, props.apartmentStore]);
 
   return {
-    t, usesNativeCat, graphicsMode, nativeRendering, simpleGraphics, nativeHitPositions, setNativeHitPositions,
+    t, usesNativeCat, graphicsMode, nativeRendering, simpleGraphics, roomActivityBlocked, nativeHitPositions, setNativeHitPositions,
     setLivePositions, catPresent, reduceMotion, featherTouch, editingObject, previewReset, clearRoomPreview,
     dragMotion, dragBase, dragLastAnchor, setReleasedRoomDrag, releasedRoomDrag, measureDrag, dragPosition,
     spotlightAim, nativePicker, pickNativeItem, clearLivePosition, viewport, setViewport, bedSize, bedSource,
@@ -335,7 +344,7 @@ export function useStageRoom(props: PetStageProps) {
     selectedMoveItem, placementFeedback, setPlacementFeedback, setEditNotice, editNotice, setPendingMove,
     pendingMove, setDraggingRoomItem, draggingRoomItem, setTapToMove, tapToMove, groupIds, setGroupIds,
     setOverlapChoices, overlapChoices, setSpotlightPreview, spotlightPreview, rotationPreview, setRotationPreview,
-    rotationOrigin, setRotationOrigin, movingItem, displayWidth, apartmentStore, editingDockHeight,
+    rotationOrigin, setRotationOrigin, movingItem, displayWidth, apartmentStore, topDown, editingDockHeight,
     editingToolbarHeight, editingFrame, ballHit, bindBallSwipe, careView, sceneX, sceneY, sceneScale, roomGesture, centerAtZoom,
     cameraZoom, zoom, petSceneX, petSceneY, speechHeight, hungry, asleep, canFeed, canSendCatToRoom, period,
     nativeWorldOptions, savedNativeWorld,

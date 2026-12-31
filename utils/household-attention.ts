@@ -1,4 +1,5 @@
 import { OUTLINE, PARTITIONS, PLAN_ROOMS, RETURNS } from '@/constants/apartment-layout';
+import gaits from '@/constants/household-gaits.json';
 import { APARTMENT_ORIGIN } from '@/utils/apartment-world';
 import type { Person } from '@/utils/household-day';
 import { angleDelta, smooth } from '@/utils/household-steps';
@@ -53,6 +54,8 @@ export function canSee(from: Vec3, to: Vec3, blocks?: SightBlock[]) {
 export type Focus = {
   index: number;
   age: number;
+  eyeYaw: number;
+  eyePitch: number;
   gaze: number;
   down: number;
   attention: number;
@@ -61,7 +64,7 @@ export type Focus = {
 };
 export function initialFocus(): Focus {
   'worklet';
-  return { index: -1, age: 0, gaze: 0, down: 0, attention: 0, warning: 0, lastFall: 0 };
+  return { index: -1, age: 0, eyeYaw: 0, eyePitch: 0, gaze: 0, down: 0, attention: 0, warning: 0, lastFall: 0 };
 }
 
 // Neighbours are the cat, the partner and Maple, in that order. Keep
@@ -77,7 +80,7 @@ export function observe(
   fall?: LeafFall
 ) {
   'worklet';
-  const eye: Vec3 = [position[0], position[1] + (id === 'alex' ? 1.72 : 1.52), position[2]];
+  const eye: Vec3 = [position[0], position[1] + gaits.head[id].eyes * gaits.unit, position[2]];
   let best = 0,
     index = -1,
     yaw = 0,
@@ -102,7 +105,8 @@ export function observe(
     if (Math.abs(angle) > 1.93) continue;
     const score = (alert ? 8 : person ? 3.65 : 2.65) - d - 0.31 * Math.abs(angle) + (i === old.index ? 0.38 : 0);
     if (score <= best) continue;
-    const target: Vec3 = [p[0], p[1] + (person ? (id === 'alex' ? 1.52 : 1.72) : i === 0 ? 0.34 : 0.46), p[2]];
+    const height = person ? gaits.head[id === 'alex' ? 'mia' : 'alex'].eyes * gaits.unit : i === 0 ? 0.34 : 0.46;
+    const target: Vec3 = [p[0], p[1] + height, p[2]];
     if (!canSee(eye, target, blocks)) continue;
     if (fresh) {
       // If both see it, Mia reacts first. Do not restart the gesture
@@ -115,13 +119,19 @@ export function observe(
     yaw = Math.max(-1.07, Math.min(1.07, angle));
     pitch = Math.max(-0.35, Math.min(0.76, Math.atan2(eye[1] - target[1], d) * 0.72));
   }
+  // On acquisition the eyes move before the neck. Integrate just the
+  // part of this frame after the delay, even on a slow device.
+  const age = index === old.index ? old.age + dt : dt;
+  const neckTime = index < 0 ? dt : Math.max(0, Math.min(dt, age - 0.065));
   return {
     index,
-    age: index === old.index ? old.age + dt : dt,
+    age,
+    eyeYaw: yaw,
+    eyePitch: pitch,
     warning: index === 0 ? warning : 0,
     lastFall,
-    gaze: old.gaze + (yaw - old.gaze) * (1 - Math.exp(-4.3 * dt)),
-    down: old.down + (pitch - old.down) * (1 - Math.exp(-3.7 * dt)),
+    gaze: old.gaze + (yaw - old.gaze) * (1 - Math.exp(-4.3 * neckTime)),
+    down: old.down + (pitch - old.down) * (1 - Math.exp(-3.7 * neckTime)),
     // Let the responding arm finish its arc when a listener leaves view.
     attention: Math.min(1, Math.max(0, old.attention + (index < 0 ? -dt : dt) / 0.52)),
   };

@@ -1,10 +1,8 @@
 # Aleksa un Mijas augšdelmi un plaukstu vēziens ierastajā gaitā
 
-[Skatīties video pirms un pēc, 59 s](household-normal-arm-reach.mp4) · [Iepriekšējais salīdzinājums par apakšdelma slīpumu](household-normal-forearm.md)
+[Iepriekšējais salīdzinājums par apakšdelma slīpumu](household-normal-forearm.md)
 
 **Apturi video pie 5,6 s Aleksam un 11,6 s Mijai.** Abiem labais elkonis iepriekš palika nedaudz aiz pleca, kamēr plauksta sniedzās tālu uz priekšu. Tagad augšdelms šajā brīdī ir 4° uz priekšu, un plauksta ir gurnam priekšā par 28 % no rokas garuma. Cilvēka ierakstā tajā pašā soļa fāzē šie skaitļi ir 6° un 24 %. Pirms izmaiņām tie bija −1° un 34 %.
-
-![Alekss un Mija ierastajā gaitā pirms un pēc roku kustības izmaiņām](household-normal-arm-reach.webp)
 
 ## Ko vērot video
 

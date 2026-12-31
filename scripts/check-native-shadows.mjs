@@ -52,7 +52,7 @@ function load(id, parent = root) {
   return module.exports;
 }
 const { useModelShadows: renderShadowHook } = load('@/components/pet/native/use-model-shadows');
-const asset = { getRenderableEntities() { enumerations++; return [{ id: 1 }, { id: 2 }]; } };
+const asset = { isValid: true, getRenderableEntities() { enumerations++; return [{ id: 1 }, { id: 2 }]; } };
 for (supported of [false, undefined]) {
   renderShadowHook(asset);
   assert.equal(enumerations, 0, 'Unsupported and older native binaries retain the shadow fallback');
@@ -75,7 +75,7 @@ const parts = [
   ...Array.from({ length: 6 }, (_, id) => ({ id, halfExtent: [.1, .2, .15] })),
 ];
 flags.length = 0;
-renderShadowHook({ getRenderableEntities: () => parts }, 'furniture');
+renderShadowHook({ isValid: true, getRenderableEntities: () => parts }, 'furniture');
 assert.equal(boundsReads, parts.length, 'Ranking reads each native bound only once');
 const casters = () => flags.filter(([, action, value]) => action === 'cast' && value).map(([id]) => id);
 assert.deepEqual(casters(), ['top', 'base', 0, 1]);
@@ -357,7 +357,17 @@ let batches = 0;
 native.useModel = () => ({ state: 'loaded', rootEntity: 'root', asset: {
   getFirstEntityByName: name => ({ name }),
 } });
-context.scene = { addEntities() {} };
+const particlesInScene = new Set();
+const particleBatch = batch => batch.filter(e => /^(rain|snow|leaves) /.test(e.name));
+let particleChanges = 0;
+context.scene = {
+  addEntities(batch) {
+    for (const entity of particleBatch(batch)) { particlesInScene.add(entity.name); particleChanges++; }
+  },
+  removeEntities(batch) {
+    for (const entity of particleBatch(batch)) { particlesInScene.delete(entity.name); particleChanges++; }
+  },
+};
 context.transformManager = {
   createIdentityMatrix: () => ({ scaling() { return this; }, rotate() { return this; }, translate: v => v }),
   openLocalTransformTransaction() { batches++; }, commitLocalTransformTransaction() {},
@@ -368,18 +378,25 @@ for (const weather of ['rain', 'snow', 'leaves']) {
     NativeWindowWeather({ object: windowObject, active: true, clock: { ...clock, weather }, ...extra });
     return drawLight;
   };
+  particlesInScene.clear();
   const draw = mountWindow({ viewport }), reference = mountWindow({});
   const tick = { timeSinceLastFrame: 1 / 60 };
   viewport.value.x = 0;
   draw(tick);
+  assert.equal(particlesInScene.size, WEATHER_PARTICLES[weather]);
+  assert.ok([...particlesInScene].every(e => e.startsWith(weather + ' ')));
+  particleChanges = 0;
   viewport.value.x = -1000;
   transforms.clear();
   batches = 0;
   for (let i = 0; i < 60; i++) draw(tick);
+  assert.equal(particlesInScene.size, 0, 'Detach the pool outside the padded view');
+  assert.equal(particleChanges, WEATHER_PARTICLES[weather], 'Only one departure per particle');
   assert.equal(batches, 0, 'No native particle transactions outside the camera');
   assert.equal(transforms.size, 0);
   viewport.value.x = 0;
   draw(tick);
+  assert.equal(particlesInScene.size, WEATHER_PARTICLES[weather], 'Reattach in the first returning frame');
   assert.equal(transforms.size, WEATHER_PARTICLES[weather], 'Only the current weather moves');
   const returned = [...transforms];
   for (let i = 0; i < 61; i++) reference(tick);
@@ -393,7 +410,34 @@ for (const weather of ['rain', 'snow', 'leaves']) {
   watched(tick);
   assert.ok(transforms.has('leaves 0'), 'A watched leaf keeps moving for the cat off screen');
 }
-console.log('Verified offscreen rain, leaf and snow work, camera re-entry and cat tracking.');
+// Keep the mounted pool and shared values across a weather change.
+{
+  const shared = [], original = mocks['react-native-worklets-core'].useSharedValue;
+  let index;
+  mocks['react-native-worklets-core'].useSharedValue = value => shared[index++] ??= { value };
+  const weatherFrame = (weather, reduceMotion = false) => {
+    index = 0;
+    NativeWindowWeather({ object: windowObject, active: true, viewport, reduceMotion, clock: { ...clock, weather } });
+    drawLight({ timeSinceLastFrame: 1 / 60 });
+  };
+  particlesInScene.clear();
+  viewport.value.x = 0;
+  weatherFrame('clear');
+  assert.equal(particlesInScene.size, 0);
+  weatherFrame('snow', true);
+  assert.equal(particlesInScene.size, 12);
+  weatherFrame('rain');
+  assert.equal(particlesInScene.size, 36, 'Both layers remain during a crossfade');
+  for (let i = 0; i < 300; i++) drawLight({ timeSinceLastFrame: 1 / 60 });
+  assert.equal(particlesInScene.size, 24);
+  viewport.value.x = 1000;
+  weatherFrame('leaves', true);
+  assert.equal(particlesInScene.size, 8, 'Reduced motion keeps the one-time pose available across pans');
+  weatherFrame('clear', true);
+  assert.equal(particlesInScene.size, 0);
+  mocks['react-native-worklets-core'].useSharedValue = original;
+}
+console.log('Verified offscreen rain, leaf and snow work, camera re-entry, crossfades and cat tracking.');
 
 // Opening a cabinet while it is off camera must not put its contents back
 // in the scene until the whole model re-enters. A wide shot also hides trim.

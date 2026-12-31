@@ -199,21 +199,26 @@ for(const skin of process.argv.includes('--orange')?['orange']:['orange','grey',
   console.log(`Verified ${skin}: walk/trot/run, acceleration/braking, fixed contacts, continuous poses, exact arrivals and full-pose pause at 30/60/120 FPS and two sizes.`);
 }
 // A running cat may be redirected or sent through a hop into a different task.
-for(const fps of [30,60,120]) {
+// A five-metre straight extends past a single room's navigation bounds.
+// Cover both that apartment handoff and a redirect within the room.
+for(const fps of [30,60,120]) for(const across of [false,true]) {
   openSkin('orange');resetCatActor();
-  const scale=.5,room={width:390,height:420,catScale:scale,radius:.15,home:[0,FLOOR_Y,0],objects:[]};
+  const scale=.5,room={width:390,height:420,catScale:scale,radius:.15,home:[0,FLOOR_Y,across?0:-2],objects:[]};
   render({active:true,world:room,playback:idle});drawCat(1/fps);
-  const first=motion.catPacedPath([room.home,[0,FLOOR_Y,5]],scale),timing=motion.catWalkTiming(first,scale,'run');
-  render({active:true,world:room,playback:walking,activityKey:'running',travel:{path:first,...timing,distance:5,jump:false}});
+  const space=across ? {apartment:'livingRoom'} : {};
+  const first=motion.catPacedPath([room.home,[0,FLOOR_Y,across?5:2]],scale),timing=motion.catWalkTiming(first,scale,'run');
+  render({active:true,world:room,playback:walking,activityKey:'running',travel:{...space,path:first,...timing,distance:across?5:4,jump:false}});
   for(let i=0;i<fps*2;i++)drawCat(1/fps);
   const before=[...actorState().position],stale=[before[0],before[1],before[2]-.12],target=[before[0]+.8,before[1],before[2]+.6];
   const path=motion.catPacedPath([stale,target],scale),next=motion.catWalkTiming(path,scale,'trot');
-  render({active:true,world:room,playback:walking,activityKey:'new-task',travel:{path,...next,distance:distance(stale,target),jump:false}});
+  render({active:true,world:room,playback:walking,activityKey:'new-task',travel:{...space,path,...next,distance:distance(stale,target),jump:false}});
   drawCat(1/fps);
-  assert.ok(distance(actorState().position,before)<.06,'A new command does not rewind a running cat to stale JS coordinates');
+  const after = actorState().position;
+  assert.ok(after[2] >= before[2]-1e-6, 'A new command does not rewind a running cat to stale JS coordinates');
+  assert.ok(distance(after,before) <= CAT_GAITS.run.speed*scale/fps+1e-6, 'A redirect advances at most one running frame');
   for(let i=0;i<fps*5;i++)drawCat(1/fps);
   assert.ok(distance(actorState().position,target)<1e-6,'A run can join a turn and a new destination');
-  render({active:true,reduceMotion:true,world:room,playback:walking,activityKey:'reduced-run',travel:{path:first,...timing,distance:5,jump:false}});
+  render({active:true,reduceMotion:true,world:room,playback:walking,activityKey:'reduced-run',travel:{...space,path:first,...timing,distance:across?5:4,jump:false}});
   for(let i=0;i<fps;i++)drawCat(1/fps);
   assert.equal(actorState().gait,'walk','Reduce Motion keeps the stable walking pose');
 }

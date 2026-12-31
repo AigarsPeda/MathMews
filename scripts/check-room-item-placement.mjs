@@ -136,9 +136,13 @@ for (const width of [320, 414, 768]) {
   const inside = roomItemAnchor(at(chair, 0, -.8, width), width);
   const chairMeta=NATIVE_MODEL_CATALOG.chairRockingOak;
   const descriptor=Object.getOwnPropertyDescriptor(chairMeta,'placementBoxes');
+  assert.equal(descriptor?.enumerable,false,'Worklet snapshots skip full placement geometry');
+  const chairBoxes=chairMeta.placementBoxes;
   let collisionReads=0;
-  Object.defineProperty(chairMeta,'placementBoxes',{configurable:true,get:()=>{collisionReads++;return descriptor?.value;}});
+  Object.defineProperty(chairMeta,'placementBoxes',{configurable:true,get:()=>{collisionReads++;return chairBoxes;}});
   try {
+    JSON.stringify(chairMeta);
+    assert.equal(collisionReads,0,'Serializing the model leaves placement boxes lazy');
     const releaseOnly=createRoomPlacementResolver(world);
     collisionReads=0;
     for(let frame=0;frame<120;frame++)releaseOnly.move('chair',inside);
@@ -686,40 +690,51 @@ function kitchenLocal(object) {
   const x=c*object.position[0]-s*object.position[2],z=s*object.position[0]+c*object.position[2];
   return {left:x+meta.min[0]*object.scale,right:x+meta.max[0]*object.scale,back:z+meta.min[2]*object.scale};
 }
-// A complete purchased kitchen leaves an aisle around a central island.
+// A full set with 90 cm worktops spans 5.80 m. Use a corner return at
+// purchase size, plus a straight row at the largest fitting editor step.
 const { appendPlacedDecoration } = load('@/utils/room-placement');
-const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE } = load('@/constants/room-scale');
+const { ROOM_CAT_SIZE, ROOM_OBJECT_SCALE, roomCatSize, roomObjectScale } = load('@/constants/room-scale');
 const { isFree, findRoomPath } = load('@/utils/native-room-world');
-for (const finish of ['White','Sage','Navy','Charcoal']) for (const width of [320,414,768]) for (const wallFlipped of [false,true]) {
-  const factor = width / 390;
-  const decorations = ['Counter','Sink','Induction','Fridge','FloorShelf','Island']
-    .map(piece => ({ ...appendPlacedDecoration([], `kitchenModern${piece}${finish}`)[0], wallFlipped, offset:{x:0,y:0} }));
-  const world = buildNativeRoomWorld({width,height:width*1.1,petSize:ROOM_CAT_SIZE*factor,
-    sizeScale:ROOM_OBJECT_SCALE*factor,decorations,toys:[]});
-  let left = ROOM_PLACEMENT_MIN;
-  world.objects = world.objects.map((object,index) => {
-    const meta = NATIVE_MODEL_CATALOG[object.modelId];
-    if (index === 5) return kitchenPose(object,0,.1,width);
-    const placed = kitchenPose(object,left-meta.min[0]*object.scale,
-      ROOM_PLACEMENT_MIN-meta.min[2]*object.scale,width);
-    left += (meta.max[0]-meta.min[0])*object.scale;
-    return placed;
+for (const finish of ['White','Sage','Navy','Charcoal']) for (const width of [320,414,768])
+  for (const wallFlipped of [false,true]) for (const straight of [true,false]) {
+  const count = straight ? 5 : 3;
+  const decorations = ['FloorShelf','Counter','Sink','Induction','Fridge','Island'].map((piece,index) => {
+    const item = appendPlacedDecoration([], `kitchenModern${piece}${finish}`)[0];
+    return { ...item, wallFlipped: index >= count && index < 5 ? !wallFlipped : wallFlipped,
+      scale: straight ? .9 : item.scale, offset:{x:0,y:0} };
   });
-  assert.ok(left <= ROOM_PLACEMENT_MAX,'The full row, including the square shelf, fits on either wall');
+  const world = buildNativeRoomWorld({width,height:width*1.1,petSize:roomCatSize(width),
+    sizeScale:roomObjectScale(width),decorations,toys:[]});
+  const normal = wallFlipped ? 0 : 2;
+  const row = (first, last, axis, start) => {
+    const along = axis === 0 ? 2 : 0;
+    let end = start;
+    for (let index = first; index < last; index++) {
+      const object = world.objects[index], position = [...object.position];
+      position[axis] += ROOM_PLACEMENT_MIN - object.min[axis];
+      position[along] += end - object.min[along];
+      world.objects[index] = transformRoomObject(object, position);
+      end = world.objects[index].max[along];
+    }
+    assert.ok(end <= ROOM_PLACEMENT_MAX, 'The full row, including the square shelf, fits on either wall');
+  };
+  row(0, count, normal, ROOM_PLACEMENT_MIN);
+  if (!straight) row(count, 5, 2-normal, world.objects[0].max[normal]);
+  world.objects[5] = kitchenPose(world.objects[5],0,.1,width);
   const resolver = createRoomPlacementResolver(world);
   for (const object of world.objects) assert.ok(resolver.canPlace(object),`${object.modelId}: purchased kitchen has no overlap`);
-  const local = point => wallFlipped ? [-point[2],point[1],point[0]] : point;
-  const front = Math.max(...world.objects.slice(0,5).map(object =>
-    Math.max(...[object.min,object.max].map(point => local(point)[2]))));
-  const islandBack = Math.min(...[world.objects[5].min,world.objects[5].max].map(point => local(point)[2]));
+  const front = Math.max(...world.objects.slice(0,count).map(object => object.max[normal]));
+  const islandBack = world.objects[5].min[normal];
   assert.ok(islandBack-front >= world.radius*2+world.catScale*.3,`The cat aisle includes body clearance plus room on both sides: ${finish}/${width}/${wallFlipped}, gap ${islandBack-front}, diameter ${world.radius*2}`);
   const aisleZ = (front+islandBack)/2;
-  const floorPoint = x => wallFlipped ? [aisleZ,FLOOR_Y,-x] : [x,FLOOR_Y,aisleZ];
-  for (let x=-1.4;x<=1.4;x+=.1) assert.ok(isFree(floorPoint(x),world),'The cat can stand along the full aisle');
-  const target = floorPoint(1.4), route = findRoomPath(floorPoint(-1.4),target,world);
+  // Measure the same 2.8 m route starting beyond the perpendicular run.
+  const floorPoint = x => wallFlipped ? [aisleZ,FLOOR_Y,x] : [x,FLOOR_Y,aisleZ];
+  const start = straight ? -1.4 : -1;
+  for (let i=0;i<=28;i++) assert.ok(isFree(floorPoint(start+i/10),world),'The cat can stand along the full aisle');
+  const target = floorPoint(start+2.8), route = findRoomPath(floorPoint(start),target,world);
   assert.ok(route.length>1 && Math.hypot(route.at(-1)[0]-target[0],route.at(-1)[2]-target[2])<1e-6,'The cat can walk between both ends of the kitchen');
 }
-console.log('Verified purchased kitchens leave a clear cat aisle with an island, every finish, both walls and phone/tablet widths.');
+console.log('Verified full straight and corner kitchens leave a clear cat aisle with an island, every finish, both walls and phone/tablet widths.');
 
 for(const width of [320,414,768]) for(const heading of [0,Math.PI/2,20*Math.PI/180]) for(const side of [-1,1])
   for(const modelId of ['kitchenModernInductionNavy','kitchenModernFridgeWhite',

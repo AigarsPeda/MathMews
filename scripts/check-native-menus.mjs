@@ -132,13 +132,13 @@ for (const language of ['lv', 'en', 'ru']) {
       onPress: () => commands.push(kind),
     };
   }
-  const tree = tasks('tree-4', ['tree', 'sweep', 'photo'], [], undefined, [cat('investigate')]);
+  const tree = tasks('tree-4', ['tree', 'sweep', 'read'], [], undefined, [cat('investigate')]);
   const menu = openAt(310, 120, { actions: tree });
   assert.equal(menu.position.left + menu.position.width, 352);
   assert.equal(menu.items.length, 7);
   assert.equal(menu.items[0].props.accessibilityLabel, strings.cat + ' · ' + strings.tree);
   assert.equal(tree.length, 3);
-  for (const action of ['tree', 'sweep', 'photo']) {
+  for (const action of ['tree', 'sweep', 'read']) {
     assert.equal(menu.tree.filter(node => node.type === 'Text' && node.props.children === strings[action]).length, 1);
   }
   const choose = (menu, person, action) => {
@@ -186,10 +186,18 @@ for (const language of ['lv', 'en', 'ru']) {
   assert.deepEqual(events.pop(), ['join', 'seat', 'screen']);
   const table = tasks('table', [], [{ action: 'dine' }]);
   assert.deepEqual(Array.from(table[0].choices, c => c.label), [strings.alex, strings.mia]);
+  const breakfast = tasks('table', [], [{ action: 'breakfast' }]);
+  assert.equal(breakfast[0].choices.length, 1);
+  choose(openAt(0, 60, { actions: breakfast }), 'both', 'breakfast');
+  for (const action of ['deskWork', 'deskDraw', 'readingNook', 'fireside']) {
+    assert.ok(strings[action]);
+    choose(openAt(0, 60, { actions: tasks('seat', [action]) }), 'alex', action);
+  }
   const count = assigned.length;
   for (const [command, action] of [
     ['sofaSit', 'rest'], ['sofaSleep', 'lie'], ['bedSleep', 'sleep'], ['bathWash', 'bath'],
     ['showerWash', 'bath'], ['toyPlay', 'play'], ['mouseChase', 'play'], ['investigate', 'tree'],
+    ['investigate', 'view'], ['windowWatch', 'window'],
   ]) {
     for (const skin of CAT_SKIN_IDS) {
       const actions = tasks('target', [action], [], undefined, [cat(command, skin)]);

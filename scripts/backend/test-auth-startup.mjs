@@ -5,7 +5,7 @@ import test from 'node:test';
 import ts from 'typescript';
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
-function harness({ configured = true, receipt = null, session = null } = {}) {
+function harness({ configured = true, receipt = null, session = null, apple = false, native = true } = {}) {
   const effects = [], slots = [], timers = new Map();
   let cursor = 0, mounted = false, online = false, reconnect, listener, blocked = false, busy = false;
   let attempts = 0, sessionGate = null, removed = false;
@@ -20,7 +20,9 @@ function harness({ configured = true, receipt = null, session = null } = {}) {
     react, 'react/jsx-runtime': { jsx: (type, props) => ({ type, props }) },
     'react-native': { AppState: appState },
     '@/hooks/use-network-reconnect': { subscribeToNetworkReconnect: fn => { reconnect = fn; return () => { removed = true; }; } },
-    '@/constants/platform-auth': { getPlatformRestoreProvider: () => null, getPlatformRestoreProviderLabel: () => null },
+    'expo-apple-authentication': { isAvailableAsync: async () => native },
+    '@/constants/platform-auth': { getPlatformRestoreProvider: () => apple ? 'apple' : null,
+      getPlatformRestoreProviderLabel: () => 'Apple', isPlatformAuthEnabled: () => apple },
     '@/lib/auth-session-backup': { loadBackedUpSession: async () => null, saveBackedUpSession: async () => {}, clearBackedUpSession: async () => {} },
     '@/lib/supabase': { isSupabaseConfigured: () => configured, supabase: { auth: {
       onAuthStateChange: fn => { listener = fn; return { data: { subscription: { unsubscribe() {} } } }; },
@@ -34,7 +36,8 @@ function harness({ configured = true, receipt = null, session = null } = {}) {
     } } },
     '@/services/cloud-save/deletion-receipt': { loadDeletionReceipt: async () => receipt },
     '@/services/auth/platform-account': { hasPlatformAccountLinked: () => false, getLinkedPlatformProvider: () => null },
-    '@/services/auth/protect-progress': {},
+    '@/services/auth/protect-progress': { protectProgress: async () => ({ ok: false, cancelled: true }),
+      restoreProgress: async () => ({ ok: false, cancelled: true }) },
     '@/services/auth/account-operation': { acquireAccountOperation: () => {
       if (busy || blocked) return null;
       busy = true; return () => { busy = false; };
@@ -60,6 +63,23 @@ function harness({ configured = true, receipt = null, session = null } = {}) {
     cleanup() { cleanups.forEach(fn => fn?.()); },
   };
 }
+
+test('Apple needs native support and a configured backend; linking keeps the shop mounted while switching pauses the game', async () => {
+  for (const options of [{}, { apple: true, native: false }, { apple: true, configured: false }, { apple: true }]) {
+    const h = harness({ session: { user: { id: 'guest' } }, ...options }); await settle();
+    assert.equal(h.value.isPlatformAuthAvailable, !!options.apple && options.native !== false && options.configured !== false);
+    if (h.value.isPlatformAuthAvailable) {
+      const link = h.value.protectProgress();
+      assert.equal(h.value.isAuthReady, true); assert.equal(h.value.isAccountChanging, true);
+      assert.equal((await h.value.restoreProgress()).error, 'account_operation_busy');
+      await link;
+      const restore = h.value.restoreProgress();
+      assert.equal(h.value.isAuthReady, false); await restore;
+      assert.equal(h.value.userId, 'guest'); assert.equal(h.value.isAccountChanging, false);
+    }
+    h.cleanup();
+  }
+});
 
 test('first-launch sign-in recovers on reconnect without restarting or creating duplicate guests', async () => {
   const h = harness(); await settle();

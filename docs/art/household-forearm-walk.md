@@ -1,10 +1,8 @@
 # Aleksa un Mijas apakšdelma slīpums sānskatā
 
-[Skatīties video pirms un pēc, 60 s](household-forearm-walk.mp4) · [Iepriekšējais salīdzinājums par elkoņiem](household-elbow-walk.md)
+[Iepriekšējais salīdzinājums par elkoņiem](household-elbow-walk.md)
 
 [Nākamais salīdzinājums par apakšdelmu slīpumu ierastajā tempā](household-normal-forearm.md)
-
-![Alekss un Mija lēni iet sānskatā pirms un pēc labojuma](household-forearm-walk.webp)
 
 **Vēro brīdi, kad plauksta ir aiz gurna.** Iepriekš apakšdelms gandrīz karājās vertikāli. Tagad elkonis ir mazliet tālāk aizmugurē nekā plauksta. Piemēram, video pie 14,4 s Mijas labais apakšdelms pirms labojuma ir gandrīz vertikāls, bet pēc labojuma tā slīpums uz priekšu ir aptuveni 8°, tāpat kā cilvēka ierakstā.
 

@@ -76,6 +76,7 @@ import {
   AccessibilityInfo,
   Alert,
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -494,8 +495,9 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   const limitMiss = !!playback && !playback.correct && isLimitStory(puzzle);
   const storyHostsAnswer = !playback && hasStoryAnswerWell(puzzle);
   const compactQuestion = fontScale >= 1.2;
-  const keypadOpen = !playback && (puzzle.response?.kind === 'write' || scalarBridge ||
-    (puzzle.type === 'geometry_measure' && puzzle.payload.mode !== 'compare'));
+  const scalarGeometry = puzzle.type === 'geometry_measure' && puzzle.payload.mode !== 'compare';
+  const keypadOpen = !playback && (puzzle.response?.kind === 'write' || scalarBridge || scalarGeometry);
+  const showAttemptHint = showMistake || (lastAttempt !== null && editingRetry && scalarBridge && !puzzle.response && input.bridge === null);
   const compactPrompt = compactQuestion && puzzle.type === 'multiple_choice' && puzzle.topic === 'patterns' && !puzzle.taskVisual && !puzzle.everyday
     ? splitNumberSequence(checkedQuestion)?.question ?? checkedQuestion : headingQuestion;
   // Keep the model in view while the full question remains one tap away.
@@ -581,7 +583,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       - (illustratedEntry && puzzle.response?.kind === 'judge' ? moderateScale(12) : 0));
   // Reserve a submitted chip, one caption, replay and the primary action before Check.
   // A taller editor (for example a keypad) already reserves its actual measured dock.
-  const checkedDockHeight = 44 + 48 + moderateScale(56 + 32 + 3 * 12 + 2 * 8);
+  const checkedDockHeight = 44 + 48 + moderateScale(56 + 32 + 3 * 12 + 8);
   const entryHeight = Math.max(0, availableModelHeight - Math.max(0, checkedDockHeight - dockHeight));
   const stageKey = `${puzzle.id}:${modelSlot.width}:${fontScale}`;
   const entryStageHeight = playback?.stage.key === stageKey ? playback.stage.height : entryHeight;
@@ -607,7 +609,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
   useLayoutEffect(focusCheckedPicture, [focusCheckedPicture]);
   const largeTypePlayback = !!attemptKey && fontScale >= 2;
   // At XL these checked boards need the full stage to preserve their countable cells and tiles.
-  const scrollDenseProof = largeTypePlayback && !missed && !puzzle.response && (
+  const scrollDenseProof = challengePlayable && largeTypePlayback && !missed && !puzzle.response && (
     (puzzle.type === 'decimal_grid' && puzzle.payload.scale === 100) ||
     (puzzle.type === 'sort_buckets' && puzzle.payload.rule === 'fractions')
   );
@@ -873,11 +875,57 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
     ...sceneContext, attempt: `${initialAttemptId}-${puzzle.id}`, hasLives, timeoutId,
     canEncourage: !spentLastLife && challengePlayable && (offerRetry || puzzle.type === "find_all_pairs"),
   });
+  const exitAction = (
+    <Pressable onPress={exitPuzzle} accessibilityRole="button" style={styles.lifeAction}>
+      <Text style={styles.lifeActionText}>{exitLabel}</Text>
+    </Pressable>
+  );
+  // Keep the choices next to Check while editing. Extra actions never go below the primary button.
+  const editingAnswer = !playback && hasLives;
+  const retryActions = !answered && !largeRetryEditor && <>
+    {(!hasLives || (retryCount > 0 && !largeTypePlayback && !compactQuantityRetry)) && exitAction}
+    {(retryCount >= 2 || lives.current === 0) && hasVisualHelp ? <Pressable onPress={handleOpenVisualHelp} accessibilityRole="button" style={styles.lifeAction}>
+      <Text style={styles.lifeActionText}>{t("lives.workedExample")}</Text>
+    </Pressable> : null}
+  </>;
+  const primaryAction = (
+    <View style={(compactQuestion || pictureHelpAvailable) && styles.actionRow}>
+      {hasQuestionShortcut && questionShortcut}
+      {pictureHelp}
+      <PuzzleButton
+        nativeID={proofAudit && "play-proof-result"}
+        wrapIcon={hasQuestionShortcut && !playback && hasLives && !offerRetry ? "✓" : undefined}
+        label={t(showingSolution ? (largeTypePlayback ? "play.shortResult" : "play.seeResult") : !hasLives ? "lives.refillToRetry" : offerRetry ? "play.tryAgain" : fontScale >= 2 ? "play.shortCheck" : "play.checkAnswer")}
+        style={[(compactQuestion || pictureHelpAvailable) && styles.actionButton, largeTypePlayback && styles.largeTypeResult]}
+        accessibilityLabel={t(showingSolution ? "play.seeResult" : !hasLives ? "lives.refillToRetry" : offerRetry ? "play.tryAgain" : "play.checkAnswer")}
+        accessibilityState={{ disabled: !showingSolution && hasLives && !offerRetry && !canCheck }}
+        disabled={!showingSolution && hasLives && !offerRetry && !canCheck}
+        onPress={() => {
+          if (showingSolution) { setOpenResult(true); return; }
+          if (!hasLives) { setShowLives(true); return; }
+          if (offerRetry) {
+            const selection = snapshot?.draft.selectedByPair;
+            if (puzzle.response?.kind === 'write') setInput(current => ({ ...current, response: null }));
+            else if (draftAnswer?.kind === 'geometry' && scalarGeometry) inputHandlers.onGeometryChange(null);
+            else if (draftAnswer?.kind === 'bridge' && scalarBridge) inputHandlers.onBridgeChange(null);
+            else if (selection) setInput(current => ({ ...current, selectedByPair: selection }));
+            setPaintedAttempt(undefined);
+            setSnapshot(null);
+            setEditingRetry(true);
+            taskScroll.current?.scrollTo({ y: 0, animated: false });
+            return;
+          }
+          handleCheckAnswer();
+        }}
+      />
+    </View>
+  );
   const answerDock = challengePlayable ? (
     <View collapsable={false} testID="play-answer-dock" onLayout={event => setDockHeight(event.nativeEvent.layout.height)} nativeID={proofAudit && scrollDenseProof ? "play-proof-scrolling-dock" : undefined} style={[
       styles.answerDock, (compactQuestion || keypadOpen || checkedQuantityBoard) && styles.compactDock,
       illustratedEntry && keypadOpen && (puzzle.type === 'geometry_measure' || puzzle.type === 'coordinate_map') && styles.illustratedControls,
     ]}>
+      {editingAnswer && retryActions}
       {playback && !retainingShoppingEditor && <PlaybackDock host={captionHost} nativeID={proofAudit && "play-proof-caption"} />}
       {playback ? <View nativeID={proofAudit && "play-proof-answer"} testID="play-submitted-response" style={styles.submission}>
         <ChoiceButton label={submittedLabel(playback, t, locale, compactPlaceAnswer)}
@@ -898,12 +946,20 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
       {capacity && !hasQuestionShortcut && headingOffscreen && !playback && <Pressable accessibilityRole="button" style={styles.readAgain} onPress={readQuestionAgain}>
         <Text style={styles.lifeActionText}>{t('everyday.readQuestionAgain')}</Text>
       </Pressable>}
-      {!answered && lives.current === 0 ? <View style={styles.emptyLives} accessibilityLiveRegion="polite">
-        <Text style={styles.attemptTitle}>{t("lives.outOfLives")}</Text>
-        <Text style={styles.attemptHint}>{t("lives.checkPaused")}</Text>
-        {nextLife !== null ? <Text style={styles.lifePolicy}>{t("lives.nextLifeIn", { time: formatRegenCountdown(nextLife) })}</Text> : null}
+      {!answered && lives.current === 0 ? <View style={styles.emptyLives}>
+        <View style={styles.lifeNotice}>
+          <View style={styles.lifeCopy}>
+            <Text style={styles.attemptTitle} accessibilityLiveRegion="polite">{t("lives.outOfLives")}</Text>
+            {nextLife !== null && <Text style={styles.lifeLabel}>{t("lives.nextFreeLife")}</Text>}
+          </View>
+          {nextLife !== null && <Text style={styles.lifeCountdown} accessibilityRole="timer"
+            accessibilityLabel={t("lives.nextLifeIn", { time: formatRegenCountdown(nextLife) })}>
+            {formatRegenCountdown(nextLife)}
+          </Text>}
+        </View>
+        <Text style={styles.lifeSaved}>{t("lives.checkPaused")}</Text>
       </View> : null}
-      {lives.current > 0 && showMistake && !sameModelMiss && !placeValueMiss && !hasEverydayAttempt && !operationsMiss && !compactProofHint && !shopping && !largeTypePlayback && !largeRetryEditor && !compactQuantityRetry ? (
+      {lives.current > 0 && showAttemptHint && !sameModelMiss && !placeValueMiss && !hasEverydayAttempt && !operationsMiss && !compactProofHint && !shopping && !largeTypePlayback && !largeRetryEditor && !compactQuantityRetry ? (
         // One caption only (owner simplicity rule): the verdict chip already says "not quite", so show just the hint.
         <View style={styles.attemptFeedback} accessibilityLiveRegion="polite" accessible accessibilityLabel={`${t("play.adjustAnswer")} ${lastAttempt.hint ?? ""}`}>
           <View style={styles.attemptCopy}>
@@ -911,50 +967,17 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
           </View>
         </View>
       ) : null}
-      {!answered && !largeRetryEditor && (retryCount >= 2 || lives.current === 0) && hasVisualHelp ? <Pressable onPress={handleOpenVisualHelp} accessibilityRole="button" style={styles.lifeAction}>
-        <Text style={styles.lifeActionText}>{t("lives.workedExample")}</Text>
-      </Pressable> : null}
-      <View style={(compactQuestion || pictureHelpAvailable) && styles.actionRow}>
-        {hasQuestionShortcut && questionShortcut}
-        {pictureHelp}
-        <PuzzleButton
-          nativeID={proofAudit && "play-proof-result"}
-          wrapIcon={hasQuestionShortcut && !playback && hasLives && !offerRetry ? "✓" : undefined}
-          label={t(showingSolution ? (largeTypePlayback ? "play.shortResult" : "play.seeResult") : !hasLives ? "lives.refillToRetry" : offerRetry ? "play.tryAgain" : fontScale >= 2 ? "play.shortCheck" : "play.checkAnswer")}
-          style={[(compactQuestion || pictureHelpAvailable) && styles.actionButton, largeTypePlayback && styles.largeTypeResult]}
-          accessibilityLabel={t(showingSolution ? "play.seeResult" : !hasLives ? "lives.refillToRetry" : offerRetry ? "play.tryAgain" : "play.checkAnswer")}
-          accessibilityState={{ disabled: !showingSolution && hasLives && !offerRetry && !canCheck }}
-          disabled={!showingSolution && hasLives && !offerRetry && !canCheck}
-          onPress={() => {
-            if (showingSolution) { setOpenResult(true); return; }
-            if (!hasLives) { setShowLives(true); return; }
-            if (offerRetry) {
-              const selection = snapshot?.draft.selectedByPair;
-              if (selection) setInput(current => ({ ...current, selectedByPair: selection }));
-              setPaintedAttempt(undefined);
-              setSnapshot(null);
-              setEditingRetry(true);
-              taskScroll.current?.scrollTo({ y: 0, animated: false });
-              return;
-            }
-            handleCheckAnswer();
-          }}
-        />
-      </View>
-      {!answered && !largeRetryEditor && (!hasLives || (retryCount > 0 && !largeTypePlayback && !compactQuantityRetry)) ? <Pressable onPress={exitPuzzle} accessibilityRole="button" style={styles.lifeAction}>
-        <Text style={styles.lifeActionText}>{exitLabel}</Text>
-      </Pressable> : null}
+      {!editingAnswer && retryActions}
+      {!scrollDenseProof && primaryAction}
     </View>
   ) : (
     <View style={styles.answerDock}>
+      {exitAction}
       <TimedChallengeActions {...challengeIntroProps} />
-      <Pressable onPress={exitPuzzle} accessibilityRole="button" style={styles.lifeAction}>
-        <Text style={styles.lifeActionText}>{exitLabel}</Text>
-      </Pressable>
     </View>
   );
   const screen = (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.safe} edges={{ top: "additive", bottom: "maximum" }}>
       <PuzzleHeaderGlow color={GameColors.playGlow} />
       <View ref={proofAudit?.bindScreen} style={styles.screen}>
         {preview?.navigation ?? <View testID="play-navigation" style={[styles.header, compactQuestion && styles.clockHeader]}>
@@ -1125,7 +1148,7 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
 
         </View>
 
-        {!scrollDenseProof && answerDock}
+        {scrollDenseProof ? primaryAction : answerDock}
 
         {showingResult ? (
           <ResultOverlay
@@ -1192,6 +1215,8 @@ export function PlaySession({ session, replaySession = false, onLayoutMeasured, 
 /** Room for answer pop and shake animations at the scroll edges (inside the 22 pt screen gutter). */
 const SCROLL_BLEED = moderateScale(12);
 
+const floatingPhoneSheet = Platform.OS === "ios" && !Platform.isPad && Number.parseInt(Platform.Version, 10) >= 26;
+
 const styles = StyleSheet.create({
   readAgain: { minHeight: 48, alignItems: "center", justifyContent: "center" },
   detailIcon: { fontSize: 22, lineHeight: 26, fontWeight: "800", color: GameColors.text, textAlign: "center" },
@@ -1201,7 +1226,7 @@ const styles = StyleSheet.create({
   hostedPlayback: { flex: 1, minWidth: 0 },
   editingStage: { paddingBottom: 8 },
   proofStage: { flex: 1, minHeight: 0, overflow: "hidden" },
-  compactDock: { gap: 4, paddingTop: 4, paddingBottom: 4 },
+  compactDock: { gap: 4, paddingTop: 4 },
   illustratedControls: { gap: Shape.space.group },
   // A soft round chip, never a bare "?" floating beside the replay pill.
   detailButton: { height: 44, width: 44, borderRadius: 22, justifyContent: "center", alignItems: "center", backgroundColor: GameColors.selectedSurface },
@@ -1212,14 +1237,19 @@ const styles = StyleSheet.create({
   playbackControls: { minHeight: 48 },
   submission: { alignSelf: "stretch" },
   submittedChoice: { minHeight: 44, paddingVertical: 6 },
-  answerDock: { flexShrink: 0, paddingTop: moderateScale(8), paddingBottom: moderateScale(8), gap: moderateScale(12), backgroundColor: GameColors.background },
+  answerDock: { flexShrink: 0, paddingTop: moderateScale(8), gap: moderateScale(12), backgroundColor: GameColors.background },
   attemptFeedback: { flexDirection: "row", alignItems: "center", gap: moderateScale(8), padding: moderateScale(14), borderRadius: moderateScale(14), backgroundColor: GameColors.warningSurface },
   attemptCopy: { flex: 1, gap: moderateScale(3) },
-  attemptTitle: { fontSize: moderateScale(15), fontWeight: "800", color: "#875100" },
+  attemptTitle: { fontSize: moderateScale(15), fontWeight: "800", color: GameColors.text },
   attemptHint: { fontSize: moderateScale(15), lineHeight: moderateScale(21), color: GameColors.text },
   attemptHintOnly: { fontWeight: "700", textAlign: "center" },
-  emptyLives: { gap: moderateScale(3) },
-  lifePolicy: { fontSize: moderateScale(12), lineHeight: moderateScale(18), color: GameColors.textMuted },
+  emptyLives: { gap: moderateScale(5) },
+  lifeNotice: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: moderateScale(8),
+    paddingHorizontal: moderateScale(14), paddingVertical: moderateScale(9), borderRadius: moderateScale(16), backgroundColor: GameColors.selectedSurface },
+  lifeCopy: { flexGrow: 1, flexBasis: moderateScale(150) },
+  lifeLabel: { fontSize: moderateScale(14), fontWeight: "700", color: GameColors.secondaryDark },
+  lifeCountdown: { fontSize: moderateScale(30), fontWeight: "900", fontVariant: ["tabular-nums"], color: GameColors.secondaryDark },
+  lifeSaved: { fontSize: moderateScale(14), textAlign: "center", color: GameColors.text },
   lifeAction: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   lifeActionText: { fontSize: moderateScale(14), fontWeight: "700", color: GameColors.secondaryDark },
   loading: {
@@ -1230,13 +1260,16 @@ const styles = StyleSheet.create({
   },
   safe: {
     flex: 1,
+    // Use the same minimum navigation inset as AppBottomSheet.
+    paddingBottom: Platform.OS === "android" ? moderateScale(20) : 0,
     backgroundColor: GameColors.background,
   },
   screen: {
     flex: 1,
     paddingHorizontal: moderateScale(22),
     paddingTop: moderateScale(4),
-    paddingBottom: moderateScale(4),
+    // Floating iPhone sheets lift the action centre by another 5 pt above the shared safe-area gap.
+    paddingBottom: moderateScale(12) + (floatingPhoneSheet ? 5 : 0),
   },
   header: {
     flexDirection: "row",

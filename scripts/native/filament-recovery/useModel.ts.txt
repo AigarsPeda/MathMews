@@ -75,7 +75,8 @@ export function useModel(source: BufferSource, props?: UseModelConfigParams): Fi
 
   useWorkletEffect(() => {
     'worklet'
-    if (asset == null || !shouldReleaseSourceData) {
+    // The effect can run after a rapid scene switch has released the model.
+    if (!asset?.isValid || !shouldReleaseSourceData) {
       return
     }
 
@@ -87,7 +88,7 @@ export function useModel(source: BufferSource, props?: UseModelConfigParams): Fi
   const previousAddToScene = usePrevious(addToScene)
   useWorkletEffect(() => {
     'worklet'
-    if (asset == null) return
+    if (!asset?.isValid || !scene.isValid) return
 
     if (addToScene) {
       scene.addAssetEntities(asset)
@@ -98,18 +99,18 @@ export function useModel(source: BufferSource, props?: UseModelConfigParams): Fi
   })
 
   const boundingBox = useMemo(() => {
-    if (asset == null) return undefined
+    if (!asset?.isValid) return undefined
     return asset.getBoundingBox()
   }, [asset])
 
   const rootEntity = useMemo(() => {
-    if (asset == null) {
+    if (!asset?.isValid) {
       return null
     }
     return asset.getRoot()
   }, [asset])
 
-  if (assetBuffer == null || asset == null || boundingBox == null || rootEntity == null) {
+  if (assetBuffer == null || !asset?.isValid || boundingBox == null || rootEntity == null) {
     return {
       state: 'loading',
     }

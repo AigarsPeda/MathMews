@@ -1,3 +1,4 @@
+import type { ConversationBeat } from '@/utils/household-conversation';
 import type { Entity, TransformManager } from 'react-native-filament';
 import clips from '@/constants/household-clips.json';
 import { LEAF_REACTION_SECONDS } from '@/utils/household-attention';
@@ -5,11 +6,12 @@ import { bedTime } from '@/utils/household-bedtime';
 import type { handTargets } from '@/utils/household-props';
 import type { Person } from '@/utils/household-day';
 import { INVITATION_DURATION, type Reply } from '@/utils/household-invitation';
-import { mealTiming, type Playback } from '@/utils/household-motion';
+import { coffeeTiming, deskTiming, mealTiming, type Playback } from '@/utils/household-motion';
 import type { Vec3 } from '@/utils/native-room-geometry';
 import type { Trip } from '@/utils/household';
 import { baseWalkSpeed, smooth, stepEffort, type Turn } from '@/utils/household-steps';
-import { adjustClothing, type householdArms } from '@/utils/native-household-arms';
+import type { ShoulderFrame } from '@/utils/native-household-girdle';
+import { adjustClothing, restHand, tuckElbow, type householdArms } from '@/utils/native-household-arms';
 
 type UpperBody = NonNullable<ReturnType<typeof householdArms>>;
 
@@ -28,6 +30,54 @@ function aim(manager: TransformManager, joint: Entity, yaw: number, pitch: numbe
   );
 }
 
+// The two accents in Mia's talk clip (household_motion.py). The free
+// arm echoes the speaking hand after the emphasis has already begun.
+function replyAccent(t: number) {
+  'worklet';
+  return smooth((t - 4.48) / 0.43) * smooth((5.48 - t) / 0.57)
+    + 0.72 * smooth((t - 6.11) / 0.38) * smooth((7.22 - t) / 0.73);
+}
+
+function talkingGesture(
+  manager: TransformManager,
+  rig: UpperBody,
+  t: number,
+  sample: number,
+  wave: boolean,
+  weight: number
+) {
+  'worklet';
+  // Let the sternum turn into the speaking arm, with a quieter
+  // counterturn and a single free-hand adjustment while listening.
+  const live = weight * (wave ? smooth((t - 2.4) / 0.6) : smooth(t / 0.5));
+  const voice = rig.mia
+    ? smooth((t - 3.78) / 1.03) * smooth((7.73 - t) / 1.44)
+    : smooth(t / 1.39) * smooth((3.91 - t) / 1.72);
+  const reply = rig.mia
+    ? smooth((t - 0.93) / 0.73) * smooth((3.49 - t) / 1.27)
+    : smooth((t - 4.77) / 0.94) * smooth((7.38 - t) / 1.09);
+  const side = rig.mia ? -1 : 1;
+  const turn = live * side * (0.068 * voice - 0.047 * reply);
+  aim(manager, rig.chest, turn, 0, 0.026 * side * reply * live);
+  aim(manager, rig.head, -0.57 * turn, 0);
+  const arm = rig.arms[rig.mia ? 1 : 0];
+  const adjust = reply * live;
+  aim(manager, arm.shoulder, 0, -0.062 * adjust, -side * 0.056 * adjust);
+  aim(manager, arm.elbow, 0, (rig.mia ? -0.19 : -0.107) * adjust);
+  if (rig.mia) {
+    // Answer with a lower, compact gesture. Keep both of the authored
+    // accents and the wrist's alignment with the forearm.
+    const answer = weight * smooth((t - 3.97) / 0.78) * smooth((7.38 - t) / 1.16);
+    const speaking = rig.arms[0];
+    aim(manager, speaking.shoulder, 0, 0.13 * answer, 0);
+    aim(manager, speaking.elbow, 0, 0.21 * answer);
+    const source = sample - clips[wave ? 'talkWave' : 'talk'][0] / 60;
+    const echo = weight * (replyAccent(source) - replyAccent(source - 0.19));
+    aim(manager, arm.shoulder, 0, 0.17 * echo);
+    aim(manager, arm.elbow, 0, 0.34 * echo);
+  }
+}
+
 // A reluctant nod and slow blink while sitting up. Leave the hands
 // free to press into the mattress and don't add a wait before the walk.
 function sleepyNod(actor: Playback['actors'][Person], trip: Trip) {
@@ -35,7 +85,9 @@ function sleepyNod(actor: Playback['actors'][Person], trip: Trip) {
   const wake = trip.errand?.night;
   if (wake?.kind !== 'wake' || !wake.quick) return 0;
   const left = wake.duration - actor.elapsed;
-  return smooth((2.26 - left) / 0.58) * smooth((left - 0.8) / 0.64);
+  return wake.person === 'mia'
+    ? smooth((2.12 - left) / 0.38) * smooth((left - 0.96) / 0.56)
+    : smooth((2.45 - left) / 0.68) * smooth((left - 0.86) / 0.74);
 }
 
 // Follow the ball down to the dog, lean towards the pot while pouring,
@@ -53,10 +105,131 @@ export function followAction(
   const t = actor.elapsed;
   const focus = actor.focus;
   const nod = trip && sleepyNod(actor, trip);
+  if (actor.previousClip === 'talk' && actor.fade < 1 && actor.talkTime) {
+    // Match the frozen outgoing sample, including the listener's twist.
+    const wave = actor.previous >= clips.talkWave[0] / 60;
+    talkingGesture(manager, rig, actor.talkTime, actor.previous, wave, 1 - actor.fade);
+  }
+  if (action === 'rest' && trip?.sit?.cushion && !trip.errand?.night && !trip.sit.mug && !actor.brace) {
+    // Let one hand clear the thigh before the other, while the hips
+    // and both shoes remain on the common seat solver.
+    const u = actor.sample - clips.rest[0] / 60;
+    // On reversal, the source pose continues through the braking phase.
+    // Apply that same blend to the offsets added after the animator.
+    const before = actor.previous - clips.rest[0] / 60;
+    const blending = trip.rise && actor.previousClip === 'rest' && actor.fade < 1;
+    const rise = u <= 4 ? 0 : blending && before <= 4 ? actor.fade : 1;
+    const time = blending
+      ? (1 - actor.fade) * Math.min(before, 8 - before) + actor.fade * (8 - u)
+      : Math.min(u, 8 - u);
+    const lead = rig.mia ? -1 : 1;
+    // Let the shoulders counter the two small steps to and from the
+    // cushion. The motion fades before either hand is used for support.
+    if (time > 0 && time < 0.86) {
+      // Match the difference between the two step phases in seatPose.
+      const step = smooth(time / 0.43) - smooth((time - 0.43) / 0.43);
+      for (const arm of rig.arms) {
+        const swing = -arm.side * (rig.mia ? 0.074 : 0.093) * step;
+        aim(manager, arm.shoulder, 0, swing);
+        aim(manager, arm.elbow, 0, -0.32 * Math.abs(swing));
+      }
+    }
+    // Sweep past the knees before dropping the arms beside the hips.
+    if (time > 0.63 && time < 2.13) {
+      const clear = smooth((time - 0.63) / 0.5) * smooth((2.13 - time) / 0.68);
+      for (const arm of rig.arms) {
+        const open = rig.mia ? 0.105 : arm.side < 0 ? 0.21 - 0.1 * rise : 0.08 + 0.16 * rise;
+        aim(manager, arm.shoulder, 0, 0, arm.side * open * clear);
+      }
+    }
+    // Relax the elbows and let the hands settle at different depths.
+    // Leave room for the raised knees on low cushions.
+    if (time > 1.53 && !trip.sit.climb) {
+      const height = trip.support?.[1] ?? 0.622;
+      const lower = smooth((time - 1.53) / 0.68);
+      const lap = lower * smooth((height - 0.49) / 0.13);
+      const adjustment = (height - 0.622) * (height < 0.622 ? 2.45 : 2.18);
+      for (const arm of rig.arms) {
+        const side = arm.side;
+        const rest = rig.mia
+          ? lower * Math.max(0, Math.min(0.58, 0.39 + 2.36 * (height - 0.622)))
+          : lower * Math.max(-0.15, Math.min(0.27, 0.121 - side * 0.015 + adjustment));
+        aim(manager, arm.shoulder, 0, 0.24 * rest, -side * lap * (rig.mia ? 0.15 : 0.043));
+        aim(manager, arm.elbow, 0, 0.76 * rest);
+      }
+    }
+    // Release the prop clip's downward wrist lock before the elbow bends.
+    // The hand leading the motion opens first and settles last.
+    if (!trip.sit.climb && time > 0.56) {
+      for (const arm of rig.arms) {
+        const first = arm.side === lead;
+        const open = smooth((time - (first ? 0.56 : 0.69)) / (first ? 0.56 : 0.65));
+        restHand(manager, arm, open);
+      }
+    }
+    const ease = smooth((time - 0.62) / 0.59) * smooth((2.12 - time) / 0.82);
+    const entering = rig.mia
+      ? smooth((time - 0.81) / 0.51) * smooth((2.37 - time) / 0.92)
+      : smooth((time - 0.64) / 0.49) * smooth((1.89 - time) / 0.69);
+    const leaving = -0.63 * smooth((time - 0.82) / 0.71) * smooth((2.05 - time) / 0.56);
+    // Keep a little momentum in the leading wrist as the torso brakes.
+    const wrist = trip.riseMomentum ? rise * rise * (2 - rise) : rise;
+    const reach = entering + (leaving - entering) * wrist;
+    const twist = (1 - 2 * rise) * lead * ease;
+    aim(manager, rig.chest, 0.081 * twist, (rig.mia ? -0.084 : 0.018) * ease, 0.047 * twist);
+    aim(manager, rig.head, -0.04 * twist, (rig.mia ? 0.052 : -0.014) * ease);
+    const delay = rig.mia ? 0.18 : 0.13;
+    if (time > 0.86 && time < 1.7 + delay) {
+      // Offset the lift rather than fading the whole joint to identity.
+      // Even at the start of the lift the hanging shoulder is rotated.
+      const lag = smooth((time - 0.86) / 0.84) - smooth((time - 0.86 - delay) / 0.84);
+      const second = rig.arms[rig.mia ? 1 : 0];
+      aim(manager, second.shoulder, 0, 0.22 * lag);
+      aim(manager, second.elbow, 0, 0.85 * lag);
+    }
+    const first = rig.arms[rig.mia ? 0 : 1];
+    aim(manager, first.shoulder, 0.062 * lead * reach, -0.105 * reach, 0.053 * lead * reach);
+    aim(manager, first.elbow, 0, (rig.mia ? -0.262 : -0.161) * reach);
+    // Keep the trailing forearm forward while the other clears the hip.
+    // Release the leading elbow first, then let the opposite arm swing out.
+    if (rise && time > 0.68 && time < 2.12) {
+      const early = rig.arms[rig.mia ? 1 : 0];
+      const trail = rig.arms[rig.mia ? 0 : 1];
+      const wait = smooth((2.12 - time) / 0.48) * smooth((time - 1.07) / 0.65) * rise;
+      const lift = smooth((1.86 - time) / 0.47) * smooth((time - 0.68) / 0.62) * rise;
+      const amount = (rig.mia ? 0.64 : 1) * (trip.riseMomentum ? 0.4 : 1);
+      const release = smooth((1.96 - time) / 0.48) * smooth((time - 0.91) / 0.35) * rise;
+      aim(manager, early.shoulder, 0, 0, -early.side * 0.114 * release * amount);
+      aim(manager, early.elbow, early.side * 0.23 * release * amount, 0);
+      aim(manager, trail.shoulder, 0, -0.07 * lift * amount, -trail.side * 0.32 * wait * amount);
+      aim(manager, trail.elbow, trail.side * 0.33 * wait * amount, -0.29 * lift * amount);
+    }
+    // Alex keeps a soft bend through knee extension and releases
+    // the trailing hand into the first step, after the leading arm.
+    if (!rig.mia && rise && time > 0.14 && time < 1.3) {
+      const follow = smooth((1.3 - time) / 0.44) * smooth((time - 0.14) / 0.68);
+      aim(manager, rig.arms[1].elbow, 0, -0.215 * rise * follow);
+    }
+    // Alex folds the near elbow in first on descent. Keep the swivel
+    // through braking, then release it as he transfers back to his feet.
+    if (!rig.mia && time > 0.82 && time < 1.94 && rise < 1) {
+      const tuck = smooth((time - 0.82) / 0.58) * smooth((1.94 - time) / 0.4) * (1 - rise);
+      tuckElbow(manager, rig.arms[0], 0.55 * tuck);
+      tuckElbow(manager, rig.arms[1], 0.18 * tuck);
+    }
+  }
   if (nod) {
-    aim(manager, rig.head, 0.07 * nod, 0.29 * nod, -0.13 * nod);
+    aim(manager, rig.head, (rig.mia ? -0.08 : 0.07) * nod, (rig.mia ? 0.23 : 0.29) * nod, (rig.mia ? 0.09 : -0.13) * nod);
     aim(manager, rig.chest, 0, 0.08 * nod);
-  } else if (trip?.errand?.task?.action === 'tree' && action === 'look') {
+  } else if (action === 'talk') {
+    talkingGesture(manager, rig, t, actor.sample, !!trip?.wave, 1);
+  } else if (action === 'hug') {
+    const held = t - 8;
+    const nestle = rig.mia
+      ? smooth((held - 1.07) / 0.68) * smooth((3.27 - held) / 0.76)
+      : smooth((held - 1.59) / 0.85) * smooth((3.02 - held) / 0.42);
+    aim(manager, rig.head, 0, (rig.mia ? -0.057 : 0.084) * nestle, (rig.mia ? 0.078 : -0.051) * nestle);
+  } else if (trip?.errand?.gaze && action === 'look') {
     const w = smooth(t / 0.6) * smooth((5.1 - t) / 0.65);
     aim(manager, rig.head, w * 0.3 * Math.sin(1.7 * t), w * (0.19 * Math.cos(t * 1.5) - 0.15));
   } else if (actor.glance > 0.001) {
@@ -170,7 +343,7 @@ export function followAction(
       // walk oscillates around 0.073 rad. Bound the correction in blends
       // with turns and idle, and scale the displacement in local rig units.
       const sway = Math.max(-0.035, Math.min(0.035, pitch - 0.073));
-      const headBack = (rig.mia ? 0.85 : 1) * (3.6 * relaxed + ((rig.mia ? 4.13 : 4.07) + 88 * sway) * normal);
+      const headBack = (rig.mia ? 0.85 : 1) * (3.6 * relaxed + ((rig.mia ? 3.82 : 3.76) + 85 * sway) * normal);
       aim(manager, rig.head, -0.85 * twist, settle - 0.062 * free, 0, headBack);
 
       // Fit the upper arm and forearm in the travel frame (CMU 37_01
@@ -201,8 +374,8 @@ export function followAction(
         // the hips. Limit reach with the arm angles as well so the
         // sleeve line stays under the head throughout the stride.
         const retract =
-          b * ((rig.mia ? 0.155 : 0.147) + 0.024 * side) * relaxed +
-          b * (0.127 - 0.018 * passing - side * (0.019 + 0.004 * swing)) * normal;
+          b * ((rig.mia ? 0.149 : 0.143) + 0.024 * side) * relaxed +
+          b * (0.117 - 0.018 * passing - side * (0.019 + 0.004 * swing)) * normal;
         // Leave room for the elbows beside the torso. Counter the
         // shoulder roll so the wrists still pass close to the hips.
         const roll = side * (relaxed * (spread + 0.03 * (side - back)) + normal * (0.045 * side - 0.032));
@@ -241,6 +414,11 @@ export function followAction(
     const phase = (actor.sample * 60 - start) / (end - start);
     const look = smooth(phase / 0.19) * smooth((1 - phase) / 0.22) * smooth(actor.fade);
     aim(manager, rig.head, look * Math.max(-0.51, Math.min(0.51, yaw)) * 0.7, look * 0.09);
+  } else if (trip?.desk && (action === 'work' || action === 'sketch')) {
+    const { reach } = deskTiming(t);
+    const draw = action === 'sketch';
+    const glance = draw ? 0.2 : -0.34 + 0.14 * Math.sin(1.7 * t) ** 8;
+    aim(manager, rig.head, reach * 0.08 * Math.cos((draw ? 3.2 : 1.2) * t), reach * glance, 0.23 * reach);
   } else if (action === 'book' || action === 'read' || action === 'work' || action === 'sketch') {
     // Pause on a line of print before returning to the start of the next.
     const reading = action === 'read' || action === 'book';
@@ -264,6 +442,11 @@ export function followAction(
     aim(manager, rig.head, (0.08 - back * 0.27) * watch, (0.13 + back * 0.29) * watch);
     aim(manager, rig.chest, 0, 0.075 * watch);
     aim(manager, rig.arms[1].elbow, 0, -0.23 * watch);
+  } else if (action === 'coffee' && trip?.sit?.mug) {
+    // Undo the relaxed head tilt as the cup rises. The drinking angle
+    // is measured from vertical, including the breathing chest.
+    const { lift, breath, nod } = coffeeTiming(t, rig.mia);
+    aim(manager, rig.head, 0, (nod - 0.435 + 0.009 * breath) * lift, 0.25 * actor.seated);
   } else if (action === 'coffee' || action === 'water' || action === 'bath') {
     const [start, end] = clips[action];
     const phase = (actor.sample * 60 - start) / (end - start);
@@ -290,7 +473,8 @@ export function quietPosture(
   id: Person,
   actor: Playback['actors'][Person],
   trip: Trip,
-  side: number
+  side: number,
+  frame?: ShoulderFrame
 ) {
   'worklet';
   if (trip.screen && trip.support && actor.seated) {
@@ -302,7 +486,7 @@ export function quietPosture(
     const yaw = Math.max(-1.12, Math.min(1.12, turn));
     const pitch = Math.atan2(trip.support[1] + (id === 'alex' ? 0.85 : 0.74) - screen[1], Math.hypot(dx, dz));
     const w = actor.seated;
-    const t = actor.clock;
+    const t = id === 'mia' ? actor.clock * 1.07 + 1.31 : actor.clock;
     aim(manager, rig.chest, w * 0.26 * yaw, -0.05 * w);
     aim(
       manager,
@@ -389,7 +573,7 @@ export function quietPosture(
       if (action !== 'inspect' && !holding) {
         // The hand already has its own release. Fading it with the
         // chest a second time snapped it down from the temple.
-        adjustClothing(manager, rig, mia, action, time, weight, actor.atCounter);
+        adjustClothing(manager, rig, mia, action, time, weight, actor.atCounter, frame);
       }
     }
   }
@@ -430,7 +614,7 @@ export function lookIntoTurn(manager: TransformManager, rig: UpperBody, turn: Tu
   const arc = Math.max(-1.85, Math.min(1.85, turn.angle));
   // Acquire the new direction before planting the leading foot. Use
   // the first pair for the glance even on a four-step reversal.
-  const start = smooth(turn.t / (Math.abs(turn.angle) > 1.65 ? 0.23 : 0.34));
+  const start = smooth((turn.t - 0.045) / (Math.abs(turn.angle) > 1.65 ? 0.185 : 0.295));
   const lead = start * smooth((1 - turn.t) / 0.79);
   const preview = (turn.preview ?? 0) * (1 - start);
   const follow = smooth((turn.t - 0.08) / 0.41) * smooth((1 - turn.t) / 0.48);
@@ -446,22 +630,89 @@ export function seatedConversation(
   id: Person,
   side: number,
   t: number,
-  peerTime: number
+  peerTime: number,
+  seated: number,
+  amount = 1,
+  height = 0.622
 ) {
   'worklet';
-  const face = smooth((t - 2.06) / 0.57) * smooth((5.94 - t) / 0.52);
-  if (!face) return;
-  const speech = t - (id === 'alex' ? 2.3 : 4.12);
-  const answer = peerTime - (id === 'alex' ? 4.74 : 3.28);
-  const nod = smooth(answer / 0.24) * smooth((0.55 - answer) / 0.31);
-  const gesture = smooth(speech / 0.45) * smooth((1.46 - speech) / 0.65);
-  aim(manager, rig.chest, side * 0.23 * face, -0.035 * face);
-  aim(manager, rig.head, side * 0.78 * face, -0.46 * face + 0.14 * nod * face + 0.045 * gesture, 0.21 * face);
-  if (gesture) {
-    const arm = rig.arms[side > 0 ? 1 : 0];
-    aim(manager, arm.shoulder, 0.18 * side * gesture, -0.19 * gesture);
-    aim(manager, arm.elbow, 0.12 * side * gesture, -0.27 * gesture);
+  // Eyes lead, then the neck, then the torso. Hold the look through
+  // the last syllable. Returning early left Mia speaking to the floor.
+  const alex = id === 'alex';
+  const face = alex
+    ? smooth((t - 1.94) / 0.91) * smooth((7.03 - t) / 0.91)
+    : smooth((t - 2.03) / 1.05) * smooth((7.57 - t) / 1.06);
+  const torso = alex
+    ? smooth((t - 2.09) / 0.99) * smooth((7.17 - t) / 0.89)
+    : smooth((t - 2.21) / 1.03) * smooth((7.68 - t) / 1.01);
+  // The rest pose also serves reading and prop contacts. Unwind its
+  // downward tilt only while sharing the sofa, including long stays.
+  // The arriving partner can still cross the seat centre before
+  // sitting down. Do not follow a changing side until both have arrived.
+  const rest = amount * seated * (1 - face) * smooth((t - 0.4) / 0.72);
+  if (rest) {
+    const clock = alex ? 0.77 * t : 0.96 * t + 2.4;
+    const orient = (alex ? 0.12 : 0.23) + 0.093 * Math.sin(clock);
+    aim(manager, rig.head, side * orient * rest, (alex ? -0.19 : -0.32) * rest,
+      ((alex ? 0.15 : 0.31) + 0.036 * Math.sin(clock * 1.52)) * rest);
   }
+  if (!face && !torso) return;
+  const speech = t - (alex ? 2.3 : 4.12);
+  const answer = peerTime - (alex ? 4.62 : 3.16);
+  const nod = alex
+    ? smooth(answer / 0.33) * smooth((0.79 - answer) / 0.46)
+    : smooth(answer / 0.18) * smooth((0.5 - answer) / 0.32);
+  const listen = smooth((answer + 0.92) / 0.96) * smooth((1.32 - answer) / 0.86);
+  const gesture = alex
+    ? smooth(speech / 0.51) * smooth((1.76 - speech) / 0.76)
+    : smooth(speech / 0.55) * smooth((1.53 - speech) / 0.95);
+  const lean = (alex ? 0.054 : 0.076) * listen;
+  const turn = (alex ? 0.424 : 0.395) + 0.045 * gesture;
+  aim(manager, rig.chest, side * turn * torso * amount, (-0.035 + lean) * torso * amount);
+  const incline = alex ? -0.23 : -0.58;
+  const pitch = incline + (alex ? 0.125 : 0.09) * nod - 0.65 * lean + 0.045 * gesture;
+  const tilt = side * (alex ? -0.062 : 0.095) * listen;
+  // A brief glance at the speaker's hand interrupts the fixed profile.
+  // Leave time to return to the face before the end of each line.
+  const glance = alex
+    ? smooth((peerTime - 4.19) / 0.46) * smooth((5.24 - peerTime) / 0.59)
+    : smooth((peerTime - 3.24) / 0.42) * smooth((4.08 - peerTime) / 0.42);
+  const yaw = 1.413 - turn - 0.052 * listen - (alex ? 0.33 : 0.24) * glance;
+  aim(manager, rig.head, side * yaw * face * amount, (pitch + 0.117 * glance) * face * amount, (0.21 + tilt) * face * amount);
+  const outside = rig.arms[side > 0 ? 0 : 1];
+  const arm = rig.arms[side > 0 ? 1 : 0];
+  // The outside hand bears weight through the turn. The speaking
+  // hand returns closer to the hip, where seat height has less effect.
+  const support = torso * amount * seated;
+  const settle = support * (1 - gesture);
+  const heightDelta = Math.max(-0.08, Math.min(0.07, height - 0.622));
+  if (alex) {
+    aim(manager, outside.shoulder, -side * turn * support, 0, -0.035 * side * support);
+    aim(manager, outside.elbow, 0, (0.161 - 0.018 * side - 0.037 * listen) * support);
+    aim(manager, arm.shoulder, -side * turn * settle, 0, 0.035 * side * settle);
+    aim(manager, arm.elbow, 0, (-0.01 + 0.018 * side - 0.037 * listen - 0.78 * heightDelta) * settle);
+  } else {
+    aim(manager, outside.shoulder, -side * (turn - 0.028 * listen) * support, -0.018 * listen * support);
+    aim(manager, outside.elbow, 0, (0.134 + 0.46 * heightDelta - 0.045 * listen) * support);
+    aim(manager, arm.shoulder, -side * turn * 0.65 * settle, 0);
+    aim(manager, arm.elbow, 0, -(0.04 + 0.075 * listen + 0.54 * heightDelta) * settle);
+  }
+  if (gesture) {
+    aim(manager, arm.shoulder, 0.18 * side * gesture * amount, -0.19 * gesture * amount);
+    aim(manager, arm.elbow, 0.12 * side * gesture * amount, -0.27 * gesture * amount);
+  }
+}
+
+export type SofaPose = { side: number; t: number; peerTime: number; seated: number; height?: number; release: number };
+
+// An order can end a conversation while a resident is still looking
+// sideways. Ease out the last additive pose over the continuing base clip.
+export function applySofaPose(manager: TransformManager, rig: UpperBody, id: Person, pose: SofaPose, dt: number) {
+  'worklet';
+  const release = pose.release + dt / (id === 'alex' ? 0.74 : 0.86);
+  if (release >= 1) return;
+  seatedConversation(manager, rig, id, pose.side, pose.t, pose.peerTime, pose.seated, 1 - smooth(release), pose.height);
+  return dt ? { ...pose, release } : pose;
 }
 
 // Blend in the wrist's local space after the palm has reached its
@@ -495,10 +746,11 @@ export function fingerWeights(
     return [0, 0.92 * contact];
   if (contact > 0) {
     const item = trip.errand?.item;
+    if (targets && 'mugGrip' in targets && targets.mugGrip) return [0.87 * targets.mugGrip[right ? 1 : 0], 0];
     if (item === 'Phone') return [0, 0.52 * contact];
     if (item === 'Broom') return [contact, 0];
     if (item === 'Mug' || item === 'Can') return [0.87 * contact, 0];
-    if (item === 'Bowl' || item === 'Ball') return [0.62 * contact, 0];
+    if (item === 'Bowl' || item === 'Ball' || item === 'Loose') return [0.62 * contact, 0];
     return [0.33 * contact, 0];
   }
   const pause = actor.pastime;
@@ -528,7 +780,9 @@ export function facialPose(
   asleep: boolean,
   reduced: boolean,
   previous: number[],
-  seconds: number
+  seconds: number,
+  invitationTime?: number,
+  conversation?: ConversationBeat
 ) {
   'worklet';
   const clip = actor.clip;
@@ -536,19 +790,31 @@ export function facialPose(
   const rest = asleep || clip === 'lie' || clip === 'wake' || contact;
   const greeting = invited || clip === 'wave' || clip === 'hug';
   const social = greeting || speaking || clip === 'talk' || clip === 'photo' || clip === 'jump';
-  const smile = rest ? 0 : reduced ? 0.2 : greeting ? 0.75 : social ? 0.48 : 0.2;
-  const cheek = smile * 0.85;
-  const brow = rest || reduced ? 0 : greeting ? 0.46 : speaking ? 0.34 : social ? 0.24 : 0.1;
-  // Follow the existing speaker turn, with short pauses between phrases.
+  // The brow leads the smile, then relaxes. Invitations can begin while
+  // a resident is already several seconds into another activity.
+  const listening = !speaking && !greeting && !rest && !reduced ? conversation : undefined;
   const beat = actor.elapsed;
-  const speech = 0.52 + 0.29 * Math.sin(17 * beat) + 0.16 * Math.sin(8.7 * beat);
-  const opening = rest || reduced ? 0 : speaking ? speech : greeting ? 0.54 : 0;
-  const pose = [smile, cheek, brow, opening];
-  if (!previous.length || reduced || asleep) return pose;
+  const surprise = 1 - smooth(((invitationTime ?? beat) - 0.21) / 0.66);
+  const smile = rest ? 0 : reduced ? 0.2 : greeting ? 0.6 + 0.15 * surprise : social ? 0.48 : 0.2;
+  const expression = smile + (listening ? 0.23 * listening.smile - listening.ease * listening.contact : 0);
+  const cheek = expression * 0.85;
+  // A phrase has unequal syllables and a real pause for lip closure.
+  const voice = speaking && conversation ? Math.max(0, conversation.age) : beat;
+  const phrase = voice % 1.72;
+  const envelope = smooth(phrase / 0.085) * smooth((1.47 - phrase) / 0.115);
+  const stress = 0.5 + 0.5 * Math.sin(8.7 * beat);
+  const vowel = 0.5 + 0.5 * Math.sin(21 * beat + 0.83 * Math.sin(7 * beat));
+  const finish = conversation ? smooth(conversation.remaining / 0.12) : 1;
+  const speech = finish * envelope * (0.63 + 0.35 * stress) * smooth(vowel / 0.92);
+  const brow = rest || reduced ? 0 : greeting ? 0.2 + 0.34 * surprise :
+    speaking ? 0.22 + 0.17 * envelope * stress : social ? 0.24 : 0.1;
+  const opening = rest || reduced ? 0 : speaking ? speech : greeting ? 0.54 * surprise : 0;
+  const pose = [expression, cheek, brow + 0.27 * (listening?.brow ?? 0), opening];
+  if (!previous.length || reduced || rest) return pose;
   for (let i = 0; i < pose.length; i++) {
     const delta = previous[i] - pose[i];
     if (Math.abs(delta) < 0.001) continue;
-    const duration = i === 3 ? 0.052 : i === 1 ? 0.144 : 0.106;
+    const duration = i === 3 ? 0.034 : i === 1 ? 0.144 : i === 2 ? 0.078 : 0.106;
     pose[i] += delta * Math.exp(-Math.max(0, seconds) / duration);
   }
   return pose;

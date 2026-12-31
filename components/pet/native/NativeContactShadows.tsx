@@ -109,7 +109,7 @@ const ContactShadow = memo(function ContactShadow({ origin, object, floorToy, fi
   const applied = useSharedValue<number[]>([]);
   useWorkletEffect(() => {
     'worklet';
-    if (!asset || !entity) return;
+    if (!asset?.isValid || !entity) return;
     const parts = asset.getRenderableEntities();
     for (const part of parts) {
       renderableManager.setCastShadow(part, false);

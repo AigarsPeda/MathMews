@@ -75,7 +75,7 @@ def review(args):
     height_ratio = scene.render.resolution_y / scene.render.resolution_x
     scene.render.resolution_x = args.width
     scene.render.resolution_y = round(args.width * height_ratio)
-    scene.eevee.taa_render_samples = 8
+    scene.eevee.taa_render_samples = scene.cycles.samples = 8
     for view in dict.fromkeys(args.views):
         hidden = []
         wall = objects.get("Fons · siena")

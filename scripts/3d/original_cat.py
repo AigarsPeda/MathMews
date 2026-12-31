@@ -7,6 +7,7 @@ import math
 import bpy
 import numpy as np
 from mathutils import Vector
+from cat_anatomy import TOES, detail_weights, make_detail_bones
 
 
 # Shared with the coat painter, which draws the inner ear on this same shape.
@@ -78,21 +79,20 @@ def join(objects, name):
 
 
 def leg_surface(side, rear):
-    """A chunky plush leg: full shoulder or haunch, soft wrist, no knobby joint.
+    """Broad haunch, tapered wrist and a visible change of direction at the hock.
 
-    Ring centers follow the rest bones, so the thicker silhouette still bends
-    at the same joints and keeps the established support footprint.
+    The high pivots sit inside the shoulder and hip. Keep the outside of the
+    plush leg round while leaving space under the belly for the passing pad.
     """
-    # The hind knee points toward the chest. The hock sits behind the
-    # shin, then narrows toward the planted pad. Preserve the paw anchor.
-    profile = ([(.84, .415, .154, .190), (.70, .386, .165, .202),
-                (.56, .358, .153, .180), (.47, .367, .138, .151),
-                (.37, .426, .117, .123), (.30, .469, .112, .115),
-                (.24, .468, .107, .106), (.16, .439, .108, .106),
+    profile = ([(.90, .419, .150, .183), (.74, .379, .165, .199),
+                (.60, .337, .151, .176), (.52, .332, .138, .151),
+                (.415, .399, .112, .117), (.32, .468, .099, .103),
+                (.255, .476, .094, .095), (.16, .439, .103, .102),
                 (.07, .43, .114, .118)] if rear else
-               [(.78, -.385, .130, .150), (.64, -.378, .134, .146),
-                (.49, -.366, .130, .136), (.31, -.380, .122, .126),
-                (.14, -.396, .118, .122), (.07, -.40, .120, .124)])
+               [(.87, -.392, .131, .151), (.69, -.362, .136, .149),
+                (.52, -.322, .122, .131), (.415, -.346, .108, .114),
+                (.29, -.382, .096, .101), (.16, -.398, .108, .110),
+                (.07, -.40, .120, .124)])
     vertices, faces = [], []
     for z, y, width, depth in profile:
         for j in range(24):
@@ -111,19 +111,23 @@ def leg_surface(side, rear):
 
 
 def paw_surface(side, rear):
-    """A rounded mitten reaching forward of the wrist, with three soft toes."""
+    """Four ground digits and a raised medial dewclaw on each forepaw."""
     y = .43 if rear else -.40
-    pieces = [ellipsoid('Round paw', (side*.215, y-.045, .100), (.150, .185, .100), .86)]
-    for offset in (-.078, 0, .078):
-        pieces.append(ellipsoid('Toe', (side*.215+offset, y-.185+.022*abs(offset)/.078, .070), (.058, .062, .066)))
+    pieces = [ellipsoid('Round paw', (side*.215, y-.032, .100), (.150, .155, .100), .86)]
+    for offset in TOES:
+        outer = abs(offset) > .07
+        pieces.append(ellipsoid('Toe', (side*.215+offset, y-(.156 if outer else .184), .069),
+                                (.045, .064, .065), .88))
+    if not rear:
+        pieces.append(ellipsoid('Dewclaw', (side*.112, y-.055, .191), (.041, .047, .047)))
     return pieces
 
 
 def make_surface():
     # A bean: deep chest, a slight tuck behind the ribs and a round rump.
-    pieces = [ellipsoid('Torso', (0, .05, .785), (.320, .66, .305)),
-              ellipsoid('Chest', (0, -.33, .795), (.312, .30, .350)),
-              ellipsoid('Rump', (0, .40, .790), (.339, .316, .323)),
+    pieces = [ellipsoid('Torso', (0, .05, .785), (.308, .66, .268)),
+              ellipsoid('Chest', (0, -.33, .795), (.307, .30, .322)),
+              ellipsoid('Rump', (0, .40, .790), (.332, .316, .304)),
               # A soft tuft of chest fluff gives the profile a little character.
               ellipsoid('Chest fluff', (0, -.585, .835), (.150, .085, .125)),
               ellipsoid('Short neck', (0, -.44, 1.02), (.275, .26, .26)),
@@ -195,18 +199,23 @@ def make_armature():
     for side, x in (('L', -.32), ('R', .32)):
         bone('ear.'+side, (x, -.63, 1.59), (x*1.18, -.61, 1.85), 'head')
     for side, x in (('L', -.215), ('R', .215)):
-        for label, points, parent in (
-                ('foreleg', [(x, -.40, .79), (x, -.36, .49), (x, -.40, .10)], 'chest'),
-                ('hindleg', [(x, .43, .77), (x, .37, .49), (x, .43, .10)], 'pelvis')):
+        bone(side+'.scapula', (x, -.265, 1.055), (x, -.40, .85), 'chest')
+        for label, points, parent, distal in (
+                ('foreleg', [(x, -.40, .85), (x, -.25, .52), (x, -.387, .24), (x, -.40, .10)],
+                 side+'.scapula', side+'.carpus'),
+                ('hindleg', [(x, .43, .875), (x, .295, .522), (x, .484, .266), (x, .43, .10)],
+                 'pelvis', side+'.hock')):
             paw = side+('.front.paw' if label == 'foreleg' else '.rear.paw')
             upper, lower = [side+'.'+label+'joint'+str(i) for i in (0, 1)]
             bone(upper, points[0], points[1], parent)
             bone(lower, points[1], points[2], upper)
-            bone(paw, points[2], Vector(points[2])+Vector((0, -.10, 0)), lower)
+            bone(distal, points[2], points[3], lower)
+            bone(paw, points[3], Vector(points[3])+Vector((0, -.10, 0)), distal)
     points = [(0, .59, .89), (0, .77, 1.18), (0, .78, 1.47), (0, .71, 1.75), (0, .56, 1.86)]
     for i in range(4):
         bone('tailjoint'+str(i), points[i], points[i+1], 'spine' if i == 0 else 'tailjoint'+str(i-1))
     bone('tailTip', points[-1], Vector(points[-1])+Vector((0, -.03, 0)), 'tailjoint3')
+    make_detail_bones(bone)
     bpy.ops.object.mode_set(mode='OBJECT')
     arm.show_in_front = True
     return arm
@@ -246,7 +255,10 @@ def bind(mesh, arm):
         # tighten around the limb so the belly midline is never pulled
         # toward one side as the legs swing past each other.
         reach = .14+.12*(1-ramp(.30, .50, p.z))
-        leg = (1-ramp(.59, .83, p.z))*(1-ramp(reach, reach+.13, distance))*ramp(0, .07, abs(p.x))
+        # Spread the inner elbow fold across the chest when the paw rises
+        # to wash the face. Keep the low digits and dewclaws on their limb.
+        blend_width = .07 + (.046*ramp(.28,.44,p.z) if p.y < 0 else 0)
+        leg = (1-ramp(.59, .83, p.z))*(1-ramp(reach, reach+.13, distance))*ramp(0, blend_width, abs(p.x))
         if p.y > 0:
             # Follow the full thigh with the knee. A radial cutoff through
             # the haunch left a ledge of stationary skin behind each stride.
@@ -269,11 +281,19 @@ def bind(mesh, arm):
         # Blend on either side of each anatomical bend, avoiding abrupt
         # rings of rigid vertices at knees, elbows and paw roots.
         # Keep the hip and knee bands separate across the upper thigh.
-        lower = 1-ramp(.365, .573, p.z) if p.y > 0 else 1-ramp(.45, .53, p.z)
-        toe = 1-ramp(.14, .33, p.z) if p.y > 0 else 1-ramp(.12, .30, p.z)
+        lower = 1-ramp(.420, .635, p.z) if p.y > 0 else 1-ramp(.44, .60, p.z)
+        toe = 1-ramp(.115, .215, p.z)
+        distal = 1-ramp(.195, .345, p.z) if p.y > 0 else 1-ramp(.18, .31, p.z)
         weights[side+'.'+label+'joint0'] = leg*(1-lower)
-        weights[side+'.'+label+'joint1'] = leg*lower*(1-toe)
+        weights[side+'.'+label+'joint1'] = leg*lower*(1-toe)*(1-distal)
+        weights[side+('.hock' if p.y > 0 else '.carpus')] = leg*lower*(1-toe)*distal
         weights[paw] = leg*lower*toe
+        if p.y < 0:
+            # The blade slides under the lateral shoulder, clear of the throat.
+            blade = (weights['chest']*.68*ramp(.10,.24,abs(p.x))*ramp(.64,.82,p.z)
+                     * (1-ramp(.97,1.08,p.z))*ramp(-.56,-.39,p.y)*(1-ramp(-.26,-.10,p.y)))
+            weights['chest'] -= blade
+            weights[side+'.scapula'] = blade
         if tail:
             names = ['tailjoint'+str(i) for i in range(4)]
             samples = [segment_weight(p, arm.data.bones[n].head_local, arm.data.bones[n].tail_local) for n in names]
@@ -287,6 +307,7 @@ def bind(mesh, arm):
         if ear_weight:
             weights = {name: value*(1-ear_weight) for name, value in weights.items()}
             weights['ear.'+('L' if p.x < 0 else 'R')] = ear_weight
+        detail_weights(p, weights, side, paw)
         for name, weight in weights.items():
             if weight > 1e-5:
                 raw[vertex.index, order[name]] = weight

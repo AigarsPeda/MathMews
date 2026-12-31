@@ -1,7 +1,7 @@
 /** Compare actual shipped rigs with and without object-reaching corrections. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {openSkin,resetCatActor,render,drawCat,actorBones,actorState,load} from './check-cat-turning.mjs';
+import {openSkin,resetCatActor,render,drawCat,actorBones,actorState,load,catLocalMatrix} from './check-cat-turning.mjs';
 const {FLOOR_Y}=load('@/utils/native-room-world');
 const {pawReachWeight,pawContactImpulse}=load('@/utils/native-paw-contact');
 const {hangingToyContact}=load('@/utils/native-hanging-toy');
@@ -20,17 +20,32 @@ for(const skin of ['orange','grey','white'])for(const fps of [30,60,120])for(con
     render(props);const frames=[];
     for(let frame=0;frame<fps*2;frame++) {
       drawCat(1/fps);const bones=actorBones();
-      frames.push({bones,time:actorState().clipTime,root:[...actorState().position]});
+      const fingers=kind==='hanging'?[1,2,3,4,5].map(d=>catLocalMatrix('L.front.D'+d+'.2')):[];
+      frames.push({bones,fingers,time:actorState().clipTime,root:[...actorState().position]});
       if(frame===Math.round(fps*.65)) {
         render({...props,active:false});drawCat(.25);
-        for(const name of Object.keys(bones))assert.ok(distance(bones[name],actorBones()[name])<1e-7,'Pause freezes every contact joint');
+        const paused=actorBones();
+        for(const name of Object.keys(bones))assert.ok(distance(bones[name],paused[name])<1e-7,'Pause freezes every contact joint');
         render(props);drawCat(0);
-        for(const name of Object.keys(bones))assert.ok(distance(bones[name],actorBones()[name])<1e-7,'Zero-time resume preserves contact');
+        const resumed=actorBones();
+        for(const name of Object.keys(bones))assert.ok(distance(bones[name],resumed[name])<1e-7,'Zero-time resume preserves contact');
       }
     }
     runs.push(frames);
   }
   let nearest=Infinity,peakSpeed=0,hits=0,prior,touching=false;
+  if(kind==='hanging') {
+    // The left paw normally rests on the floor. A raised target gives it
+    // clearance for a real grasp after the contact, including the dewclaw.
+    for(let d=1;d<=5;d++) {
+      const name='L.front.D'+d+'.2';
+      for(const phase of [.28,.39,.51]) {
+        const frame=Math.round(phase*fps*2)-1;
+        const delta=distance(...runs.map(run=>run[frame].fingers[d-1]));
+        assert.ok(phase===.39?delta>.09:delta<1e-5,skin+' '+fps+' '+name+' grip at '+phase+' '+delta);
+      }
+    }
+  }
   for(let i=0;i<runs[0].length;i++) {
     const baseline=runs[0][i],actual=runs[1][i],phase=(i+1)/fps/2;
     assert.ok(distance(baseline.root,actual.root)<1e-8,'Reaching never moves the navigation root');

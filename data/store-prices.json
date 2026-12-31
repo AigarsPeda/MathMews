@@ -628,6 +628,13 @@
     "suiteBath": 200,
     "suiteOffice": 200,
     "suiteKids": 145,
-    "suiteChristmas": 200
+    "suiteChristmas": 200,
+    "suiteCamp": 215,
+    "suiteParty": 215,
+    "suiteCatPark": 195,
+    "suiteCafe": 230,
+    "suiteClinic": 290,
+    "suiteSpace": 225,
+    "suiteArt": 285
   }
 }

@@ -77,7 +77,7 @@ export const DEFAULT_BED_SCALE = 1.3;
 
 export function getBedPlacementScale(bedId: string | undefined): number {
   if (bedId && isCatPetBedId(bedId)) return .8;
-  return bedId && isHumanBedId(bedId) ? 1.5 : DEFAULT_BED_SCALE;
+  return DEFAULT_BED_SCALE;
 }
 
 export function getEquippedBedScale(scale: number | undefined): number {

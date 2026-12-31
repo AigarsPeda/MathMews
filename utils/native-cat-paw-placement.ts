@@ -3,7 +3,10 @@ import { tailParentAxis } from '@/utils/native-cat-contact';
 import { limbAim, reachingElbow } from '@/utils/native-hanging-toy';
 import type { Vec3 } from '@/utils/native-room-world';
 
-type Leg = { upper: Entity; lower: Entity; paw: Entity; parent: Entity; rear: boolean };
+type Leg = {
+  torso: Entity; blade?: Entity; parent: Entity; upper: Entity; lower: Entity;
+  distal: Entity; paw: Entity; rear: boolean;
+};
 
 export function yawPawVector(vector: Vec3, angle: number): Vec3 {
   'worklet';
@@ -58,12 +61,13 @@ export function turnCatPaw(transformManager: TransformManager, leg: Leg, angle: 
   'worklet';
   if (Math.abs(angle) <= .00001) return;
   const pad = transformManager.getTransform(leg.paw), pivot = pad.translation;
-  const parent = transformManager.getWorldTransform(leg.lower).data;
+  const parent = transformManager.getWorldTransform(leg.distal).data;
   transformManager.setTransform(leg.paw, pad.translate(pivot.map(v => -v) as Vec3)
     .rotate(angle, tailParentAxis([0,1,0], parent)).translate(pivot));
 }
 
-/** Reach a world-space pad target while retaining the sole's orientation. */
+/** The animated wrist or hock fixes the chord from elbow or knee to pad.
+ * Aim that triangle as a unit, then level the paw in its distal parent's frame. */
 export function placeCatPaw(transformManager: TransformManager, leg: Leg, reach: Vec3, sole: number[], heading: number, scale: number, adjustShoulder = true) {
   'worklet';
   let shoulder=transformManager.getWorldTransform(leg.upper).translation;
@@ -73,9 +77,11 @@ export function placeCatPaw(transformManager: TransformManager, leg: Leg, reach:
   // At full extension, give back only the unreachable shoulder offset.
   if(adjustShoulder && distance>length-.002*scale) {
     const correction=reach.map((v,k)=>(v-shoulder[k])/distance*(distance-length+.002*scale)) as Vec3;
-    const local=transformManager.getTransform(leg.upper),parent=transformManager.getWorldTransform(leg.parent).data;
+    // Glide the whole scapula on the chest so its tip stays at the shoulder.
+    const root=leg.blade ?? leg.upper;
+    const local=transformManager.getTransform(root),parent=transformManager.getWorldTransform(leg.torso).data;
     const magnitude=Math.hypot(...correction);
-    transformManager.setTransform(leg.upper,local.translate(tailParentAxis(correction,parent).map(v=>v*magnitude/scale) as Vec3));
+    transformManager.setTransform(root,local.translate(tailParentAxis(correction,parent).map(v=>v*magnitude/scale) as Vec3));
     shoulder=transformManager.getWorldTransform(leg.upper).translation;
   }
   const currentElbow=transformManager.getWorldTransform(leg.lower).translation,currentPaw=transformManager.getWorldTransform(leg.paw).translation;
@@ -94,6 +100,6 @@ export function placeCatPaw(transformManager: TransformManager, leg: Leg, reach:
     const padAim=limbAim([current[column],current[column+1],current[column+2]],[sole[column],sole[column+1],sole[column+2]]);
     const pad=transformManager.getTransform(leg.paw),padOrigin=pad.translation;
     transformManager.setTransform(leg.paw,pad.translate(padOrigin.map(v=>-v) as Vec3)
-      .rotate(padAim.angle,tailParentAxis(padAim.axis,transformManager.getWorldTransform(leg.lower).data)).translate(padOrigin));
+      .rotate(padAim.angle,tailParentAxis(padAim.axis,transformManager.getWorldTransform(leg.distal).data)).translate(padOrigin));
   }
 }

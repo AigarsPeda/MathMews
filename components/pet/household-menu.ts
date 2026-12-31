@@ -20,18 +20,23 @@ export type CatSeating = {
 };
 
 // Match the task on this exact object, independent of how each menu labels it.
-const matchingTasks: Partial<Record<RoomCommandKind, SoloAction>> = {
-  sofaSit: 'rest',
-  sofaSleep: 'lie',
-  bedSleep: 'sleep',
-  bathWash: 'bath',
-  showerWash: 'bath',
-  toyPlay: 'play',
-  mouseChase: 'play',
-  investigate: 'tree',
+const matchingTasks: Partial<Record<RoomCommandKind, SoloAction[]>> = {
+  sofaSit: ['rest'],
+  sofaSleep: ['lie'],
+  bedSleep: ['sleep'],
+  bathWash: ['bath'],
+  showerWash: ['bath'],
+  toyPlay: ['play'],
+  mouseChase: ['play'],
+  windowWatch: ['window'],
+  investigate: ['tree', 'view'],
 };
 
 const icons: Record<SoloAction, AppIconName> = {
+  readingNook: 'book',
+  deskWork: 'stats',
+  deskDraw: 'palette',
+  fireside: 'flame',
   look: 'search',
   jump: 'arrow-up',
   stretch: 'person',
@@ -49,7 +54,13 @@ const icons: Record<SoloAction, AppIconName> = {
   rest: 'chair',
   work: 'stats',
   coffee: 'cookie',
-  photo: 'film',
+  drink: 'cookie',
+  view: 'search',
+  window: 'weather-sun',
+  mirror: 'person',
+  time: 'clock-real-time',
+  fireplace: 'flame',
+  listen: 'play',
   phone: 'person',
   lie: 'sofa',
   sleep: 'sleep',
@@ -93,10 +104,10 @@ export function householdMenu(
     return row;
   }
 
-  const sharedIcons = { watch: 'film', dine: 'cooking-pot', talk: 'person' } as const;
+  const sharedIcons = { watch: 'film', dine: 'cooking-pot', breakfast: 'cooking-pot', talk: 'person' } as const;
   for (const choice of options.shared) {
     const row = group(choice.action, sharedIcons[choice.action]);
-    if (choice.action === 'talk') {
+    if (choice.action === 'talk' || choice.action === 'breakfast') {
       row.choices.push({
         label: t('home.residents.both'),
         ...portraits.both,
@@ -118,8 +129,8 @@ export function householdMenu(
   const separate: RoomItemMenuAction[] = [];
   for (const item of itemActions) {
     const { catCommand, actor, disabled, onPress } = item;
-    const action = catCommand && matchingTasks[catCommand];
-    if (person || !actor || !action || !options.actions.includes(action)) {
+    const action = catCommand && matchingTasks[catCommand]?.find((task) => options.actions.includes(task));
+    if (person || !actor || !action) {
       separate.push(item);
       continue;
     }

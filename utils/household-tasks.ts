@@ -1,11 +1,13 @@
 import type { HomeRoomId } from '@/constants/home-rooms';
 import type { Person } from '@/utils/household-day';
+import type { SeatActivity } from '@/utils/household-combinations';
 import type { Floor } from '@/utils/household';
 import type { NightStations } from '@/utils/household-bedtime';
 import type { Item, Schedule } from '@/utils/household-routine';
 import type { Vec3 } from '@/utils/native-room-geometry';
 
 export type SoloAction =
+  | SeatActivity['action']
   | 'lie'
   | 'sleep'
   | 'cook'
@@ -24,21 +26,28 @@ export type SoloAction =
   | 'brush'
   | 'sketch'
   | 'phone'
-  | 'photo'
+  | 'view'
+  | 'window'
+  | 'mirror'
+  | 'time'
+  | 'fireplace'
+  | 'listen'
   | 'read'
   | 'book'
   | 'rest'
   | 'work'
-  | 'coffee';
+  | 'coffee'
+  | 'drink';
 // Places with room for company. Everyone is sent there on their own and
-// leaves space for the others, so only a conversation needs a pair.
+// leaves space for the others. Breakfast and conversations invite both.
 export type PlaceChoice = { action: 'dine' } | { action: 'watch'; sofaId: string; screenId: string };
-export type SharedChoice = PlaceChoice | { action: 'talk' };
+type PairChoice = { action: 'talk' } | { action: 'breakfast' };
+export type SharedChoice = PlaceChoice | PairChoice;
 export type HouseholdTask = {
   room: HomeRoomId;
   targetId?: string;
   catSeat?: Vec3; // Cushion promised to the cat, which may still be on its way.
-} & ({ person: Person; action: SoloAction } | ({ person: Person } & PlaceChoice) | { person: 'both'; action: 'talk' });
+} & ({ person: Person; action: SoloAction } | ({ person: Person } & PlaceChoice) | ({ person: 'both' } & PairChoice));
 
 // The piece of furniture a resident is asked to sit on.
 export function seatId(task: HouseholdTask) {
@@ -51,13 +60,35 @@ export const taskTools: Partial<Record<HouseholdTask['action'], Item>> = {
   water: 'Can',
   sketch: 'Sketchpad',
   phone: 'Phone',
-  photo: 'Phone',
   read: 'Book',
   cook: 'Bowl',
   book: 'Book',
+  readingNook: 'Book',
   work: 'Laptop',
   coffee: 'Mug',
+  drink: 'Mug',
 };
+
+// Things a resident walks up to and looks at. The first match wins.
+const sights: [SoloAction, RegExp][] = [
+  ['tree', /^winterTree$/],
+  ['window', /^window/],
+  ['mirror', /Mirror|^bedroomVanity$/],
+  ['time', /Clock/],
+  ['fireplace', /Fireplace/],
+  ['listen', /Speaker/],
+  [
+    'view',
+    /poster|canvas|portrait|photos|pictureFrame|diploma|corkboard|officeBoard|blueprint|garland|toriGate|vase|lavaLamp|^halloween/i,
+  ],
+];
+export function sightAction(model: string) {
+  return sights.find(([, pattern]) => pattern.test(model))?.[0];
+}
+
+export function isCoffeeTable(model: string) {
+  return /^(table[A-Z]|living(Small|Low)?Table|japaneseTable)/.test(model);
+}
 
 export function isPlaything(model: string) {
   return /^(toy-(orangeBall|blueBall|pinkBall|mouse)|kidsTrain)$/.test(model);
@@ -74,7 +105,8 @@ export function sharedChoices(room: HomeRoomId, floor: Floor, targetId?: string)
   const target = floor.targets.find((o) => o.room === room && o.id === targetId);
   if (!target) return [];
   const fixture = floor.fixtures.find((o) => o.room === room && o.id === targetId);
-  if (fixture?.kind === 'table' || /^kitchen.*Island/.test(target.model)) return [{ action: 'dine' }];
+  if (fixture?.kind === 'table' || fixture?.diningSeats?.length)
+    return fixture.breakfastSeats?.length ? [{ action: 'dine' }, { action: 'breakfast' }] : [{ action: 'dine' }];
   const screen = television(target.model);
   if (!screen && fixture?.kind !== 'sofa') return [];
   let best: SharedChoice | undefined;
@@ -118,7 +150,7 @@ export function householdActions(
   if (targetId && !target) return [];
   const has = (kind: Floor['fixtures'][number]['kind']) =>
     floor.fixtures.some((f) => f.room === room && f.kind === kind && (!target || f.id === target.id));
-  const actions: SoloAction[] = [];
+  const actions: SoloAction[] = target?.setups?.map((setup) => setup.action) ?? [];
   const basin = stations?.basin?.fixture;
   if (basin?.room === room && (!target || target.id === basin.id)) actions.push('brush');
   if (has('bath')) actions.push('bath');
@@ -143,22 +175,31 @@ export function householdActions(
   )
     actions.push('sleep');
   if (layout.stove?.room === room && (!target || target.id === layout.stove.id)) actions.push('cook');
-  if (target?.model === 'winterTree') actions.push('tree');
+  const sight = target && sightAction(target.model);
+  if (sight) actions.push(sight);
   if (target && isPlaything(target.model)) actions.push('play');
   const desk = layout.homes.Laptop;
   const computer = target?.model.startsWith('computer');
   if (computer || (desk?.room === room && (!target || target.id === desk.id))) actions.push('work');
-  if (has('desk') || has('table') || (has('counter') && !/Sink/.test(target?.model ?? ''))) {
-    actions.push('wipe', 'sketch');
-    if (room === 'kitchen' || room === 'diningRoom') actions.push('coffee');
-  }
+  const model = target?.model ?? '';
+  const sink = /^kitchen.*Sink/.test(model);
+  if (floor.fixtures.some((f) => f.room === room && f.top !== undefined && (!target || f.id === target.id)))
+    actions.push('wipe');
+  if (has('desk') || has('table') || /Sketchbook|Pencil/.test(model)) actions.push('sketch');
+  const eating = room === 'kitchen' || room === 'diningRoom';
+  if (
+    target?.coffeeTable?.seats.length ||
+    (!target && eating && (has('table') || has('counter'))) ||
+    /Espresso|CupTray/.test(model)
+  )
+    actions.push('coffee');
+  if (sink || has('fridge') || /Thermos|WaterDispenser|^japanese(Tea|Cup|BaseCup)$/.test(model)) actions.push('drink');
   if (!target || /rug|carpet/i.test(target.model)) actions.push('workout', 'stretch', 'jump');
   if (target && (has('bed') || /Bed|Cottage|Crib/.test(target.model))) actions.push('stretch', 'read');
-  if (target && (has('shelf') || /book|library/i.test(target.model))) actions.push('read');
+  if (target && (has('shelf') || (/book|library/i.test(model) && !/macbook|sketchbook/i.test(model)))) actions.push('read');
   if (target && /Nightstand|LoftStand/.test(target.model)) actions.push('phone');
   if (!target) actions.push('sketch', 'read', 'phone', 'wave', 'look');
-  actions.push('sweep');
-  if (!target || actions.length <= 2) actions.push('photo');
+  if (!target || /rug|carpet|trash/i.test(model)) actions.push('sweep');
   return actions.filter((action, i) => {
     const tool = taskTools[action];
     return (
@@ -175,7 +216,8 @@ export function taskAvailable(
   stations?: NightStations
 ): boolean {
   const { room } = task;
-  if (task.person === 'both') return true;
+  if (task.person === 'both')
+    return task.action === 'talk' || sharedChoices(room, floor, task.targetId).some((c) => c.action === 'breakfast');
   if (task.action === 'watch') {
     return (
       floor.targets.some((o) => o.room === room && o.id === task.screenId) &&

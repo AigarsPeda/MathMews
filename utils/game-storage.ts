@@ -1,3 +1,4 @@
+import { ROOM_REFERENCE_HEIGHT, ROOM_REFERENCE_WIDTH } from "@/constants/room-scale";
 import { normalizeFurnitureColor } from '@/utils/furniture-color';
 import { grantCatPlanRewards } from "@/utils/cat-plan-rewards";
 import { getCatPlanReward } from "@/constants/cat-plan-rewards";
@@ -38,6 +39,7 @@ import { resolveAsleepOnLoad } from "@/pet-display/engine/derive-mood";
 import type {
   LivesState,
   PetProfile,
+  PlacedDecoration,
   Progress,
 } from "@/types/game";
 import {
@@ -61,18 +63,49 @@ function createStarterFoodBowl() {
   return { decorationId: "bowlBlue", instanceId: "starter-bowl", scale: getDecorationDefaultPlacementScale("bowlBlue"), offset: { x: 0.25, y: 0.15 } };
 }
 
+// Coordinates use the same reference frame as the furnished room packs.
+// Keep the right side opposite the sofa free for a television.
+function starterItem(decorationId: CatDecorationId, key: string, x: number, y: number, scale: number, rotationDegrees = 0): PlacedDecoration {
+  return { decorationId, instanceId: `starter-${key}`, offset: { x, y }, scale, rotationDegrees };
+}
+
 export function createDefaultGameSave(): GameSave {
+  const livingRoom = [
+    createStarterFoodBowl(),
+    // One step wider than the store loveseat so an adult can lie down.
+    starterItem("sofaA", "sofa", -.51, -.085, 1.2, 90),
+    starterItem("shelfWood", "shelf", -.02, -.343, 1.6, 90),
+    starterItem("carpetTile", "rug", 0, .35, 1.4),
+    starterItem("plantSmall", "plant", .79, .11, 1.1),
+  ];
+  const bedroom = [
+    starterItem("bedroomBedRose", "double-bed", -.44, -.14, 1.9, 90),
+    starterItem("windowPlain", "window", .58, -.52, 1.5),
+  ];
+  const office = [starterItem("deskWoodA", "desk", .41, -.045, 1.0)];
+  const decorationsUnlocked = normalizeDecorationsUnlocked([...livingRoom, ...bedroom, ...office].map(item => item.decorationId));
   return {
     version: GAME_SAVE_VERSION,
     worldClock: createWorldClock(),
     pet: {
       ...DEFAULT_PET, lastCareAt: Date.now(), lastInteractionAt: Date.now(),
-      bedId: "brown", bedScale: getBedPlacementScale("brown"),
-      placedDecorations: [createStarterFoodBowl()],
-      placedToys: [{ toyId: "orangeBall", instanceId: "starter-ball", scale: getToyPlacementScale("orangeBall"), offset: { x: 0.5, y: 0.4 } }],
+      roomLayoutAspect: ROOM_REFERENCE_HEIGHT / ROOM_REFERENCE_WIDTH,
+      homeRoomId: DEFAULT_HOME_ROOM_ID,
+      homeRooms: {
+        bedroom: { roomId: DEFAULT_CAT_ROOM_ID, placedDecorations: bedroom, placedToys: [] },
+        office: { roomId: DEFAULT_CAT_ROOM_ID, placedDecorations: office, placedToys: [] },
+      },
+      bedId: "brown", bedScale: getBedPlacementScale("brown"), roomBedOffset: { x: -.42, y: .39 },
+      placedDecorations: livingRoom,
+      placedToys: [{ toyId: "orangeBall", instanceId: "starter-ball", scale: getToyPlacementScale("orangeBall"), offset: { x: .23, y: .41 } }],
     },
-    wallet: DEFAULT_WALLET,
-    progress: { ...DEFAULT_PROGRESS, bedsUnlocked: ["brown"], toysUnlocked: ["orangeBall"], toyQuantities: { orangeBall: 1 }, decorationsUnlocked: ["bowlBlue"], decorationQuantities: { bowlBlue: 1 }, completedPuzzleIds: [], processedAttemptIds: [] },
+    wallet: { ...DEFAULT_WALLET },
+    progress: {
+      ...DEFAULT_PROGRESS, starterSuggestions: true,
+      bedsUnlocked: ["brown"], toysUnlocked: ["orangeBall"], toyQuantities: { orangeBall: 1 },
+      decorationsUnlocked, decorationQuantities: Object.fromEntries(decorationsUnlocked.map(id => [id, 1])),
+      completedPuzzleIds: [], processedAttemptIds: [],
+    },
     hasCompletedOnboarding: false,
   };
 }
@@ -133,11 +166,30 @@ function normalizeHomeRooms(value: unknown): PetProfile["homeRooms"] {
   }));
 }
 
+function fallenProps(value: unknown): PetProfile['fallenProps'] {
+  if (!Array.isArray(value)) return;
+  const seen = new Set<string>();
+  const result: NonNullable<PetProfile['fallenProps']> = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string' || seen.has(item.id)
+      || !Array.isArray(item.from) || item.from.length !== 3 || !item.from.every(Number.isFinite)
+      || typeof item.dx !== 'number' || typeof item.dz !== 'number' || !Number.isFinite(item.dx + item.dz)) continue;
+    const [x, y, z] = item.from;
+    if (Math.abs(x) > 30 || Math.abs(z) > 30 || y < 0 || y > 3) continue;
+    result.push({ id: item.id, from: [x, y, z], dx: item.dx, dz: item.dz });
+    seen.add(item.id);
+  }
+  return result.length ? result : undefined;
+}
+
 function normalizePetProfile(pet: Record<string, unknown>): PetProfile {
   const stats = isRecord(pet.stats) ? pet.stats : {};
   const type = pet.type === "cat" ? "cat" : "dog";
   return {
     type,
+    fallenProps: fallenProps(pet.fallenProps),
+    roomLayoutAspect: typeof pet.roomLayoutAspect === "number" && pet.roomLayoutAspect > 0 &&
+      Number.isFinite(pet.roomLayoutAspect) ? pet.roomLayoutAspect : undefined,
     homeRoomId: isHomeRoomId(pet.homeRoomId) ? pet.homeRoomId : DEFAULT_HOME_ROOM_ID,
     homeRoomNames: normalizeHomeRoomNames(pet.homeRoomNames),
     catHomeRoomId: isHomeRoomId(pet.catHomeRoomId) ? pet.catHomeRoomId

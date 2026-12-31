@@ -4,7 +4,7 @@
 
 ## Sešu ainu atkārtotā pārbaude
 
-[Skatīties sešas ainas lietotnē, 30 s](ikdiena/sesas-ainas-lietotne-lv.mp4) · [Septiņu vizuālo kritēriju vērtējumi](vertejums.md)
+[Septiņu vizuālo kritēriju vērtējumi](vertejums.md)
 
 **Visas sešas ainas sasniedza vismaz 96/100 katrā piemērojamajā kritērijā.** Vērtēju pirmo atskaņojumu un atkārtojumu iPhone 15 simulatorā latviski. Kopā ar iepriekš pārbaudītajām 46 ainām slieksni sasniedz 52 no 52. Pārējās 46 šajā reizē atkārtoti nevērtēju.
 
@@ -29,13 +29,11 @@ Tabulā redzamas iepriekšējās un jaunās atzīmes. Jaunais vērtējums ņem v
 
 ## Pārbaude parastajā spēlē
 
-Ar izslēgtu izstrādātāja režīmu iPhone 15 simulatorā latviski pārbaudīju pirmo pareizo atbildi, otro kļūdu, [rezultātu pēc atbildes izlabošanas](../../docs/qa/result-scenes/parasta-spele-lv.png), trešo uzdevumu un pēdējās dzīvības zaudēšanu. Atkārtojot ainu “Mājiens”, var redzēt visu monētu joslu un abas navigācijas pogas.
+Ar izslēgtu izstrādātāja režīmu iPhone 15 simulatorā latviski pārbaudīju pirmo pareizo atbildi, otro kļūdu, rezultātu pēc atbildes izlabošanas, trešo uzdevumu un pēdējās dzīvības zaudēšanu. Atkārtojot ainu “Mājiens”, var redzēt visu monētu joslu un abas navigācijas pogas.
 
 Abu platformu laidiena eksportos pārbaudīti 52 animāciju faili un 52 statiskie kadri. Spēles plūsmas testi pārbauda arī izaicinājuma beigas, laika izbeigšanos, līmeņa noslēgumu un 100. dienas ainu. Šīs pārbaudes neizmēra visu ainu atskaņošanas vienmērību tālrunī.
 
 ## Iepriekšējā visu ainu pārbaude galerijā
-
-[Visas 52 ainas ar sadaļu atzīmēm](ikdiena/parbaude-lietotne-lv.mp4) · [Septiņu ainu pirmā un atkārtotā pārbaude blakus](ikdiena/parbaude-atkartojumi.mp4)
 
 **46 no 52 ainām sasniedza 96/100 katrā piemērojamajā kritērijā.** No 49 ainām ar tekstu 45 sasniedza šo slieksni replikas laikam. Trīs ainas apzināti ir bez teksta. Pārbaudīju visas 68 replikas, ieskaitot atbildes un tā paša tēla turpinājumus.
 

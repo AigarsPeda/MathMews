@@ -148,8 +148,9 @@ const code=ts.transpileModule(`(${effect})();`,{compilerOptions:{target:ts.Scrip
 let frame,resolveSearch;
 const effectContext={placementDraft:undefined,movingItem:undefined,roomVisible:true,viewport:{width:390},suggestionStarted:{current:undefined},suggestionAbort:{current:undefined},nativeWorld:world,editingObject:{value:undefined},
  AbortController,requestAnimationFrame:fn=>{frame=fn;return 1;},cancelAnimationFrame(){},markDecorationTiming(){},setPendingMove(){},setPlacementFeedback(){},setRoomPreview:(ref,value)=>{ref.value=value;},
+ roomItemId:item=>item.kind==='bed'?'bed':item.instanceId,
  isCurtainDecorationId:()=>false,isWindowLightSource:()=>false,curtainAtWindow:()=>undefined,
- placement:{canPlace:()=>false,feedback:()=>({blockers:[],boundaries:[]}),nearestFreeAsync:()=>new Promise(resolve=>{resolveSearch=resolve;})}};
+ getPlacement:()=>({canPlace:()=>false,feedback:()=>({blockers:[],boundaries:[]}),nearestFreeAsync:()=>new Promise(resolve=>{resolveSearch=resolve;})})};
 vm.runInNewContext(code,effectContext);assert.equal(frame,undefined,'Saved furniture never starts automatic fitting');
 effectContext.placementDraft={item:{kind:'decoration',instanceId:'lamp'},target:{kind:'decoration',id:'lampTableMushroom'}};effectContext.movingItem=effectContext.placementDraft.item;
 const cleanup=vm.runInNewContext(code,effectContext);frame();
@@ -215,7 +216,7 @@ const shelfWorld=buildNativeRoomWorld({width:390,height:420,petSize:80,sizeScale
  {decorationId:'livingShelvingA',instanceId:'shelf',offset:{x:0,y:0}},
  {decorationId:'sofaA',instanceId:'sofa',offset:{x:.2,y:0}}]});
 const shelf=shelfWorld.objects.find(o=>o.instanceId==='shelf');
-const pickContext={placementDraft:undefined,tapToMove:false,movingItem:{kind:'decoration',instanceId:'shelf'},editingObject:{value:shelf},
+const pickContext={topDown:false,placementDraft:undefined,tapToMove:false,movingItem:{kind:'decoration',instanceId:'shelf'},editingObject:{value:shelf},
  selectedId:shelf.instanceId,selectedObject:shelf,selectedRoomItemAtPoint,viewport:{width:390,height:420},zoom:1,targetsSurface:()=>false,pickNativeItem:async()=> 'sofa'};
 const pickEditing=vm.runInNewContext(ts.transpileModule(`(${pickerSource})`,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,pickContext);
 const shelfCenter=projectWorld(shelf.min.map((v,i)=>(v+shelf.max[i])/2),390);
@@ -223,6 +224,11 @@ assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}),'shelf
 assert.equal(await pickEditing({x:-500,y:-500}),'sofa','Touches outside selection still use native geometry');
 pickContext.editingObject.value = undefined;
 assert.equal(await pickEditing({x:shelfCenter.x+195,y:shelfCenter.y+210}),'shelf','The saved selection wins before a drag preview exists');
+pickContext.topDown=true;
+const overheadCenter=projectWorld(shelf.min.map((v,i)=>(v+shelf.max[i])/2),390,true);
+assert.equal(await pickEditing({x:overheadCenter.x+195,y:overheadCenter.y+210}),'shelf','Overhead selection uses the projected wall bounds');
+assert.equal(ambiguousRoomItems(tiny,'a',roomItemAnchor(tiny.objects[0],390,true),1,true).length,2,'Overhead ambiguity uses visible anchors');
+pickContext.topDown=false;
 const tableWorld=buildNativeRoomWorld({...input,decorations:[{decorationId:'kitchenDiningTable',instanceId:'table',offset:{x:0,y:.1},scale:1.6}]});
 const dining=tableWorld.objects.find(o=>o.instanceId==='table');
 const centerPoint=projectWorld(dining.min.map((v,i)=>(v+dining.max[i])/2),390);

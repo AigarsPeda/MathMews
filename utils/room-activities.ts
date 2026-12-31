@@ -20,7 +20,7 @@ import mealTiming from "@/constants/cat-meal.json";
 import { CAT_ANIMATION_CLIPS } from "@/constants/cat-animation-clips";
 import { FEED_BITES_PER_MEAL, FEED_HUNGER_RESTORE } from "@/constants/game";
 import type { NativeRoomWorld, NativeTravel, Vec3 } from "@/utils/native-room-world";
-import { FLOOR_Y, hasPlaySpace, catFloorPoint, catScreenPoint, findFoodBowlApproach, findTapVisit, findPlantPerch, findSofaBallPlay, findFurnitureTransfer, findWindowWatchPerch, findCatBrushPass, findCatCrawlPass } from "@/utils/native-room-world";
+import { FLOOR_Y, hasPlaySpace, catFloorPoint, catScreenPoint, findFoodBowlApproach, findHangingToyApproach, findTapVisit, findPlantPerch, findSofaBallPlay, findFurnitureTransfer, findWindowWatchPerch, findCatBrushPass, findCatCrawlPass } from "@/utils/native-room-world";
 import { isHomeRoomId, isRoomDoor, roomTravelDirection, type HomeRoomId, type RoomEntry, type RoomTravelDirection } from "@/constants/home-rooms";
 import { getPlacedDecorationDragSize, getPlacedDecorationSpriteId } from "@/constants/decoration-variants";
 import { getPlacedToyDisplaySize } from "@/constants/cat-toys";
@@ -425,9 +425,21 @@ export function continueFurnitureExploration(
 
 /** Only solve the selected activity. Other toys and idle choices should
  * never pay for plant reachability or jump collision checks. */
-function withPerch(plan: RoomActivityPlan | null, room: RoomActivityOptions) {
+function withPerch(plan: RoomActivityPlan | null, room: RoomActivityOptions): RoomActivityPlan | null {
   const world = room.nativeWorld;
   if (!world || room.nativeStepCompletion === false) return plan;
+  if (plan?.kind === 'toyPlay') {
+    const tree = world.objects.find(item => item.instanceId === plan.targetInstanceId && item.modelId.startsWith('catTree'));
+    if (tree && !findHangingToyApproach(world.home, tree, world)) {
+      // A full-height tree can put the hanging ball above a standing
+      // kitten. Approach the base and look up without faking a paw hit.
+      const first = plan.steps[0];
+      return { kind: 'investigate', targetInstanceId: tree.instanceId, steps: [
+        first, { position: first.position, mood: 'idle', animation: 'lookUp', durationMs: 2500 },
+        plan.steps[plan.steps.length - 1],
+      ] };
+    }
+  }
   if (plan?.kind === 'investigate') {
     const sink = world.objects.find(item => item.instanceId === plan.targetInstanceId);
     if (!sink || !isKitchenSinkDecorationId(sink.modelId)) return plan;

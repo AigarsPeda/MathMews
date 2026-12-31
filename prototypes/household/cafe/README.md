@@ -1,49 +1,39 @@
 # Alekss un Mija
 
-[Salīdzinājuma attēls](cafe.png) · [Skats pilnā augumā](standing.png) · [Rediģējamā Blender aina](residents.blend)
+![Alekss un Mija no tuvuma](portraits.png)
 
-Šie ir spēles 3D dzīvokļa un tā izvēlņu tēli. Sejas, mati, cepures, brilles, apģērbs, rokas un apavi veidoti no jauna pēc lietotāja iesniegtā attēla. No spēles izmantota locītavu un animācijas saskarne, lai tēli varētu izpildīt dzīvokļa darbības. Dienas tērpam ir brilles un cepure. Nakts tērpam ir atsevišķa frizūra un redzamas acis.
+[Apsēšanās un piecelšanās no diviem leņķiem](seated-motion.mp4) · [Pārtraukta apsēšanās normālā un palēninātā ātrumā](interrupted-seating.mp4) · [Saruna pirms un pēc izmaiņām](conversation.mp4) · [Skatieni un žesti trīs pozās](conversation.png) · [Kustību ritms un pārbaudes](../../../docs/art/household-conversation.md)
 
-2D ainu pārbaudei sagatavoti [Aleksa](alex-views.png) un [Mijas](mia-views.png) paraugi vienādā mērogā. Katra figūra redzama no priekšpuses, trīs ceturtdaļu pagriezienā, profilā un no aizmugures. Šie paši tēli redzami [31 rezultātu animācijā un ielādē](../../characters-2d/cafe/README.md).
+[Mijas elkonis mājiena laikā pirms un pēc labojuma](mia-elbow.mp4) · [Džempera un pidžamas tuvplāni](mia-elbow.png) · [Mija abos tērpos piecās mājiena pozās](mia-outfits.png) · [Kā pielāgot un pārbaudīt jaunu adījumu](../../../docs/art/household-knit.md)
 
-## Vērtēšanas padome
+[Pleci pirms un pēc labojuma](shoulder-comparison.png) · [Pirksti pirms un pēc labojuma](hand-comparison.png) · [Plecu kustības video](shoulder-motion.mp4) · [Skats pilnā augumā](standing.png) · [Sēdus](cafe.png) · [Aleksa pagriezieni](alex-views.png) · [Mijas pagriezieni](mia-views.png) · [Rediģējamā Blender aina](residents.blend)
 
-Trīs MI vērtētāji katrs savā jomā salīdzināja abus cilvēkus ar lietotāja attēlu. Katrs redzēja paraugu un attiecīgās kārtas renderējumu. Pirmajā kārtā tēli stāvēja. No otrās kārtas viņi sēdēja, lai varētu salīdzināt arī apģērba kritumu un roku novietojumu. Suns, fons un rekvizīti vērtējumā neietilpst. Sols un krūzes ir tikai studijas ainā.
+[Aleksa rokas nolaišana parastā ātrumā un palēninājumā](arm-release.mp4) · [Pārtraukti žesti pirms un pēc labojuma](gesture-interruptions.mp4) · [Žestu atkārtošana un maiņa](gesture-restarts.mp4) · [Dienas apģērbs un pidžamas pirms un pēc labojumiem](outfit-comparison.png) · [Mijas piedurknes locījums](sleeve-folds.png) · [Piedurknes un otrā mājiena tuvplāns](gesture-details.png)
 
-Kopvērtējums ir trīs neatkarīgo vērtējumu aritmētiskais vidējais. Slieksnis ir 97 no 100 pirms noapaļošanas. Rezultāts raksturo vizuālu līdzību studijas kadrā. Tas ir subjektīvs vērtējums, un tas neizsaka sakritības procentu vai spēles veiktspēju.
+Šie ir spēles vienīgie Alekss un Mija. Tie paši tēli redzami dzīvoklī, izvēlnēs, [rezultātu animācijās un ielādē](../../characters-2d/cafe/README.md). Izskatu 2026. gada decembrī apstiprināja lietotājs. Stils ir mūsdienīgas ģimenes animācijas filmas tēls ar matētu ādu, matiem un audumu.
 
-| Kārta | Sejas | Apģērbs | Materiāli | Vidēji |
-| --- | ---: | ---: | ---: | ---: |
-| 1 | 86 | 83 | 79 | 82,67 |
-| 2 | 94 | 90 | 87 | 90,33 |
-| 3 | 96 | 93 | 90 | 93 |
-| 4 | 97 | 95 | 93 | 95 |
-| 5 | 97 | 96 | 95 | 96 |
-| **6** | **98** | **97** | **96** | **97** |
+| Tēls | Kas nemainās |
+| --- | --- |
+| Alekss | Tumši viļņoti mati, caurspīdīgas brilles platā melnā ietvarā, īsa smalka bārda. Pelēka žakete ar augstu aizdari, krēmkrāsas adījums ar augstu apkakli, tumša cepure. |
+| Mija | Tumši mati līdz žoklim ar sānu celiņu, bez brillēm, zelta riņķa auskari. Gaišs džemperis bez pogām, platas sarkanbrūnas bikses, gaiša cepure. |
 
-### Sestās kārtas pamatojums
+Visi izskata lēmumi un vietu saraksts, kas jāatjauno pēc izmaiņām, ir prasmē [brainpet-cast](../../../.agents/skills/brainpet-cast/SKILL.md).
 
-| Joma | Kritēriji un piešķirtie punkti | Atlikušās atšķirības |
-| --- | --- | --- |
-| Sejas | Galvas forma 19/20, vaibsti 19/20, brilles 20/20, cepures un mati 20/20, izteiksme un aksesuāri 20/20 | Aleksam nedaudz izteiktāka žokļa līnija. Ēnas zem brillēm dziļākas un uzacis asāk iezīmētas. |
-| Apģērbs | Siluets 20/20, virsdrēbes un apkakle 24/25, piedurknes un plaukstas 15/15, bikses 19/20, potītes un apavi 19/20 | Paraugā Aleksa atloki krīt brīvāk, Mijas bikšu staru iekšējās krokas ir plūstošākas un apavu mēlītes redzamākas. |
-| Materiāli | Krāsas 29/30, apjoma veidojums 24/25, materiālu atšķiramība 19/20, salasāmība mazā izmērā 15/15, apdare 9/10 | Paraugā mazāk sārti vaigi, neregulārākas elkoņu krokas un izteiktāka vertikālā ieloce Mijas biksēs. |
+[Atspēriens, mājiens un runa](resident-movement.mp4) · [Pirkstu satvēriens](hand-skeleton.mp4) · [Skeleta uzbūve](../../../docs/art/household-skeleton.md) · [Roku vēziena salīdzinājums](household-motion-comparison.mp4) · [Muskuļi, saites un mērījumi](../../../docs/art/household-anatomy.md)
 
-Pēc Aleksa pakauša izlīdzināšanas visi trīs vērtētāji vēlreiz salīdzināja gala kadru ar paraugu un apstiprināja sestās kārtas punktus. Pakauša virsmu pārbaudījām atsevišķi profilā un no aizmugures.
+## Spēles faili
 
-Atkārtotai vērtēšanai katram vērtētājam dod sākotnējo paraugu un jaunu attēlu no tās pašas kameras. Pirms rezultātu apkopošanas katrs iesniedz savas jomas punktus un apraksta redzamās atšķirības. Sākotnējais lietotāja attēls projektā nav iekļauts.
+[Dienas skats iPhone 15 simulatorā](filament-day.png) · [Nakts skats](filament-night.png)
 
-## Spēles failu pārbaude
+Telefona modelis ir tas pats tēls ar mazāk punktiem. Tajā ir trīs atšķirības no studijas attēla.
 
-[iPhone 15 simulatora dienas skats](filament-day.png) · [Nakts skats](filament-night.png)
-
-Abi ekrānattēli uzņemti atsevišķā testa ainā ar spēles GLB failiem, `useHouseholdActor`, apģērba kustību aprēķiniem un Filament noklusējuma apgaismojumu. Dzīvokļa telpās apgaismojums un kameras leņķis atšķiras. Padomes punkti attiecas uz studijas kadru.
-
-Kustību testi aptvēra 328 sēdus pozas, 60 uzrāpšanās epizodes un abu tērpu maiņu. 3,7 metru iešanas testā abiem tēliem atbalsta pēdas nobīde bija 0,00 mm ar divu zīmju precizitāti. 50 īsos pārgājienos un pagriezienos katram tēlam lielākā atbalsta pēdas nobīde bija 0,05 mm. Šie mērījumi iegūti automatizētajos GLB kustību testos.
+- Brillēm ir tikai ietvars, jo stikls spēles gaismā kļūst balts.
+- Mati, žakete un cepure ir nedaudz gaišāki, Mijas bikses mierīgākā tonī. Spēles gaisma ir cietāka par studijas gaismu.
+- Sejai ir sestā izteiksme `Bare`. Tā miega laikā paslēpj Aleksa brilles.
 
 ## Modeļu izveide
 
-Spēles failus veido [cafe_models.py](../../../scripts/3d/cafe_models.py) un [render-cafe.py](../../../scripts/3d/render-cafe.py). Blender ainā var rediģēt abas figūras, materiālus un seju izteiksmes. Tā ir neitrāla darba aina ar paslēptām nakts tērpu detaļām. Lai izmaiņas saglabātos pēc nākamā eksporta, tās jāveic ģenerēšanas skriptā. GLB eksportā kustību laika joslu pievieno [household_motion.py](../../../scripts/3d/household_motion.py).
+Spēles failus veido [cafe_models.py](../../../scripts/3d/cafe_models.py) un [render-cafe.py](../../../scripts/3d/render-cafe.py). Blender ainā var rediģēt abas figūras, materiālus un seju izteiksmes. Tā ir neitrāla darba aina ar paslēptām nakts tērpu detaļām un bez matu, bārdas un uzacu šķiedrām, ko skripts katru reizi izveido no jauna. Lai izmaiņas saglabātos pēc nākamā eksporta, tās jāveic ģenerēšanas skriptā. GLB eksportā kustību laika joslu pievieno [household_motion.py](../../../scripts/3d/household_motion.py).
 
 Komandas palaiž no projekta saknes ar Blender 5.3. Mainīgais `HOUSEHOLD_REVIEW` nosaka attēlu un Blender ainas izvades mapi. Režīmi `portraits` un `mobile` vienmēr raksta spēles [tēlu mapē](../../../assets/3d/household/cafe/).
 
@@ -63,6 +53,14 @@ Spēlē Filament gaisma un vienkāršotie materiāli atšķiras no studijas Cycl
 ```sh
 node scripts/check-household.mjs
 node scripts/check-household-poses.mjs
+node scripts/check-household-posture.mjs
+node scripts/check-household-balance.mjs
+node scripts/check-household-muscle.mjs --trace
+node scripts/check-household-anatomy.mjs
+node scripts/check-household-fingers.mjs
+node scripts/check-household-vertebrae.mjs
+node scripts/check-household-ligaments.mjs
+node scripts/check-household-dynamics.mjs
 node scripts/check-household-bedtime.mjs
 node scripts/check-household-layouts.mjs
 node scripts/check-household-seating.mjs

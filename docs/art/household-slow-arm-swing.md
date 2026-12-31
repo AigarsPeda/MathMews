@@ -1,10 +1,8 @@
 # Aleksa un Mijas roku vēziens lēnā gaitā
 
-[Skatīties 56 sekunžu salīdzinājumu](household-slow-arm-swing.mp4) · [Iepriekšējais pētījums par roku vēzienu un stāju](household-walk-arms.md)
+[Iepriekšējais pētījums par roku vēzienu un stāju](household-walk-arms.md)
 
 [Nākamais salīdzinājums par augšdelmu novietojumu un elkoņu saliekumu](household-elbow-walk.md)
-
-![Alekss un Mija lēni iet 3,70 m pirms un pēc roku kustības labojuma](household-slow-arm-swing.webp)
 
 **Vislabāk atšķirību var redzēt pie 6,5 un 12,5 sekundēm.** Kad priekšējās kājas papēdis skar zemi, tās pašas puses plauksta vēl kustas atpakaļ. Aiz gurna punkts kļūst lielāks. Iepriekš plauksta ātri atgriezās priekšā. Tagad tā aiz gurna pavada vairāk nekā pusi soļa cikla.
 

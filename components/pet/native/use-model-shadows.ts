@@ -12,7 +12,7 @@ export function useModelShadows(asset: FilamentAsset | undefined, kind: 'full' |
   const supported = lightManager.shadowMapsSupported === true;
   useWorkletEffect(() => {
     'worklet';
-    if (!asset || !supported) return;
+    if (!asset?.isValid || !supported) return;
     let entities = asset.getRenderableEntities();
     // The animated body includes ears, paws and tail. Fur, face details and
     // hidden props need no separate shadow pass. Keep unknown rigs intact.

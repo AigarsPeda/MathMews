@@ -6,9 +6,9 @@ Katrai ainai visos septiņos kritērijos jāsaņem vismaz 96 no 100 punktiem pir
 
 Šis ir vizuāls pašvērtējums pēc [projekta vadlīnijām](../../.agents/skills/brainpet-2d-animation/SKILL.md). Bultiņa rāda, kā atzīme mainījās pēc labojuma. Laiks skaitīts no katras ainas sākuma. Vērtējums par redzamību aptver sejas, ķepas, rokas un to saskari ar priekšmetiem kadrā. Ritmā vērtēju ieskrējienu, palēninājumu, pauzes un reakcijas laiku. Kadru skaits vai ilgums pats par sevi nenosaka atzīmi.
 
-[Sešu laboto ainu ieraksts](ikdiena/sesas-ainas-lietotne-lv.mp4) · [Atskaņošanas un teksta laika vērtējumi pirms un pēc labojumiem](parbaude-lietotne.md)
+[Atskaņošanas un teksta laika vērtējumi pirms un pēc labojumiem](parbaude-lietotne.md)
 
-[Android pārbaude visām 52 ainām](parbaude-android.md) · [Ieraksts ar 52 nodaļām](ikdiena/parbaude-android-lv.mp4)
+[Android pārbaude visām 52 ainām](parbaude-android.md)
 
 ## Aleksa un Mijas atjaunotās ainas
 
@@ -136,10 +136,10 @@ Turpmākās sadaļas dokumentē agrākos salīdzinājumus un ierakstus. Tajos re
 
 | Aina | Stils | Sižets | Kustība | Emocijas | Mijiedarbība | Redzamība | Ritms | Vidēji |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Plecu pie pleca](kopa/izdodas.mp4) | 90 → 97 | 95 → 97 | 92 → 97 | 91 → 98 | 93 → 97 | 97 | 98 | 97,3 |
-| [Finišs uz soliņa](kopa/finiss.mp4) | 92 → 97 | 94 → 97 | 90 → 96 | 93 → 97 | 91 → 97 | 97 | 96 | 96,7 |
+| Plecu pie pleca | 90 → 97 | 95 → 97 | 92 → 97 | 91 → 98 | 93 → 97 | 97 | 98 | 97,3 |
+| Finišs uz soliņa | 92 → 97 | 94 → 97 | 90 → 96 | 93 → 97 | 91 → 97 | 97 | 96 | 96,7 |
 
-Abiem prototipiem salīdzinājuma pamatā ir [pirmā pieglaušanās](reakcijas/izdodas.mp4) un [pirmais kopīgais tosts](reakcijas/finiss.mp4). Agrākās viena sižeta versijas saglabātas kā darba vēsture.
+Abiem prototipiem salīdzinājuma pamatā ir pirmā pieglaušanās un pirmais kopīgais tosts. Agrākās viena sižeta versijas saglabātas kā darba vēsture.
 
 ## Brīži, kas ietekmēja vērtējumu
 
@@ -210,15 +210,11 @@ Uzlabojumi ir redzami [atskaņošanas un teksta laika vērtējumos](parbaude-lie
 
 ### Sēdus pozas
 
-[Abas ainas pirms un pēc labojuma](ikdiena/mebeles-pirms-un-tagad.mp4) · [Kadru salīdzinājums](ikdiena/mebeles.png)
-
 Iepriekšējā vērtējumā palaidu garām, ka kurpes abās ainās palika gaisā. Sola sēdekli nolaidu no 193,5 līdz 110 Blender vienībām, krēsla spilvena virsmu no 171,5 līdz 108. Kameras mērogs palika tāds pats. Kāju locījumu tagad aprēķina pēc gurnu augstuma un kāju garuma.
 
 Pārbaudīju visas četras zoles 122 sola ainas kadros un abas Mijas zoles 112 krēsla ainas kadros. Neviena pēda neslīdēja, un zoles zemākais punkts no grīdas plaknes atšķīrās par mazāk nekā 0,1 attēla pikseli. Abas jaunās animācijas pārbaudīju arī iPhone 15 simulatorā līmeņa pabeigšanas un dzīvību izbeigšanās rezultātu logos.
 
 ### Redzamība un kustības ritms
-
-[Desmit ainas pirms un pēc labojumiem](ikdiena/ritms-pirms-un-tagad.mp4) · [Visas 52 ainas un abi prototipi](ikdiena/ritms-visas.mp4)
 
 - Pārskatīju visu ainu kadru secības. Tuvplānā pārbaudīju somas rokturi, lecamauklu, mārīti, cepumu, kaķa ausis kopbildē un ķirša lidojumu. Šīm sešām ainām pārzīmēju kustību vai mainīju kadrējumu Blender failos. Ainā “Vēja brāzma” cepure apzināti aizsedz Maple acis līdz galvas vēzienam.
 - Pārbaudīju paātrinājumu, pieskārienus un atlaišanu palēninātās kadru secībās. Pārējām ainām saglabāju pozas un pielāgoju katras darbības tempu. Visu 5816 WebP kadru laiki sakrīt ar [lietotnes laika skalu](../../components/puzzle/result-scenes/timing.js). Prototipiem ir vēl 200 kadru.
@@ -227,26 +223,24 @@ Pārbaudīju visas četras zoles 122 sola ainas kadros un abas Mijas zoles 112 k
 
 ### Dienu sērija
 
-[50. un 100. dienas ainas ar latviešu replikām](ikdiena/dienu-serija-50-100-lv.mp4)
-
 - Abas ainas pārbaudīju iPhone 15 simulatorā. Atsevišķi pārskatīju bremzēšanu, apdzīšanu un abus paklanīšanās brīžus palēninājumā. Pārbaudīju visu 309 kadru robežas. Finiša karogs un gliemezis ienāk no pretējām kadra malām. No Blender ģeneratora atkārtoti izveidoju un salīdzināju abus galerijas kadrus.
 - Pārbaudīju atlasi no 1. līdz 365. dienai, arī tad, kad sērijas diena sakrīt ar līmeņa vai izaicinājuma noslēgumu. Sērijai paredzētās ainas pēc kļūdas neparādās. Pārbaudīju arī manuālu atskaņošanu un samazinātas kustības režīma attēlus komponenta testā visām 52 ainām trīs valodās.
 
 #### Pirmās septiņas sērijas ainas
 
-- [Septiņas ainas ar latviešu replikām](ikdiena/dienu-serija-lv.mp4) un [30. diena rezultātu logā](../../docs/qa/result-scenes/dienu-serija-ekrans.png). Brīži tabulā skaitīti no katras atsevišķās ainas sākuma. Pārskatīju telefona izmēra ainas un palēninātus saskares fragmentus. Pārbaudīju visu 817 kadru siluetu robežas. No Blender avota atkārtoti izveidoju un salīdzināju visu septiņu ainu galerijas kadrus.
+- Septiņas ainas ar latviešu replikām un 30. diena rezultātu logā. Brīži tabulā skaitīti no katras atsevišķās ainas sākuma. Pārskatīju telefona izmēra ainas un palēninātus saskares fragmentus. Pārbaudīju visu 817 kadru siluetu robežas. No Blender avota atkārtoti izveidoju un salīdzināju visu septiņu ainu galerijas kadrus.
 - iPhone 15 simulatorā atvēru visas septiņas ainas. Izmēģinājuma līmenī pirmā pareizā atbilde parādīja trīs kamolus un trešās dienas atzīmi. Pārbaudīju atskaņošanu vēlreiz. Nākamajā uzdevumā parādījās parastā pareizās atbildes aina. No pilna auguma cilnes pārbaudīju arī aizvēršanu animācijas laikā.
 - Atlases tests aptver 1.–120. dienu un pārbauda arī līmeņa un izaicinājuma noslēgumu, kļūdas un atkārtošanās secību. Komponenta pārbaudē ar simulētu samazinātas kustības iestatījumu pārbaudīju attēlu un manuālu palaišanu 50 ainām trīs valodās, arī mainīgu dienu skaitu atkārtotajās ainās.
 
 ### Iedrošinājums un atelpa
 
-- [Astoņas ainas ar latviešu replikām](../../docs/qa/result-scenes/atbalsts-lv.mp4). Vērtējumi attiecas uz pēdējo versiju. Pārskatīti telefona izmēra kadri, kā arī palēnināti fragmenti ap saskares brīžiem. Pārbaudītas visu 848 WebP kadru siluetu robežas. Visiem astoņiem Blender failiem no avota atkārtoti izveidots un salīdzināts galerijas kadrs.
+- Astoņas ainas ar latviešu replikām. Vērtējumi attiecas uz pēdējo versiju. Pārskatīti telefona izmēra kadri, kā arī palēnināti fragmenti ap saskares brīžiem. Pārbaudītas visu 848 WebP kadru siluetu robežas. Visiem astoņiem Blender failiem no avota atkārtoti izveidots un salīdzināts galerijas kadrs.
 - iPhone 15 simulatorā katru ainu atvēru no tās cilnes. Vienā izmēģinājuma uzdevumā pārbaudīju trīs nepareizas atbildes. Pirmā saglabāja standarta norādi, pēc otrās parādījās “Pēdējais ķeglis”, pēc trešās “Lipīgās žāvas”. Pārbaudīju arī atkārtotu atskaņošanu, atjaunošanās laiku un atrisinātā piemēra atvēršanu.
 - Atlases tests pārbauda četrus secīgus iznākumus katrā jaunajā grupā, arī tad, kad iznākumi mijas. Tāpat pārbaudīta pēdējās dzīvības prioritāte un tas, ka laika atjauninājums neizvēlas jaunu klipu. Pārbaudīta manuāla palaišana un galerijas kadra izvēle 43 ainām trīs valodās, kopā 129 kombinācijās.
 
 ### Iepriekšējās 13 ainas
 
-- [13 jaunās ainas ar replikām](../../docs/qa/result-scenes/rezultati-lv.mp4) un [bez teksta](../../docs/qa/result-scenes/visas-13-jaunas.mp4). Vērtējumi attiecas uz pēdējo versiju. Pārskatīti kustības posmi telefona izmērā, palēnināti saskares brīži un atsevišķi pārbaudīta sitiena un atlēciena secība.
+- 13 jaunās ainas ar replikām un bez teksta. Vērtējumi attiecas uz pēdējo versiju. Pārskatīti kustības posmi telefona izmērā, palēnināti saskares brīži un atsevišķi pārbaudīta sitiena un atlēciena secība.
 - Pārbaudīti visi 1408 jaunie WebP kadri. Nevienā kadrā necaurspīdīgā silueta daļa neskar attēla ārmalu. No katra no jauna uzbūvētā Blender faila vēlreiz renderēts un ar oriģinālu salīdzināts galerijas kadrs.
 - iPhone 15 simulatorā atvērtas visas 13 jaunās ainas. Pēc teksta pārcelšanas virs tēla vēlreiz pārbaudīts “Cepums gaisā” un “Kutina!”. Izmēģinājuma līmenī secīgi parādījās “Piena ūsas”, “Cepums gaisā” un “Kopbilde”.
 - Atlases tests izspēlē divus secīgus līmeņus ar pareizām pirmajām atbildēm abos izaicinājuma režīmos. Katrā no abiem scenārijiem ir 20 atšķirīgas ainas. Pārbaudīta arī atkārtota atvēršana, prioritāte un katras grupas pilns cikls.

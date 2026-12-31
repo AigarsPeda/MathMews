@@ -14,7 +14,7 @@ function harness(dev) {
     'react-native': { StyleSheet: { create: value => value }, Text: 'Text', View: 'View', Pressable: 'Pressable', Switch: 'Switch' },
     'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider', SafeAreaView: 'SafeAreaView' },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
-    'expo-router': { Redirect: 'Redirect', useRouter: () => ({ replace: route => routes.push(route), dismissTo: route => routes.push(route) }) },
+    'expo-router': { Stack:{Screen:'StackScreen'}, Redirect: 'Redirect', useRouter: () => ({ replace: route => routes.push(route), dismissTo: route => routes.push(route) }) },
     '@/components/recovery/RecoveryBoundary': { RecoveryBoundary: 'RecoveryBoundary' },
     '@/constants/game': { GameColors: {} },
     '@/constants/curriculum': { LEARNING_CATALOG: JSON.parse(fs.readFileSync('data/puzzle-curriculum.json')) },
@@ -163,6 +163,8 @@ for (const test of tests) {
   mode.setDeveloperMode(test.id);
   assert.equal(mode.getDeveloperMode(), test.id);
   const tree = DeveloperTestHost(), all = nodes(tree);
+  const screen = all.find(node => node.type === 'StackScreen');
+  assert.equal(screen?.props.options.gestureEnabled, test.id==='apartment-play' ? false : undefined);
   const off = all.find(node => node.type === 'Pressable' && nodes(node).some(child => child.props?.children === 'developer.off'));
   const boundary = all.find(node => node.type === 'RecoveryBoundary');
   assert.ok(off && boundary, `${test.id} has an exit outside its error boundary`);

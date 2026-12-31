@@ -35,7 +35,7 @@ def pose_gait(driver, state, t):
     spec = GAITS[state]
     stride, stance = spec['stride'], spec['stance']
     phase = t*math.tau
-    heights = {'walk': (.113, .10), 'trot': (.13, .12), 'run': (.19, .155)}[state]
+    heights = {'walk': (.135, .084), 'trot': (.159, .143), 'run': (.235, .201)}[state]
     # Diagonal contacts compress the trot; passing between them releases it.
     bounce = -.014*math.cos(phase*2) if state == 'trot' else .041*math.cos(phase*2+.4)
     if state != 'walk':
