@@ -83,7 +83,7 @@ async function restoreSessionFromSecureBackup() {
   if (refreshError || !refreshData.session) {
     if (__DEV__) {
       console.warn(
-        "[MathMews auth] secure session restore failed",
+        "[Zinika auth] secure session restore failed",
         refreshError?.message ?? setError?.message,
       );
     }
@@ -209,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         complete = true;
         setIsAuthReady(true);
       } catch (error) {
-        if (__DEV__) console.warn("[MathMews auth] initialization unavailable", error);
+        if (__DEV__) console.warn("[Zinika auth] initialization unavailable", error);
         // Let local UI open while recovery waits for connectivity.
         if (active) setIsAuthReady(true);
       } finally {

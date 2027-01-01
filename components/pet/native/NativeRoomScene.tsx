@@ -6,10 +6,10 @@ import { NativePageDrawing } from './NativePageDrawing';
 import { householdFloor, pickupArea } from '@/utils/household';
 import type { LeafFall } from '@/utils/household-attention';
 import { bedCoverScale, type Appliance } from '@/utils/household-props';
-import { APARTMENT_LOW_WALLS, apartmentGeometry, apartmentMotion, apartmentFrameAt, trailCameraAt, trailCameraLift, type TrailCamera, type TrailCameraPhase, type ArrivalFrame, type journeyFrame, translated, type ApartmentObjects, type ApartmentTarget } from '@/utils/apartment-world';
+import { TRAIL_CAMERA_WALLS, TRAIL_WALL_SCALE, apartmentGeometry, apartmentMotion, apartmentFrameAt, trailCameraAt, trailCameraLift, type TrailCamera, type TrailCameraPhase, type ArrivalFrame, type journeyFrame, translated, type ApartmentObjects, type ApartmentTarget } from '@/utils/apartment-world';
 import { PLAN_ROOMS, type ApartmentFloor } from '@/constants/apartment-layout';
 import { cutawayForWall, wallProgressAt, mountedScale } from '@/utils/apartment-walls';
-import { CutawayContext, foregroundMotion, useApartmentWalls, useCutaways, type WallMotion } from './use-apartment-walls';
+import { CutawayContext, PartitionScaleContext, foregroundMotion, useApartmentWalls, useCutaways, type WallMotion } from './use-apartment-walls';
 import { isRockingChair } from '@/constants/sofa-decorations';
 import { buildRugSurfaces, rollingToyPosition } from '@/utils/native-ground-support';
 import { cushionNames, seatIndex, shadeSwing, STILL_SHADE, type SeatPressure } from '@/utils/native-soft-contact';
@@ -23,7 +23,7 @@ import { advanceTrailProp, cleanupTrailProp, reachableFalls, restoredFall, trail
 import { pawContactImpulse, type PawObjectTarget } from '@/utils/native-paw-contact';
 import type { CatCommandAttention } from '@/utils/native-cat-expression';
 import type { CatTravelMotion } from '@/utils/native-cat-locomotion';
-import { catReservedLanding, residentsAt } from '@/utils/native-cat-traffic';
+import { catReservedLanding, residentsAt, trailDeparture } from '@/utils/native-cat-traffic';
 import { itemInteraction } from '@/constants/item-interactions';
 import { cullFurniture, fineDetail, fridgeContents, storageContents, type FurnitureDraw, type FurnitureCull } from '@/utils/native-furniture-detail';
 import { NativeItemInteraction } from './NativeItemInteraction';
@@ -31,7 +31,7 @@ import { NativeHousehold } from './NativeHousehold';
 import { NativeFireplace } from './NativeFireplace';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
 import { apartmentFrame, APARTMENT_ZOOM, type CareView } from '@/utils/room-camera';
-import { advanceInkFrame, approachCameraPitch, apartmentGroundY, cameraLift, configureRoomCamera, effectBounds, showCatFur, sideViewClearance, sideViewObstacles, stepInkCamera, zoomApartmentFrame, type ApartmentLens, type RoomProjection, type RoomViewport } from '@/utils/native-room-camera';
+import { advanceInkFrame, advanceInkPan, approachCameraPitch, apartmentGroundY, cameraLift, configureRoomCamera, effectBounds, followTurnYaw, needsFurnitureCull, showCatFur, sideViewClearance, sideViewObstacles, stepInkCamera, trackSideTilt, trailLoopAngle, trailSideBase, zoomApartmentFrame, type ApartmentLens, type RoomProjection, type RoomViewport } from '@/utils/native-room-camera';
 import { registerRoomModelWarmup } from '@/utils/native-model-warmup';
 import type { HomeRoomId } from '@/constants/home-rooms';
 import { OpenFloor, useApartmentFloor } from './use-apartment-floor';
@@ -63,9 +63,12 @@ import type { FeatherTouch } from '@/utils/guided-feather';
 import { NativeGuidedFeather } from '@/components/pet/native/NativeGuidedFeather';
 import { useFurnitureColor } from './use-furniture-color';
 import { NativeWallWeather } from './NativeWallWeather';
+import type { SkidContact } from '@/utils/native-cat-skid';
+import { NativeSkidDust } from './NativeSkidDust';
 import { NativeWindowWeather } from './NativeWindowWeather';
 import { isWindowLightSource } from '@/utils/native-window-light';
-import { worldClockHandAngles, type WorldClock } from '@/utils/world-clock';
+import { worldClockHandAngles, worldDaylight, type WorldClock } from '@/utils/world-clock';
+import { useWorldClockNow } from '@/hooks/use-world-clock-now';
 import { useStartupVisualReady } from "@/contexts/StartupVisualContext";
 import { useAnimationActivity } from "@/hooks/use-animation-activity";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -85,6 +88,7 @@ import { SceneLoadGuard } from '@/components/recovery/SceneLoadGuard';
 import { enableSimpleGraphicsForSession } from '@/lib/graphics-mode';
 import type { PetPlaybackState } from '@/pet-display/types';
 export type NativeRoomPicker = { target?: (x: number, y: number) => Promise<ApartmentTarget | undefined>; pick: (x: number, y: number) => Promise<string | undefined> };
+export type InkPan = ApartmentLens & { step: number };
 type Props = {
   fallenProps?: FallenProp[];
   saveFall?: (id: string, placement?: FallenProp) => void;
@@ -93,12 +97,15 @@ type Props = {
   trailRun?: number;
   trailActorEpoch?: number;
   initialCatHeading?: number;
+  previewHeading?: number;
   stopTrail?: boolean;
   trailAnchor?: Vec3;
   trailKnock?: ReadonlyMap<string, TrailKnockPlan>;
   preparedKnock?: ReadonlyMap<string, TrailKnockPlan>;
   inkLens?: ApartmentLens;
-  inkPan?: ISharedValue<ApartmentLens | undefined>;
+  inkPan?: ISharedValue<InkPan | undefined>;
+  /** Last submitted camera step and the interval between accepted frames. */
+  onInkPan?: (step: number, seconds: number) => void;
   onInkView?: (view: string | undefined) => void;
   onTrailHit?: (id: string, state: TrailKnockState) => void;
   householdControls?: React.ComponentProps<typeof NativeHousehold>['controls'];
@@ -133,6 +140,7 @@ type Props = {
   skinId?: string;
   playback: PetPlaybackState;
   travel?: NativeTravel;
+  readTrail?: () => NativeTravel;
   activityKey?: string;
   commandAttention?: CatCommandAttention;
   hungry?: boolean;
@@ -155,6 +163,7 @@ type Props = {
     headX?: number;
     headY?: number;
   }) => void;
+  onTrailJoin?: (key: string) => void;
   onContactPosition?: (position: Vec3, elapsed?: number, activityKey?: string, catchPhase?: number) => void;
   onRoomStepComplete?: (key: string, position: Vec3, motion?: CatTravelMotion, toy?: PawObjectTarget) => void;
   onAnimationComplete?: () => void;
@@ -1141,11 +1150,13 @@ function Scene(props: Props) {
   const cullCache = useSharedValue<FurnitureCull | undefined>(undefined);
   const lastFocus = useSharedValue({ x: 0, y: 0, scale: 1, width: 0, height: 0, room: props.apartmentFocus,
     inkView: undefined as string | undefined, inkProgress: 1,
-    apartment: false, followingCat: false, editing: false, reduceMotion: false, roomWeight: 1, chaseLift: 0, topDown: false, sideFollow: false, settling: false, cutCount: 0 });
+    apartment: false, followingCat: false, editing: false, reduceMotion: false, roomWeight: 1, chaseLift: 0, sideYaw: 0, topDown: false, sideFollow: false, settling: false, cutCount: 0 });
   const objects = props.apartmentObjects?.objects ?? props.world.objects;
   const geometry = apartmentGeometry(objects);
-  const sideObstacles = useMemo(() => [...sideViewObstacles(geometry), ...APARTMENT_LOW_WALLS], [geometry]);
-  const clearance = useSharedValue(0);
+  const sideObstacles = useMemo(() => [...sideViewObstacles(geometry), ...TRAIL_CAMERA_WALLS], [geometry]);
+  const turnLift = useSharedValue(0);
+  const crossing = useSharedValue(0);
+  const clearance = useSharedValue({ lift: 0, release: 0 });
   // Yield between batches on cold start. All models stay mounted when
   // changing focus, and startup remains covered until every model is ready.
   const [limit, setLimit] = useState(16);
@@ -1160,7 +1171,12 @@ function Scene(props: Props) {
   // Removing a render callback copies the apartment's whole callback list.
   const prepared = props.trailKnock ?? props.preparedKnock;
   const contactPlans = useMemo(() => withSavedFalls(prepared, objects, props.fallenProps), [prepared, objects, props.fallenProps]);
-  const sceneTravel = useMemo(() => apartmentMotion(props.travel, offset), [props.travel, offset]);
+  const travel = props.readTrail?.() ?? props.travel;
+  const sceneTravel = useMemo(() => apartmentMotion(travel, offset), [travel, offset]);
+  const departure = useMemo(() => props.trailCamera && travel && offset
+    ? trailDeparture(travel, offset) : undefined, [props.trailCamera, travel, offset]);
+  const trailRun = useMemo(() => departure && offset && travel?.legs?.[0]
+    ? { path: travel.legs[0].path, offset } : undefined, [departure, offset, travel]);
   const catLanding = useMemo(() => {
     const target = catReservedLanding(sceneTravel);
     return target && offset ? translated(target, offset) : target;
@@ -1214,7 +1230,7 @@ function Scene(props: Props) {
   const [catReadyFor, setCatReadyFor] = useState<string | null>(null);
   // Home publishes arrival before the scheduler publishes its first path.
   // Keep the prepared model hidden until that path can pose its first frame.
-  const renderCat = catPresent && (!!props.apartmentObjects || props.entryId === undefined || !!props.travel || catReadyFor === catKey);
+  const renderCat = catPresent && (!!props.apartmentObjects || props.entryId === undefined || !!travel || catReadyFor === catKey);
   const catModel = useCatModel(props.skinId, renderCat);
   const catAsset = renderCat && catModel.state === 'loaded' ? catModel.asset : undefined;
   const fur = useMemo(() => catAsset?.getFirstEntityByName?.('Short plush fur'), [catAsset]);
@@ -1242,9 +1258,11 @@ function Scene(props: Props) {
   const handleRoomReady = useCallback(() => setRoomReady(true), []);
   const warmup = useSharedValue({ key: '', frames: 0 });
   const finishWarmup = useCallback((key: string, frames: number) => setDrawn({ key, frames }), [setDrawn]);
-  const { onInkView } = props;
+  const { onInkView, onInkPan } = props;
   const reportInk = useMemo(() => onInkView && Worklets.createRunOnJS(onInkView), [onInkView]);
   const inkFrame = useSharedValue<{ view?: string; frames: number }>({ frames: 0 });
+  const reportPan = useMemo(() => onInkPan && Worklets.createRunOnJS(onInkPan), [onInkPan]);
+  const panStep = useSharedValue({ submitted: 0, reported: 0 });
   const reportPainted = useMemo(() => Worklets.createRunOnJS(finishWarmup), [finishWarmup]);
   const { onSceneReady } = props;
   // An already painted apartment can acknowledge a new focus immediately.
@@ -1278,7 +1296,11 @@ function Scene(props: Props) {
   const plantLeaf = useSharedValue<Vec3 | undefined>(undefined);
   const leafFall = useSharedValue<LeafFall | undefined>(undefined);
   const pawPositions = useSharedValue<Vec3[]>([]);
+  const skidTrack = useSharedValue<Vec3 | undefined>(undefined);
+  const skidContact = useSharedValue<SkidContact | undefined>(undefined);
   const trailContacts = useSharedValue<Vec3[]>([]);
+  const approachingDoor = useSharedValue(0);
+  const approachingFlag = useSharedValue<Vec3 | undefined>(undefined);
   const cleanup = props.cleanup;
   const saveFall = useMemo(() => props.saveFall && Worklets.createRunOnJS(props.saveFall), [props.saveFall]);
   // Send only centres to the drawing thread when the layout changes.
@@ -1313,6 +1335,10 @@ function Scene(props: Props) {
   useEffect(() => { catBody?.setKinematic(true); }, [catBody]);
   const airflow = useMemo(() => roomAirflowSources(geometry), [geometry]);
   const visible = active && !props.paused;
+  // Keep the dust pool ready between strokes and replays. Rebinding
+  // the contact on every Start/Finish recompiles the entire cat worklet.
+  const skidEffects = renderCat && visible && !reduceMotion &&
+    (props.trailCamera !== undefined || props.activityKey?.startsWith('trail-'));
   // Keep lighting current while preparing/sliding rooms, with motion paused.
   const lightingActive = active && (!props.paused || props.transitioning === true || !painted);
   const editing = props.editing === true;
@@ -1320,18 +1346,32 @@ function Scene(props: Props) {
   useEffect(() => { objectMotion.value = visible && !reduceMotion && !editing; }, [objectMotion, visible, reduceMotion, editing]);
   const apartment = hasSurroundings || props.apartmentArea !== undefined;
   const slot = PLAN_ROOMS.find(room => room.id === props.homeRoomId);
+  const partitionScale = useSharedValue(1);
   const cuts = useCutaways(hasSurroundings ? slot : undefined);
+  useWorkletEffect(() => {
+    'worklet';
+    // A replacement shell can have the same number of walls. Apply
+    // the current cutaway even if the replay camera is already parked.
+    if (cuts.length) lastFocus.value = { ...lastFocus.value, cutCount: -1 };
+  });
   const motion = useMemo<WallMotion | undefined>(() => {
     if (!hasSurroundings || !slot) return;
     return foregroundMotion(cuts, slot);
   }, [hasSurroundings, slot, cuts]);
   const { apartmentFocus, inkLens, inkPan } = props;
   const trailCamera: TrailCameraPhase | undefined = editing || props.trailCamera === false
-    ? 'drawing' : props.trailCamera ? (props.travel?.duration ?? 'finished') : undefined;
-  const drawing = useSharedValue({ apartment, apartmentFocus, inkLens, trailCamera, ready, visualKey, visible, reduceMotion, editing, journey: props.journey, chair: sceneTravel?.rockingChair });
+    ? 'drawing' : props.trailCamera ? (travel?.duration ?? 'finished') : undefined;
+  const sideBase = useMemo(() => {
+    if (!props.trailCamera || !travel || !offset) return { lift: 0, yaw: 0, closeLoop: false };
+    const loop = trailLoopAngle(travel.path);
+    return { lift: trailSideBase(sideObstacles, travel.path, offset, travel.duration, loop.lift), yaw: loop.yaw,
+      finishHeading: travel.legs?.at(-1)?.exitHeading,
+      closeLoop: loop.lift > 0 && !!travel.legs?.every(leg => leg.kind === 'walk' && !leg.supportId && !leg.animation) };
+  }, [props.trailCamera, travel, offset, sideObstacles]);
+  const drawing = useSharedValue({ apartment, apartmentFocus, inkLens, trailCamera, sideBase, restHeading: props.initialCatHeading, ready, visualKey, visible, reduceMotion, editing, journey: props.journey, chair: sceneTravel?.rockingChair });
   // Publish with the ink's own commit. A passive effect can run a frame after
   // the pan was cleared, showing the old lens at its resting point.
-  useLayoutEffect(() => { drawing.value = { apartment, apartmentFocus, inkLens, trailCamera, ready, visualKey, visible, reduceMotion, editing, journey: props.journey, chair: sceneTravel?.rockingChair }; }, [apartment, apartmentFocus, inkLens, trailCamera, drawing, ready, visualKey, visible, reduceMotion, editing, props.journey, sceneTravel?.rockingChair]);
+  useLayoutEffect(() => { drawing.value = { apartment, apartmentFocus, inkLens, trailCamera, sideBase, restHeading: props.initialCatHeading, ready, visualKey, visible, reduceMotion, editing, journey: props.journey, chair: sceneTravel?.rockingChair }; }, [apartment, apartmentFocus, inkLens, trailCamera, sideBase, props.initialCatHeading, drawing, ready, visualKey, visible, reduceMotion, editing, props.journey, sceneTravel?.rockingChair]);
   useEffect(() => {
     if (!painted || lightingActive) { choreographer.start(); return; }
     if (!hasSurroundings || !active) { choreographer.stop(); return; }
@@ -1340,7 +1380,7 @@ function Scene(props: Props) {
     const park = setTimeout(() => choreographer.stop(), 160);
     return () => clearTimeout(park);
   }, [choreographer, painted, lightingActive, hasSurroundings, active]);
-  const eatingFeeder = catPresent && props.travel?.hideEatingProps && props.playback.kind === 'segment'
+  const eatingFeeder = catPresent && travel?.hideEatingProps && props.playback.kind === 'segment'
     && props.playback.segment.assetKey === 'eating'
     ? objects.find(object => object.instanceId === props.playingId && isCatFeederDecorationId(object.modelId))
     : undefined;
@@ -1407,7 +1447,8 @@ function Scene(props: Props) {
       if (following || previous.roomWeight < 1) {
         const priorView = trailView.value;
         trail = trailCameraAt(priorView, current.trailCamera, following ? lens : liveFrame, catPosition.value,
-          roomWidth, roomWidth / aspect, timeSinceLastFrame, current.reduceMotion);
+          roomWidth, roomWidth / aspect, timeSinceLastFrame, current.reduceMotion,
+          current.sideBase.closeLoop && !!lens.sideFollow);
         if (trail !== priorView) trailView.value = trail;
       }
       // Bring the walls and manual camera height back with the room lens.
@@ -1415,12 +1456,27 @@ function Scene(props: Props) {
       const topDown = !!lens.topDown;
       const sideFollow = trail?.exit ? previous.sideFollow : following && !!lens.sideFollow;
       const progress = trailCameraLift(trail);
-      const priorClearance = clearance.value;
-      const lift = following && sideFollow && !current.reduceMotion
-        ? sideViewClearance(sideObstacles, catPosition.value, priorClearance, timeSinceLastFrame, trail)
-        : trail?.exit ? priorClearance : 0;
-      if (lift !== priorClearance) clearance.value = lift;
-      const goalLift = cameraLift(topDown, progress, sideFollow) + lift * progress;
+      const wallScale = 1 - (1 - TRAIL_WALL_SCALE) * progress;
+      if (partitionScale.value !== wallScale) partitionScale.value = wallScale;
+      const lastTilt = clearance.value;
+      const priorClearance = Number.isFinite(lastTilt.lift) ? lastTilt : { lift: 0, release: 0 };
+      const tracking = following && sideFollow && !current.reduceMotion;
+      // Keep the side chosen for the run at the flag. On exit blend back
+      // with the chase zoom, even if React already released the path.
+      const priorYaw = previous.sideYaw ?? 0;
+      const turn = tracking && !trail?.finished ? turnLift.value : 0;
+      const targetYaw = trail?.exit || (tracking && trail?.finished) ? priorYaw : tracking ? current.sideBase.yaw : 0;
+      const sideYaw = progress === 1 && !current.reduceMotion
+        ? followTurnYaw(priorYaw,targetYaw,trail?.closeLoop ? turn : 0,timeSinceLastFrame,
+            tracking && trail?.closeLoop && !trail.finished ? trail : undefined,
+            tracking && trail?.closeLoop ? approachingFlag.value : undefined,current.sideBase.finishHeading) : targetYaw;
+      const yaw = sideYaw * progress;
+      const restHeading = current.trailCamera === 'finished' ? current.restHeading : undefined;
+      const tilt = tracking ? trackSideTilt(priorClearance,
+        sideViewClearance(sideObstacles, catPosition.value, priorClearance.lift, timeSinceLastFrame, trail, current.sideBase.lift, trafficLanes.value, restHeading, Math.abs(turn), yaw, crossing.value), timeSinceLastFrame)
+        : trail?.exit || !priorClearance.lift ? priorClearance : { lift: 0, release: 0 };
+      if (tilt !== lastTilt) clearance.value = tilt;
+      const goalLift = cameraLift(topDown, progress, sideFollow) + tilt.lift * progress;
       const inkMove = lens.inkView && !trail && !current.reduceMotion && scrolled?.inkView !== lens.inkView
         ? stepInkCamera(previous, liveFrame, goalLift, lens.inkView, timeSinceLastFrame) : undefined;
       const chaseLift = inkMove?.pitch ?? (!current.reduceMotion && previous.apartment && current.apartment &&
@@ -1430,7 +1486,7 @@ function Scene(props: Props) {
       const browsing = current.apartment && roomFrame.scale <= APARTMENT_ZOOM + .001;
       const projection = roomCamera.projection.value;
       const cameraChanged = roomWeight !== previous.roomWeight || projection?.aspect !== aspect || previous.width !== roomWidth
-        || chaseLift !== previous.chaseLift || topDown !== previous.topDown || sideFollow !== previous.sideFollow
+        || sideYaw !== previous.sideYaw || chaseLift !== previous.chaseLift || topDown !== previous.topDown || sideFollow !== previous.sideFollow
         || previous.apartment !== current.apartment || previous.editing !== current.editing
         || previous.scale !== frame.scale || previous.x !== frame.x || previous.y !== frame.y;
       const followingCat = typeof current.trailCamera === 'number';
@@ -1450,7 +1506,8 @@ function Scene(props: Props) {
           const overview = browsing && !current.editing ? Math.min(1, Math.max(0, (1 - roomFrame.scale / APARTMENT_ZOOM) * 2)) : 0;
           for (const cut of cuts) {
             const prior = cut.progress.value;
-            const goal = roomWeight * (1 - overview) * wallProgressAt(cut, dx, dy, current.apartmentFocus, current.reduceMotion, browsing);
+            const goal = cut.target === 'trail' ? roomWeight
+              : roomWeight * (1 - overview) * wallProgressAt(cut, dx, dy, current.apartmentFocus, current.reduceMotion, browsing);
             if (goal === prior) continue;
             // A shared wall can start moving on snap, when the camera is already still.
             const step = (trail || cut.span || inkMove || (lens.inkView && previous.settling)) && !current.reduceMotion
@@ -1462,30 +1519,23 @@ function Scene(props: Props) {
         }
         lastFocus.value = { ...frame, width: roomWidth, height: roomWidth / aspect, room: current.apartmentFocus,
           inkView: lens.inkView, inkProgress: inkMove?.progress ?? 1,
-          apartment: current.apartment, followingCat, editing: current.editing, reduceMotion: current.reduceMotion, roomWeight, chaseLift, topDown, sideFollow, settling, cutCount: cuts.length };
+          apartment: current.apartment, followingCat, editing: current.editing, reduceMotion: current.reduceMotion, roomWeight, chaseLift, sideYaw, topDown, sideFollow, settling, cutCount: cuts.length };
       }
       // The main camera and the shadow passes share this draw list. An
       // off-camera mesh would otherwise be redrawn by several window lights.
-      // Reuse the padded draw list for small translations. The 2.5% step
-      // fits inside effectInView's margin even at the far clipping plane.
-      const lastCull = culledAt.value;
-      const moved = cameraChanged && (!lastCull || frame.scale !== lastCull.scale
-        || lastCull.width !== roomWidth || lastCull.height !== roomWidth / aspect
-        || Math.abs(frame.x - lastCull.x) > .025 * roomWidth
-        || Math.abs(frame.y - lastCull.y) > .025 * lastCull.height);
       // Separate thresholds avoid toggling tiny details on every pinch sample.
       const simplify = !current.editing && frame.scale * manual.value < (simplified.value ? .70 : .60);
       const snapshot = current.apartment && current.ready ? furniture.value.current : undefined;
       const cached = cullCache.value;
-      if (snapshot && (moved || snapshot.revision !== cached?.revision
-          || simplified.value !== simplify)) {
-        simplified.value = simplify;
-        // Read the lens once. Using the shared lastFocus object in this
-        // loop crosses the native boundary for every field of every item.
-        const viewport = { x: frame.x, y: frame.y, scale: frame.scale, width: roomWidth, height: roomWidth / aspect };
-        culledAt.value = viewport;
-        const nextCull = cullFurniture(scene, snapshot.items, viewport, simplify, cached, snapshot.revision);
-        if (nextCull !== cached) cullCache.value = nextCull;
+      const changed = snapshot && (snapshot.revision !== cached?.revision || simplified.value !== simplify);
+      if (snapshot && (cameraChanged || changed)) {
+        const viewport = { x: frame.x, y: frame.y, scale: frame.scale, sideYaw, width: roomWidth, height: roomWidth / aspect };
+        if (changed || needsFurnitureCull(culledAt.value, viewport)) {
+          simplified.value = simplify;
+          culledAt.value = viewport;
+          const nextCull = cullFurniture(scene, snapshot.items, viewport, simplify, cached, snapshot.revision);
+          if (nextCull !== cached) cullCache.value = nextCull;
+        }
       }
       // A prepared asset is added with all its renderables, including fur.
       // Detach only that primitive in the wide shot. The animated skin,
@@ -1504,8 +1554,12 @@ function Scene(props: Props) {
         // Care zooms still target apartment coordinates. Switching to a local
         // camera here clips the cat and bowl in rooms far from the origin.
         const groundY = current.apartment ? (current.editing ? 0 : apartmentGroundY(roomWidth, roomWidth / aspect, frame.scale)) + roomWeight * (lens.manual?.y ?? 0) : undefined;
-        const applied = configureRoomCamera(roomCamera.camera, aspect, frame, roomWidth, groundY, projection, chaseLift);
+        const applied = configureRoomCamera(roomCamera.camera, aspect, frame, roomWidth, groundY, projection, chaseLift, yaw);
         if (applied !== projection) roomCamera.projection.value = applied;
+      }
+      if (reportPan) {
+        const presented = advanceInkPan(panStep, scrolled && lens === scrolled ? scrolled.step : 0);
+        if (presented) reportPan(presented, timeSinceLastFrame);
       }
       if (reportInk) {
         const previousInk = inkFrame.value;
@@ -1524,8 +1578,9 @@ function Scene(props: Props) {
         world.stepSimulation(Math.min(1 / 15, Math.max(0, timeSinceLastFrame)), 4, 1 / 60);
       }
 
-  }, [furniture, simplified, culledAt, cullCache, arrival, trailView, inkPan, sideObstacles, clearance, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, editor, projectedDrag, roomSlides, roomCamera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, reportInk, inkFrame, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, focus, lastFocus, roomWidth]);
+  }, [furniture, simplified, culledAt, cullCache, arrival, trailView, approachingFlag, inkPan, sideObstacles, trafficLanes, clearance, crossing, turnLift, partitionScale, cuts, scene, fur, furState, manual, nativeDragMotion, nativeDragBase, appliedDrag, dragTarget, editor, projectedDrag, roomSlides, roomCamera, catBody, catPosition, catPresent, catScale, drawing, reportPainted, reportInk, inkFrame, reportPan, panStep, pressure, rockingMotion, view, warmup, world, spotlightAim, spotlightPose, focus, lastFocus, roomWidth]);
   return <FilamentView style={StyleSheet.flatten(StyleSheet.absoluteFill)} enableTransparentRendering renderCallback={render}>
+  <PartitionScaleContext.Provider value={partitionScale}>
   <CutawayContext.Provider value={cuts}>
   {props.worldClock && <NativeLightning clock={props.worldClock} flash={lightning} active={visible && (hasSurroundings || windows.length > 0)} reduceMotion={reduceMotion}/>}
   {props.worldClock ? <NativeWorldLighting overheadLight={props.overheadLight} viewport={hasSurroundings ? lastFocus : undefined} origin={hasSurroundings ? slot : undefined} rugs={rugs} reduceMotion={reduceMotion}
@@ -1536,7 +1591,6 @@ function Scene(props: Props) {
     ? <MixedRoom motion={motion} area={props.apartmentArea} wallId={props.roomId ?? 'room1'} floorId={props.floorId} onReady={handleRoomReady}/>
     : <RoomModel motion={motion} area={props.apartmentArea} id={props.roomId ?? 'room1'} onReady={handleRoomReady}/>}
   <NativeWallWeather viewport={apartment ? lastFocus : undefined} origin={hasSurroundings ? slot : undefined} showNeighbors={apartment} clock={props.worldClock} active={lightingActive} reduceMotion={reduceMotion}/>
-  <NativeContactShadows targets={targets} playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={drawWorld} editingObject={scenePreview} active={visible}/>
   <NativeRoomColliders offset={offset} world={world} objects={objects}/>
   {(batching ? litObjects.slice(0, limit) : litObjects).map(object => {
     // A crossing path can contain hundreds of samples. Only send activity
@@ -1554,7 +1608,7 @@ function Scene(props: Props) {
     viewport={window && hasSurroundings ? lastFocus : undefined}
     wallRise={object.wallAxis === undefined ? undefined : cutawayForWall(cuts,
       targets?.get(object.instanceId)?.room ?? homeRoomId, object.wallAxis === 0 ? 'W' : 'N')?.progress}
-    rugs={object.movable ? rugs : NO_RUGS} support={object.supportId ? objects.find(o => o.instanceId === object.supportId) : undefined} castFireShadows={!apartment && object.modelId === 'livingFireplaceCream' && shadowLights.has(object.instanceId)} key={key} readyKey={key} watchTarget={props.travel?.watchingWindow === object.instanceId ? windowLeaf : undefined} careFocus={focus} mealClock={eatingFeeder === object ? catAnimationTime : undefined} curtainProgress={curtainProgress} lightning={lightning} windows={window ? windows : NO_WINDOWS} worldClock={window || object.modelId === 'officeClockAni' ? props.worldClock : undefined}
+    rugs={object.movable ? rugs : NO_RUGS} support={object.supportId ? objects.find(o => o.instanceId === object.supportId) : undefined} castFireShadows={!apartment && object.modelId === 'livingFireplaceCream' && shadowLights.has(object.instanceId)} key={key} readyKey={key} watchTarget={travel?.watchingWindow === object.instanceId ? windowLeaf : undefined} careFocus={focus} mealClock={eatingFeeder === object ? catAnimationTime : undefined} curtainProgress={curtainProgress} lightning={lightning} windows={window ? windows : NO_WINDOWS} worldClock={window || object.modelId === 'officeClockAni' ? props.worldClock : undefined}
     editingObject={editable ? scenePreview : undefined} previewReset={editable ? props.previewReset : undefined} spotlightPose={spotlightPose} object={object} onReady={handleObjectReady} registerPickEntities={registerPickEntities} world={world} catPresent={catPresent} catPosition={catPosition} pressure={pressure} rockingMotion={rockingMotion} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} leafFall={leafFall} trailContacts={trailContacts} knockFrame={knockFrame} lampLanes={plan?.lamp ? trafficLanes : undefined} pawPositions={pawPositions} playingId={playing ? props.playingId : undefined} playContact={playing && props.playContact} active={objectMotion} lightingActive={lightingActive && hasLightingUpdates(object)} reduceMotion={reduceMotion} airflow={NATIVE_MODEL_CATALOG[object.modelId].wind || NATIVE_MODEL_CATALOG[object.modelId].leaves?.length ? airflow : NO_AIRFLOW}
     travel={involved ? sceneTravel : undefined} activityKey={involved ? props.activityKey : undefined}
     roomWidth={props.world.width} catRadius={props.world.radius}
@@ -1564,13 +1618,26 @@ function Scene(props: Props) {
   {eatingFeeder && !reduceMotion && <NativeFoodSpill key={`${props.activityKey}:${eatingFeeder.instanceId}:${eatingFeeder.modelId}`} object={eatingFeeder} active={visible} animationTime={catAnimationTime}/>}
   {drawings.map(({ page, instanceId }) => <NativePageDrawing key={page.id} page={page} instanceId={instanceId}
     register={registerPickEntities} editingObject={scenePreview} mark={pencil}/>)}
-  {readFloor && <NativeHousehold cleanup={cleanup} pencil={pencil} onDraw={onDraw} onPower={onPower} controls={props.householdControls} registerPickEntities={registerPickEntities} catLanding={catLanding} leafFall={leafFall} viewport={lastFocus} invitations={props.invitations} onLine={props.onHouseholdLine} appliances={appliances} readFloor={readFloor} trafficLanes={trafficLanes} cat={catPosition} clock={props.worldClock}
+  {readFloor && <NativeHousehold approachingDoor={props.trailCamera ? approachingDoor : undefined} approachingFlag={approachingFlag} cleanup={cleanup} pencil={pencil} onDraw={onDraw} onPower={onPower} controls={props.householdControls} registerPickEntities={registerPickEntities} catLanding={catLanding} departure={departure} trailRun={trailRun} leafFall={leafFall} viewport={lastFocus} invitations={props.invitations} onLine={props.onHouseholdLine} appliances={appliances} readFloor={readFloor} trafficLanes={trafficLanes} cat={catPosition} clock={props.worldClock}
     active={visible && painted && !editing} reduceMotion={reduceMotion}/>}
   {renderCat && props.featherTouch && <NativeGuidedFeather position={guidedFeatherPosition} scale={props.world.catScale}/>}
-  {renderCat && <NativeCatActor stopTrail={props.stopTrail} trailAnchor={props.trailAnchor} viewport={hasSurroundings ? lastFocus : undefined} readFloor={readFloor} trafficLanes={trafficLanes} apartmentOffset={offset} petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={actorEpoch ? catKey + ":trail:" + actorEpoch : catKey} initialHeading={props.initialCatHeading} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} trailContacts={trailContacts} captureTrailContacts={!!(props.onTrailHit || knockPlans?.size)} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}
+  {renderCat && <NativeCatActor approachingDoor={props.trailCamera ? approachingDoor : undefined} approachingFlag={approachingFlag} skidContact={skidContact} skidTrack={skidTrack} turnLift={props.trailCamera ? turnLift : undefined} crossing={props.trailCamera && sideBase.closeLoop ? crossing : undefined} stopTrail={props.stopTrail} trailAnchor={props.trailAnchor} viewport={hasSurroundings ? lastFocus : undefined} readFloor={readFloor} trafficLanes={trafficLanes} apartmentOffset={offset} petting={props.petting} featherTouch={props.featherTouch} featherPosition={guidedFeatherPosition} windowLeaf={windowLeaf} model={catModel} registerPickEntities={registerPickEntities} key={actorEpoch ? catKey + ":trail:" + actorEpoch : catKey} previewHeading={props.previewHeading} initialHeading={props.initialCatHeading} initialPosition={props.initialCatPosition} skinId={props.skinId} playback={props.playback} commandAttention={props.commandAttention} hungry={props.hungry} world={props.world} travel={props.travel} readTrail={props.readTrail} activityKey={props.activityKey} active={visible} reduceMotion={reduceMotion} positionValue={catPosition} pressure={pressure} rockingMotion={rockingMotion} animationTimeValue={catAnimationTime} hangingBall={hangingBall} floorToy={floorToy} plantLeaf={plantLeaf} trailContacts={trailContacts} captureTrailContacts={!!(props.onTrailHit || knockPlans?.size)} pawPositions={pawPositions} onReady={() => setCatReadyFor(catKey)} onPosition={props.onPosition} onTrailJoin={props.onTrailJoin} onContactPosition={props.onContactPosition} onRoomStepComplete={props.onRoomStepComplete} onAnimationComplete={props.onAnimationComplete} onStepComplete={props.onStepComplete}/>}
+  {/* Read the current stride after the actor publishes its floor position. */}
+  <NativeContactShadows targets={targets} playingId={props.playingId} floorToy={floorToy} catPosition={catPresent ? catPosition : undefined} world={drawWorld} editingObject={scenePreview} active={visible}/>
+  {skidEffects && <NativeSkidDust contact={skidContact} track={skidTrack} pads={trailContacts} catPosition={catPosition} viewport={lastFocus} clock={props.worldClock}/>}
   </CutawayContext.Provider>
+  </PartitionScaleContext.Provider>
  </FilamentView>;
 }
+// A steep tracking angle exposes the transparent space outside the shell.
+// Match it to the night sky without refreshing the 3D scene on clock ticks.
+function ApartmentBackdrop({ clock }: { clock: WorldClock }) {
+  const now = useWorldClockNow(5000);
+  const daylight = worldDaylight(clock, Math.max(now, clock.realMs));
+  return daylight === 1 ? null : <View style={[StyleSheet.absoluteFill,
+    { backgroundColor: '#303245', opacity: 1-daylight }]}/>;
+}
+
 export const NativeRoomSurface = memo(function NativeRoomSurface(props: Props) {
   if (props.world.width <= 0)
     return <View style={styles.loading}><ActivityIndicator color={GameColors.primary}/></View>;
@@ -1579,8 +1646,10 @@ export const NativeRoomSurface = memo(function NativeRoomSurface(props: Props) {
   const closeUp = !!props.petting || (props.playback?.kind === 'segment' && props.playback.segment.assetKey === 'eating');
   // Let Filament lower the pixel cost while following a trail on a
   // busy device. Restore full resolution for drawing and close-ups.
-  const chase = !!props.trailCamera && !!props.travel && !closeUp;
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: GameColors.background }]}>
+  const chase = !!props.trailCamera && !closeUp;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,
+    { backgroundColor: chase && props.surroundings ? '#B7ACA2' : GameColors.background }]}>
+    {props.worldClock && props.surroundings && <ApartmentBackdrop clock={props.worldClock}/>}
     <FilamentScene shadowing dynamicResolutionOptions={{ enabled: chase, homogeneousScaling: true,
       minScale: [.60, .60], maxScale: chase ? [.8, .8] : [1, 1] }} temporalAntiAliasingOptions={{ enabled: closeUp, feedback: .36, filterWidth: 1.05, lodBias: 0 }}
       ambientOcclusionOptions={{ enabled: true, radius: .3, intensity: 1, quality: chase ? 'LOW' : 'MEDIUM', lowPassFilter: 'MEDIUM' }}><Scene {...props}/></FilamentScene></View>;

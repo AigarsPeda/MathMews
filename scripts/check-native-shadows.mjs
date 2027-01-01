@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import sharp from 'sharp';
 import ts from 'typescript';
+import { Transform } from './check-cat-turning.mjs';
 
 const root = process.cwd(), cache = new Map(), flags = [], lights = [];
 let supported, renderCallbacks = 0, enumerations = 0, boundsReads = 0;
@@ -152,6 +153,20 @@ function skylightPower(hour, weather) {
 }
 const sunny = skylightPower(13, 'clear'), wet = skylightPower(13, 'rain'), moonlit = skylightPower(23, 'rain');
 assert.ok(sunny > wet && wet > moonlit && moonlit > 0);
+const trailLight = hour => {
+  const viewport = { value: { roomWeight: 1 } };
+  NativeWorldLighting({ clock: { ...clock, worldMs: hour * 3_600_000 }, active: true, origin: dining, viewport });
+  return [1,.5,0,1].map(roomWeight => {
+    viewport.value.roomWeight = roomWeight;
+    drawLight({ timeSinceLastFrame: 1/60 });
+    return power;
+  });
+};
+const [roomLight, halfway, chase, restored] = trailLight(23);
+const midday = trailLight(12);
+assert.ok(roomLight < halfway && halfway < chase && chase < midday[0]*.1);
+assert.equal(roomLight, restored);
+assert.ok(midday.every(value => value === midday[0]));
 console.log('Verified the fixed dining skylight across all camera origins, standalone previews, rain and moonlight.');
 
 for (supported of [true, false, undefined]) {
@@ -438,6 +453,402 @@ for (const weather of ['rain', 'snow', 'leaves']) {
   mocks['react-native-worklets-core'].useSharedValue = original;
 }
 console.log('Verified offscreen rain, leaf and snow work, camera re-entry, crossfades and cat tracking.');
+
+// Check the shipped asset as well as the mocked Filament callback.
+// Each stroke must fade separately. A flat cloud with a crisp rim looks
+// like a wet spot on the floor, especially beside the white hind toes.
+let dustAlpha;
+{
+  const file=fs.readFileSync('assets/3d/native/cat-skid-dust.glb');
+  const length=file.readUInt32LE(12);
+  const model=JSON.parse(file.subarray(20,20+length));
+  const materials=new Set();
+  for (const [layer,prefix] of ['Dust ','Scuff '].entries()) {
+    for (let i=0;i<8;i++) {
+      const node=model.nodes.find(n=>n.name===prefix+i);
+      const id=model.meshes[node.mesh].primitives[0].material;
+      assert.equal(model.materials[id].pbrMetallicRoughness.baseColorTexture.index,layer);
+      materials.add(id);
+    }
+    const view=model.bufferViews[model.images[model.textures[layer].source].bufferView];
+    const start=28+length+view.byteOffset;
+    const {data,info}=await sharp(file.subarray(start,start+view.byteLength))
+      .extractChannel('alpha').raw().toBuffer({resolveWithObject:true});
+    const sample=x=>data[Math.floor(info.height/2)*info.width+Math.floor((1+x)*info.width/2)];
+    if (layer===0) {
+      dustAlpha=(u,v)=>Math.abs(u)>=1 || Math.abs(v)>=1 ? 0
+        : data[Math.floor((1+v)*info.height/2)*info.width+Math.floor((1+u)*info.width/2)]/255;
+      const spread=v=>{
+        let width=0;
+        for (let x=0;x<info.width;x++) if (dustAlpha((x+.5)/info.width*2-1,v)>.15) width++;
+        return width/info.width;
+      };
+      let step=0;
+      for (let y=0;y<info.height;y++) for (let x=1;x<info.width;x++)
+        step=Math.max(step,Math.abs(data[y*info.width+x]-data[y*info.width+x-1]));
+      assert.ok(step<30,'crisp rim around the smoke, alpha step '+step);
+      assert.ok(spread(.45)>.1 && spread(-.4)>2*spread(.45),'smoke does not widen behind the toes');
+    }
+    else assert.ok(!sample(0) && sample(-.43)>200 && sample(.43)>200,'missing pair of scuffs');
+  }
+  assert.equal(materials.size,16);
+}
+// Filament shared arrays can be indexed but have no Array methods.
+// Exercise the actual effect callback across overlapping contacts.
+{
+  const { NativeSkidDust } = load('@/components/pet/native/NativeSkidDust');
+  const { clearSkidPads } = load('@/utils/native-cat-skid');
+  const still = { x: 0, y: .1, z: 0, radius: .12 };
+  assert.equal(clearSkidPads(still,[,,[0,.1,0]],0,0,.4,.7,.7,.7,.7),0);
+  assert.deepEqual(still,{ x: 0, y: .1, z: 0, radius: .12 });
+  const shared = mocks['react-native-worklets-core'], original = shared.useSharedValue;
+  const previous = context.scene, attached = new Set();
+  context.scene = {
+    addEntities(items) { for (const e of items) attached.add(e.name); },
+    removeEntities(items) { for (const e of items) attached.delete(e.name); },
+  };
+  shared.useSharedValue = value => ({
+    get value() { return { ...value, length: value.length }; },
+    set value(next) { value=next; },
+  });
+  const contact = { value: undefined };
+  const originalManager = context.transformManager;
+  const { ROOM_CAMERA_EYE, ROOM_CAMERA_TARGET, FOLLOW_PITCH, roomPitch } = load('@/utils/native-room-camera');
+  const viewport={value:{chaseLift:0}};
+  let wakeAxis, wakeAcross;
+  const side = ROOM_CAMERA_EYE.map((v,i)=>v-ROOM_CAMERA_TARGET[i]);
+  const follow = [Math.cos(FOLLOW_PITCH)*Math.SQRT1_2,Math.sin(FOLLOW_PITCH),Math.cos(FOLLOW_PITCH)*Math.SQRT1_2];
+  context.transformManager = {
+    createIdentityMatrix: () => new Transform(),
+    setTransform(entity, transform) {
+      transforms.set(entity.name, transform.translation);
+      if (entity.name.startsWith('Scuff ')) {
+        assert.ok(Math.abs(transform.data[1])+Math.abs(transform.data[9])<1e-6,'tilted a floor mark');
+        return;
+      }
+      if (entity.name==='Dust 1') {
+        wakeAxis=transform.data.slice(8,11);
+        wakeAcross=transform.data.slice(0,3);
+      }
+      // The dense part of the cloud occupies the inner 80% of the
+      // texture. Check its lowest edge after both stretch and spin.
+      const verticalRadius = Math.hypot(transform.data[1], transform.data[9]);
+      assert.ok(transform.translation[1] - .8*verticalRadius >= .08, 'floor cut through skid cloud');
+      // The dust mesh is in XZ. Its transformed Y axis must face the
+      // viewer through the whole spin, even at the lowest camera pitch.
+      for (const eye of [side,follow]) {
+        const yaw = viewport.value.sideYaw ?? 0;
+        const x = eye[0]*Math.cos(yaw)+eye[2]*Math.sin(yaw);
+        const z = eye[2]*Math.cos(yaw)-eye[0]*Math.sin(yaw);
+        const area = (x*transform.data[4]+eye[1]*transform.data[5]+z*transform.data[6])/Math.hypot(...eye);
+        assert.ok(area > .88, 'edge-on skid dust, projected fraction ' + area);
+      }
+    },
+  };
+  const catPosition={value:[0,.08,0]};
+  NativeSkidDust({contact,pads:{value:[]},catPosition,viewport});
+  const step = () => drawLight({ timeSinceLastFrame: 1/60 });
+  step();
+  assert.equal(attached.size,0);
+  for (let i=0;i<4;i++) {
+    contact.value = {x:i,y:.08,z:1,dx:.7,dz:-.7,power:.9,forwardX:1,forwardZ:0};
+    step();
+    assert.equal(contact.value,undefined);
+    assert.equal(attached.size,2*Math.max(0,i-1),'no flash on the release frame');
+  }
+  step();
+  step();
+  for (let i=0;i<4;i++) {
+    assert.ok(Math.abs(transforms.get('Dust '+(2*i))[0]-i)<.14);
+    assert.ok(transforms.get('Dust '+(2*i+1))[0]>i+.02);
+  }
+  // The long axis of the wake for a +X sprint should follow its screen
+  // direction all the way from side to overhead, even as the lens tilts.
+  for (let i=0;i<17;i++) {
+    viewport.value.chaseLift=i/16;
+    step();
+    const pitch=roomPitch(i/16), [x,y,z]=wakeAxis;
+    const right=(x-z)*Math.SQRT1_2;
+    const up=y*Math.cos(pitch)-(x+z)*Math.SQRT1_2*Math.sin(pitch);
+    assert.ok(right>0 && Math.abs(up/right+Math.sin(pitch))<1e-6,'wake drifted across the paw track');
+  }
+  viewport.value.chaseLift=0;
+  assert.equal(attached.size,8);
+  for (let i=0;i<20;i++) step();
+  assert.equal(attached.size,0);
+  // Look back along the slide. The lowest cloud must remain translucent
+  // over the hind pads, with a continuous wisp until the cat moves clear.
+  catPosition.value=[0,.08,0];
+  contact.value={x:0,y:.08,z:0,dx:.7,dz:.7,power:1,forwardX:.707,forwardZ:.707};
+  for (let i=0;i<12;i++) step();
+  const [kick,wake]=colors.slice(-2).map(c=>c[3]);
+  assert.ok(kick<.08 && wake>.08 && wake<.12,'lost the wake or obscured the paws');
+  catPosition.value=[2,.08,0];
+  step();
+  assert.ok(colors.slice(-2).every(c=>c[3]>.4),'faint smoke after clearing the cat');
+  // The next contact may arrive after the previous plume started
+  // dispersing. It must not brighten that cloud a second time.
+  for (let i=0;i<5;i++) step();
+  const fading = colors.slice(-2).map(c=>c[3]);
+  assert.ok(fading.every(alpha=>alpha>0 && alpha<.07),'detached plume stayed bright after 300 ms');
+  contact.value={x:2,y:.08,z:0,dx:.7,dz:-.7,power:1,forwardX:1,forwardZ:0};
+  step();
+  assert.ok(colors.slice(-2).every((c,i)=>c[3]<fading[i]),'new kick revived previous plume');
+  // Compare identical contacts against the same floor at night and noon.
+  const plumeAt = (hour, tracked = false, release = 0) => {
+    const clock={worldMs:hour*3600000,realMs:Date.now(),speed:1};
+    const pads={value:tracked ? [[0,0,0],[0,0,0],[0,.08,0]] : []};
+    NativeSkidDust({contact,pads,catPosition,viewport,clock});
+    contact.value={x:0,y:.08,z:0,paw:2,dx:.7,dz:.7,power:1,forwardX:.707,forwardZ:.707,release};
+    for (let i=0;i<12;i++) step();
+    return colors.at(-1);
+  };
+  const night=plumeAt(2), day=plumeAt(12);
+  assert.ok(night[0]>.30 && night[0]<day[0]*.4 && day[0]>.9,'unlit dust glows at night');
+  assert.equal(night[3],day[3],'daylight changed dust timing');
+  const cool = plumeAt(2,true);
+  assert.ok(cool[2] > cool[0] && cool[2] < 1.3*cool[0] && cool[2] <= .52 && cool[3] > .2,'night skid glows or reads as a blue puddle');
+  const sunlit = plumeAt(12,true);
+  assert.ok(cool[2]<sunlit[2]*.30 && cool[3]<sunlit[3],
+    'overlapping wakes stay too bright on a dark floor');
+  const underside = colors.at(-2);
+  assert.ok(underside[0]>.2 && sunlit[0]-underside[0]>.45,
+    'skid plume lost its grey underside on sunlit parquet');
+  assert.ok(sunlit[2]>sunlit[0]+.08 && sunlit[2]<1.3*sunlit[0] && sunlit[3]>.2,'daytime smoke lost its cool edge or turned blue');
+  assert.ok(plumeAt(12,true,1)[3]<.25*sunlit[3],'dense plume lingered after regaining grip');
+  // At the apex the hind foot can slide back past the release
+  // point. Keep the wake behind that pad, with depth in projection.
+  for (const lift of [0,.5,1]) {
+    viewport.value.chaseLift=lift;
+    const pads={value:[[0,0,0],[0,0,0],[0,.08,0]]};
+    NativeSkidDust({contact,pads,catPosition,viewport});
+    const dir=Math.SQRT1_2;
+    contact.value={x:0,y:.08,z:0,paw:2,dx:0,dz:1,power:1,forwardX:dir,forwardZ:-dir};
+    for (let frame=0;frame<10;frame++) step();
+    const [x,,z]=transforms.get('Dust 1');
+    assert.ok((x-z)*dir < -.075 && colors.at(-1)[3]>.15,'puff drifted under the belly');
+    const pitch=roomPitch(lift);
+    const height=wakeAcross[1]*Math.cos(pitch)-(wakeAcross[0]+wakeAcross[2])*dir*Math.sin(pitch);
+    const width=(wakeAxis[0]-wakeAxis[2])*dir;
+    assert.ok(Math.abs(height/width)>.40,'flattened the tracked wake at the apex');
+  }
+  viewport.value.chaseLift=0;
+  // During a tight reversal the outside pad travels across the old
+  // heading. Neither the grey base nor the white wake may break away.
+  for (const yaw of [-.32,0,.32]) for (const fps of [24,30,60,120]) for (const side of [-1,1]) {
+    viewport.value.sideYaw=yaw;
+    const pads={value:[]};
+    NativeSkidDust({contact,pads,catPosition,viewport});
+    const paw=side===1 ? 2 : 3;
+    contact.value={x:0,y:.08,z:0,paw,dx:.7,dz:-.7,power:1,forwardX:1,forwardZ:0};
+    for (let frame=1;frame<=fps*.5;frame++) {
+      const t=frame/fps;
+      pads.value[paw]=[.45*t,.08,side*t*1.35];
+      pads.value[5-paw]=[.2,.08,-side*.22];
+      drawLight({timeSinceLastFrame:1/fps});
+      if (frame === Math.ceil(.08*fps))
+        assert.ok(colors.at(-1)[3]>.3,'tracked wake appeared after the slipping stride');
+      if (t<.12 || t>.2) continue;
+      for (let i=0;i<2;i++) {
+        const [x,y,z]=transforms.get('Dust '+i);
+        if (i===1 && t>=.15) {
+          assert.ok(.45*t-x>.115, 'wake covered white toes at reversal');
+          assert.ok(Math.abs(z-side*t*1.35)<.028, 'wake swept sideways across the pads');
+        }
+        assert.ok(Math.hypot(x-.45*t,z-side*t*1.35)<.18,'cloud separated from sliding paw');
+        assert.ok(y-.08<.06, 'side-view smoke rose above the lower leg');
+        assert.ok(colors.at(i-2)[3]>.1,'missing smoke at the pad');
+      }
+    }
+  }
+  viewport.value.sideYaw=0;
+  // A fast exit carries the loaded paw clear of the previous puff.
+  // Neither layer may remain visible as an isolated spot on the floor.
+  const leaving = {value:[]};
+  NativeSkidDust({contact,pads:leaving,catPosition,viewport});
+  contact.value={x:0,y:.08,z:0,paw:2,dx:0,dz:1,power:1,forwardX:1,forwardZ:0};
+  for (let frame=1; frame<=12; frame++) {
+    leaving.value[2]=[0,.08,-2.35*frame/60];
+    step();
+  }
+  assert.ok(colors.slice(-2).every(c=>c[3]===0),'detached kick stayed visible');
+  // The foot can also leave in the opposite direction on a retrace.
+  // Correcting the wake direction must not pull a spent kick along.
+  const reverse = {value:[]};
+  NativeSkidDust({contact,pads:reverse,catPosition,viewport});
+  contact.value={x:0,y:.08,z:0,paw:2,dx:0,dz:1,power:1,forwardX:1,forwardZ:0};
+  for (let frame=1; frame<=12; frame++) {
+    reverse.value[2]=[-2*frame/60,.08,0];
+    step();
+  }
+  assert.ok(colors.slice(-2).every(c=>c[3]===0),'reversal carried a detached plume');
+  // Looking across a tight turn, a plume following a raised hind foot
+  // can show up above the back. Keep the emission on the floor.
+  const lifted = { value: [[0,0,0],[0,0,0],[0,.08,0]] };
+  catPosition.value=[0,.08,0];
+  NativeSkidDust({contact,pads:lifted,catPosition,viewport});
+  contact.value={x:0,y:.08,z:0,paw:2,dx:0,dz:1,power:1,forwardX:1,forwardZ:0};
+  step();
+  assert.ok(colors.slice(-2).every(c=>c[3]===0),'flash on first tracked contact');
+  for (let frame=1;frame<9;frame++) step();
+  assert.ok(colors.at(-2)[3]>.25 && colors.at(-2)[3]<.5,'missing or opaque rim over the rear pad');
+  assert.ok(colors.at(-1)[3]>.1);
+  lifted.value[2][1]+=.12;
+  step();
+  assert.ok(colors.slice(-2).every(c=>c[3]===0),'kick followed the airborne foot');
+  // The handoff to the render callback is one-shot. Deposited streaks
+  // stay in apartment space even as the lens and the cat move away.
+  for (const fps of [20,30,60,120]) {
+    const track={value:undefined};
+    attached.clear();
+    viewport.value.sideYaw=0;
+    catPosition.value=[0,.068,0];
+    NativeSkidDust({contact,track,pads:lifted,catPosition,viewport});
+    const tick = () => drawLight({timeSinceLastFrame:1/fps});
+    for (let frame=0;frame<fps;frame++) {
+      const t=frame/fps;
+      track.value=[Math.cos(3*t),.068,Math.sin(3*t)];
+      tick();
+      assert.equal(track.value,undefined);
+      assert.ok(attached.size<=8);
+    }
+    assert.ok(attached.size>=4,'lost the arc at '+fps+' Hz');
+    const before=new Map([...attached].map(n=>[n,transforms.get(n)]));
+    const opacity=colors.at(-1)[3];
+    catPosition.value=[4,.068,3];
+    viewport.value.sideYaw=.32;
+    tick();
+    for (const [name,point] of before) {
+      assert.equal(transforms.get(name),point,'camera moved a deposited scuff');
+      assert.ok(Math.abs(point[1]-.074)<1e-6 && Math.abs(Math.hypot(point[0],point[2])-1)<.01);
+    }
+    assert.ok(colors.at(-1)[3]<=opacity);
+    for(let i=0;i<fps*.36;i++) tick();
+    assert.equal(attached.size,0,'mark outlived its fade');
+    for (const x of [0,0,2,2]) {
+      track.value=[x,.068,0];
+      tick();
+    }
+    assert.equal(attached.size,0,'bridged a pause or a discontinuity');
+    if (fps===30) {
+      track.value=[2.15,.068,0];
+      tick();
+      tick();
+      track.value=[2.36,.068,0];
+      tick();
+      assert.equal(attached.size,2,'a single extended stride broke the arc');
+      for (let i=0;i<3;i++) tick();
+      track.value=[2.5,.068,0];
+      tick();
+      assert.equal(attached.size,2,'joined separate skids after a pause');
+      for (let i=0;i<12;i++) tick();
+      // The centre of each straight scuff is halfway between its ends.
+      // Reconstruct the turn from those centres without inspecting state.
+      for (const [x,z] of [[0,0],[.20,0],[.36,.10]]) {
+        track.value=[x,.068,z];
+        tick();
+      }
+      assert.equal(attached.size,3,'left a sharp corner between two paw samples');
+      let x=0, z=0, angle=0;
+      for (const id of attached) {
+        const [cx,,cz]=transforms.get(id);
+        const heading=Math.atan2(cz-z,cx-x);
+        assert.ok(Math.abs(heading-angle)<.36,'visible kink in the scuff');
+        angle=heading;
+        x=2*cx-x;
+        z=2*cz-z;
+      }
+      assert.ok(Math.abs(Math.hypot(x-.36,z-.10)-.04)<1e-6 && x>.32,'lost the toe contact');
+    }
+  }
+  // Repeat the hind stride of the posed cat in a held turn, measured in
+  // check-apartment-trail-traffic eight at 60 Hz: side, fore and height
+  // from the root. Look up the shipped smoke under both rear toes.
+  {
+    const outside=[[.22,-.07,.10],[.25,-.15,.10],[.26,-.22,.10],[.30,-.21,.12],[.28,-.23,.12],[.26,-.29,.13],
+      [.25,-.33,.14],[.26,-.29,.14],[.28,-.17,.13],[.28,-.02,.12],[.22,-.01,.12]];
+    const inside=[[.04,-.15,.11],[.03,-.21,.10],[.02,-.25,.11],[.03,-.32,.12],[.02,-.32,.13],[.03,-.25,.12],
+      [.04,-.15,.12],[.05,-.07,.12],[.04,-.02,.12],[.04,-.02,.11],[.04,-.07,.11]];
+    const materials=context.renderableManager.getMaterialInstanceAt, tints=new Map(), matrices=new Map();
+    context.renderableManager.getMaterialInstanceAt=entity=>({setFloat4Parameter(_,color){tints.set(entity.name,[...color]);}});
+    context.transformManager={createIdentityMatrix:()=>new Transform(),
+      setTransform(entity,transform){matrices.set(entity.name,transform.data);}};
+    const toes=[[0,0]];
+    for (const radius of [.028,.055]) for (let k=0;k<8;k++)
+      toes.push([radius*Math.cos(k*Math.PI/4),radius*Math.sin(k*Math.PI/4)]);
+    let worst=0, visibleArea=0, frames=0;
+    for (const hour of [12,2]) for (const lift of [0,.35,1]) for (const turn of [-1,1]) for (const fps of [30,60,120]) {
+      const view={value:{chaseLift:lift}}, pads={value:[]}, hit={value:undefined}, cat={value:[0,.068,0]};
+      const clock={worldMs:hour*3600000,realMs:Date.now(),speed:1};
+      attached.clear();
+      NativeSkidDust({contact:hit,pads,catPosition:cat,viewport:view,clock});
+      const pitch=roomPitch(lift), sin=Math.sin(pitch), cos=Math.cos(pitch);
+      const show=p=>[(p[0]-p[2])*Math.SQRT1_2,p[1]*cos-(p[0]+p[2])*Math.SQRT1_2*sin];
+      const smokeAt=(x,y)=>{
+        let clear=1;
+        for (const name of attached) {
+          const m=matrices.get(name), c=show(m.slice(12,15)), a=show(m.slice(0,3)), b=show(m.slice(8,11));
+          const det=a[0]*b[1]-a[1]*b[0], dx=x-c[0], dy=y-c[1];
+          if (Math.abs(det)<1e-9) continue;
+          clear*=1-Math.min(1,tints.get(name)[3]*dustAlpha((dx*b[1]-dy*b[0])/det,(a[0]*dy-a[1]*dx)/det));
+        }
+        return 1-clear;
+      };
+      const cycle=11/60;
+      let kicks=0, peak=0, readable=0;
+      for (let frame=0;frame<=5*cycle*fps;frame++) {
+        const t=frame/fps, heading=turn*3.1*t, s=Math.sin(heading), c=Math.cos(heading);
+        cat.value=[turn*2.5/3.1*(1-c),.068,2.5/3.1*s];
+        const at=(t/cycle%1)*11, i=Math.min(10,Math.floor(at)), f=at-i;
+        // The outside hip is on the side facing away from the turn.
+        const paw=poses=>{
+          const [x,z,y]=poses[i].map((v,k)=>v+f*(poses[(i+1)%11][k]-v));
+          return [cat.value[0]-turn*x*c+z*s,y,cat.value[2]+turn*x*s+z*c];
+        };
+        const lead=turn>0 ? 3 : 2;
+        pads.value=[,,];
+        pads.value[lead]=paw(outside);
+        pads.value[5-lead]=paw(inside);
+        if (t>=kicks*cycle-1e-9) {
+          const [x,y,z]=pads.value[lead], side=.72*turn;
+          hit.value={x,y,z,paw:lead,power:.9,release:0,dx:side*c-.7*s,dz:-side*s-.7*c,forwardX:s,forwardZ:c};
+          kicks++;
+        }
+        drawLight({timeSinceLastFrame:1/fps});
+        for (const pad of pads.value.slice(2)) {
+          const [x,y]=show(pad);
+          peak=Math.max(peak,toes.reduce((sum,[dx,dy])=>sum+smokeAt(x+dx,y+dy),0)/toes.length);
+        }
+        // Count the visible smoke in the half metre behind the loaded pad.
+        let area=0;
+        for (let back=.06;back<.56;back+=.03) for (let over=-.18;over<=.18;over+=.03) {
+          const [x,y,z]=pads.value[lead];
+          if (smokeAt(...show([x-back*s+over*c,y,z-back*c-over*s]))>.15) area+=.0009;
+        }
+        visibleArea+=area;
+        frames++;
+        if (area>.012) readable++;
+      }
+      worst=Math.max(worst,peak);
+      const label=[hour+':00','lift',lift,'turn',turn,fps,'Hz'].join(' ');
+      assert.ok(peak<.10,'smoke covered a hind paw in a held turn, '+label+': '+peak.toFixed(3));
+      assert.ok(readable>.25*5*cycle*fps,'no readable plume behind the paw, '+label+': '+readable);
+      if (hour===2) {
+        const wake=tints.get('Dust 1');
+        assert.ok(wake[2]>wake[0] && wake[2]<1.3*wake[0],'night smoke turned into a blue puddle');
+      }
+    }
+    // A small dense core passes the peak-opacity check but disappears
+    // beside the skid marks. Measure the footprint across the full turn.
+    assert.ok(visibleArea/frames>.027,'thin plume behind the loaded paw');
+    console.log('Held turn, peak smoke over a hind paw / mean visible area (m²)',worst.toFixed(3),(visibleArea/frames).toFixed(4));
+    context.renderableManager.getMaterialInstanceAt=materials;
+  }
+  shared.useSharedValue=original;
+  context.transformManager=originalManager;
+  context.scene=previous;
+  console.log('Verified the skid clouds clear the floor and face both cameras through the full spin.');
+}
 
 // Opening a cabinet while it is off camera must not put its contents back
 // in the scene until the whole model re-enters. A wide shot also hides trim.

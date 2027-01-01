@@ -1,4 +1,4 @@
-# Math Mews icons
+# Zinika icons
 
 The app uses 87 original Blender renders with the room's materials, soft edges, and warm lighting. UI symbols use a front-facing orthographic camera so arrows stay horizontal or vertical and status icons remain upright. Furniture and other volumetric objects keep the room's isometric camera. The family covers care, native menus, currency, store categories, editing controls, math topics, and counted puzzle objects. Store and stats art are repackaged from the app's existing Blender renders.
 

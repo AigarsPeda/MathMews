@@ -1,4 +1,4 @@
-# Math Mews puzzle expansion catalog
+# Zinika puzzle expansion catalog
 
 Research snapshot before implementation. The user subsequently chose to replace the old puzzles and start learning progress fresh. See [the implemented curriculum](puzzle-curriculum.md) for the current catalog, navigation, reset behavior and authoring instructions.
 

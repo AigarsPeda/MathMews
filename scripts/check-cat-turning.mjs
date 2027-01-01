@@ -7,14 +7,24 @@ import ts from 'typescript';
 import { fileURLToPath } from 'node:url';
 
 const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
-function multiply(a,b) { return Array.from({length:16},(_,i)=>[0,1,2,3].reduce((s,k)=>s+a[k*4+i%4]*b[Math.floor(i/4)*4+k],0)); }
+// Column-major transforms for every joint of every simulated frame.
+function multiply(a,b) {
+  const result = new Array(16);
+  for (let column=0; column<16; column+=4) {
+    for (let row=0; row<4; row++) {
+      result[column+row] = a[row]*b[column] + a[row+4]*b[column+1] +
+        a[row+8]*b[column+2] + a[row+12]*b[column+3];
+    }
+  }
+  return result;
+}
 function matrix(t=[0,0,0],q=[0,0,0,1],s=[1,1,1]) {
   const [x,y,z,w]=q;
   return [(1-2*y*y-2*z*z)*s[0],(2*x*y+2*z*w)*s[0],(2*x*z-2*y*w)*s[0],0,
     (2*x*y-2*z*w)*s[1],(1-2*x*x-2*z*z)*s[1],(2*y*z+2*x*w)*s[1],0,
     (2*x*z+2*y*w)*s[2],(2*y*z-2*x*w)*s[2],(1-2*x*x-2*y*y)*s[2],0,...t,1];
 }
-class Transform {
+export class Transform {
   constructor(data=identity) { this.data=[...data]; }
   get translation() { return this.data.slice(12,15); }
   translate(t) { return new Transform(multiply(matrix(t),this.data)); }
@@ -39,7 +49,7 @@ function sharedValue(value) {
   return {
     get value() { return value; },
     set value(next) {
-      if (next?.occupants && (next.legs || next.packed)) pendingResults.push({ due: clock + resultLatency, run: () => { value = next; } });
+      if (next?.searchId !== undefined || next?.route?.occupants && (next.route.legs || next.route.packed)) pendingResults.push({ due: clock + resultLatency, run: () => { value = next; } });
       else value = next;
     },
   };
@@ -75,7 +85,7 @@ function load(id) {
   const module={exports:{}};cache.set(file,module);
   if(file.endsWith('.json'))module.exports=JSON.parse(fs.readFileSync(file,'utf8'));
   else vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,
-    {module,exports:module.exports,require:load,Math,Date,Map,Set});
+    {module,exports:module.exports,require:load,Math,Date,Map,Set,global:{}});
   return module.exports;
 }
 function openSkin(skin) {
@@ -405,6 +415,25 @@ export function actorRouteLegs() {
   const route = slots.find(s => s?.value?.value?.id === state.id &&
     s.value.value.routeLegs?.length && s.value.value.turnLeg === undefined);
   return route?.value.value.routeLegs ?? state.routeLegs;
+}
+
+// Worklets Core replaces an object's properties in place. Publish Start
+// after the renderer has checked the old id but before it copies the pose.
+export function startDuringFrame(props, seconds) {
+  const command = slots.find(s => s?.value?.value?.request?.segments)?.value;
+  const live = command.value;
+  render(props);
+  const next = command.value;
+  command.value = live;
+  const pose = actorState();
+  const ready = pose.ready;
+  Object.defineProperty(pose, 'ready', { configurable: true, get() {
+    Object.assign(live, next);
+    Object.defineProperty(pose, 'ready', { value: ready, writable: true });
+    return ready;
+  } });
+  drawCat(seconds);
+  assert.equal(command.value.request, next.request);
 }
 export function actorBones() {
   const result={};

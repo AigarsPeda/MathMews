@@ -19,11 +19,11 @@ const EN: PrivacyPolicyContent = {
   contactLabel: "Questions?",
   sections: [
     { title: "Who looks after your data?", paragraphs: [
-      PUBLISHER_NAME + " publishes Math Mews and is responsible for how the game uses personal data. For privacy requests, write to " + SUPPORT_EMAIL + ".",
+      PUBLISHER_NAME + " publishes Zinika and is responsible for how the game uses personal data. For privacy requests, write to " + SUPPORT_EMAIL + ".",
       "A grown-up can help you use these settings. Give your kitten a nickname. Leave your real name, school and address out of the game.",
     ] },
     { title: "Guest play and sign-in", paragraphs: [
-      "When you first connect, Math Mews creates a guest account with a unique ID. You can play without entering an email address. A guest ID still lets our services recognise the same game.",
+      "When you first connect, Zinika creates a guest account with a unique ID. You can play without entering an email address. A guest ID still lets our services recognise the same game.",
       "A grown-up can use Sign in with Apple to protect a game or recover it on another device. Supabase processes the sign-in ID and any email address Apple shares, including a relay address if you choose to hide your email. The app stores session credentials on the device so you can stay signed in.",
     ] },
     { title: "Your saves", paragraphs: [
@@ -64,7 +64,7 @@ const LV: PrivacyPolicyContent = {
   contactLabel: "Jautājumi?",
   sections: [
     { title: "Kas atbild par taviem datiem?", paragraphs: [
-      "Math Mews izdevējs un personas datu pārzinis ir " + PUBLISHER_NAME + ". Par datu apstrādi vari rakstīt uz " + SUPPORT_EMAIL + ".",
+      "Zinika izdevējs un personas datu pārzinis ir " + PUBLISHER_NAME + ". Par datu apstrādi vari rakstīt uz " + SUPPORT_EMAIL + ".",
       "Palūdz pieaugušajam palīdzēt ar iestatījumiem. Kaķēnam izvēlies izdomātu vārdu. Spēlē neraksti savu īsto vārdu, skolas nosaukumu vai adresi.",
     ] },
     { title: "Viesa konts un pierakstīšanās", paragraphs: [
@@ -109,7 +109,7 @@ const RU: PrivacyPolicyContent = {
   contactLabel: "Есть вопросы?",
   sections: [
     { title: "Кто отвечает за данные?", paragraphs: [
-      "Издатель Math Mews и лицо, ответственное за обработку персональных данных, — " + PUBLISHER_NAME + ". Вопросы о данных можно отправить на " + SUPPORT_EMAIL + ".",
+      "Издатель Zinika и лицо, ответственное за обработку персональных данных, — " + PUBLISHER_NAME + ". Вопросы о данных можно отправить на " + SUPPORT_EMAIL + ".",
       "Попроси взрослого помочь с настройками. Придумай котёнку кличку. Не указывай в игре своё настоящее имя, школу или адрес.",
     ] },
     { title: "Гостевой аккаунт и вход", paragraphs: [

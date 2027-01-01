@@ -28,7 +28,7 @@ try {
   process.exit(1);
 }
 files.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-console.log(`Math Mews crash reports: ${target}\n`);
+console.log(`Zinika crash reports: ${target}\n`);
 if (!files.length) console.log('No MathMews or SimMetalHost reports found.');
 // Include the companion GPU service without letting its reports crowd out the
 // app's own stacks, which identify physics and JavaScript runtime failures.

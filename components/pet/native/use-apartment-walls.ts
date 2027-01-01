@@ -1,8 +1,9 @@
 /* eslint-disable react-hooks/immutability -- Native transforms and the last pose live on the render thread. */
-import { createContext, useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { RenderCallbackContext, useFilamentContext, type FilamentAsset } from 'react-native-filament';
 import { useSharedValue, Worklets, type ISharedValue } from 'react-native-worklets-core';
 import { FURNISHED, type ApartmentFloor, type PLAN_ROOMS } from '@/constants/apartment-layout';
+import { FLOOR_Y } from '@/utils/native-room-geometry';
 import { cutawayForWall, cutawayStops, hasApartmentWall, wallHeight } from '@/utils/apartment-walls';
 
 export type WallMotion = {
@@ -13,12 +14,13 @@ export type WallMotion = {
 };
 
 export function useCutaways(origin?: ApartmentFloor) {
-  return useMemo(() => origin ? cutawayStops(origin).map(stop => ({
+  return useMemo(() => origin ? cutawayStops(origin, true).map(stop => ({
     ...stop, progress: Worklets.createSharedValue(stop.target === origin.id || stop.span?.id === origin.id ? 0 : 1),
   })) : [], [origin]);
 }
 
 export type Cutaways = ReturnType<typeof useCutaways>;
+export const PartitionScaleContext = createContext<ISharedValue<number> | undefined>(undefined);
 export const CutawayContext = createContext<Cutaways>([]);
 
 export function foregroundMotion(cuts: Cutaways, room: typeof PLAN_ROOMS[number]): WallMotion {
@@ -74,21 +76,36 @@ export function useApartmentWalls(asset?: FilamentAsset, motion?: WallMotion) {
 // The facade retracts into its sill. Interior steps rise from the half-wall.
 export function useShellCutaways(asset: FilamentAsset | undefined, cuts: Cutaways) {
   const { transformManager } = useFilamentContext();
+  const chase = useContext(PartitionScaleContext);
+  const partitions = useMemo(() => asset?.isValid ? asset.getFirstEntityByName('Partitions') : undefined, [asset]);
+  const lastScale = useSharedValue({ id: -1, scale: 1 });
   const parts = useMemo(() => cuts.flatMap(({ mesh, progress, side, exterior }) => {
     const entity = mesh && asset?.getFirstEntityByName(mesh);
-    return entity ? [{ entity, progress, side, exterior, last: Worklets.createSharedValue(-1) }] : [];
+    const pivot = mesh === 'Cut-trail' ? FLOOR_Y : exterior ? .16 : 1.16;
+    return entity ? [{ entity, progress, side, exterior, pivot, last: Worklets.createSharedValue(-1) }] : [];
   }), [asset, cuts]);
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
     if (!asset?.isValid) return;
-    for (const { entity, progress, side, exterior, last } of parts) {
-      const height = wallHeight(progress.value, side === 'N' ? 2 : 0);
-      if (last.value === height) continue;
-      last.value = height;
-      const scale = exterior ? height : Math.max(.001, (1 - height) / .975);
-      const base = exterior ? .16 : 1.16;
-      transformManager.setTransform(entity, transformManager.createIdentityMatrix()
-        .scaling([1, scale, 1]).translate([0, base * (1 - scale), 0]));
+    const scale = chase?.value ?? 1;
+    const lastScaleChanged = lastScale.value.scale !== scale;
+    if (partitions && (lastScale.value.id !== partitions.id || lastScaleChanged)) {
+      transformManager.setTransform(partitions, transformManager.createIdentityMatrix()
+        .scaling([1, scale, 1]).translate([0, FLOOR_Y * (1 - scale), 0]));
+      lastScale.value = { id: partitions.id, scale };
     }
-  }, [asset, parts, transformManager]);
+    for (const { entity, progress, side, exterior, pivot, last } of parts) {
+      const height = wallHeight(progress.value, side === 'N' ? 2 : 0);
+      // Scale the riser about the top of its partition, then lower both
+      // about the floor. Exterior panels remain on their own sills.
+      const rise = exterior ? height : Math.max(.001, (1 - height) / .975);
+      const factor = exterior ? 1 : scale;
+      const y = rise * factor;
+      if (last.value === y && (exterior || !lastScaleChanged)) continue;
+      last.value = y;
+      const offset = pivot * (1 - rise) * factor + FLOOR_Y * (1 - factor);
+      transformManager.setTransform(entity, transformManager.createIdentityMatrix()
+        .scaling([1, y, 1]).translate([0, offset, 0]));
+    }
+  }, [asset, parts, transformManager, partitions, chase, lastScale]);
 }

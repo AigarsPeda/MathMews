@@ -7,7 +7,7 @@ const { PLAN_ROOMS } = load('@/constants/apartment-layout');
 const { roomObjectScale } = load('@/constants/room-scale');
 const { apartmentObjects, trailCameraAt, roomOffset, APARTMENT_ORIGIN, translated } = load('@/utils/apartment-world');
 const { catMotionSample } = load('@/utils/native-cat-locomotion');
-const { effectBounds, effectInView } = load('@/utils/native-room-camera');
+const { effectBounds, effectInView, needsFurnitureCull } = load('@/utils/native-room-camera');
 const { cullFurniture } = load('@/utils/native-furniture-detail');
 const { isWindowLightSource } = load('@/utils/native-window-light');
 const { projectWorld, unprojectFloor, FLOOR_Y } = load('@/utils/native-room-world');
@@ -419,8 +419,7 @@ function checkCameraFollow(worlds, travel, lens, width, height, fps) {
     const view = { ...camera.frame, width, height };
     samples++;
     panes += windows.filter(b => effectInView(b, view)).length;
-    if (last && last.scale === view.scale && Math.abs(last.x - view.x) <= .025 * width &&
-        Math.abs(last.y - view.y) <= .025 * height) continue;
+    if (!needsFurnitureCull(last,view)) continue;
     passes++;
     last = view;
     cache = cullFurniture(scene, items, view, false, cache);

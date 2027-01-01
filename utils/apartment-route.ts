@@ -51,9 +51,9 @@ const columns = grid(WEST, PLAN_WIDTH), rows = grid(NORTH, PLAN_HEIGHT);
 
 // Physics uses local coordinates for play. A journey uses the real wall
 // segments (including the kitchen return), the door gaps and live furniture.
-export function apartmentClearance(worlds: Worlds, scale: number, padding = 0) {
+export function apartmentClearance(worlds: Worlds, scale: number, padding = 0, wallPadding = padding) {
   // Use the physical torso for tight gaps and leave extra room at door jambs.
-  const radius = scale * .4 + padding, margin = scale * .55 + .09 + padding;
+  const radius = scale * .4 + padding, margin = scale * .55 + .09 + wallPadding;
   const bounds = walls.map(([left, top, right, bottom]) =>
     ({ left: left - margin, top: top - margin, right: right + margin, bottom: bottom + margin }));
   const rooms = PLAN_ROOMS.flatMap(({ id, x, z }) => {

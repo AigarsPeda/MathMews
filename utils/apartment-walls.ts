@@ -24,16 +24,19 @@ function ease(start: number, end: number, t: number) {
 }
 
 // Use the same projected centres as dragApartment, in viewport widths.
-export function cutawayStops(origin: ApartmentFloor) {
+export function cutawayStops(origin: ApartmentFloor, includeTrail = false) {
   const stops = PLAN_ROOMS.map(({ id, x, z }) => ({
     id, ...projectWorld([origin.x - x, .9, origin.z - z], APARTMENT_ZOOM),
   }));
   // Only the primary cuts own a stepped return or facade in the shell.
   const walls = [
-    ...CUTAWAYS.map(cut => ({ ...cut, mesh: 'Cut-' + cut.target, alsoFrom: undefined })),
+    ...CUTAWAYS.filter(cut => includeTrail || cut.target !== 'trail')
+      .map(cut => ({ ...cut, mesh: 'Cut-' + cut.target, alsoFrom: undefined })),
     ...PANEL_CUTAWAYS.map(cut => ({ ...cut, mesh: undefined, exterior: false })),
   ];
   return walls.map(cut => {
+    // The recess facade moves only with the trail lens, never on a room swipe.
+    if (cut.target === 'trail') return { ...cut, x: 0, y: 0, radius: 0, span: undefined };
     const target = stops.find(stop => stop.id === cut.target)!;
     // Keep each cut inside its own half of the distance to every neighbor.
     // A diagonal swipe past a room must not pull down an unrelated wall.

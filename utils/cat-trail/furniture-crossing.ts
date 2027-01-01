@@ -24,7 +24,51 @@ export function furnitureCrossings(line: Ink[], first: number, pads: CrossingPad
   // Preserve the loop and let explicit landing arrows choose the jumps.
   const chord = Math.hypot(end.x-line[first].x, end.y-line[first].y);
   const loop = span > (overview ? .34 : .75)*width && span > 1.35*chord;
-  if (loop && (first || span > .65*width)) return { hits, release: undefined };
+  if (loop && (first || span > .65*width)) {
+    // On the return stroke the floor can line up with one arrow by
+    // accident. A run through successive arrows, with a precise hit on
+    // at least one, is a chain of jumps even when it ends on the floor.
+    if (!overview) {
+      const visits = [];
+      // Reuse the same arc distances for every candidate on a long stroke.
+      const distances = [0];
+      for (let i=first+1; i<line.length; i++) {
+        distances.push(distances[i-first-1]+Math.hypot(line[i].x-line[i-1].x,line[i].y-line[i-1].y));
+      }
+      for (const pad of pads) {
+        const center = show(pad);
+        let best = (8/scale)**2, index = -1, at = 0;
+        for (let i=first+1; i<line.length; i++) {
+          const a=line[i-1], dx=line[i].x-a.x, dy=line[i].y-a.y;
+          const x=center.x-a.x, y=center.y-a.y;
+          const length2 = dx*dx+dy*dy;
+          if (!length2) continue;
+          const t=Math.max(0, Math.min(1, (x*dx+y*dy)/length2));
+          const miss=(x-t*dx)**2+(y-t*dy)**2;
+          if (miss<best) {
+            best=miss;
+            index=i-1+t;
+            const start=distances[i-first-1];
+            at=start+t*(distances[i-first]-start);
+          }
+        }
+        if (index<=first || index>=line.length-1) continue;
+        visits.push({ index, pad, center, at, precise: best<(3/scale)**2 });
+      }
+      visits.sort((a,b)=>a.index-b.index);
+      // The outward and return legs of a doorway loop can each pass
+      // over a different arrow. Only join neighbours on a direct stroke.
+      for (let i=1;i<visits.length;i++) {
+        const a=visits[i-1], b=visits[i];
+        if (!a.precise && !b.precise) continue;
+        const gap=Math.hypot(a.center.x-b.center.x,a.center.y-b.center.y);
+        if (b.at-a.at > 1.25*gap + 6/scale) continue;
+        if (hits.at(-1)!==a) hits.push(a);
+        hits.push(b);
+      }
+    }
+    return { hits, release: undefined };
+  }
   const floor = ink.map(p => unprojectFloor(p, FLOOR_Y, width));
   let release: CrossingPad | undefined, nearest = .32;
   for (const pad of pads) {

@@ -24,7 +24,7 @@ type Props = {
   clock: WorldClock; active: boolean; lightning?: ISharedValue<number>;
   curtainProgress?: ISharedValue<CurtainProgress>; objects?: NativeRoomObject[];
   editingObject?: ISharedValue<NativeRoomObject | undefined>;
-  viewport?: ISharedValue<RoomViewport>;
+  viewport?: ISharedValue<RoomViewport & { roomWeight?: number }>;
   origin?: ApartmentFloor; reduceMotion?: boolean; rugs?: RugSurface[];
   renderSurroundings?: (level: Daylight) => React.ReactNode;
 };
@@ -38,7 +38,7 @@ export function NativeWorldLighting({ overheadLight = false, viewport, clock, ac
   const target = worldDaylight(clock, Math.max(now, clock.realMs));
   const weather = worldWeather(clock, Math.max(now, clock.realMs));
   const transmission = weatherTransmission(weather);
-  const level = useSharedValue({ daylight: target, transmission, applied: -1, appliedTransmission: -1 });
+  const level = useSharedValue({ daylight: target, transmission, applied: -1, appliedTransmission: -1, follow: 0 });
   const { lightManager, scene } = useFilamentContext();
   // In the apartment, light enters through the windows and skylight.
   // Use the directional light as fill instead of casting a second set of
@@ -60,15 +60,18 @@ export function NativeWorldLighting({ overheadLight = false, viewport, clock, ac
     'worklet';
     if (!active) return;
     const current = level.value;
-    if (current.daylight === target && current.transmission === transmission && Math.abs(current.applied - target) < .001) return;
+    // Fade in a little of the existing skylight with the chase lens.
+    // Leave the actual sky, windows, lamps and ordinary room unchanged.
+    const follow = origin && target < .1 ? 1 - (viewport?.value.roomWeight ?? 1) : 0;
+    if (current.follow === follow && current.daylight === target && current.transmission === transmission && Math.abs(current.applied - target) < .001) return;
     const delta = target - current.daylight;
     // Initialize/resume at the current time; only an already visible room fades.
     const next = current.applied < 0 || Math.abs(delta) < .0001 ? target
       : current.daylight + delta * (1 - Math.exp(-Math.min(.1, timeSinceLastFrame) * 3));
     const clouds = current.applied < 0 || Math.abs(transmission - current.transmission) < .0001 ? transmission
       : current.transmission + (transmission - current.transmission) * (1 - Math.exp(-Math.min(.1, timeSinceLastFrame) * 1.5));
-    const changed = Math.abs(next - current.applied) >= .001 || Math.abs(clouds - current.appliedTransmission) >= .001;
-    level.value = { daylight: next, transmission: clouds, applied: changed ? next : current.applied,
+    const changed = current.follow !== follow || Math.abs(next - current.applied) >= .001 || Math.abs(clouds - current.appliedTransmission) >= .001;
+    level.value = { daylight: next, transmission: clouds, follow, applied: changed ? next : current.applied,
       appliedTransmission: changed ? clouds : current.appliedTransmission };
     if (!changed) return;
     const warmth = Math.max(0, 1 - Math.abs(next - .35) / .35);
@@ -77,10 +80,11 @@ export function NativeWorldLighting({ overheadLight = false, viewport, clock, ac
     // overcast skies while reducing the contrast of directional shadows.
     const diffuse = origin ? 1 - clouds : overheadLight ? .18 : 0;
     lightManager.setIntensity(sun, (1000 + 99_000 * next) * clouds * (1 - 1.38 * diffuse));
-    lightManager.setIntensity(fill, (10_000 + 5_000_000 * next) * clouds * fillScale * (1 + 1.6 * diffuse));
+    const fillDaylight = next + .094 * follow * Math.max(0, 1 - next * 10);
+    lightManager.setIntensity(fill, (10_000 + 5_000_000 * fillDaylight) * clouds * fillScale * (1 + 1.6 * diffuse));
     lightManager.setColor(sun, color);
     lightManager.setColor(fill, color);
-  }, [active, target, transmission, level, lightManager, sun, fill, fillScale, origin, overheadLight]);
+  }, [active, target, transmission, level, lightManager, sun, fill, fillScale, origin, overheadLight, viewport]);
   // Load the environment once. Changing its intensity would reload native textures.
   return <>
     <EnvironmentalLight source={ENVIRONMENT} intensity={overheadLight ? 18500 : 2200}/>

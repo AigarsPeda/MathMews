@@ -1,4 +1,4 @@
-# Math Mews
+# Zinika
 
 Educational math puzzle game with a virtual cat companion. Built with Expo SDK 57 and React Native.
 
@@ -26,7 +26,7 @@ npx expo run:ios
 
 Open the simulator first through **Xcode → Open Developer Tool → Device Hub** on Xcode 27, or **Simulator** on earlier Xcode versions. If `run:ios` fails with a code signing error, add your Apple ID in **Xcode → Settings → Accounts**, then set **Team** on the **MathMews** target in `ios/MathMews.xcworkspace`.
 
-MathMews requires iOS 17.0 or later and enables scene support for Xcode 27. When Expo regenerates `ios/`, it applies `expo.ios.deploymentTarget` from `app.json` to the Xcode project, app target and CocoaPods resource bundles.
+Zinika requires iOS 17.0 or later and enables scene support for Xcode 27. When Expo regenerates `ios/`, it applies `expo.ios.deploymentTarget` from `app.json` to the Xcode project, app target and CocoaPods resource bundles.
 
 For day-to-day JS changes after the dev build is installed:
 
@@ -34,7 +34,7 @@ For day-to-day JS changes after the dev build is installed:
 npx expo start --dev-client
 ```
 
-Press **`i`** to open on the simulator. If Expo reports a simulator-launch timeout with Device Hub, open **Math Mews** directly in the booted device while Metro is running.
+Press **`i`** to open on the simulator. If Expo reports a simulator-launch timeout with Device Hub, open **Zinika** directly in the booted device while Metro is running.
 
 For in-app purchases, use an [EAS development build](https://docs.expo.dev/develop/development-builds/introduction/) — IAP does not work in Expo Go.
 
@@ -153,7 +153,7 @@ That verifies the final Info.plist and the PNGs inside the app bundle. After Exp
 
 ## In-app purchases (RevenueCat)
 
-Math Mews sells **coin packs only**. Real money credits `wallet.coins`; store purchases and extra lives spend coins. Feeding and visual help are free. Click the cat or room objects for their actions; new games start with a food bowl. Wallet setup and admin adjustments: [supabase/README.md](supabase/README.md). Store release work: [RELEASE_PLAN.md](RELEASE_PLAN.md).
+Zinika sells **coin packs only**. Real money credits `wallet.coins`; store purchases and extra lives spend coins. Feeding and visual help are free. Click the cat or room objects for their actions; new games start with a food bowl. Wallet setup and admin adjustments: [supabase/README.md](supabase/README.md). Store release work: [RELEASE_PLAN.md](RELEASE_PLAN.md).
 
 ### Development with RevenueCat Test Store
 

@@ -1,4 +1,4 @@
-# Math Mews public pages
+# Zinika public pages
 
 Open [the English site](index.html), [Latviešu](lv/index.html) or [Русский](ru/index.html) locally. The deployed root is [GitHub Pages](https://aigarspeda.github.io/MathMews/). A change in this checkout leaves the deployed version untouched.
 

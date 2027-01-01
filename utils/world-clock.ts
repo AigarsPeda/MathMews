@@ -42,6 +42,7 @@ export function worldClockReading(clock: WorldClock, now = Date.now()) {
 }
 
 export function worldDaylight(clock: WorldClock, now = Date.now()): number {
+  'worklet';
   const hour = (worldTime(clock, now) % WORLD_DAY_MS) / 3_600_000;
   const sunrise = Math.max(0, Math.min(1, (hour - 5) / 3));
   const sunset = Math.max(0, Math.min(1, (21 - hour) / 3));

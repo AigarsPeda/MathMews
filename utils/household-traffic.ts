@@ -1,11 +1,33 @@
+import { APARTMENT_DOORS } from '@/utils/apartment-world';
 import type { Trip } from '@/utils/household';
 import type { Vec3 } from '@/utils/native-room-geometry';
 
 export type Traffic = { point: Vec3; vx: number; vz: number; stationary?: number };
 
+// Use the same rule for Maple's next step and the cat's forecast.
+// When the cat catches up it has already braked. Keep trotting until
+// there is room again, or both animals settle into a slow queue.
+export const DOG_TROT = 1.65;
+
+// The runner forecasts the same time to clear the threshold as the walker.
+export const DOOR_TURN_RATE = 1.55;
+export const DOOR_PACE = 1.15;
+export const DOOR_ACCELERATION = 3.2;
+export function dogClearsLane(position: Vec3, target: Vec3, cat: Vec3, runner?: Traffic) {
+  'worklet';
+  const dx = target[0]-position[0], dz = target[2]-position[2], left = Math.hypot(dx,dz);
+  const x = position[0]-cat[0], z = position[2]-cat[2], ahead = x*dx + z*dz;
+  const gap = Math.hypot(x,z);
+  if (ahead <= -.55*left || gap >= 2.8) return false;
+  if (runner && ahead > .5*left && Math.abs(x*dz-z*dx) < .8*left &&
+      runner.vx*dx + runner.vz*dz > (gap < 1.4 ? .4 : DOG_TROT)*left) return true;
+  return APARTMENT_DOORS.some(door => Math.hypot(door[0]-target[0],door[2]-target[2]) < 1.25);
+}
+
 // Keep a brief pause between two trips distinct from a pet settled
 // at a player-selected spot. Keep rerouting for longer rests.
 export function settledCat(traffic?: Traffic) {
+  'worklet';
   return (traffic?.stationary ?? 0) > 10;
 }
 

@@ -91,7 +91,7 @@ function renderPage(filename, locale, index) {
   const navigation = () => filenames.slice(1).map((file, i) => `<a href="${file}"${file === filename ? ' aria-current="page"' : ''}>${escape(text.nav[i])}</a>`).join('');
   const languageLinks = `<nav class="language" aria-label="${escape(text.language)}">${locales.map(lang =>
     `<a href="${lang === locale ? filename : prefix + localized(lang,filename)}" lang="${lang}" hreflang="${lang}"${lang === locale ? ' aria-current="true"' : ''}>${languages[lang]}</a>`).join('')}</nav>`;
-  const title = index === 0 ? metadata[locale === 'en' ? 'en-GB' : locale].name : text.titles[index] + ' | Math Mews';
+  const title = index === 0 ? 'Zinika – ' + text.titles[index] : text.titles[index] + ' | Zinika';
   const body = index === 0 ? renderDirectory(locale) : `<article>${index === 1 ? renderPrivacy(locale) : renderSections(index === 2 ? text.support : text.deletion, locale)}</article>`;
   return `<!doctype html>
 <html lang="${locale}">
@@ -113,13 +113,13 @@ ${[...locales,'x-default'].map(lang=>`<link rel="alternate" hreflang="${lang}" h
 </head>
 <body>
 <a class="skip" href="#content">${text.skip}</a>
-<header class="site-header"><a class="brand" href="index.html"><img src="${prefix}assets/cat.png" width="44" height="44" alt="">Math Mews</a><nav class="main-nav" aria-label="${text.mainNav}">${navigation()}</nav>${languageLinks}</header>
+<header class="site-header"><a class="brand" href="index.html"><img src="${prefix}assets/cat.png" width="44" height="44" alt="">Zinika</a><nav class="main-nav" aria-label="${text.mainNav}">${navigation()}</nav>${languageLinks}</header>
 <main id="content"${index === 0 ? '' : ' class="document-page"'}>
 <div class="background-decorations" aria-hidden="true"><span class="decoration-blue"></span><span class="decoration-pink"></span><span class="decoration-purple"></span></div>
 <div class="hero${index === 0 ? ' hero-home' : ''}"><div class="hero-copy"><h1>${escape(text.titles[index])}</h1><p class="intro">${escape(text.intros[index])}</p></div><div class="cat-portrait"><img src="${prefix}assets/cat.png" width="512" height="512" alt="${escape(text.catAlt)}" fetchpriority="high"></div></div>
 ${body}
 </main>
-<footer class="site-footer"><nav aria-label="${text.footerNav}">${navigation()}</nav><p>Math Mews · ${escape(contact.publisher)}</p><p>${text.hosted} <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">${text.githubPrivacy}</a>.</p></footer>
+<footer class="site-footer"><nav aria-label="${text.footerNav}">${navigation()}</nav><p>Zinika · ${escape(contact.publisher)}</p><p>${text.hosted} <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">${text.githubPrivacy}</a>.</p></footer>
 </body>
 </html>
 `;

@@ -137,7 +137,7 @@ def open_fixture(initial=False):
     clear_frames = 0
     while time.monotonic() < until:
         nodes = ui()
-        covered = find(nodes, 'Math Mews') is not None or find(nodes, 'Loading game') is not None
+        covered = find(nodes, 'Zinika') is not None or find(nodes, 'Loading game') is not None
         clear_frames = 0 if covered else clear_frames + 1
         if clear_frames >= 3:
             break

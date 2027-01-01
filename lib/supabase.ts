@@ -38,10 +38,10 @@ export function isSupabaseConfigured(): boolean {
 if (__DEV__) {
   if (!isSupabaseConfigured()) {
     console.warn(
-      "[MathMews] Supabase not configured — add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to .env, then restart Expo.",
+      "[Zinika] Supabase not configured — add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to .env, then restart Expo.",
     );
   } else {
-    console.log("[MathMews] Supabase configured:", supabaseUrl);
+    console.log("[Zinika] Supabase configured:", supabaseUrl);
   }
 }
 

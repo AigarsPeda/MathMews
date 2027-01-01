@@ -1,4 +1,4 @@
-Math Mews is a maths game in Latvian, English and Russian. An internet connection is needed on first launch. No developer-issued username or password is required.
+Zinika is a maths game in Latvian, English and Russian. An internet connection is needed on first launch. No developer-issued username or password is required.
 
 1. Choose English at the top of the welcome screen. Tap “Play as a guest”, choose a kitten and give it a fictional name. Open a lesson, answer the puzzles and spend earned coins on items for the room. You can play without buying coins.
 

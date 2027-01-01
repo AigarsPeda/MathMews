@@ -1,4 +1,4 @@
-# Math Mews: learning and text guide
+# Zinika: learning and text guide
 
 This guide covers the words and the order of the puzzles. For pictures and motion, see PUZZLE_STYLE_GUIDE.md.
 

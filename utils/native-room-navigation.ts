@@ -109,19 +109,36 @@ export function findRoomPath(start: Vec3, target: Vec3, world: NativeRoomWorld):
 export type CatRoute = { path: Vec3[]; legs?: CatMotionLeg[] };
 /** Use the same stride handoff for a local errand and an apartment crossing. */
 export function paceCatLegs(legs: CatMotionLeg[], scale: number, intent: string, through: boolean,
-  roomy?: (point: Vec3) => boolean, gait?: CatGait, sprint: CatSprint = false) {
+  roomy?: (point: Vec3) => boolean, gait?: CatGait, sprint: CatSprint = false, nearDoor?: (point: Vec3) => boolean) {
   return legs.map((leg, index) => {
     if (leg.kind === 'walk' && !leg.animation) {
       const path = catPacedPath(leg.path, scale, !!sprint && !leg.supportId);
       const pace = leg.supportId ? 'walk' : gait ?? catJourneyGait(intent, pathLength(path), scale);
       // A stationary jump needs a walking approach to plant both hind feet.
       // linkRunningTakeoffs can replace it with a matched, continuous launch.
-      // The first stride off a landing shares its stance with the catch.
-      // A checked rolling exit can replace it once the legs are linked.
-      const jump = legs[index + 1]?.kind === 'hop' || (sprint === 'gallop' && legs[index-1]?.kind === 'hop')
+      // Protect the catch without disabling every later bend on a
+      // long floor exit. Keep the planted timing for the next jump.
+      const landing = sprint === 'gallop' && legs[index-1]?.kind === 'hop';
+      const jump = legs[index + 1]?.kind === 'hop' || (landing && pathLength(path) < 10 * scale)
         ? 'standing' : undefined;
+      // The trail planner splits consecutive floor runs at a reversal.
+      const departure = legs[index+1];
+      const jumpApproach = jump && departure?.animation === 'jumpOn' && leg.trailLength &&
+        leg.trailLength > 7 * scale && !leg.supportId;
+      // Only a separate turn before lift-off gives the wrists time to
+      // brake from a faster cut. Keep linked jumps on their solved clock.
+      const before = path.at(-2), from = path.at(-1)!;
+      const pivotLaunch = !!(jumpApproach && !landing && before &&
+        Math.cos(Math.atan2(from[0]-before[0],from[2]-before[2]) -
+          Math.atan2(departure.path[1][0]-from[0],departure.path[1][2]-from[2])) < Math.cos(.8));
+      const bounds = sprint === 'gallop' && (!jump || jumpApproach) ? {
+        drift: !!leg.trailLength && !leg.supportId && (!jump || pivotLaunch) && !(jump && nearDoor && path.some(nearDoor)),
+        nearDoor,
+        start: landing ? 'landing' : legs[index-1]?.kind === 'walk' && !legs[index-1].animation ? 'pivot' : undefined,
+        end: jumpApproach ? 'jump' : legs[index+1]?.kind === 'walk' && !legs[index+1].animation ? 'pivot' : undefined,
+      } as const : undefined;
       return { ...leg, path, ...catWalkTiming(path, scale, pace, roomy,
-        through && index === legs.length - 1, !leg.supportId && sprint, undefined, jump) };
+        through && index === legs.length - 1, !leg.supportId && sprint, undefined, jump, 0, bounds) };
     }
     const next = legs[index + 1];
     if (leg.kind !== 'hop' || next?.kind !== 'walk' || next.animation) return leg;

@@ -12,9 +12,13 @@ const config = JSON.parse(execFileSync(process.execPath,
   { encoding: 'utf8', env: { ...process.env, EXPO_NO_DOTENV: '1' } }));
 assert.equal(config._internal.modResults.ios.infoPlist.UIViewControllerBasedStatusBarAppearance, true,
   'Expo prebuild must retain view-controller-based status bars');
-const nativePlist = 'ios/MathMews/Info.plist';
-if (fs.existsSync(nativePlist)) {
-  assert.equal(plist.parse(fs.readFileSync(nativePlist, 'utf8')).UIViewControllerBasedStatusBarAppearance, true,
+assert.equal(config._internal.modResults.ios.infoPlist.CFBundleDisplayName, config.name);
+assert.equal(config._internal.modResults.android.strings.resources.string.find(item => item.$.name === 'app_name')?._, config.name);
+for (const nativePlist of ['ios/Zinika/Info.plist', 'ios/MathMews/Info.plist']) {
+  if (!fs.existsSync(nativePlist)) continue;
+  const native = plist.parse(fs.readFileSync(nativePlist, 'utf8'));
+  assert.equal(native.CFBundleDisplayName, config.name, 'Regenerate the native app name with Expo prebuild');
+  assert.equal(native.UIViewControllerBasedStatusBarAppearance, true,
     'The existing native project must use the same status-bar mode');
 }
 

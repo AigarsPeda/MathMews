@@ -8,6 +8,12 @@
 
 Cena lietotnē jānolasa no veikala. Skaitļi šeit ir apstiprinātās Latvijas cenas salīdzināšanai.
 
+## App Store Connect pirms pārdošanas Latvijā
+
+- Sadaļā **Business → Agreements** pārbaudi, vai **Paid Apps Agreement** statuss ir **Active**. Norādi [bankas rekvizītus](https://developer.apple.com/help/app-store-connect/manage-banking-information/enter-banking-information/) un aizpildi [U.S. Tax Questionnaire](https://developer.apple.com/help/app-store-connect/manage-tax-information/provide-tax-information/). Apple pieprasa ASV nodokļu formu arī tad, ja monētas pārdod tikai Latvijā. Anketas atbildes nosaka, kuru veidlapu Apple piedāvās.
+- Latvija ir ES tirgus. Norādi [tirgotāja statusu](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/) un pabeidz vajadzīgo verifikāciju. Pārbaudi, kuri kontaktinformācijas lauki būs publiski.
+- Pārbaudi Latvijas pieejamību atsevišķi spēlei un katrai monētu pakai. [Pirmo šī veida pirkumu](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/) iesniedz Apple pārbaudei kopā ar jaunu spēles versiju. Ja visas trīs pakas paredzētas pirmajā izlaidumā, pievieno visas vienam iesniegumam.
+
 ## Pirms pirmā pirkuma
 
 Apple testa paziņojumu RevenueCat jau saņēma. Tas pārbauda savienojumu. Pilnam testam vēl vajag pirkumu ar Apple testa kontu un faktisku monētu parādīšanos makā.

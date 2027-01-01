@@ -25,6 +25,7 @@ const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]);
 // `--part=arcRight,arcLeft` replays those journeys alone, so that the parts
 // can run side by side. Without it every journey runs.
 const PARTS = { desk: ['office','starter-desk',2.1], sofa: ['livingRoom','starter-sofa',2.82], bedroom: ['bedroom'],
+  doorway: ['bedroom',undefined,0,undefined,true],
   straight: ['diningRoom'], arcRight: ['diningRoom',undefined,0,1], arcLeft: ['diningRoom',undefined,0,-1], diagonal: undefined, curves: undefined, shortExit: undefined };
 const parts = process.argv.find(arg=>arg.startsWith('--part='))?.slice(7).split(',') ?? Object.keys(PARTS);
 assert.ok(parts.every(part=>part in PARTS),'parts are '+Object.keys(PARTS));
@@ -71,6 +72,21 @@ if (parts.includes('curves')) {
     if (radius >= .8) assert.ok(right.speed > 1.8*Math.sqrt(radius) && right.bank > .30);
     else assert.ok(right.speed < 1 && right.bank <= .25);
     console.log('Open arc radius m / apex m/s / bank degrees',radius,right.speed.toFixed(3),(right.bank*180/Math.PI).toFixed(1));
+  }
+
+  // On a linked pair of reversals the spring should reach both sides
+  // without overshooting the stance or sticking on the first lead.
+  for (const fps of [15,24,30,60,120]) {
+    let pose;
+    for (const sign of [-1,1,-1]) {
+      for (let frame=0;frame<.5*fps;frame++) {
+        pose=stepCatSkid(pose,sign,1/fps,frame%3===0,sign*.553);
+        assert.ok(Math.abs(pose.yaw)<.56,'overshot the outside hind foot');
+      }
+      assert.ok(sign*pose.yaw>.54,'lost the slide on a change of lead');
+    }
+    for (let frame=0;frame<fps;frame++) pose=stepCatSkid(pose,0,1/fps);
+    assert.ok(Math.abs(pose.yaw)<.001,'failed to release a held skid');
   }
 
   // The slide is a pure function of speed and lean. Hold a hard bend for one
@@ -212,7 +228,7 @@ if (parts.includes('curves')) {
 enableActorCrossfade();
 openSkin('orange');
 const paws = ['L.front.paw','R.front.paw','L.rear.paw','R.rear.paw'];
-for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(Boolean)) {
+for (const [id, furniture, offset, arc, throughDoor] of parts.map(part=>PARTS[part]).filter(Boolean)) {
   const world = worlds[id], view = trailLens(id,360,460,!arc,360,id,!!arc);
   const marker = apartmentTrail(world,world.home,id,worlds).perches.find(p=>p.id===furniture);
   const room = PLAN_ROOMS.find(r=>r.id===id);
@@ -226,10 +242,14 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
     return local(4+2*Math.sin(a),5-2*Math.cos(a));
   }), local(6,6.85)];
   if (arc === -1) bend.reverse();
-  const start = bend ? bend[0] : furniture ? [marker.at[0],FLOOR_Y,marker.at[2]+offset] : straight ? local(1,3) : local(4.1,-.8);
+  // Drawing through the partition makes a U-turn via the door. Also
+  // exercise a straight sprint through the actual opening without slip.
+  const detour = id === 'bedroom' && !throughDoor;
+  const start = bend ? bend[0] : furniture ? [marker.at[0],FLOOR_Y,marker.at[2]+offset] :
+    straight ? local(1,3) : throughDoor ? local(room.door.x,-1.7) : local(4.1,-.8);
   const course = apartmentTrail(world,start,id,worlds);
   const stroke = bend ? bend.map(p=>projectWorld(p,360)) :
-    [projectWorld(start,360),marker ?? projectWorld(straight ? local(8,3) : local(3.7,.7),360)];
+    [projectWorld(start,360),marker ?? projectWorld(straight ? local(8,3) : throughDoor ? local(room.door.x,1.7) : local(3.7,.7),360)];
   const ink = stroke.map(view.show).map(view.read);
   const { result } = course.plan(undefined,ink,360,view,!arc);
   const travel = result.beats[0].native, [floor,hop] = travel.legs;
@@ -259,7 +279,7 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
     assert.ok(support.length>=12 && Math.max(...support)<.001,label+' lost support while braking');
   }
   for (const fps of [30,60,120]) {
-    const label=(furniture ?? (arc ? 'dining arc '+arc : straight ? '7 m dining sprint' : 'bedroom doorway'))+' '+fps+' FPS';
+    const label=(furniture ?? (arc ? 'dining arc '+arc : straight ? '7 m dining sprint' : detour ? 'bedroom U-turn' : 'bedroom doorway'))+' '+fps+' FPS';
     resetCatActor();
     render({world,active:true,playback:idle,trailAnchor:start,initialPosition:start,initialHeading:heading});
     drawCat(0);
@@ -274,7 +294,7 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
     const contacts=[], trunk=[], angles=[], headRise=[], headAngles=[];
     let cruising=0;
     let skidDistance = 0, insideDistance = 0, loadedYaw = 0, wristBack = 0, lastPads;
-    let sharedSlip = 0, longestSharedSlip = 0;
+    let sharedSlip = 0, longestSharedSlip = 0, rearSkid = 0;
     let catchLift = 0, bracedFrames = 0;
     const launchHind = [];
     let gathering = 0, longestGather = 0;
@@ -455,7 +475,16 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
           // Both hind paws slip diagonally on entry. The inside pad
           // must recover before the second contact. Wrists stay fixed.
           const outsideHind = k===(arc>0 ? 3 : 2);
-          if (bend && k>=2 && -arc*slide>(outsideHind ? .06 : .027) && state.skid.grip<(outsideHind ? .78 : .4)) {
+          if (detour && k>=2 && !state.stopPaws && Math.abs(slide)>.025 && (state.skidTravel[k-2] || state.skidSpin[k-2])) {
+            // Count only measured, intentional scrabbling. Keep checking
+            // the wrist and the first released sample against the new mark.
+            const step = Math.hypot(dx,dz);
+            // Maximum initial slopes of the outward slide and backward push.
+            const rate = Math.hypot(.30*3*9,5)*world.catScale;
+            assert.ok(step <= rate/fps+.002,label+' slipping pad jumped '+step);
+            rearSkid += step;
+            contacts[k] = pad;
+          } else if (bend && k>=2 && -arc*slide>(outsideHind ? .06 : .027) && state.skid.grip<(outsideHind ? .78 : .4)) {
             const out=arc*(dx*Math.cos(state.heading)-dz*Math.sin(state.heading));
             const along=dx*Math.sin(state.heading)+dz*Math.cos(state.heading);
             assert.ok(out>=-.002 && Math.abs(along-1.5*out)<.002+.25*out,label+' outward diagonal skid');
@@ -467,6 +496,12 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
       {
         const sin=Math.sin(state.heading), cos=Math.cos(state.heading), left=floor.duration-state.elapsed;
         const tip=point('tailTip'), base=point('tailjoint0');
+        if ((straight || bend) && i === fps / 5) {
+          const head = point('head'), chest = point('chest');
+          const forward = (head[0]-chest[0])*sin + (head[2]-chest[2])*cos;
+          console.log(label,'head ahead of chest after 200 ms, mm',(1000*forward).toFixed(1));
+          assert.ok(forward > .07 && forward < .105, label+' head should lead the first push');
+        }
         if ((straight || bend) && i<=fps*.85) launchTail.push(tip.map((v,k)=>v-base[k]));
         tailDrop.push(tip[1]-base[1]);
         tailSwing.push([state.spinePose.chestRoll*(arc??1),(arc??1)*((tip[0]-base[0])*cos-(tip[2]-base[2])*sin)]);
@@ -626,7 +661,7 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
       assert.ok(step<.048,label+' launch whips the tail sideways or back');
       const tipRise=launchTail[Math.round(.7*fps)-1][1];
       console.log(label,'tail tip above base after 700 ms, mm',(1000*tipRise).toFixed(1));
-      assert.ok(tipRise<.11 && tipRise>-.015,label+' tail should trail the hips as the first gallop opens');
+      assert.ok(tipRise<.035 && tipRise>-.015,label+' tail should trail the hips as the first gallop opens');
       console.log(label,'minimum same-side paw centre gap overall / braking mm',(1000*pawGap).toFixed(1),(1000*stopGap).toFixed(1));
       console.log(label,'peak hind track including bends mm / longest launch flight ms / hind support ms',
         (1000*hindTrack).toFixed(1),(1000*longestLaunchAir).toFixed(1),(1000*longestPush).toFixed(1));
@@ -755,11 +790,12 @@ for (const [id, furniture, offset, arc] of parts.map(part=>PARTS[part]).filter(B
     }
     if (straight) assert.ok(peak >= CAT_GALLOP_SPEED - .01 && floor.trailLength >= 6.99, label+' reaches full gallop');
     console.log(label,'back above / below the chest-pelvis line mm',(1000*Math.max(...archRise)).toFixed(1),(1000*Math.min(...archRise)).toFixed(1));
-    assert.ok(slidOnStraight===0,label+' slid without a hard bend');
+    if (detour) assert.ok(slidOnStraight>.35 && rearSkid>.15,label+' missing skid around the partition');
+    else assert.ok(slidOnStraight===0,label+' slid without a hard bend');
     if (peak>2.6) assert.ok(Math.max(...archRise)>.06 && Math.min(...archRise)<-.005,label+' coils in flight and opens on the push');
     assert.ok(span(angles)>50 && span(trunk)>.11 && suspension>=2,label+' gather, extension and suspension');
     assert.ok(foreCatch,label+' hind support before the forepaw catch');
-    assert.equal(bouts,id === 'bedroom' ? 2 : 1,label+' unexpected interruption of the run');
+    assert.equal(bouts,1,label+' unexpected interruption of the run');
   }
 }
 

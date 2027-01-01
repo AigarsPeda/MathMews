@@ -693,9 +693,23 @@ export function cleanupTrailProp(id: string, plan: TrailKnockPlan, state: TrailK
   return { ...state, fall: { ...fall, held: from } };
 }
 
+// Keep the navigation snapshot stable between pickup changes. Worklets
+// can publish new wrappers for the same jobs on every read.
+const fallenRooms = new WeakMap<NativeRoomWorld, { key: string; room: NativeRoomWorld }>();
+
 // Use the same scene-space centre as the renderer without changing saved
 // placements. A carried prop no longer obstructs either endpoint.
 export function roomWithFallenProps(world: NativeRoomWorld, room: string, offset: Vec3, jobs: CleanupJob[]): NativeRoomWorld {
+  let key = '';
+  for (let i = 0; i < jobs.length; i++) {
+    const job = jobs[i];
+    if (job.done || !job.id.startsWith(room + ':')) continue;
+    key += JSON.stringify(job.position && job.lift ? [job.id] :
+      [job.id, job.from[0]-offset[0], job.from[1], job.from[2]-offset[2], job.radius]);
+  }
+  if (!key) return world;
+  const cached = fallenRooms.get(world);
+  if (cached?.key === key) return cached.room;
   let objects: NativeRoomObject[] | undefined;
   for (let i = 0; i < jobs.length; i++) {
     const job = jobs[i];
@@ -714,5 +728,8 @@ export function roomWithFallenProps(world: NativeRoomWorld, room: string, offset
     objects[index] = { ...object, position: [x, y, z], min: [x-r, FLOOR_Y, z-r], max: [x+r, 2*y-FLOOR_Y, z+r],
       solid: true, supportId: undefined, collisionBoxes: undefined, interactionBoxes: undefined, catLocalBoxes: undefined };
   }
-  return objects ? { ...world, objects } : world;
+  if (!objects) return world;
+  const result = { ...world, objects };
+  fallenRooms.set(world, { key, room: result });
+  return result;
 }

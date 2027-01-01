@@ -1,4 +1,4 @@
-# Math Mews · App Store
+# Zinika · App Store
 
 Latvijas veikala pamatvaloda ir angļu (Lielbritānija). Sadaļa en-GB paredzēta Latvijai, en-US ir lietotnes pašreizējā pamatvaloda. Krievu valodas teksts ir atsevišķa lokalizācija. Latviskā versija paredzēta mājaslapai un citiem vietējiem kanāliem.
 
@@ -9,7 +9,7 @@ Pirmajai versijai lauks “What’s New” nav vajadzīgs. Attēlu virsraksti ir
 ### Name
 
 ~~~text
-Math Mews – Cat Puzzle Game
+Zinika
 ~~~
 
 ### Subtitle
@@ -88,7 +88,7 @@ https://aigarspeda.github.io/MathMews/privacy.html
 ### Name
 
 ~~~text
-Math Mews – Cat Puzzle Game
+Zinika
 ~~~
 
 ### Subtitle
@@ -167,7 +167,7 @@ https://aigarspeda.github.io/MathMews/privacy.html
 ### Name
 
 ~~~text
-Math Mews – Matemātikas spēle
+Zinika
 ~~~
 
 ### Subtitle
@@ -246,7 +246,7 @@ https://aigarspeda.github.io/MathMews/lv/privacy.html
 ### Name
 
 ~~~text
-Math Mews – Математика и кот
+Zinika
 ~~~
 
 ### Subtitle

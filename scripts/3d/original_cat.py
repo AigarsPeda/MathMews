@@ -343,7 +343,7 @@ def bind(mesh, arm):
             groups[names[joint]].add([index], float(row[joint]/row[strongest].sum()), 'REPLACE')
     mesh.parent = arm
     mesh.modifiers.new('Anatomical skin deformation', 'ARMATURE').object = arm
-    mesh['source'] = 'Original Math Mews cartoon cat, authored in Blender'
+    mesh['source'] = 'Original Zinika cartoon cat, authored in Blender'
     mesh['construction'] = 'Continuous sealed body, cheeked round head, chunky legs and mitten paws, short neck, plush hooked tail, anatomical skin weights.'
     return arm, mesh
 

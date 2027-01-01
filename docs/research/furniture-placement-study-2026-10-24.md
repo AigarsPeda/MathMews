@@ -1,6 +1,6 @@
 # Furniture placement on mobile
 
-Research and proposed interaction specification for BrainPet / Math Mews. 24 October 2026.
+Research and proposed interaction specification for BrainPet / Zinika. 24 October 2026.
 
 ## Recommendation
 

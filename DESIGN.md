@@ -1,5 +1,5 @@
 ---
-name: Math Mews
+name: Zinika
 description: Cozy cat rooms and clear, encouraging math puzzles for native mobile.
 colors:
   background: "#FFF5EB"
@@ -170,13 +170,13 @@ components:
     padding: "16px"
 ---
 
-# Design system: Math Mews
+# Design system: Zinika
 
 ## Overview
 
 For new lesson visuals, follow the [puzzle style guide](docs/PUZZLE_STYLE_GUIDE.md): palette roles, exact mathematical geometry, component recipes, motion, accessibility and native review examples.
 
-Math Mews pairs math puzzles with a cat living in furnished rooms. Preserve the home's warm cream shell, white cards, peach outlines, bold controls, pastel dimensional furniture, and expressive cat. Puzzle selection, play, results and picture help use the approved Berry direction: a white canvas, mint-to-white gradients, rounded Nunito text, berry actions, gold rewards and lime progress. Copy stays short, warm, and encouraging after mistakes.
+Zinika pairs math puzzles with a cat living in furnished rooms. Preserve the home's warm cream shell, white cards, peach outlines, bold controls, pastel dimensional furniture, and expressive cat. Puzzle selection, play, results and picture help use the approved Berry direction: a white canvas, mint-to-white gradients, rounded Nunito text, berry actions, gold rewards and lime progress. Copy stays short, warm, and encouraging after mistakes.
 
 The shared home and store system was reviewed against source and bundled art on 2026-10-16. The puzzle-only Berry documentation was refreshed from implementation on 2026-11-01. It covers the app beyond the original room-engine migration. The original shared-system review did not inspect a running native client. The Berry update has separate iOS simulator evidence below; it does not certify Android-device rendering or physical-device performance.
 
@@ -362,7 +362,7 @@ Everyday math, 2026-11-07: five additional topics reuse Berry controls and the e
 
 Chart bars, 2026-11-08: everyday and Cat-plan charts share soft berry, teal and lavender columns with rounded upper corners, a solid face and one broad inset highlight. All shading stays inside each bar's measured height, so its upper edge still aligns with the correct gridline and every base stays on zero. Missing bars retain a neutral dashed question-mark placeholder. Keep A/B/C labels, axis ticks, accessible givens and the existing value scale.
 
-Learning diagrams, 2026-11-08: measuring jugs use a pale glass body, a recognizable handle, teal water and an external scale. The water surface remains horizontal at the exact amount/capacity ratio, with a fixed 200-point scale independent of the outline. Reading exercises hide the amount caption. Clock faces have a thick golden rim, white dial and colored hands; digital times use a quiet inset panel. Counting polygons retain exact vertices with solid golden or blue fills and one rounded inset highlight parallel to the upper edge, with the restrained light color of the progress bar. Rotated squares follow the upper-right diagonal. Large side facets are removed so flat shapes do not look folded. Cuboids distinguish top, front and side with flat lavender faces and tonal edges. Spatial grids use rounded cells in a light frame. Diagrams use the shared `Ink` and `Quantity` palettes. Counting actions use Berry controls. Unit grids, fraction partitions, coordinate axes and number-line ticks retain precise geometry. This follows the clarity, limited detail and reusable math-visual principles in https://blog.duolingo.com/shape-language-duolingos-art-style/ and https://blog.duolingo.com/developing-math/, using Math Mews colors and original geometry.
+Learning diagrams, 2026-11-08: measuring jugs use a pale glass body, a recognizable handle, teal water and an external scale. The water surface remains horizontal at the exact amount/capacity ratio, with a fixed 200-point scale independent of the outline. Reading exercises hide the amount caption. Clock faces have a thick golden rim, white dial and colored hands; digital times use a quiet inset panel. Counting polygons retain exact vertices with solid golden or blue fills and one rounded inset highlight parallel to the upper edge, with the restrained light color of the progress bar. Rotated squares follow the upper-right diagonal. Large side facets are removed so flat shapes do not look folded. Cuboids distinguish top, front and side with flat lavender faces and tonal edges. Spatial grids use rounded cells in a light frame. Diagrams use the shared `Ink` and `Quantity` palettes. Counting actions use Berry controls. Unit grids, fraction partitions, coordinate axes and number-line ticks retain precise geometry. This follows the clarity, limited detail and reusable math-visual principles in https://blog.duolingo.com/shape-language-duolingos-art-style/ and https://blog.duolingo.com/developing-math/, using Zinika colors and original geometry.
 
 Action-led puzzle motion, 2026-11-07: sharing deals one object per tap, keeps the undealt pool in place and exposes unequal intermediate groups before a full round. The small cat portrait stays mounted while its gesture restarts. Place-value exchanges retain all ten unit identities as loose squares gather into a rod or return to the ones column; quantity-changing operations redraw directly to avoid implying an exchange. Board movement takes 280–400 ms and cancels on newer actions. Correcting a mistake selects the modest proud nod, including at lesson endpoints. Ordinary cat reactions use a single 750 ms performance and never gate Continue. Reduce Motion settles teaching objects immediately and holds one cat pose; inactive boards do not animate.
 

@@ -47,8 +47,8 @@ export function AccountWelcome({ locale, onSelectLocale, error, onApple, onGuest
                 ))}
               </View>
               <View style={styles.hero}>
-                <Text accessibilityRole="header" accessibilityLabel="Math Mews" style={styles.brand}>
-                  Math <Text style={styles.berry}>Mews</Text>
+                <Text accessibilityRole="header" accessibilityLabel="Zinika" style={styles.brand}>
+                  Zini<Text style={styles.berry}>ka</Text>
                 </Text>
                 <Image source={require("@/assets/3d/cat-preview.png")} contentFit="contain"
                   style={{ width: size, height: size }} accessible={false} />

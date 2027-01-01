@@ -1,6 +1,6 @@
 {
   "en-GB": {
-    "name": "Math Mews – Cat Puzzle Game",
+    "name": "Zinika",
     "subtitle": "Times tables & mental maths",
     "keywords": "matemātika,reizrēķins,spēle,saskaitīšana,atņemšana,dalīšana,fractions,arithmetic,logic",
     "promotionalText": "Can you find the missing number in 6 × ? = 42? Try a worked example, solve a few more puzzles and pick a new bed for your kitten.",
@@ -32,12 +32,12 @@
     "packDescription": "Buy toys and furniture for your kitten."
   },
   "en-US": {
-    "name": "Math Mews – Cat Puzzle Game",
+    "name": "Zinika",
     "subtitle": "Times tables & mental math",
     "keywords": "multiplication,division,addition,subtraction,fractions,arithmetic,logic,clock,numbers,latvian,kitten"
   },
   "lv": {
-    "name": "Math Mews – Matemātikas spēle",
+    "name": "Zinika",
     "subtitle": "Reizrēķins kopā ar kaķēnu",
     "keywords": "saskaitīšana,atņemšana,dalīšana,daļas,skaitļi,pulkstenis,loģika,rēķināšana",
     "promotionalText": "Kurš skaitlis paslēpies piemērā 6 × ? = 42? Apskati līdzīgu piemēru, atrodi atbildi un par nopelnītajām monētām izvēlies kaķēnam jaunu guļvietu.",
@@ -69,7 +69,7 @@
     "packDescription": "Iegādājies rotaļlietas un mēbeles kaķēnam."
   },
   "ru": {
-    "name": "Math Mews – Математика и кот",
+    "name": "Zinika",
     "subtitle": "Таблица умножения и счёт",
     "keywords": "сложение,вычитание,деление,дроби,логика,задачи,игра",
     "promotionalText": "Какое число спряталось в примере 6 × ? = 42? Посмотри, как решается похожий пример, найди ответ и выбери котёнку новую лежанку.",

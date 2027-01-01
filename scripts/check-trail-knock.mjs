@@ -162,6 +162,7 @@ assert.equal(writes, 1, 'No timeout, duplicate job or per-frame write for a rest
 const vaseWorld = {objects:[shelf,vase]};
 const navigation = () => roomWithFallenProps(vaseWorld,'livingRoom',[0,0,0],queue.value);
 assert.equal(navigation().objects[1].min[1], FLOOR_Y);
+assert.equal(navigation(),roomWithFallenProps(vaseWorld,'livingRoom',[0,0,0],JSON.parse(JSON.stringify(queue.value))));
 assert.equal(vase.supportId, shelf.instanceId);
 jobs[1] = {...jobs[1], position:[1,1.2,2], lift:1, turn:0};
 const carried = tidy(key, plan, floor, queue);

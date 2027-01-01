@@ -1,6 +1,6 @@
 # Topic based puzzle learning
 
-Math Mews uses difficulty → topic → lesson → puzzle. Easy and Medium each have twelve regular topics. Hard has eleven. Each regular topic has ten lessons, and each difficulty also has three Cat plans. The catalog has 359 lessons and 3,590 puzzles per language in English, Latvian and Russian. Lessons follow ten-step paths with a timed or untimed final stretch at step eight. The original puzzle identities and earned progress are preserved. Earlier sections below describe the historical story-mission structure; `constants/puzzle-path.ts` defines current navigation.
+Zinika uses difficulty → topic → lesson → puzzle. Easy and Medium each have twelve regular topics. Hard has eleven. Each regular topic has ten lessons, and each difficulty also has three Cat plans. The catalog has 359 lessons and 3,590 puzzles per language in English, Latvian and Russian. Lessons follow ten-step paths with a timed or untimed final stretch at step eight. The original puzzle identities and earned progress are preserved. Earlier sections below describe the historical story-mission structure; `constants/puzzle-path.ts` defines current navigation.
 
 ## Times tables
 

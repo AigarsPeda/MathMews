@@ -1,12 +1,16 @@
-import { PARTITIONS, PLAN_ROOMS, RETURNS } from '@/constants/apartment-layout';
+import { APARTMENT_WALL_BOUNDS, PARTITIONS, PLAN_ROOMS, RETURNS } from '@/constants/apartment-layout';
 import type { HomeRoomId } from '@/constants/home-rooms';
 import { apartmentClearance, apartmentFlightClear, trailDismount } from '@/utils/apartment-route';
 import { planCatJump } from '@/utils/cat-takeoff';
 import { apartmentRoomAt } from '@/utils/home-apartment';
 import { floorRuns, turn } from '@/utils/cat-trail/floor-bends';
-import { climbPair, paceTrailLaunches } from '@/utils/cat-trail/climb';
+import { climbPair, forwardDrops, paceTrailLaunches } from '@/utils/cat-trail/climb';
 import { runningTakeoff } from '@/utils/cat-trail/running-takeoff';
-import { catTopSteps } from '@/utils/native-cat-shortcuts';
+import { translated } from '@/utils/apartment-world';
+import { rotate } from '@/utils/native-room-physics';
+import { seatMount, supportsCatSeat } from '@/utils/native-room-world';
+import { chairPassages, drawnPassages } from '@/utils/cat-trail/underpass';
+import { catLandingPoints, catTopSteps } from '@/utils/native-cat-shortcuts';
 import { paceFurnitureSteps, previewInk, trailRoom, turnOnLanding, type Ink, type TrailResult } from '@/utils/cat-trail/drawn-trail';
 import { catFlightClear, catTopWalkClear, type CatTraversalLink } from '@/utils/native-cat-clearance';
 import { CAT_LANDING_WALK_PHASE, catWalkTiming, type CatMotionLeg } from '@/utils/native-cat-locomotion';
@@ -19,6 +23,7 @@ type Stop = { room: HomeRoomId; at: Vec3; support?: string };
 type Touch = Stop & { index: number; ink: Ink; pinned: boolean };
 const slot = (id: HomeRoomId) => PLAN_ROOMS.find(room => room.id === id)!;
 const raised = (p: Vec3) => p[1] > FLOOR_Y + .01;
+const raisedInk = (p: Ink) => (p.surfaceY ?? FLOOR_Y) > FLOOR_Y + .01;
 const gap = (a: Ink, b: Ink) => Math.hypot(a.x - b.x, a.y - b.y);
 const partitions = [...PARTITIONS, ...RETURNS];
 function shift(p: Vec3, id: HomeRoomId, sign = 1): Vec3 {
@@ -65,17 +70,28 @@ export function overviewStroke(points: Ink[], show: (p: Ink) => Ink, scale: numb
   return [points[0], ...stops.map(sample => sample.point)];
 }
 
+// Only a run through the doorway needs the predictable approach timing
+// used by crossing residents. A loop passing beside the jamb stays open.
+function atThreshold(p: Vec3) {
+  return PLAN_ROOMS.some(({door}) => {
+    if (!door) return false;
+    const dx = Math.abs(p[0]-door.x), dz = Math.abs(p[2]-door.z);
+    return (door.vertical ? dx : dz) < .15 && (door.vertical ? dz : dx) < door.width/2;
+  });
+}
+
 // Consecutive floor sections share one acceleration ramp. Brake before a
 // reversal, and reserve an actual planted pivot when facing a new jump.
-function pace(raw: CatMotionLeg[], scale: number, clear: (a: Vec3, b: Vec3) => boolean, roomy: (p: Vec3) => boolean) {
+function pace(raw: CatMotionLeg[], scale: number, clear: (a: Vec3, b: Vec3) => boolean, roomy: (p: Vec3) => boolean, checkpoint?: Vec3) {
   const parts: CatMotionLeg[] = [];
-  for (const leg of raw) {
+  for (const [index,leg] of raw.entries()) {
     if (leg.kind !== 'walk' || leg.supportId || leg.animation) { parts.push(leg); continue; }
-    for (const path of floorRuns(leg.path, scale, clear)) {
+    const takeoff = raw[index+1]?.kind === 'hop';
+    for (const path of floorRuns(leg.path, scale, clear, takeoff, checkpoint)) {
       parts.push({ ...leg, path, trailLength: pathLength(path) });
     }
   }
-  const legs = paceCatLegs(parts, scale, 'toyPlay', false, roomy, 'run', 'gallop');
+  const legs = paceCatLegs(parts, scale, 'toyPlay', false, roomy, 'run', 'gallop', atThreshold);
   paceFurnitureSteps(legs, scale);
   for (let i = 1; i < legs.length; i++) {
     const prior = legs[i - 1], leg = legs[i];
@@ -132,13 +148,29 @@ function pace(raw: CatMotionLeg[], scale: number, clear: (a: Vec3, b: Vec3) => b
       const [a,b] = leg.path, prev = prior.path.at(-2)!;
       const bearing = Math.atan2(a[0]-prev[0], a[2]-prev[2]);
       const delta = Math.atan2(b[0]-a[0], b[2]-a[2]) - bearing;
-      const lead = align ? angle : Math.min(angle - .42, carried ? carry : prior.supportId && !prior.initialRate ? .54 : .76);
+      // When the supported stride can take the whole angle, finish
+      // turning on the move and go straight into the hind-leg push.
+      const aligned = align || (carried && angle <= carry);
+      const lead = aligned ? angle : Math.min(angle - .42, carried ? carry : prior.supportId && !prior.initialRate ? .54 : .76);
       prior.exitHeading = bearing + Math.sign(Math.sin(delta)) * lead;
       prior.exitTurnTime = turnTime;
-      if (align) continue;
+      if (aligned) continue;
       residual -= lead;
     }
-    leg.turnDuration = catTurnDuration(residual);
+    // At a dead end the hind paws scuff around the forefeet. This
+    // sliding half-turn needs less time than three planted steps.
+    const skid = residual > 2.45 && prior.trailLength && prior.trailLength > 3*scale && leg.trailLength &&
+      !prior.supportId && !leg.supportId && !prior.animation && !leg.animation;
+    // Let the outside hind paw slide around the planted wrists before
+    // gathering for a jump. Check the sweep on both sides of the launch.
+    if (leg.animation === 'jumpOn' && !leg.runningPush && residual > .72 && prior.kind === 'walk' &&
+        !prior.supportId && !prior.animation && prior.trailLength && prior.trailLength > 5*scale) {
+      const [x,y,z] = leg.path[0];
+      const reach = .65*scale;
+      leg.skidTurn = !atThreshold(leg.path[0]) && roomy(leg.path[0]) &&
+        roomy([x-reach,y,z]) && roomy([x+reach,y,z]) && roomy([x,y,z-reach]) && roomy([x,y,z+reach]);
+    }
+    leg.turnDuration = catTurnDuration(residual) * (leg.skidTurn ? .53 : skid ? .62 : 1);
     leg.duration += leg.turnDuration;
     if (prior.landingWalk) {
       prior.landingWalk = false;
@@ -154,7 +186,6 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
   const source = worlds[origin];
   const width = source?.width ?? 0, scale = source?.catScale ?? 0;
   const local = (p: Vec3) => shift(p, origin, -1);
-  const initial: Stop = { at: shift(start, origin), room: origin };
   const { free, clear, corners, gridSamples } = apartmentClearance(worlds, scale, .003);
   const shoulder = apartmentClearance(worlds, scale, .08 * scale);
   // Keep the checked centreline. Require a clear shoulder-width strip
@@ -189,7 +220,8 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
         !clear(foot, step) || !roomy(step)) return;
     const path = run.path.slice(i);
     const timing = catWalkTiming(path, scale, 'run', roomy, false, 'gallop', undefined,
-      next?.kind === 'hop' ? 'standing' : 1, stride / recovery);
+      next?.kind === 'hop' ? 'standing' : 1, stride / recovery,
+      run.cutWindows?.length ? { start: 'landing', drift: !path.some(atThreshold), end: next?.kind === 'walk' ? 'pivot' : undefined } : undefined);
     if (!timing.initialRate || timing.duration >= run.duration) return;
     drop.stepTo = step;
     Object.assign(run, timing, { path, trailLength: pathLength(path) });
@@ -227,26 +259,45 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     }));
   });
 
-  if (raised(start)) {
-    initial.support = markers.find(m => m.room === origin && pathLength([m.at, initial.at]) < .001)?.id
-      ?? source?.objects.find(o => o.seat && pathLength([o.seat, start]) < .001)?.instanceId;
+  // The renderer stays in its original coordinate frame across a replay.
+  // The actual cat and the first drawn point can both be in other rooms.
+  function stopAt(position: Vec3): Stop {
+    const at = shift(position, origin);
+    const marker = raised(at) ? markers.find(m => pathLength([m.at,at]) < .001) : undefined;
+    const zone = apartmentRoomAt(at[0],at[2]);
+    const room = marker?.room ?? (zone && worlds[zone] ? zone : origin);
+    if (!raised(at) || marker) return { at, room, support: marker?.id };
+    const world = maps.get(room)?.world;
+    const local = shift(at, room, -1);
+    const object = world?.objects.find(o => supportsCatSeat(o,local,world) ||
+      o.min[0] <= local[0] && local[0] <= o.max[0] && o.min[2] <= local[2] && local[2] <= o.max[2] &&
+      catLandingPoints(o, world).some(p => pathLength([p, local]) < .001));
+    return { at, room, support: object?.instanceId };
   }
 
-  // A sleeping or shared seat need not coincide with a landing node.
-  // Leave from the actual pose, even when the first target is in another room.
-  function addDeparture(links: CatTraversalLink[]) {
-    const from = initial.at, supportId = initial.support;
-    if (!raised(start) || links.some(l => pathLength([l.from, from]) < 1e-6)) return;
-    const world = maps.get(origin)!.world;
-    const pad = markers.find(m => m.room === origin && m.id === supportId);
-    if (pad && Math.abs(pad.at[1] - start[1]) < .04 * scale && catTopWalkClear(start, local(pad.at), world)) {
-      links.push({ from, to: pad.at, leg: { kind: 'walk', path: [from, pad.at], supportId, duration: 0 } });
+  // A shared seat may be off-centre or have no drawing arrow. Check both
+  // directions so a trail can return to the same seat on its next lap.
+  function seatLinks(links: CatTraversalLink[], {at, room, support}: Stop, arriving: boolean) {
+    if (links.some(l => pathLength([arriving ? l.to : l.from, at]) < 1e-6)) return;
+    const world = maps.get(room)!.world, position = shift(at, room, -1);
+    const supportId = support && room !== origin ? room + ':' + support : support;
+    const pad = markers.find(m => m.room === room && m.id === support);
+    if (pad && Math.abs(pad.at[1] - at[1]) < .04 * scale && catTopWalkClear(position, shift(pad.at, room, -1), world)) {
+      const [from, to] = arriving ? [pad.at, at] : [at, pad.at];
+      links.push({ from, to, leg: { kind: 'walk', path: [from, to], supportId, duration: 0 } });
       return;
     }
-    const drop = trailDismount(start, world, origin);
+    const drop = trailDismount(position, world, room);
     if (drop.blocked) return;
-    const to = shift(drop.path[1], origin);
-    if (free(to)) links.push({ from, to, leg: { ...drop, kind: 'hop', animation: 'jumpOff', supportId, path: [from, to] } });
+    const foot = shift(drop.path[1], room);
+    if (!free(foot)) return;
+    if (arriving) {
+      if (!supportId) return;
+      const up = seatMount(drop.path[1], position, world) ?? climbPair(world, drop.path[1], position, supportId)?.[0].leg;
+      if (up) links.push({ from: foot, to: at, leg: { ...up, kind: 'hop', animation: 'jumpOn', supportId, path: [foot, at] } });
+    } else {
+      links.push({ from: at, to: foot, leg: { ...drop, kind: 'hop', animation: 'jumpOff', supportId, path: [at, foot] } });
+    }
   }
 
   // The cottage's low side beams can clear the body cylinder while
@@ -281,7 +332,6 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
       }
       return [edge];
     });
-    if (room === origin) addDeparture(links);
     climbs.set(room, links);
     return links;
   }
@@ -309,7 +359,7 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     const path = run.path.slice(0, j + 1);
     const timing = catWalkTiming(path, scale, 'run', roomy, false, 'gallop', undefined, 'standing');
     if (timing.duration > run.duration - (run.turnDuration ?? 0)) return;
-    Object.assign(run, { path, trailLength: pathLength(path), paces: timing.paces, ramp: timing.ramp,
+    Object.assign(run, { path, trailLength: pathLength(path), paces: timing.paces, ramp: timing.ramp, cutWindows: undefined,
       exitHeading: Math.atan2(top[0] - from[0], top[2] - from[2]) });
     Object.assign(hop, jump, { path: [from, top], duration: hop.duration });
   }
@@ -380,14 +430,100 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     }
   }
 
-  function search(a: Stop, b: Stop) {
+  // The furniture graph only samples the placement square. A pad on
+  // its edge can have every exit pointing back into the room, even
+  // when there is an open aisle on the way to the next drawn stop.
+  function addForwardDrops(links: CatTraversalLink[], a: Stop, goal: Vec3) {
+    const from = a.at;
+    if (!a.support || links.some(link => !raised(link.to) && pathLength([link.from, from]) < 1e-6 &&
+        turn(from, link.to, goal) < Math.PI / 4)) return;
+    const world = maps.get(a.room)!.world, room = slot(a.room);
+    const drops = forwardDrops(world, room, a.support, shift(from, a.room, -1), shift(goal, a.room, -1), foot => {
+      const to = shift(foot, a.room);
+      return free(to) && apartmentFlightClear(from, to, scale);
+    });
+    const supportId = a.room === origin ? a.support : a.room + ':' + a.support;
+    for (const drop of drops) {
+      const to = shift(drop.to, a.room);
+      links.push({ from, to, leg: { ...drop.leg, path: [from, to], supportId } });
+    }
+  }
+
+  const tunnels = new Map<HomeRoomId, ReturnType<typeof chairPassages>>();
+  function passagesIn(room: HomeRoomId) {
+    let passages = tunnels.get(room);
+    if (!passages) {
+      passages = chairPassages(maps.get(room)!.world);
+      tunnels.set(room, passages);
+    }
+    return passages;
+  }
+
+  // Match a whole stroke in its own room before blocked samples disappear.
+  // An imprecise swipe still needs the two exact ends of the checked crawl.
+  // Never infer a crawl from the automatic approach or across a pen lift.
+  function pinPassages(points: Ink[]) {
+    const crossings = new Map<number, { last: number; room: HomeRoomId; from: Vec3; to: Vec3 }>();
+    let first = 0;
+    while (first < points.length - 1) {
+      const p = points[first];
+      if (raisedInk(p)) { first++; continue; }
+      const at = shift(unprojectFloor(p,FLOOR_Y,width),origin);
+      const room = apartmentRoomAt(at[0],at[2]);
+      if (!room || !maps.has(room) || !passagesIn(room).length) { first++; continue; }
+      const world = maps.get(room)!.world;
+      const samples = [{...projectWorld(shift(at,room,-1),world.width), index:first}];
+      let end = first;
+      while (end+1 < points.length) {
+        const q = points[end+1];
+        if (q.strokeStart || raisedInk(q)) break;
+        const floor = shift(unprojectFloor(q,FLOOR_Y,width),origin);
+        if (apartmentRoomAt(floor[0],floor[2]) !== room) break;
+        const a = samples.at(-1)!, b = projectWorld(shift(floor,room,-1),world.width);
+        const steps = Math.min(128,Math.max(1,Math.ceil(gap(a,b)/7)));
+        for (let j=1; j<=steps; j++) samples.push({
+          x:a.x+(b.x-a.x)*j/steps, y:a.y+(b.y-a.y)*j/steps, index:end+j/steps,
+        });
+        end++;
+      }
+      for (const [i,{last,pass}] of drawnPassages(samples,passagesIn(room),world)) {
+        const entry = Math.max(first+1,Math.ceil(samples[i].index));
+        crossings.set(entry,{last:Math.min(end-1,Math.floor(samples[last].index)),room,from:pass.from,to:pass.to});
+      }
+      first = end+1;
+    }
+    return crossings;
+  }
+
+  function search(a: Stop, b: Stop): CatRoute {
     const from = a.at, to = b.at;
     const up = raised(to), down = raised(from);
+    if (a.room === b.room) {
+      const world = maps.get(a.room)!.world;
+      const localFrom = shift(from, a.room, -1), localTo = shift(to, b.room, -1);
+      const supportId = (id: string) => a.room === origin ? id : a.room + ':' + id;
+      if (a.support && a.support === b.support && up && down) {
+        const object = world.objects.find(o => o.instanceId === a.support);
+        if (object && catTopSteps(object, localFrom, world).some(p => pathLength([p, localTo]) < .001))
+          return { path: [from, to], legs: [{ kind: 'walk', path: [from, to], duration: 0, supportId: supportId(a.support) }] };
+      }
+      if (!up && !down && pathLength([from, to]) > scale) {
+        const pass = passagesIn(a.room).find(p => pathLength([p.from, localFrom]) < .001 && pathLength([p.to, localTo]) < .001);
+        if (pass) return { path: [from, to], legs: [{ ...pass.leg, path: [from, to], supportId: supportId(pass.leg.supportId!) }] };
+      }
+    }
     if (!up && !down && clear(from, to)) return { path: [from, to] };
     const quick = up ? approach(a, b) : down && approach(b, a, true);
     if (quick) return quick;
     const allLinks = down ? linksFor(a.room).slice() : [];
+    if (down) {
+      // A replay can depart from another seat. Its connector belongs
+      // to this search, never to the cached room graph.
+      seatLinks(allLinks, a, false);
+      addForwardDrops(allLinks, a, to);
+    }
     if (up && (!down || a.room !== b.room)) allLinks.push(...linksFor(b.room));
+    if (up) seatLinks(allLinks, b, true);
     const links = rimHops.size ? allLinks.filter(link => !rimHops.has(link)) : allLinks;
     const goals = up ? [to] : undefined;
     // Most cells in the full apartment grid are empty space. Search the
@@ -471,11 +607,42 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     return false;
   }
 
+  // The shortest grid crossing hugs a jamb and turns twice in one
+  // stride. Widen only the generated approach, leaving both touches
+  // in place. The curved path is clearance-checked again by floorRuns.
+  function centreDoorways(path: Vec3[]) {
+    for (let i=1; i+2<path.length; i++) {
+      const a=path[i-1], b=path[i], c=path[i+1], d=path[i+2];
+      if (pathLength([b,c])>1 || Math.min(pathLength([a,b]),pathLength([c,d]))<1.2) continue;
+      for (const {door} of PLAN_ROOMS) {
+        if (!door) continue;
+        const axis = door.vertical ? 0 : 2;
+        const centre: Vec3 = [door.x,FLOOR_Y,door.z];
+        if ((b[axis]-centre[axis])*(c[axis]-centre[axis])>=0 ||
+            Math.max(pathLength([b,centre]),pathLength([c,centre]))>door.width/2) continue;
+        const span = Math.sign(c[axis]-b[axis])*2*scale;
+        const entry: Vec3 = [...centre], exit: Vec3 = [...centre];
+        entry[axis]-=span;
+        exit[axis]+=span;
+        if (clear(a,entry) && clear(entry,exit) && clear(exit,d)) {
+          path[i]=entry;
+          path[i+1]=exit;
+        }
+        break;
+      }
+    }
+  }
+
   function connect(a: Stop, b: Stop): CatRoute {
     const key = a.at.join() + ':' + b.at.join();
     const cached = routes.get(key);
     if (cached) return cached;
     const route = search(a, b);
+    if (!a.support && !b.support && a.room !== b.room) {
+      if (!route.legs) centreDoorways(route.path);
+      else if (route.legs.length === 1 && route.legs[0].kind === 'walk' && !route.legs[0].animation)
+        centreDoorways(route.legs[0].path);
+    }
     if (route.legs) {
       const count = route.legs.length;
       directLanding(route.legs, a, true);
@@ -488,6 +655,68 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     return route;
   }
 
+  // Ease a straight braking run onto the tangent of the wall. Keep
+  // both the flag and the approach fixed. A crowded or already bent
+  // approach retains its original steps and turns the head in place.
+  function roundWallFinish(leg: CatMotionLeg, along: 0 | 2, sign: number, checkpoint?: Vec3) {
+    const path = leg.path, end = path.at(-1)!;
+    const span = 3.4 * scale;
+    // Keep the approach to a nearby replay checkpoint and a straight
+    // through a shoulder-width gap on the original line.
+    if (checkpoint && pathLength([checkpoint,end]) <= span) return;
+    if (!leg.cutWindows && !path.every(roomy)) return;
+    const tail: Vec3[] = [end];
+    let length = 0;
+    for (let i=path.length-2; i>0; i--) {
+      const p = path[i];
+      length += pathLength([p,path[i+1]]);
+      const d = pathLength([p,end]);
+      if (length > d*1.001) return;
+      if (d >= span) {
+        if (tail.length < 8 || !clear(p,tail.at(-1)!)) return;
+        path.splice(i+1,tail.length,...tail.reverse());
+        leg.trailLength = pathLength(path);
+        return true;
+      }
+      const blend = (1-d/span)**3;
+      const at: Vec3 = [p[0]+(end[0]-p[0])*blend,p[1],p[2]+(end[2]-p[2])*blend];
+      at[along] -= sign*d*blend;
+      if (!free(at) || !clear(at,tail.at(-1)!)) return;
+      tail.push(at);
+    }
+  }
+
+  // The floor marker checks the torso. At a wall the muzzle can still
+  // reach the plaster. Turn along it during braking, without moving the
+  // marker or adding a pivot after the last stride.
+  function faceAlongWall(leg: CatMotionLeg, checkpoint?: Vec3) {
+    if (leg.kind !== 'walk' || leg.supportId || leg.animation || !leg.trailLength ||
+        leg.duration - (leg.turnDuration ?? 0) < .72 || leg.exitHeading !== undefined) return;
+    const end = leg.path.at(-1)!, prior = leg.path.at(-2)!;
+    const yaw = Math.atan2(end[0]-prior[0], end[2]-prior[2]);
+    const reach = 1.15 * scale;
+    const noseX = end[0] + reach * Math.sin(yaw), noseZ = end[2] + reach * Math.cos(yaw);
+    for (const [left, top, right, bottom] of APARTMENT_WALL_BOUNDS) {
+      if (noseX < left-.12 || noseX > right+.12 || noseZ < top-.12 || noseZ > bottom+.12) continue;
+      const along = right-left > bottom-top ? 0 : 2;
+      const axis = along === 0 ? 2 : 0;
+      const sign = end[along] < prior[along] - 1e-6 ? -1 : 1;
+      const front: Vec3 = [...end], back: Vec3 = [...end];
+      front[along] += sign * reach;
+      back[along] -= sign * reach;
+      if (Math.abs(end[axis]-prior[axis]) < 1e-5 || !clear(end,front) || !clear(end,back)) continue;
+      const heading = Math.atan2(front[0]-end[0],front[2]-end[2]);
+      const turn = Math.atan2(Math.sin(heading-yaw),Math.cos(heading-yaw));
+      if (Math.abs(turn) < .2) continue;
+      const curved = Math.abs(turn) > 1.1 && roundWallFinish(leg,along,sign,checkpoint);
+      leg.exitHeading = heading;
+      // Start steering during the braking stride so the shoulders
+      // can clear the trim at 3.65 rad/s before the wrists plant.
+      leg.exitTurnTime = Math.min(curved ? .43 : .46, leg.duration - (leg.turnDuration ?? 0) - .32);
+      return;
+    }
+  }
+
   // Within the jamb clearance the finger cannot identify a valid floor
   // on either side. Stay on the approach side, including at a corner.
   function wallLanding(point: Vec3, prior: Vec3) {
@@ -498,7 +727,15 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
       const wall = axis === 0 ? x : z, low = axis === 0 ? z : x, high = axis === 0 ? endZ : endX;
       if (Math.abs(at[axis] - wall) > margin || at[along] < low || at[along] > high) continue;
       const side = Math.sign(prior[axis] - wall);
-      if (side) at[axis] = wall + side * (margin + .01);
+      if (side) {
+        // Only a release inside the forbidden strip needs a new marker.
+        // Leave room for whiskers beside the trim. Keep existing legal
+        // flags, including those loaded from older drawings, unchanged.
+        at[axis] = wall + side * (margin + .01);
+        const beside: Vec3 = [...at];
+        beside[axis] += side * .24 * scale;
+        if (clear(at,beside)) at[axis] = beside[axis];
+      }
     }
     return at;
   }
@@ -591,20 +828,64 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     }
   }
 
-  function plan(points: Ink[]): TrailResult {
+  function plan(points: Ink[], approachFrom?: Vec3, supportedRun?: CatMotionLeg[]): TrailResult {
+    const departure = approachFrom ?? start;
+    const initial = stopAt(departure);
+    // If a loop runs slightly past the start, the cat's body is still
+    // over it. Don't backtrack a few centimetres and pivot twice.
+    const gapToStart = pathLength([start, departure]);
+    const onLoop = approachFrom && gapToStart <= 1.65 * scale && points.length >= 5 &&
+      pathLength([departure, unprojectFloor(points.at(-1)!, FLOOR_Y, width)]) < .02 &&
+      points.some(p => pathLength([start, unprojectFloor(p, FLOOR_Y, width)]) > 3 * scale);
+    const overlap = approachFrom && !raised(start) && !raised(departure) &&
+      (gapToStart <= .85 * scale || onLoop) && clear(initial.at, shift(start, origin)) &&
+      // On a very short straight the return trip is the entire approach.
+      points.some(p => pathLength([start,unprojectFloor(p,p.surfaceY ?? FLOOR_Y,width)]) > 1.7 * scale);
+    const join = !overlap && approachFrom ? start : undefined;
     const fail: TrailResult = { beats: [], blocked: 0, fault: points.at(-1), preview: [], jumps: 0 };
-    if (!source || points.length < 2 || !start.every(Number.isFinite) || (!raised(start) && !free(initial.at))) return fail;
-    const touches: Touch[] = [{ ...initial, index: 0, ink: points[0], pinned: true }];
+    if (!source || points.length < 2 || !departure.every(Number.isFinite) || (!raised(departure) && !free(initial.at))) return fail;
+    const touches: Touch[] = [{ ...initial, index: 0, ink: join ? projectWorld(departure, width) : points[0], pinned: true }];
+    // Pin the start before simplification, then time the whole path once.
+    // The approach and first drawn stride share a pace table and tangent.
+    if (join) {
+      const first = stopAt(join);
+      if (raised(join) ? !first.support : !free(first.at)) return fail;
+      touches.push({ ...first, index: 0, ink: points[0], pinned: true });
+    }
     let distance = 0;
     const unit = width / 360;
-    for (let i = 0; i < Math.min(points.length, 1024); i++) {
+    const limit = Math.min(points.length, 1024);
+    const crossings = !supportedRun && pinPassages(points.length > limit ? points.slice(0, limit) : points);
+    let covered = -1;
+    for (let i = 0; !supportedRun && i < limit; i++) {
       const p = points[i];
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return fail;
       if (!i) continue;
       distance += gap(points[i - 1], p);
       if (distance > 3600 * unit) break;
+      if (i <= covered) continue;
+      const crossing = crossings && crossings.get(i);
+      if (crossing) {
+        const { room, from, to, last } = crossing;
+        for (const point of [from,to]) {
+          const at = shift(point,room);
+          touches.push({at, room, index:i, ink:projectWorld(local(at),width), pinned:true});
+        }
+        covered = last;
+        if (i <= covered) continue;
+      }
       const finish = i === points.length - 1 || !!points[i + 1]?.strokeStart;
+      if (p.surfaceY !== undefined && p.surfaceY > FLOOR_Y + .01) {
+        const stop = stopAt(unprojectFloor(p, p.surfaceY, width));
+        if (!stop.support) return fail;
+        touches.push({ ...stop, ink: p, index: i, pinned: true });
+        continue;
+      }
       const ground = shift(unprojectFloor(p, FLOOR_Y, width), origin);
+      // When the lap has crossed its own start, the first few samples
+      // are behind the cat. Never discard a lift, a jump or a crawl.
+      if (overlap && onLoop && touches.length === 1 && !finish && !p.strokeStart && !('id' in p) &&
+          pathLength([ground, shift(start, origin)]) < gapToStart && clear(initial.at, ground)) continue;
       const zone = apartmentRoomAt(ground[0], ground[2]);
       // The gesture planner already picked the lift-off in screen pixels.
       // A second wide hit test here would override its aisle decision.
@@ -634,7 +915,9 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
     if (touches.length < 2) return fail;
     let at = initial, reached = 0, length = 0;
     const raw: CatMotionLeg[] = [];
-    const stops = [touches[0], ...bends(touches, 3 * unit)];
+    // The approach must not spend one of the drawing's 64 bends.
+    const stops = supportedRun ? touches : join ? [touches[0], touches[1], ...bends(touches.slice(1), 3 * unit)]
+      : [touches[0], ...bends(touches, 3 * unit)];
     slideGrazes(stops);
     for (const target of stops.slice(1)) {
       if (pathLength([at.at, target.at]) < 1e-6) { reached = target.index; continue; }
@@ -646,7 +929,9 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
       // Doorways can double the floor distance of a short overview
       // stroke. Leave room for a full apartment loop with several tops,
       // while keeping the input and final playback time bounded.
-      if ((length += pathLength(route.path)) > 120) break;
+      if (join && target === touches[1]) {
+        if (pathLength(route.path) > 40) break;
+      } else if ((length += pathLength(route.path)) > 120) break;
       for (const leg of route.legs ?? [{ kind: 'walk' as const, path: route.path, duration: 0 }]) {
         const prior = raw.at(-1);
         if (leg.kind === 'walk' && !leg.animation && prior?.kind === 'walk' && !prior.animation &&
@@ -657,12 +942,15 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
       reached = target.index;
     }
     if (!raw.length) return fail;
-    const legs = pace(raw, scale, clear, roomy);
+    const legs = pace(raw, scale, clear, roomy, join && !raised(join) ? touches[1].at : undefined);
     for (let i = 1; i < legs.length; i++) linkStride(legs[i-1], legs[i]);
     paceTrailLaunches(legs, scale);
+    // Reserve room to rise past the counter before runOut shortens
+    // the same run and gives it the speed of the preceding landing.
+    // Otherwise the standing-start comparison can reject a safe retreat.
+    for (let i = 1; i < legs.length; i++) islandTakeoff(legs[i-1], legs[i]);
     for (let i = 1; i < legs.length; i++) {
       const landing = legs[i-1];
-      islandTakeoff(landing, legs[i]);
       turnOnLanding(landing, legs[i]);
       runOut(landing, legs[i], legs[i + 1]);
       // The tail sweeps farther than the feet on a reversal. Check the
@@ -676,6 +964,7 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
           landing.tuckTail = true;
       }
     }
+    if (!supportedRun?.length) faceAlongWall(legs.at(-1)!, join && shift(join,origin));
     for (const leg of legs) {
       if (leg.supportId && leg.kind === 'walk' && !leg.animation && leg.exitTurnTime) {
         const room = PLAN_ROOMS.find(r => leg.supportId!.startsWith(r.id + ':'))?.id ?? origin;
@@ -689,10 +978,42 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
       leg.path = leg.path.map(local);
       if (leg.stepTo) leg.stepTo = local(leg.stepTo);
     }
-    legs[0].path[0] = start;
-    const path = legs.flatMap((leg, i) => leg.path.slice(i ? 1 : 0).concat(leg.stepTo ? [leg.stepTo] : []));
+    if (supportedRun?.length) {
+      // Preserve the exact dismount and room-specific underpasses. At a
+      // raised start there is no shared floor stride to retime. Blend the
+      // new landing with the first step without mutating the saved run.
+      const last = legs.at(-1)!;
+      const first = { ...supportedRun[0] };
+      const angle = last.path.length > 1 && first.path.length > 1
+        ? turn(last.path.at(-2)!, first.path[0], first.path[1]) : 0;
+      if (angle > .05) {
+        first.turnDuration = catTurnDuration(angle);
+        first.duration += first.turnDuration;
+        turnOnLanding(last, first);
+      }
+      legs.push(first, ...supportedRun.slice(1));
+      at = stopAt(legs.at(-1)!.stepTo ?? legs.at(-1)!.path.at(-1)!);
+      reached = points.length - 1;
+    }
+    legs[0].path[0] = departure;
+    if (join && !raised(join)) {
+      // Traffic may replace part of the approach. A self-crossing must
+      // not let the bypass skip the start and jump to the return leg.
+      for (const leg of legs) {
+        if (leg.kind !== 'walk' || leg.supportId || leg.animation) continue;
+        let closest = .22;
+        for (let i=0; i<leg.path.length; i++) {
+          const p = leg.path[i], gap = Math.hypot(p[0]-join[0],p[2]-join[2]);
+          if (gap < closest) { closest = gap; leg.replayJoin = i; }
+          if (leg.replayJoin !== undefined && gap > .3) break;
+        }
+        if (leg.replayJoin !== undefined) break;
+      }
+    }
+    const path = legs.length === 1 && !legs[0].stepTo ? legs[0].path
+      : legs.flatMap((leg, i) => leg.path.slice(i ? 1 : 0).concat(leg.stepTo ? [leg.stepTo] : []));
     const duration = legs.reduce((time, leg) => time + leg.duration, 0);
-    if (!Number.isFinite(duration) || duration <= 0 || duration > 100) return fail;
+    if (!Number.isFinite(duration) || duration <= 0 || duration > (join ? 140 : 100)) return fail;
     const native = { path, legs, duration, distance: pathLength(path), gait: 'run' as const, jump: false,
       awaitCompletion: true, apartment: at.room, apartmentEntry: shift(at.at, at.room, -1) };
     const preview = previewInk(legs, width);
@@ -704,7 +1025,18 @@ export function createApartmentRoute(worlds: Worlds, origin: HomeRoomId, start: 
   function freeInk(p: Ink) {
     return free(shift(unprojectFloor(p, FLOOR_Y, width), origin));
   }
-  return { plan, freeInk, perches: markers.map(({ id, room, screen, at }) => ({
+  function supportAt(position: Vec3) {
+    const { room, support, at } = stopAt(position);
+    if (!support) return;
+    const world = maps.get(room)!.world, object = world.objects.find(o => o.instanceId === support);
+    if (!object) return;
+    const local = shift(at, room, -1);
+    const marker = markers.find(m => m.room === room && m.id === support);
+    if (marker && pathLength([marker.at, at]) < .001) return { room, id: support };
+    if (object.seat && pathLength([object.seat, local]) < .001) return { room, id: support, seat: true as const };
+    return { room, id: support, step: rotate(translated(local, object.position, -1), -object.heading) };
+  }
+  return { plan, freeInk, supportAt, perches: markers.map(({ id, room, screen, at }) => ({
     ...screen, room, surfaceY: at[1], id: room === origin ? id : room + ':' + id,
   })) };
 }

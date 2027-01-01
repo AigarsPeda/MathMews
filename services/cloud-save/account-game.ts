@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getWalletEnvironment } from '@/services/wallet/environment';
+import { trailKeys } from '@/utils/cat-trail/trail-keys';
 import type { GameSave } from '@/types/save';
 import { createDefaultGameSave, parseGameSaveFromValue } from '@/utils/game-storage';
 
@@ -32,6 +33,6 @@ export async function prepareAccountGame(userId: string, save: GameSave, saveId:
 
 export async function clearAccountGameArchives(userId: string): Promise<void> {
   await AsyncStorage.multiRemove((['sandbox','production'] as const).flatMap(environment => [
-    archiveKey(userId, environment), `@mathmews/wallet-outbox:${userId}:${environment}`, `@mathmews/wallet-order:${userId}:${environment}`,
+    ...trailKeys(userId, environment), archiveKey(userId, environment), `@mathmews/wallet-outbox:${userId}:${environment}`, `@mathmews/wallet-order:${userId}:${environment}`,
   ]));
 }

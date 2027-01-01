@@ -1,6 +1,6 @@
-import { flightBlocked, catPassage, catRunPassage, catTrailDetour, clearsMovedResident, landingReservations, movingDetour, enteringTrailDoor, nearTrailDoor, residentsAt, trailConflict, trailMeeting, TRAIL_LOOKAHEAD, TRAIL_PATIENCE, type CatPassage } from '@/utils/native-cat-traffic';
+import { trailDoorAhead, arcPoint, departureArc, flightBlocked, catPassage, catRunPassage, catTrailDetour, clearsMovedResident, landingReservations, movingDetourSearch, enteringTrailDoor, nearTrailDoor, residentsAt, trailConflict, trailMeeting, TRAIL_LOOKAHEAD, TRAIL_PATIENCE, type CatPassage } from '@/utils/native-cat-traffic';
 import { catFloorRoute, catPassageMap, type Floor } from '@/utils/household';
-import { actorInView, type RoomViewport } from '@/utils/native-room-camera';
+import { actorInView, crossingLift, hairpinLift, type RoomViewport } from '@/utils/native-room-camera';
 import { catPropGroups, drawCatProps } from '@/utils/native-cat-props';
 import { applyBowlMeal, bowlMealPose } from '@/utils/native-cat-meal';
 import { translated } from '@/utils/apartment-world';
@@ -19,12 +19,12 @@ import { resolveCatSkinId } from '@/constants/cat-skins';
 import { FLOOR_Y, ROOM_SPAN, ROOM_VIEW_HEADING, isFree, nearestFree, findCatRoomRoute, pathLength, movingCatRoute, catScreenPoint, projectWorld, hasNativeArrived, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-world';
 import type { PetPlaybackState } from '@/pet-display/types';
 import { CAT_ANIMATION_CLIPS } from '@/constants/cat-animation-clips';
-import { resolveTailContact, tailJointAngle, tailParentAxis, type TailContact } from '@/utils/native-cat-contact';
+import { resolveTailContact, steerTailAtWall, tailJointAngle, tailParentAxis, wallSafePaw, type TailContact } from '@/utils/native-cat-contact';
 import { isCatFeederDecorationId } from '@/constants/cat-supplies-decorations';
 import { pawGripWeight, pawReachWeight, pawSurfaceTarget, type PawObjectTarget } from '@/utils/native-paw-contact';
 import { limbAim, reachingElbow } from '@/utils/native-hanging-toy';
 import { buildRugSurfaces, rugPawLift } from '@/utils/native-ground-support';
-import { catTurnDuration, catTurnPaw, catTurnPawOrientation, catTurnPose } from '@/utils/native-cat-turn';
+import { catTurnDuration, catTurnPaw, catTurnPawOrientation, catTurnPose, turnTravel } from '@/utils/native-cat-turn';
 import { CAT_GAITS, CAT_GALLOP_SPEED, catGallopAirborne, catGallopLift, catGallopPaw, catSprintPaw, catSprintPhase, catGallopPhase, catGallopReach, catGallopStroke, catSpeedGait, matchCatGaitPhase, catGaitContact, catGaitSwing, catWalkSwingOffset, type CatGait } from '@/utils/native-cat-gaits';
 import { catLaunchBlend, catLaunchPaw, catLaunchSpine, catLaunchStep, catRepositionPaw, catRunningCrawlOffset, catRunningCrawlPhase } from '@/utils/native-cat-walk-launch';
 import { catAttentionTarget, catPropReaction, catTrailFinish, catCommandResponse, type CatCommandAttention, catEarReaction, catJumpExpression, catRestExpression, catTravelTail, catTravelGaze } from '@/utils/native-cat-expression';
@@ -33,7 +33,7 @@ import { seatNapPose, seatNapPaw, type NapFoot } from '@/utils/native-cat-seat-n
 import { catPoseCorrection } from '@/utils/native-cat-pose-recovery';
 import { CAT_JUMP_FORE_LIFT, catFloorStridePaw, catJumpBody, catJumpPaw } from '@/utils/native-cat-jump';
 import { catSpinePose, catWalkHead } from '@/utils/native-cat-spine';
-import { catSkidDemand, skidPawTravel, stepCatSkid, type CatSkid } from '@/utils/native-cat-skid';
+import { catSkidDemand, skidPawTravel, skidPush, skidScrabble, stepCatSkid, type SkidContact, type CatSkid } from '@/utils/native-cat-skid';
 import { startCatStop, stepCatStop, type StopPaw, type StopRoot } from '@/utils/native-cat-stop';
 import type { Cord } from '@/utils/cat-sensorimotor';
 import type { CatBody } from '@/utils/cat-body-dynamics';
@@ -47,12 +47,22 @@ import { useModelShadows } from './use-model-shadows';
 // commands that only check for arrival. Decode only on a new command.
 function packTrail<T extends { path: Vec3[]; legs?: CatMotionLeg[] }>(route: T) {
   const { path, legs, ...rest } = route;
+  // A continuous floor run uses the same samples for the route and
+  // its only leg. Transfer them once and share them on the renderer.
+  const shared = legs?.length === 1 && path === legs[0].path;
   return { ...rest, path: [path[0], path[path.length - 1]],
-    packed: JSON.stringify({ path, legs }) };
+    packed: JSON.stringify(shared ? legs : { path, legs }) };
+}
+
+function unpackTrail(packed: string) {
+  'worklet';
+  const route = JSON.parse(packed);
+  return Array.isArray(route) ? { path: route[0].path, legs: route } : route;
 }
 
 function cacheLegCosts(legs: CatMotionLeg[]) {
   'worklet';
+  if (legs.length === 1 && legs[0].costs) return legs;
   return legs.map(leg => leg.kind === 'walk' && leg.path.length > 12 && !leg.costs
     ? { ...leg, costs: catPathCosts(leg.path, leg.paces) } : leg);
 }
@@ -74,7 +84,11 @@ function detourTurnDuration(angle: number, legs?: CatMotionLeg[]) {
   const quicken = legs?.[1]?.kind === 'hop'
     ? catLaunchBlend((Math.abs(angle) - Math.PI / 2) / (Math.PI / 3)) * catLaunchBlend((first.trailLength / first.duration - 1) / .3)
     : catLaunchBlend((Math.abs(angle) - .55) / .85);
-  return duration * (1 - .12 * quicken);
+  // On a floor-only diversion use the same quick diagonal steps as
+  // a reversal. Keep the longer preparation for a subsequent jump.
+  if (legs?.length === 1) return duration * (1 - .32 * quicken);
+  const reverse = catLaunchBlend((Math.abs(angle) - 2.36) / .56);
+  return duration * (1 - (.12 + .20*reverse) * quicken);
 }
 
 // Slow only ground travel whose completion follows the actor. Preserve
@@ -215,6 +229,10 @@ const CLIPS: Record<string, number[]> = CAT_ANIMATION_CLIPS;
 // Fast Refresh can retain drawing-thread state while recreating React refs.
 // Wall-clock initialization keeps new revisions above those retained commands.
 let nextCommandRevision = Date.now();
+type RenderRoute = { id: number; routeLegs: CatMotionLeg[]; routePath?: Vec3[]; encodedLegs: string };
+// Worklets Core exposes its own runtime through the global alias.
+declare const global: { __brainPetCatRoute?: RenderRoute };
+
 type Props = {
   model: FilamentModel;
   registerPickEntities?: (id: string, entities: { id: number }[]) => () => void;
@@ -226,6 +244,7 @@ type Props = {
   readFloor?: () => Floor;
   trafficLanes?: ISharedValue<Vec3[]>;
   travel?: NativeTravel;
+  readTrail?: () => NativeTravel;
   activityKey?: string;
   commandAttention?: CatCommandAttention;
   hungry?: boolean;
@@ -254,23 +273,32 @@ type Props = {
   hangingBall?: ISharedValue<Vec3>;
   floorToy?: ISharedValue<PawObjectTarget | undefined>;
   plantLeaf?: ISharedValue<Vec3 | undefined>;
+  turnLift?: ISharedValue<number>;
+  crossing?: ISharedValue<number>;
+  skidTrack?: ISharedValue<Vec3 | undefined>;
+  skidContact?: ISharedValue<SkidContact | undefined>;
   pawPositions?: ISharedValue<Vec3[]>;
   trailContacts?: ISharedValue<Vec3[]>;
+  approachingDoor?: ISharedValue<number>;
+  approachingFlag?: ISharedValue<Vec3 | undefined>;
   // Arm the probe in the command without rebinding the render callback.
   captureTrailContacts?: boolean;
+  onTrailJoin?: (key: string) => void;
   onContactPosition?: (position: Vec3, elapsed?: number, activityKey?: string, catchPhase?: number) => void;
   onRoomStepComplete?: (key: string, position: Vec3, motion?: CatTravelMotion, toy?: PawObjectTarget) => void;
   initialPosition?: Vec3;
   stopTrail?: boolean;
   trailAnchor?: Vec3;
   initialHeading?: number;
+  previewHeading?: number;
 };
 /** Keep a room's asset prepared while its cat is elsewhere, outside the scene. */
 export function useCatModel(skinId?: string, present = true) {
   return useModel(SOURCES[resolveCatSkinId(skinId)], { shouldReleaseSourceData: false, addToScene: present });
 }
-function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, readFloor, trafficLanes, apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, trailContacts, captureTrailContacts = !!trailContacts, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
+function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, previewHeading, viewport, readFloor, trafficLanes, apartmentOffset, model, playback, windowLeaf, petting, featherTouch, featherPosition, world, travel: scheduled, readTrail, activityKey, commandAttention, hungry = false, loop, active, onPosition, onAnimationComplete, onStepComplete, onTrailJoin, onContactPosition, onRoomStepComplete, onReady, positionValue, pressure, rockingMotion, animationTimeValue, hangingBall, floorToy, plantLeaf, approachingDoor, approachingFlag, trailContacts, captureTrailContacts = !!trailContacts, skidContact, skidTrack, turnLift, crossing, pawPositions, initialPosition, registerPickEntities, reduceMotion = false }: Props) {
   'use no memo';
+  const travel = readTrail?.() ?? scheduled;
   const { transformManager, scene, nameComponentManager } = useFilamentContext();
   const asset = model.state === 'loaded' ? model.asset : undefined;
   useModelShadows(asset, apartmentOffset ? 'cat' : 'full');
@@ -331,9 +359,9 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
   const ears = useMemo(() => asset ? ['ear.L','ear.R'].flatMap(name => {
     const joint=asset.getFirstEntityByName(name);return joint?[joint]:[];
   }) : [], [asset]);
-  const callbacks = useRef({ onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, activityKey });
-  useEffect(() => { callbacks.current = { onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, activityKey }; }, [onPosition, onAnimationComplete, onStepComplete, onContactPosition, onRoomStepComplete, onReady, activityKey]);
-  const receive = useCallback((kind: 'position' | 'complete' | 'step' | 'ready' | 'roomComplete', data: number[] | number | { key: string; position: Vec3; motion?: CatTravelMotion; toy?: PawObjectTarget }) => {
+  const callbacks = useRef({ onPosition, onAnimationComplete, onStepComplete, onTrailJoin, onContactPosition, onRoomStepComplete, onReady, activityKey });
+  useEffect(() => { callbacks.current = { onPosition, onAnimationComplete, onStepComplete, onTrailJoin, onContactPosition, onRoomStepComplete, onReady, activityKey }; }, [onPosition, onAnimationComplete, onStepComplete, onTrailJoin, onContactPosition, onRoomStepComplete, onReady, activityKey]);
+  const receive = useCallback((kind: 'trailJoin' | 'position' | 'complete' | 'step' | 'ready' | 'roomComplete', data: number[] | number | { key: string; position: Vec3; motion?: CatTravelMotion; toy?: PawObjectTarget }) => {
     if (kind === 'position' && Array.isArray(data)) {
       // RN may receive a sleeping report after the wake command has started.
       // Its old elapsed time must not fast-forward the new rise on refresh.
@@ -341,6 +369,8 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
       callbacks.current.onPosition?.({ x: data[0], y: data[1], height: data[3], headX: data[7], headY: data[8] });
       callbacks.current.onContactPosition?.([data[2], data[3], data[4]], data[5], callbacks.current.activityKey, data[9]);
     }
+    else if (kind === 'trailJoin' && data === commandRevision.current.id && callbacks.current.activityKey)
+      callbacks.current.onTrailJoin?.(callbacks.current.activityKey);
     else if (kind === 'roomComplete' && typeof data === 'object' && 'key' in data) {
       callbacks.current.onRoomStepComplete?.(data.key, data.position, data.motion, data.toy);
     }
@@ -372,9 +402,12 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
   }), [loop, petting, playback]);
   const homeAnchor = world?.homeAnchor ?? world?.home;
   const reportPosition = !!(onPosition || onContactPosition);
-  const command = useSharedValue({ id: 0, reportPosition, captureTrailContacts, stopTrail, holdLanding: false, homeAnchor, initialPosition, activityKey, commandAttention, bowlTarget, segments, travel: travel as (NativeTravel & { packed?: string }) | undefined, world, active, reduceMotion, rugSurfaces,
-    recoveryPosition: undefined as Vec3 | undefined, steering: undefined as ReturnType<typeof movingCatRoute> });
-  const commandRevision = useRef<{ id: number; activityKey?: string; segments?: typeof segments; travel?: NativeTravel; homeAnchor?: Vec3 }>({ id: 0 });
+  // Worklets Core replaces the properties of a shared object in place.
+  // Read its child once per frame so Start cannot change the id between
+  // decoding the legs and applying them, leaving only the two endpoints.
+  const command = useSharedValue({ request: { id: 0, reportPosition, captureTrailContacts, stopTrail, previewHeading, holdLanding: false, homeAnchor, initialPosition, activityKey, commandAttention, bowlTarget, segments, travel: travel as (NativeTravel & { packed?: string }) | undefined, world, active, reduceMotion, rugSurfaces,
+    recoveryPosition: undefined as Vec3 | undefined, steering: undefined as ReturnType<typeof movingCatRoute> } });
+  const commandRevision = useRef<{ id: number; activityKey?: string; previewHeading?: number; segments?: typeof segments; travel?: NativeTravel; homeAnchor?: Vec3 }>({ id: 0 });
   const state = useSharedValue({ id: -1, elapsed: 0, index: 0, complete: false, roomComplete: false, heading: initialHeading ?? (world ? ROOM_VIEW_HEADING : 0), distance: 0,
     propMask: -1,
     position: (initialPosition ?? world?.home ?? [0, 0, 0]) as Vec3, homeAnchor, routeStart: (world?.home ?? [0, 0, 0]) as Vec3, report: 0, ready: false, clip: -1, clipTime: 0, previous: -1, previousTime: 0, blend: 1, blendSeconds: .12,
@@ -393,7 +426,8 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
     stroke: undefined as ReturnType<typeof petReaction> | undefined,
     feather: undefined as FeatherResponse | undefined,
     playTargets: [null,null] as (Vec3 | null)[], playTime: 0, playId: -1,
-    turnElapsed: 0, turnDuration: 0, turnFrom: 0, turnAngle: 0,
+    startArc: undefined as CatPassage['bend'],
+    turnElapsed: 0, turnDuration: 0, turnFrom: 0, turnAngle: 0, joinedTrail: false, doorScan: 0,
     bowlStepHeading: undefined as number | undefined,
     turnFeet: [] as Vec3[], turnNeutral: [] as Vec3[], turnLeg: -1,
     turnSoles: [] as number[][], turnHead: 0, turnSpineHeight: 0, turnCrouch: 0,
@@ -401,9 +435,9 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
     napUpright: [] as NapFoot[], napTucked: [] as NapFoot[], napSeated: false, napSitTime: 0, napReadyToSit: false, napStretch: false,
     turnSpineYaw: [0,0], turnOverlap: 0, launchStarted: false, launchFeet: [] as Vec3[], launchSoles: [] as number[][],
     landingPending: false, launchFromLanding: false, standingPending: false, launchFromStanding: false, launchDistance: 0, launchStride: WALK_STRIDE, launchPhase: 0, launchHeight: 0, walkStride: WALK_STRIDE, walkOffset: 0,
-    gait: 'walk' as CatGait, sprintReserve: 0, gallopReach: 0, gaitSpeed: 0, sprintTail: 0, tailRise: 0, tailHold: 0, tailBrace: undefined as Spring | undefined, skid: undefined as CatSkid | undefined, skidTravel: [0, 0], stopLift: 0, gazeHeight: undefined as number | undefined, stopFrom: 0, stopPaws: undefined as StopPaw[] | undefined, stopTrace: undefined as Vec3[] | undefined, brake: undefined as Spring | undefined, tailSwing: undefined as Spring | undefined, gaitContacts: [] as (Vec3 | null)[], gaitPadHeadings: [] as number[],
+    gait: 'walk' as CatGait, sprintReserve: 0, gallopReach: 0, gaitSpeed: 0, entrySpeed: 0, sprintTail: 0, tailRise: 0, tailHold: 0, tailBrace: undefined as Spring | undefined, skid: undefined as CatSkid | undefined, wallTuck: 0, skidTravel: [0, 0], skidSpin: [0, 0], skidLoad: [0, 0], nextPuff: 0, scrabble: 0, stopLift: 0, gazeHeight: undefined as number | undefined, stopFrom: 0, stopPaws: undefined as StopPaw[] | undefined, stopTrace: undefined as Vec3[] | undefined, brake: undefined as Spring | undefined, tailSwing: undefined as Spring | undefined, gaitContacts: [] as (Vec3 | null)[], gaitPadHeadings: [] as number[],
     pushFeet: [] as Vec3[], pushHeading: 0, pushSoles: [] as number[][], landingFeet: [] as Vec3[],
-    pawLifts: [] as number[],
+    pawLifts: [] as number[], driftTime: 0, slideHold: 0, sharpSlip: 0, slideUntil: 0, stopSlide: false,
     stopFeet: [] as { from: Vec3; to: Vec3; seatAnchor?: Vec3; seatTarget?: Vec3; yaw: number; turn: number; delay: number }[], stopTime: 0,
     driveStep: undefined as { paw: number; from: Vec3; to: Vec3; time: number; loaded: boolean; reference?: Vec3 } | undefined,
     gaitSwings: [] as ({ from: Vec3; elapsed: number; landing?: Vec3; earlyLift?: boolean; carried?: boolean; gait?: CatGait; clearance?: number; handover?: number; release?: { offset: Vec3; duration: number } } | null)[],
@@ -442,9 +476,9 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
       const old = previous.segments![i];
       return old.name === segment.name && old.interactivePet === segment.interactivePet && old.duration === segment.duration && old.loop === segment.loop && old.reverse === segment.reverse;
     });
-    const changed = previous.activityKey !== activityKey || !sameSegments || previous.travel !== travel || movedHome || !!recoveryPosition;
+    const changed = previous.activityKey !== activityKey || previous.previewHeading !== previewHeading || !sameSegments || previous.travel !== travel || movedHome || !!recoveryPosition;
     const id = changed ? ++nextCommandRevision : previous.id;
-    commandRevision.current = { id, activityKey, segments, travel, homeAnchor };
+    commandRevision.current = { id, activityKey, previewHeading, segments, travel, homeAnchor };
     // Publish one complete snapshot. Separate read/modify/write effects can
     // overwrite a new movement revision with an older drawing-thread snapshot.
     const moving=changed && frame.ready && !frame.sourceJump && !frame.routeLegs.length
@@ -457,8 +491,8 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
     if (activityKey?.startsWith('trail-') && nextTravel?.apartment && nextTravel.legs?.length) {
       nextTravel = packTrail(nextTravel);
     }
-    command.value = { id, reportPosition, captureTrailContacts, stopTrail, holdLanding: !!holding, homeAnchor, initialPosition, activityKey, commandAttention, bowlTarget, segments, travel: nextTravel, world, active, reduceMotion, rugSurfaces, recoveryPosition, steering };
-  }, [activityKey, active, captureTrailContacts, command, commandAttention, bowlTarget, homeAnchor, initialPosition, reportPosition, stopTrail, trailAnchor, reduceMotion, rugSurfaces, segments, state, travel, world]);
+    command.value = { request: { id, reportPosition, captureTrailContacts, stopTrail, previewHeading, holdLanding: !!holding, homeAnchor, initialPosition, activityKey, commandAttention, bowlTarget, segments, travel: nextTravel, world, active, reduceMotion, rugSurfaces, recoveryPosition, steering } };
+  }, [activityKey, active, captureTrailContacts, command, commandAttention, bowlTarget, homeAnchor, initialPosition, reportPosition, stopTrail, trailAnchor, previewHeading, reduceMotion, rugSurfaces, segments, state, travel, world]);
   const clips = useMemo(() => {
     if (!animator)
       return {};
@@ -474,41 +508,63 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
     [asset, nameComponentManager, clips]);
   // The frame state is republished through JSI on every tick. Keep the
   // immutable, densely sampled apartment route out of that transfer.
-  const trailRoute = useSharedValue<{
-    id: number; routeLegs: CatMotionLeg[]; routePath: Vec3[]; encodedLegs: string;
-  } | undefined>(undefined);
+  const trailRoute = useSharedValue<RenderRoute | undefined>(undefined);
   const deferredIdle = useSharedValue(0);
   const household = readFloor?.();
   const passageMap = useMemo(() => household && catPassageMap(household), [household]);
-  const alternate = useSharedValue<{
-    id: number; join?: number; sampledAt?: number; revision?: number; occupants?: Vec3[]; packed?: string; path: Vec3[]; duration: number; legs?: CatMotionLeg[]; paces?: number[]; ramp?: number;
-  } | undefined>(undefined);
+  const alternate = useSharedValue<{ route?: {
+    id: number; join?: number; revision?: number; occupants?: Vec3[]; packed?: string; path: Vec3[]; duration: number; legs?: CatMotionLeg[]; paces?: number[]; ramp?: number;
+  } }>({});
   // A full grid search stays on JS. Discard its result if the cat has
   // moved or a new command has taken over before the next render.
-  const searchHistory = useMemo((): { last?: { id: number; time: number; positions: Vec3[] } } => ({}), []);
+  const searchHistory = useMemo((): {
+    last?: { id: number; time: number; revision: number; positions: Vec3[] };
+    decoded?: { id: number; revision: number; legs: CatMotionLeg[] };
+  } => ({}), []);
+  // Even a failed search tells us whether the next footfall is far
+  // enough ahead. Keep this separate from the last successful route.
+  const searchClock = useSharedValue({ searchId: -1, sampledAt: -1 });
   const planAround = useCallback((id: number, from: Vec3, goal: Vec3, others: Vec3[],
     trail?: { legs: CatMotionLeg[] | string; elapsed: number; revision: number; moving?: boolean }) => {
     // Reading the published route keeps the render callback stable across
     // commands. Capturing travel here rebuilt the entire pose worklet on
     // every start and stop, including in rooms without any other actors.
     if (!household) return;
-    const { id: current, travel, world } = command.value;
+    const { id: current, travel, world } = command.value.request;
     if (current !== id || !travel || !world) return;
     if (trail) {
       // Give an approaching walker space for the next step. A distant
       // reservation is advisory and must not seal the entire room.
-      const lanes = trafficLanes?.value;
       // JS may pick up the request several strides later. Solve from the
       // current clock and occupants, and discard work for an obsolete path.
-      const currentFrame = state.value;
-      if (currentFrame.id !== id || currentFrame.detours !== trail.revision || currentFrame.roomComplete) return;
+      const frame = state.value;
+      if (frame.id !== id || frame.detours !== trail.revision || frame.roomComplete) return;
+      // Read the clock once. Shared values may advance during a long
+      // search and must not make an old answer look freshly sampled.
+      const currentFrame = { expressionTime: frame.expressionTime, position: frame.position,
+        elapsed: frame.elapsed, passage: frame.passage, joinLead: frame.joinLead,
+        heading: frame.heading, routeDuration: frame.routeDuration };
+      // Requests queued while JS was solving can all arrive on the same
+      // render tick. Only solve once for that pose and route revision.
+      const previous = searchHistory.last;
+      if (previous?.id === id && previous.revision === trail.revision && previous.time === currentFrame.expressionTime) return;
       const scenePoint = (p: Vec3) => apartmentOffset ? translated(p, apartmentOffset) : p;
-      if (lanes && lanes.length >= 3) others = [lanes[0], lanes[1], lanes[2]];
-      const legs: CatMotionLeg[] = typeof trail.legs === 'string' ? JSON.parse(trail.legs) : trail.legs;
+      // Copy the short forecast out of Worklets Core. Every candidate
+      // samples these coordinates repeatedly, often hundreds of times.
+      const shared = trafficLanes?.value;
+      const lanes = shared && Array.from({ length: shared.length }, (_,i): Vec3 => {
+        const p = shared[i];
+        return [p[0], p[1], p[2]];
+      });
+      if (lanes && lanes.length >= 3) others = lanes.slice(0,3);
+      const cached = searchHistory.decoded;
+      const legs: CatMotionLeg[] = typeof trail.legs !== 'string' ? trail.legs
+        : cached?.id === id && cached.revision === trail.revision ? cached.legs : JSON.parse(trail.legs);
+      if (typeof trail.legs === 'string') searchHistory.decoded = { id, revision: trail.revision, legs };
       // A second reply can overwrite a floor pass just before its footfall.
       // Keep that join for nearby encounters. Distant forecasts and jump
       // approaches benefit from the latest prediction of the landing area.
-      const pending = alternate.value;
+      const pending = alternate.value?.route;
       if (pending?.id === id && pending.revision === trail.revision && !legs.some(leg => leg.kind === 'hop')) {
         const here = scenePoint(currentFrame.position);
         if (others.some(p => Math.hypot(p[0]-here[0], p[2]-here[2]) < 1.6 * CAT_GALLOP_SPEED)) return;
@@ -521,8 +577,7 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
       // When a resident changes direction beside a takeoff, keep their
       // last step clear too. Otherwise the next search can switch back
       // into the same occupied approach as soon as they move one paw.
-      const previous = searchHistory.last;
-      searchHistory.last = { id, time: currentFrame.expressionTime, positions: others };
+      searchHistory.last = { id, revision: trail.revision, time: currentFrame.expressionTime, positions: others };
       if (moving && previous?.id === id && currentFrame.expressionTime - previous.time < 1.2 &&
           legs.some(l => l.kind === 'hop')) {
         others.forEach((p, i) => {
@@ -587,6 +642,7 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
               Math.hypot(next[i][0]-p[0],next[i][2]-p[2]) > .25 && enteringTrailDoor(here, p, next[i]))) return;
         }
       }
+      const movingDetour = movingDetourSearch(household, legs, elapsed, apartmentOffset, world);
       if (lanes && meeting) {
         const then = residentsAt(lanes, meeting);
         if (then.some((q, i) => Math.hypot(q[0]-others[i][0], q[2]-others[i][2]) >= .18)) {
@@ -596,12 +652,12 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
           const approach = catMotionTiming(legs, elapsed);
           const sweep = legs[approach.index + 1]?.kind === 'hop' && approach.actionDuration - approach.actionTime < 3;
           const obstacles = sweep ? [...then, ...residentsAt(lanes, meeting / 2), ...others] : then;
-          detour = movingDetour(household, legs, elapsed, obstacles, apartmentOffset, world, joinLead, lanes);
+          detour = movingDetour(obstacles, joinLead, lanes);
           if (detour && trailMeeting(detour.legs, 0, lanes, scenePoint, joinLead) !== undefined) detour = undefined;
           // If that pass is blocked, go around the places people reach later
           // instead of every step on the way there. Take the quicker route.
           if (!detour) for (const seconds of [TRAIL_LOOKAHEAD, 3]) {
-            const route = movingDetour(household, legs, elapsed, residentsAt(lanes, seconds), apartmentOffset, world, joinLead);
+            const route = movingDetour(residentsAt(lanes, seconds), joinLead);
             if (route && (!detour || route.duration < detour.duration) &&
                 trailMeeting(route.legs, 0, lanes, scenePoint, joinLead) === undefined) detour = route;
           }
@@ -609,27 +665,43 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
         }
       }
       detour ??= moving
-        ? movingDetour(household, legs, elapsed, upcoming, apartmentOffset, world, lead)
+        ? movingDetour(upcoming, lead)
         : catTrailDetour(household, legs, trail.moving ? currentFrame.elapsed : trail.elapsed,
           trail.moving ? currentFrame.position : from, upcoming, apartmentOffset, world.catScale, world);
-      // A walker can vacate the side aisle while the cat turns in place.
-      // Only count that space if the pivot lasts the full forecast time.
-      // The first stride still checks live occupants on every frame.
-      if (!detour && approachOccupants && lanes) {
+      // Before backtracking around furniture, check whether the side
+      // aisle will clear while the cat pivots for a different takeoff.
+      if (approachOccupants && lanes) {
+        const pivot = (route: NonNullable<typeof detour>) => {
+          const [a,b] = route.path;
+          if (!b || route.legs[0]?.kind !== 'walk') return 0;
+          const angle = Math.atan2(b[0]-a[0], b[2]-a[2]) - currentFrame.heading;
+          return detourTurnDuration(Math.atan2(Math.sin(angle), Math.cos(angle)), route.legs);
+        };
+        const turn = detour ? pivot(detour) : 0;
         const pivotTime = .4;
         const after = residentsAt(lanes, pivotTime);
-        if (after.some((p,i) => Math.hypot(p[0]-others[i][0],p[2]-others[i][2]) > .18)) {
+        if ((!detour || turn >= catTurnDuration(Math.PI / 2)) &&
+            after.some((p,i) => Math.hypot(p[0]-others[i][0],p[2]-others[i][2]) > .18)) {
           const route = catTrailDetour(household, legs, elapsed, currentFrame.position,
             [...after, ...approachOccupants], apartmentOffset, world.catScale, world);
-          if (route && route.path.length > 1 && route.legs[0]?.kind === 'walk') {
-            const [a,b] = route.path;
-            const angle = Math.atan2(b[0]-a[0], b[2]-a[2]) - currentFrame.heading;
-            if (detourTurnDuration(Math.atan2(Math.sin(angle), Math.cos(angle)),route.legs) >= pivotTime) detour = route;
-          }
+          // The paws must stay planted for the full forecast. The first
+          // stride still checks live occupants on every frame.
+          const wait = route ? pivot(route) : 0;
+          if (route && wait >= pivotTime && (!detour || wait + route.duration < turn + detour.duration)) detour = route;
         }
       }
       if (!detour && foresight && lead > currentFrame.joinLead)
-        detour = movingDetour(household, legs, elapsed, upcoming, apartmentOffset, world, currentFrame.joinLead);
+        detour = movingDetour(upcoming, currentFrame.joinLead);
+      // Avoid doubling back into a yielding resident's next step. A
+      // short retry keeps a forward pass open while both move aside.
+      if (detour && !moving && lanes && (currentFrame.passage?.held ?? 0) < .45 &&
+          detour.duration > currentFrame.routeDuration - elapsed + 1.6 &&
+          detour.legs.every(leg => leg.kind === 'walk' && !leg.supportId && !leg.animation)) {
+        const here = scenePoint(currentFrame.position);
+        const next = residentsAt(lanes, 1);
+        if (others.some((q,i) => Math.hypot(q[0]-here[0],q[2]-here[2]) < 1.6 &&
+            Math.hypot(next[i][0]-here[0],next[i][2]-here[2]) > 1.8)) return;
+      }
       // A passer can vacate the aisle before a full reversal finishes.
       // Give a forward route one more chance before turning back.
       if (detour && !moving && lanes && !approachOccupants && nearTrailDoor(scenePoint(currentFrame.position)) &&
@@ -652,24 +724,31 @@ function useCatFrameInputs({ stopTrail, trailAnchor, initialHeading, viewport, r
         // Recheck before taking a long loop, even across a floor pivot.
         // Allow extra time for the final stop and keep jump approaches.
         const margin = detour.legs.length === 1 ? .8 : .45;
-        if (meeting > margin && delay + detour.duration > currentFrame.routeDuration - elapsed + 1.6 &&
+        // Late predictions can send the cat all the way around a
+        // crossing that will clear before the far end of that loop.
+        const cost = delay + detour.duration - (currentFrame.routeDuration - elapsed);
+        if ((meeting > margin && cost > 1.6 || currentFrame.joinLead > .16 && cost > TRAIL_LOOKAHEAD) &&
             detour.legs.every(leg => leg.kind === 'walk' && !leg.supportId && !leg.animation)) return;
         const blocked = trailMeeting(detour.legs, 0, lanes, scenePoint, delay);
         if (blocked !== undefined && (nearTrailDoor(scenePoint(currentFrame.position)) ||
             delay + blocked <= meeting + .32)) return;
       }
-      if (detour) alternate.value = { id, sampledAt: currentFrame.expressionTime, revision: trail.revision, occupants: expected, ...packTrail(detour) };
+      if (detour) alternate.value = { route: { id, revision: trail.revision, occupants: expected, ...packTrail(detour) } };
       return;
     }
     const raw = catFloorRoute(household, from, goal, others);
     if (!raw) return;
     const path = catPacedPath(apartmentOffset ? raw.map(p => translated(p, apartmentOffset, -1)) : raw, world.catScale);
-    alternate.value = { id, path, ...catWalkTiming(path, world.catScale, travel.gait, undefined, travel.through) };
+    alternate.value = { route: { id, path, ...catWalkTiming(path, world.catScale, travel.gait, undefined, travel.through) } };
   }, [alternate, apartmentOffset, command, household, searchHistory, state, trafficLanes]);
-  const replan = useMemo(() => Worklets.createRunOnJS(planAround), [planAround]);
+  const replan = useMemo(() => Worklets.createRunOnJS((...args: Parameters<typeof planAround>) => {
+    const sampledAt = state.value.expressionTime;
+    planAround(...args);
+    if (args[4]?.moving) searchClock.value = { searchId: args[0], sampledAt };
+  }), [planAround, searchClock, state]);
   return useMemo(() => ({
-    viewport, deferredIdle, trailRoute, alternate, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, muscles, notify, trailContacts, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig
-  }), [viewport, deferredIdle, trailRoute, alternate, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, muscles, notify, trailContacts, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
+    viewport, deferredIdle, trailRoute, alternate, searchClock, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, muscles, notify, approachingDoor, approachingFlag, trailContacts, skidContact, skidTrack, turnLift, crossing, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig
+  }), [viewport, deferredIdle, trailRoute, alternate, searchClock, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, muscles, notify, approachingDoor, approachingFlag, trailContacts, skidContact, skidTrack, turnLift, crossing, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig]);
 }
 
 export function NativeCatActor(props: Props) {
@@ -682,7 +761,7 @@ export function NativeCatActor(props: Props) {
 // Keep the physics worklet outside React's render graph. Only rebuild its
 // closure when bindings change, never for a new frame of muscle history.
 function createCatFrame({
-  viewport, deferredIdle, trailRoute, alternate, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, muscles, notify, trailContacts, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig
+  viewport, deferredIdle, trailRoute, alternate, searchClock, replan, passageMap, trafficLanes, apartmentOffset, windowLeaf, petting, featherTouch, featherPosition, animationTimeValue, animator, clips, command, ears, propGroups, scene, entity, frontLegs, hangingBall, floorToy, muscles, notify, approachingDoor, approachingFlag, trailContacts, skidContact, skidTrack, turnLift, crossing, pawPositions, plantLeaf, positionValue, pressure, rockingMotion, recoveryJoints, state, supportingPaws, tail, transformManager, turningRig
 }: ReturnType<typeof useCatFrameInputs>) {
   return ({ timeSinceLastFrame }: {
     timeSinceLastFrame: number;
@@ -690,9 +769,10 @@ function createCatFrame({
     'worklet';
     if (!entity || !animator)
       return;
-    const snapshot = command.value;
+    const snapshot = command.value.request;
+    if (!snapshot) return; // Fast Refresh may retain the previous command format until the effect runs.
     const request = snapshot.id !== state.value.id && snapshot.travel?.packed
-      ? { ...snapshot, travel: { ...snapshot.travel, ...JSON.parse(snapshot.travel.packed) } as NativeTravel }
+      ? { ...snapshot, travel: { ...snapshot.travel, ...unpackTrail(snapshot.travel.packed) } as NativeTravel }
       : snapshot;
     if (!request.active && state.value.ready)
       return;
@@ -718,11 +798,21 @@ function createCatFrame({
     }
     if (deferredIdle.value) deferredIdle.value = 0;
     const frameState = { ...state.value };
-    const savedRoute = trailRoute.value;
+    // Shared arrays are native proxies. A long run can cross the JSI
+    // boundary hundreds of times just looking up distances. Reuse the
+    // plain arrays on the render runtime. The shared copy remains valid
+    // when a second actor takes the slot or the renderer is replaced.
+    const runtime = typeof global === 'undefined' ? undefined : global;
+    const sharedRoute = trailRoute.value;
+    const savedRoute = sharedRoute && runtime?.__brainPetCatRoute?.id === sharedRoute.id
+      ? runtime.__brainPetCatRoute : sharedRoute;
     if (savedRoute && savedRoute.id === request.id) {
       frameState.routeLegs = savedRoute.routeLegs;
-      frameState.routePath = savedRoute.routePath;
-    } else if (savedRoute) trailRoute.value = undefined;
+      frameState.routePath = savedRoute.routePath ?? savedRoute.routeLegs[0].path;
+    } else if (savedRoute) {
+      if (runtime?.__brainPetCatRoute === savedRoute) runtime.__brainPetCatRoute = undefined;
+      trailRoute.value = undefined;
+    }
     // Undo the presentation transform before reading the previous planted
     // paws. IK, navigation and gesture callbacks all use the local room.
     const localPoint = (p: Vec3) => apartmentOffset ? translated(p, apartmentOffset, -1) : p;
@@ -754,12 +844,18 @@ function createCatFrame({
     const newCommand = frameState.id !== request.id;
     const oldSegmentIndex = frameState.index;
     if (newCommand) {
+      frameState.joinedTrail = false;
+      frameState.driftTime = frameState.slideHold = frameState.sharpSlip = 0;
+      frameState.slideUntil = 0;
+      frameState.stopSlide = false;
       frameState.passage = undefined;
       frameState.scanAt = frameState.retryAt = 0;
+      frameState.joinLead = .16;
+      frameState.lastSample = -1;
       frameState.detours = 0;
       frameState.detourOrigin = undefined;
       frameState.localDetours = 0;
-      alternate.value = undefined;
+      alternate.value = {};
       if (request.recoveryPosition) frameState.position = request.recoveryPosition;
       const floorCommand=!request.travel?.jump && !request.travel?.legs?.length
         && !request.travel?.bed && !request.travel?.bathroom
@@ -795,6 +891,7 @@ function createCatFrame({
         : undefined;
       const renderedElapsed = frameState.elapsed;
       frameState.id = request.id;
+      frameState.startArc = undefined;
       frameState.lookCycle=-1;
       frameState.elapsed = napElapsed ?? reversedElapsed ?? request.travel?.elapsed ?? 0;
       frameState.idleOffset = 0;
@@ -986,6 +1083,22 @@ function createCatFrame({
                 frameState.turnFrom = frameState.heading;
                 frameState.turnAngle = angle;
                 frameState.turnDuration = catTurnDuration(angle);
+                // A return sprint can start facing back along the last
+                // straight. Quicken the same planted diagonal steps on
+                // clear floor. Give nearby residents time to step aside.
+                let quickStart = false;
+                if (frameState.floorOnlyTrail && (floorLeg?.trailLength ?? 0) > 1 && floorLeg?.gait === 'run') {
+                  const start = scenePoint(frameState.position);
+                  const lanes = trafficLanes?.value;
+                  quickStart = true;
+                  for (let i=0; lanes && i<3 && i<lanes.length; i++) {
+                    const dx = lanes[i][0]-start[0], dz = lanes[i][2]-start[2];
+                    // A resident well behind the first stride cannot
+                    // block the takeoff. Still reserve the pivot itself.
+                    if (Math.hypot(dx,dz) < 2 && dx*Math.sin(facing)+dz*Math.cos(facing) > -1) quickStart = false;
+                  }
+                  if (quickStart) frameState.turnDuration = .13 + .285*Math.abs(angle)/Math.PI;
+                }
                 const turningAfterStretch = napSegment?.name === 'jumpOff' && frameState.clip === clips.wakeStretch?.index;
                 if (journey.jump && !continuingJump && (turningAfterStretch || napSegment?.name === 'jumpOn' && frameState.position[1] <= FLOOR_Y+.001)) {
                   frameState.preparedJump = true;
@@ -993,9 +1106,26 @@ function createCatFrame({
                   frameState.routeDuration = (1-CAT_JUMP_PREPARE)*frameState.jumpDuration;
                 }
                 if (next && !alignFirst && !journey.bed && !journey.jump && !frameState.standingPending) {
-                  frameState.turnOverlap = Math.min(.20, frameState.turnDuration * .14, (floorLeg?.duration ?? journey.duration) * .4);
+                  // Start loading the acceleration ramp on the last
+                  // diagonal. The first paw still launches from its anchor.
+                  frameState.turnOverlap = Math.min(quickStart ? .33 : .22, frameState.turnDuration * (quickStart ? .86 : .14),
+                    (floorLeg?.duration ?? journey.duration) * .4);
+                  if (quickStart && passageMap && frameState.turnOverlap > frameState.turnDuration * .5)
+                    frameState.startArc = departureArc(frameState.routeLegs, passageMap, apartmentOffset,
+                      frameState.turnFrom, angle, request.world?.catScale ?? 1);
+                  // The checked departure arc already carries the first
+                  // diagonal sideways. Start its clock during that push.
+                  if (frameState.startArc) {
+                    // Give near reversals more time to bring the hips
+                    // around. Leave the launch cadence on shorter cuts alone.
+                    const reversal = catLaunchBlend((Math.abs(angle) - 5*Math.PI/6) / (Math.PI/6));
+                    frameState.turnDuration *= 1.20 + .11*reversal;
+                    frameState.turnOverlap = Math.min(frameState.turnDuration*.96, (floorLeg?.duration ?? journey.duration)*.4);
+                  }
+                  const strideDistance = WALK_STRIDE * (request.world?.catScale ?? 1) * 1.1;
                   let distance = 0;
-                  for (let i = 1; i < route.path.length; i++) distance += Math.hypot(...route.path[i].map((v, k) => v - route.path[i - 1][k]));
+                  for (let i = 1; i < route.path.length && distance < strideDistance; i++)
+                    distance += Math.hypot(...route.path[i].map((v, k) => v - route.path[i - 1][k]));
                   // Small journeys use smaller first steps, rather than a
                   // full stride that would overshoot their destination.
                   frameState.walkStride = Math.min(WALK_STRIDE, distance / ((request.world?.catScale ?? 1) * 1.1));
@@ -1012,15 +1142,16 @@ function createCatFrame({
         frameState.position = request.recoveryPosition ?? (!frameState.ready && request.initialPosition ? request.initialPosition : request.world.home);
       }
       if (!request.travel && request.world && Math.abs(frameState.position[1] - FLOOR_Y) < .04
-        && ['ballToss', 'yarnRoll', 'featherChase', 'box1', 'box2', 'dance', 'excited', 'petLean', 'eating'].includes(request.segments[0]?.name)) {
+        && (request.previewHeading !== undefined || ['ballToss', 'yarnRoll', 'featherChase', 'box1', 'box2', 'dance', 'excited', 'petLean', 'eating'].includes(request.segments[0]?.name))) {
         // Present the flank to the camera so the large head doesn't hide
         // the back and belly. The petting loops turn the face back to us.
         const sideView = request.segments[0].interactivePet;
-        const yaw = ROOM_VIEW_HEADING - (sideView ? 1.20 : 0) - frameState.heading;
+        const preview = request.previewHeading !== undefined;
+        const yaw = (request.previewHeading ?? (ROOM_VIEW_HEADING - (sideView ? 1.20 : 0))) - frameState.heading;
         const delta = Math.atan2(Math.sin(yaw), Math.cos(yaw));
-        if (Math.abs(delta) > (sideView ? .08 : Math.PI / 3)) {
+        if (Math.abs(delta) > (preview ? .35 : sideView ? .08 : Math.PI / 3)) {
           // Keep the nearer cheek visible and use the normal paw-stepping turn.
-          const turn = sideView ? delta : delta - Math.sign(delta) * Math.PI / 6;
+          const turn = preview || sideView ? delta : delta - Math.sign(delta) * Math.PI / 6;
           if (request.reduceMotion) frameState.heading += turn;
           else {
             frameState.turnFrom = frameState.heading;
@@ -1033,14 +1164,18 @@ function createCatFrame({
     }
     // A delayed command frame includes time spent in the previous pose.
     // Avoid skipping the initial weight shift when the renderer was busy.
-    if (newCommand && elapsed > .05 && (request.travel?.legs?.[0]?.animation === 'crawl' || request.commandAttention?.trailFinish))
+    if (newCommand && elapsed > .05 && (frameState.turnOverlap || request.travel?.legs?.[0]?.animation === 'crawl' || request.commandAttention?.trailFinish))
       elapsed = 1 / 60;
     const onTrail = !!request.activityKey?.startsWith('trail-');
     // Keep wall time down to 8 rendered frames/s and subdivide the
     // traffic sweep below. Still cap long pauses and startup frames.
     const liveTrail = onTrail && request.travel?.apartment && !request.reduceMotion &&
       (!newCommand || frameState.ready && elapsed <= 1 / 8);
-    const deltaSeconds = request.active ? Math.min(liveTrail ? 1 / 8 : 1 / 15, Math.max(0, elapsed)) : 0;
+    // A long upload frame on replay can skip a whole diagonal of the
+    // opening pivot. Keep the checked arc and the stepping clock together.
+    const openingTurn = frameState.startArc && frameState.turnElapsed < frameState.turnDuration;
+    const frameLimit = openingTurn && elapsed > .05 ? 1 / 30 : liveTrail ? 1 / 8 : 1 / 15;
+    const deltaSeconds = request.active ? Math.min(frameLimit, Math.max(0, elapsed)) : 0;
     frameState.expressionTime+=deltaSeconds;
     if(!Number.isFinite(frameState.noticeTime))frameState.noticeTime=2;
     if(frameState.noticeId!==request.commandAttention?.id) {
@@ -1050,7 +1185,14 @@ function createCatFrame({
       frameState.noticeTime=!attention ? 2 : attention.trailFinish ? 0 : Math.max(0,(Date.now()-attention.issuedAt)/1000);
     }
     frameState.noticeTime=Math.min(2,frameState.noticeTime+deltaSeconds);
-    const pending = alternate.value;
+    const sample = searchClock.value;
+    if (sample.searchId === request.id && sample.sampledAt > frameState.lastSample) {
+      frameState.lastSample = sample.sampledAt;
+      const age = frameState.expressionTime - deltaSeconds - sample.sampledAt;
+      // Leave another 40 ms for publication on a slow frame.
+      frameState.joinLead = age <= .16 ? .16 : Math.min(.55, age + .04);
+    }
+    const pending = alternate.value?.route;
     let rerouted = false;
     if (pending) {
       const start = pending.path[0];
@@ -1060,30 +1202,23 @@ function createCatFrame({
         (pending.revision === undefined || pending.revision === frameState.detours);
       // The next planted foot can be several frames away. Only read the
       // full route at that footfall, or to check a moved resident.
-      const early = join !== undefined && frameState.elapsed + .001 < join && frameState.passage?.speed !== 0;
+      const early = join !== undefined && frameState.elapsed < join && frameState.passage?.speed !== 0;
       const moved = (q: Vec3, i: number) => {
         const now = lanes?.[i];
         return !now || Math.hypot(q[0]-now[0], q[2]-now[2]) >= .18;
       };
       const alternative = pending.packed && valid && (!early || pending.occupants?.some(moved))
-        ? { ...pending, ...JSON.parse(pending.packed) } as typeof pending
+        ? { ...pending, ...unpackTrail(pending.packed) } as typeof pending
         : pending;
-      // Measure from when JS sampled the scene. Delays before dispatch
-      // don't count, and waiting for the selected footfall doesn't either.
-      if (valid && alternative.sampledAt !== undefined && alternative.sampledAt !== frameState.lastSample) {
-        frameState.lastSample = alternative.sampledAt;
-        const age = frameState.expressionTime - deltaSeconds - alternative.sampledAt;
-        frameState.joinLead = age <= .16 ? .16 : Math.min(.55, age + .04);
-      }
       if (alternative.occupants) for (let i = 0; i < alternative.occupants.length; i++) {
         const q = alternative.occupants[i], now = lanes?.[i];
         if (!now || moved(q,i) &&
             (join === undefined || !alternative.legs?.length || !clearsMovedResident(alternative.legs[0],localPoint(now)))) valid = false;
       }
       const waiting = valid && early;
-      if (!waiting) alternate.value = undefined;
+      if (!waiting) alternate.value = {};
       if (valid && !waiting && (join !== undefined
-          ? frameState.elapsed + .001 >= join && frameState.elapsed - join <= .101 && frameState.passage?.speed !== 0
+          ? frameState.elapsed >= join && frameState.elapsed - join <= .101 && frameState.passage?.speed !== 0
           : frameState.passage?.speed === 0 && Math.hypot(start[0]-frameState.position[0], start[2]-frameState.position[2]) < .001)) {
         rerouted = true;
         frameState.routePath = alternative.path;
@@ -1126,10 +1261,15 @@ function createCatFrame({
     }
     const turning = frameState.turnElapsed < frameState.turnDuration;
     const turnRemaining = frameState.turnDuration - frameState.turnOverlap - frameState.turnElapsed;
+    const sprintDeparture = frameState.floorOnlyTrail && frameState.turnOverlap > frameState.turnDuration * .5;
     if (turning) {
       frameState.turnElapsed = Math.min(frameState.turnDuration, frameState.turnElapsed + deltaSeconds);
       const t = frameState.turnElapsed / frameState.turnDuration;
-      frameState.heading = frameState.turnFrom + catTurnPose(frameState.turnAngle, t).heading;
+      // On a running departure load the first diagonal and ease out
+      // through the push. Keep the two foot lifts on their own clock.
+      frameState.heading = frameState.turnFrom + (sprintDeparture
+        ? frameState.turnAngle*(frameState.startArc ? turnTravel(t) : catLaunchBlend((t-.05)/.91))
+        : catTurnPose(frameState.turnAngle, t).heading);
     }
     let passage: ReturnType<typeof catPassage> | undefined;
     const travelStep = request.travel;
@@ -1139,7 +1279,23 @@ function createCatFrame({
         travelStep.brushSide === undefined && frameState.routePath.length > 1 &&
         frameState.elapsed < frameState.routeDuration && (Math.abs(frameState.position[1] - FLOOR_Y) < .04 || onTrail && frameState.routeLegs.length > 0);
     if (checkTraffic && passageMap && trafficLanes && frameState.routeLegs.length) {
-      const lanes = trafficLanes.value;
+      const shared = trafficLanes.value;
+      let lanes = shared;
+      // The sweep, forecast and diversion search read the same lane many
+      // times per frame. Unpack a nearby forecast once across the JSI boundary.
+      if (liveTrail && shared.length > 3) {
+        const here = scenePoint(frameState.position);
+        for (let i = 0; i < 3; i++) {
+          const resident = shared[i];
+          if (Math.hypot(resident[0]-here[0], resident[2]-here[2]) >= 6.7) continue;
+          lanes = [];
+          for (let j = 0, count = shared.length; j < count; j++) {
+            const p = shared[j];
+            lanes.push([p[0], p[1], p[2]]);
+          }
+          break;
+        }
+      }
       // Check the approach and the planted phase separately on a slow
       // frame. A single large step can skip the pre-takeoff traffic check.
       const steps = liveTrail && travelDelta > 1 / 30 ? Math.ceil(travelDelta * 30) : 1;
@@ -1161,7 +1317,7 @@ function createCatFrame({
         const now = frameState.expressionTime;
         let search = stopped && now >= frameState.retryAt && ((frameState.passage?.held ?? 0) >= .10 ||
           frameState.routeLegs.some(leg => leg.kind === 'hop'));
-        if (!stopped && !alternate.value && now >= frameState.scanAt) {
+        if (!stopped && !alternate.value?.route && now >= frameState.scanAt) {
           frameState.scanAt = now + .16;
           const here = scenePoint(frameState.position);
           for (let i = 0; i < 3; i++) {
@@ -1259,9 +1415,10 @@ function createCatFrame({
     let shelfLoad=0, landingLook=0, highTransfer=false, rebound=0, pushCompression=0, duck=0;
     // Seconds left before a drawn trail stops on the floor.
     let finishLeft = Infinity, strideLeft = Infinity;
-    let steer = 0, bank = 0, runningPhase:number|undefined, runningJump=false, runUp=false;
+    let finishPose: { position: Vec3; ahead: Vec3 } | undefined;
+    let steer = 0, bank = 0, cutAngle = 0, linkedBend = false, openSprint = false, runningPhase:number|undefined, runningJump=false, runUp=false;
     let routeAnimation: string | undefined;
-    let lookAhead: Vec3 | undefined;
+    let lookAhead: Vec3 | undefined, nextStride: number | undefined;
     let trailCanStop = false;
     let gazeAhead: Vec3 | undefined;
     if (journey?.path.length) {
@@ -1273,6 +1430,17 @@ function createCatFrame({
       }
       else if (frameState.routeLegs.length && !request.reduceMotion) {
         let sample = catMotionSample(frameState.routeLegs, frameState.elapsed);
+        // A late join has already covered part of the old line. The new
+        // curve can be slightly shorter. Give it only the distance left
+        // in this frame, without moving the paws off the checked path.
+        if (rerouted && pending?.join !== undefined) {
+          const gap = Math.hypot(sample.position[0]-previousPosition[0], sample.position[2]-previousPosition[2]);
+          const excess = gap - CAT_GALLOP_SPEED*deltaSeconds;
+          if (excess > 0) {
+            frameState.elapsed = Math.max(0, frameState.elapsed - excess/CAT_GALLOP_SPEED);
+            sample = catMotionSample(frameState.routeLegs, frameState.elapsed);
+          }
+        }
         // If a resident stepped into the next jump during flight, land
         // facing forward. Keep a separate pivot in case the lane reopens
         // before the planner can offer a new perch.
@@ -1292,7 +1460,8 @@ function createCatFrame({
             sample = catMotionSample(frameState.routeLegs, frameState.elapsed);
           }
         }
-        frameState.position = sample.position;
+        if (frameState.startArc && (rerouted || frameState.elapsed >= frameState.startArc.end)) frameState.startArc = undefined;
+        frameState.position = frameState.startArc ? arcPoint(sample.position,frameState.elapsed,frameState.startArc) : sample.position;
         // A release in flight must wait for paw contact. Stand up only
         // after leaving the narrow tunnel, never through the seat.
         // A cat held before takeoff still stands on its support.
@@ -1306,10 +1475,17 @@ function createCatFrame({
           trailLength=frameState.routeLegs[sample.index].trailLength;
           trailBend=sample.trailBend;
           steer=sample.steer;
+          nextStride=sample.nextStride;
           bank=sample.bank;
+          openSprint=sample.openSprint;
+          cutAngle=sample.cutAngle;
+          linkedBend=sample.linkedBend;
           const next=frameState.routeLegs[sample.index+1];
           runUp=!!next?.runningPush;
-          if (trailLength!==undefined && !next && !board && !journey?.through) finishLeft=frameState.routeDuration-frameState.elapsed;
+          if (trailLength!==undefined && !next && !board && !journey?.through) {
+            finishLeft = frameState.routeDuration-frameState.elapsed;
+            finishPose = sample;
+          }
           const remaining=sample.actionDuration-sample.actionTime;
           strideLeft=remaining;
           if(trailLength && next?.kind==='hop' && !next.turnDuration && next.path[1][1]-next.path[0][1]>1.55*scale)
@@ -1629,6 +1805,20 @@ function createCatFrame({
         bowlPivot = angle;
       }
     }
+    // Spread the turn along a wall over the last two braking steps.
+    // Keep full steering authority through the preceding sprint.
+    const finish = finishLeft < 1.05
+      ? frameState.routeLegs[frameState.routeLegs.length-1] : undefined;
+    const wallBrake = finish?.exitTurnTime && !finish.supportId;
+    // A reroute can last a full loop. Keep the compact gait while
+    // passing the resident, then release it on a checked open stretch.
+    let avoiding = frameState.localDetours > 0;
+    if (avoiding && openSprint && trafficLanes && (frameState.passage?.speed ?? 1) > .95) {
+      const here = scenePoint(frameState.position), lanes = trafficLanes.value;
+      avoiding = lanes.length < 3;
+      for (let i=0;i<3 && !avoiding;i++)
+        avoiding = Math.hypot(lanes[i][0]-here[0],lanes[i][2]-here[2]) < 1.03;
+    }
     const previousHeading=frameState.heading;
     const turn = Math.atan2(Math.sin(desiredHeading - frameState.heading), Math.cos(desiredHeading - frameState.heading));
     const steppingTurn = turnPhase !== undefined && routeAnimation !== 'sit';
@@ -1639,14 +1829,27 @@ function createCatFrame({
       // immediately during the speed ramp would twist the loaded paws.
       const landingStride = walking && (frameState.landingPending || frameState.launchFromLanding &&
         frameState.distance - frameState.launchDistance < frameState.launchStride * scale);
-      const steeringLimit=deltaSeconds*(trailBend===undefined ? 6 : 4.8);
+      // On a tight arc the tangent can rotate faster than the normal
+      // steering limit. If the hips are already out, let the shoulders
+      // keep up so the body doesn't straighten halfway through the slide.
+      const slip = frameState.skid?.yaw ?? 0;
+      const sliding = openSprint && !avoiding && trailBend !== undefined && slip*bank > 0
+        ? catLaunchBlend((Math.abs(slip)-.22)/.24)*catLaunchBlend((trailBend-1.6)/1.2) : 0;
+      // After a dropped frame the ordinary turn still follows elapsed
+      // time. Limit the extra shoulder lead to one 30 Hz stride sample.
+      const reversal = sliding*catLaunchBlend((Math.abs(slip)-.46)/.08);
+      const steeringLimit = deltaSeconds*(trailBend === undefined ? 6 : wallBrake && finishLeft < .75 ? 3.65 : 4.8)
+        + (2.45*sliding + 1.15*reversal)*Math.min(deltaSeconds,1/30);
       const maxTurn = landingStride ? Math.min(steeringLimit, 2.5*moved/scale) : steeringLimit;
-      const settle = 1 - Math.exp(-deltaSeconds * 14);
+      // On a loaded reversal the exit tangent can outrun the ordinary
+      // heading filter. Catch up before the rear paws regain traction.
+      const response = 14 + 10*reversal;
+      const settle = 1 - Math.exp(-deltaSeconds * response);
       // The aim keeps moving during a frame. Taking its final value for the
       // whole frame swings the chest into a bend early at low display rates.
       const sweep = trailBend !== undefined && frameState.trailAim !== undefined && deltaSeconds > 0
         ? Math.atan2(Math.sin(desiredHeading-frameState.trailAim),Math.cos(desiredHeading-frameState.trailAim)) : 0;
-      const early = sweep ? sweep * (settle/(deltaSeconds*14) - 1 + settle) : 0;
+      const early = sweep ? sweep * (settle/(deltaSeconds*response) - 1 + settle) : 0;
       frameState.heading += Math.max(-maxTurn, Math.min(maxTurn, turn * settle - early));
     }
     frameState.trailAim = trailBend !== undefined && jumpHeading === undefined ? desiredHeading : undefined;
@@ -1756,12 +1959,37 @@ function createCatFrame({
     // Trade the last gallop flights for footfalls placed along the braking
     // path. A slower suspension would leave the cat hanging in the air.
     if (!trailSprint || finishLeft===Infinity) frameState.stopPaws = frameState.stopTrace = undefined;
+    if (approachingDoor && (newCommand || frameState.expressionTime >= frameState.doorScan)) {
+      frameState.doorScan = frameState.expressionTime + .16;
+      const door = onTrail && !request.stopTrail && !request.reduceMotion && apartmentOffset &&
+        frameState.routeLegs.length === 1 && frameState.elapsed < frameState.routeDuration
+        ? trailDoorAhead(frameState.routeLegs[0], frameState.elapsed, apartmentOffset) : 0;
+      if (door !== approachingDoor.value) approachingDoor.value = door;
+    }
+    // Publish only the final floor approach. A crossing earlier in
+    // the same loop must not wake a dog sleeping near the flag.
+    if (approachingFlag) {
+      // Include the dog's braking time before it reaches the flag.
+      const ending = onTrail && finishLeft < 2.2 && !request.stopTrail && !request.reduceMotion;
+      if (ending && (!approachingFlag.value || newCommand)) {
+        const path = frameState.routePath, end = path[path.length-1];
+        if (end && end[1] < FLOOR_Y+.04) approachingFlag.value = scenePoint(end);
+      } else if (!ending && approachingFlag.value) approachingFlag.value = undefined;
+    }
     const sprintStop = !!frameState.stopPaws;
     if (sprintStop) maximumGait='trot';
     const gaitSpeed = trailSprint && frameState.gait==='trot'
       ? frameState.gaitSpeed + .65*Math.max(0, rawSpeed-frameState.gaitSpeed) : frameState.gaitSpeed;
+    // The paws keep the rhythm of the run while they slip through a
+    // hairpin. Dropping to a trot would plant both hinds mid-slide.
+    const slideAngle = Math.abs(frameState.skid?.yaw ?? 0);
+    // On a loaded reversal the pads can still be spinning when the
+    // body slows below a trot. A traffic brake must release the stride.
+    const slideFloor = slideAngle > .35 && (frameState.passage?.speed ?? 1) > .9 ? .4 : .6;
+    const slipping = trailSprint && openSprint && !avoiding && frameState.gait==='run' && maximumGait==='run'
+      && slideAngle>.10 && frameState.gaitSpeed*scale>slideFloor;
     const nextGait = arrivedWalk && journey.through ? frameState.gait : walking && !crawling && !posingFeet && !request.reduceMotion
-      ? sprintStop ? 'trot' : catSpeedGait(gaitSpeed, frameState.gait, maximumGait) : 'walk';
+      ? sprintStop ? 'trot' : slipping ? 'run' : catSpeedGait(gaitSpeed, frameState.gait, maximumGait) : 'walk';
     const gait = clips[nextGait] ? nextGait : 'walk';
     if (gait !== frameState.gait) {
       let phase = frameState.distance / (frameState.walkStride * scale) + frameState.walkOffset;
@@ -1791,7 +2019,17 @@ function createCatFrame({
       const naive = frameState.distance / (frameState.walkStride * scale) + frameState.walkOffset;
       const prior = naive - moved / (frameState.walkStride * scale);
       if (!catGallopAirborne(prior)) frameState.gallopReach = catGallopReach(frameState.gaitSpeed);
-      frameState.walkOffset += catGallopPhase(prior, moved / scale, frameState.gallopReach) - naive;
+      // A slipping stride covers less floor. Keep the four limbs on
+      // one clock and spend the extra cycles only during a loaded cut.
+      const slip = openSprint && !runUp && !board && !avoiding && !sprintStop
+        ? catLaunchBlend((slideAngle-.22)/.17) : 0;
+      // Through a hairpin the body slows much more than the paws. Let
+      // them drive on near the entry speed unless traffic holds the cat.
+      const drive = (frameState.passage?.speed ?? 1) > .9 ? 1.25*frameState.entrySpeed*deltaSeconds : 0;
+      // The paws spin up as a slide is held. A brief cut keeps its beat.
+      const spin = .32 + .15*catLaunchBlend(((frameState.skid?.grip ?? 0)-.66)/.2);
+      const stroke = (moved + slip*Math.max(spin*moved, drive-moved)) / scale;
+      frameState.walkOffset += catGallopPhase(prior, stroke, frameState.gallopReach) - naive;
     } else frameState.gallopReach = 0;
     const brushStart=journey?.path[0],brushEnd=journey?.path[journey.path.length-1];
     const brushing=walking && !crawling && journey?.brushSide !== undefined && brushStart && brushEnd
@@ -1821,10 +2059,28 @@ function createCatFrame({
     const onFloor = striding && !runUp && !posingFeet && !board && runningPhase===undefined && hopPhase===undefined
       && frameState.position[1] <= FLOOR_Y+.05*scale;
     const floorSprint = sprinting && onFloor;
+    // Keep pushing through a traffic slowdown even when the distance
+    // clock stalls. Ease off if a resident has sealed the aisle.
+    const checked = onFloor && onTrail && journey?.apartment && !sprintStop && strideLeft > .22 && !request.stopTrail;
+    const demand = checked ? catLaunchBlend((.85-(frameState.passage?.speed ?? 1))/.52)
+      * catLaunchBlend((1.26-frameState.gaitSpeed*scale)/.61)
+      * catLaunchBlend((1.12-(frameState.passage?.held ?? 0))/.36) : 0;
+    const lastPush = frameState.scrabble ?? 0;
+    const scrabble = frameState.scrabble = checked
+      ? lastPush+Math.max(-8*deltaSeconds,Math.min(8*deltaSeconds,demand-lastPush)) : 0;
+    const kickDust = (paw: Vec3, yaw: number, power: number, delay: number, release = 0) => {
+      if (!skidContact || !deltaSeconds || frameState.passage?.speed === 0 || frameState.expressionTime < frameState.nextPuff ||
+          rugPawLift(FLOOR_Y,paw,request.rugSurfaces,scale,true)) return;
+      const [x,y,z] = scenePoint(paw);
+      const side = -.72*Math.sign(yaw), sin = Math.sin(frameState.heading), cos = Math.cos(frameState.heading);
+      skidContact.value = { x,y,z,dx:side*cos-.7*sin,dz:-side*sin-.7*cos,power,release,
+        forwardX:sin,forwardZ:cos, paw: yaw < 0 ? 3 : 2 };
+      frameState.nextPuff = frameState.expressionTime+delay;
+    };
     // Blend in and out over roughly half a stride. A new detour can
     // arrive at full extension while a paw is still in the air.
     const passing = frameState.passing = !floorSprint ? 0 : Math.max(0, Math.min(1,
-      (frameState.passing ?? 0) + (frameState.localDetours > 0 ? 1 : -1) * deltaSeconds / .12));
+      (frameState.passing ?? 0) + (avoiding ? 1 : -1) * deltaSeconds / .12));
     const sprintWeight = floorSprint ? catLaunchBlend((frameState.gaitSpeed * scale - 1.95) / .54) * frameState.blend : 0;
     // Take hold of the tail near its raised trotting pose, lower it as the
     // run opens out and raise it in one arc as the stride shortens. The
@@ -1842,8 +2098,8 @@ function createCatFrame({
     // Start trailing the hips during acceleration. Waiting for the full
     // stride leaves the tip upright through most of a short indoor dash.
     const launchTail = trailSprint && onFloor && !sprintStop && !frameState.routeStartRate && !frameState.detours;
-    const pushingOff = launchTail && frameState.elapsed<.70 && finishLeft>1.3 && frameState.gaitSpeed*scale>.30;
-    const tailRate = pushingOff ? -1.26 : floorSprint && !sprintStop && frameState.gaitSpeed * scale > 1.48 ? -2.17 : sprintStop ? 1.5 : 2.6;
+    const pushingOff = launchTail && frameState.elapsed<.70 && finishLeft>1.3 && frameState.gaitSpeed*scale>.08;
+    const tailRate = pushingOff ? -1.48 : floorSprint && !sprintStop && frameState.gaitSpeed * scale > 1.48 ? -2.17 : sprintStop ? 1.5 : 2.6;
     const tailRise = heldTail > 0 && !resetTail
       ? Math.max(0, Math.min(1, (frameState.tailRise ?? 1) + tailRate*deltaSeconds)) : 1;
     frameState.tailRise = tailRise;
@@ -1854,18 +2110,160 @@ function createCatFrame({
     // leaving a bend.
     const stopHold = sprintStop ? 1 - catLaunchBlend((frameState.stopFrom - finishLeft) / .22) : 0;
     const sprintPose = sprintStop ? catLaunchBlend((frameState.gaitSpeed * scale - 1.95) / .54) * stopHold : sprintWeight;
-    const cornering = trailBend !== undefined ? sprintPose : 0;
+    // The wrists brake before the hips. Carry the recent entry speed
+    // into the bend, but never into a new command, landing or detour.
+    const cutting = onFloor && trailSprint && !sprintStop && !avoiding;
+    if (crossing) {
+      const advance = cutting && !newCommand && !request.reduceMotion && nextStride !== undefined
+        && (frameState.passage?.speed ?? 1) > .9
+        ? crossingLift(frameState.heading,nextStride,viewport?.value.sideYaw) : 0;
+      if (crossing.value !== advance) crossing.value = advance;
+    }
+    if (turnLift) {
+      const running = cutting && openSprint && !request.reduceMotion && (frameState.passage?.speed ?? 1) > .9;
+      const previous = turnLift.value;
+      // Project against the actual side bearing. Keep the sign of a
+      // releasing turn until it fades, even across a change of lead.
+      const lift = running && !newCommand
+        ? hairpinLift(Math.abs(previous), frameState.heading, bank, cutAngle, deltaSeconds, viewport?.value.sideYaw) : 0;
+      const next = lift * Math.sign(lift > Math.abs(previous) ? bank : previous);
+      if (next !== previous) turnLift.value = next;
+    }
+    // Keep the impulse through a short gathering step. Even a full
+    // sprint should lose its influence after braking for 1.45 seconds.
+    const entrySpeed = frameState.entrySpeed = cutting
+      ? Math.max(frameState.gaitSpeed*scale, newCommand ? 0 : Math.min(2.62,frameState.entrySpeed)-.32*deltaSeconds) : 0;
+    // Carry a hard cut across the gentler middle of a loop. Release
+    // through the crossing before loading the opposite pair of paws.
+    const carrying = (frameState.skid?.yaw ?? 0)*Math.sign(bank) > .21;
+    // Doubling back within a body length takes more grip than a wide
+    // corner, so the hips break away there at a slower gallop.
+    const hairpin = cutting && openSprint && cutAngle
+      ? catLaunchBlend((cutAngle-1.7)/.5) * catLaunchBlend(((trailBend ?? 0)-1.6)/1.2) : 0;
+    // Keep the entry impulse through a right-angle cut even as the
+    // wrists brake. A shallower doorway correction needs a running
+    // stride of its own before it can load the outside pair.
+    const slalom = floorSprint && openSprint && cutting && (frameState.passage?.speed ?? 1) > .9
+      ? catLaunchBlend((cutAngle-.80)/.36)*catLaunchBlend(((trailBend ?? 0)-.75)/.62)
+        *catLaunchBlend((entrySpeed-1.73)/.15)
+        *Math.max(catLaunchBlend((frameState.gaitSpeed*scale-1.25)/.12),catLaunchBlend((cutAngle-1.25)/.20)) : 0;
+    const cut = cutting && openSprint && carrying && linkedBend && entrySpeed>1.9 ? frameState.blend
+      : cutting && openSprint && cutAngle && (trailBend ?? 0)>(carrying ? .27 : .6)
+      ? catLaunchBlend((Math.abs(steer)-(carrying ? .09 : .2))/.16) * catLaunchBlend((Math.abs(bank)-.09)/.075)
+        * Math.max(slalom,catLaunchBlend((entrySpeed-(carrying ? 1.65-.60*hairpin : 2.16-.82*hairpin))/.22)) * frameState.blend : 0;
+    const cornering = trailBend !== undefined ? Math.max(sprintPose,cut) : 0;
     // Use the filtered lean from the previous frame. Short changes of
     // route tangent should not flick the head or snap a paw off the floor.
     const bendLoad = cornering * Math.min(1, Math.abs(frameState.spinePose.chestRoll) / .32);
     // The hindquarters slide wide at the top of a hard bend and recover
     // as the lean eases. The route stays on its checked centreline.
+    // At full speed even a small heading correction can reach the lean
+    // limit. Ease in the broad-arc slide with the actual change of course.
+    const sweep = floorSprint && cornering && (openSprint || !trailSprint || avoiding)
+      ? (cutting ? catLaunchBlend((cutAngle-.20)/.48) : 1)*sprintPose*
+        catSkidDemand(frameState.gaitSpeed*scale, bank, avoiding) : 0;
+    // Keep the entry kick, then bring the hips closer on a long sweep.
+    // A genuine hairpin stays loaded through the apex.
+    const sweepRecovery = catLaunchBlend((Math.abs(frameState.driftTime)-.34)/.28) * (1-hairpin);
+    const drift = Math.sign(bank)*cut*(Math.min(.28*cutAngle, .267+.098*cutAngle, .528) + .025*hairpin)
+      * (1-.21*sweepRecovery);
+    // Carry a fully loaded hairpin through the last push as the wrists
+    // straighten. A new cut, wall or traffic must release the hips early.
+    const priorYaw = frameState.skid?.yaw ?? 0;
+    const freeExit = cutting && openSprint && !request.reduceMotion && !frameState.wallTuck
+      && (frameState.passage?.speed ?? 1) > .9 && moved > 1.4*deltaSeconds;
+    const hold = frameState.slideHold = !freeExit || bank*priorYaw < -.055 ? 0
+      : cutAngle > 2.20 && drift*priorYaw > .26 ? .26 : Math.max(0, frameState.slideHold-deltaSeconds);
+    const residual = priorYaw*catLaunchBlend(hold/.045);
     const skid = frameState.skid = request.reduceMotion ? undefined : stepCatSkid(frameState.skid,
-      floorSprint && cornering ? cornering*catSkidDemand(frameState.gaitSpeed*scale, bank, frameState.localDetours > 0) : 0, deltaSeconds,
-      !!frameState.gaitContacts[bank < 0 ? 3 : 2]);
-    const skidYaw = skid?.yaw ?? 0;
+      Math.sign(bank)*Math.max(Math.abs(sweep),cut), deltaSeconds,
+      !!frameState.gaitContacts[bank < 0 ? 3 : 2], Math.abs(residual) > Math.abs(drift) ? residual : drift);
+    const routePivot = steppingTurn && routeAnimation === 'turn';
+    // At a wall there is no room for a running arc. The front pair
+    // steers on the original footprint as the loaded hind feet slide.
+    const pivotLeg = routePivot && onTrail && journey?.apartment && !cushionTurn && !request.reduceMotion
+      ? frameState.routeLegs[frameState.turnLeg] : undefined;
+    const approach = pivotLeg && frameState.routeLegs[frameState.turnLeg-1];
+    const reversal = pivotLeg?.trailLength && !pivotLeg.supportId && !pivotLeg.animation && Math.abs(frameState.turnAngle) > 2.45;
+    const pivotSkid = (pivotLeg?.skidTurn || reversal) && approach?.trailLength && !approach.supportId &&
+      !approach.animation && approach.trailLength > 3*scale && (frameState.passage?.speed ?? 1) > .9
+      ? Math.sign(frameState.turnAngle)*catLaunchBlend(turnPhase!/.18)*(1-catLaunchBlend((turnPhase!-.78)/.22)) : 0;
+    let skidYaw = pivotSkid ? (pivotLeg?.skidTurn ? .39 : .32)*pivotSkid : skid?.yaw ?? 0;
+    // Tuck the haunches in when their sweep would strike a partition.
+    let tuck = 0;
+    if (skidYaw && floorSprint && journey?.apartment && apartmentOffset) {
+      const root = frameState.position;
+      const safe = wallSafePaw(root,root,apartmentOffset,1.12*scale);
+      const blocked = Math.hypot(safe[0]-root[0],safe[2]-root[2]);
+      // Tuck immediately for clearance. As the shoulders leave the wall,
+      // release the rear over the next stance instead of snapping out.
+      const prior = newCommand ? 0 : frameState.wallTuck ?? 0;
+      tuck = Math.max(catLaunchBlend(blocked/(.36*scale)),prior - 6*deltaSeconds);
+      skidYaw *= 1-.39*tuck;
+    }
+    frameState.wallTuck = tuck;
+    // Load the forelegs as the turn starts. Waiting for the hips to
+    // swing wide leaves the chest rising through the first footfall.
+    const dive = cut * catLaunchBlend((cutAngle-1.6)/.55);
+    // The path straightens before the pelvis has caught up. Let the
+    // outside wrist carry that load until the hips swing back in line.
+    // A recovering stride alone must never start another dust plume.
+    const slidingLoad = cutting && openSprint ? catLaunchBlend((Math.abs(skidYaw)-.19)/.19) : 0;
+    // Brace on the approach tangent. The rear can still be following
+    // the straight when the front feet start to steer. Only the later
+    // slipping contact below can start a smoke plume.
+    const preload = cutting && openSprint
+      ? frameState.blend * catLaunchBlend((entrySpeed-1.6)/.55) * catLaunchBlend((cutAngle-.90)/.65)
+        * catLaunchBlend((Math.abs(bank)-.06)/.10) : 0;
+    const foreLoad = Math.max(dive, slidingLoad, preload);
+    const drifting = cut>.5 && carrying && Math.abs(skidYaw)>.24;
+    // Load the outside hind pad for a sustained turn before throwing dust.
+    // A small correction, a change of lead or waiting in traffic resets it.
+    // On a reversal the first slipping stance starts before full yaw.
+    // Count it toward the hold, but emit only at a full drift contact.
+    const breakingGrip = dive > .5 && Math.abs(skidYaw) > .12 && bank*skidYaw > 0;
+    const loaded = ((drifting || breakingGrip) && moved > .45*deltaSeconds || Math.abs(pivotSkid) > .45) &&
+      (frameState.passage?.speed ?? 1) > .9;
+    const held = frameState.driftTime ?? 0;
+    frameState.driftTime = loaded ? Math.sign(skidYaw)*(deltaSeconds + (held*skidYaw > 0 ? Math.abs(held) : 0)) : 0;
+    // A long drift can be smoke-free. Only count tight, loaded strides.
+    // Keep the outside pad hot through the catch, never into a new lead.
+    const sustaining = held*skidYaw > 0 && frameState.sharpSlip > 0;
+    const sharp = Math.abs(pivotSkid) > .45 ||
+      cutAngle > 1.35 && (trailBend ?? 0) > (sustaining && cutAngle >= 2 ? 1.3 : 1.9);
+    frameState.sharpSlip = loaded && sharp ? (sustaining ? frameState.sharpSlip : 0) + deltaSeconds : 0;
+    // A long right-angle slide can leave a scuff. Reserve smoke for
+    // a sustained reversal or a cut sharper than a quarter turn.
+    const smoking = frameState.sharpSlip >= .16 && (Math.abs(pivotSkid) > .45 || cutAngle >= 2);
+    // A short cut recovers in one stride. A sustained slide through
+    // a loop carries momentum into the next few braking steps.
+    if (drifting && Math.abs(frameState.driftTime) >= .16) {
+      frameState.slideUntil = frameState.expressionTime + Math.min(1.05,Math.max(.25,.4*Math.abs(frameState.driftTime)));
+    }
+    // Keep the outside pad close to the floor as the cat gathers on a
+    // slow, loaded cut. Follow the slide spring through the release.
+    const braceCut = openSprint && floorSprint && !avoiding
+      ? catLaunchBlend(Math.abs(skidYaw)/.12)*(1-catLaunchBlend((frameState.gaitSpeed*scale-1.6)/.55)) : 0;
     // Sideways travel of the hips about the shoulders, along the cat's +X.
     const skidShift = -.92*skidYaw;
+    // Trace the sweep of the outside hock, independent of the forward
+    // and backward paw cycle. The smoke still requires a sustained skid.
+    const tracing = loaded && moved > .45*deltaSeconds && drifting && openSprint && cutting &&
+      journey?.apartment && !request.reduceMotion && frameState.sharpSlip>.09;
+    let skidMark: Vec3 | undefined;
+    if (tracing && apartmentOffset) {
+      const root = frameState.position;
+      // Include the outward push of the loaded pad. Switching to its
+      // instantaneous position on a kick would kink the arc.
+      const side = (skidShift-.35*Math.sign(skidYaw))*scale;
+      const sin = Math.sin(frameState.heading), cos = Math.cos(frameState.heading);
+      const mark: Vec3 = [root[0]+side*cos-.43*scale*sin, FLOOR_Y, root[2]-side*sin-.43*scale*cos];
+      const safe = wallSafePaw(mark,root,apartmentOffset,.33*scale);
+      if (!rugPawLift(FLOOR_Y,safe,request.rugSurfaces,scale,true)) {
+        skidMark = safe;
+      }
+    }
+    const splay = Math.max(cut, slidingLoad) * catLaunchBlend((Math.abs(skidYaw)-.20)/.20);
     // Sit back against the stop and rock level again once it is over.
     const slowing = deltaSeconds > 0 && finishLeft < .95 ? (priorSpeed-frameState.gaitSpeed)*scale/deltaSeconds : 0;
     // A compact doorway stop needs the hips down until the last step.
@@ -1874,8 +2272,11 @@ function createCatFrame({
     // Load the hindquarters as the sprint slows, even if the last
     // gallop stride hasn't handed off to the short stopping steps yet.
     const brakeLoad = frameState.gait==='run' ? (trailSprint ? .85 : .3) : releaseBrake;
+    // The short stopping steps already absorb most of the impact on
+    // dry ground. A sliding stop still needs the full rearward brace.
+    const braceLoad = trailSprint && !frameState.stopSlide ? .52*brakeLoad : brakeLoad;
     const braking = frameState.brake = request.reduceMotion || hopPhase!==undefined || crawling ? undefined
-      : springTo(frameState.brake ?? { value: 0, rate: 0 }, brakeLoad*catLaunchBlend((slowing-1)/2.2), deltaSeconds, 130, 17);
+      : springTo(frameState.brake ?? { value: 0, rate: 0 }, braceLoad*catLaunchBlend((slowing-1)/2.2), deltaSeconds, 130, 17);
     const sitBack = braking && Math.abs(braking.value) > 1e-4 ? braking.value : 0;
     const sprintNeck = sprinting || sprintStop
       ? (.24 + .08 * sprintPose + .03 * bendLoad) * catLaunchBlend((frameState.gaitSpeed * scale - 2) / (floorSprint || sprintStop ? .82 : 1.2)) * (sprintStop ? stopHold : frameState.blend)
@@ -1909,8 +2310,8 @@ function createCatFrame({
     // On long runs keep a little drive through open bends, where
     // full extension has faded. Preserve the timing of the run-up to a jump.
     const sustained = trailSprint && floorSprint && !sprintStop && frameState.floorOnlyTrail
-      ? frameState.blend * (1-passing) * Math.max(0, .94-(frameState.body?.pace ?? 1)) : 0;
-    frameState.sprintReserve = extended * .011 + Math.min(.04, .5*sustained);
+      ? frameState.blend * (1-passing) * Math.max(0, 1-(frameState.body?.pace ?? 1)) : 0;
+    frameState.sprintReserve = extended * .011 + Math.min(.12, sustained);
     // Let the wrists finish their swing as the body enters the lean.
     const wristBlend = sprintWeight && trailSprint && !sprintStop
       ? entering * (1-passing) * catLaunchBlend((openSpeed-2.65)/.34) * (1-catLaunchBlend((Math.abs(bank)-.187)/.17)) : 0;
@@ -2128,7 +2529,11 @@ function createCatFrame({
     if (!trailSprint || !onFloor || sprintSpeed>1.92 || sprintStop || launching || frameState.preparation) frameState.driveStep=undefined;
     const needsSupport = trailWalk || (firstDrive && floorSprint);
     const supportHeadings = needsSupport ? frameState.gaitPadHeadings.map(value => value) : undefined;
-    const previousGaitPads = walking && !request.reduceMotion && journey?.gait && (blendingGait || bendingStride || needsSupport)
+    // Keep a low pad planted until the hips actually break away. The
+    // first sample of a turn can still belong to the incoming stride.
+    const sprintGrip = floorSprint && trailSprint && !sprintStop && !launching &&
+      Math.abs(skidYaw)<.09;
+    const previousGaitPads = walking && !request.reduceMotion && journey?.gait && (blendingGait || bendingStride || needsSupport || sprintGrip || skidMark || frameState.startArc)
       ? turningRig?.legs.map((leg,i) => frameState.driveStep?.paw===i && frameState.driveStep.reference
         ? frameState.driveStep.reference : transformManager.getWorldTransform(leg.paw).translation) : undefined;
     if ((steppingTurn || supportCapture) && turningRig && !frameState.turnFeet.length) {
@@ -2160,8 +2565,7 @@ function createCatFrame({
     const seatPivot = risingFromSeat || pivotFromBow;
     // Keep the outgoing torso through braking, but aim each pivot step
     // at the neutral stance, independent of the last walking phase.
-    const routePivot = steppingTurn && routeAnimation === 'turn';
-    if ((supportCapture || (seatPivot || routePivot) && !frameState.turnNeutral.length) && turningRig && clips.idle) {
+    if ((supportCapture || (seatPivot || routePivot || frameState.startArc) && !frameState.turnNeutral.length) && turningRig && clips.idle) {
       // Sample the destination stance first so blending out of a sit does not
       // make the tucked hind paws the targets for the end of the turn.
       animator.applyAnimation(clips.idle.index,0);
@@ -2408,7 +2812,12 @@ function createCatFrame({
       transformManager.setTransform(turningRig.head, headLocal.translate(headOrigin.map(v => -v) as Vec3)
         .rotate(headAngle, tailParentAxis([0, 1, 0], transformManager.getWorldTransform(turningRig.neck).data)).translate(headOrigin));
       const finishPivot = trailWalk && launching && frameState.turnOverlap > 0;
+      const sprintPivot = frameState.floorOnlyTrail && frameState.turnOverlap > 0
+        && (frameState.startArc || frameState.turnDuration < .5) && Math.abs(frameState.turnAngle) > Math.PI / 3;
       const pivotPhase = finishPivot ? frameState.turnElapsed / frameState.turnDuration : turnPhase ?? 1;
+      // Keep the leading diagonal loaded until its opposite pair is
+      // descending. Otherwise the support pass pins the swinging foot.
+      const liftOff = finishPivot && sprintPivot ? catLaunchBlend((pivotPhase - .88) / .12) : 1;
       for (let i = 0; i < turningRig.legs.length; i++) {
         const leg = turningRig.legs[i];
         // The distance clock can stop mid-swing. Finish lowering that
@@ -2417,12 +2826,24 @@ function createCatFrame({
         const from: Vec3 = routePivot
           ? [initial[0], initial[1]+(.10-initial[1])*catLaunchBlend(turnPhase!/.12), initial[2]]
           : initial;
-        const target = catTurnPaw(frameState.turnNeutral[i], from, frameState.turnAngle, pivotPhase, i, cushionTurn);
-        // The trailing diagonal can still be descending when walking starts.
-        // Finish that descent in place so the other pair can lift on schedule.
-        const foot = frameState.launchFeet[i];
-        const launchFoot: Vec3 = finishPivot
-          ? [foot[0], Math.min(foot[1], frameState.position[1] + target[1] * scale), foot[2]] : foot;
+        // Spread the leading hind paw’s second swing into the recovery.
+        // On a U-turn it otherwise crosses the hips in a single frame.
+        const arc = frameState.startArc;
+        const leadHind = i === (frameState.turnAngle < 0 ? 3 : 2);
+        const travel = arc && leadHind && pivotPhase > .5
+          ? .5 + .72*(turnTravel(pivotPhase)-.5) : undefined;
+        const target = catTurnPaw(frameState.turnNeutral[i], from, frameState.turnAngle, pivotPhase, i, cushionTurn, travel, sprintPivot);
+        const orientation = catTurnPawOrientation(frameState.turnAngle, pivotPhase, i, cushionTurn, travel, sprintPivot);
+        // Move each pad only during its swing, never drag a planted diagonal.
+        const step = arc ? orientation.heading / frameState.turnAngle : 0;
+        // The acceleration ramp overlaps the last pivot steps. Keep each
+        // diagonal on its own turn clock until the walk picks that paw up.
+        // Freezing the first overlap pose leaves the rear feet in front
+        // of the hips during a large reversal.
+        const launchFoot = finishPivot
+          ? yawPawVector(target, frameState.turnFrom).map((v,k) => frameState.routeStart[k] + v * scale
+              + (arc ? step * (k===0 ? arc.x : k===2 ? arc.z : 0) : 0)) as Vec3
+          : frameState.launchFeet[i];
         const yaw = frameState.turnFrom-frameState.heading;
         const placement = shortMove ? catRepositionPaw(frameState.launchFeet[i], frameState.turnNeutral[i],
           destination, finalHeading, scale, frameState.elapsed / frameState.routeDuration, i) : undefined;
@@ -2430,7 +2851,28 @@ function createCatFrame({
           frameState.heading, scale, frameState.walkStride, frameState.launchPhase, launchProgress, i) : walking || strideCorrection ? walkPaws[i]
           : cushionRoot ? worldPawPoint(cushionRoot, yawPawVector(target,yaw))
           : yawPawVector(target,frameState.turnFrom).map((v,k)=>frameState.position[k]+v*scale) as Vec3;
-        const orientation = catTurnPawOrientation(frameState.turnAngle, turnPhase ?? 1, i, cushionTurn);
+        // Stagger the rear push-offs so both feet can clear the floor
+        // before the running stride takes over.
+        const recover = arc && finishPivot && leadHind;
+        const release = recover ? catLaunchBlend((pivotPhase-.64)/.28)
+          : arc && finishPivot && leg.rear ? catLaunchBlend((pivotPhase-.67)/.25) : liftOff;
+        if (release < 1) {
+          for (let k=0;k<3;k++) reach[k] = launchFoot[k] + (reach[k] - launchFoot[k]) * release;
+          if (recover) reach[1] += .145*scale*4*release*(1-release);
+        }
+        if (pivotSkid && leg.rear) {
+          const outside = i === (pivotSkid < 0 ? 3 : 2);
+          const phase = 2*Math.PI*((pivotLeg?.skidTurn ? 1 : 3)*pivotPhase+(outside ? 0 : .5));
+          const slip = -pivotSkid*(outside ? .30 : .12);
+          const push = .16*Math.abs(pivotSkid)*Math.sin(phase);
+          const sin = Math.sin(frameState.heading), cos = Math.cos(frameState.heading);
+          reach[0] += scale*(cos*slip+sin*push);
+          reach[2] += scale*(-sin*slip+cos*push);
+          const ground = frameState.position[1]+.10*scale;
+          reach[1] -= .68*Math.abs(pivotSkid)*Math.max(0,reach[1]-ground);
+          if (outside && smoking && reach[1]<ground+.012*scale)
+            kickDust(reach,pivotSkid,Math.abs(pivotSkid),.16);
+        }
         const sole = walkSoles[i];
         for (const column of [0,4]) {
           const start = column === 0 ? 0 : 3;
@@ -2440,14 +2882,15 @@ function createCatFrame({
             const axis = yawPawVector(neutral, finalHeading);
             const initial = frameState.launchSoles[i];
             for (let k=0;k<3;k++) sole[column+k] = initial[column+k] + (axis[k]-initial[column+k])*placement.blend;
-          } else if (!walking && !strideCorrection) {
+          } else if (finishPivot || !walking && !strideCorrection) {
             const c = Math.cos(orientation.pitch), s = Math.sin(orientation.pitch);
             const tilted: Vec3 = [neutral[0], neutral[1]*c+neutral[2]*s, neutral[2]*c-neutral[1]*s];
             const axis = yawPawVector(tilted,orientation.heading);
             const initial = frameState.turnInitialSoles[i];
             for (let k=0;k<3;k++) axis[k]+=(initial[start+k]-neutral[k])*(1-orientation.settled);
             const desired = cushionRoot ? worldPawVector(cushionRoot,yawPawVector(axis,yaw)) : yawPawVector(axis,frameState.turnFrom);
-            for (let k=0;k<3;k++) sole[column+k]=desired[k];
+            const blend = finishPivot ? liftOff * catLaunchStep(frameState.launchPhase, launchProgress, i).progress : 0;
+            for (let k=0;k<3;k++) sole[column+k] = desired[k] + (sole[column+k] - desired[k]) * blend;
           } else if (walking) {
             if (strideCorrection && frameState.walkStride<.4) {
               const axis = yawPawVector(neutral,frameState.turnFrom);
@@ -2469,12 +2912,28 @@ function createCatFrame({
     const routeLaunch = (frameState.turnOverlap > 0 || trailWalk && frameState.launchFromStanding)
       && frameState.routeLegs.length > 0 && !!journey?.gait;
     // Where the cat will be, a number of seconds before the stop.
+    // Bracing wrists and hind paws probe the same future supports. Share
+    // samples for this frame only, since a detour can replace the route.
+    const stopSamples: Record<number, StopRoot> | undefined = sprintStop ? {} : undefined;
     const stopRoot = (seconds: number): StopRoot => {
-      const { position, ahead } = catMotionSample(frameState.routeLegs, frameState.routeDuration-seconds);
+      if (stopSamples?.[seconds]) return stopSamples[seconds];
+      // The wall planner already supplied the exact flag and tangent.
+      // No need to sample the final stride again for each planted paw.
+      if (seconds === 0 && wallBrake && finish.exitHeading !== undefined) {
+        const position = finish.path[finish.path.length-1];
+        const root = { position, sin: Math.sin(finish.exitHeading), cos: Math.cos(finish.exitHeading) };
+        if (stopSamples) stopSamples[seconds] = root;
+        return root;
+      }
+      const { position, ahead } = seconds === finishLeft && finishPose
+        ? finishPose : catMotionSample(frameState.routeLegs, frameState.routeDuration-seconds, true);
       const x = ahead[0]-position[0], z = ahead[2]-position[2], length = Math.hypot(x,z), clear = length > .04*scale;
-      return { position, sin: clear ? x/length : Math.sin(frameState.heading), cos: clear ? z/length : Math.cos(frameState.heading) };
+      const root = { position, sin: clear ? x/length : Math.sin(frameState.heading), cos: clear ? z/length : Math.cos(frameState.heading) };
+      if (stopSamples) stopSamples[seconds] = root;
+      return root;
     };
-    const stopPads = sprintStop && !posingFeet ? stepCatStop(frameState.stopPaws!, finishLeft, scale, stopRoot) : undefined;
+    const stopPads = sprintStop && !posingFeet
+      ? stepCatStop(frameState.stopPaws!, finishLeft, scale, stopRoot, frameState.stopSlide, !!wallBrake) : undefined;
     // Paw orientations before an adjustment hop tips the toes up.
     const levelSoles: number[][] = [];
     const collecting = floorSprint && trailSprint && !stopPads ? catLaunchBlend((sprintSpeed-1.6)/.65) : 0;
@@ -2506,25 +2965,37 @@ function createCatFrame({
         // forepaws apart. The outside hind anchor can slip on entry.
         // Place the braking steps ahead of the hips that sit behind them.
         const along = correction+stretch+(posingFeet ? 0 : .055*scale*sitBack);
-        const wide = scale*(leg.rear ? .8*skidShift : (i ? .34 : -.34)*Math.abs(skidYaw));
+        // Let the outside hock keep travelling with the hips during
+        // recovery. The inside pad must still be able to catch the slide.
+        const outside = i === (skidYaw < 0 ? 3 : 2);
+        const wide = scale*(leg.rear ? (.8 + (outside ? .48 : .12)*splay)*skidShift
+          : (i ? .34 : -.34)*Math.abs(skidYaw));
         const animated:Vec3=[authored[0]+Math.sin(frameState.heading)*along+Math.cos(frameState.heading)*wide,authored[1],
           authored[2]+Math.cos(frameState.heading)*along-Math.sin(frameState.heading)*wide];
         if (stopPads) for (let k = 0; k < 3; k++) animated[k] = stopPads[i][k];
         const step = stopPads ? frameState.stopPaws![i] : undefined;
         const pushing = step?.to ? 1-catLaunchBlend(((step.since-finishLeft)/Math.max(1e-6,step.since-step.lands)-.4)/.3) : 0;
+        // Keep the final wrist adjustment low after a drift. Take
+        // excess reach horizontally, preserving the initial flight.
+        const skim = step?.to && !leg.rear && frameState.stopSlide && !step.rise && step.lands<=.4;
+        const ceiling = frameState.position[1]+(skim ? .145 : .17)*scale;
+        if (skim) animated[1]=Math.min(animated[1],ceiling);
         if (pushing) {
           // Peel a trailing paw off the floor once its leg is straight. The
           // solver would otherwise pull the hip after it and rock the pelvis.
           const hip = transformManager.getWorldTransform(leg.upper).translation, joint = transformManager.getWorldTransform(leg.lower).translation;
           const limit = Math.hypot(...joint.map((v,k)=>v-hip[k])) + Math.hypot(...authored.map((v,k)=>v-joint[k])) - .004*scale;
           const over = 1 - limit/Math.max(limit,Math.hypot(...animated.map((v,k)=>v-hip[k])));
-          const peel = Math.min(animated[1]+(hip[1]-animated[1])*over, frameState.position[1]+.17*scale);
+          const peel = Math.min(animated[1]+(hip[1]-animated[1])*over, ceiling);
           animated[1] += Math.max(0,peel-animated[1])*pushing;
           const drop = animated[1]-hip[1], across = Math.hypot(animated[0]-hip[0],animated[2]-hip[2]);
           // As a planted hind starts its braking step, share the
           // reach correction with the hip to keep the paw moving
           // forward until its scripted swing takes over.
-          const peelWeight = leg.rear && !step?.rise ? .45 : 1;
+          // On a long frame the first braking step can start a full
+          // stride behind the pelvis. Recover the excess at the toes.
+          const peelWeight = leg.rear && !step?.rise
+            ? .45 + .55*catLaunchBlend((over-.20)/.18) : 1;
           const short = pushing*peelWeight*Math.max(0,1-Math.sqrt(Math.max(0,limit*limit-drop*drop))/Math.max(1e-6,across));
           for (const k of [0,2]) animated[k] += (hip[k]-animated[k])*short;
         }
@@ -2563,6 +3034,22 @@ function createCatFrame({
           animated[0] += sin*advance;
           animated[2] += cos*advance;
           animated[1] += pawWeight * (ground + pad.height*scale - animated[1]);
+        }
+        // Lead the inside hock into a sweeping bend before the first
+        // low sample locks its position. Otherwise it runs out of reach
+        // before the outside pad takes the load.
+        if (leg.rear && cutting && openSprint && cornering && skid && !board && !skid.grip && i===(bank < 0 ? 2 : 3)) {
+          const lead = .24*scale*catLaunchBlend((Math.abs(bank)-.09)/.09)*catLaunchBlend((.8-cutAngle)/.2);
+          animated[0] += lead*Math.sin(frameState.heading);
+          animated[2] += lead*Math.cos(frameState.heading);
+        }
+        if (braceCut && (i===1 || i===(bank < 0 ? 3 : 2))) {
+          const height = Math.max(0,animated[1]-ground);
+          animated[1] -= braceCut*Math.min(height,.085*scale);
+        }
+        if (slidingLoad && !leg.rear) {
+          const outsideWrist = i === (skidYaw < 0 ? 1 : 0);
+          animated[1] -= slidingLoad*(outsideWrist ? .76 : .48)*Math.max(0,animated[1]-ground-.025*scale);
         }
         // Fold the hocks under the hips while the wrists recover. Keep
         // the tracks narrow and taper the offset as the legs extend.
@@ -2614,8 +3101,13 @@ function createCatFrame({
         const slidingPair = slidingHind && skid.grip>.04 && skid.grip<.26 && Math.abs(skidYaw)>.025
           && !frameState.gaitContacts[0] && !frameState.gaitContacts[1] && previousAnchor
           && Math.hypot(...previousAnchor.map((v,k)=>v-socket[k]))<maximum-.01*scale;
-        let anchor = driving || braceTurn || slidingPair ? previousAnchor
+        // A quick drift step can lift again after a single slow frame.
+        // Keep the outside pad loaded long enough to see it slip.
+        const scrubbing = slidingHind && drifting && previousAnchor && i===(skidYaw < 0 ? 3 : 2)
+          && frameState.skidLoad[i-2]<.03 && Math.hypot(...previousAnchor.map((v,k)=>v-socket[k]))<maximum-.01*scale;
+        let anchor = driving || braceTurn || slidingPair || scrubbing ? previousAnchor
           : journey?.gait ? catGaitContact(animated, previousAnchor, ground, scale) : undefined;
+        if (step?.slid && !step.to) anchor = [animated[0],ground,animated[2]];
         // Catch a brief hind contact and the first descending wrist in
         // a turn before the next sample can drag the pad across the floor.
         if (!anchor && (leg.rear || i===0 && cornering) && floorSprint && trailSprint && animated[1] <= ground+.0015*scale)
@@ -2632,7 +3124,9 @@ function createCatFrame({
         if (!anchor && leg.rear && floorSprint && cornering && skid && i === (bank < 0 ? 3 : 2)
             && ((skid.grip > .04 && skid.grip < .13 && animated[1] < ground+.035*scale)
               || (skid.grip > .44 && skid.grip < .58 && animated[1] < ground+Math.min(.009,.42*deltaSeconds)*scale)))
-          anchor = [animated[0],ground,animated[2]];
+          // A toe just starting to lift is still on the same scuff.
+          // Reacquiring the clip here can pull it sideways before toe-off.
+          anchor = previousAnchor ?? [animated[0],ground,animated[2]];
         // Give the inside hock room to extend through the shared slide.
         if (slidingHind && anchor && !previousAnchor && skid.grip>0 && skid.grip<.14 && i===(bank < 0 ? 2 : 3)) {
           // A pad landing earlier in the lean has further to travel.
@@ -2675,7 +3169,7 @@ function createCatFrame({
         // A second adjustment would pull a landing back into the air.
         const scripted = pawWeight===1 || (!leg.rear && wristBlend>.1);
         if (scripted) swing = null;
-        if (!scripted && !driving && !braceTurn && !slidingPair && !stopPads && !swing && previousAnchor && (anchor && !launching && !frameState.preparation && (Math.hypot(...previousAnchor.map((v,k)=>v-socket[k])) > maximum-.004*scale
+        if (!scripted && !driving && !braceTurn && !slidingPair && !scrubbing && !stopPads && !swing && previousAnchor && (anchor && !launching && !frameState.preparation && (Math.hypot(...previousAnchor.map((v,k)=>v-socket[k])) > maximum-.004*scale
           || frameState.blend<1 && Math.hypot(animated[0]-previousAnchor[0],animated[2]-previousAnchor[2])>(leg.rear?.075:.04)*scale
           || onCurve && (across < -.12 || across > .18))
           || !anchor && Math.hypot(animated[0]-previousAnchor[0],animated[2]-previousAnchor[2]) > releaseGap*scale)) {
@@ -2694,6 +3188,19 @@ function createCatFrame({
         }
         let reach = anchor;
         if (swing) {
+          // A short walk to a wall never enters the gallop stop. Aim
+          // the final hind adjustment at the resting hip before the
+          // sideways travel carries the body past the planted toes.
+          if (trailWalk && leg.rear && !swing.elapsed && !swing.release && finishLeft < .30) {
+            const last = frameState.routeLegs[frameState.routeLegs.length-1];
+            if (last.exitTurnTime && !last.supportId && last.exitHeading !== undefined) {
+              const end = last.path[last.path.length-1];
+              const sin = Math.sin(last.exitHeading), cos = Math.cos(last.exitHeading);
+              const side = i % 2 ? .215 : -.215;
+              swing.landing = [end[0]+scale*(side*cos-.43*sin),ground,end[2]-scale*(side*sin+.43*cos)];
+              swing.earlyLift = false;
+            }
+          }
           swing.elapsed += deltaSeconds;
           // Commit the adjustment step's touchdown before the pad lowers.
           // Following the moving clip target all the way down drags the toes.
@@ -2745,12 +3252,22 @@ function createCatFrame({
             ? reach[1] <= ground || reach[1] <= ground+contactBand*scale && (phase < spec.stance || phase > (1+spec.stance)/2)
             : swing.elapsed >= .07 && reach[1] <= ground+.0015*scale;
           if (touchdown || frameState.preparation>.5 && reach[1]<=ground+.001*scale) {
-            anchor = reach = [reach[0], ground, reach[2]];
+            // A release can be re-caught in the same frame at high FPS.
+            // Keep the original contact until the toes actually lift.
+            anchor = reach = swing.release && previousAnchor ? previousAnchor : [reach[0], ground, reach[2]];
             swing = null;
           } else if (swing.elapsed >= (swing.release?.duration??.14) && !clearance) {
             anchor = swing.landing;
             swing = null;
           }
+        }
+        // At gallop the last few millimetres of a landing can span a
+        // whole frame. Keep the visible pad in place until it lifts or
+        // takes weight. An intentional skid still owns its contact.
+        if (sprintGrip && leg.rear && !stopPads && !board && lastPad &&
+            lastPad[1]-previousLift(i) <= ground+.01*scale && (reach ?? animated)[1] <= ground+.01*scale) {
+          if (anchor) anchor = reach = previousAnchor ?? [lastPad[0], ground, lastPad[2]];
+          else reach = [lastPad[0], (reach ?? animated)[1], lastPad[2]];
         }
         frameState.gaitSwings[i] = swing ?? null;
         // In a rapid change of bank the hind can land before the wrist
@@ -2778,18 +3295,37 @@ function createCatFrame({
           }
         }
         let slipTurn = 0;
-        if (leg.rear && (!anchor || anchor !== previousAnchor)) frameState.skidTravel[i-2] = 0;
-        if (leg.rear && floorSprint && cornering && skidYaw && skid && !board && anchor && anchor === previousAnchor) {
-          const slide = skidPawTravel(skid, i, deltaSeconds, frameState.skidTravel[i-2]) * scale;
-          if (slide) {
+        if (leg.rear && (!anchor || anchor !== previousAnchor)) {
+          frameState.skidTravel[i-2] = frameState.skidSpin[i-2] = frameState.skidLoad[i-2] = 0;
+        } else if (leg.rear) frameState.skidLoad[i-2] += deltaSeconds;
+        if (leg.rear && floorSprint && cornering && skidYaw && skid && !board && anchor) {
+          // A short outside stance can fall entirely between frames.
+          // Mark its first loaded frame, even before the full sideways yaw.
+          const catches = outside && anchor !== previousAnchor && (drifting || cut > .5 && Math.abs(skidYaw) > .09);
+          // A fast, slipping stance may last just one rendered frame.
+          // Emit on touchdown, then move the pad only during support.
+          const contactTime = anchor === previousAnchor ? deltaSeconds : 0;
+          const slide = skidPawTravel(skid, i, contactTime, frameState.skidTravel[i-2],drifting) * scale;
+          const spin = cutting && openSprint && Math.abs(skidYaw) > .21 && (drifting || rawSpeed > priorSpeed)
+            ? skidPush(skid,contactTime,frameState.skidSpin[i-2],drifting) * scale : 0;
+          if (slide || spin || catches) {
+            frameState.skidSpin[i-2] += spin / scale;
             frameState.skidTravel[i-2] += Math.abs(slide) / scale;
             // A slipping pad pivots with the hips. It stops turning
             // as soon as the toes catch.
             slipTurn = -slide / scale;
-            // Momentum carries the outside pad forward as it slips wide.
-            const forward = 1.5 * Math.abs(slide);
+            // On entry the pad coasts diagonally. Once the hips are
+            // sideways the paw scrabbles back against the direction of
+            // travel while still slipping outwards.
+            const forward = (drifting ? 0 : 1.5 * Math.abs(slide)) - spin;
             const sin = Math.sin(frameState.heading), cos = Math.cos(frameState.heading);
             anchor = reach = [anchor[0] + cos*slide + sin*forward, ground, anchor[2] - sin*slide + cos*forward];
+            if (apartmentOffset && journey?.apartment)
+              anchor = reach = wallSafePaw(anchor,frameState.position,apartmentOffset,.33*scale);
+            // Only a sliding, planted hind paw emits. No dust on the
+            // approach, in flight, on a board or on a traffic diversion.
+            if (smoking && drifting && outside && cutting && openSprint)
+              kickDust(anchor,skidYaw,.83+.17*dive,.15-.06*catLaunchBlend((cutAngle-2.35)/.45),1-catLaunchBlend((cutAngle-1.6)/.65));
           }
         }
         frameState.gaitContacts[i] = anchor ?? null;
@@ -2809,6 +3345,10 @@ function createCatFrame({
           reach = [...animated];
           reach[1] -= (animated[1]-ground-.015*scale)*.40*settle*settle*(3-2*settle);
         }
+        if (scrabble && leg.rear) {
+          reach = skidScrabble(reach ?? animated,frameState.position,frameState.heading,scale,
+            frameState.expressionTime,scrabble,i===3);
+        }
         if (!reach && !along && !wide && animated[1]===authored[1]) continue;
         reach ??= animated;
         const sole = levelSoles[i] = transformManager.getWorldTransform(leg.paw).data;
@@ -2827,7 +3367,7 @@ function createCatFrame({
             for (let k=0;k<3;k++) sole[column+k] = axis[k];
           }
         }
-        if (extended || launching || frameState.preparation || stopPads || swing?.earlyLift && !swing.carried && onCurve) {
+        if (scrabble && leg.rear || extended || launching || frameState.preparation || stopPads || swing?.earlyLift && !swing.carried && onCurve) {
           placeCatPaw(transformManager, leg, reach, sole, frameState.heading, scale);
           continue;
         }
@@ -2871,6 +3411,13 @@ function createCatFrame({
           const paces = pads.map((pad,i) => pad.map((v,k) => (v-last[i][k])/deltaSeconds) as Vec3);
           frameState.stopPaws = startCatStop(pads, paces, frameState.position[1]+.10*scale, finishLeft, scale, stopRoot);
           frameState.stopFrom = finishLeft;
+          // A wall finish brakes sideways even if the previous bend
+          // was too short to produce smoke. Let the rear pads follow
+          // the pelvis into the final stance on either approach.
+          const lastLeg = frameState.routeLegs[frameState.routeLegs.length-1];
+          const wallStop = !!lastLeg?.exitTurnTime && !lastLeg.supportId && onFloor;
+          frameState.stopSlide = !request.reduceMotion && !avoiding &&
+            (wallStop || frameState.expressionTime < frameState.slideUntil);
           frameState.gaitSwings = [];
         }
         frameState.stopTrace = pads;
@@ -3003,24 +3550,24 @@ function createCatFrame({
       }
       // Longer flights have time to gather the feet before the descent.
       // Keep short hops and the separate drop pose on their usual curves.
-      const gather=highTransfer && !dropBalance && launch ? catLaunchBlend((launch.flightSeconds-.55)/.10) : 0;
+      const flightGather=highTransfer && !dropBalance && launch ? catLaunchBlend((launch.flightSeconds-.55)/.10) : 0;
       if(enabled && highTransfer && hopPhase!==undefined && !dropBalance) {
         // The lumbar spine opens during extension, then rounds as the
         // hind legs swing beneath the pelvis before the next catch.
         const open=catLaunchBlend((hopPhase-.18)/.16)*(1-catLaunchBlend((hopPhase-.34)/.17));
         const fold=catLaunchBlend((hopPhase-.41)/.16)*(1-catLaunchBlend((hopPhase-.57)/.15));
-        const collect=gather*catLaunchBlend((hopPhase-.30)/.145)*(1-catLaunchBlend((hopPhase-.445)/.14));
+        const collect=flightGather*catLaunchBlend((hopPhase-.30)/.145)*(1-catLaunchBlend((hopPhase-.445)/.14));
         target.arch+=.095*fold-.067*open+.058*collect;
         target.hipPitch+=.14*open-.12*fold-.13*collect;
         target.chestPitch+=.075*(fold-open);
-        if(gather && expressionTo && Math.abs(expressionTo[1]-expressionFrom[1])<.1*scale) {
+        if(flightGather && expressionTo && Math.abs(expressionTo[1]-expressionFrom[1])<.1*scale) {
           // A long leap between level supports gets little pitch from
           // the height difference. Uncoil at takeoff, then let the
           // forequarters yield while the hind feet are still in flight.
           const catchPhase=hopPhase-CAT_JUMP_TOUCHDOWN;
-          const absorb=gather*catLaunchBlend(catchPhase/.06)*(1-catLaunchBlend((catchPhase-.06)/.105));
-          target.arch+=gather*(.065*fold-.052*open);
-          target.hipPitch+=gather*(.08*open-.075*fold);
+          const absorb=flightGather*catLaunchBlend(catchPhase/.06)*(1-catLaunchBlend((catchPhase-.06)/.105));
+          target.arch+=flightGather*(.065*fold-.052*open);
+          target.hipPitch+=flightGather*(.08*open-.075*fold);
           target.chestLift-=.082*absorb;
           target.chestPitch+=.08*absorb;
         }
@@ -3047,11 +3594,26 @@ function createCatFrame({
         }
       }
       if(enabled && sitBack) {
-        target.hipLift-=.095*sitBack;
+        // After the last push, sink behind the braced forepaws. Unload
+        // before the idle handoff without lengthening the stopping steps.
+        const brace = sprintStop ? sitBack*catLaunchBlend((frameState.stopFrom-finishLeft)/.14)
+          *catLaunchBlend(finishLeft/.18) : 0;
+        target.hipLift-=.095*sitBack + (frameState.stopSlide ? .161 : .115)*brace;
+        target.chestLift-=.055*brace;
+        target.hipPitch-=.10*brace;
         target.hipPitch-=.13*sitBack;
         // The back rounds once the hind feet brace, after the last push.
         if (frameState.gait!=='run') target.arch+=.030*sitBack*frameState.blend;
         target.chestPitch-=.06*sitBack;
+      }
+      // Let the shoulders yield over the last planted wrist. The spine
+      // filter carries the weight through the handoff to standing.
+      if (enabled && wallBrake && stopPads && frameState.stopSlide && finishLeft < .22) {
+        const height = (Math.min(stopPads[0][1],stopPads[1][1])-frameState.position[1])/scale;
+        const contact = 1-catLaunchBlend((height-.10)/.06);
+        const load = contact * catLaunchBlend((.22-finishLeft)/.14);
+        target.chestLift -= .145*load;
+        target.chestPitch += .065*load;
       }
       if(enabled && toeOff) target.arch-=.05*toeOff;
       if(enabled && floorSprint) {
@@ -3066,10 +3628,16 @@ function createCatFrame({
         target.hipPitch+=.10*open-.15*coil;
         target.chestPitch+=.09*coil-.08*open;
         // Sink over the braced forepaws while the hindquarters slide.
-        const sink=Math.abs(skidYaw);
+        const sink=Math.min(.21,Math.abs(skidYaw));
         target.arch-=.24*sink;
-        target.chestLift-=.19*sink;
-        target.hipLift-=.57*sink;
+        target.chestPitch-=.08*foreLoad;
+        // Keep the shoulders low until the rear pads regain grip,
+        // even in the suspension phase of a fast hairpin.
+        // In a sustained power slide keep the chest forward and the
+        // hocks extended. Folding both ends under a collected stride
+        // can put the rump below the elbows for an entire footfall.
+        target.chestLift-=(.19+.23*slidingLoad)*sink + .13*foreLoad;
+        target.hipLift-=(.57-.39*slidingLoad)*sink;
       }
       // Shift the load over the hind paws during the last step toward
       // a high shelf, and release with the measured takeoff pulse.
@@ -3133,6 +3701,19 @@ function createCatFrame({
         target.arch+=.018*lean;
         target.hipPitch-=.052*lean;
       }
+      if (enabled && scrabble) {
+        target.chestLift-=.065*scrabble;
+        target.hipRoll+=.09*scrabble*Math.sin(2*Math.PI*3.6*frameState.expressionTime);
+        target.arch+=.045*scrabble;
+      }
+      if (enabled && sprintDeparture && !request.reduceMotion && (turning || launching)) {
+        // Load the forelegs as the head turns, then push through the
+        // hind legs into the first stride without moving the paw anchors.
+        const turnLoad = catLaunchBlend(frameState.turnElapsed/.11);
+        const push = turnLoad * (1-catLaunchBlend((frameState.elapsed-.18)/.28));
+        target.chestLift -= .15*push;
+        target.hipLift -= (frameState.startArc ? .035 : .12)*turnLoad*(1-catLaunchBlend((frameState.elapsed-.12)/.20));
+      }
       if(enabled && steppingTurn) {
         const pivot=catTurnPose(frameState.turnAngle,turnPhase??1,0,0,cushionTurn);
         // Retain a moving/interrupted torso's yaw while the next look begins.
@@ -3141,6 +3722,7 @@ function createCatFrame({
         const chest=Math.min(1,seconds/.10),hips=Math.min(1,seconds/.15);
         target.chestYaw=pivot.chestYaw+(frameState.turnSpineYaw?.[0]??0)*(1-chest*chest*(3-2*chest));
         target.hipYaw=pivot.hipYaw+(frameState.turnSpineYaw?.[1]??0)*(1-hips*hips*(3-2*hips));
+        target.hipLift-=.10*Math.abs(pivotSkid);
         target.side=pivot.side;
         target.chestRoll=-pivot.side*1.3;
         target.hipRoll=pivot.side*.7;
@@ -3165,7 +3747,7 @@ function createCatFrame({
       // shortens. The braking trot still carries lateral momentum.
       // Let the filtered chest roll and speed unwind it through the stop.
       const bankRoll=follow && trailBend!==undefined && !crawling && !board && !runUp && (frameState.gait==='run' || sprintStop)
-        ? voluntary.chestRoll*catLaunchBlend((frameState.gaitSpeed*scale-1.6)/.8)*followWeight : 0;
+        ? voluntary.chestRoll*Math.max(braceCut,slidingLoad,catLaunchBlend((frameState.gaitSpeed*scale-1.6)/.8))*followWeight : 0;
       // A restrained neck response follows chest loading. The tail base
       // follows the hips, then passes that response down to the tip.
       // Keep that chain connected while the torso releases after the last step.
@@ -3233,10 +3815,20 @@ function createCatFrame({
         // the forepaws keep carrying the cat along the line.
         if (skidYaw) {
           const [x,y,z]=spine.translation;
-          spine=spine.translate([-x,-y,-z-.47]).rotate(skidYaw,[0,1,0]).translate([x,y,z+.47]);
+          // On a full cut let the shoulders steer past the sliding hips.
+          // Move the pivot back so the hocks stay within their reach.
+          const steer = catLaunchBlend((Math.abs(skidYaw)-.47)/.085);
+          const pivot = .47-.19*steer;
+          spine=spine.translate([-x,-y,-z-pivot]).rotate(skidYaw*(1+.22*steer),[0,1,0]).translate([x,y,z+pivot]);
         }
         // The forelegs brace out in front while the trunk stays behind.
-        if (sitBack) spine=spine.translate([0,-.055*sitBack,-.105*sitBack]);
+        if (sitBack) {
+          // Carry the shoulders behind the wrists through the final
+          // two-paw plant, then rock forward into idle on the same pads.
+          const planted = sprintStop && frameState.stopSlide
+            ? catLaunchBlend((.48-finishLeft)/.18)*catLaunchBlend(finishLeft/.14) : 0;
+          spine=spine.translate([0,-(.055+.055*planted)*sitBack,-(.105+.12*planted)*sitBack]);
+        }
 
         // The end and beginning of the two authored clips each rise
         // into idle. Cancel that shared rise (measured on the posed GLB)
@@ -3292,18 +3884,28 @@ function createCatFrame({
         const catchHeight = stopHold || exitLoad
           ? (transformManager.getWorldTransform(turningRig.legs[0].torso).translation[1]-frameState.position[1])/scale : 0;
         const absorb = stopHold * Math.max(0,catchHeight-.70) + .58 * exitLoad * Math.max(0,catchHeight-.68);
-        const lengthen = .026 * sprintPose * gather*gather + .036*extended*(1-gather) + .055*brace+.72*absorb+.060*toeOff;
+        // A replay reversing off the flag spends the end of the turn in
+        // a walk cycle. Reach over the supporting wrist until the first
+        // gallop takes over, without moving the planted pads or the root.
+        const arcDrive = frameState.startArc && sprintDeparture && !request.reduceMotion
+          ? runway * catLaunchBlend((frameState.elapsed-.23)/.17) *
+            (1-catLaunchBlend((frameState.elapsed-.47)/.18)) : 0;
+        const lengthen = .026 * sprintPose * gather*gather + .036*extended*(1-gather) + .055*brace+.72*absorb+.060*toeOff + .052*arcDrive;
         // Lift the shoulders as the loaded hind pair extends. Fade out
         // before the travelling gallop takes over or the route turns.
         const pushLift = trailSprint && onFloor && !sprintStop && !launching && !stopPads
           ? runway*(1-bendLoad)*catLaunchBlend((rawSpeed-priorSpeed)*scale/.22)
             *catLaunchBlend((sprintSpeed-.58)/.64)*(1-catLaunchBlend((sprintSpeed-1.6)/.7)) : 0;
-        const catchLift = .101*pushLift + (extended ? .045*extended*Math.cos(2*Math.PI*(stridePhase-.30)) : 0);
+        const catchLift = .101*pushLift - .104*arcDrive + (extended ? .045*extended*Math.cos(2*Math.PI*(stridePhase-.30)) : 0);
         const crouch = firstBound ? catLaunchBlend(frameState.elapsed/.19)*(1-catLaunchBlend((frameState.elapsed-.22)/.16)) : 0;
         const driveLift = (extended ? .049*extended*Math.cos(2*Math.PI*(stridePhase-.04)) : 0) - .095*crouch;
         // As the back shortens the shoulder pivot loses leverage.
         // Carry the hips and tail base out through that beat.
-        const hipShift=-.24*hipLag+.045*bankRoll-.36*skidYaw*gather;
+        // In a sustained slide the hips coast through the stride.
+        // Following every gather at full strength snaps the back straight
+        // and out again while the paws are still losing traction.
+        const hipCarry = gather + .60*slidingLoad*(.55-gather);
+        const hipShift=-.24*hipLag+.045*bankRoll-(.36+.14*catLaunchBlend((Math.abs(skidYaw)-.44)/.1))*skidYaw*hipCarry;
         // Keep the pelvis following the slide between hind contacts. Tying
         // this to the gather would straighten it in the middle of the skid.
         const hipYaw=flex.hipYaw-hipLag+.39*skidYaw;
@@ -3312,13 +3914,13 @@ function createCatFrame({
         const hipRoll=flex.hipRoll*(1-.72*catLaunchBlend(Math.abs(skidYaw)/.12));
         // Load the hip as the outside paw starts slipping, unload it in
         // flight, then flex again as the next footfall catches the slide.
-        const catchLoad = skid && cornering ? Math.abs(skidYaw) *
+        const catchLoad = skid && cornering ? Math.min(.21,Math.abs(skidYaw)) *
           (.97 * catLaunchBlend((skid.grip-.015)/.135) * (1-catLaunchBlend((skid.grip-.17)/.14))
             + .86 * catLaunchBlend((skid.grip-.46)/.095) * (1-catLaunchBlend((skid.grip-.565)/.095))) : 0;
         const chestShift=stepTo ? .077*lead : dropTurn ? .045*lead : -(.09+.043*(cornering-unload))*bankRoll;
         for(const [joint,pitch,yaw,lift,roll,shiftSide] of [
           [turningRig.legs[0].torso,flex.chestPitch,flex.chestYaw,flex.chestLift+catchLift-.19*brace-.052*crouch,flex.chestRoll,chestShift],
-          [turningRig.legs[2].torso,flex.hipPitch,hipYaw,flex.hipLift+driveLift-.52*catchLoad,hipRoll,hipShift],
+          [turningRig.legs[2].torso,flex.hipPitch,hipYaw,flex.hipLift+driveLift-Math.max(.52*catchLoad,.20*splay)-.052*braceCut,hipRoll,hipShift],
         ] as const) {
           const local=transformManager.getTransform(joint),origin=local.translation;
           transformManager.setTransform(joint,local.translate(origin.map(v=>-v) as Vec3)
@@ -3359,6 +3961,13 @@ function createCatFrame({
           : settling && !request.reduceMotion && frameState.stopLift
             ? Math.min(frameState.stopLift, .052 * (1-frameState.blendApplied)) : 0;
         neckDelta[1] += (frameState.stopLift-.05*crouch) * scale;
+        // Lead the first push with the head. Sustain the reach as the
+        // hind legs extend, then hand it to the gallop over one stride.
+        if (arcDrive || (launchTail && !request.reduceMotion && frameState.elapsed < .8)) {
+          const drive = launchTail ? runway * catLaunchBlend(frameState.elapsed/.2) * (1-catLaunchBlend((frameState.elapsed-.44)/.36)) : 0;
+          neckDelta[1] -= (.078*drive + .072*arcDrive) * scale;
+          for (const k of [0,2]) neckDelta[k] += (.084*drive + .060*arcDrive) * scale * forward[k];
+        }
         // Smooth the vertical handoff between the final bound, the
         // braking clip and idle without filtering horizontal tracking.
         const level = neckWorld[1] + neckDelta[1] - frameState.position[1];
@@ -3374,9 +3983,9 @@ function createCatFrame({
           neckDelta[1] -= (.057*sprintPose+.043*reach+.034*extension)*scale;
           for (const k of [0,2]) neckDelta[k] += (.046*sprintPose+.018*reach+.045*extension+.021*extended*(1-gather))*scale*forward[k];
         }
-        if (cornering) {
-          neckDelta[1] -= scale * (.035*bendLoad + .24*Math.abs(skidYaw));
-          for (const k of [0,2]) neckDelta[k] += scale * (.07*bendLoad*forward[k] + .68*cornering*chestShift*side[k]);
+        if (cornering || foreLoad) {
+          neckDelta[1] -= scale * (.035*bendLoad + .24*Math.abs(skidYaw) + .07*foreLoad);
+          for (const k of [0,2]) neckDelta[k] += scale * ((.07*bendLoad+.065*foreLoad)*forward[k] + .68*cornering*chestShift*side[k]);
         }
         if(duck) {
           // Relax vertical gaze stabilization under the seat. The neck
@@ -3460,8 +4069,17 @@ function createCatFrame({
           // Keep the hocks low as the leading wrist catches the skid.
           // Preserve toe clearance and free the legs for the next bound.
           if (leg.rear && floorSprint && cornering && skid && !board && !planted) {
-            const low=catLaunchBlend((Math.abs(skidYaw)-.09)/.09)*(1-catLaunchBlend((skid.grip-.32)/.19));
+            const low=catLaunchBlend((Math.abs(skidYaw)-.09)/.09)*Math.max(.7*cut,1-catLaunchBlend((skid.grip-.32)/.19));
             const ground=frameState.position[1]+.10*scale;
+            // The outside hind sweeps wide after toe-off, then flicks
+            // back under the hip. Leave every planted target untouched.
+            if (splay && i === (skidYaw < 0 ? 3 : 2)) {
+              const step = ((gaitPhase-CAT_GAITS.run.offsets[i])%1+1)%1;
+              const free = catLaunchBlend((reach[1]-ground)/(.065*scale));
+              const sweep = splay*free*scale*catLaunchBlend(Math.sin(Math.PI*step)/.64);
+              for (const k of [0,2]) reach[k] -= sweep*(.32*Math.sign(skidYaw)*side[k]
+                + .22*Math.sin(4*Math.PI*step)*forward[k]);
+            }
             reach[1]-=.80*low*Math.max(0,reach[1]-ground-.016*scale);
           }
           // Share the remaining fore-aft clearance during collection.
@@ -3483,6 +4101,36 @@ function createCatFrame({
               for (const k of [0,2]) reach[k]+=(leg.rear ? -1 : 1)*gap*split*forward[k];
             }
           }
+          // Keep the outside hind skimming the floor after the spine
+          // and pelvis corrections. Its next real contact still owns
+          // the dust, and the opposite hind completes its full cycle.
+          if (tracing && !planted && i === (skidYaw < 0 ? 3 : 2)) {
+            reach[1] = Math.min(reach[1],frameState.position[1]+.13*scale);
+            // Keep the recovering hock near the scuff. The planted
+            // pad and its kick still use their actual contact points.
+            if (skidMark) {
+              const dx = reach[0]-skidMark[0], dz = reach[2]-skidMark[2];
+              const span = Math.hypot(dx,dz);
+              if (span > .14*scale) {
+                reach[0] = skidMark[0] + dx*.14*scale/span;
+                reach[2] = skidMark[2] + dz*.14*scale/span;
+              }
+              // Peel off the planted pad before chasing the moving scuff.
+              // At high refresh rates the first recovery sample is still
+              // at floor height and can be half a leg behind the mark.
+              const last = previousGaitPads?.[i];
+              if (last) {
+                const x = reach[0]-last[0], z = reach[2]-last[2];
+                const distance = Math.hypot(x,z);
+                const stride = 18*scale*deltaSeconds;
+                if (distance > stride) {
+                  reach[0] = last[0]+x*stride/distance;
+                  reach[2] = last[2]+z*stride/distance;
+                  reach[1] = frameState.position[1]+.13*scale;
+                }
+              }
+            }
+          }
           // Let the toes trail the hock after push-off. Fade the pitch
           // with both clearance and extension so the paw lands level.
           if (leg.rear && collecting && !frameState.gaitContacts[i]) {
@@ -3499,6 +4147,11 @@ function createCatFrame({
                 sole[column+2]+=change*forward[2];
               }
             }
+          }
+          if (leg.rear && floorSprint && cornering && apartmentOffset && journey?.apartment) {
+            const safe = wallSafePaw(reach,frameState.position,apartmentOffset,.33*scale);
+            reach[0]=safe[0];
+            reach[2]=safe[2];
           }
           if(!leg.rear) {
             const parent=transformManager.getWorldTransform(leg.torso).data;
@@ -3608,7 +4261,7 @@ function createCatFrame({
                 .rotate(.48*flexion,axis).translate(pivot));
             }
           }
-          if (leap) catJumpPaw(reach, i, leapPhase!, leap, frameState.position, frameState.heading, scale,highTransfer,gather);
+          if (leap) catJumpPaw(reach, i, leapPhase!, leap, frameState.position, frameState.heading, scale,highTransfer,flightGather);
           // The leading hind paw follows through in the air. On a
           // shallow turn both hind paws and the inside wrist can land
           // in their final stance, sharing the load during impact.
@@ -3715,6 +4368,28 @@ function createCatFrame({
             const impact=sinceTakeoff-launch.flightSeconds;
             const flex=catLaunchBlend((impact+.18)/.12)*(1-catLaunchBlend((impact+.012)/.05));
             reach[1]+=.145*scale*flex;
+          }
+          // The first gallop replaces the pivot stance while the rear
+          // feet are leaving the ground. Limit the transfer by elapsed
+          // time so a single high-refresh frame cannot take the whole step.
+          const priorPad = frameState.startArc && leg.rear && previousGaitPads?.[i];
+          if (priorPad && frameState.turnElapsed > .45*frameState.turnDuration) {
+            // The trailing foot changes support during the handoff to
+            // gallop. Keep the swing above the floor across both clips.
+            const trailing = i === (frameState.turnAngle < 0 ? 2 : 3);
+            const phase = frameState.turnElapsed/frameState.turnDuration;
+            if (trailing) {
+              const step = catLaunchBlend((phase-.60)/.28);
+              reach[1] = Math.max(reach[1],frameState.position[1]+scale*(.10+.42*step*(1-step)));
+            }
+            const distance = Math.hypot(reach[0]-priorPad[0],reach[1]-priorPad[1],reach[2]-priorPad[2]);
+            // The crossing foot still carries weight midway through the
+            // turn. Let it accelerate only as the running clip takes over.
+            const swing = trailing ? catLaunchBlend((phase-.58)/.13) : 1;
+            const stride = scale*deltaSeconds*(7.5+5.5*swing);
+            if (distance > stride) {
+              for (let k=0;k<3;k++) reach[k]=priorPad[k]+(reach[k]-priorPad[k])*stride/distance;
+            }
           }
           placeCatPaw(transformManager, leg, reach, sole, frameState.heading, scale);
           if (pushSize !== undefined) holdPawSize(transformManager,leg,pushSize);
@@ -3965,8 +4640,10 @@ function createCatFrame({
       // The baked gallop pumps the raised tail with the pelvis. On a
       // floor sprint trail it behind the hips and outside the bank. It
       // answers the lean and a sliding pelvis late, then swings past.
+      // The bank already swings the tail. Adding the entire hip rotation
+      // again on a hard cut folds the tip back across the sliding paws.
       const tailSwing = frameState.tailSwing = sprintTail>0 ? springTo(frameState.tailSwing ?? { value: 0, rate: 0 },
-        -1.34*frameState.spinePose.chestRoll+1.82*skidYaw, deltaSeconds, 110, 11) : undefined;
+        -1.34*frameState.spinePose.chestRoll+.30*skidYaw, deltaSeconds, 110, 11) : undefined;
       // Raise it as a counterweight for as long as the lean lasts. With the
       // stop close ahead, carry it on up instead of lifting it twice.
       frameState.tailHold = Math.max(catLaunchBlend((bendLoad-.18)/.65), finishLeft < 2.2 && sprintTail>0 ? frameState.tailHold ?? 0 : 0);
@@ -3978,7 +4655,7 @@ function createCatFrame({
         // the tip back up over the accelerating pelvis.
         const lift = catLaunchBlend(tailRise) * (1 - .38*catLaunchBlend((sprintSpeed-1.26)/1.15));
         const brace = (tailBrace?.value ?? 0) * (1-lift);
-        const counterbalance = .30 * brace + .22 * Math.abs(skidYaw);
+        const counterbalance = .29 * brace + .22 * Math.abs(skidYaw) - .20*braceCut;
         // The tip follows the hips a little late. In the turn the paws
         // use the baked stride, so follow that clock through the bank.
         const bite = catLaunchBlend(((skid?.grip ?? 0)-.58)/.24);
@@ -3988,6 +4665,9 @@ function createCatFrame({
           bendLoad * runway * (.048-.042*bite) * Math.cos(2*Math.PI*(travelPhase-.075))
         );
         const goal: Vec3 = [-Math.sin(bearing),tailSweep ? -.44 : Math.tan(-.09+1.17*lift+counterbalance+flick),-Math.cos(bearing)];
+        if (floorSprint && journey?.apartment) {
+          steerTailAtWall(goal,transformManager.getWorldTransform(tail.joints[0]).translation,apartmentOffset ?? [0,0,0],scale);
+        }
         // The second pass steadies a raised tail against the pumping hips.
         for (const weight of [tailSweep ? 1 : sprintTail, tailSweep ? 0 : .8*sprintTail*Math.min(1,tailBrace?.value ?? 0)]) {
           if (weight < 1e-3) continue;
@@ -4208,14 +4888,41 @@ function createCatFrame({
       frameState.cord=undefined;
       frameState.body=undefined;
     }
+    if (skidMark && skidTrack && turningRig) {
+      // The stride and IK can move the toe after the hip sweep was
+      // calculated. Keep the centreline within one pad of the final toe.
+      const paw = turningRig.legs[skidYaw < 0 ? 3 : 2].paw;
+      const pad = transformManager.getWorldTransform(paw).translation;
+      const dx = skidMark[0]-pad[0], dz = skidMark[2]-pad[2];
+      const factor = Math.min(1,.10*scale/Math.max(.001,Math.hypot(dx,dz)));
+      const mark: Vec3 = [pad[0]+factor*dx,FLOOR_Y,pad[2]+factor*dz];
+      // End the scuff on extension. The pad is no longer under load.
+      if (pad[1] <= FLOOR_Y+.14*scale &&
+          Math.hypot(mark[0]-frameState.position[0],mark[2]-frameState.position[2]) < 1.1*scale &&
+          !rugPawLift(FLOOR_Y,mark,request.rugSurfaces,scale,true))
+        skidTrack.value = scenePoint(mark);
+    }
     if (request.captureTrailContacts && trailContacts && turningRig && !request.reduceMotion) {
       // Only the trail requests these additional colliders. Keep the two
       // forepaw channels used for ordinary toy interactions unchanged.
       const joints = [...turningRig.legs.map(leg=>leg.paw), turningRig.legs[0].torso,
         turningRig.spine, turningRig.legs[2].torso, turningRig.head];
       trailContacts.value=joints.map(joint=>scenePoint(transformManager.getWorldTransform(joint).translation));
+    } else if (trailContacts && turningRig && !request.reduceMotion && frameState.nextPuff > 0 &&
+        frameState.expressionTime < frameState.nextPuff + .22) {
+      // A prop-free run only needs the four pads while smoke is visible.
+      trailContacts.value = turningRig.legs.map(leg=>scenePoint(transformManager.getWorldTransform(leg.paw).translation));
     }
     animator.updateBoneMatrices();
+    // One report at the physical gate instead of polling JS throughout
+    // the replay. A resident may have delayed the approach.
+    if (!frameState.joinedTrail && journey?.trailStart && !request.stopTrail) {
+      const p = frameState.position, gate = journey.trailStart;
+      if (Math.hypot(p[0]-gate[0],p[1]-gate[1],p[2]-gate[2]) < .25) {
+        frameState.joinedTrail = true;
+        notify('trailJoin', request.id);
+      }
+    }
     frameState.report += deltaSeconds;
     if (request.world && (request.reportPosition || petting && stroke) && frameState.report >= .05) {
       frameState.report = 0;
@@ -4277,8 +4984,15 @@ function createCatFrame({
     }
     if (request.travel?.apartment && request.activityKey?.startsWith('trail-') && frameState.routeLegs.length) {
       if (newCommand || rerouted || !savedRoute) {
-        trailRoute.value = { id: request.id, routeLegs: frameState.routeLegs, routePath: frameState.routePath,
-          encodedLegs: JSON.stringify(frameState.routeLegs) };
+        const { routeLegs, routePath } = frameState;
+        // Reuse the JS payload only while the original leg is intact.
+        // Rebasing or detouring can replace it before the very first frame.
+        const original = routeLegs === request.travel.legs && snapshot.travel?.packed;
+        const route = { id: request.id, routeLegs,
+          routePath: routeLegs.length === 1 && routePath === routeLegs[0].path ? undefined : routePath,
+          encodedLegs: original && original[0] === '[' ? original : JSON.stringify(routeLegs) };
+        if (runtime) runtime.__brainPetCatRoute = route;
+        trailRoute.value = route;
       }
       // The apartment player always starts a new command on replay. Keep
       // endpoints for ordinary transitions, and no duplicate pace tables.

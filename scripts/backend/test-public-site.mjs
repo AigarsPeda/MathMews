@@ -72,8 +72,8 @@ test('publisher/contact values are escaped; missing email never creates a fake r
   fixture(({read})=>{
     const en=read('delete-account.html'),lv=read('lv/delete-account.html');
     assert.ok(en.includes('&lt;Publisher &amp; Co&gt;'));assert.ok(!en.includes('<Publisher'));
-    assert.ok(en.includes('mailto:support@example.com?subject=Math%20Mews%20account%20deletion%20request'));
-    assert.ok(lv.includes('mailto:support@example.com?subject=Math%20Mews%20konta%20dz%C4%93%C5%A1anas%20piepras%C4%ABjums'));
+    assert.ok(en.includes('mailto:support@example.com?subject=Zinika%20account%20deletion%20request'));
+    assert.ok(lv.includes('mailto:support@example.com?subject=Zinika%20konta%20dz%C4%93%C5%A1anas%20piepras%C4%ABjums'));
   },{EXPO_PUBLIC_PUBLISHER_NAME:'<Publisher & Co>',EXPO_PUBLIC_SUPPORT_EMAIL:'support@example.com'});
 });
 

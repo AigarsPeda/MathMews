@@ -1,4 +1,4 @@
-# Math Mews handoff
+# Zinika handoff
 
 ## Current maintenance, November 8, 2026
 

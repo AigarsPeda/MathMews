@@ -1,4 +1,4 @@
-# Math Mews 3D assets
+# Zinika 3D assets
 
 The live iOS/Android game uses Filament models for rooms, furniture, cats, toys and room previews. Catalog IDs and saved placement coordinates remain stable.
 

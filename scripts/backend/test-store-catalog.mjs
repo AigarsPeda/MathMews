@@ -231,15 +231,19 @@ test('pack definitions match bundled prices, with distinct priced furnishings an
       assert.ok(Number.isInteger(count) && count > 0);
       assert.ok(!keys.has(key), key);
       keys.add(key);
-      if (pack.roomPack) {
-        assert.ok(prices[kind][itemId] > 0 || key === 'decoration:shelfWood', key);
+      // A room layout can include free starter items. They add nothing to the discount.
+      const price = prices[kind][itemId];
+      if (pack.roomPack && (key === 'decoration:shelfWood' || key === 'toy:orangeBall')) {
+        assert.equal(price, 0, key);
       } else {
-        assert.ok(prices[kind][itemId] > 0, key);
+        assert.ok(price > 0, key);
+      }
+      if (!pack.roomPack) {
         assert.ok(!seen.has(key), key);
         assert.ok(kind !== 'decoration' || !rewards.has(itemId), key);
         seen.add(key);
       }
-      total += prices[kind][itemId] * count;
+      total += price * count;
     }
     assert.equal(total, pack.singlesTotal);
   }

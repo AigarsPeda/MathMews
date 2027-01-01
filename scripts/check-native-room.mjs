@@ -764,11 +764,12 @@ const refreshedArrivals = [];
 const refreshedProps = { playback:{kind:'segment',segment:registry.getSegment('idle')},active:true,world:empty,travel:refreshedJourney,
   onRoomStepComplete: (key, point) => refreshedArrivals.push(point) };
 render(refreshedProps);
-const retainedCommand = slots.find(slot=>slot?.value?.value?.segments)?.value;
+const actorCommand = () => slots.find(slot=>slot?.value?.value?.request?.segments)?.value;
+const retainedCommand = actorCommand();
 assert.ok(retainedCommand);
-retainedCommand.value = {...retainedCommand.value,id:40};
+const retainedId = retainedCommand.value.request.id;
 render({...refreshedProps,activityKey:'after-refresh'});
-assert.ok(retainedCommand.value.id>40,'New commands advance the retained native ID, so a new walk cannot complete from an old clock');
+assert.ok(retainedCommand.value.request.id>retainedId,'New commands advance the retained native ID, so a new walk cannot complete from an old clock');
 for(let frame=0;frame<121;frame++)renderFrame({timeSinceLastFrame:1/60});
 assert.ok(Math.abs(position[0]-1)<1e-6,'The refreshed command reaches its intended endpoint');
 assert.equal(refreshedArrivals.length,1);
@@ -783,15 +784,15 @@ const atomicArrivals=[];
 const idleProps={playback:{kind:'segment',segment:registry.getSegment('idle')},active:true,world:empty};
 render(idleProps);
 for(let frame=0;frame<180;frame++)renderFrame({timeSinceLastFrame:1/60});
-const atomicCommand=slots.find(slot=>slot?.value?.value?.segments)?.value;
+const atomicCommand=actorCommand();
 const staleCommand=atomicCommand.value;
 let pendingCommand=staleCommand, writes=0;
 Object.defineProperty(atomicCommand,'value',{configurable:true,get:()=>staleCommand,set:value=>{pendingCommand=value;writes++;}});
 render({...idleProps,world:{...empty},active:false,activityKey:'atomic-meal',travel:refreshedJourney,
   onRoomStepComplete:(key,point)=>atomicArrivals.push(point)});
 assert.equal(writes,1,'A native command publishes one complete snapshot rather than competing partial writes');
-assert.equal(pendingCommand.activityKey,'atomic-meal');assert.equal(pendingCommand.travel,refreshedJourney);
-assert.equal(pendingCommand.active,false);assert.ok(pendingCommand.id>staleCommand.id);
+assert.equal(pendingCommand.request.activityKey,'atomic-meal');assert.equal(pendingCommand.request.travel,refreshedJourney);
+assert.equal(pendingCommand.request.active,false);assert.ok(pendingCommand.request.id>staleCommand.request.id);
 Object.defineProperty(atomicCommand,'value',{configurable:true,writable:true,value:pendingCommand});
 render({...idleProps,activityKey:'atomic-meal',travel:refreshedJourney,onRoomStepComplete:(key,point)=>atomicArrivals.push(point)});
 for(let frame=0;frame<60;frame++)renderFrame({timeSinceLastFrame:1/60});
@@ -1095,7 +1096,7 @@ React.useState = value => [memo(() => value, []), () => {}];
 mocks['react/jsx-runtime'] = { jsx: (type, props, key) => ({ type, props, key }), jsxs: (type, props, key) => ({ type, props, key }) };
 mocks['react-native'] = { View: 'View', ActivityIndicator: 'ActivityIndicator', StyleSheet: { absoluteFill: {}, flatten: v => v, create: v => v } };
 mocks['react-native-reanimated'] = { useSharedValue: value => memo(() => ({ value, get() { return this.value; }, set(next) { this.value = next; } }), []) };
-mocks['./use-apartment-walls'] = { CutawayContext: { Provider: 'Cutaways' }, useCutaways: () => [] };
+mocks['./use-apartment-walls'] = { CutawayContext: { Provider: 'Cutaways' }, PartitionScaleContext: { Provider: 'PartitionScale' }, useCutaways: () => [] };
 mocks['./use-apartment-floor'] = { OpenFloor: 'OpenFloor' };
 mocks['./NativeFoodSpill'] = { NativeFoodSpill: 'FoodSpill' };
 mocks['./NativeAirflow'] = { NativeAirflow: 'Airflow' };
@@ -1113,6 +1114,7 @@ mocks['./NativeFridge'] = { NativeFridge: 'Fridge' };
 mocks['./NativeLightning'] = { NativeLightning: 'Lightning' };
 mocks['./NativeWorldLighting'] = { NativeWorldLighting: 'WorldLighting' };
 mocks['./NativeWindowPane'] = { NativeWindowPane: 'WindowPane' };
+mocks['./NativeSkidDust'] = { NativeSkidDust: 'SkidDust' };
 mocks['./NativeWindowWeather'] = { NativeWindowWeather: 'WindowWeather' };
 mocks['@/components/pet/native/NativeGuidedFeather'] = { NativeGuidedFeather: 'GuidedFeather' };
 const furEntity = { id: 511 };
@@ -1137,11 +1139,20 @@ for (const width of [0, 390]) {
   guard.type(guard.props);
   assert.equal(startupVisualReadiness.at(-1), false, 'The same startup hold spans layout and asynchronous engine initialization');
 }
+function sceneRoot(props) {
+  const children = NativeRoomScene(props).props.children;
+  return children.find(child => child?.type === 'FilamentScene').props.children;
+}
+function surfaceChildren(surface) {
+  let node = surface.props.children;
+  while (node?.type === 'PartitionScale' || node?.type === 'Cutaways') node = node.props.children;
+  return node.flat(Infinity).filter(Boolean);
+}
 function sceneChildren(props, reuse = false) {
   if (!reuse) slots = [];
   cursor = 0;
-  const scene = NativeRoomScene(props).props.children.props.children;
-  return scene.type(scene.props).props.children.props.children.flat(Infinity).filter(Boolean);
+  const scene = sceneRoot(props);
+  return surfaceChildren(scene.type(scene.props));
 }
 const featherPlayback = { kind: 'segment', segment: registry.getSegment('playFeather') };
 const pointer = { value: undefined };
@@ -1257,10 +1268,10 @@ const onSceneReady = () => sceneReady++;
 slots = []; frameRequests.clear();
 function renderCachedScene(props) {
   cursor = 0; effects = [];
-  const root = NativeRoomScene(props).props.children.props.children;
+  const root = sceneRoot(props);
   const surface = root.type(root.props);
   sceneRender = surface.props.renderCallback;
-  const children = surface.props.children.props.children.flat(Infinity).filter(Boolean);
+  const children = surfaceChildren(surface);
   effects.forEach(fn => fn()); return children;
 }
 function paintFrame() { sceneRender({ timeSinceLastFrame: 1 / 60 }); }

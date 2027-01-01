@@ -20,8 +20,10 @@ import { handTargets, propsAt, pieces, nightPieces, type Appliance } from '@/uti
 import {
   advanceScene,
   advanceTrailScene,
+  TRAIL_DEPARTURE_SECONDS,
   avoidOccupant,
   beginScene,
+  makeRoomForTrail,
   residentPoint,
   sofaClock,
   speakingPerson,
@@ -60,7 +62,7 @@ type Props = {
   controls?: HouseholdControls;
   registerPickEntities?: RegisterResident;
   outfits?: Partial<Record<HouseholdOutfit['person'], HouseholdOutfit>>;
-  viewport?: ISharedValue<RoomViewport & { followingCat?: boolean }>;
+  viewport?: ISharedValue<RoomViewport & { followingCat?: boolean; roomWeight?: number }>;
   invitations?: ISharedValue<ISharedValue<PuzzleClock> | undefined>;
   onLine?: (line: HouseholdLine | undefined) => void;
   pencil: ISharedValue<PencilMark | undefined>;
@@ -71,6 +73,10 @@ type Props = {
   appliances: ISharedValue<Appliance | undefined>;
   cat: ISharedValue<Vec3>;
   catLanding?: Vec3;
+  departure?: Vec3[];
+  trailRun?: { path: Vec3[]; offset: Vec3 };
+  approachingDoor?: ISharedValue<number>;
+  approachingFlag?: ISharedValue<Vec3 | undefined>;
   leafFall: ISharedValue<LeafFall | undefined>;
   active: boolean;
   reduceMotion: boolean;
@@ -99,6 +105,9 @@ export const NativeHousehold = memo(function NativeHousehold({
   appliances,
   cat,
   catLanding,
+  approachingDoor, approachingFlag,
+  departure,
+  trailRun,
   leafFall,
   active,
   reduceMotion,
@@ -108,6 +117,13 @@ export const NativeHousehold = memo(function NativeHousehold({
   const floor = readFloor();
   const { rugs } = floor;
   // A new jump target should not re-serialize the entire household rig.
+  // The dog may still be turning into a sniff on the first frame.
+  const launch = useSharedValue(departure);
+  const launchTime = useSharedValue(0);
+  useEffect(() => {
+    launch.value = departure;
+    launchTime.value = 0;
+  }, [departure, launch, launchTime]);
   const landing = useSharedValue(catLanding);
   useEffect(() => { landing.value = catLanding; }, [catLanding, landing]);
   const alex = useHouseholdActor('alex', outfits?.alex, registerPickEntities);
@@ -137,6 +153,7 @@ export const NativeHousehold = memo(function NativeHousehold({
   const layout = useRef(floor);
   const schedule = useRef<Schedule | undefined>(undefined);
   const currentClock = useRef(clock);
+  const runningTrail = useRef(trailRun);
   const motionless = useRef(reduceMotion);
   const still = useSharedValue(false);
   const placed = useSharedValue(false);
@@ -218,7 +235,7 @@ export const NativeHousehold = memo(function NativeHousehold({
         return;
       }
       if (!reset && !tapped && old && before?.request && before.request !== 'next' && before.request !== 'tidy') {
-        const result = avoidOccupant(layout.current, old, before, before.request, cat.value);
+        const result = avoidOccupant(layout.current, old, before, before.request, cat.value, runningTrail.current);
         publish(result.scene);
         playback.value = result.playback;
         return;
@@ -243,6 +260,13 @@ export const NativeHousehold = memo(function NativeHousehold({
       let frame = scene && beginScene(scene, reset ? undefined : before);
       const found = scene && frame && tidy(scene, frame, next.schedule);
       if (found) ({ scene, playback: frame } = found);
+      // A new activity can start while the cat is still on the way to
+      // the loop. Check the planned stop before publishing the first step.
+      const run = runningTrail.current;
+      if (run && scene && frame && !found && !reset && !tapped) {
+        const clear = makeRoomForTrail(layout.current, scene, frame, cat.value, run.path, run.offset);
+        if (clear) ({scene, playback: frame} = clear);
+      }
       schedule.current = found ? found.schedule : next.schedule;
       for (const { task, success } of next.results) controls?.notify(task, success ? 'finished' : 'blocked');
       for (const id of ['alex', 'mia'] as const) {
@@ -272,6 +296,17 @@ export const NativeHousehold = memo(function NativeHousehold({
     publish(updated.scene);
     playback.value = updated.playback;
   }, [cat, floor, plan, playback, publish]);
+
+  useEffect(() => {
+    runningTrail.current = active && !reduceMotion ? trailRun : undefined;
+    if (!active || reduceMotion || !trailRun) return;
+    const scene = currentScene.current, before = playback.value;
+    if (!scene || !before) return;
+    const updated = makeRoomForTrail(floor, scene, before, cat.value, trailRun.path, trailRun.offset);
+    if (!updated) return;
+    publish(updated.scene);
+    playback.value = updated.playback;
+  }, [active, reduceMotion, trailRun, cat, floor, playback, publish]);
 
   useEffect(() => {
     if (!controls) return;
@@ -406,18 +441,26 @@ export const NativeHousehold = memo(function NativeHousehold({
       if (still.value !== (!active || reduceMotion)) still.value = !active || reduceMotion;
       let frame = before;
       const view = active && !reduceMotion ? viewport?.value : undefined;
-      const followingCat = view?.followingCat;
+      // Keep the lightweight chase rigs through the finish and camera
+      // pullback. Only a running trail should reserve lanes for the cat.
+      const followingCat = view?.followingCat || (view?.roomWeight ?? 1) < 1;
       // Worklets exposes a live host object. Reading before.request after
       // writing playback.value would return the NEW request.
       const pending = before.request;
       if (active && !reduceMotion && (!pending || (pending === 'next' && !scene.night))) {
         const fall = leafFall.value;
         if (fall && Date.now() - fall.at > 700) leafFall.value = undefined;
-        const advance = followingCat ? advanceTrailScene : advanceScene;
-        frame = advance(scene, before, timeSinceLastFrame, cat.value, leafFall.value, landing.value, {
+        const pace = {
           alex: alex.dynamics.value?.pace ?? 1,
           mia: mia.dynamics.value?.pace ?? 1,
-        });
+        };
+        if (view?.followingCat) {
+          frame = advanceTrailScene(scene, before, timeSinceLastFrame, cat.value, leafFall.value, landing.value, pace, launch.value, approachingFlag?.value, approachingDoor?.value);
+          if (launch.value) {
+            launchTime.value += timeSinceLastFrame;
+            if (launchTime.value >= TRAIL_DEPARTURE_SECONDS) launch.value = undefined;
+          }
+        } else frame = advanceScene(scene, before, timeSinceLastFrame, cat.value, leafFall.value, landing.value, pace);
         if (scene.night && clock) {
           const hour = (worldTime(clock) / 3600000) % 24;
           if (hour >= 6 && hour < 23) frame = { ...frame, request: 'next' };
@@ -880,6 +923,9 @@ export const NativeHousehold = memo(function NativeHousehold({
       cat,
       trafficLanes,
       landing,
+      launch,
+      launchTime,
+      approachingDoor, approachingFlag,
       leafFall,
       clock,
       command,

@@ -39,7 +39,7 @@ export const PuzzleColors = {
 } as const;
 
 /**
- * Math Mews diagram system ("flat matte"). Every puzzle visual draws from these
+ * Zinika diagram system ("flat matte"). Every puzzle visual draws from these
  * roles; see docs/PUZZLE_STYLE_GUIDE.md. Three quantity hues (teal, violet,
  * amber) each have a fill, a strong edge (≥3:1 on white), a soft surface and a
  * unit-grid line (≥3:1 on white). Berry is reserved for actions and selection.

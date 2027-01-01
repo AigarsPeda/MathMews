@@ -12,7 +12,7 @@ import { useModelShadows } from './use-model-shadows';
 
 type Room = Apartment[number];
 type Loaded = { loaded: () => () => void };
-const shellNames = ['Base', 'OuterN', 'OuterW',
+const shellNames = ['Base', 'Partitions', 'OuterN', 'OuterW',
   ...CUTAWAYS.filter(cut => !cut.exterior || cut.side === 'N' || cut.side === 'W')
     .map(cut => 'Cut-' + cut.target)];
 

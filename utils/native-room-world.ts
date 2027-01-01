@@ -722,12 +722,32 @@ export function findSeatApproach(start: Vec3, object: NativeRoomObject, world: N
   return findApproachPath(origin, takeoffs, world, fromSupport)?.at(-1);
 }
 
+// A sit or transfer can put the cat off-centre, between trail markers.
+// Check the same paw footprint used by that activity before allowing
+// a saved trail to start there, including after a furniture move.
+export function supportsCatSeat(object: NativeRoomObject, at: Vec3, world: NativeRoomWorld) {
+  if (!object.seat || object.opened || object.fridgeOpen) return false;
+  if (pathLength([object.seat,at]) < .001) return true;
+  if (!catTransferSupport(object) || at[0]<object.min[0] || at[0]>object.max[0] ||
+    at[2]<object.min[2] || at[2]>object.max[2]) return false;
+  const heading = object.heading + (CAT_FURNITURE[object.modelId]?.front ?? 0);
+  return catTransferPawsFit(at,heading,object,world) ||
+    (heading !== object.seatHeading && catTransferPawsFit(at,object.seatHeading ?? object.heading,object,world));
+}
+
+// Use the same checked takeoff and seat clearance as an ordinary
+// sit command. A dismount arc cannot be played backwards.
+export function seatMount(foot: Vec3, target: Vec3, world: NativeRoomWorld) {
+  const seat = world.objects.find(o => supportsCatSeat(o,target,world));
+  if (seat) return nativeJumpArc(foot, target, world, seat.instanceId);
+}
+
 // Narrow seats can require the same gathered stance used on the way up.
 // Only use that clearance at the seat the cat actually occupies.
 export function seatDismount(start: Vec3, world: NativeRoomWorld) {
-  const seat = world.objects.find(o => o.seat && pathLength([o.seat, start]) < .001);
+  const seat = world.objects.find(o => supportsCatSeat(o,start,world));
   if (!seat) return;
-  const end = findSeatApproach(start, seat, world, true);
+  const end = findSeatApproach(start, { ...seat, seat: start }, world, true);
   if (!end) return;
   const flight = nativeJumpArc(start, end, world, seat.instanceId);
   if (flight) return { end, flight };
@@ -1069,7 +1089,7 @@ function findKitchenFloorApproach(start: Vec3, object: NativeRoomObject, world: 
   return findApproachPath(start, candidates, world)?.at(-1);
 }
 
-export function findInvestigateApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
+function findInvestigateApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
   if (object.modelId === 'lampFloorArc') {
     // Approach the round base from a clear side. Keep the full body margin.
     const center = lampFoot(object);
@@ -1107,7 +1127,7 @@ export function hasNativeArrived(position: Vec3, target: Vec3): boolean {
   'worklet';
   return Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]) <= .06;
 }
-export function findBathroomApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
+function findBathroomApproach(start: Vec3, object: NativeRoomObject, world: NativeRoomWorld): Vec3 | undefined {
   if (!object.bathroom) return undefined;
   const contact = object.bathroom.contact;
   if (!isFree(contact, world, object.instanceId)) return undefined;

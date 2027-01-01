@@ -16,20 +16,23 @@ export EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
 
 if [[ $# == 0 ]]; then
   node --env-file-if-exists=.env scripts/backend/check-release.mjs --platform ios
+  # A clean Expo prebuild uses the new name. Existing workspaces keep their scheme.
+  scheme=Zinika
+  if [[ ! -d ios/Zinika.xcworkspace && -d ios/MathMews.xcworkspace ]]; then scheme=MathMews; fi
   base="$HOME/Library/Developer/MathMews"
   mkdir -p "$base"
   output=$(mktemp -d "$base/$variant-XXXXXX")
   archive="$output/MathMews-$variant.xcarchive"
   derived="$base/BuildCache-$variant"
   echo "Building $archive"
-  xcodebuild -quiet -workspace ios/MathMews.xcworkspace -scheme MathMews \
+  xcodebuild -quiet -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" \
     -configuration Release -destination 'generic/platform=iOS' -jobs 3 \
     -derivedDataPath "$derived" -archivePath "$archive" \
     EXPO_PUBLIC_APP_ENVIRONMENT="$environment" EXPO_PUBLIC_APPLE_AUTH_ENABLED=true \
     EAS_BUILD_PROFILE="$profile" EAS_BUILD_PLATFORM=ios COMPILER_INDEX_STORE_ENABLE=NO archive
 
   # React Native leaves the exact JS input to Hermes in CONFIGURATION_BUILD_DIR.
-  js="$derived/Build/Intermediates.noindex/ArchiveIntermediates/MathMews/BuildProductsPath/Release-iphoneos/main.jsbundle"
+  js="$derived/Build/Intermediates.noindex/ArchiveIntermediates/$scheme/BuildProductsPath/Release-iphoneos/main.jsbundle"
   node --env-file-if-exists=.env scripts/release/verify-ios-js.mjs "$js" "$environment"
 elif [[ $# == 2 && $1 == --verify ]]; then
   archive="$2"
@@ -38,11 +41,15 @@ else
   exit 2
 fi
 
-app="$archive/Products/Applications/MathMews.app"
+app="$archive/Products/Applications/Zinika.app"
+if [[ ! -d "$app" ]]; then app="$archive/Products/Applications/MathMews.app"; fi
 codesign --verify --deep --strict "$app"
 codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Apple Distribution:'
 plist="$app/Info.plist"
 test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.mathmews.app
+if [[ $# == 0 ]]; then
+  test "$(plutil -extract CFBundleDisplayName raw "$plist")" = "$(node -p "require('./app.json').expo.name")"
+fi
 test "$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$plist")" = "$icon"
 test "$(plutil -extract 'CFBundleIcons~ipad.CFBundlePrimaryIcon.CFBundleIconName' raw "$plist")" = "$icon"
 if [[ "$environment" == production ]]; then
@@ -56,8 +63,9 @@ if [[ "$environment" == production ]]; then
       assert.deepEqual(item, type, "Check the archived privacy disclosure for " + type.NSPrivacyCollectedDataType);
     }'
 fi
-test "$(dwarfdump --uuid "$app/MathMews" | awk '{print $2}')" = \
-  "$(dwarfdump --uuid "$archive/dSYMs/MathMews.app.dSYM" | awk '{print $2}')"
+executable=$(plutil -extract CFBundleExecutable raw "$plist")
+test "$(dwarfdump --uuid "$app/$executable" | awk '{print $2}')" = \
+  "$(dwarfdump --uuid "$archive/dSYMs/${app##*/}.dSYM" | awk '{print $2}')"
 codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -convert json -o - - | node -e '
   const entitlements = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
   if (entitlements["com.apple.developer.team-identifier"] !== "DA239J49X7" ||

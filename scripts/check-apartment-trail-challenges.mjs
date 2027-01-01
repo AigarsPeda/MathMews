@@ -17,14 +17,14 @@ const { apartmentObjects, apartmentOffset, translated } = load('@/utils/apartmen
 const { projectWorld, FLOOR_Y } = load('@/utils/native-room-world');
 const { apartmentTrail, trailLens } = load('@/utils/cat-trail/apartment-trail');
 const { smoothStroke, trailMap } = load('@/utils/cat-trail/drawn-trail');
-const { apartmentClearance } = load('@/utils/apartment-route');
+const { apartmentClearance, apartmentFlightClear } = load('@/utils/apartment-route');
 const { catCrawlClear, catFlightClear, catTopWalkClear } = load('@/utils/native-cat-clearance');
 const { CAT_GALLOP_SPEED } = load('@/utils/native-cat-gaits');
-const { residentLanes, TRAIL_PATIENCE } = load('@/utils/native-cat-traffic');
+const { trailDeparture, residentLanes, TRAIL_PATIENCE } = load('@/utils/native-cat-traffic');
 const { householdFloor, planScene, residents } = load('@/utils/household');
 const { bedGap } = load('@/utils/household-traffic');
 const { nightStations } = load('@/utils/household-bedtime');
-const { advanceTrailScene, avoidOccupant, beginScene, residentPoint } = load('@/utils/household-motion');
+const { advanceTrailScene, TRAIL_DEPARTURE_SECONDS, avoidOccupant, beginScene, residentPoint } = load('@/utils/household-motion');
 
 const [width, height] = [360, 460];
 const frame = { width, height, sizeScale: roomObjectScale(width) };
@@ -55,11 +55,11 @@ function rearrange(edits) {
 }
 
 // Each errand starts partway through the run, from where that walker is.
-function household(floor, cat, spots, errands, sleepers) {
+function household(floor, cat, spots, errands, sleepers, departure, approachingFlag) {
   let now = 0, positions = Object.fromEntries(residents.map(id => [id, scene(...spots[id])])), current, playback;
   const travelled = Object.fromEntries(residents.map(id => [id, 0]));
   function begin(goals, cat) {
-    const tasks = Object.fromEntries(residents.map(id => [id, goals[id] === 'brush' ? ['bathroom', 'stretch'] : goals[id]
+    const tasks = Object.fromEntries(residents.map(id => [id, goals[id] === 'greet' ? ['kidsRoom', 'greet'] : goals[id] === 'brush' ? ['bathroom', 'stretch'] : goals[id]
       ? ['diningRoom', id === 'maple' ? 'sniff' : 'look', goals[id][0] - dining.x, goals[id][1] - dining.z] : ['diningRoom', 'wait']]));
     const brush = goals.alex === 'brush';
     const jobs = brush ? { alex: { stop: tasks.alex, night: { person: 'alex', kind: 'brush',
@@ -87,15 +87,18 @@ function household(floor, cat, spots, errands, sleepers) {
   }
   return { travelled, step(time, cat) {
     if (queue.length && time >= queue[0].at) begin(queue.shift().goals, cat);
-    playback = advanceTrailScene(current, playback, time - now, cat);
+    playback = advanceTrailScene(current, playback, time - now, cat, undefined, undefined, undefined, now < TRAIL_DEPARTURE_SECONDS ? departure : undefined, approachingFlag.value);
     now = time;
     if (playback.request && playback.request !== 'next') {
       const { request, blockedDoor } = playback;
-      const trip = current.trips[request];
+      const trip = current.trips[request], actor = playback.actors[request];
       ({ scene: current, playback } = avoidOccupant(floor, current, playback, request, cat));
       if (blockedDoor) {
         assert.deepEqual(current.trips[request].goal, trip.goal, 'lost destination while stepping aside');
-        assert.deepEqual([...current.trips[request].path.at(-1)], [...trip.path.at(-1)], 'lost return route');
+        // A greeting delivered in place returns to that spot, not to
+        // the position the cat occupied when the errand was planned.
+        const end = trip.activity === 'greet' && actor.next === trip.path.length ? actor.position : trip.path.at(-1);
+        assert.deepEqual([...current.trips[request].path.at(-1)], [...end], 'lost return route');
       }
     }
     return lanes();
@@ -126,8 +129,11 @@ function checkLegs(legs, room, rooms, clearance, context) {
     const global = p => [p[0] + area(room).x, p[1], p[2] + area(room).z];
     for (let i = 1; i < leg.path.length; i++) {
       const a = leg.path[i - 1], b = leg.path[i], at = context + ' at ' + global(b).map(v => v.toFixed(2));
-      if (leg.kind === 'hop') assert.ok(catFlightClear(local(a), local(b), leg.arcHeight, solid, true), at + ' unsafe arc');
-      else if (leg.animation === 'crawl') assert.ok(catCrawlClear(local(a), local(b), solid), at + ' unsafe crawl');
+      if (leg.kind === 'hop') {
+        const drop = leg.animation === 'jumpOff' && grounded(b);
+        if (drop) assert.ok(apartmentFlightClear(global(a), global(b), solid.catScale) && clearance.free(global(b)), at + ' blocked landing');
+        assert.ok(catFlightClear(local(a), local(b), leg.arcHeight, solid, true, drop ? area(remote) : undefined), at + ' unsafe arc');
+      } else if (leg.animation === 'crawl') assert.ok(catCrawlClear(local(a), local(b), solid), at + ' unsafe crawl');
       else if (leg.supportId) assert.ok(catTopWalkClear(local(a), local(b), solid), at + ' unsafe step');
       else assert.ok(clearance.clear(global(a), global(b)), at + ' unsafe floor');
     }
@@ -178,8 +184,11 @@ function fingerLine(points, lens) {
 }
 
 const summary = [];
-function run({ name, edits = [], from, start, strokes, expect, away, errands, sleepers = [], moved = {}, latency = .05, maxHeld = 1, extra = 8, blockedBends, taps = false }, empty = false) {
-  const rooms = rearrange(edits), world = rooms[from], offset = apartmentOffset(from);
+function run({ name, unfurnished, edits = [], from, start, strokes, expect, away, errands, sleepers = [], moved = {}, latency = .05, solveTime = 0, maxHeld = 1, maxPause = 1.5, extra = 8, sprintBy, blockedBends, taps = false }, empty = false) {
+  const rooms = unfurnished
+    ? apartmentTestWorlds(load, frame, () => ({ placedDecorations: [], placedToys: [] }))
+    : rearrange(edits);
+  const world = rooms[from], offset = apartmentOffset(from);
   const clearance = apartmentClearance(rooms, world.catScale);
   const begin = start ? point(start[0] - area(from).x, start[1] - area(from).z) : world.home;
   const course = apartmentTrail(world, begin, from, rooms);
@@ -220,14 +229,15 @@ function run({ name, edits = [], from, start, strokes, expect, away, errands, sl
   const floor = householdFloor(apartmentObjects(rooms, 'diningRoom').objects);
   const toScene = p => translated(p, offset);
   resetCatActor();
-  delayCatPlans(latency);
-  const crowd = empty ? undefined : household(floor, toScene(travel.path[0]), away, errands, sleepers);
+  delayCatPlans(latency, solveTime);
+  const approachingFlag = { value: undefined };
+  const crowd = empty ? undefined : household(floor, toScene(travel.path[0]), away, errands, sleepers, trailDeparture(travel, offset), approachingFlag);
   const positionValue = { value: toScene(travel.path[0]) };
   const trafficLanes = crowd && { value: crowd.step(0, positionValue.value) };
   // A previous finish may be in the open aisle beyond the room editor's
   // placement square. Use the same retained position as the game.
   const props = { active: true, world: { ...world, home: begin }, trailAnchor: begin,
-    apartmentOffset: offset, readFloor: () => floor, trafficLanes, positionValue };
+    apartmentOffset: offset, readFloor: () => floor, trafficLanes, positionValue, approachingFlag };
   render({ ...props, playback: idle });
   drawCat(0);
   assert.ok(gap(positionValue.value, toScene(begin)) < .01, name + ' moved before Start');
@@ -245,6 +255,7 @@ function run({ name, edits = [], from, start, strokes, expect, away, errands, sl
     return [id, { pillow, x: Math.sin(fixture.front), z: Math.cos(fixture.front) }];
   }));
   let time = 0, held = 0, still = 0, longest = 0, paused, peak = 0, closest = [Infinity], revision = 0, frames = 0;
+  let sprintAt;
   let slow = 0, slowest = 0, slowTotal = 0;
   while (!done.length && time < travel.duration + TRAIL_PATIENCE + 10) {
     const dt = tick[frames++ % tick.length], before = positionValue.value, last = trafficLanes?.value;
@@ -266,6 +277,7 @@ function run({ name, edits = [], from, start, strokes, expect, away, errands, sl
     } else slow = 0;
     still = Math.hypot(gap(now, before), now[1] - before[1]) / dt < .1 ? still + dt : 0;
     if (still > longest) { longest = still; paused = plan(now); }
+    if (grounded(now) && gap(now, before) >= 2*dt) sprintAt ??= time;
     peak = Math.max(peak, gap(now, before) / dt);
     if (grounded(now)) assert.ok(clearance.free(plan(now)), where + ' inside furniture');
     if (crowd) residents.forEach((id, j) => {
@@ -310,8 +322,12 @@ function run({ name, edits = [], from, start, strokes, expect, away, errands, sl
   if (names(actual) !== names(expect.filter(area))) problems.push('crossed doors ' + names(actual));
   if (closest[0] < .59) problems.push('walked into ' + closest[1]);
   if (peak > CAT_GALLOP_SPEED + 1e-6) problems.push('teleported, ' + peak.toFixed(1) + ' m/s');
+  if (sprintBy) {
+    console.log(name, 'time to 2 m/s', sprintAt?.toFixed(2));
+    if (!(sprintAt <= sprintBy)) problems.push('slow departure');
+  }
   if (held > maxHeld) problems.push('stalled for ' + held.toFixed(2) + ' s');
-  if (longest > 1.5) problems.push('paused for ' + longest.toFixed(2) + ' s including turns');
+  if (longest > maxPause) problems.push('paused for ' + longest.toFixed(2) + ' s including turns');
   if (time > travel.duration + extra) problems.push('finished ' + (time - travel.duration).toFixed(1) + ' s late');
   if (empty && (revision || held)) problems.push('unexpected traffic in empty apartment');
   if (crowd) for (const [id, metres] of Object.entries(moved)) if (crowd.travelled[id] < metres) problems.push(id + ' only moved ' + crowd.travelled[id].toFixed(2) + ' m');
@@ -321,6 +337,22 @@ function run({ name, edits = [], from, start, strokes, expect, away, errands, sl
 
 const parked = { alex: [13, 10.5], mia: [13, 9.5], maple: [-5.5, .3] };
 const courses = {
+  // One run combines a blocked shelf exit, backtracking through a
+  // doorway, a second jump and a dog crossing the return leg.
+  switchback: { from: 'livingRoom', latency: .15,
+    strokes: [[['livingRoom', 'sofaBlueClassic'], ['livingRoom', 'shelfWood'], ['diningRoom', 'sofaCreamCloud']],
+      [[5.83, .9], [5.83, -1], [5.83, .9], [.9, 5.79], [-.8, 5.79], ['kidsRoom', 'kidsCottageBed']],
+      [[-.8, 5.79], [.9, 5.79], [4.6, 5.4], [4.6, 2.8], [4.6, 5.4]]],
+    expect: ['sofaBlueClassic', 'shelfWood', 'sofaCreamCloud', 'bedroom', 'bedroom', 'kidsRoom', 'kidsCottageBed', 'kidsRoom'],
+    away: { ...parked, alex: [7.25, 4.32], maple: [4, 11.9] },
+    errands: [{ at: 9, goals: { alex: [5.9, 2.6], maple: [1, 5.79] } },
+      { at: 16, goals: { mia: [5.5, 6], maple: [5.9, 4.4] } }], moved: { maple: 4, alex: 1 } },
+  // The person covers the run-out from the far side of the bookcase.
+  // Keep the landing on each sofa and replan the drop before takeoff.
+  shelfExit: { from: 'livingRoom',
+    strokes: [[['livingRoom', 'sofaBlueClassic'], ['livingRoom', 'shelfWood'], ['diningRoom', 'sofaCreamCloud']]],
+    expect: ['sofaBlueClassic', 'shelfWood', 'sofaCreamCloud'],
+    away: { ...parked, alex: [7.25, 4.32] }, errands: [], maxHeld: .5, extra: 4 },
   // At overview scale a remote shelf marker nearly overlaps the hallway.
   hallway: { from: 'bathroom', blockedBends: true,
     strokes: [[[7.46, 1.6], [7.46, 3.2], [5.83, .9], [5.83, -.9]]], expect: ['bathroom', 'bedroom'] },
@@ -369,12 +401,54 @@ const courses = {
     errands: [{ at: 1, goals: { alex: [5.9, 2.6] } }, { at: 6, goals: { alex: [9.4, 6], maple: [5.6, 7] } }, { at: 12, goals: { maple: [5.83, .7] } }, { at: 19, goals: { maple: [7.4, 3.5] } }],
     moved: { alex: 4, maple: 5 } },
 };
+// Face away from the first straight and run it in both directions.
+// A sniffing dog has to choose a side without cutting off the return.
+for (const distance of [.8, 1, 1.15, 1.35, 1.7]) for (const side of [-.28, 0, .28]) {
+  const maple = [5.83 + side, 4.4 - distance];
+  courses['launch-' + distance + '-' + side] = {
+    from: 'diningRoom', start: [5.83, 4.4], strokes: [[[5.83, 1], [5.83, 4.4]]], expect: [],
+    away: { ...parked, maple }, errands: [{ at: 0, goals: { maple } }],
+    moved: { maple: .7 }, sprintBy: 2, maxHeld: .1, extra: 3,
+  };
+}
+// Replay in the unfurnished apartment. A person approaches the only
+// exit while the cat is looping inside and the dog is sniffing by the door.
+// Start the errand on either side of the dog's first sidestep as well.
+for (let tick = 0; tick <= 24; tick++) {
+  const at = tick / 4, maple = [5.83, -1.7];
+  // The walker can intercept both detours between the 1 s and 1.5 s
+  // samples. Check that window with fast and late dispatch as well.
+  const crossing = at >= .75 && at <= 1.5;
+  if (!crossing && tick % 2) continue;
+  for (const ms of crossing ? [50, 150, 250] : [150]) {
+    const key = 'doorLoop-' + at + (ms === 150 ? '' : '-' + ms + 'ms');
+    courses[key] = {
+      from: 'bedroom', unfurnished: true, start: [5.6, -.9],
+      strokes: [[[5.6, -3.9], [2.5, -4], [2.5, -1], [5.83, -1], [5.83, 1], [5.83, 3.6]]],
+      expect: ['bedroom'], away: { ...parked, alex: [5.2, 2.8], maple },
+      errands: [{ at: 0, goals: { maple } }, { at, goals: { maple, alex: [2, -3.4] } }],
+      // A new sniff before the first stride used to reverse the cat twice.
+      latency: ms / 1000, maxHeld: .25, maxPause: 1, extra: at <= .75 ? 2.5 : 5, moved: { maple: 1 },
+    };
+  }
+}
 // Cross the bedroom twice while the occupants are asleep. Check the
 // full length of each sleeper, including the feet at the end of the bed.
 for (const sleepers of [['alex'], ['mia'], ['alex','mia']]) {
   courses['bed-'+sleepers.join('-')] = { ...courses.laundry, edits: [], sleepers,
     errands: [{ at: 2, goals: { maple: [5.83, .8] } }, { at: 8, goals: { maple: [5.2, 5] } }],
     moved: { maple: 2 } };
+}
+// Meet a runner at the kids' room threshold. A greeting targets the
+// runner's previous position and can cross its path in either direction.
+for (const x of [0, .35, 1.2, 2.4]) {
+  courses['greeting-' + x] = {
+    from: 'kidsRoom', unfurnished: true, start: [-3.45, 3.8],
+    strokes: [[[-1.2, 5.79], [.9, 5.79], [4, 5.79], [5.83, 3]]],
+    expect: ['kidsRoom'], away: { ...parked, maple: [x, 5.79] },
+    errands: [{ at: 0, goals: { maple: 'greet' } }],
+    latency: .15, maxHeld: .1, maxPause: .5, extra: 2,
+  };
 }
 // A dog reaches the kids' door before the cat. Shift two different
 // crossings by less than two seconds while dispatch is 150 ms late.
@@ -402,9 +476,20 @@ function returnBend(shift) {
 // At 2.9 the dog is still distant and the fresher forecast matters.
 for (const [name, shift] of [
   ['dogAtBendEarly',1.65], ['dogAtBend',1.8], ['dogAtBendLate',1.95],
-  ['dogCrossing',2], ['dogLeaving',2.4], ['dogLeavingLate',2.7], ['dogApproaching',2.9],
+  ['dogCrossing',2], ['dogBesideWalker',2.15], ['dogLeaving',2.4], ['dogLeavingLate',2.7],
+  ['dogApproachingEarly',2.875], ['dogApproaching',2.9], ['dogAndWalkerLeaving',3.15],
 ]) {
   courses[name] = returnBend(shift);
+}
+// Separate time spent waiting for JS from time spent solving. During
+// the solve the dog keeps moving and the chosen footfall can expire.
+// Include two starts on either side of the change in household errand.
+for (const shift of [2.875, 2.9, 2.925]) {
+  for (const ms of [50, 180]) {
+    courses[`return-busy-${shift}-${ms}ms`] = {
+      ...returnBend(shift), latency: .05, solveTime: ms / 1000,
+    };
+  }
 }
 // Alex stands just beyond the bathroom jamb, occupying the normal lane.
 courses.visitor = { ...courses.laundry, latency: .15, maxHeld: .5,
@@ -434,7 +519,8 @@ for (const at of [4.9, 5, 5.1]) {
 // inside. They must still leave it the door, however slowly it comes.
 for (const [name, course, times] of [['bath-night-late', 'bath-night', [5.9, 6, 6.1, 6.2, 6.35, 6.5, 6.7, 6.8, 7.2, 8]],
   ['bath-maple-late', 'bath-maple-6', [6.4, 6.5, 6.6, 6.7, 6.8]], ['bath-mia-late', 'bath-mia-5', [5.5, 6, 6.5, 7.5, 8]]]) {
-  for (const at of times) courses[name + '-' + at] = { ...courses[course],
+  // A low traffic hold can still hide a slow pivot after a detour.
+  for (const at of times) courses[name + '-' + at] = { ...courses[course], maxPause: 1,
     errands: courses[course].errands.map((e, i) => i ? { ...e, at } : e) };
 }
 
@@ -442,7 +528,7 @@ for (const [name, course, times] of [['bath-night-late', 'bath-night', [5.9, 6, 
 // near the basin. Check the original errand as well as the cat's route.
 const night = courses['bath-night'];
 for (const at of [5.5, 6.5, 7]) {
-  courses['bath-queue-'+at] = { ...night, away: { ...night.away, maple: [5.6,3.4] },
+  courses['bath-queue-'+at] = { ...night, maxPause: 1, away: { ...night.away, maple: [5.6,3.4] },
     errands: [night.errands[0], {at, goals: {alex: 'brush', mia: [9.4,.4], maple: [8.6,1.6]}}],
     moved: { ...night.moved, maple: 1 } };
 }
@@ -549,7 +635,7 @@ function checkTurningWalker() {
 
 // Test both sides of each real doorway, independently of the floor
 // solver. The first step must be released even if the cat stays nearby.
-function checkDoorYield(scenePlan) {
+function checkDoorYield(scenePlan, floor) {
   const { residentsAt } = load('@/utils/native-cat-traffic');
   let tested = 0;
   for (const { door } of PLAN_ROOMS) if (door) for (const sign of [-1, 1]) {
@@ -597,6 +683,29 @@ function checkDoorYield(scenePlan) {
         assert.deepEqual(residentsAt(lanes,.6)[2],maple.path[0], 'waiting dog reserved the opening');
       }
     }
+    // A greeting can be aimed at a previous cat position on the sill.
+    // Wait outside the crossing, or use a real sidestep if already there.
+    const arrival = at(0);
+    const greet = {...maple, activity:'greet'};
+    const greeting = {...dog,trips:{...dog.trips,maple:greet}};
+    const runner = at(2.6);
+    const velocity = {point:runner,vx:at(-.4)[0]-runner[0],vz:at(-.4)[2]-runner[2]};
+    const reserved = advanceTrailScene(greeting,{...beginScene(greeting),cat:velocity},1/30,runner);
+    assert.ok(reserved.actors.maple.doorYield,'greeting entered an incoming sprint');
+    for (const activity of ['greet','sniff']) {
+      const parked = {...dog,trips:{...dog.trips,maple:{...maple,activity,path:[arrival],goal:arrival}}};
+      const ready = beginScene(parked);
+      ready.actors.maple.ready=true;
+      const approach = at(1.7);
+      const blocked = advanceTrailScene(parked,{...ready,cat:{...velocity,point:approach}},1/30,approach);
+      assert.equal(blocked.request,'maple',activity+' blocked the doorway');
+      assert.ok(blocked.blockedDoor);
+      const aside = avoidOccupant(floor,parked,blocked,'maple',approach);
+      const motion = aside.playback.actors.maple;
+      assert.deepEqual(motion.position,arrival,'teleported the dog');
+      assert.ok(motion.aside && gap(aside.scene.trips.maple.path[motion.aside.next-1],arrival)>1.3,
+        'no clear waiting spot at the door');
+    }
     // A cat held to a crawl three metres inside still has the right of way,
     // also after a short stop. One that stays, or never arrives, does not.
     const near = { ...alex, path: [at(-1.1), at(0), target] };
@@ -622,29 +731,92 @@ function checkDoorYield(scenePlan) {
 function checkClock() {
   checkDoorPass();
   checkTurningWalker();
-  const { trackedCat } = load('@/utils/household-traffic');
+  const { trackedCat, dogClearsLane } = load('@/utils/household-traffic');
   const { advanceScene } = load('@/utils/household-motion');
   const floor = householdFloor(apartmentObjects(base, 'diningRoom').objects);
   const tasks = Object.fromEntries(residents.map(id => [id, ['diningRoom', 'wait']]));
   const positions = Object.fromEntries(residents.map(id => [id, scene(...parked[id])]));
   const start = scene(4, 5), half = scene(4 + 3.5 / 16, 5), end = scene(4 + 3.5 / 8, 5);
   const current = planScene(floor, { tasks, chapter: 'afternoon', day: 1 }, start, positions, { locations: {}, food: {} }, {});
-  checkDoorYield(current);
+  checkDoorYield(current,floor);
+  // Keep the dog moving when the pursuing cat has had to brake.
+  // A slow cat further back, passing beside or retreating can walk on.
+  for (const [behind, side, speed, trot] of [
+    [1,0,.5,true], [1,0,.2,false], [1,0,.9,true], [2,0,.9,false],
+    [2,0,2,true], [1,.9,2,false], [1,0,-2,false], [1,0,0,false],
+  ]) {
+    const cat = scene(4-behind, 5+side);
+    assert.equal(dogClearsLane(start, scene(5,5), cat, {point:cat,vx:speed,vz:0}), trot,
+      'dog and cat sharing a lane ' + [behind,side,speed]);
+  }
   // A finished sniff can yield before the cat stops. An active sniff,
   // a fixed blocker, a pass to one side or a retreat should not move it.
   const dog = scene(5.6, 11.9);
-  for (const [activity, done, vx, dz, yieldNow] of [
+  // Both animals are approaching the same tile from different aisles.
+  // A stopped dog must also release its forecast, then resume after the run.
+  for (const activity of ['sniff','greet']) for (const fps of [24, 60, 120]) {
+    const { residentsAt } = load('@/utils/native-cat-traffic');
+    const maple = { ...current.trips.maple, activity, goal: dog,
+      path: [scene(5.6, 10.1), dog], facing: 0 };
+    const plan = { ...current, trips: { ...current.trips, maple } };
+    const cat = scene(3.8, 11.9);
+    let frame = beginScene(plan);
+    for (let i=0; i<2*fps; i++) {
+      frame = advanceTrailScene(plan, frame, 1/fps, cat, undefined, undefined, undefined, undefined, dog);
+      assert.ok(gap(frame.actors.maple.position,dog) > 1, activity+' blocked the finish');
+    }
+    const stopped = frame.actors.maple.position;
+    assert.ok(gap(stopped,maple.path[0]) > .5 && frame.actors.maple.flagYield);
+    const lanes = residentLanes(plan,frame,residents.map(id => frame.actors[id].position));
+    assert.deepEqual(residentsAt(lanes,.6)[2],stopped,'yielding dog still reserved the flag');
+    for (let i=0; i<fps; i++) frame = advanceTrailScene(plan,frame,1/fps,cat);
+    assert.ok(gap(frame.actors.maple.position,dog) < .6, 'dog did not resume');
+  }
+  for (const [activity, done, vx, dz, yieldNow, elapsed=0] of [
+    ['sniff', false, 3, 0, true, .8], ['sniff', false, 3, .4, false, .8],
+    ['sniff', false, 1, 0, false, .8], ['sniff', false, -3, 0, false, .8],
     ['sniff', true, 3, 0, true], ['sniff', true, 3, .8, false],
+    ['greet', true, 3, 0, true], ['greet', true, -3, 0, false],
     ['sniff', true, -3, 0, false], ['sniff', false, 3, 0, false], ['wait', true, 3, 0, false],
   ]) {
     const maple = { ...current.trips.maple, activity, goal: dog, path: [dog] };
     const scenePlan = { ...current, trips: { ...current.trips, maple } };
     const state = beginScene(scenePlan);
-    Object.assign(state.actors.maple, { position: dog, done, ready: true });
+    Object.assign(state.actors.maple, { position: dog, done, elapsed, ready: true });
     const cat = scene(4.1, 11.9 + dz);
     state.cat = { point: point(cat[0] - vx/30, cat[2]), vx, vz: 0 };
     const frame = advanceTrailScene(scenePlan, state, 1/30, cat);
     assert.equal(frame.request === 'maple' && !!frame.crowded, yieldNow, 'dog yielding in open space');
+  }
+  // Check a new run before the cat has built any velocity. Clip the
+  // forecast to two metres and ignore naps, jumps and old start points.
+  for (const [activity, dx, dz, leave, kind = 'walk', shift = 0] of [
+    ['sniff', 1.3, .2, true], ['sniff', 1.3, .7, false], ['sniff', -1, 0, false],
+    ['sniff', 3, 0, false], ['nap', 1.3, 0, false], ['sniff', 1.3, 0, false, 'hop'],
+    ['sniff', 1.3, 0, false, 'walk', .5],
+  ]) {
+    const maple = { ...current.trips.maple, activity, goal: dog, path: [dog] };
+    const plan = { ...current, trips: { ...current.trips, maple } };
+    const state = beginScene(plan);
+    state.actors.maple.ready = true;
+    const cat = scene(5.6-dx, 11.9-dz);
+    const path = [point(0,0), point(0,0), point(4,0)];
+    const launch = trailDeparture({legs:[{kind, path}]}, point(cat[0],cat[2]+shift));
+    const frame = advanceTrailScene(plan, state, 1/30, cat, undefined, undefined, undefined, launch);
+    assert.equal(frame.request === 'maple' && !!frame.crowded, leave, 'departure ' + [activity, dx, dz, kind, shift]);
+  }
+  // A short new sniff can send a dog that already left the lane back
+  // across the first stride. Longer jobs and active strides must continue.
+  for (const [distance, speed, yieldNow] of [[.85, 0, true], [1.3, 0, false], [.85, .3, false]]) {
+    const cat = scene(4.3, 11.9);
+    const from = scene(5.6, 11.9 + distance);
+    const maple = { ...current.trips.maple, activity: 'sniff', goal: dog, path: [from, dog] };
+    const plan = { ...current, trips: { ...current.trips, maple } };
+    const state = beginScene(plan);
+    Object.assign(state.actors.maple, { position: from, speed, ready: false });
+    const launch = [cat, scene(6.3, 11.9)];
+    const frame = advanceTrailScene(plan, state, 1/30, cat, undefined, undefined, undefined, launch);
+    assert.equal(frame.request === 'maple' && !!frame.crowded, yieldNow, 'return to lane ' + [distance, speed]);
   }
   const before = advanceScene(current, beginScene(current), 1 / 60, start);
   const slow = advanceTrailScene(current, before, .2, end);
@@ -667,6 +839,16 @@ function checkClock() {
 // Optional fine sweep around the point where a walker and the cat
 // can meet. Reuse the loaded rig, reset the actor for every course.
 const only = process.argv[2];
+// Move the same blocker from the landing across the first stride.
+// Include the clear approaches on either side to catch needless detours.
+if (only === '--shelf-sweep') {
+  openSkin('orange');
+  for (const x of [6.8, 7.05, 7.3, 7.55, 7.8]) for (const z of [3.7, 4, 4.3, 4.6, 4.9, 5.2]) {
+    run({ ...courses.shelfExit, name: 'shelf-' + x + '-' + z, away: { ...parked, alex: [x,z] } });
+  }
+  assert.equal(summary.length, 0, summary.join('\n'));
+  process.exit(0);
+}
 // Every 25 ms from 1.5 to 3.2 s, a range or one part of either:
 // --bend-sweep, --bend-sweep 2.6 2.8, --bend-sweep 0/3
 if (only === '--bend-sweep') {
@@ -712,7 +894,7 @@ if (only === '--night-sweep') {
   assert.equal(summary.length, 0, summary.join('\n'));
   process.exit(0);
 }
-if (only === 'dogDoor' || only === 'fridge') {
+if (only === 'greeting' || only === 'doorLoop' || only === 'launch' || only === 'dogDoor' || only === 'fridge') {
   openSkin('orange');
   for (const [name, course] of Object.entries(courses)) {
     if (name.startsWith(only+'-')) run({ name, ...course });
@@ -720,21 +902,25 @@ if (only === 'dogDoor' || only === 'fridge') {
   assert.equal(summary.length, 0, summary.join('\n'));
   process.exit(0);
 }
-if (!only || only === 'doors') checkClock();
-assert.ok(!only || only==='doors' || courses[only], 'courses: ' + Object.keys(courses).join(', '));
+if (!only || only === 'doors' || only === 'clock') checkClock();
+if (only === 'clock') process.exit(0);
 if (only === 'doors') doorSweep();
 else if (only) {
   openSkin('orange');
-  run({ name: only, ...courses[only] });
+  for (const name of process.argv.slice(2)) {
+    assert.ok(Object.hasOwn(courses,name), 'unknown course ' + name);
+    run({ name, ...courses[name] });
+  }
 } else {
-  // The courses are independent. Play four at a time in their own processes.
-  const queue = ['doors', ...Object.keys(courses)];
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    for (let name; (name = queue.shift());) {
-      const child = await promisify(execFile)(process.execPath, [process.argv[1], name]).catch(error => error);
-      if (child.stdout) process.stdout.write(child.stdout);
-      if (child instanceof Error) summary.push(name + ' ' + (child.stderr?.match(/AssertionError.*\n?.*/)?.[0] || child.message));
-    }
+  // As in the sweeps, reset the actor per course and load the rig once
+  // per worker. Spread adjacent variations of each course across workers.
+  doorSweep();
+  const names = Object.keys(courses), workers = 4;
+  await Promise.all(Array.from({ length: workers }, async (_,i) => {
+    const batch = names.filter((_,index) => index % workers === i);
+    const child = await promisify(execFile)(process.execPath, [process.argv[1], ...batch]).catch(error => error);
+    if (child.stdout) process.stdout.write(child.stdout);
+    if (child instanceof Error) summary.push(child.stderr || child.message);
   }));
 }
 assert.equal(summary.length, 0, summary.join('\n'));

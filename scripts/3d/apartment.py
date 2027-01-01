@@ -52,6 +52,7 @@ def combine(name, objects):
 
 plan = json.loads((dest.parents[2] / 'data/apartment.json').read_text())
 base = []
+partitions = []
 walnut = finish('Oiled walnut', '946546')
 ash = finish('White oak', 'DFBF95')
 inset = finish('Reveal', '60554A')
@@ -71,7 +72,7 @@ for n in range(7):
                     linen if n % 3 == 2 else ash, .004))
 
 
-def run(x0, z0, x1, z1, outer=False, separate=None):
+def run(x0, z0, x1, z1, outer=False, separate=None, retract_sill=False):
     vertical = x0 == x1
     x, z = (x0+x1)/2, (z0+z1)/2
     length = abs(x1-x0) + abs(z1-z0)
@@ -81,15 +82,17 @@ def run(x0, z0, x1, z1, outer=False, separate=None):
                    thickness if vertical else span, h, span if vertical else thickness, color, radius)
 
     if not outer:
-        base.extend([rail(.62, .2, 1.12, plaster), rail(1.19, .23, .052, trim),
+        partitions.extend([rail(.62, .2, 1.12, plaster), rail(1.19, .23, .052, trim),
                      rail(.142, .235, .15, trim)])
         return
     side = ('E' if z1 > z0 else 'W') if vertical else ('N' if x1 > x0 else 'S')
-    base.extend([rail(-.12, .32, .33, stone, span=length+.32),
-                 rail(.055, .315, .064, edge, span=length+.315),
-                 rail(.176, .31, .19, plaster, span=length+.31),
-                 rail(.272, .33, .036, trim, span=length+.33)])
     parts = walls[side] if separate is None else separate
+    base.extend([rail(-.12, .32, .33, stone, span=length+.32),
+                 rail(.055, .315, .064, edge, span=length+.315)])
+    # Keep the foundation continuous under the moving chase facade.
+    sill = partitions if retract_sill else base
+    sill.extend([rail(.176, .31, .19, plaster, span=length+.31),
+                 rail(.272, .33, .036, trim, span=length+.33)])
     parts.append(rail(2.78, .315, .085, trim, span=length+.3))
     # Expose glazed bays on the reverse view without screening the player.
     if length > 5 and side in 'ES':
@@ -103,8 +106,8 @@ def run(x0, z0, x1, z1, outer=False, separate=None):
         parts.append(rail(1.49, .24, 2.56, plaster, span=length+.24))
 
 
-# The long low partitions and their rounded caps stay in Base. A stepped
-# return closes the exposed end where the two wallpaper panels meet.
+# The low partitions and door linings retract together for the chase camera.
+# A stepped return closes each exposed end when its wallpaper panel drops.
 facades = {}
 for cut in plan['cutaways']:
     zone = plan['zones'][cut['room']]
@@ -136,10 +139,13 @@ outline = plan['outline']
 for a, b in zip(outline, outline[1:] + outline[:1]):
     if tuple(a) in facades:
         parts = []
-        run(*a, *b, outer=True, separate=parts)
-        combine(facades.pop(tuple(a)), parts)
+        name = facades.pop(tuple(a))
+        run(*a, *b, outer=True, separate=parts, retract_sill=name == 'Cut-trail')
+        combine(name, parts)
     else:
-        run(*a, *b, outer=True)
+        # Lower both sides of the inside corner. Otherwise the adjacent
+        # cap alone forces a sudden camera lift halfway through the turn.
+        run(*a, *b, outer=True, retract_sill=facades.get(tuple(b)) == 'Cut-trail')
 assert not facades, 'Cutaway facade must start at an outline corner'
 for section in plan['partitions']:
     run(*section)
@@ -151,25 +157,26 @@ for zone in plan['zones'].values():
     base.append(box('Threshold', x, .073, z, 1.22 if dx else .21, .018, 1.22 if dz else .21, ash, .005))
     for sign in [-1, 1]:
         px, pz = x+sign*dx*.593, z+sign*dz*.593
-        base += [box('Door lining', px, .693, pz, .104 if dx else .249, 1.27, .104 if dz else .249, walnut),
+        partitions += [box('Door lining', px, .693, pz, .104 if dx else .249, 1.27, .104 if dz else .249, walnut),
                  box('Trim', px, 1.33, pz, .115 if dx else .27, .049, .115 if dz else .27, ash)]
 
 # Fitted joinery occupies the extra space outside the movable furnishings.
 # The built-ins stop short of the passages and the cut edges of the camera.
+# Lower the fitted cabinet with the partitions during trail playback.
 def storage(x, z, count, h, tall, w, depth):
-    base.extend([box('Shadow', x, .134, z, count*w-.08, .135, .452, inset),
+    partitions.extend([box('Shadow', x, .134, z, count*w-.08, .135, .452, inset),
                  box('Case', x, h/2+.1, z, count*w, h-.14, .51, walnut),
                  box('Worktop', x, h+.085, z, count*w+.038, .064, depth, ash)])
     for i in range(count):
         cx = x + w*(i-(count-1)/2)
-        base.append(box('Panel', cx, h/2+.12, z+.261, w-.018, h-.18, .042, linen if tall else ash))
-        base.append(box('Handle', cx+.23, min(1.1, h-.075), z+.303, .029, .23 if tall else .064, .03, bronze, .008))
+        partitions.append(box('Panel', cx, h/2+.12, z+.261, w-.018, h-.18, .042, linen if tall else ash))
+        partitions.append(box('Handle', cx+.23, min(1.1, h-.075), z+.303, .029, .23 if tall else .064, .03, bronze, .008))
 
 
 cabinet = plan['kidsCabinet']
 storage(cabinet['x'], cabinet['z'], cabinet['panels'], .715, False, cabinet['panelWidth'], cabinet['depth'])
-# The low cabinet sits in front of the children's furnishing frame.
 combine('Base', base)
+combine('Partitions', partitions)
 for side, objects in walls.items():
     combine('Outer'+side, objects)
 

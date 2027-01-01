@@ -165,6 +165,12 @@ function screensFloor(view, wall, side) {
   return false;
 }
 const north = gltf.nodes.find(n => n.name === 'OuterN');
+const chase = gltf.nodes.find(n => n.name === 'Cut-trail');
+const bounds = gltf.meshes[chase.mesh].primitives.map(p => gltf.accessors[p.attributes.POSITION]);
+close(Math.min(...bounds.map(b => b.min[1])), .21);
+close(Math.max(...bounds.map(b => b.max[1])), 2.8225);
+close(Math.min(...bounds.map(b => b.min[0])), 6.5);
+close(Math.max(...bounds.map(b => b.max[0])), 12.05);
 for (const primitive of gltf.meshes[north.mesh].primitives) {
   assert.ok(gltf.accessors[primitive.attributes.POSITION].max[2] < living.top,
     'The static facade must not cover the bathroom cut');
@@ -403,6 +409,12 @@ const { contactShadowPose, contactShadowShape } = load('@/utils/native-contact-s
 const sofa = home.livingRoom.objects.find(o => o.modelId.startsWith('sofa'));
 const shape = contactShadowShape(sofa);
 const localShadow = contactShadowPose(sofa, shape, []);
+// During a replay the active room can be several metres behind the cat.
+const runner = {position:[5,FLOOR_Y,-7],heading:0,scale:.285};
+const shade = y => contactShadowPose({...runner, position:[5,y,-7]},shape,[],undefined,true,[0,0,0]);
+close(shade(FLOOR_Y).scale[0],.70*runner.scale);
+assert.ok(shade(FLOOR_Y+.05).scale[0]<shade(FLOOR_Y).scale[0]);
+close(shade(FLOOR_Y+.12).scale[0],0);
 for (const { id } of PLAN_ROOMS) {
   const offset = apartmentOffset(id);
   const placed = { ...sofa, position: translated(sofa.position, offset) };

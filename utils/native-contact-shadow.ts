@@ -39,8 +39,15 @@ export function contactShadowPose(object: ObjectPose, shape: ReturnType<typeof c
     FLOOR_Y + .004, object.position[2] + (-s * shape.center[0] + c * shape.center[1]) * object.scale];
   const radius = shape.radius.map(value => value * object.scale);
   const reach = fire ? fireShadowReach(position, fire) : 0;
-  if (cat && (reach === 0 || object.position[1] > FLOOR_Y + .35 * object.scale)) {
+  // The runner crosses room seams before the room selection changes.
+  // Keep the soft contact directly below the body and fade it on lift.
+  const groundContact = cat && !!origin && !reach;
+  if (cat && ((!groundContact && !reach) || object.position[1] > FLOOR_Y + .35 * object.scale)) {
     return { position, scale: [0, 1, 0] as Vec3, heading };
+  }
+  if (groundContact) {
+    const height = Math.max(0, object.position[1]-FLOOR_Y);
+    radius[0] = radius[1] = Math.max(0, .35*object.scale-height)*2;
   }
   if (fire && reach > 0) {
     const light = fireplaceLightPosition(fire);
@@ -60,7 +67,7 @@ export function contactShadowPose(object: ObjectPose, shape: ReturnType<typeof c
   }
   const extentX = Math.abs(Math.cos(heading)) * radius[0] + Math.abs(Math.sin(heading)) * radius[1];
   const extentZ = Math.abs(Math.sin(heading)) * radius[0] + Math.abs(Math.cos(heading)) * radius[1];
-  const fit = Math.max(.001, Math.min(1, (2.46 - Math.abs(position[0] - x0)) / Math.max(.001, extentX),
+  const fit = groundContact ? 1 : Math.max(.001, Math.min(1, (2.46 - Math.abs(position[0] - x0)) / Math.max(.001, extentX),
     (2.46 - Math.abs(position[2] - z0)) / Math.max(.001, extentZ)));
   radius[0] *= fit; radius[1] *= fit;
   // Lift the shadow onto a rug under its footprint. The tiny height difference

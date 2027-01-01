@@ -1,4 +1,4 @@
-import { APARTMENT_DOORS } from '@/utils/apartment-world';
+import { APARTMENT_DOORS, DOOR_AXES } from '@/utils/apartment-world';
 import { conversationSample, lines, sofaRise, sofaSample } from '@/utils/household-conversation';
 import { counterPause } from '@/utils/household-counter';
 import { idleGesture, idleHands, initialFocus, observe, type LeafFall } from '@/utils/household-attention';
@@ -23,7 +23,7 @@ import {
   type Turn,
   type Walk,
 } from '@/utils/household-steps';
-import { catJumpCut, crossing, seatTaken, settledCat, strolling, trackedCat, type Traffic } from '@/utils/household-traffic';
+import { catJumpCut, crossing, DOG_TROT, DOOR_ACCELERATION, DOOR_PACE, DOOR_TURN_RATE, dogClearsLane, seatTaken, settledCat, strolling, trackedCat, type Traffic } from '@/utils/household-traffic';
 import {
   anotherSeat,
   detour,
@@ -90,7 +90,8 @@ function atRest(trip: Trip, id: Resident, heading?: number) {
 }
 type Motion = ReturnType<typeof atRest> & {
   doorYield?: boolean;
-  aside?: { door: Vec3; next: number; until: number };
+  flagYield?: boolean;
+  aside?: { door: Vec3; next: number; until: number; hurry?: boolean };
 };
 export type Playback = {
   actors: Group<Motion>;
@@ -103,6 +104,7 @@ export type Playback = {
   course?: { x: number; z: number }; // The cat's velocity over the last second or so.
   ahead?: ReturnType<typeof crossing>;
   blockedDoor?: Vec3;
+  yieldDirection?: Vec3;
   crowded?: boolean; // The requested resident stands in a waiting cat's way.
   landing?: Vec3;
   free?: { id: Person; seconds: number; local?: boolean };
@@ -247,8 +249,16 @@ function trafficPoint(trip: Trip, actor: Motion) {
 
 // Re-route just the blocked resident. The other two retain their gestures,
 // including an open book on a lap or a ball already on its return flight.
-export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3) {
-  const result = rerouteResident(floor, scene, playback, id, cat);
+export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3,
+  trail?: { path: Vec3[]; offset: Vec3 }) {
+  // The closest recess can be on the runner's approach. Prefer the
+  // other jamb, falling back to the local check for a crowded loop.
+  const clear = trail && playback.blockedDoor && id !== 'maple' ? (p: Vec3) => {
+    const x = p[0]-trail.offset[0], z = p[2]-trail.offset[2];
+    return trail.path.every(q => (x-q[0])**2 + (z-q[2])**2 > .855**2);
+  } : undefined;
+  let result = rerouteResident(floor, scene, playback, id, cat, clear);
+  if (clear && result.scene === scene) result = rerouteResident(floor,scene,playback,id,cat);
   const trip = result.scene.trips[id];
   if (
     id === 'maple' ||
@@ -270,6 +280,11 @@ export function avoidOccupant(floor: Floor, scene: Scene, playback: Playback, id
     scene: { ...result.scene, trips, sofaChat: false, topic: undefined },
     playback: { ...result.playback, actors, request: undefined },
   };
+}
+
+function roamingDog(trip: Trip) {
+  'worklet';
+  return trip.activity === 'sniff' || trip.activity === 'greet';
 }
 
 // A walker this close to a door shares the lane that leads to it.
@@ -326,7 +341,8 @@ function openTurns(floor: Floor, id: Resident, trip: Trip, route: Vec3[], positi
   return path;
 }
 
-function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3) {
+function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Resident, cat: Vec3,
+  clearOfTrail?: (p: Vec3) => boolean) {
   const state = playback.actors[id];
   const others = residents.filter((i) => i !== id).map((i) => trafficPoint(scene.trips[i], playback.actors[i]));
   const trip = scene.trips[id];
@@ -339,14 +355,16 @@ function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Res
   if (playback.landing) neighbors.push(playback.landing);
   if (playback.blockedDoor) {
     const door = playback.blockedDoor;
-    const out = stepAsideAtDoor(floor, id, state.position, door, neighbors);
+    const recess = clearOfTrail && state.ready && id !== 'maple'
+      ? stepClearOfCat(floor,state.position,neighbors,id,undefined,state.heading,clearOfTrail) : undefined;
+    const out = recess ?? stepAsideAtDoor(floor, id, state.position, door, neighbors, undefined, clearOfTrail);
     const actor = { ...state, checkIn: .55 };
     if (out) {
       // Retrace the checked path after the cat passes. Preserve every
       // remaining waypoint, including the precise end of a night errand.
       const path = [...out, ...out.slice(0, -1).reverse(), ...trip.path.slice(state.next)];
       scene = { ...scene, trips: { ...scene.trips, [id]: { ...trip, path } } };
-      actor.aside = { door, next: out.length, until: playback.seconds + 7 };
+      actor.aside = { door, next: out.length, until: playback.seconds + 7, hurry: !!clearOfTrail && id !== 'maple' };
       actor.walk = undefined;
       actor.next = 1;
       actor.waiting = actor.elapsed = 0;
@@ -357,14 +375,36 @@ function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Res
   }
   if (playback.crowded) {
     // The cat may have moved on while this request reached JS.
-    const near = Math.hypot(cat[0] - state.position[0], cat[2] - state.position[2]) < YIELD_DISTANCE;
-    const path = near ? stepClearOfCat(floor, state.position, neighbors, id) : undefined;
+    const near = Math.hypot(cat[0] - state.position[0], cat[2] - state.position[2]) <
+      (id === 'maple' ? DOG_SPRINT_REACH : YIELD_DISTANCE);
+    const redirectSniff = id === 'maple' && !state.ready && state.next < trip.path.length;
+    const path = near || clearOfTrail
+      ? stepClearOfCat(floor, state.position, neighbors, id, playback.yieldDirection, state.heading, clearOfTrail, redirectSniff)
+      : undefined;
     const actor = { ...state, checkIn: 1 };
-    if (path) {
+    if (path && id !== 'maple' && !state.done) {
+      // Pause the activity and retrace the checked path to the same mark
+      // once the cat has gone. A hand on a shelf needs its exact reach.
+      const step = { ...trip, path: [...path, ...path.slice(0, -1).reverse()] };
+      scene = { ...scene, trips: { ...scene.trips, [id]: step } };
+      actor.aside = { door: state.position, next: path.length, until: playback.seconds + 7 };
+      actor.next = 1;
+      actor.ready = false;
+      actor.waiting = actor.attempts = 0;
+    } else if (path) {
       // Preserve the activity clock. A person stays finished, and
       // a dog interrupted mid-sniff can resume at the new spot.
       const [p, q] = [path.at(-1)!, state.position];
       const step = { ...trip, path, goal: p, facing: Math.atan2(q[0] - p[0], q[2] - p[2]) };
+      // Wake on the old spot and stay up after stepping aside. Resuming
+      // the middle of the nap clip here would drop the dog to the floor.
+      if (id === 'maple' && trip.activity === 'nap') {
+        step.activity = 'sniff';
+        actor.elapsed = 0;
+      }
+      // The item changed hands at the end of the gesture. Walk with it
+      // in both hands after a pickup, and with free arms after a return.
+      if (trip.activity === 'take' || trip.activity === 'put') step.carrying = trip.activity === 'take';
       scene = { ...scene, trips: { ...scene.trips, [id]: step } };
       actor.next = 1;
       actor.ready = false;
@@ -411,7 +451,7 @@ function rerouteResident(floor: Floor, scene: Scene, playback: Playback, id: Res
     if (redirected) {
       candidate = { ...planned, path: redirected.path };
       actor.walk = redirected.walk;
-    } else if (occupied || (id === 'maple' && trip.activity === 'sniff') || (!state.speed && !state.turn && !state.walk?.settle)) {
+    } else if (occupied || (id === 'maple' && roamingDog(trip)) || (!state.speed && !state.turn && !state.walk?.settle)) {
       // The dog steers from its live position. Keep the current stride
       // and heading so a new path still obeys the normal turn rate.
       const path = occupied ? replacement?.path : reroute(state.position);
@@ -875,8 +915,11 @@ function advanceResident(
   yielding: boolean,
   previousFrame: Playback,
   peerExitAge: number,
+  followingTrail: boolean,
   fall?: LeafFall,
-  factors?: PaceFactors
+  factors?: PaceFactors,
+  flag?: Vec3,
+  doorPass = 0
 ): Motion {
   'worklet';
   const dog = id === 'maple';
@@ -911,6 +954,14 @@ function advanceResident(
   let seatLoop: Motion['seatLoop'];
   let feet: Feet | undefined;
   let fridge: Motion['fridge'];
+  let flagYield = false;
+  // Greet the runner by turning in place when nearby or at a doorway.
+  // Chasing the original position can trap both pets in a narrow aisle.
+  // Let an active stride or a sidestep finish.
+  if (dog && followingTrail && trip.activity === 'greet' && !yielding && !state.checkIn &&
+      !speed && next === 1 && !state.aside && cat[1] < FLOOR_Y + .1 &&
+      Math.hypot(trip.goal[0]-cat[0],trip.goal[2]-cat[2]) < .8 &&
+      (inDoorLane(position) || Math.hypot(position[0]-cat[0],position[2]-cat[2]) < 2.2)) next = trip.path.length;
   const target = yielding ? undefined : trip.path[next];
   if (!dog && target && !walk) walk = planWalk(trip, next - 1, heading, id);
   let facing = yielding || trip.activity === 'wait' ? heading : trip.facing;
@@ -928,8 +979,12 @@ function advanceResident(
     // on the inside of the turn, then bring the trailing foot alongside.
     turn = { start: heading, angle: delta, t: 0, preview: state.preview };
   }
+  const clearing = state.aside?.hurry && next < state.aside.next;
   if (!dog && turn) {
-    const t = Math.min(1, turn.t + dt / turnDuration(turn.angle));
+    // At the threshold the first turn can take almost two seconds.
+    // Quicken those same planted steps before the runner reaches it.
+    const hurry = clearing ? DOOR_TURN_RATE : 1;
+    const t = Math.min(1, turn.t + hurry * dt / turnDuration(turn.angle));
     turn = { ...turn, t };
     const progress = turnProgress(turn);
     heading = turn.start + progress.yaw;
@@ -944,6 +999,31 @@ function advanceResident(
       dz = target[2] - position[2];
     const left = Math.hypot(dx, dz);
     let room = Infinity;
+    // A person who is already walking can reach the same doorway as
+    // the runner. Brake before the jamb, leaving space for the cat to
+    // turn out. Let people already in the opening finish the crossing.
+    if (!dog && doorPass && !state.aside && left > 0) {
+      const index = Math.abs(doorPass)-1;
+      const door = APARTMENT_DOORS[index], axis = DOOR_AXES[index];
+      const side = Math.sign(doorPass)*(position[axis]-door[axis]);
+      const x = door[0]-position[0], z = door[2]-position[2];
+      if (side > 1.15 && side < 2.8 && x*dx + z*dz > 0 &&
+          Math.abs(x*dz-z*dx) < .75*left && Math.sign(doorPass)*(target[axis]-door[axis]) < .7) {
+        room = Math.hypot(x,z)-2;
+        flagYield = true;
+      }
+    }
+    // A greeting targets the cat's old position, often the replay flag.
+    // Brake on approach only. A dog leaving the flag keeps walking.
+    if (flag && dog && roamingDog(trip) && !state.aside &&
+        Math.hypot(trip.goal[0]-flag[0],trip.goal[2]-flag[2]) < .7) {
+      const x = flag[0]-position[0], z = flag[2]-position[2];
+      const distance = Math.hypot(x,z);
+      if (distance > .85 && x*dx + z*dz > 0) {
+        room = distance - 1.12;
+        flagYield = room < .32;
+      }
+    }
     for (const other of others) {
       const x = other[0] - position[0],
         z = other[2] - position[2];
@@ -959,20 +1039,11 @@ function advanceResident(
     // The short range check still handles a pet suddenly landing nearby.
     const safe = Math.max(0, Math.sqrt(4.8 * Math.max(0, room)) - dt * 2.4);
     const blocked = safe <= 0.001;
-    waiting = blocked ? waiting + dt : 0;
+    waiting = blocked && !flagYield ? waiting + dt : 0;
     if (dog) {
-      // Trot clear of a shared lane before the cat has to brake and
-      // pass twice. At a door, keep going even when already alongside.
-      const tx = position[0]-cat[0], tz = position[2]-cat[2];
-      const behind = tx*dx + tz*dz;
-      const runner = previousFrame.cat;
       const followed = previousFrame.catFrame && trip.activity === 'sniff' && !state.aside &&
-        behind > -.55*left && tx*tx+tz*tz < 2.8**2 && (
-          (behind > .5*left && Math.abs(tx*dz - tz*dx) < .8*left && runner &&
-            runner.vx*dx + runner.vz*dz > 1.45*left) ||
-          APARTMENT_DOORS.some(door => Math.hypot(door[0]-target[0],door[2]-target[2]) < 1.25)
-        );
-      const pace = followed ? 1.45 : Math.max(.94, speed - dt*2.4);
+        dogClearsLane(position, target, cat, previousFrame.cat);
+      const pace = followed ? DOG_TROT : Math.max(.94, speed - dt*2.4);
       speed = blocked || Math.abs(delta) > 0.84 ? 0 : Math.min(safe, pace, speed + dt * 2.4);
       const step = Math.min(speed * dt, left);
       if (step > 0) {
@@ -985,14 +1056,16 @@ function advanceResident(
       const remaining = walk.length - walk.distance;
       // Keep short alternating steps at a walk through the transition
       // from a single transfer to a normal stride.
-      const straight = Math.min(approachPace(trip, id, factors), 0.51 + 0.33 * smooth((walk.length - 0.39) / 0.48));
+      const straight = clearing && walk.length > .7
+        ? DOOR_PACE
+        : Math.min(approachPace(trip, id, factors), 0.51 + 0.33 * smooth((walk.length - 0.39) / 0.48));
       const curve = smooth((Math.abs(state.bend ?? 0) - 0.25) / 0.64);
       const pace = close?.pace ?? Math.max(speed - 1.6 * dt, straight - 0.18 * curve);
       // Integrate the braking envelope over the frame, including a stop
       // at a corner which could not be rounded without hitting furniture.
       const settle = walk.distance === 0 ? 0 : Math.max(0, Math.min(1, walk.settle + (blocked ? dt : -dt) / 0.6));
       const braking = blocked || settle > 0;
-      const acceleration = close?.acceleration ?? 2.4;
+      const acceleration = close?.acceleration ?? (clearing ? DOOR_ACCELERATION : 2.4);
       const dv = acceleration * dt;
       const brake = Math.sqrt(2 * acceleration * remaining);
       const v = braking ? 0 : Math.min(pace, safe, speed + dv, Math.max(0, brake - dv));
@@ -1316,6 +1389,7 @@ function advanceResident(
     preview,
     speed,
     waiting,
+    flagYield,
     spareTime: done ? state.spareTime + dt : 0,
     sample,
     previous,
@@ -1477,22 +1551,34 @@ function catCourse(state: Playback, tracked: Traffic, dt: number): Playback['cou
 // A walker starting outside a narrow doorway can leave the first stride
 // to an arriving cat. Keep the standing position clear of the opening.
 // Never interrupt a turn, a planted stride or a trip already under way.
-function giveWayAtDoor(actor: Motion, trip: Trip, tracked: Traffic, course: Playback['course'], seconds: number, late: boolean) {
+function giveWayAtDoor(actor: Motion, trip: Trip, tracked: Traffic, course: Playback['course'], seconds: number, late: boolean, dog?: Vec3) {
   'worklet';
+  const dogTrip = roamingDog(trip);
   const first = trip.path[1];
   if (!first || actor.next !== 1 || actor.walk || actor.turn || actor.speed || actor.ready || actor.elapsed) return false;
   const cat = tracked.point;
   const end = trip.path[trip.path.length - 1];
-  for (const door of APARTMENT_DOORS) {
+  for (let i=0; i<APARTMENT_DOORS.length; i++) {
+    const door = APARTMENT_DOORS[i];
     const gap = Math.hypot(actor.position[0]-door[0],actor.position[2]-door[2]);
     // A metre away there is still room to pass someone beside the jamb.
-    if (gap < 1 || gap > 2.5) continue;
+    if (gap < 1 || gap > 3.5) continue;
     const dx = cat[0]-door[0], dz = cat[2]-door[2], d = Math.hypot(dx,dz);
+    // A turn inside the room can point the cat away from the door
+    // just as a walker sets off. If the dog is already in that lane,
+    // let the cat finish its loop before committing to the crossing.
+    if (dog && (!late || (tracked.stationary ?? 0) < .5) && d < 5.5 && Math.hypot(first[0]-door[0],first[2]-door[2]) < .9 &&
+        Math.hypot(dog[0]-door[0],dog[2]-door[2]) < 2.25) {
+      const axis = DOOR_AXES[i];
+      const side = actor.position[axis]-door[axis];
+      if ((cat[axis]-door[axis])*side < 0 && (dog[axis]-door[axis])*side < 0) return true;
+    }
+    if (gap > 2.5) continue;
     // Maple can approach the exit sideways around a waiting resident.
-    // In that case the sniff target, not the first step, occupies the lane.
+    // In that case the destination, not the first step, occupies the lane.
     // Start yielding only for a cat already close to the crossing.
     if (Math.hypot(first[0]-door[0],first[2]-door[2]) > .9 &&
-        (trip.activity !== 'sniff' || Math.hypot(end[0]-door[0],end[2]-door[2]) > 1.25 ||
+        (!dogTrip || Math.hypot(end[0]-door[0],end[2]-door[2]) > 1.25 ||
          (!actor.doorYield && d > 2.8))) continue;
     const approaching = dx*(actor.position[0]-door[0]) + dz*(actor.position[2]-door[2]) < 0;
     // Turning and walking through takes the resident about three seconds.
@@ -1510,8 +1596,8 @@ function giveWayAtDoor(actor: Motion, trip: Trip, tracked: Traffic, course: Play
     // At timeout the cat may have just crossed the centre and still
     // be turning past the jamb. Starting a walk now projects that turn
     // straight down the aisle and sends the walker on a long detour.
-    if (late && !approaching && circling && d < .75 && trip.activity !== 'sniff') return true;
-    if (approaching && d < (trip.activity === 'sniff' ? DOG_DOOR_REACH : DOOR_REACH) && closing) return true;
+    if (late && !approaching && circling && d < .75 && !dogTrip) return true;
+    if (approaching && d < (dogTrip ? DOG_DOOR_REACH : DOOR_REACH) && closing) return true;
     // Let the walker depart as soon as the cat clears the near side.
     if (!late && d < (approaching ? 2.2 : 1.25)) return true;
   }
@@ -1521,31 +1607,191 @@ function giveWayAtDoor(actor: Motion, trip: Trip, tracked: Traffic, course: Play
 // Close enough to be what a waiting cat is waiting for.
 const CROWDED = 1.05;
 const YIELD_DISTANCE = 2;
+const DOG_SPRINT_REACH = 4.5;
 
-function blockingCat(id: Resident, point: Vec3, cat: Vec3, tracked: Traffic, done: boolean) {
+// A new sniff order can arrive during the planted turn at launch.
+// Keep the line reserved through that turn, even after an initial yield.
+export const TRAIL_DEPARTURE_SECONDS = 1.6;
+
+// Only anticipate the first stride of a new run. Project onto the
+// drawn segments so a dog beyond a bend or behind the cat stays put.
+function departureBlocked(path: Vec3[], cat: Vec3, dog: Vec3) {
+  'worklet';
+  if (Math.hypot(cat[0]-path[0][0],cat[2]-path[0][2]) > .22) return false;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i-1], b = path[i];
+    const x = dog[0]-a[0], z = dog[2]-a[2], dx = b[0]-a[0], dz = b[2]-a[2];
+    const t = Math.max(0, Math.min(1, (x*dx+z*dz)/(dx*dx+dz*dz)));
+    if (Math.hypot(x-t*dx,z-t*dz) < .48) return true;
+  }
+  return false;
+}
+
+function blockingCat(id: Resident, point: Vec3, cat: Vec3, tracked: Traffic, done: boolean, sniffTime: number) {
   'worklet';
   const x = point[0] - cat[0], z = point[2] - cat[2];
   const gap = Math.hypot(x, z);
+  // Interrupt a person only for a cat that has just been held up. One
+  // resting nearby must not send them back and forth.
+  if (id !== 'maple' && !done && settledCat(tracked)) return false;
   if (gap < CROWDED && (tracked.stationary ?? 0) > (id === 'maple' ? .12 : .55)) return true;
   // A finished resident can step clear before the cat brakes. Only
   // react to a direct approach, not to a route passing alongside.
-  if (gap >= YIELD_DISTANCE) return false;
+  // A dog on the finish needs time to turn and take a full step.
+  // React a second ahead only on a fast, direct collision course.
+  if (gap >= (id === 'maple' ? DOG_SPRINT_REACH : YIELD_DISTANCE)) return false;
   const speed = Math.hypot(tracked.vx, tracked.vz);
+  // A dog already sniffing on the line can turn away before the
+  // runner is at its feet. Give a new arrival time to settle first.
+  // On a short approach the cat is still accelerating when it comes
+  // within two metres. A dog already sniffing there needs the same
+  // lead time as on a long straight, even before full gallop.
+  const closing = speed > 2.5 || (gap < YIELD_DISTANCE && speed > 1.25);
+  if (id === 'maple' && (done || sniffTime > .6) && closing && gap < 1.35*speed &&
+      x*tracked.vx + z*tracked.vz > 0 && Math.abs(x*tracked.vz - z*tracked.vx) < .20*speed) return true;
+  if (gap >= YIELD_DISTANCE) return false;
+  if (id !== 'maple' && !done) return false;
   // An active sniff can move only at close quarters, on a direct
   // collision course. Leave the dog alone when the cat runs past.
   if (!done) return gap < CROWDED && speed > .4 && x*tracked.vx + z*tracked.vz > .7*speed &&
     Math.abs(x*tracked.vz - z*tracked.vx) < .20*speed;
   return speed > .4 && x*tracked.vx + z*tracked.vz > .8*speed &&
-    Math.abs(x*tracked.vz - z*tracked.vx) < (id === 'maple' ? .65 : .42)*speed;
+    Math.abs(x*tracked.vz - z*tracked.vx) < (id === 'maple' ? .65 : .55)*speed;
 }
 
 // Stay put when seated or committed to a task, partner or piece of furniture.
-function freeToMove(trip: Trip, actor: Motion, dog: boolean) {
+function freeToMove(trip: Trip, actor: Motion, dog: boolean, leaving = false) {
   'worklet';
-  const errand = trip.errand;
-  return (dog ? trip.activity === 'sniff' : actor.done) && actor.ready && !actor.speed && !actor.walk && !actor.turn && !actor.seated && !actor.fridge &&
-    !trip.support && !trip.sit && !trip.rise && !trip.carrying && trip.activity !== 'take' &&
-    !errand?.spot && !errand?.night && !errand?.nextJob && errand?.task?.person !== 'both';
+  const errand = trip.errand, action = trip.activity;
+  // Redirect a nearby sniff before the dog turns back into the lane.
+  // Never interrupt a stride, a committed turn or a longer errand.
+  const startingSniff = leaving && dog && action === 'sniff' && actor.next === 1 &&
+    Math.hypot(actor.position[0]-trip.goal[0],actor.position[2]-trip.goal[2]) < 1.05;
+  if ((!actor.ready && !startingSniff) || actor.speed || actor.walk || actor.turn || actor.seated || actor.fridge ||
+      trip.support || trip.sit || trip.rise || errand?.night || errand?.task?.person === 'both') return false;
+  if (dog) return (action === 'sniff' || action === 'nap' || action === 'greet') &&
+    !trip.carrying && !errand?.spot && !errand?.nextJob;
+  // These can pause with empty hands and resume on the same mark.
+  if (!actor.done) return !trip.carrying && !errand?.spot && !trip.contact && !trip.desk &&
+    (action === 'shelf' || action === 'read' || action === 'look' || action === 'stretch' || action === 'photo');
+  if (errand?.nextJob) return false;
+  // Once an item is in hand, or back in its place, the floor in front
+  // of the shelf is free. The step into a fridge stays reserved.
+  if (action === 'take' || action === 'put') return errand?.item !== 'Loose' && !errand?.spot?.stepIn;
+  return !trip.carrying && !errand?.spot;
+}
+
+// A regular traffic scan sets this timer even on a clear path.
+// A longer delay protects a recently issued detour.
+const WALKER_SCAN_SECONDS = .14;
+
+// A runner can start detouring before a stationary person sees it coming.
+// For repeated passes, leave room for the entire loop, even if the
+// approach starts in a different room.
+// Check on JS at launch and when a new household activity starts.
+export function makeRoomForTrail(floor: Floor, scene: Scene, playback: Playback, cat: Vec3,
+  path: Vec3[], offset: Vec3) {
+  if (playback.request || playback.landing || scene.night || scene.topic || scene.sofaChat ||
+      scene.pendingCommand || cat[1] > FLOOR_Y + .1) return;
+  const original = scene;
+  const line: Vec3[] = [];
+  const distances: number[] = [];
+  for (const id of ['alex', 'mia'] as const) {
+    const actor = playback.actors[id], trip = scene.trips[id];
+    if (actor.aside || actor.checkIn > (actor.walk ? WALKER_SCAN_SECONDS : 0) || trip.carrying || trip.errand || trip.embrace || trip.wave ||
+        trip.sit || trip.rise || trip.support || trip.contact || trip.desk || actor.turn || actor.seated) continue;
+    // Only a casual activity can use a different standing spot. Furniture,
+    // paired actions and jobs need their exact destination.
+    const walking = !actor.ready && actor.next < trip.path.length;
+    if (walking) {
+      if (trip.activity !== 'look' && trip.activity !== 'stretch' && trip.activity !== 'photo') continue;
+    } else if (!actor.done || !freeToMove(trip, actor, false)) continue;
+    const target = walking ? trip.path[trip.path.length-1] : actor.position;
+    const x = target[0]-offset[0], z = target[2]-offset[2];
+    // Sample only if somebody can move. Both people use the same
+    // distances, including at a self-crossing in another room.
+    if (!line.length) {
+      let distance = 0;
+      for (const p of path) {
+        const prev = line[line.length-1];
+        if (prev) {
+          const step = Math.hypot(p[0]-prev[0], p[2]-prev[2]);
+          if (step < .10 && p !== path[path.length-1]) continue;
+          distance += step;
+        }
+        line.push(p);
+        distances.push(distance);
+      }
+    }
+    // At launch a person can already be on the threshold, too close
+    // to brake outside it. Let them step clear before their first stride
+    // and resume through the same door after the cat has passed.
+    if (walking && !actor.walk && !actor.speed && actor.next === 1 &&
+        Math.hypot(cat[0]-offset[0]-line[0][0],cat[2]-offset[2]-line[0][2]) < .2) {
+      const index = APARTMENT_DOORS.findIndex(d =>
+        Math.hypot(actor.position[0]-d[0],actor.position[2]-d[2]) < 1.16 &&
+        line.some((p,i) => distances[i] < 10 && Math.hypot(p[0]+offset[0]-d[0],p[2]+offset[2]-d[2]) < .5));
+      if (index >= 0) {
+        const door = APARTMENT_DOORS[index];
+        const clear = (p: Vec3) => line.every(q =>
+          (p[0]-offset[0]-q[0])**2 + (p[2]-offset[2]-q[2])**2 > 1.15**2);
+        const result = rerouteResident(floor,scene,{...playback,blockedDoor:door},id,cat,clear);
+        if (result.scene !== scene) {
+          ({scene, playback} = result);
+          continue;
+        }
+      }
+    }
+    let first = -1, last = -1;
+    for (let i=0;i<line.length;i++) {
+      const p = line[i];
+      if ((p[0]-x)**2 + (p[2]-z)**2 < .8**2) {
+        if (first < 0) first = distances[i];
+        last = distances[i];
+      }
+    }
+    // At a doorway even one pass needs a clear lane. Waiting for the
+    // cat to brake there can leave both actors facing a blocked exit.
+    if (first < 0) continue;
+    const doorIndex = APARTMENT_DOORS.findIndex(door =>
+      Math.hypot(target[0]-door[0],target[2]-door[2]) < 1.35);
+    if (doorIndex < 0 && (first < 10 || last-first < 4)) continue;
+    const door = APARTMENT_DOORS[doorIndex], axis = DOOR_AXES[doorIndex];
+    const incoming = door && (cat[axis]-door[axis])*(target[axis]-door[axis]) >= 0;
+    const across = axis === 0 ? 2 : 0;
+    // Leave the normal 85 cm bypass radius plus a sampling margin.
+    // Reserve the first sidestep as well as the current positions.
+    const reserved = scene !== original ? scene.trips.alex.goal : undefined;
+    const clear = (p: Vec3) => {
+      if (reserved && Math.hypot(p[0]-reserved[0],p[2]-reserved[2]) < .75) return false;
+      // Step beside the jamb. Backing straight along the lane can
+      // block the approach even when the final spot itself is clear.
+      if (incoming && Math.abs(p[across]-door[across]) < .30) return false;
+      const px = p[0]-offset[0], pz = p[2]-offset[2];
+      return line.every(q => (px-q[0])**2 + (pz-q[2])**2 > .855**2);
+    };
+    if (walking) {
+      const neighbors = [cat, ...residents.filter(peer => peer !== id)
+        .map(peer => trafficPoint(scene.trips[peer], playback.actors[peer]))];
+      const goal = stepClearOfCat(floor, target, neighbors, id, undefined, actor.heading, clear)?.at(-1);
+      if (!goal) continue;
+      const candidate = { ...trip, goal, path: [goal] };
+      const route = (from: Vec3) => detour(floor, id, candidate, from, neighbors);
+      // A walker already in motion must finish the planted step first.
+      const redirect = actor.walk && redirectWalk(trip, actor.walk, route);
+      const path = actor.walk ? redirect?.path : route(actor.position);
+      if (!path || !clear(path[path.length-1])) continue;
+      const moved = { ...actor, walk: redirect?.walk, next: redirect ? actor.next : 1 };
+      scene = { ...scene, trips: { ...scene.trips, [id]: { ...candidate, path } } };
+      playback = { ...playback, actors: { ...playback.actors, [id]: moved } };
+      continue;
+    }
+    const result = rerouteResident(floor, scene, { ...playback, crowded: true }, id, cat, clear);
+    if (result.scene !== scene && result.scene.trips[id].path.length === 2) {
+      ({scene, playback} = result);
+    }
+  }
+  if (scene !== original) return { scene, playback };
 }
 
 export function advanceScene(
@@ -1556,7 +1802,10 @@ export function advanceScene(
   fall?: LeafFall,
   catLanding?: Vec3,
   factors?: PaceFactors,
-  trailSampleSeconds?: number
+  trailSampleSeconds?: number,
+  departure?: Vec3[],
+  flag?: Vec3,
+  doorPass = 0
 ): Playback {
   'worklet';
   // JS can still be applying a furniture edit when a job ends. Keep the
@@ -1584,8 +1833,11 @@ export function advanceScene(
   const tracked = trackedCat(state.cat, cat, trailSampleSeconds ?? dt);
   const course = catCourse(state, tracked, trailSampleSeconds ?? dt);
   let ahead: Playback['ahead'];
+  // A greeting targets an earlier cat position. Maple can be standing
+  // on the sill when the runner comes back through the same door.
+  const dogTrip = roamingDog(trips.maple);
   let blockedDoor: Vec3 | undefined;
-  let crowded: boolean | undefined;
+  let crowded: boolean | undefined, yieldDirection: Vec3 | undefined;
   for (const id of residents) {
     const first = trips[id].yieldTo;
     const leader = first && actors[first];
@@ -1601,21 +1853,24 @@ export function advanceScene(
     // and blend clock live while holding their route at the first step.
     const moving = actors[id];
     const aside = moving.aside;
+    const crossingDoor = doorPass ? APARTMENT_DOORS[Math.abs(doorPass)-1] : undefined;
+    const clearingDoor = aside && crossingDoor && crossingDoor[0] === aside.door[0] && crossingDoor[2] === aside.door[2];
     // A queued resident may spend the entire initial crossing window
     // waiting for the leader. Give them the same bounded opportunity
     // to yield before they start their own first step.
     const queueWindow = first ? (trips[id].yieldFrom ? 4.3 : 2.6) : 0;
     const doorYield = !!trailSampleSeconds && (aside
       ? moving.next === aside.next && state.seconds < aside.until &&
-        Math.hypot(cat[0] - aside.door[0], cat[2] - aside.door[2]) < 1.7
-      : (id !== 'maple' || trips[id].activity === 'sniff') &&
+        (Math.hypot(cat[0] - aside.door[0], cat[2] - aside.door[2]) < 1.7 || !!clearingDoor)
+      : (id !== 'maple' || dogTrip) &&
         state.seconds < queueWindow + DOOR_WAIT + DOOR_EXTRA &&
-        giveWayAtDoor(moving, trips[id], tracked, course, state.seconds, state.seconds >= queueWindow + DOOR_WAIT));
+        giveWayAtDoor(moving, trips[id], tracked, course, state.seconds, state.seconds >= queueWindow + DOOR_WAIT,
+          id !== 'maple' && dogTrip ? actors.maple.position : undefined));
     // Two simultaneous departures can close both sides of the cat's
     // escape lane. Let the walker take the first stride before Maple
     // sets off towards the cat. Never interrupt an existing stride.
     let waitForWalker = false;
-    if (trailSampleSeconds && id === 'maple' && trips.maple.activity === 'sniff' &&
+    if (trailSampleSeconds && id === 'maple' && dogTrip &&
         state.seconds < 1.65 && moving.next === 1 && !moving.turn && !moving.speed && !moving.ready) {
       const p = moving.position, goal = trips.maple.goal;
       const dx = cat[0]-p[0], dz = cat[2]-p[2], gap = Math.hypot(dx,dz);
@@ -1637,13 +1892,30 @@ export function advanceScene(
       !actors[id].turn &&
       actors[id].next === 1 &&
       !actors[id].ready);
-    // A dog that finished sniffing on the last tile in a doorway can
+    // A person may have finished walking to the sill after the trail
+    // was planned. The door reservation still applies to their last
+    // waypoint. Step aside and return to it after the cat passes.
+    if (trailSampleSeconds && crossingDoor && id !== 'maple' && !request && !yielding && !aside &&
+        !moving.checkIn && moving.ready && !moving.walk && !moving.turn && !moving.speed &&
+        !moving.seated && cat[1] < FLOOR_Y+.1 &&
+        Math.hypot(moving.position[0]-crossingDoor[0],moving.position[2]-crossingDoor[2]) < 1.15) {
+      const trip = trips[id];
+      const casual = (trip.activity === 'wave' || trip.activity === 'wait') && !trip.errand;
+      if (!trip.sit && !trip.rise && !trip.support && !trip.contact && !trip.carrying &&
+          !trip.embrace && !trip.wave && !trip.desk && !moving.fridge &&
+          (casual || freeToMove(trip,moving,false))) {
+        blockedDoor = crossingDoor;
+        request = id;
+        continue;
+      }
+    }
+    // A dog that stopped on the last tile in a doorway can
     // start stepping out of the way as the cat approaches. Others wait
     // for a confirmed stop so a passing cat doesn't disrupt an errand.
     // Leave fixed blockers, seated residents and planted turns alone.
     if (trailSampleSeconds && !request && !yielding && !aside && !moving.checkIn &&
         !moving.speed && !moving.turn && !moving.seated && !trips[id].rise &&
-        (id === 'maple' ? trips[id].activity === 'sniff' : moving.next < trips[id].path.length) &&
+        (id === 'maple' ? dogTrip : moving.next < trips[id].path.length) &&
         // A detour can end at its first point when the door is blocked.
         (moving.next > 1 || moving.waiting > 0 || (id === 'maple' && trips[id].path.length === 1 && moving.ready)) &&
         cat[1] < FLOOR_Y + .1) {
@@ -1665,14 +1937,44 @@ export function advanceScene(
         continue;
       }
     }
-    // An idle resident may be standing on the flag itself.
-    if (trailSampleSeconds && !request && !yielding && !aside && !moving.checkIn && !catLanding &&
-        freeToMove(trips[id], moving, id === 'maple') && cat[1] < FLOOR_Y + .1 &&
-        blockingCat(id, moving.position, cat, tracked, moving.done)) {
+    // Let a sleeping dog rest through a pass. Wake only for a cat held
+    // at close quarters, where even a detour cannot clear the flag.
+    // A loop may pass a sleeping dog several times. Only reserve the
+    // occupied tile on the final approach, while there is time to turn.
+    const clearFlag = flag && id === 'maple' &&
+      Math.hypot(moving.position[0]-flag[0], moving.position[2]-flag[2]) < .70 &&
+      Math.hypot(cat[0]-moving.position[0],cat[2]-moving.position[2]) < DOG_SPRINT_REACH;
+    const sleeping = id === 'maple' && trips[id].activity === 'nap';
+    const leaving = id === 'maple' && departure && dogTrip &&
+      (departureBlocked(departure, cat, moving.position) ||
+        (!moving.ready && departureBlocked(departure, cat, trips[id].goal)));
+    if (trailSampleSeconds && !request && !yielding && !aside && !moving.checkIn && (!catLanding || leaving) &&
+        (!sleeping || clearFlag || (tracked.stationary ?? 0) > .12 && !settledCat(tracked) &&
+          Math.hypot(moving.position[0]-cat[0], moving.position[2]-cat[2]) < .8) &&
+        freeToMove(trips[id], moving, id === 'maple', leaving) && cat[1] < FLOOR_Y + .1 &&
+        (leaving || clearFlag || blockingCat(id, moving.position, cat, tracked, moving.done, trips[id].activity === 'sniff' ? moving.elapsed : 0))) {
       let atDoor = false;
       for (const door of APARTMENT_DOORS)
         if (Math.hypot(moving.position[0] - door[0], moving.position[2] - door[2]) < 1) atDoor = true;
       if (!atDoor) {
+        // A smoothed velocity still points across the aisle just
+        // after a turn. Use the latest stride to pick the safe side.
+        if (leaving) {
+          const end = departure[departure.length-1];
+          yieldDirection = [end[0]-cat[0], 0, end[2]-cat[2]];
+        } else if (clearFlag && flag) {
+          yieldDirection = [flag[0]-cat[0],0,flag[2]-cat[2]];
+        } else if (state.cat && id !== 'maple' && !tracked.stationary) {
+          const dx = cat[0]-state.cat.point[0], dz = cat[2]-state.cat.point[2];
+          const stride = Math.hypot(dx,dz);
+          if (stride > .001) {
+            // Estimate the tangent one filter interval ahead as the
+            // cat leaves a bend. Ignore a stale velocity after a pivot.
+            const speed = Math.hypot(tracked.vx,tracked.vz);
+            const lead = dx*tracked.vx + dz*tracked.vz > .94*stride*speed ? stride/speed : 0;
+            yieldDirection = [2*dx-lead*tracked.vx,0,2*dz-lead*tracked.vz];
+          } else if (Math.hypot(tracked.vx,tracked.vz) > .001) yieldDirection = [tracked.vx,0,tracked.vz];
+        }
         crowded = true;
         request = id;
         continue;
@@ -1682,9 +1984,9 @@ export function advanceScene(
     // cat is still outside the dog's lane, steer before it enters.
     // Once aligned, a long prediction tends to send the dog back
     // across the approaching cat as it slows.
-    // Keep an active sidestep intact. Replanning towards the sniff target
+    // Keep an active sidestep intact. Replanning towards the original target
     // here can turn Maple back into the doorway before the cat passes.
-    if (trailSampleSeconds && id === 'maple' && !aside && trips[id].activity === 'sniff' &&
+    if (trailSampleSeconds && id === 'maple' && !aside && dogTrip &&
         !request && !yielding && !moving.checkIn && !moving.waiting &&
         moving.next < trips[id].path.length) {
       const dx = moving.position[0] - cat[0], dz = moving.position[2] - cat[2];
@@ -1716,7 +2018,10 @@ export function advanceScene(
         continue;
       }
       if (!moving.checkIn && !moving.turn && moving.waiting === 0 && moving.next < trips[id].path.length) {
-        const traffic = [tracked];
+        // The sidestep was checked against the bent sprint. Extrapolating
+        // the cat's incoming stride through the wall can undo that step.
+        // Keep the live position and the ordinary swept braking check.
+        const traffic = [clearingDoor ? { point: cat, vx: 0, vz: 0 } : tracked];
         for (const key of residents) {
           if (key === id) continue;
           const peer = state.actors[key],
@@ -1731,7 +2036,7 @@ export function advanceScene(
         ahead = crossing(trips[id], moving.next, moving.position, traffic, approachPace(trips[id], id, factors),
           trailSampleSeconds ? (inDoorLane(moving.position) ? .8 : .59) : undefined);
         if (ahead) request = id;
-        actors[id] = { ...moving, checkIn: 0.14 };
+        actors[id] = { ...moving, checkIn: WALKER_SCAN_SECONDS };
       }
     }
     const peers = [cat];
@@ -1780,8 +2085,11 @@ export function advanceScene(
       yielding,
       state,
       actors[peer].exitAge,
+      !!trailSampleSeconds,
       fall,
-      factors
+      factors,
+      flag,
+      doorPass
     );
     // A final look around the room is optional when a partner has
     // finished collecting the dishes. Finish the walk and glance before
@@ -1841,11 +2149,11 @@ export function advanceScene(
   // An object on its way back to the shelf outlasts the usual scene.
   const tidying = (['alex', 'mia'] as const).some((id) => trips[id].errand?.item === 'Loose' && !actors[id].done);
   // Let someone making room for the cat plant both feet first.
-  const stepping = (crowded && request === 'maple') || (actors.maple.done && !actors.maple.ready) ||
+  const stepping = !!blockedDoor || (crowded && request === 'maple') || (actors.maple.done && !actors.maple.ready) ||
     (actors.alex.done && !actors.alex.ready) || (actors.mia.done && !actors.mia.ready);
   if (stoodUp || (!night && time > (tidying ? 150 : 75)) || (!stepping && (calledDone || (!request && nextJob && !inFlight) || finished)))
     request = 'next';
-  const frame: Playback = { actors, request, seconds: time, cat: tracked, course, ahead, blockedDoor, crowded, landing: catLanding };
+  const frame: Playback = { actors, request, seconds: time, cat: tracked, course, ahead, blockedDoor, crowded, yieldDirection, landing: catLanding };
   // Only scheduled scenes have a queue that can accept an extra job.
   // Standalone animated scenes must finish both original clips.
   if (
@@ -1899,7 +2207,7 @@ export function advanceScene(
 // first half stops both steps until JS supplies the new household route.
 export function advanceTrailScene(
   scene: Scene, state: Playback, seconds: number, cat: Vec3,
-  fall?: LeafFall, catLanding?: Vec3, factors?: PaceFactors
+  fall?: LeafFall, catLanding?: Vec3, factors?: PaceFactors, departure?: Vec3[], flag?: Vec3, doorPass = 0
 ) {
   'worklet';
   const dt = Math.min(1 / 8, seconds);
@@ -1908,13 +2216,13 @@ export function advanceTrailScene(
   const sample = state.catFrame ?? dt;
   let next: Playback;
   if (dt <= .067) {
-    next = advanceScene(scene, state, dt, cat, fall, catLanding, factors, sample);
+    next = advanceScene(scene, state, dt, cat, fall, catLanding, factors, sample, departure, flag, doorPass);
   } else {
     const from = state.cat?.point;
     const mid: Vec3 = from && !catJumpCut(from, cat, sample)
       ? [(from[0] + cat[0]) / 2, (from[1] + cat[1]) / 2, (from[2] + cat[2]) / 2] : cat;
-    const half = advanceScene(scene, state, dt / 2, mid, fall, catLanding, factors, sample / 2);
-    next = advanceScene(scene, half, dt / 2, cat, fall, catLanding, factors, sample / 2);
+    const half = advanceScene(scene, state, dt / 2, mid, fall, catLanding, factors, sample / 2, departure, flag, doorPass);
+    next = advanceScene(scene, half, dt / 2, cat, fall, catLanding, factors, sample / 2, undefined, flag, doorPass);
   }
   if (next !== state) next.catFrame = dt;
   return next;

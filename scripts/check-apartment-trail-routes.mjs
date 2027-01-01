@@ -413,6 +413,39 @@ console.log('Verified 126 shaky overview swipes and a finish beyond the bed.');
   const perch = model => markers.find(p => p.id === world.objects.find(o => o.modelId === model).instanceId);
   const course = apartmentTrail(world,perch('sofaBlueClassic').at,'livingRoom',suite);
   const lens = trailLens('livingRoom',361,453,true,360);
+  // The bookcase is near the furniture placement limit, with an open
+  // aisle behind it. The next stop decides which side the cat jumps to.
+  const shelf = perch('shelfWood');
+  const remote = suite.diningRoom.objects.find(o => o.modelId === 'sofaCreamCloud');
+  const sofa = course.markers(true).find(p => p.id === 'diningRoom:' + remote.instanceId);
+  const fromShelf = apartmentTrail(world, shelf.at, 'livingRoom', suite);
+  for (const topDown of [false, true]) {
+    const view = trailLens('livingRoom', 360, 453, false, 360, 'livingRoom', topDown);
+    const onTop = course.plan(undefined, [shelf], view.size, view);
+    for (const [goal, direction] of [[sofa, -1], [projectWorld(world.home, 360), 1]]) {
+      const { result } = course.plan(onTop, [goal], view.size, view);
+      assert.ok(!result.trimmed && result.blocked === undefined);
+      const route = result.beats[0].native;
+      const drop = route.legs.find(leg => leg.animation === 'jumpOff' && leg.supportId === shelf.id);
+      assert.ok((drop.path[1][0] - drop.path[0][0]) * direction > 0, 'jump towards the requested side');
+      if (goal === sofa) {
+        assert.equal(route.legs.at(-1).supportId, sofa.id);
+        assert.ok(drop.path[1][0] < -2.32, 'the aisle extends beyond the placement square');
+      }
+    }
+    // A fresh swipe starts on the shelf without a previous stroke or
+    // marker IDs. Read the screen samples at the same depth as a finger.
+    const overview = trailLens('livingRoom', 360, 453, true, 360, 'livingRoom', topDown);
+    const a = overview.show(shelf), b = overview.show(sofa);
+    const swipe = Array.from({ length: 16 }, (_, i) => overview.read({
+      x: a.x + (b.x - a.x) * i / 15, y: a.y + (b.y - a.y) * i / 15,
+    }));
+    const { result } = fromShelf.plan(undefined, swipe, overview.size, overview, true);
+    const legs = result.beats[0].native.legs;
+    assert.equal(legs[0].animation, 'jumpOff');
+    assert.ok(legs[0].path[1][0] < shelf.at[0]);
+    assert.equal(legs.at(-1).supportId, sofa.id);
+  }
   const touches = [[256,430],[177,459],[237,394]];
   let drawing;
   for (const [i,[x,y]] of touches.entries()) {

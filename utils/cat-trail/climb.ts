@@ -60,6 +60,42 @@ export function shellLandingClear(chair:NativeRoomObject, top:Vec3, scale:number
   return approach>=-.42 && approach<=.30 && (from[1]>FLOOR_Y+.01 || span>=minSpan);
 }
 
+// A safe descent need not be climbable in reverse. Offer a small fan
+// of one-way flights toward the next stop, also when a resident moves
+// into the original landing. Retain the usual grid as a fallback.
+export function forwardDrops(world: NativeRoomWorld, room: ApartmentFloor, supportId: string,
+  from: Vec3, goal: Vec3, available: (foot: Vec3) => boolean, bypass = false) {
+  const links: CatTraversalLink[] = [];
+  const item = world.objects.find(o => o.instanceId === supportId);
+  const scale = world.catScale, rise = from[1] - FLOOR_Y;
+  // Shell seats and cottage beds have their own rim and rail checks.
+  if (!item || item.wallAxis !== undefined || item.modelId === 'chairShell' || item.modelId === 'kidsCottageBed' ||
+      rise <= .01 || rise > 1.5) return links;
+  const dx = goal[0] - from[0], dz = goal[2] - from[2], span = Math.hypot(dx, dz);
+  const heading = Math.atan2(dx, dz), minimum = catClimbArc(rise, scale);
+  // When bypassing a blocked landing, the old pad sets the bearing
+  // only. A longer diagonal can put all four paws beyond the blocker.
+  // Subdivide the outer sector where a narrow gap between the
+  // blocker and the furniture can fall between two ordinary rays.
+  const steps = bypass ? [0, 1, -1, 2, -2, 2.5, -2.5, 2.75, -2.75, 3, -3] : [0, 1, -1, 2, -2, 3, -3];
+  const reaches = bypass ? [6.25, 5.5, 4.7, 3.5, 2.4] : [5.5, 4.7, 3.5, 2.4];
+  for (const step of steps) {
+    const angle = heading + step * Math.PI / 8;
+    for (const reach of reaches) {
+      const d = reach * scale;
+      if (!bypass && d > span + 1e-6) continue;
+      const to: Vec3 = [from[0] + d * Math.sin(angle), FLOOR_Y, from[2] + d * Math.cos(angle)];
+      if (!available(to)) continue;
+      const flight = planCatJump(from, to, minimum, scale);
+      if (!flight || !catFlightClear(from, to, flight.arcHeight, world, true, room)) continue;
+      links.push({ from, to, leg: { ...flight, kind: 'hop', animation: 'jumpOff', supportId, path: [from, to] } });
+      if (links.length === 2) return links;
+      break;
+    }
+  }
+  return links;
+}
+
 export function climbPair(world: NativeRoomWorld, a: Vec3, b: Vec3, id: string, backId = id, room?: ApartmentFloor): CatTraversalLink[] | undefined {
   const scale = world.catScale;
   const rise = Math.abs(b[1] - a[1]);

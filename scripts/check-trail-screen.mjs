@@ -39,6 +39,7 @@ let workTime=0;
 const renderChildren = ({ children }) => React.Children.toArray(children).filter(React.isValidElement);
 let reduceMotion=true;
 const mocks = {
+  './TrailLibrary': { TrailLibrary: () => null },
   react: React, 'react/jsx-runtime': jsxRuntime,
   'react-native': { Text: () => null, ScrollView: renderChildren,
     StyleSheet: { create: styles => styles },
@@ -63,7 +64,7 @@ const mocks = {
   '@/hooks/use-animation-activity': { useAnimationActivity: () => ({ active: true, reduceMotion }) },
   '@/components/pet/native/NativeRoomScene': { NativeRoomScene(props) {
     React.useEffect(() => { mounts++; }, []);
-    surface = props;
+    surface = props.readTrail ? { ...props, travel: props.readTrail() } : props;
     return null;
   } },
   '@/pet-display/registry/cat-model-registry': { catModelRegistry: { getSegment: mood => mood },
@@ -1415,25 +1416,34 @@ function furnishedApartment() {
   assert.equal(surface.trailActorEpoch, 0, 'keep actor on first Start');
   const stopped = surface.activityKey, route = surface.travel;
   assert.ok(route.awaitCompletion && route.legs.some(leg => leg.kind === 'hop'));
+  assert.equal(surface.careView.get().sideFollow, true, 'start in side view');
   await act(() => controls.trail.switchPlaybackView());
-  assert.equal(surface.careView.get().sideFollow, true);
+  assert.equal(surface.careView.get().sideFollow, false);
   assert.equal(surface.activityKey, stopped);
   assert.equal(surface.travel, route, 'changing view must not restart the run');
   await press('home.trail.stop');
   assert.equal(surface.stopTrail, true);
   await act(() => surface.onRoomStepComplete(stopped, route.path[1]));
   assert.equal(surface.travel, undefined);
-  assert.equal(surface.careView.get().sideFollow, true);
-  await act(() => controls.trail.switchPlaybackView());
   assert.equal(surface.careView.get().sideFollow, false);
+  await act(() => controls.trail.switchPlaybackView());
+  assert.equal(surface.careView.get().sideFollow, true);
   await press('home.trail.replay');
   assert.notEqual(surface.activityKey, stopped);
+  const restarted = surface.travel;
+  assert.deepEqual(restarted.path[0],route.path[1],'restart from actual interrupted pose');
   await act(() => surface.onRoomStepComplete(stopped, route.path.at(-1)));
-  assert.equal(surface.travel, route, 'stale completion ignored');
+  assert.equal(surface.travel, restarted, 'stale completion ignored');
   await step();
+  const originalSave = JSON.stringify(controls.trail.saveRoute());
+  await act(() => controls.trail.switchPlaybackView());
   await press('home.trail.replay');
-  assert.equal(surface.travel, route);
+  assert.equal(surface.careView.get().sideFollow, false, 'keep the chosen overhead view on replay');
+  assert.deepEqual(surface.travel.path[0],route.path.at(-1),'replay starts on the last landing');
+  assert.equal(surface.trailActorEpoch,0,'replay must keep the actor');
+  assert.ok(surface.travel.legs.some(leg=>leg.animation==='jumpOff'));
   await step();
+  assert.equal(JSON.stringify(controls.trail.saveRoute()),originalSave,'do not accumulate the approach');
   const landed = surface.trailAnchor;
   assert.deepEqual(landed, route.path.at(-1));
   const run = surface.trailRun;
@@ -1615,18 +1625,99 @@ function furnishedApartment() {
   assert.deepEqual(surface.travel.path, planned.path);
   assert.ok(![...buttons.keys()].some(key => key?.startsWith('home.chooseRoom')));
   await step();
+  const savedCircuit = JSON.parse(JSON.stringify(controls.trail.saveRoute()));
+  assert.equal(surface.commandAttention?.trailFinish,'course');
+  const circuitFinish = planned.path.at(-1);
+  // An object dropped during the first run now covers its starting point.
+  // Replaying the cached run would walk through it. Keep the ink and the
+  // actual finish until a resident lifts the lamp.
+  const lamp = worlds.livingRoom.objects.find(o => o.modelId === 'lampTableCeramic');
+  const fallen = { id: 'livingRoom:' + lamp.instanceId + ':' + lamp.modelId,
+    from: savedCircuit.points[0].at, radius: .2 };
+  const releaseJobs = store.bindCleanup({ value: [fallen] });
+  for (const action of ['replay','continueDrawing']) {
+    await press('home.trail.' + action);
+    assert.ok(controls.trail.unreachable && !surface.travel,action);
+    assert.deepEqual(surface.trailAnchor,circuitFinish);
+    assert.deepEqual(JSON.parse(JSON.stringify(controls.trail.saveRoute())),savedCircuit);
+  }
+  releaseJobs();
   await press('home.trail.replay');
-  assert.deepEqual(surface.travel.path, planned.path);
+  const approach = surface.travel;
+  assert.ok(controls.trail.approaching && approach.trailStart);
+  await act(() => surface.onTrailJoin('stale'));
+  assert.ok(controls.trail.approaching);
+  await act(() => surface.onTrailJoin(surface.activityKey));
+  assert.equal(controls.trail.approaching,false);
+  assert.equal(surface.travel,approach,'clearing the approach caption must not restart playback');
+  assert.deepEqual(surface.travel.path[0],circuitFinish);
+  assert.equal(surface.commandAttention,undefined);
+  assert.deepEqual(surface.initialCatPosition,circuitFinish);
+  assert.ok([origin,...stops].every(stop => surface.travel.path.some(p =>
+    Math.hypot(...p.map((v,k) => v - stop[k])) < .2)), 'replay lost a drawn room');
   await step();
+  assert.deepEqual(JSON.parse(JSON.stringify(controls.trail.saveRoute())),savedCircuit);
+  await press('home.trail.continueDrawing');
+  assert.equal(controls.trail.currentRoom,'bathroom');
+  assert.deepEqual(surface.trailAnchor,circuitFinish);
+  const oldDrawing = controls.trail.drawing;
+  await stroke(touch('bathroom',trailMarkers(worlds.bathroom)[0]));
+  assert.ok(controls.trail.drawing.points.length>oldDrawing.points.length);
+  await press('home.trail.undo');
+  assert.equal(controls.trail.drawing,oldDrawing);
   await press('home.trail.clear');
   const landing = controls.trail.course.start;
   assert.equal(controls.trail.room, 'bathroom');
   assert.deepEqual(landing, trailLocation(startRoom, planned.path.at(-1)).position);
+  // Save the authored route, not a series of paced legs in the old
+  // room. Open it again with the cat in the bathroom, then extend it.
+  await act(() => { assert.equal(controls.trail.loadRoute(savedCircuit),true); });
+  assert.deepEqual(surface.trailAnchor,landing,'loading cannot move the cat');
+  assert.ok(controls.trail.overview);
+  const loadedDrawing = controls.trail.drawing;
+  const missing = JSON.parse(JSON.stringify(savedCircuit));
+  missing.points.at(-1).pad = { room:'bathroom',id:'removed' };
+  assert.equal(controls.trail.loadRoute(missing),false);
+  assert.equal(controls.trail.drawing,loadedDrawing,'a missing shelf must not replace the current trail');
+  const { apartmentOffset, translated } = load('@/utils/apartment-world');
+  const { FLOOR_Y } = load('@/utils/native-room-geometry');
+  const covered = JSON.parse(JSON.stringify(savedCircuit));
+  const sofa = worlds.livingRoom.objects.find(o=>o.modelId==='sofaBlueClassic');
+  covered.points[covered.points.length-1] = {
+    at: translated([sofa.position[0],FLOOR_Y,sofa.position[2]],apartmentOffset('livingRoom')),
+  };
+  assert.equal(controls.trail.loadRoute(covered),false,'a covered floor finish must not turn into a furniture jump');
+  assert.equal(controls.trail.drawing,loadedDrawing);
+  await press('home.trail.start');
+  assert.deepEqual(surface.travel.path[0],landing);
+  const rebase = p => trailLocation(startRoom,p).position;
+  assert.ok(Math.hypot(...surface.travel.path.at(-1).map((v,k)=>v-rebase(circuitFinish)[k]))<.001);
+  await step();
+  await press('home.trail.continueDrawing');
+  await stroke(touch('bathroom',trailMarkers(worlds.bathroom)[0]));
+  const extended = controls.trail.saveRoute();
+  assert.ok(extended.points.length > savedCircuit.points.length);
+  const newFinish = controls.trail.drawing.result.beats[0].native.path.at(-1);
+  const previewHeading = surface.previewHeading;
+  assert.ok(Number.isFinite(previewHeading));
+  await press('home.trail.start');
+  assert.equal(surface.initialCatHeading,previewHeading,'first stride must match the continuation preview');
+  assert.ok(surface.travel && surface.travel.legs.some(l=>l.kind==='hop'));
+  assert.ok(Math.hypot(...surface.travel.path.at(-1).map((v,k)=>v-newFinish[k]))<.001);
+  await step();
+  await press('home.trail.replay');
+  assert.deepEqual(surface.travel.path[0],newFinish);
+  assert.deepEqual(surface.travel.path.at(-1),newFinish);
+  await step();
+  assert.equal(surface.commandAttention?.trailFinish,'perch');
+  assert.deepEqual(controls.trail.saveRoute(),extended);
+  await press('home.trail.clear');
+  const latestLanding = controls.trail.course.start;
   await select('office');
   await stroke(touch('office', projectWorld(worlds.office.home, 360)));
   await press('home.trail.close');
   assert.deepEqual(arrivals, ['bathroom'], 'cancel should not navigate');
-  assert.deepEqual(controls.rest.position, landing);
+  assert.deepEqual(controls.rest.position, latestLanding);
   assert.deepEqual(surface.careView.get(), homeCamera);
   assert.equal(mounts, before);
   // Start at the remote finish and draw back to the original room. Exercise
@@ -1765,6 +1856,19 @@ function furnishedApartment() {
   // Hold a single contact against the lower-right corner. No further
   // pointer events arrive while scrolling from the study into the kitchen.
   const event = (locationX, locationY, identifier = 1) => ({ nativeEvent: { identifier, locationX, locationY } });
+  // The mock has no render loop. Retire the last submitted camera step
+  // on the next frame, including the frame after scrolling stops.
+  const { advanceInkPan } = load('@/utils/native-room-camera');
+  const panFrame = { value: { submitted: 0, reported: 0 } };
+  async function advancePan(ms) {
+    while (ms >= 16) {
+      await advance(16);
+      const presented = advanceInkPan(panFrame, surface.inkPan?.value?.step ?? 0);
+      if (presented) await act(() => surface.onInkPan(presented, .016));
+      ms -= 16;
+    }
+    if (ms) await advance(ms);
+  }
   for (const top of [true, false]) {
     await tilt(top);
     await act(() => renderer.updateContainer(React.createElement(Apartment,
@@ -1781,15 +1885,15 @@ function furnishedApartment() {
     for (let i=1; i<=9; i++) {
       raw.push([180-13*i,230-17*i]);
       await act(() => pointer.onResponderMove(event(...raw.at(-1))));
-      await advance(i%3 ? 32 : 180);
+      await advancePan(i%3 ? 32 : 180);
       assert.deepEqual(fingerPath,raw,'provisional detour while crossing a wall');
     }
     await act(() => pointer.onResponderMove(event(NaN, NaN)));
-    await advance(64);
+    await advancePan(64);
     assert.deepEqual(fingerPath,raw);
     await act(() => pointer.onResponderTerminate());
     await act(() => pointer.onResponderGrant(edge));
-    await advance(200);
+    await advancePan(200);
     assert.equal(pan.value, undefined, 'holding a tap should not pan');
     await act(() => pointer.onResponderTerminate());
     // Start editing while the old finish is visible, then scroll until
@@ -1801,24 +1905,24 @@ function furnishedApartment() {
     assert.ok(oldRoute.result.preview.length && controls.trail.playable);
     await act(() => pointer.onResponderGrant(middle));
     await act(() => pointer.onResponderMove(edge));
-    await advance(1088);
+    await advancePan(1088);
     const scrolled = pan.value;
     assert.ok(scrolled && scrolled.x < surface.inkLens.x - 100, 'held drag did not pan');
     assert.equal(controls.trail.currentRoom, 'kitchen');
     await act(() => pointer.onResponderMove(event(180, 230, 2)));
-    await advance(32);
+    await advancePan(32);
     assert.ok(pan.value.x < scrolled.x, 'second pointer stole the drag');
     await act(() => pointer.onResponderMove(middle));
-    await advance(160);
+    await advancePan(160);
     const stopped = pan.value;
-    await advance(160);
+    await advancePan(160);
     assert.deepEqual(pan.value, stopped);
     await act(() => pointer.onResponderRelease(middle));
     assert.ok(controls.trail.playable && !controls.trail.drawing.result.trimmed);
     const travel = controls.trail.drawing.result.beats[0].native;
     assert.equal(travel.apartment, 'kitchen');
     assert.ok(!controls.trail.drawing.points.some(p=>p.strokeStart), 'scrolled redraw joined an old route');
-    await advance(200);
+    await advancePan(200);
     assert.deepEqual(pan.value, stopped);
     await press('home.trail.undo');
     assert.equal(controls.trail.drawing,oldRoute);
@@ -1826,19 +1930,19 @@ function furnishedApartment() {
     assert.equal(controls.trail.drawing, undefined);
     await act(() => pointer.onResponderGrant(middle));
     await act(() => pointer.onResponderMove(edge));
-    await advance(100);
+    await advancePan(100);
     await act(() => pointer.onResponderTerminate());
     const cancelled = pan.value;
-    await advance(160);
+    await advancePan(160);
     assert.deepEqual(pan.value, cancelled, 'cancel left an active scroll');
     assert.equal(controls.trail.drawing, undefined);
     await act(() => pointer.onResponderGrant(middle));
     await act(() => pointer.onResponderMove(event(900, 720)));
-    await advance(100);
+    await advancePan(100);
     assert.deepEqual(fingerPath.at(-1), [360,460], 'captured pointer left the viewport');
     await act(() => pointer.onResponderEnd(event(900, 720)));
     const lifted = pan.value;
-    await advance(160);
+    await advancePan(160);
     assert.deepEqual(pan.value, lifted, 'scroll continued after the drawing finger lifted');
     await act(() => pointer.onResponderRelease(event(150, 100, 2)));
     assert.ok(controls.trail.drawing);
@@ -1851,7 +1955,7 @@ function furnishedApartment() {
     await act(() => pointer.onResponderGrant(middle));
     await act(() => pointer.onResponderMove(event(319,230)));
     for (let i = 0; i < 12; i++) {
-      await advance(16);
+      await advancePan(16);
       assert.deepEqual(fingerPath.at(-1), [319,230], 'the scrolling tip drifted from a held finger');
     }
     assert.ok(pan.value && pan.value.x < surface.inkLens.x - 3);
@@ -1864,16 +1968,16 @@ function furnishedApartment() {
     // Pausing the game while held must disarm the next animation frame.
     await act(() => pointer.onResponderGrant(middle));
     await act(() => pointer.onResponderMove(edge));
-    await advance(96);
+    await advancePan(96);
     const beforePause = pan.value;
     assert.ok(beforePause);
     const resume = active => act(() => renderer.updateContainer(React.createElement(Apartment,
       { key: 'edge-' + top, active, initialRoom: 'office' }), root, null, null));
     await resume(false);
-    await advance(250);
+    await advancePan(250);
     assert.deepEqual(pan.value,beforePause);
     await resume(true);
-    await advance(250);
+    await advancePan(250);
     // The apartment closes an interrupted session on foregrounding.
     assert.equal(controls.trail,undefined);
     assert.equal(pan.value,undefined);
@@ -1930,8 +2034,7 @@ function furnishedApartment() {
   assert.equal(original.result.beats[0].native.apartment, 'bedroom');
   await act(() => pointer.onResponderGrant(event(180, 230)));
   await act(() => pointer.onResponderMove(event(350, 460)));
-  await advance(928);
-  await advance(928);
+  await advancePan(1856);
   await act(() => pointer.onResponderTerminate());
   assert.equal(controls.trail.currentRoom, 'bathroom');
   assert.equal(visibleHint, 'home.trail.connect');

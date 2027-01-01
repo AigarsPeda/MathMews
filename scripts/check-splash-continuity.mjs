@@ -26,6 +26,7 @@ for (const [file, expected] of Object.entries(brandingSource)) {
 
 // The launcher and the first loading frame share the same background.
 const { expo } = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+assert.equal(expo.name, 'Zinika');
 const adaptive = expo.android.adaptiveIcon;
 const splash = expo.plugins.find(entry => entry[0] === 'expo-splash-screen')[1];
 assert.equal(adaptive.backgroundColor, splash.backgroundColor);
@@ -76,6 +77,7 @@ assert.equal(splashOptions.duration, 0);
 if (process.argv[2]) {
   const app = process.argv[2];
   const plist = JSON.parse(execFileSync('plutil', ['-convert', 'json', '-o', '-', path.join(app, 'Info.plist')], { encoding: 'utf8' }));
+  assert.equal(plist.CFBundleDisplayName, expo.name);
   assert.equal(plist.UILaunchStoryboardName, undefined);
   assert.equal(plist.UILaunchScreen.UIImageName, 'MewsLaunch');
   assert.equal(plist.UILaunchScreen.UIColorName, 'SplashScreenBackground');
@@ -284,7 +286,7 @@ for (const mode of ['normal', 'reduced', 'intro-failure', 'loop-failure', 'poste
     } else {
       introPlayer.onFirstFrame();
       cursor = 0;
-      assert.equal(find(LoadingScreen(props),'Text').props.accessibilityLabel,'Math Mews');
+      assert.equal(find(LoadingScreen(props),'Text').props.accessibilityLabel,expo.name);
       assert.equal(find(art(true),'ExpoImage'),undefined);
       introPlayer.onEnd();
     }
@@ -313,7 +315,10 @@ for (const mode of ['normal', 'reduced', 'intro-failure', 'loop-failure', 'poste
   }
   cursor = 0;
   const started = LoadingScreen(props);
-  assert.equal(find(started,'Text').props.accessibilityLabel,'Math Mews');
+  const wordmark = find(started,'Text');
+  assert.equal(wordmark.props.accessibilityLabel,expo.name);
+  const textContent = node => typeof node === 'string' ? node : node.props.children.map(textContent).join('');
+  assert.equal(textContent(wordmark),expo.name,'The two colours must form one word');
   const bar = find(started, 'ProgressBar');
   assert.equal(bar.props.progress, .81, 'The bar starts at the latest actual progress');
   assert.equal(bar.props.height, 8);

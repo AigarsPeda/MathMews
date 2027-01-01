@@ -42,7 +42,7 @@ export function NativeContactShadows({ targets, world, playingId, floorToy, acti
         floorToy={object.movable && object.instanceId === playingId ? floorToy : undefined}
         fires={fires} rugs={rugs} active={drawing} editingObject={editingObject}/>;
     })}
-    {catPosition && fires.length > 0 && <ContactShadow catPosition={catPosition} catScale={world.catScale}
+    {catPosition && (targets || fires.length > 0) && <ContactShadow catPosition={catPosition} catScale={world.catScale}
       origin={targets && apartmentOffset(targets.get('cat')!.room)}
       fires={fires} rugs={rugs} active={drawing} editingObject={editingObject}/>}
   </>;
@@ -114,6 +114,8 @@ const ContactShadow = memo(function ContactShadow({ origin, object, floorToy, fi
     for (const part of parts) {
       renderableManager.setCastShadow(part, false);
       renderableManager.setReceiveShadow(part, false);
+      if (catPosition && origin)
+        renderableManager.getMaterialInstanceAt(part,0).setFloat4Parameter('baseColorFactor',[1,1,1,.36]);
     }
     if (parts.length) scene.addEntities(parts);
     applied.value = [];

@@ -1,5 +1,5 @@
 import { trailRoom } from '@/utils/cat-trail/drawn-trail';
-import { trailLens, trailPan } from '@/utils/cat-trail/apartment-trail';
+import { trailLens, trailPan, trailStartHeading } from '@/utils/cat-trail/apartment-trail';
 import { projectWorld, unprojectFloor } from '@/utils/native-room-geometry';
 import { TrailCanvas, type ApartmentTrail, type TrailRest } from './ApartmentTrail';
 import { catModelRegistry, createRoomActivitySegment } from '@/pet-display/registry/cat-model-registry';
@@ -9,7 +9,7 @@ import { catPathCosts } from '@/utils/native-cat-locomotion';
 import { useTranslation } from 'react-i18next';
 import type { PuzzleClock } from '@/utils/household-invitation';
 import type { HouseholdControls } from '@/utils/household-tasks';
-import { NativeRoomScene, type NativeRoomPicker } from '@/components/pet/native/NativeRoomScene';
+import { NativeRoomScene, type InkPan, type NativeRoomPicker } from '@/components/pet/native/NativeRoomScene';
 import type { HomeRoomId } from '@/constants/home-rooms';
 import { ActionPopover, type ActionMenuRow } from '@/components/ui/AppActionMenu';
 import type { RoomActivityOptions } from '@/utils/room-activities';
@@ -210,7 +210,7 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
   } : undefined, [editing, focus, origin]);
   const scale = lens.manualScale!, view = lens.careView!;
   const overview = trail?.overview;
-  const sideFollow = trail?.sideFollow;
+  const sideFollow = trail && (trail.playing || trail.finished) ? trail.sideFollow : undefined;
   const cameraRoom = !trail ? focus : overview || trail.playing || trail.finished ? origin : trail.viewRoom;
   const sourceWidth = trail?.course.width;
   // Turning the lens keeps the floor point a pan had reached. Picking a room
@@ -241,14 +241,29 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
   } : undefined, [inkView, shift, trailScale, trailX, trailY, topDown]);
   // Edge scrolling updates the ink and the native camera without
   // reconciling all seven rooms on every frame of a long stroke.
-  const inkPan = useNativeValue<ApartmentLens | undefined>(undefined);
+  const inkPan = useNativeValue<InkPan | undefined>(undefined);
+  const panStep = useRef(0);
+  const pannedRef = useRef<(step: number) => TrailLens | undefined>(undefined);
+  const reportPan = useCallback((step: number, seconds: number) => {
+    const paint = pannedRef.current;
+    if (!paint) return;
+    const present = () => {
+      if (pannedRef.current !== paint) return;
+      const displayed = paint(step);
+      if (displayed) store.trackTrail(displayed);
+    };
+    // At low frame rates the GPU is still presenting the previous
+    // buffer. Aim for mid-frame, allowing half a 60 Hz tick for Skia.
+    if (seconds > 1/30) setTimeout(present, Math.min(50, seconds*500)-8);
+    else present();
+  }, [store]);
   useLayoutEffect(() => publishNative(inkPan, undefined), [inkPan, inkView]);
   useLayoutEffect(() => { store.trackTrail(projection); }, [store, projection, inkView]);
   const moveCamera = useCallback((next: TrailLens) => {
-    store.trackTrail(next);
     publishNative(inkPan, { x: next.x + shift.x * next.zoom, y: next.y + shift.y * next.zoom,
-      scale: next.zoom, topDown: next.topDown, inkView });
-  }, [store, inkPan, shift, inkView]);
+      scale: next.zoom, topDown: next.topDown, inkView, step: ++panStep.current });
+    return panStep.current;
+  }, [inkPan, shift, inkView]);
   // One camera for the lifetime of the apartment. Discard notifications from
   // a retired gesture when its controls reset to their local resting point.
   const active = useSharedValue(focus);
@@ -306,7 +321,9 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
   const ready = useCallback(() => {
     for (const room of Object.values(store.read().rooms)) room.scene.onSceneReady?.();
   }, [store]);
-  const drawing = trail?.drawing?.result.beats[0];
+  const motion = trail?.readMotion();
+  const drawing = motion?.result.beats[0];
+  const startHeading = useMemo(() => trailStartHeading(motion), [motion]);
   const beat = trail?.playing ? drawing : undefined;
   // Integrate long pace arrays once on JS before publishing to the renderer.
   const prepared = useMemo(() => drawing && {
@@ -314,7 +331,9 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
     legs: drawing.native.legs?.map(leg => leg.kind === 'walk' && leg.path.length > 12
       ? { ...leg, costs: catPathCosts(leg.path, leg.paces) } : leg),
   }, [drawing]);
-  const travel = trail?.playing ? prepared : undefined;
+  // Keep the large route arrays off the props of every intermediate scene.
+  // Only the camera and cat read the same immutable plan at launch.
+  const readTrail = useMemo(() => prepared && (() => prepared), [prepared]);
   const playback = useMemo(() => ({
     kind: 'segment' as const, mood: beat?.mood ?? 'idle',
     segment: beat?.animation ? createRoomActivitySegment(beat.animation) : catModelRegistry.getSegment('idle'),
@@ -327,24 +346,27 @@ function Drawing({ fallenProps, saveFall, owner, viewer, worlds, store, trail, r
   // stay mounted and the normal room scheduler receives no trail completions.
   const overrides: Partial<Scene> | undefined = trail ? {
     trailCamera: armed, stopTrail: !!trail.stopping, trailAnchor: trail.position,
-    playback, travel, initialCatPosition: trail.position,
-    trailRun: trail.run, trailActorEpoch: trail.actorEpoch, initialCatHeading: trail.heading,
+    playback, travel: undefined, readTrail: trail.playing ? readTrail : undefined, initialCatPosition: trail.position,
+    trailRun: trail.run, trailActorEpoch: trail.actorEpoch,
+    initialCatHeading: trail.playing ? startHeading ?? trail.heading : trail.heading,
+    previewHeading: armed ? undefined : startHeading,
     trailKnock: armed ? plans : undefined, activityKey: beat ? 'trail-' + trail.run : undefined,
     onRoomStepComplete: trail.finish, onAnimationComplete: undefined, onStepComplete: undefined,
-    onPosition: undefined, onContactPosition: undefined, commandAttention: undefined, playingId: undefined, playContact: false,
+    onPosition: undefined, onContactPosition: undefined, onTrailJoin: trail.joined,
+    commandAttention: trail.phase === 'finished' ? trail.celebration : undefined, playingId: undefined, playContact: false,
   } : rest?.room === origin ? {
     trailRun: rest.run, trailActorEpoch: rest.actorEpoch, initialCatHeading: rest.heading, initialCatPosition: rest.position ?? base.initialCatPosition, trailAnchor: rest.position,
   } : undefined;
   return <View style={[styles.clip, { width, height }]} pointerEvents={trail ? 'box-none' : 'none'}>
     <NativeRoomScene {...base} {...overrides} cleanup={cleanup} fallenProps={fallenProps} saveFall={saveFall} preparedKnock={plans} catPresent journey={follow} homeRoomId={APARTMENT_ORIGIN} pickerRef={picker} careView={camera} manualScale={undefined}
-      inkLens={inkLens} inkPan={inkPan} onInkView={setPaintedView} householdControls={store.household} apartmentObjects={layout}
+      inkLens={inkLens} inkPan={inkPan} onInkView={setPaintedView} onInkPan={reportPan} householdControls={store.household} apartmentObjects={layout}
       apartmentFocus={inkView && trail?.underCamera || cameraRoom} transitioning={lens.transitioning}
       onHouseholdLine={receiveLine} invitations={invitations}
       apartmentEditor={editor} editingObject={editing ? lens.editingObject : undefined} previewReset={editing ? lens.previewReset : undefined}
       dragMotion={editing ? lens.dragMotion : undefined} dragBase={editing ? lens.dragBase : undefined}
       spotlightAim={editing ? lens.spotlightAim : undefined} editing={editing} paused={!!trail?.paused} onSceneReady={ready}/>
     {trail && projection && !armed && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-      <TrailCanvas key={inkView} trail={trail} lens={projection} moveCamera={moveCamera} switching={paintedView !== inkView}/>
+      <TrailCanvas key={inkView} trail={trail} lens={projection} moveCamera={moveCamera} pannedRef={pannedRef} switching={paintedView !== inkView}/>
     </View>}
   </View>;
 }

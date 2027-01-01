@@ -1,4 +1,4 @@
-# Math Mews puzzle style guide
+# Zinika puzzle style guide
 
 The bar is Duolingo Math. A seven-year-old looks at the screen and knows, without reading, what the numbers are, what to do and why the answer is right. Every puzzle family follows this guide in Play, Picture help and the checked explanation.
 

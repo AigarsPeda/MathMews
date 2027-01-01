@@ -1,4 +1,4 @@
--- Math Mews — Supabase schema (game_saves only)
+-- Zinika — Supabase schema (game_saves only)
 -- Multiple saves per user — each game has its own row (id), never overwritten by a new game.
 --
 -- Wallet and purchases are authoritative in supabase/migrations/.

@@ -6,7 +6,7 @@ mkdir -p "$out"
 out=$(cd "$out"; pwd)
 if [[ -e "$out/rise" || -e "$out/idle" || -e "$out/paslepes.webp" ]]; then echo "Use a fresh output directory" >&2; exit 1; fi
 dir=prototypes/characters-2d
-export SAMPLES=${SAMPLES:-32} PYTHONDONTWRITEBYTECODE=1
+export SAMPLES=${SAMPLES:-32} PYTHONDONTWRITEBYTECODE=1 BODY_CHECK="1 180"
 for job in rise idle; do
     scene=ielade
     if [[ $job = idle ]]; then scene=elpa; fi

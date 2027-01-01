@@ -6,6 +6,7 @@ import { readPuzzles } from '../puzzles/catalog.mjs';
 
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const records = read('release/ios/metadata.json');
+const appName = read('app.json').expo.name;
 const { lessons } = read('data/puzzle-curriculum.json');
 const extras = read('data/puzzle-path-extras.json');
 const site = 'https://aigarspeda.github.io/MathMews/';
@@ -22,13 +23,14 @@ for (const lang of ['en','lv','ru']) {
   assert.deepEqual(new Set(puzzles.map(p=>p.id)),expected,lang);
 }
 assert.deepEqual(Object.keys(records).sort(), ['en-GB', 'en-US', 'lv', 'ru']);
-const listing = ['# Math Mews · App Store',
+const listing = ['# ' + appName + ' · App Store',
   'Latvijas veikala pamatvaloda ir angļu (Lielbritānija). Sadaļa en-GB paredzēta Latvijai, en-US ir lietotnes pašreizējā pamatvaloda. Krievu valodas teksts ir atsevišķa lokalizācija. Latviskā versija paredzēta mājaslapai un citiem vietējiem kanāliem.',
   'Pirmajai versijai lauks “What’s New” nav vajadzīgs. Attēlu virsraksti ir ieteikumi ekrānuzņēmumiem. Veikala aprakstā kopē tikai sadaļas “Description” tekstu.'];
 for (const [locale, local] of Object.entries(records)) {
   const us = locale==='en-US';
   const data = us ? {...records['en-GB'],...local} : local;
   const {name,subtitle,keywords,captions,packName,packDescription}=data;
+  assert.equal(name,appName,locale+' store name must match the installed app');
   const description=[data.intro,...data.features.map(pair=>pair.join('\n')),data.account,data.billing].join('\n\n');
   const adapt=text=>us?text.replaceAll('Maths','Math').replaceAll('maths','math').replaceAll('Practise','Practice').replaceAll('practise','practice').replaceAll('favourite','favorite'):text;
   const fields={Name:name,Subtitle:subtitle,Keywords:keywords,'Promotional Text':adapt(data.promotionalText),Description:adapt(description)};

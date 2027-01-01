@@ -60,7 +60,7 @@ export async function listRemoteSaves(userId: string): Promise<CloudSaveSummary[
 
   if (error) {
     if (__DEV__) {
-      console.warn("[MathMews cloud] list failed", error.message);
+      console.warn("[Zinika cloud] list failed", error.message);
     }
     throw new Error('Cloud save list unavailable');
   }
@@ -87,7 +87,7 @@ export async function pullRemoteSave(
 
   if (error) {
     if (__DEV__) {
-      console.warn("[MathMews cloud] pull failed", error.message);
+      console.warn("[Zinika cloud] pull failed", error.message);
     }
     throw new Error('Cloud save read unavailable');
   }
@@ -111,7 +111,7 @@ export async function listRemoteSaveSnapshots(
 
   if (error) {
     if (__DEV__) {
-      console.warn("[MathMews cloud] list snapshots failed", error.message);
+      console.warn("[Zinika cloud] list snapshots failed", error.message);
     }
     throw new Error('Cloud save list unavailable');
   }
@@ -161,13 +161,13 @@ async function uploadRemoteSave(userId: string, saveId: string, environment: str
 
   if (error) {
     if (__DEV__) {
-      console.warn("[MathMews cloud] push failed", error.message, error);
+      console.warn("[Zinika cloud] push failed", error.message, error);
     }
     return false;
   }
 
   if (__DEV__) {
-    console.log("[MathMews cloud] push ok for save", saveId);
+    console.log("[Zinika cloud] push ok for save", saveId);
   }
 
   return true;

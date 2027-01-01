@@ -14,8 +14,9 @@ type Props = {
   goal?: Ink; onProgress?: (count?:number)=>void;
   plan?: (points:Ink[])=>{count?:number;line:Ink[];fault?:Ink;trimmed?:Ink[]};
   onDrawing?: (active:boolean)=>void;
-  // A camera move returns the transform from the old ink plane to the new one.
-  onPan?: (delta: Ink) => ((point: Ink) => Ink) | undefined;
+  // Asks for a camera move, or returns false at the end of the floor. Once
+  // it is on screen, `carry` gets the transform from the old ink plane.
+  onPan?: (delta: Ink, carry: (project: (point: Ink) => Ink) => void, elapsedMs: number) => boolean;
   onTap: (x: number, y: number) => void; onDraw: (line: Ink[]) => void;
 };
 
@@ -41,7 +42,9 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
   const plannedAt=useRef(-Infinity);
   const deferred=useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const frame=useRef<number | undefined>(undefined);
-  const edge = useRef<{ finger: Ink; time: number; frame: number } | undefined>(undefined);
+  const edge = useRef<{ time: number; frame: number } | undefined>(undefined);
+  // The latest touch, which stays put on screen while the room scrolls.
+  const touch = useRef<Ink | undefined>(undefined);
   const stopEdge=useCallback(()=>{
     if (edge.current) cancelAnimationFrame(edge.current.frame);
     edge.current = undefined;
@@ -118,9 +121,9 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
   // Keep scrolling while held at the edge, including when a mouse
   // stops delivering move events. A tap near the edge never scrolls.
   function followEdge() {
-    const active = edge.current;
-    if (!active || !onPan) return;
-    const { finger, time } = active;
+    const active = edge.current, finger = touch.current;
+    if (!active || !finger || !onPan) return;
+    const { time } = active;
     const now = performance.now();
     const band = Math.min(42, width * .12, height * .12);
     const speed = (p: number, span: number) => {
@@ -137,21 +140,31 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
       active.frame = requestAnimationFrame(followEdge);
       return;
     }
-    const project = onPan({ x: x * distance, y: y * distance });
-    if (!project) {
+    if (!onPan({ x: x * distance, y: y * distance }, carryInk, now-time)) {
       edge.current = undefined;
+      add(finger);
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      updateInk();
       return;
     }
-    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
-    frame.current = undefined;
+    edge.current = { time: now, frame: requestAnimationFrame(followEdge) };
+  }
+  // The room has scrolled on screen. Keep the line on its floor and extend
+  // it to the finger, also when the finger has just left the edge.
+  function carryInk(project: (point: Ink) => Ink) {
+    const finger = touch.current;
+    // A delayed frame from the last drag must not turn a new tap into a line.
+    if (!finger || stroke.current.length < 2) return;
     stroke.current = stroke.current.map(project);
     add(finger);
+    if (stroke.current.length < 2) return;
+    if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    frame.current = undefined;
     // Keep the visible tip under the finger even when the movement
     // was below the two-pixel sampling threshold for the planner.
     const visible = [...stroke.current];
     visible[visible.length - 1] = finger;
     show({ line: [], planned: 0, finger: visible });
-    edge.current = { finger, time: now, frame: requestAnimationFrame(followEdge) };
   }
   const waiting=playing && !!queue?.length;
   // The first compact frame has a finger but no plan yet. Draw it over
@@ -177,19 +190,23 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
   const hidden = !!goal && (finished || playing) && !waiting && !wet;
   const guide = descent?.at(-1);
   const padRadius = compact ? 5 : 10;
-  // The accepted path stays fixed during a swipe off a perch. Reuse its
-  // markers rather than testing every point against every pad per frame.
+  // Draw freehand ink over the arrows. Hiding them under individual
+  // samples made them blink as the camera moved past a tall shelf.
+  const occupied = onPan ? accepted : line;
   const arrow = useMemo(() => <Ionicons name="arrow-up" size={compact ? 8 : 13} color="#006B62"/>, [compact]);
   // Follow the furniture by id with a transform. Layout would snap each
   // circle and its arrow to whole pixels separately on every pan frame.
-  const pads = useMemo(() => perches?.map((p,i)=>Math.abs(p.x*scale)<=width/2+padRadius && Math.abs(p.y*scale)<=height/2+padRadius &&
-    !line.some(q=>Math.hypot(p.x-q.x,p.y-q.y)*scale<padRadius+2) && <View key={p.id ?? 'pad'+i} style={[styles.pad,p.next && styles.next,{
+  // Mount the next row of arrows just outside the viewport. A skipped
+  // camera frame on a tablet can otherwise reveal an entire new circle.
+  const margin = padRadius + (onPan ? 16 : 0);
+  const pads = useMemo(() => perches?.map((p,i)=>Math.abs(p.x*scale)<=width/2+margin && Math.abs(p.y*scale)<=height/2+margin &&
+    !occupied.some(q=>(p.x-q.x)**2+(p.y-q.y)**2 < ((padRadius+2)/scale)**2) && <View key={p.id ?? 'pad'+i} style={[styles.pad,p.next && styles.next,{
         width:2*padRadius, height:2*padRadius, left:0, top:0,
         transform:[{translateX:width/2+p.x*scale-padRadius},{translateY:height/2+p.y*scale-padRadius}],
       }]}>
         {p.label ? <Text allowFontScaling={false} style={styles.label}>{p.label}</Text> : arrow}
       </View>),
-    [perches,line,scale,padRadius,width,height,arrow]);
+    [perches,occupied,scale,padRadius,margin,width,height,arrow]);
   const routePath = line.length && !hidden ? path(line) : undefined;
   // Publish ink and the native flag in the same commit. A separate
   // canvas reconciliation could lag several taps behind the flag.
@@ -233,16 +250,31 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
       if (!first) return;
       onDrawing?.(true);
       stroke.current=[first];
+      touch.current=first;
     }}
     onResponderMove={e=>{
       const sample=point(e);
       if(!sample || !stroke.current.length)return;
-      const last=stroke.current.at(-1);
+      // Combine finger travel and camera travel in the same frame.
+      // Sampling before and after the pan draws little right angles.
+      const nearEdge = Math.abs(sample.x * scale) > width / 2 - 42 || Math.abs(sample.y * scale) > height / 2 - 42;
+      const last=stroke.current.at(-1)!, tip=touch.current ?? last;
+      touch.current = sample;
+      if (edge.current && nearEdge) {
+        // A quick return can arrive before the next camera frame.
+        // Keep its tip if both sides are longer than touch jitter.
+        const x = tip.x-last.x, y = tip.y-last.y, u = sample.x-tip.x, v = sample.y-tip.y;
+        if (x*u+y*v < 0 && Math.min(x*x+y*y,u*u+v*v)*scale*scale > 16) add(tip);
+        return;
+      }
+      if (edge.current) {
+        // A fast reversal can leave the edge before its frame is due.
+        add(tip);
+        stopEdge();
+      }
       add(sample);
-      if (onPan && stroke.current.length > 1) {
-        if (edge.current) edge.current.finger = sample;
-        else if (Math.abs(sample.x * scale) > width / 2 - 42 || Math.abs(sample.y * scale) > height / 2 - 42)
-          edge.current = { finger: sample, time: performance.now(), frame: requestAnimationFrame(followEdge) };
+      if (onPan && nearEdge && stroke.current.length > 1) {
+        edge.current = { time: performance.now(), frame: requestAnimationFrame(followEdge) };
       }
       if(stroke.current.length<2 || last===stroke.current.at(-1) || frame.current!==undefined)return;
       frame.current=requestAnimationFrame(updateInk);
@@ -250,8 +282,10 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
     onResponderEnd={e=>{
       const end=point(e);
       if(end && stroke.current.length) {
+        if (edge.current && touch.current) add(touch.current);
         stopEdge();
         add(end);
+        touch.current = end;
       }
     }}
     onResponderTerminationRequest={()=>false}
@@ -268,7 +302,7 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
       else onDraw(smoothStroke(points));
     }}>
     {/* Keep the responder alive while the room lens catches up. */}
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, switching && !wet && { opacity: 0 }]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, onPan && { overflow: 'hidden' }, switching && !wet && { opacity: 0 }]}>
       {!wet && goal && tunnel && [.25,.5,.75].map(t=><View key={t} style={{
         position:'absolute',backgroundColor:'#006B62',width:5,height:5,borderRadius:3,borderWidth:1,borderColor:'white',
         left:width/2+(tunnel[0].x*(1-t)+tunnel[1].x*t)*scale-2.5,
@@ -287,6 +321,10 @@ export function Trace({ switching, queue, trimmed, width, height = width, compac
       </View>}
       {picture && <SkiaPictureView picture={picture} style={StyleSheet.absoluteFill}/>}
       {tip && <View style={[styles.tip,{left:width/2+tip.x*scale-6,top:height/2+tip.y*scale-6}]}/>}
+      {/* The flag floats above the line and can overlap another loop.
+          Mark the actual lift point even at a self-intersection. */}
+      {!wet && !faint && !blocked && !atGoal && finish && !goal &&
+        <View style={[styles.tip,{left:width/2+finish.x*scale-6,top:height/2+finish.y*scale-6,backgroundColor:color}]}/>}
       {!faint && finish && !atGoal && (!wet || !!wet.fault) &&
         (!onPan || Math.abs(finish.x*scale)<=width/2 && Math.abs(finish.y*scale)<=height/2) &&
         <View style={[styles.flag,{...markerPosition(finish,width,scale,!!wet,height),backgroundColor:color}]}>

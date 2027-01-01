@@ -482,13 +482,15 @@ test('a rejected queue removes provisional copies while preserving confirmed ite
 
 test('rollback cleans every room and saved layout, including moved or recreated furniture copies',()=>{
   const h=harness(),u=h.load('@/services/wallet/offline-orders');
-  const confirmed=h.load('@/services/wallet/orders').applyWalletOrder(h.save,{id:'confirmed',request_payload:{save_id:'save-a',kind:'decoration',item_id:'plantSmall'}});
-  const purchase=u.createPendingPurchase(confirmed,{id:'offline',userId:'account-a',environment:'sandbox',saveId:'save-a',kind:'decoration',itemId:'plantSmall',expectedPrice:24,at:1});
-  let pending=u.applyProvisionalPurchase(confirmed,purchase);
+  // The starter apartment already owns a plant. Only the extra copy is provisional.
+  const existing=h.save.pet.placedDecorations.find(item=>item.decorationId==='plantSmall');
+  assert.ok(existing);
+  const purchase=u.createPendingPurchase(h.save,{id:'offline',userId:'account-a',environment:'sandbox',saveId:'save-a',kind:'decoration',itemId:'plantSmall',expectedPrice:12,at:1});
+  let pending=u.applyProvisionalPurchase(h.save,purchase);
+  assert.equal(pending.progress.decorationQuantities.plantSmall,2);
   const stored=pending.pendingWalletPurchases[0];
-  const existing={decorationId:'plantSmall',instanceId:'confirmed-copy',offset:{x:0,y:0}};
   const added={decorationId:'plantSmall',instanceId:'pending-copy',offset:{x:.5,y:.5}};
-  const layout={placedDecorations:[existing,added],roomLayerOrder:[{kind:'decoration',decorationId:'plantSmall',instanceId:existing.instanceId},{kind:'decoration',decorationId:'plantSmall',instanceId:added.instanceId}]};
+  const layout={placedDecorations:[existing,added],roomLayerOrder:[existing,added].map(({decorationId,instanceId})=>({kind:'decoration',decorationId,instanceId}))};
   const recreated={...layout,placedDecorations:[existing,{...added,instanceId:'recreated-copy'}]};
   pending={...pending,pet:{...pending.pet,...layout,roomLayouts:{room1:layout},savedRoomLayouts:{room2:recreated},homeRooms:{bedroom:{...layout,roomId:'room1',roomLayouts:{room1:layout},savedRoomLayouts:{room1:recreated}}}}};
   const rejected=u.rejectProvisionalPurchase(pending,stored,'insufficient_funds');
@@ -545,7 +547,7 @@ test('a tap during background wallet polling is queued rather than silently drop
 });
 
 test('room purchases return with durable ownership before the server responds',async()=>{
-  for(const [kind,id,moduleName] of [['bed','green','cat-beds'],['toy','blueBall','cat-toys'],['decoration','plantSmall','cat-decorations']]) {
+  for(const [kind,id,moduleName] of [['bed','green','cat-beds'],['toy','blueBall','cat-toys'],['decoration','plantTallGreen','cat-decorations']]) {
     const h=harness(),release=h.pauseWallet();
     const name=kind[0].toUpperCase()+kind.slice(1);
     const purchase=sourceCallback('contexts/GameProvider.tsx',node=>ts.isVariableDeclaration(node)&&node.name.getText()===`purchase${name}`)({
@@ -581,17 +583,17 @@ test('background decoration confirmation still rolls back a rejection and report
   const h=harness(),release=h.pauseWallet();
   h.rejectWith({code:'P0001',message:'Item unavailable'});
   try {
-    assert.equal(await h.api.spend('decoration','plantSmall',24,'background'),'queued');
-    assert.equal(h.save.progress.decorationQuantities.plantSmall,1);
+    assert.equal(await h.api.spend('decoration','plantTallGreen',24,'background'),'queued');
+    assert.equal(h.save.progress.decorationQuantities.plantTallGreen,1);
   } finally {
     release();await h.api.refresh();
   }
   assert.equal(h.balance,500);assert.equal(h.save.wallet.coins,500);
-  assert.equal(h.save.progress.decorationQuantities.plantSmall,0);
-  assert.ok(!h.save.pet.placedDecorations.some(item=>item.decorationId==='plantSmall'));
+  assert.equal(h.save.progress.decorationQuantities.plantTallGreen,0);
+  assert.ok(!h.save.pet.placedDecorations.some(item=>item.decorationId==='plantTallGreen'));
   assert.equal(h.save.walletNotices[0].reason,'not_for_sale');
   assert.equal(h.save.pendingWalletPurchases.length,0);
-  assert.equal(await h.api.spend('decoration','plantSmall',501,'background'),'insufficient_funds');
+  assert.equal(await h.api.spend('decoration','plantTallGreen',501,'background'),'insufficient_funds');
   assert.equal(h.save.pendingWalletPurchases.length,0,'Local failures never grant an item');
 });
 
@@ -638,12 +640,12 @@ test('permission or authentication interruptions keep purchases queued for retry
 });
 
 test('a crash while saving a cancellation still removes its item after restart',async()=>{
-  const h=harness();h.setOffline();await h.api.spend('decoration','plantSmall',24);
+  const h=harness();h.setOffline();await h.api.spend('decoration','plantTallGreen',24);
   h.adjust(0);h.failSettlementSave();h.setOffline(false);await h.api.refresh();
   h.restart();await h.api.refresh();
-  assert.equal(h.save.progress.decorationQuantities.plantSmall,0);
-  assert.ok(!h.save.progress.decorationsUnlocked.includes('plantSmall'));
-  assert.ok(!h.save.pet.placedDecorations.some(d=>d.decorationId==='plantSmall'));
+  assert.equal(h.save.progress.decorationQuantities.plantTallGreen,0);
+  assert.ok(!h.save.progress.decorationsUnlocked.includes('plantTallGreen'));
+  assert.ok(!h.save.pet.placedDecorations.some(d=>d.decorationId==='plantTallGreen'));
   assert.equal(h.save.walletNotices.length,1);assert.equal(h.save.wallet.coins,0);
   await h.api.refresh();assert.equal(h.save.walletNotices.length,1);assert.equal(h.orders.length,0);
 });

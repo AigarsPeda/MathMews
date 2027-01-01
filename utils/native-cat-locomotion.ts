@@ -47,7 +47,7 @@ export function catJumpPosePhase(phase: number, rise: number, arc: number) {
 }
 
 // A near-right-angle transfer needs the shoulders to start turning sooner.
-export function catYawWindow(angle:number) {
+function catYawWindow(angle:number) {
   'worklet';
   return .8+.08*Math.max(0,Math.min(1,(Math.abs(angle)-1)/.4));
 }
@@ -85,7 +85,7 @@ export function catFlightArc(from: Vec3, to: Vec3, minimum: number, scale: numbe
   return Math.max(minimum, jumpProfile.gravity * scale * time * time / 8);
 }
 
-export function catFlightTime(height: number, scale: number) {
+function catFlightTime(height: number, scale: number) {
   return Math.sqrt(8 * height / (jumpProfile.gravity * scale));
 }
 
@@ -116,7 +116,11 @@ export type CatMotionLeg = {
   overBackrest?: boolean;
   supportId?: string;
   turnDuration?: number;
+  // An open floor turn into a standing jump, with room for the rear paws.
+  skidTurn?: boolean;
   trailLength?: number;
+  // Sample nearest the authored start on a continuous replay approach.
+  replayJoin?: number;
   // Apartment-space position of the stationary occupant at a narrow door.
   passBeside?: Vec3;
   exitHeading?: number;
@@ -134,6 +138,8 @@ export type CatMotionLeg = {
   stepTo?: Vec3;
   bookcaseStep?: boolean;
   paces?: number[];
+  // Progress intervals with space to swing the hips and regain grip.
+  cutWindows?: [number, number][];
   // Cached only after the actor has finished rebasing the path.
   costs?: number[];
   gait?: CatGait;
@@ -244,8 +250,12 @@ export function catPathPoint(path: readonly Vec3[], progress: number, paces?: re
 /** Start a revised floor route at the rendered pose, trimming already-passed samples. */
 export function catPathFromPosition(path: readonly Vec3[], position: Vec3, paces?: readonly number[]) {
   'worklet';
-  let segment = 0, nearest = Infinity, segmentProgress = 0;
-  for (let i = 1; i < path.length; i++) {
+  // A replay can start a rounding error away from its own finish.
+  // Never project an unstarted lap onto its last or crossing segment.
+  const atStart = path.length > 1 && Math.hypot(path[0][0]-position[0], path[0][1]-position[1],
+    path[0][2]-position[2]) < 1e-6;
+  let segment = atStart ? 1 : 0, nearest = Infinity, segmentProgress = 0;
+  for (let i = 1; !atStart && i < path.length; i++) {
     const a = path[i - 1], b = path[i];
     const dx = b[0] - a[0], dz = b[2] - a[2], squared = dx * dx + dz * dz;
     const t = squared ? Math.max(0, Math.min(1, ((position[0] - a[0]) * dx + (position[2] - a[2]) * dz) / squared)) : 0;
@@ -350,10 +360,10 @@ function stopSpeed(left: number, force: number, release: number, ramp: number) {
 
 /** A tighter curve needs more time. Cache these weights when the route changes. */
 export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk', clearance?: (point: Vec3) => boolean, through = false,
-  sprint: CatSprint = false, conditions?: CatGroundConditions, launchFraction: number | 'standing' = 1, incomingSpeed = 0) {
-  // A drawn run pushes from rest using the force ramp. Approach a turn
-  // or narrow gap at a brisk trot. The launch solver can request a lower
-  // cruise speed to match the horizontal component of a running jump.
+  sprint: CatSprint = false, conditions?: CatGroundConditions, launchFraction: number | 'standing' = 1, incomingSpeed = 0,
+  bounds?: { start?: 'landing' | 'pivot'; end?: 'pivot' | 'jump'; drift?: boolean; nearDoor?: (p: Vec3) => boolean; resume?: number[]; bypassArc?: number }) {
+  // A drawn run pushes from rest using the force ramp. A running jump
+  // can request a lower cruise speed to match its horizontal velocity.
   const burst = sprint && gait === 'run';
   // Only a floor leg that ends at rest may gallop. A running takeoff keeps
   // the speed range its launch and clearance were solved for.
@@ -393,17 +403,29 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
   const briskCorner = !sprint && gait !== 'walk';
   const space = clearance && path.map(point => clearance(point));
   const corridor = briskCorner && space && !space.includes(true);
-  const tightSpeed = openRun && through ? 1.25*unit : corridor ? walk : briskCorner ? Math.max(walk, .70*unit) : approach;
+  // A narrow straight needs no lateral push. Keep the centreline sprint
+  // and reserve shoulder space for turns below. Retain the checked speeds
+  // for takeoffs, landing steps and mid-stride traffic diversions.
+  const rolling = gallop && incomingSpeed > .05;
+  const approachJump = bounds?.end === 'jump';
+  const canSlide = gallop && space && (!rolling || bounds?.start === 'landing') && (launchFraction !== 'standing' || approachJump);
+  const canBank = canSlide && (!approachJump || bounds.drift);
+  const tightSpeed = canBank ? cruise : openRun && through ? 1.25*unit : corridor ? walk : briskCorner ? Math.max(walk, .70*unit) : approach;
   const target = launchFraction==='standing' ? cruise : cruise*launchFraction;
   const paces = path.map((_,i) => speed / (space && !space[i] ? Math.min(tightSpeed,target) : target));
   // A reroute can start mid-stride. Feed the actual speed into the
   // same forward and backward force limits as the rest of the run.
-  const rolling = gallop && incomingSpeed > .05;
   let firstDrive = 0, lastDrive = path.length-1, floorBurst = false;
   if (gait !== 'walk' && paces.length) {
     const distances=[0];
     for(let i=1;i<path.length;i++)distances.push(distances[i-1]+stride[i]/scale);
     const total=distances[distances.length-1];
+    // At a dead end the cat must plant and turn back through the same
+    // gap. Keep two strides available to collect or straighten out.
+    if (canBank && bounds) for (let i=0;i<path.length;i++) {
+      if (!space[i] && ((bounds.start && distances[i]<7) || (bounds.end && total-distances[i]<7)))
+        paces[i]=Math.max(paces[i],speed/approach);
+    }
     // Hold the initial pace until the cubic ramp has covered v*t/2.
     // Otherwise the ramp and the next interval can both demand the full
     // paw force at once, particularly on a low-grip floor.
@@ -446,15 +468,26 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
   const lateral = gallop ? Math.min(3.6, .6*motor.traction, .75*bend.propel)*unit
     : burst ? Math.min(1.8,.40*motor.traction,.45*bend.propel)*unit
     : Math.min(briskCorner ? 1.2*unit : 1.8*scale, .5*motor.traction*unit, .25*motor.propel*unit);
-  // Keep the original pace through the gather and recovery of a jump.
-  // A mid-run diversion has no verified shoulder strip.
-  const canBank = gallop && space && !rolling && launchFraction !== 'standing';
   const sweepLimit = Math.min(3.8, .65*motor.traction, .85*bend.propel)*unit;
+  const cutLimit = Math.min(.76*motor.traction,4.75)*unit;
+  const canCoast = canBank && !space.includes(false);
+  // Reserve the extra push for a clear exit. A retraced path needs
+  // a planted stop and may share its braking lane with a resident.
+  const clearExit = canCoast && !bounds?.end;
+  // Arcade cornering assist on the player's clear floor runs. The
+  // forequarters steer while the rear pair is sliding. Keep ordinary
+  // traction on gaps, reversals, launches and traffic diversions.
+  const driftRun = canBank && bounds?.drift && bounds.end!=='pivot' && bounds.start!=='pivot';
+  // Leave two strides around a pinch point. A landing or doorway
+  // earlier on the same line must not slow a later open corner.
+  let nextGap = 0, gapAt = 0, clearFrom = 0;
   const turnRate = briskCorner ? 2.8 : 1.8;
   const turning = path.map(() => false);
+  let runIn = 0;
   for (let i = 1; i < path.length - 1; i++) {
     const a = path[i - 1], b = path[i], c = path[i + 1];
     const before = horizontal[i], after = horizontal[i+1];
+    runIn += before;
     if (before < .001 || after < .001) continue;
     const cosine = ((b[0]-a[0])*(c[0]-b[0])+(b[2]-a[2])*(c[2]-b[2])) / (before*after);
     const angle = Math.acos(Math.max(-1,Math.min(1,cosine)));
@@ -473,7 +506,8 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
       let bend=Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))/((incoming+outgoing)*.5);
       // On an open arc lean into the turn. Retain the lower budget for
       // hairpins, a running takeoff and places with little paw clearance.
-      const sweep = canBank && bend*scale < .72 && space[left] && space[i] && space[right]
+      const confined = canBank && (!space[left] || !space[i] || !space[right]);
+      const sweep = canBank && !confined && bend*scale < .72
         ? Math.min(1, (.72-bend*scale)/.36) : 0;
       // Freehand arcs have short, uneven chords. Read a full stride on
       // gentle, open bends so a single chord cannot trigger a surge.
@@ -490,7 +524,16 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
         const weight=Math.min(1,Math.max(0,(average/bend-.75)*10));
         bend+=weight*Math.max(-.10*bend, Math.min(.20*bend,average-bend));
       }
-      const budget = lateral + sweep*(sweepLimit-lateral);
+      // On a clear cut, use more of the available grip to change heading.
+      // Build up over the first two strides. A short approach from
+      // rest needs that grip for the push off and the next footfall.
+      const cut = canBank && !confined
+        ? Math.max(0,Math.min(1,(runIn/scale-5.3)/.4,(bend*scale-.19)/.16)) : 0;
+      // Blend from the sweep budget. Scaling the whole cut budget from
+      // zero made the cat brake even as the available radius increased.
+      const arcBudget = lateral + sweep*(sweepLimit-lateral);
+      const budget = confined ? Math.min(lateral, 1.35*unit)
+        : clearExit ? arcBudget + cut*(cutLimit-arcBudget) : Math.max(arcBudget, cut*cutLimit);
       // Pacing subdivides each chord with collinear samples. A shallow
       // change of direction is spread over the chord, not the last 1 cm.
       // Stop at the next turn or a quarter rig unit, whichever comes first.
@@ -510,9 +553,29 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
       }
       // Retain a separate local grip limit for the tightest part of a turn.
       // Keep at least 20% of traction in reserve for propulsion and braking.
-      pace=Math.max(1,speed*Math.sqrt(bend/budget),speed*bend/3.55,
-        speed*Math.sqrt(localBend/(.8*motor.traction*unit)),speed*localBend/2.85);
+      // Gather before a tight turn beside furniture. A straight through
+      // the same gap keeps its sprint.
+      const gather = confined && !space[i] && bend*scale > .18;
+      if (driftRun && (!canCoast || bounds.nearDoor)) {
+        while (nextGap<path.length && gapAt<runIn+6*scale) {
+          gapAt+=horizontal[nextGap];
+          if (!space[nextGap] || bounds.nearDoor?.(path[nextGap])) clearFrom=gapAt+6*scale;
+          nextGap++;
+        }
+      }
+      // On a very small open radius the hind paws can scrub sideways
+      // while the front pair steer. A checked bypass can use this extra
+      // steering from its first stride, only up to the end of the arc.
+      const hairpin = Math.max(0, Math.min(1, (bend*scale-.85)/.55));
+      const assist = bounds?.bypassArc && i<bounds.bypassArc ? 1+.95*hairpin : driftRun && !confined && runIn>=clearFrom && (!approachJump || length-runIn>5*scale)
+        ? 1+(.44+.92*hairpin)*Math.max(0,Math.min(1,(runIn/scale-3.5)/1.2,(bend*scale-.17)/.15)) : 1;
+      pace=Math.max(gather ? speed/approach : 1,speed*Math.sqrt(bend/budget)/assist,speed*bend/((3.55+.4*cut)*assist),
+        speed*Math.sqrt(localBend/(.8*motor.traction*unit))/assist,speed*localBend/((2.85+.9*cut)*assist));
     }
+    // On the unchanged tail of a diversion the original bend was already
+    // checked for shoulder clearance. Reapply its pace before the force
+    // passes so a slower bypass still accelerates into it continuously.
+    pace = bounds?.resume?.[i] ?? pace;
     paces[i] = Math.max(paces[i],pace);
     // A long exit straight must not inherit the apex speed. The forward
     // force pass below already limits acceleration away from the turn.
@@ -526,16 +589,14 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
   // pace drops from cruise, progressively allow full braking force.
   // Applying this in the backward pass retains every clearance limit.
   const brakeInto = (i: number, pace: number, next: number, distance: number, effort: number) => {
-    const easing = canBank && next > 1 && next < 1.12 && space[i] ? .32+.68*(next-1)/.12 : 1;
+    const easing = canBank && next > 1 && next < 1.12 && (space[i] || !turning[i]) ? .32+.68*(next-1)/.12 : 1;
     return limitPace(speed,pace,next,distance,local(i).brake*unit*effort*easing);
   };
   // Carry each local speed restriction backward for braking and forward for
   // acceleration. A short corner sample must not absorb an entire run's speed.
   for(let i=path.length-2;i>=0;i--)
     paces[i]=brakeInto(i,paces[i],paces[i+1],i<firstDrive || i>=lastDrive ? 0 : stride[i+1],burst ? .98 : .42);
-  // Only coast on clear runs. A tight passage already has its own
-  // approach speed and may require a quick push to clear the opening.
-  const canCoast = canBank && !space.includes(false);
+  // Only coast on clear runs. A tight passage may require a quick push.
   let remaining = length, sprinted = false, roundedBend = false;
   for(let i=1;i<path.length;i++) {
     const distance=i<=firstDrive || i>lastDrive ? 0 : stride[i];
@@ -607,10 +668,6 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
   // surface reserve enough time for the full initial push even then.
   const minimum = through && openRun ? ramp/.45 + ramp/2
     : Math.min(Math.sqrt(forceTime*travel/(.22*.78)),ramp/.22);
-  if (rolling && travel > ramp/.22) {
-    // At cruise from frame one, only the terminal half-ramp costs time.
-    return { paces, gait, ramp, duration: travel + ramp/2, initialRate: 1/travel };
-  }
   const duration = Math.max(.18,travel+ramp,minimum);
   // At a standing sprint start the clock ramp eases off just before
   // the ground motor takes over. Share the push across that seam. The
@@ -638,7 +695,36 @@ export function catWalkTiming(path: Vec3[], scale: number, gait: CatGait = 'walk
     });
     if (fits) for (let i=0; i<start.length; i++) paces[i]=start[i];
   }
-  return { paces, gait, ramp, duration };
+  // A doorway earlier on the same stroke must not disable later cuts.
+  // Store ranges on the pace-weighted path so crossings stay unambiguous.
+  let cutWindows: CatMotionLeg['cutWindows'];
+  // A checked landing can flow straight into a run. Recompute its
+  // windows on the shortened path, keeping the catch clear. A traffic
+  // diversion also starts in motion but has no checked landing.
+  if (canSlide && turning.includes(true) && distance > 0) {
+    cutWindows = [];
+    if (canCoast && !rolling && !approachJump) cutWindows.push([0,1]);
+    else {
+      // Allow the hind feet to leave the gap before turning and leave
+      // time to catch the slide before the next obstacle.
+      const costs = catPathCosts(path,paces);
+      const total = costs[costs.length-1];
+      let start = rolling ? .45*speed : 0;
+      for (let i=0;i<space.length;i++) {
+        // A standing launch needs a planted final stride. Earlier bends
+        // on this same approach can still carry a slide.
+        if (space[i] && !(approachJump && i===space.length-1)) continue;
+        const end = costs[Math.max(0,i-1)] - .45*speed;
+        if (end > start) cutWindows.push([start/total,end/total]);
+        start = Math.max(start, costs[Math.min(i+1,space.length-1)] + .2*speed);
+      }
+      if (start < total) cutWindows.push([start/total,1]);
+    }
+  }
+  // At cruise from frame one, only the terminal half-ramp costs time.
+  if (rolling && travel > ramp/.22)
+    return { paces, gait, ramp, duration: travel + ramp/2, initialRate: 1/travel, cutWindows };
+  return { paces, gait, ramp, duration, cutWindows };
 }
 
 /** Round only corners whose entire curve still clears the collision envelope. */
@@ -708,7 +794,11 @@ export function catMotionTiming(legs: readonly CatMotionLeg[], elapsed: number) 
   return { index, leg, remaining, turning, actionDuration, actionTime };
 }
 
-export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number) {
+const WALL_PLANT_SECONDS = .29;
+
+// Braking probes only need the root position and facing. Skip the
+// extra stride samples for gaze, skid and lean on those lookaheads.
+export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number, rootOnly = false) {
   'worklet';
   const { index, leg, remaining, turning, actionDuration, actionTime } = catMotionTiming(legs, elapsed);
   const longFlight = leg.flightSeconds && (leg.gatherSeconds!==undefined || leg.flightSeconds > actionDuration * flightFraction + 1e-6) ? leg.flightSeconds : 0;
@@ -733,12 +823,25 @@ export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number) 
   const exitRate = leg.through ? catWalkExitRate(actionDuration,leg.ramp,entryRate) : 0;
   const walkPoint = (lead: number) => catPathPoint(leg.path,
     catTravelProgress(actionTime + lead, actionDuration, leg.ramp, entryRate, exitRate), leg.paces, costs);
+  const progress = turning || leg.kind === 'hop' ? 0
+    : catTravelProgress(actionTime, actionDuration, leg.ramp, entryRate, exitRate);
   const position = turning ? [...leg.path[0]] as Vec3 : leg.kind === 'hop'
     ? catHopPoint(leg, flight)
-    : walkPoint(0);
-  let ahead: Vec3, gaze: Vec3;
-  let trailBend:number|undefined, bridgeHeading:number|undefined, steer=0, bank=0;
-  if(leg.trailLength && leg.kind==='walk' && !turning) {
+    : catPathPoint(leg.path,progress,leg.paces,costs);
+  let openSprint = false;
+  if (!rootOnly && !turning && leg.cutWindows) for (let i=0;i<leg.cutWindows.length;i++) {
+    const window = leg.cutWindows[i];
+    if (progress > window[1]) continue;
+    openSprint = progress >= window[0];
+    break;
+  }
+  let ahead: Vec3, gaze: Vec3, nextStride: number | undefined;
+  let trailBend:number|undefined, bridgeHeading:number|undefined, steer=0, bank=0, cutAngle=0, linkedBend=false;
+  if (rootOnly && leg.trailLength && leg.kind==='walk' && !turning && leg.exitHeading!==undefined &&
+      leg.exitTurnTime && !leg.supportId && !departure && !leg.bridgeRecovery && actionDuration-actionTime<=WALL_PLANT_SECONDS) {
+    // At wrist plant the wall tangent already has full weight.
+    ahead = gaze = [position[0]+Math.sin(leg.exitHeading),position[1],position[2]+Math.cos(leg.exitHeading)];
+  } else if(leg.trailLength && leg.kind==='walk' && !turning) {
     // Follow the signed tangent at the current route time, even at a
     // self-intersection. Look through the bend before the hips follow.
     const back=walkPoint(-.13), front=walkPoint(.26);
@@ -759,7 +862,32 @@ export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number) 
       // lateral acceleration. Use signed curvature and fade at low speed.
       const speed=(Math.hypot(a,b)+Math.hypot(c,d))/.39;
       steer=Math.max(-.55,Math.min(.55,turn));
-      const lean = .25 + .09*Math.max(0, Math.min(1, (speed-1)/.7));
+      // Compare entry and exit tangents across a stride. The steering
+      // signal alone saturates well before the tightest hairpins.
+      if (openSprint && Math.abs(turn)>.03 && (trailBend>.6 || speed>2)) {
+        const entry=walkPoint(-.55), exit=walkPoint(.61);
+        const ux=back[0]-entry[0], uz=back[2]-entry[2];
+        const vx=exit[0]-front[0], vz=exit[2]-front[2];
+        if (ux*ux+uz*uz>.0001 && vx*vx+vz*vz>.0001) {
+          // On a retrace the chord from back to front can reverse
+          // while both legs still turn the same way. Unwrap the end
+          // tangent using the two separate halves of the stride.
+          const sign=Math.sign(turn);
+          const sweep=sign*Math.atan2(uz*vx-ux*vz,ux*vx+uz*vz);
+          cutAngle=Math.max(0,sweep);
+          if (sweep < -Math.PI/2) {
+            const entryTurn=Math.atan2(uz*a-ux*b,ux*a+uz*b);
+            const exitTurn=Math.atan2(d*vx-c*vz,c*vx+d*vz);
+            if (sign*(entryTurn+turn+exitTurn)>Math.PI) cutAngle=Math.PI;
+          }
+          // A small loop drawn at apartment scale can have a short,
+          // nearly straight chord in its middle. Check that the approach
+          // and departure both turn the same way before carrying a skid.
+          linkedBend=cutAngle>.75 && sign*(uz*a-ux*b)>.10*(ux*a+uz*b)
+            && sign*(d*vx-c*vz)>.10*(c*vx+d*vz);
+        }
+      }
+      const lean = .25 + .09*Math.max(0, Math.min(1, (speed-1.25)/.45));
       bank=Math.sign(turn)*Math.min(lean,Math.atan2(speed*speed*trailBend,9.81));
     }
     const remaining=actionDuration-actionTime;
@@ -781,16 +909,22 @@ export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number) 
       steer=Math.max(-.55,Math.min(.55,turn*(1-t)));
     } else if(leg.exitHeading!==undefined) {
       const carried = leg.supportId && leg.initialRate && departure?.animation === 'jumpOff';
-      const u=Math.max(0,Math.min(1,1-(remaining-(carried ? .05 : .12))/(leg.exitTurnTime??.40)));
+      // A wall finish needs the nose clear before the wrists plant.
+      const plant = carried ? .05 : !departure && !leg.supportId && leg.exitTurnTime ? WALL_PLANT_SECONDS : .12;
+      const u=Math.max(0,Math.min(1,1-(remaining-plant)/(leg.exitTurnTime??.40)));
       const delta=leg.exitHeading-heading;
       heading+=Math.atan2(Math.sin(delta),Math.cos(delta))*(carried ? turnTravel(u) : u*u*(3-2*u));
     }
     ahead = Math.hypot(dx,dz)>1e-6 || leg.exitHeading!==undefined
       ? [position[0]+Math.sin(heading),position[1],position[2]+Math.cos(heading)] : walkPoint(.10);
-    gaze=leg.exitHeading!==undefined && remaining<.4 ? ahead : walkPoint(.48);
+    gaze=rootOnly || (leg.exitHeading!==undefined && remaining<.4) ? ahead : walkPoint(.48);
+    // Reuse the two route samples that already guide the nose and eyes.
+    // Their chord gives the camera advance warning even at a crossing.
+    if (openSprint && gaze !== ahead && Math.hypot(gaze[0]-front[0],gaze[2]-front[2]) > .12)
+      nextStride = Math.atan2(gaze[0]-front[0],gaze[2]-front[2]);
   } else {
     ahead = leg.kind === 'hop' ? leg.path[leg.path.length - 1] : turning ? leg.path[1] : walkPoint(.10);
-    gaze = leg.kind === 'hop' || turning ? ahead : walkPoint(.35);
+    gaze = rootOnly || leg.kind === 'hop' || turning ? ahead : walkPoint(.35);
   }
   const aim=leg.kind==='hop' ? catJumpAim(leg.path[0],leg.path[leg.path.length-1],flight,leg.landingHeading) : undefined;
   let contactPhase=0, contactTravel=0, stepTravel=0;
@@ -830,7 +964,7 @@ export function catMotionSample(legs: readonly CatMotionLeg[], elapsed: number) 
     }
   }
   return { position, ahead, gaze, contactPhase, contactTravel, stepTravel, trailBend, steer, bank, actionTime, takeoffTime, kind: turning ? 'turn' as const : leg.kind, progress: turning ? remaining / leg.turnDuration! : actionProgress, index, animation: leg.animation, gait: leg.gait, actionDuration,
-    heading: aim?.heading ?? bridgeHeading, headTurn:aim?.headTurn };
+    openSprint, cutAngle, linkedBend, nextStride, heading: aim?.heading ?? bridgeHeading, headTurn:aim?.headTurn };
 }
 
 /** A tangent-continuous departure or handoff. Every new chord

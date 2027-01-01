@@ -62,7 +62,7 @@ for (const file of fs.readdirSync(native).filter(f => f !== 'window-weather.glb'
 fs.writeFileSync(path.join(root, 'constants/window-weather-panes.json'), JSON.stringify(panes, null, 2) + '\n');
 fs.writeFileSync(path.join(root, 'constants/window-mount-bounds.json'), JSON.stringify(mounts, null, 2) + '\n');
 
-const gltf = { asset: { version: '2.0', generator: 'Math Mews window weather' }, scene: 0, scenes: [{ nodes: [0] }],
+const gltf = { asset: { version: '2.0', generator: 'Zinika window weather' }, scene: 0, scenes: [{ nodes: [0] }],
   nodes: [{ name: 'Weather pool', children: [] }], meshes: [], accessors: [], bufferViews: [], materials: [],
   extensionsUsed: ['KHR_materials_unlit'], buffers: [] };
 const chunks = []; let length = 0;

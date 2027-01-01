@@ -178,7 +178,8 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     });
   }, [setPet]);
   const [apartmentStore] = useState(createApartmentViewport);
-  const [topDown, setTopDown] = useState(false);
+  const [homeTopDown, setHomeTopDown] = useState(false);
+  const [drawTopDown, setDrawTopDown] = useState(false);
   const [trailCenter, setTrailCenter] = useState<TrailCenter>();
   const nativeGraphics = useGraphicsMode() === '3d';
   const stagedRooms = useMemo(() => new Map(preloadedRooms.map(room => [room, withRoomPlacementDraft(room,
@@ -638,6 +639,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
   const { openTrail, holdForPet, trail, rest, releaseLanding } = useApartmentTrail(homeActive && pet.type === "cat", getCatHomeRoomId(pet),
     recordInteraction, apartmentStore, finishTrail);
   const beginTrail = useCallback<OpenTrail>((room, world, start) => {
+    setDrawTopDown(false);
     setRequestedRoomCommand(null);
     setRoomFailure(null);
     if (pet.isAsleep) setPet(current => ({ ...current, isAsleep: false }));
@@ -652,6 +654,7 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
     handlePetTap();
   }, [handlePetTap, holdForPet]);
   const followingTrail = trail && (trail.playing || trail.finished);
+  const topDown = trail ? drawTopDown : homeTopDown;
   const overhead = followingTrail ? !trail.sideFollow : topDown;
   const canInvite = !trail && homeActive && hasCompletedOnboarding && !pendingCoinCelebration &&
     !reduceMotion && !roomFailure && (incomplete || !!answer);
@@ -907,7 +910,8 @@ const HomeContent = memo(function HomeContent({ game, homeActive, reduceMotion }
                   const center = trail && apartmentStore.trailCenter();
                   // A tilt keeps the same drawing and pan, even on a double tap.
                   setTrailCenter(center && { ...center, view: trailViewKey(trail) });
-                  setTopDown(value => !value);
+                  if (trail) setDrawTopDown(value => !value);
+                  else setHomeTopDown(value => !value);
                 }
               }}>
               <Ionicons name={overhead ? 'cube-outline' : 'layers-outline'} size={19} color={GameColors.secondaryDark}/>

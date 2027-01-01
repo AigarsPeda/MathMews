@@ -45,8 +45,9 @@ async function scan(name,n,times) {
   if(name.includes('idle')) console.log('Mean idle loop change',distance(last,first));
 }
 (async()=>{
-  await scan('paslepes.webp',144,[1,7,12,17,26,34,41,49,54,61,72,82,91,105,144]);
-  await scan('paslepes-idle.webp',90,[1,9,15,27,42,52,60,74,83,90]);
+  await scan('paslepes.webp',144,[1,7,12,21,30,38,50,59,66,76,85,94,105,116,144]);
+  // The idle export uses every other Blender frame, starting at frame 1.
+  await scan('paslepes-idle.webp',90,[1,14,18,21,26,40,49,61,76,90]);
   await sharp({create:{width:w*5,height:h*5,channels:3,background:'#e7faf4'}})
     .composite(frames).png().toFile(file('Cadri.png'));
 })();

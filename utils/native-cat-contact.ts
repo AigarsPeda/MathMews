@@ -5,12 +5,51 @@ import { FLOOR_Y, NATIVE_MODEL_CATALOG, type CollisionBox, type NativeRoomWorld,
 
 /** Angle is the total extra bend, shared by the first three joints. Axis is world-space. */
 export type TailContact = { angle: number; axis: Vec3; blocked: boolean };
-export type TailBody = { pelvis: Vec3; chest: Vec3; radius: number };
+type TailBody = { pelvis: Vec3; chest: Vec3; radius: number };
 const REST: TailContact = { angle: 0, axis: [0, 1, 0], blocked: false };
 const origin = PLAN_ROOMS.find(room => room.id === 'diningRoom')!;
 const shell = APARTMENT_WALL_BOUNDS.map(([x,z,right,bottom]) =>
   [x-origin.x-.115,z-origin.z-.115,right-origin.x+.115,bottom-origin.z+.115]);
 const MAX_BEND = 125 * Math.PI / 180;
+
+// Keep a sliding pad on the cat's side of a wall. Shorten only the
+// component normal to the wall so the paw can still skid along it.
+export function wallSafePaw(paw: Vec3, root: Vec3, offset: Vec3, radius: number): Vec3 {
+  'worklet';
+  const cx = root[0]+offset[0], cz = root[2]+offset[2];
+  let x = paw[0]+offset[0], z = paw[2]+offset[2];
+  for (let i=0; i<shell.length; i++) {
+    const box = shell[i];
+    if (x <= box[0]-radius || x >= box[2]+radius || z <= box[1]-radius || z >= box[3]+radius) continue;
+    const dx = cx < box[0] ? box[0]-radius-x : cx > box[2] ? box[2]+radius-x : 0;
+    const dz = cz < box[1] ? box[1]-radius-z : cz > box[3] ? box[3]+radius-z : 0;
+    if (dx && (!dz || Math.abs(dx) < Math.abs(dz))) x += dx;
+    else z += dz;
+  }
+  return x === paw[0]+offset[0] && z === paw[2]+offset[2] ? paw : [x-offset[0],paw[1],z-offset[2]];
+}
+
+// A sprint can turn the hips through a right angle before reactive
+// contact has time to curl the tip. Trade the part of the sweep aimed
+// into the wall for lift, keeping the component parallel to the wall.
+export function steerTailAtWall(goal: Vec3, base: Vec3, offset: Vec3, scale: number) {
+  'worklet';
+  const x = base[0]+offset[0], z = base[2]+offset[2];
+  const reach = 1.45*scale;
+  for (let i=0; i<shell.length; i++) {
+    const box = shell[i];
+    const dx = Math.max(box[0],Math.min(x,box[2]))-x;
+    const dz = Math.max(box[1],Math.min(z,box[3]))-z;
+    const d = Math.hypot(dx,dz);
+    if (d >= reach+.45*scale || d < .001) continue;
+    const inward = (goal[0]*dx+goal[2]*dz)/d;
+    const excess = inward - (d-.45*scale)/reach;
+    if (excess <= 0) continue;
+    goal[0] -= excess*dx/d;
+    goal[2] -= excess*dz/d;
+    goal[1] += excess;
+  }
+}
 
 // Capture only the dimensions needed for sofa contact in the worklet.
 const sofaHalfExtents = Object.fromEntries(SOFA_DECORATION_IDS.map(id => [
@@ -28,7 +67,7 @@ export function tailJointAngle(angle: number, joint: number): number {
   return Math.max(0, Math.min(MAX_BEND, angle)) * (joint === 0 ? .28 : joint < 3 ? .36 : 0);
 }
 
-export function rotateTailPoint(point: Vec3, anchor: Vec3, angle: number, axis: Vec3): Vec3 {
+function rotateTailPoint(point: Vec3, anchor: Vec3, angle: number, axis: Vec3): Vec3 {
   'worklet';
   const x = point[0] - anchor[0], y = point[1] - anchor[1], z = point[2] - anchor[2];
   const c = Math.cos(angle), s = Math.sin(angle), dot = axis[0] * x + axis[1] * y + axis[2] * z;

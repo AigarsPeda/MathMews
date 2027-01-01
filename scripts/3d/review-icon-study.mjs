@@ -18,7 +18,7 @@ const labels = icons.map(([name, title], index) => {
 const sheet = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
   <rect width="100%" height="100%" fill="#FFF5EC"/>
   <g font-family="Avenir Next, Arial, sans-serif" fill="#303638">
-    <text x="66" y="66" font-size="13" letter-spacing="3" fill="#A96D5C">MATH MEWS · STUDY 01</text>
+    <text x="66" y="66" font-size="13" letter-spacing="3" fill="#A96D5C">ZINIKA · STUDY 01</text>
     <text x="66" y="124" font-size="44" font-weight="600">A shared icon style for the app</text>
     <text x="66" y="163" font-size="18" fill="#7D7771">Soft shapes, room materials, warm color. Rendered in Blender.</text>
     ${labels}

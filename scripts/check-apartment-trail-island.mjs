@@ -31,7 +31,10 @@ function drawCircuit(bend, course = editor) {
   return drawing.result.beats[0].native;
 }
 const route = drawCircuit(curve);
-const otherSide = drawCircuit(curve.map(([x,y],i) => i ? [x-2,y+2] : [x,y]));
+// Both leftward strokes now leave on the dining-room side. Also draw
+// the return to the right of the shelf to exercise the opposite launch.
+const fartherLeft = drawCircuit(curve.map(([x,y],i) => i ? [x-2,y+2] : [x,y]));
+const otherSide = drawCircuit(curve.map(([x,y],i) => i ? [x+3,y+3] : [x,y]));
 // Reproduce the saved apartment's 8.5 degree approach. The unmodified
 // furniture pack lands almost parallel to the shelf and misses this case.
 const sofa = living.objects.find(o => o.modelId === 'sofaBlueClassic');
@@ -96,13 +99,13 @@ function checkKitchenExit(fps, trip) {
   const [counter, stool, floor, run, seat, stride, leave] = trip.legs;
   assert.ok(counter.supportId === island.instanceId && stools.some(o => o.instanceId === stool.supportId));
   assert.ok(stool.path[1][1] > floor.path[1][1] && !stool.turnDuration && !floor.turnDuration);
-  assert.ok(seat.supportId === stride.supportId && stride.initialRate > 0 && leave.turnDuration < .45);
+  assert.ok(seat.supportId === stride.supportId && stride.initialRate > 0 && (leave.turnDuration ?? 0) < .45);
   const contact = leg => leg.duration - (leg.turnDuration ?? 0) - leg.gatherSeconds - leg.flightSeconds;
   const timings = [contact(counter) + stool.gatherSeconds, contact(stool) + floor.gatherSeconds,
-    contact(seat) + stride.duration + leave.turnDuration + leave.gatherSeconds];
+    contact(seat) + stride.duration + (leave.turnDuration ?? 0) + leave.gatherSeconds];
   assert.ok(timings[0] < .40 && timings[1] < .45 && timings[2] < 1.45);
   const until = counter.duration + stool.duration + floor.duration + run.duration + seat.duration +
-    stride.duration + leave.turnDuration + leave.gatherSeconds;
+    stride.duration + (leave.turnDuration ?? 0) + leave.gatherSeconds;
   startActor(kitchen, trip);
   const targets = [counter, stool, seat, stride].map(l => l.path.at(-1));
   let prior, peak = 0, next = 0;
@@ -137,17 +140,17 @@ const viaSofas = kitchenCircuit();
 function checkStudyDoor(fps, trip) {
   const { catMotionSample } = load('@/utils/native-cat-locomotion');
   const { APARTMENT_LOW_WALLS, fitApartment, trailCameraAt } = load('@/utils/apartment-world');
-  const { sideViewClearance, configureRoomCamera, apartmentGroundY } = load('@/utils/native-room-camera');
+  const { sideViewClearance, trackSideTilt, configureRoomCamera, apartmentGroundY } = load('@/utils/native-room-camera');
   const lens = fitApartment('diningRoom', 361, 450), offset = apartmentOffset('kitchen');
-  let state, lift = 0, eye, samples = 0, hidden = 0;
+  let state, tilt = { lift: 0, release: 0 }, eye, samples = 0, hidden = 0;
   for (let frame = 0; frame < trip.duration * fps; frame++) {
     const sample = catMotionSample(trip.legs, frame / fps);
     const cat = translated(sample.position, offset);
     state = trailCameraAt(state, 100, lens, cat, 361, 450, 1 / fps, false);
-    lift = sideViewClearance(APARTMENT_LOW_WALLS, cat, lift, 1 / fps, state);
+    tilt = trackSideTilt(tilt, sideViewClearance(APARTMENT_LOW_WALLS, cat, tilt.lift, 1 / fps, state), 1 / fps);
     if (cat[0] > -2.62 || cat[2] < 7.6 || cat[2] > 9.8) continue;
     configureRoomCamera({ setProjection() {}, lookAt(p) { eye = p; } }, 361 / 450, state.frame, 361,
-      apartmentGroundY(361, 450, state.frame.scale), undefined, lift);
+      apartmentGroundY(361, 450, state.frame.scale), undefined, tilt.lift);
     const dx = sample.ahead[0] - sample.position[0], dz = sample.ahead[2] - sample.position[2];
     for (const [front, y] of [[0, .23], [.20, .34]]) {
       const step = front / Math.max(1e-6, Math.hypot(dx, dz));
@@ -174,7 +177,7 @@ function checkShelf(fps, route, world = living) {
   assert.ok(stride.trailLength > .59 && Math.abs(leave.path[0][2] + 1.9293) < .001);
   const start = route.legs.slice(0,i).reduce((sum,l) => sum+l.duration,0);
   const contact = start + (rise.turnDuration ?? 0) + rise.gatherSeconds + rise.flightSeconds;
-  const launch = start + rise.duration + stride.duration + leave.turnDuration + leave.gatherSeconds;
+  const launch = start + rise.duration + stride.duration + (leave.turnDuration ?? 0) + leave.gatherSeconds;
   if (world === furnished) {
     const [a,b] = rise.path;
     const angle = Math.atan2(Math.abs(a[0]-b[0]),a[2]-b[2]);
@@ -220,7 +223,9 @@ function checkShelf(fps, route, world = living) {
 
 function checkRunOut(fps) {
   const drops = route.legs.filter(l => l.animation === 'jumpOff' && l.stepTo && l.landingWalk);
-  assert.equal(drops.length, 3, 'expected a linked floor stride off the desk and both beds');
+  const objects = Object.values(worlds).flatMap(w => w.objects);
+  assert.deepEqual(Array.from(drops, drop => objects.find(o => drop.supportId.endsWith(o.instanceId))?.modelId),
+    ['shelfWood', 'deskOffice', 'kidsCottageBed', 'bedroomDoubleBed'], 'missing a linked floor stride');
   let minimum = Infinity, recovery = 0;
   for (const drop of drops) {
     const run = route.legs[route.legs.indexOf(drop)+1];
@@ -245,7 +250,7 @@ function checkRunOut(fps) {
     }
     recovery = Math.max(recovery, (fast-landed)/fps);
   }
-  console.log(fps, 'FPS, desk and bed catches, minimum m/s', minimum.toFixed(3), 'time to 1.5 m/s', recovery.toFixed(3));
+  console.log(fps, 'FPS, shelf, desk and bed catches, minimum m/s', minimum.toFixed(3), 'time to 1.5 m/s', recovery.toFixed(3));
   assert.ok(minimum > .1 && recovery < .7, 'stopped after an aligned drop');
 }
 
@@ -447,7 +452,8 @@ const reversal = { ...route, legs: deskLegs, path: deskPath, distance: pathLengt
 const [approach, climb, drop] = deskLegs;
 assert.ok(props.length === 4 && Math.abs(climb.landingTurn) > 2 && drop.animation === 'jumpOff');
 for (const fps of [24,30,60,120]) {
-  assert.ok(checkShelf(fps,route)*checkShelf(fps,otherSide) < 0, 'must test both shelf exits');
+  assert.ok(checkShelf(fps,route) < 0 && checkShelf(fps,fartherLeft) < 0, 'missed left shelf exit');
+  assert.ok(checkShelf(fps,otherSide) > 0, 'missed right shelf exit');
   checkShelf(fps,diagonal,furnished);
   checkRunOut(fps);
   // Stop before intentional contact with the worktop on landing.

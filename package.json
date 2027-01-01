@@ -1,5 +1,5 @@
 {
-  "name": "math-mews",
+  "name": "zinika",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
@@ -32,6 +32,9 @@
     "test:result-dismissal": "node scripts/check-result-dismissal.mjs",
     "test:cat-task-chains": "node scripts/check-cat-task-chains.mjs",
     "test:cat-meals": "node scripts/check-cat-meals.mjs",
+    "test:cat-trail": "node scripts/check-cat-ground-motor.mjs && node scripts/check-trail-camera.mjs && node scripts/check-saved-trails.mjs && node scripts/check-apartment-trail-traffic.mjs dogFlag eight replay reversal",
+    "test:cat-trail:flag": "node scripts/check-apartment-trail-traffic.mjs flag",
+    "test:cat-trail:pan": "node scripts/check-trail-pan-anchors.mjs && node scripts/check-trail-pan-anchors.mjs 768 620 && node scripts/check-trail-pan-anchors.mjs 820 1080",
     "test:feeding-effects": "node scripts/check-native-room.mjs --feeding-effects",
     "test:ball-physics": "python3 scripts/native/check-ball-physics.py",
     "test:runtime-safety": "python3 scripts/native/check-runtime-safety.py",

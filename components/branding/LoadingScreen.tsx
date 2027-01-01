@@ -66,8 +66,8 @@ export function LoadingScreen({ percent, phase, fontsLoaded, visible, onReady }:
         <View style={{ height: 62 * scale }}>
           {started && <Animated.View entering={FadeIn.duration(400)}>
             <Text style={[black, styles.title, { fontSize: 49.5 * scale, lineHeight: 62 * scale, letterSpacing: -1.5 * scale }]}
-              allowFontScaling={false} accessibilityRole="header" accessibilityLabel="Math Mews">
-              Math <Text style={styles.berry}>Mews</Text>
+              allowFontScaling={false} accessibilityRole="header" accessibilityLabel="Zinika">
+              Zini<Text style={styles.berry}>ka</Text>
             </Text>
           </Animated.View>}
         </View>

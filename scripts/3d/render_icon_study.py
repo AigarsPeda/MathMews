@@ -1,4 +1,4 @@
-"""Render a review-only icon set using Math Mews materials and room geometry.
+"""Render a review-only icon set using Zinika materials and room geometry.
 
 Blender --background --python scripts/3d/render_icon_study.py
 Outputs transparent PNGs and one editable scene per icon in a shared .blend.

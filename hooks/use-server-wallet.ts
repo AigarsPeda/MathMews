@@ -215,7 +215,7 @@ export function useServerWallet({ userId,enabled,activeSaveIdRef,getSave,setSave
       } catch(error) {
         if (current()) setReadyScope(null);
         reportAppError('wallet-sync',error);
-        if (__DEV__) console.warn('[MathMews wallet] Sync unavailable',(error as {message?:string}).message??'Connection unavailable');
+        if (__DEV__) console.warn('[Zinika wallet] Sync unavailable',(error as {message?:string}).message??'Connection unavailable');
       }
     })();
     running.current=work;

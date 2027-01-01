@@ -1,23 +1,24 @@
 import { PLAN_ROOMS } from '@/constants/apartment-layout';
 import { apartmentClearance, apartmentFlightClear } from '@/utils/apartment-route';
-import { APARTMENT_DOORS, apartmentOffset, translated } from '@/utils/apartment-world';
-import { climbPair, paceTrailLaunches, shellLandingClear } from '@/utils/cat-trail/climb';
+import { APARTMENT_DOORS, DOOR_AXES, APARTMENT_ORIGIN, apartmentOffset, translated } from '@/utils/apartment-world';
+import { climbPair, forwardDrops, paceTrailLaunches, shellLandingClear } from '@/utils/cat-trail/climb';
 import { trailMap, turnOnLanding } from '@/utils/cat-trail/drawn-trail';
 import { chairPassages } from '@/utils/cat-trail/underpass';
 import { smoothApartmentFloor } from '@/utils/cat-trail/floor-bends';
 import { sofaBackSteps } from '@/utils/cat-trail/ledge';
-import { catFloorFree, catFloorRoute, fridgeStepPoint, type Floor, type Scene } from '@/utils/household';
+import { catFloorFree, catFloorRouter, fridgeStepPoint, type Floor, type Scene } from '@/utils/household';
+import { DOG_TROT, dogClearsLane, DOOR_ACCELERATION, DOOR_PACE, DOOR_TURN_RATE } from '@/utils/household-traffic';
 import type { Playback } from '@/utils/household-motion';
 import { turnDuration } from '@/utils/household-steps';
 import { catTopWalkClear, type CatTraversalLink } from '@/utils/native-cat-clearance';
 import { catMotionSample, catMotionTiming, catPacedPath, roundCatPath, catPathCosts, catPathPoint, catTravelProgress, catWalkExitRate, catWalkTiming, type CatMotionLeg } from '@/utils/native-cat-locomotion';
 import { catLandingPoints } from '@/utils/native-cat-shortcuts';
 import { catTurnDuration } from '@/utils/native-cat-turn';
-import { clearLine, isFree } from '@/utils/native-room-collisions';
+import { clearLine, inRoomFloor, isFree } from '@/utils/native-room-collisions';
 import { FLOOR_Y, type NativeRoomWorld, type NativeTravel, type Vec3 } from '@/utils/native-room-geometry';
 import { catRouteLinks, pathLength, searchFloor } from '@/utils/native-room-navigation';
 
-export type PassageMap = { x: number; z: number; step: number; width: number; blocked: string };
+type PassageMap = { x: number; z: number; step: number; width: number; blocked: string };
 export type CatPassage = {
   check: number;
   speed: number;
@@ -34,6 +35,24 @@ export const TRAIL_PATIENCE = 15;
 // Look through a planted turn and the following approach to takeoff.
 export const TRAIL_LOOKAHEAD = 2.15;
 
+// Send just the opening floor segment to the household. A dog can
+// start stepping aside while the cat turns to face the first stride.
+export function trailDeparture(travel: NativeTravel, offset: Vec3) {
+  const leg = travel.legs?.[0];
+  if (!leg || leg.kind !== 'walk' || leg.supportId || leg.animation || leg.path.length < 2) return;
+  const start = translated(leg.path[0], offset);
+  const path = [start];
+  let left = 2;
+  for (let i = 1; i < leg.path.length && left > 0; i++) {
+    const p = path[path.length-1], q = translated(leg.path[i], offset);
+    const dx = q[0]-p[0], dz = q[2]-p[2], d = Math.hypot(dx,dz);
+    if (d < .001) continue;
+    path.push(d <= left ? q : [p[0]+left*dx/d, p[1], p[2]+left*dz/d]);
+    left -= d;
+  }
+  return path.length > 1 ? path : undefined;
+}
+
 // Keep a sitter from booking the same support. A linked run onto a seat
 // has no separate preparation or jump step.
 export function catReservedLanding(travel?: NativeTravel) {
@@ -46,7 +65,7 @@ export function catReservedLanding(travel?: NativeTravel) {
     (travel.jump || travel.legs?.at(-1)?.runningPush ? travel.path.at(-1) : undefined);
 }
 
-function arcPoint(p: Vec3, t: number, bend: CatPassage['bend']): Vec3 {
+export function arcPoint(p: Vec3, t: number, bend: CatPassage['bend']): Vec3 {
   'worklet';
   if (!bend || t <= bend.start || t >= bend.end) return p;
   const u = t < bend.peak ? (t - bend.start) / (bend.peak - bend.start) : (bend.end - t) / (bend.end - bend.peak);
@@ -57,6 +76,58 @@ function arcPoint(p: Vec3, t: number, bend: CatPassage['bend']): Vec3 {
 function distance(p: Vec3, q: Vec3) {
   'worklet';
   return Math.hypot(p[0] - q[0], p[2] - q[2]);
+}
+
+function passageCell(grid: PassageMap, p: Vec3) {
+  'worklet';
+  const col = Math.round((p[0] - grid.x) / grid.step);
+  const k = Math.round((p[2] - grid.z) / grid.step) * grid.width + col;
+  return col >= 0 && col < grid.width ? k : -1;
+}
+
+function clearDeparture(legs: CatMotionLeg[], grid: PassageMap, offset: Vec3 | undefined, arc: NonNullable<CatPassage['bend']>) {
+  'worklet';
+  // A wall finish can round into the padded boundary cell. Allow
+  // leaving that one cell, never entering another or returning to it.
+  const start = legs[0].path[0];
+  const initial = passageCell(grid, offset ? translated(start,offset) : start);
+  let leaving = true;
+  for (let i=1; i*.04<arc.end; i++) {
+    const t = i*.04;
+    const base = catMotionSample(legs,t,true).position;
+    const p = arcPoint(base,t,arc);
+    const cell = passageCell(grid, offset ? translated(p,offset) : p);
+    if (cell !== initial) leaving = false;
+    if (grid.blocked[cell] === '0') continue;
+    if (leaving && i < 4 && grid.blocked[cell] === '1') continue;
+    // The final few millimetres blend back onto the checked path.
+    if (distance(p,base) > .01 || cell !== passageCell(grid, offset ? translated(base,offset) : base)) return false;
+  }
+  return true;
+}
+
+// On a sprint reversal step into the turn on the first diagonal.
+// Rejoin the planned acceleration ramp before the first full stride.
+export function departureArc(legs: CatMotionLeg[], grid: PassageMap, offset: Vec3 | undefined,
+  heading: number, angle: number, scale: number): CatPassage['bend'] {
+  'worklet';
+  if (Math.abs(angle) < Math.PI/2 || legs[0].duration < .65) return;
+  const mid = heading + angle / 2;
+  // Carry the lateral push until forward acceleration can take over.
+  // Peaking at the midpoint of the pivot made the root nearly stall.
+  const end = Math.min(.72,legs[0].duration);
+  const turn = Math.abs(angle);
+  const reach = 1.02 * scale * Math.min(1,(turn-Math.PI/2)/.7);
+  const extra = .42 * scale * Math.max(0,6*turn/Math.PI-5);
+  const x = Math.sin(mid), z = Math.cos(mid);
+  const arc = { start: 0, peak: .39, end, x: reach*x, z: reach*z };
+  // Give a full reversal a wider push where space permits. A narrow
+  // aisle can still fit the ordinary turn if the longer step is blocked.
+  if (extra > 0) {
+    const wide = { ...arc, x: (reach+extra)*x, z: (reach+extra)*z };
+    if (clearDeparture(legs,grid,offset,wide)) return wide;
+  }
+  if (clearDeparture(legs,grid,offset,arc)) return arc;
 }
 
 // A local arc rejoins the same path with zero lateral speed. Keep both
@@ -101,9 +172,7 @@ function bypass(sample: (time: number) => Vec3, start: number, end: number, resi
       const t = start + (span * i) / n;
       if (t >= bend.end) break;
       const p = arcPoint(points[i], t, bend);
-      const col = Math.round((p[0] - grid.x) / grid.step);
-      const k = Math.round((p[2] - grid.z) / grid.step) * grid.width + col;
-      if (col < 0 || col >= grid.width || grid.blocked[k] !== '0' || residents.some((q) => distance(p, q) < 0.65)) {
+      if (grid.blocked[passageCell(grid,p)] !== '0' || residents.some((q) => distance(p, q) < 0.65)) {
         safe = false;
         break;
       }
@@ -127,8 +196,41 @@ const DOOR_PASS_GAP = .615;
 // Only wait for an oncoming step that uses the opening. A resident
 // already inside and heading away leaves the side aisle free for a turn.
 export function enteringTrailDoor(here: Vec3, resident: Vec3, next: Vec3) {
+  // A step along the wall comes a little closer too, but passes it by.
+  const reach = .5 * distance(resident, next);
   return APARTMENT_DOORS.some(door => distance(here, door) < 2.4 &&
-    (distance(resident, door) < 1 || distance(next, door) < distance(resident, door)));
+    (distance(resident, door) < 1 || distance(resident, door) - distance(next, door) > reach));
+}
+
+// Look through the next bend, even if the current stride points away
+// from the exit. A signed door number identifies the side the cat exits
+// onto. Keep that side clear for one more second past the threshold.
+export function trailDoorAhead(leg: CatMotionLeg, elapsed: number, offset: Vec3) {
+  'worklet';
+  if (leg.kind !== 'walk' || leg.supportId || !leg.costs || !leg.trailLength) return 0;
+  let previous: Vec3 | undefined;
+  let cleared = 0;
+  for (let i=-4; i<=15; i++) {
+    const t = elapsed + i*.32;
+    const progress = catTravelProgress(t,leg.duration,leg.ramp,leg.initialRate,0);
+    const p = translated(catPathPoint(leg.path,progress,leg.paces,leg.costs),offset);
+    if (previous) for (let k=0;k<APARTMENT_DOORS.length;k++) {
+      const door=APARTMENT_DOORS[k], axis=DOOR_AXES[k];
+      const a=previous[axis]-door[axis], b=p[axis]-door[axis];
+      if (a*b>0 || a===b) continue;
+      const side=2-axis;
+      const across=previous[side]+(p[side]-previous[side])*a/(a-b);
+      if (Math.abs(across-door[side]) >= .66) continue;
+      const pass = Math.sign(b-a)*(k+1);
+      // The hind feet are past the sill after one more stride. Keep
+      // the reservation unless a second door needs a walker to move.
+      if (i < 0) cleared = pass;
+      else return pass;
+    }
+    if (t>=leg.duration) break;
+    previous=p;
+  }
+  return cleared;
 }
 
 export function nearTrailDoor(p: Vec3) {
@@ -171,7 +273,7 @@ export function residentsAt(lanes: Vec3[], seconds: number) {
     while (end < lanes.length && lanes[end][0] !== LANE_END) end++;
     const [, lost, pace] = lanes[end] ?? [LANE_END, 0, LANE_END];
     let left = Math.max(0, seconds - lost) * (pace < LANE_END ? pace : RESIDENT_PACE);
-    for (; i < lanes.length && lanes[i][0] !== LANE_END; i++) {
+    for (; i < end && left > 0; i++) {
       const next = lanes[i], d = distance(last, next);
       if (left > 0 && d > .001) {
         const f = Math.min(1, left / d);
@@ -180,7 +282,7 @@ export function residentsAt(lanes: Vec3[], seconds: number) {
       left -= d;
       last = next;
     }
-    i++;
+    i = end + 1;
     result.push(at);
   }
   return result;
@@ -223,6 +325,10 @@ function passagePace(previous: CatPassage | undefined, at: (t: number) => Vec3,
   let speed = limit;
   const p = at(elapsed);
   const next = at(elapsed + dt);
+  // Every reservation tests the same few instants on this stride. Sample
+  // lazily so distant residents cost no additional path lookups.
+  let start: Vec3 | undefined, t12: Vec3 | undefined, t24: Vec3 | undefined,
+    t36: Vec3 | undefined, t48: Vec3 | undefined, escape: Vec3 | undefined;
   const delay = previous?.delay ?? 0;
   for (let i = 0; i < count; i++) {
     const q = residents[i];
@@ -230,13 +336,13 @@ function passagePace(previous: CatPassage | undefined, at: (t: number) => Vec3,
     if (d > (trail ? 2.2 : 1.55) || distance(next, q) >= d) continue;
     // Reservations are advisory. A new lane may be drawn over a
     // departing cat at the start of the next human errand.
-    if (i >= 3 && (delay > 0.46 || distance(at(0), q) < 0.86 || d < 0.67 || trail && !imminent(q, residents))) continue;
+    if (i >= 3 && (delay > 0.46 || distance(start ??= at(0), q) < 0.86 || d < 0.67 || trail && !imminent(q, residents))) continue;
     // Match the planner's swept gap on a tangent pass. Looking only at
     // the current distance makes the cat creep beside a stationary dog.
     const gap = passGap(q, beside);
-    if (distance(at(elapsed + .48), q) < gap || d < (trail ? gap : .78) ||
-        trail && (distance(next,q) < gap || distance(at(elapsed + .12),q) < gap ||
-          distance(at(elapsed + .24),q) < gap || distance(at(elapsed + .36),q) < gap)) {
+    if (distance(t48 ??= at(elapsed + .48), q) < gap || d < (trail ? gap : .78) ||
+        trail && (distance(next,q) < gap || distance(t12 ??= at(elapsed + .12),q) < gap ||
+          distance(t24 ??= at(elapsed + .24),q) < gap || distance(t36 ??= at(elapsed + .36),q) < gap)) {
       const braking = trail ? Math.max(.46, distance(p,next)**2 / Math.max(1e-6,12*dt*dt)) : .46;
       // Following a blocked lane at a fraction of a stride can keep the
       // moving join out of reach. Plant while there is still space for a
@@ -244,7 +350,7 @@ function passagePace(previous: CatPassage | undefined, at: (t: number) => Vec3,
       // At the finish there is no bypass. Leave the last step available
       // for the original destination as soon as the occupant moves off.
       const boxed = trail && i < 3 && !beside && delay >= .46 && d < .82 && (previous?.speed ?? 1) < .25 &&
-        distance(p, at(elapsed + 1.25)) > 1;
+        distance(p, escape ??= at(elapsed + 1.25)) > 1;
       speed = boxed ? 0 : Math.min(speed, Math.max(0, (d - .695) / braking));
     }
   }
@@ -264,7 +370,9 @@ function passagePace(previous: CatPassage | undefined, at: (t: number) => Vec3,
   }
   // Snap a braking target to rest before applying the recovery ramp.
   // At 120 FPS the first released step is itself smaller than 0.04.
-  const recovery = trail ? Math.min(2.7, 5 * dt / Math.max(.001, distance(p,next))) : 2.7;
+  // Recover within a stride once a crossing opens. Cap the rise in
+  // ground speed as well as the playback rate on a fast straight.
+  const recovery = trail ? Math.min(4, 5.5 * dt / Math.max(.001, distance(p,next))) : 2.7;
   speed = speed < 0.04 ? 0 : Math.min(speed, (previous?.speed ?? 1) + dt * recovery);
   const held = previous?.held ?? 0;
   return { speed, delay: speed < 0.25 ? delay + dt : Math.max(0, delay - dt * 0.3),
@@ -354,18 +462,41 @@ function delayedCrossing(here: Vec3, lanes: Vec3[]) {
   return false;
 }
 
-// On a continuing run, make room to overtake a slower resident travelling
-// the same way. Keep rolling if the resident is already crossing out.
-function followingResident(here: Vec3, ahead: Vec3, lanes: Vec3[]) {
+// Plant for a pass behind a slow walker. Maple can trot out of the
+// lane, so keep following her with the ordinary swept-distance brake.
+function followingPerson(here: Vec3, ahead: Vec3, lanes: Vec3[]) {
   'worklet';
   const next = residentsAt(lanes, .55);
   const dx = ahead[0] - here[0], dz = ahead[2] - here[2];
   const threshold = .65 * Math.hypot(dx, dz);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     const q = lanes[i], p = next[i];
     if (distance(here, q) >= 1.2) continue;
     const u = p[0] - q[0], v = p[2] - q[2], step = Math.hypot(u, v);
     if (step > .15 && dx*u + dz*v > threshold*step) return true;
+  }
+  return false;
+}
+
+// A new errand can turn a walker round while the cat creeps past, back
+// over the floor it is about to use. True if their next steps end on the
+// line ahead and the cat can't get through first.
+function turnsAcross(at: (t: number) => Vec3, elapsed: number, lanes: Vec3[]) {
+  'worklet';
+  const here = at(elapsed), next = residentsAt(lanes, 1.3);
+  for (let j = 0; j < 3; j++) {
+    const q = lanes[j], p = next[j];
+    if (distance(here, q) > 1.2 || distance(p, q) < .25) continue;
+    let now = Infinity, then = Infinity, side = 0, other = 0, last = here;
+    for (let lead = .1; lead < 1.3; lead += .1) {
+      const step = at(elapsed + lead), x = step[0] - last[0], z = step[2] - last[2];
+      const a = distance(step, q), b = distance(step, p);
+      // Which side of the line they are on now, and will be on then.
+      if (a < now) { now = a; side = (q[0] - step[0]) * z - (q[2] - step[2]) * x; }
+      if (b < then) { then = b; other = (p[0] - step[0]) * z - (p[2] - step[2]) * x; }
+      last = step;
+    }
+    if (then < .73 && (then < now - .1 || side * other < 0)) return !clearsWalkers(at, elapsed, lanes, 0);
   }
   return false;
 }
@@ -395,7 +526,17 @@ export function catRunPassage(previous: CatPassage | undefined, legs: CatMotionL
     if (run.runningPush || gather > .07) return;
     const end = scenePoint(run.path[run.path.length - 1]);
     if (!flightBlocked(scenePoint(run.path[0]), end, residents, delay) &&
-        !(run.stepTo && flightBlocked(end, scenePoint(run.stepTo), residents, delay))) return;
+        !(run.stepTo && flightBlocked(end, scenePoint(run.stepTo), residents, delay))) {
+      // The landing itself can clear a resident by centimetres while
+      // the first stride runs straight into them. Try a different drop
+      // before pushing off. Never hold indefinitely for a forecast.
+      if (delay >= .25 || run.animation !== 'jumpOff' || run.stepTo || hop?.kind !== 'walk' ||
+          !hop.trailLength || hop.supportId || hop.animation || residents.length < 3) return;
+      if (distance(end, residents[0]) > 1.3 && distance(end, residents[1]) > 1.3 && distance(end, residents[2]) > 1.3) return;
+      const ahead = scenePoint(catPathPoint(hop.path,
+        catTravelProgress(.55, hop.duration - (hop.turnDuration ?? 0), hop.ramp, hop.initialRate), hop.paces, hop.costs));
+      if (!flightBlocked(end, ahead, residentsAt(residents, run.duration - elapsed))) return;
+    }
     return { check: 0, speed: 0, delay: delay + dt, held: (previous?.held ?? 0) + dt };
   }
   if (run?.kind !== 'walk' || run.supportId || run.animation) return;
@@ -429,11 +570,11 @@ export function catRunPassage(previous: CatPassage | undefined, legs: CatMotionL
   let occupiedCount = residents.length;
   if (!push && residents.length > 3 && (previous?.delay ?? 0) < 1.2) {
     const here = at(elapsed - turn), ahead = at(elapsed - turn + .55);
-    // A moving floor detour already has a checked entry speed and
-    // tangent. Braking on it can put the cat back in the walker's way.
-    // Keep normal right of way near a takeoff and from rest.
+    // A nearby dog can reserve a stretch of floor that will be clear
+    // by the time the cat gets there. Check their positions together
+    // before braking. Keep the usual priority at doors and takeoffs.
     if (trail && !run.initialRate && hop?.kind !== 'hop' && (previous?.speed ?? 1) > .6 &&
-        delayedCrossing(here, residents) && !nearTrailDoor(here) &&
+        (delayedCrossing(here, residents) || distance(here, residents[2]) < 2.6) && !nearTrailDoor(here) &&
         clearsWalkers(at, elapsed-turn, residents, .04, run.passBeside)) {
       // Cross before the first step only if the entire pass is clear.
       // Still sweep the three current bodies every frame.
@@ -446,13 +587,18 @@ export function catRunPassage(previous: CatPassage | undefined, legs: CatMotionL
       } else if (hop?.kind !== 'hop' && pace < .35 && !run.passBeside && !nearTrailDoor(here) &&
           distance(here, at(elapsed - turn + 1.25)) > 1 &&
           (distance(here, residents[0]) < 1.2 || distance(here, residents[1]) < 1.2 || distance(here, residents[2]) < 1.2) &&
-          (!hop || followingResident(here, ahead, residents)) &&
+          (!hop || followingPerson(here, ahead, residents)) &&
           !clearsWalkers(at, elapsed - turn, residents, 0)) {
         // Leave room to turn on a floor route. A jump approach has
         // its own brake below, with the landing and takeoff in view.
         limit = 0;
       }
     }
+    // Creeping on would only bring the cat up against them. Plant while
+    // there is still room to leave on the side they came from. Only when
+    // setting off, below 1.8 m/s. A run needs the ordinary brake.
+    if (trail && hop?.kind !== 'hop' && (previous?.speed ?? 1) < .35 && !run.passBeside &&
+        distance(here, at(elapsed - turn + .1)) < .18 && turnsAcross(at, elapsed - turn, residents)) limit = 0;
     // Slow down for a crossing. Leave a moving join available unless
     // the next takeoff itself will be occupied.
     for (let j = 3; j < occupiedCount; j++) {
@@ -557,7 +703,7 @@ function otherJumps(hop: CatMotionLeg, world: NativeRoomWorld,
 function pivotFrom(heading: number, leg: CatMotionLeg): CatMotionLeg {
   const angle = turnBetween(heading, bearing(leg.path[0], leg.path[leg.kind === 'hop' ? leg.path.length - 1 : 1]));
   const pivot = angle > (leg.kind === 'hop' ? .05 : Math.PI / 4) ? catTurnDuration(angle) : 0;
-  return { ...leg, turnDuration: pivot || undefined, duration: leg.duration - (leg.turnDuration ?? 0) + pivot };
+  return { ...leg, skidTurn: undefined, turnDuration: pivot || undefined, duration: leg.duration - (leg.turnDuration ?? 0) + pivot };
 }
 
 // Seconds until the trail meets a resident, or undefined. Compare both at
@@ -589,7 +735,20 @@ export function trailMeeting(legs: CatMotionLeg[], elapsed: number, lanes: Vec3[
     const t = actionTime + lead;
     const at = scene(catPathPoint(leg.path, catTravelProgress(t, actionDuration, leg.ramp, leg.initialRate, exit), leg.paces, costs));
     const residents = residentsAt(lanes, delay + lead);
-    for (let j = 0; j < 3; j++) if (distance(at, residents[j]) < passGap(residents[j], leg.passBeside)) return lead;
+    let grazing = false;
+    for (let j = 0; j < 3; j++) {
+      const gap = distance(at, residents[j]), margin = passGap(residents[j], leg.passBeside);
+      if (gap < margin) return lead;
+      if (gap < margin + .25) grazing = true;
+    }
+    // A galloping cat covers almost half a metre between forecasts.
+    // Sample the intervening stride near a shoulder, where a brief
+    // tangent crossing can be the last chance for a moving join.
+    if (grazing && !hop && leg.cutWindows?.length && lead > .32) {
+      const mid = scene(catPathPoint(leg.path, catTravelProgress(t-.07, actionDuration, leg.ramp, leg.initialRate, exit), leg.paces, costs));
+      const others = residentsAt(lanes, delay+lead-.07);
+      for (let j=0; j<3; j++) if (distance(mid,others[j]) < passGap(others[j],leg.passBeside)) return lead-.07;
+    }
     if (t >= actionDuration) break;
   }
   return takeoff ? left : undefined;
@@ -648,17 +807,138 @@ export function clearsMovedResident(run: CatMotionLeg, q: Vec3) {
   return true;
 }
 
+// The longest loop, in extra seconds, worth taking around someone who is
+// walking. Easing in behind them costs about one second.
+const LONGEST_LOOP = 3.5;
+
 // Plan at a future footfall. A late reply cannot rewind the cat, and
 // a sharp reversal still needs a planted pivot instead of a moving join.
-export function movingDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, occupants: Vec3[],
-  offset: Vec3 | undefined, world: NativeRoomWorld, lead = .16, lanes?: Vec3[]) {
-  // A bend can need a lower speed than the cat has at the next footfall.
-  // Then brake along the present line first and turn a stride later.
-  const route = joinDetour(floor, legs, elapsed, occupants, offset, world, lead, 0) ??
-    joinDetour(floor, legs, elapsed, occupants, offset, world, lead, .36);
-  // With lanes, refuse a pass that the dog would step into.
-  if (route && lanes && drawsSidestep(route.legs, lanes, p => offset ? translated(p, offset) : p, lead)) return;
-  return route;
+export function movingDetourSearch(floor: Floor, legs: CatMotionLeg[], elapsed: number,
+  offset: Vec3 | undefined, world: NativeRoomWorld) {
+  // A forecast, its end and the fallback often describe identical
+  // obstacles. Share failed searches too, only for this exact footfall.
+  const tried = new Map<string, ReturnType<typeof joinDetour>>();
+  const present = legs.reduce((total, leg) => total + leg.duration, -elapsed);
+  // Only a search for someone on the move passes their lanes. The plain
+  // fallbacks after it are for the same encounter. Anyone standing still
+  // has to be passed, however long the way around.
+  let walking = false;
+  return (occupants: Vec3[], lead = .16, lanes?: Vec3[]) => {
+    walking ||= !!lanes;
+    const route = search(occupants, lead, lanes);
+    // Shorter loops are turned down while the meeting is still a stride
+    // away. Don't settle for a far longer one at the last footfall. Brake
+    // and look again, as the walker opens a better line with every step.
+    if (route && walking) {
+      // A single arc can be reconsidered on the next stride. A chain
+      // of jumps needs more room to reach a safe take-off.
+      const limit = route.legs.length === 1 && route.legs[0].kind === 'walk'
+        ? TRAIL_LOOKAHEAD + .35 : LONGEST_LOOP;
+      if (route.join - elapsed + route.duration > present + limit) return;
+    }
+    return route;
+  };
+  function search(occupants: Vec3[], lead: number, lanes?: Vec3[]) {
+    // A bend can need a lower speed than the cat has at the next footfall.
+    // Then brake along the present line first and turn a stride later.
+    const plan = (around: Vec3[]) => {
+      const key = lead + ':' + around.join(';');
+      if (!tried.has(key)) tried.set(key, joinDetour(floor, legs, elapsed, around, offset, world, lead, 0) ??
+        joinDetour(floor, legs, elapsed, around, offset, world, lead, .36));
+      return tried.get(key);
+    };
+    const route = plan(occupants);
+    if (!route || !lanes) return route;
+    // With lanes, refuse a pass that meets someone or that the dog would
+    // step into.
+    const scene = (p: Vec3) => offset ? translated(p, offset) : p;
+    const meets = (steps: CatMotionLeg[]) => trailMeeting(steps, 0, lanes, scene, lead);
+    const clear = (steps: CatMotionLeg[]) => meets(steps) === undefined && !drawsSidestep(steps, lanes, scene, lead);
+    const open = clear(route.legs);
+    // The first line that fits can lead a long way around someone who is
+    // about to leave, or straight into their next steps. While there is
+    // still room, compare it with a line around the end of those steps.
+    // Within a stride of the walker it is quicker to ease in behind them.
+    const left = legs.reduce((total, leg) => total + leg.duration, -route.join);
+    if (open && route.duration <= left + .5 || (trailMeeting(legs, elapsed, lanes, scene) ?? 0) <= .8) return open ? route : undefined;
+    const last = residentsAt(lanes, 3), beyond = plan(last);
+    if (beyond && (!open || beyond.duration < route.duration) && clear(beyond.legs)) return beyond;
+    if (open) return route;
+    // Otherwise go around both the meeting and the end in one pass.
+    const again = meets(route.legs);
+    const both = again !== undefined && plan([...occupants, ...residentsAt(lanes, lead + again), ...last]);
+    if (both && clear(both.legs)) return both;
+  }
+}
+
+// Preserve both tangents through a short join, including the seam
+// between an incoming braking stride and the first grid bypass.
+function blendJoin(prefix: Vec3[], tail: Vec3[], clear: (a: Vec3,b: Vec3) => boolean, pinned = false) {
+  const n = prefix.length-1, seam = prefix[n];
+  for (const reach of [.48,.3,.18]) {
+    // At a saved start, curve the approach up to the gate and match
+    // the outgoing tangent there. Keep every sample after it intact.
+    let i=n-1, j=0;
+    while (i>1 && distance(prefix[i],seam)<reach) i--;
+    if (!pinned) {
+      j=1;
+      while (j<tail.length-2 && distance(tail[j],seam)<reach) j++;
+    }
+    const a=prefix[i], b=tail[j], left=distance(a,seam), right=pinned ? left : distance(b,seam);
+    if (Math.min(left,right)<reach*.7 || distance(a,b)<reach) continue;
+    const incoming=bearing(prefix[i-1],a), outgoing=bearing(b,tail[j+1]);
+    const arc: Vec3[] = [a];
+    for (let k=1; k<24; k++) {
+      const t=k/24, u=1-t, w=t*t*(3-2*t);
+      const x=1.8*t*u*u*left, y=1.8*t*t*u*right;
+      arc.push([a[0]+(b[0]-a[0])*w+Math.sin(incoming)*x-Math.sin(outgoing)*y, FLOOR_Y,
+        a[2]+(b[2]-a[2])*w+Math.cos(incoming)*x-Math.cos(outgoing)*y]);
+    }
+    arc.push(b);
+    if ((pinned || arc.some(p=>distance(p,seam)<.19)) && arc.every((p,k) => !k || clear(arc[k-1],p)))
+      return prefix.slice(0,i).concat(arc,tail.slice(j+1));
+  }
+  return prefix.concat(tail.slice(1));
+}
+
+// A bypass can fold back across its braking stride. Join two cubics
+// at the tip with a shared tangent. Check every chord before replacing
+// the turn, preserving the first velocity sample and the later loops.
+function roundBypass(path: Vec3[], scale: number, clear: (a: Vec3,b: Vec3) => boolean) {
+  let tip = 2;
+  while (tip+1 < path.length && distance(path[0],path[tip]) < 2 &&
+      distance(path[0],path[tip]) <= distance(path[0],path[tip+1])) tip++;
+  if (tip+1 >= path.length || distance(path[0],path[tip]) >= 2) return;
+  const a = path[1], b = path[tip];
+  const reach = distance(a,b);
+  if (reach < .45) return;
+  let end = tip+1;
+  while (end < path.length && distance(b,path[end]) <= 1) end++;
+  const c = path[end];
+  if (end >= path.length-1 || turnBetween(bearing(a,b),bearing(b,c)) <= 2.55) return;
+  if (pathLength(path.slice(1,end+1)) > reach+distance(b,c)+.2) return;
+  const entry = bearing(path[0],a), exit = bearing(c,path[end+1]);
+  const side = Math.sign(Math.sin(exit-entry)) || 1;
+  const tangent = bearing(a,b)+side*Math.PI/2;
+  const handle = Math.min(1.35*scale, .5*reach);
+  const arc: Vec3[] = [a];
+  const half = (from: Vec3, to: Vec3, start: number, stop: number) => {
+    const length = distance(from,to);
+    for(let i=1;i<=32;i++) {
+      const t=i/32, u=1-t, w=t*t*(3-2*t);
+      const h=3*t*u*u*(from===a ? .48*length : handle);
+      const k=3*t*t*u*(from===a ? handle : .48*length);
+      const p: Vec3 = [from[0]+(to[0]-from[0])*w+h*Math.sin(start)-k*Math.sin(stop), FLOOR_Y,
+        from[2]+(to[2]-from[2])*w+h*Math.cos(start)-k*Math.cos(stop)];
+      if(!clear(arc.at(-1)!,p)) return false;
+      arc.push(p);
+    }
+    return true;
+  };
+  if (half(a,b,entry,tangent) && half(b,c,tangent,exit)) {
+    path.splice(1,end,...arc);
+    return arc.length;
+  }
 }
 
 function joinDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, occupants: Vec3[],
@@ -682,16 +962,42 @@ function joinDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, occupan
       if (nearTrailDoor(here) && occupants.some(q => distance(here, q) < .73)) return;
     }
   }
+  // A replay join may be converted into a different room's frame.
+  // Match its unchanged tail there, before conversion loses point identity.
+  const deferCuts = leg.replayJoin === undefined;
   const route = catTrailDetour(floor, legs, join + braking, turn.position, occupants, offset, world.catScale, world, true,
-    braking ? catMotionSample(legs, join + braking - strideSample).position : before.position);
+    braking ? catMotionSample(legs, join + braking - strideSample).position : before.position, deferCuts);
   let first = route?.legs[0];
   if (!route || !first || !floorRun(first) || first.through || first.turnDuration || !first.paces) return;
+  let rounded = false;
   if (braking) {
-    const path: Vec3[] = [];
-    for (let t = 0; t < braking - .001; t += .04) path.push(catMotionSample(legs, join + t).position);
-    path.push(...first.path);
+    const prefix: Vec3[] = [];
+    for (let t = 0; t < braking - .001; t += .04) prefix.push(catMotionSample(legs, join + t).position);
+    const seam = first.path[0];
+    const room = offset && PLAN_ROOMS.find(r => distance(apartmentOffset(r.id),offset) < .001);
+    const bend = turnBetween(bearing(prefix[prefix.length-1],seam),bearing(seam,first.path[1]));
+    const freeJoin = first.replayJoin === undefined && route.legs.length === 1;
+    const map = room && freeJoin && (bend > .5 || leg.cutWindows?.length) &&
+      floorClearance(floor,world.catScale);
+    const clear = (a: Vec3,b: Vec3) => !!room && !!offset && !!map &&
+      map.clear([a[0]+room.x,a[1],a[2]+room.z],[b[0]+room.x,b[1],b[2]+room.z]) &&
+      !flightBlocked(translated(a,offset),translated(b,offset),occupants) &&
+      occupants.every(q => distance(translated(b,offset),q) >= .73);
+    const path = map && offset && room && bend > .5
+      ? blendJoin([...prefix,seam],first.path,clear)
+      : prefix.concat(first.path);
+    // Keep the conservative braking schedule across doorways. Changing
+    // it after a join can put the cat back in a crossing walker's lane.
+    const local = map && room && leg.cutWindows?.length && path.every(([x,,z]) =>
+      x+room.x >= room.left && x+room.x <= room.left+room.width &&
+      z+room.z >= room.top && z+room.z <= room.top+room.depth);
+    const arc = local ? roundBypass(path,world.catScale,clear) : undefined;
+    rounded = !!arc;
+    const resume = local ? resumedCuts(leg,path) : undefined;
     first = { ...first, path, trailLength: pathLength(path), costs: undefined,
-      ...catWalkTiming(path, world.catScale, 'run', undefined, false, 'gallop', undefined, 'standing', speed) };
+      replayJoin: first.replayJoin === undefined ? undefined : first.replayJoin + path.length - first.path.length,
+      ...catWalkTiming(path, world.catScale, 'run', undefined, false, 'gallop', undefined, 'standing', speed,
+        arc || resume?.length ? { resume, bypassArc: arc } : undefined) };
     if (!first.paces) return;
     route.path = path.concat(route.path.slice(route.legs[0].path.length));
     route.duration += first.duration - route.legs[0].duration;
@@ -704,6 +1010,7 @@ function joinDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, occupan
   // braking on the original line until the new arc is within reach.
   const entry = first.initialRate * costs[costs.length-1] / first.paces[0];
   if (Math.abs(speed - entry) > .18) return;
+
   route.legs[0] = { ...first, costs };
   // Between submission and the next render the old route can advance
   // past the join. Reject a splice that would snap sideways or brake
@@ -714,7 +1021,68 @@ function joinDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, occupan
     const prior = catMotionSample(legs, join-dt).position;
     if (Math.abs(after-distance(prior,at.position)/dt) > 6.4*dt) return;
   }
+  // Only an accepted splice needs a skid envelope. Timing, traffic
+  // sampling and the entry-speed checks above never use cutWindows.
+  if (braking || deferCuts) recoverTrailCuts(leg, route.legs[0], costs, floor, world.catScale, offset, rounded);
   return { ...route, join };
+}
+
+// Only reuse the consecutive, unchanged tail, never an earlier crossing
+// at the same coordinates. Keep the first stride under bypass control.
+function resumedCuts(original: CatMotionLeg, path: Vec3[]) {
+  if (!original.cutWindows?.length || !original.paces) return;
+  const resume: number[] = [];
+  const costs = original.costs ?? catPathCosts(original.path, original.paces);
+  const shift = original.path.length-path.length;
+  let first = path.length;
+  while (first>0 && first+shift>0 && path[first-1]===original.path[first-1+shift]) first--;
+  for (let i=first;i<path.length;i++) {
+    const index=i+shift;
+    if (costs[index]-costs[first+shift]<.45) continue;
+    const t=costs[index]/costs[costs.length-1];
+    if (original.cutWindows.some(([a,b])=>t>=a && t<=b)) resume[i] = original.paces[index];
+  }
+  return resume;
+}
+
+const apartmentOrigin = PLAN_ROOMS.find(room => room.id === APARTMENT_ORIGIN)!;
+
+// A bypass changes the pace table, even where it rejoins the same
+// stroke. Check the new line against the wider household grid and
+// index the open stretches by progress, including at a self-crossing.
+// This only changes the pose. Do not retime a pass around a resident.
+function recoverTrailCuts(original: CatMotionLeg, run: CatMotionLeg, costs: number[], floor: Floor, scale: number, offset?: Vec3, rounded = false) {
+  if (!original.cutWindows?.length || !floorRun(run) || run.through || !offset || run.passBeside) return;
+  const total = costs[costs.length-1];
+  if (total < 3) return;
+  const windows: [number,number][] = [];
+  const resumed = original.replayJoin !== undefined ? resumedCuts(original,run.path) : undefined;
+  let slide: ReturnType<typeof apartmentClearance> | undefined;
+  // The checked arc already matches the incoming stride. Let the hips
+  // keep their momentum unless the wider clearance checks below fail.
+  let start = rounded ? 0 : 1.5;
+  for (let i=0;i<run.path.length;i++) {
+    if (resumed?.[i] !== undefined) continue;
+    const p = translated(run.path[i],offset);
+    // Keep the outside hock clear on both leads. Reserve time to grip
+    // again before a doorway, furniture or a narrow gap.
+    if (catFloorFree(floor,p) && !APARTMENT_DOORS.some(q => distance(p,q)<.75)) {
+      if (catFloorFree(floor,[p[0]-.12,p[1],p[2]]) && catFloorFree(floor,[p[0]+.12,p[1],p[2]]) &&
+          catFloorFree(floor,[p[0],p[1],p[2]-.12]) && catFloorFree(floor,[p[0],p[1],p[2]+.12])) continue;
+      // The grid already gives walls 36 cm of space before rounding
+      // to 9 cm cells. Check a marginal flank against the actual trim
+      // and furniture before cancelling the whole slide on both sides.
+      if (floor.rooms) {
+        slide ??= apartmentClearance(floor.rooms, scale, .26, .17);
+        if (slide.free([p[0]+apartmentOrigin.x,p[1],p[2]+apartmentOrigin.z])) continue;
+      }
+    }
+    const end = costs[Math.max(0,i-1)] - 1.5;
+    if (end > start) windows.push([start/total,end/total]);
+    start = costs[Math.min(i+1,costs.length-1)] + .8;
+  }
+  if (total > start) windows.push([start/total,1]);
+  run.cutWindows = windows;
 }
 
 // JS only. Measure from the current stroke time
@@ -722,7 +1090,7 @@ function joinDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, occupan
 // Every perch and the finish stay as drawn. Only change takeoffs and floor
 // landings after a brief wait, but validate every detour from the first try.
 export function catTrailDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, position: Vec3,
-  occupants: Vec3[], offset: Vec3 | undefined, scale: number, world?: NativeRoomWorld, changeJump = !!world, incoming?: Vec3) {
+  occupants: Vec3[], offset: Vec3 | undefined, scale: number, world?: NativeRoomWorld, changeJump = !!world, incoming?: Vec3, deferCuts = false) {
   if (!legs.length) return;
   // The route stays relative to its starting room, but each climb graph
   // (including its takeoff grid and furniture IDs) belongs to its own room.
@@ -741,7 +1109,7 @@ export function catTrailDetour(floor: Floor, legs: CatMotionLeg[], elapsed: numb
       const relative = legs.map(step => convert(step, local,
         step.supportId?.startsWith(prefix) ? step.supportId.slice(prefix.length) : step.supportId));
       const detour = localDetour(floor, relative, elapsed, local(position), occupants, base, scale, remote,
-        true, incoming && local(incoming));
+        true, incoming && local(incoming), deferCuts);
       if (!detour) return;
       // Preserve the untouched tail verbatim, including local IDs that may
       // also exist in the remote room and small differences from rounding.
@@ -753,7 +1121,7 @@ export function catTrailDetour(floor: Floor, legs: CatMotionLeg[], elapsed: numb
       }));
     }
   }
-  return localDetour(floor, legs, elapsed, position, occupants, offset, scale, world, changeJump, incoming);
+  return localDetour(floor, legs, elapsed, position, occupants, offset, scale, world, changeJump, incoming, deferCuts);
 }
 
 // A furniture edit builds a new household floor. Reuse fixed wall and
@@ -787,11 +1155,57 @@ function floorClearance(floor: Floor, scale: number) {
 // yields to anyone who steps in.
 function localDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, position: Vec3,
   occupants: Vec3[], offset: Vec3 | undefined, scale: number, world: NativeRoomWorld | undefined,
-  changeJump: boolean, incoming?: Vec3) {
-  const solve = (around: Vec3[]) =>
-    detourAround(floor, legs, elapsed, position, around, offset, scale, world, changeJump, incoming);
-  const scene = (p: Vec3) => offset ? translated(p, offset) : p;
+  changeJump: boolean, incoming?: Vec3, deferCuts = false) {
   const { leg, index, actionTime, actionDuration } = catMotionTiming(legs, elapsed);
+  // A descent can replace the next floor run before its first step.
+  // Protect the start during that jump as well as on the approach.
+  const approach = legs.find((step, i) => i >= index && step.replayJoin !== undefined);
+  const marker = approach?.replayJoin;
+  const start = marker === undefined ? undefined : approach?.path[marker];
+  let pending = !!start;
+  if (start && approach === leg && marker !== undefined) {
+    const costs = leg.costs ?? catPathCosts(leg.path,leg.paces);
+    const exit = leg.through ? catWalkExitRate(actionDuration, leg.ramp, leg.initialRate) : 0;
+    const progress = catTravelProgress(actionTime, actionDuration, leg.ramp, leg.initialRate, exit);
+    pending = costs[marker] > progress * costs[costs.length-1] && distance(position,start) >= .08;
+  }
+  // A bypass can pass through the start and merge farther along the
+  // drawing, e.g. if the first stride after the flag is occupied.
+  // Validate the new part only, before a later loop crosses the flag.
+  const scene = (p: Vec3) => offset ? translated(p, offset) : p;
+  const keepStart = (steps: CatMotionLeg[]) => {
+    if (!pending || !start || !approach || steps.includes(approach)) return true;
+    for (const step of steps) {
+      if (legs.includes(step)) break;
+      if (!floorRun(step)) continue;
+      let nearest = .08, marker = -1;
+      for (let i=0; i<step.path.length; i++) {
+        const d = distance(step.path[i],start);
+        if (d < nearest) { nearest = d; marker = i; }
+        else if (marker >= 0 && d > .08) break;
+      }
+      if (marker >= 0) {
+        step.replayJoin = marker;
+        return true;
+      }
+    }
+    return false;
+  };
+  const solve = (around: Vec3[]) => {
+    const plan = (pin: boolean) => detourAround(floor, legs, elapsed, position, around, offset, scale, world, changeJump, incoming, pin);
+    let route = plan(pending);
+    if (pending && start && (!route || !keepStart(route.legs))) {
+      const flag = scene(start);
+      if (around.some(p => distance(p,flag) < .73)) return;
+      route = plan(false);
+      if (!route || !keepStart(route.legs)) return;
+    }
+    const first = route?.legs[0];
+    if (!deferCuts && first && leg.cutWindows?.length && first !== leg && floorRun(first)) {
+      recoverTrailCuts(leg,first,catPathCosts(first.path,first.paces),floor,scale,offset);
+    }
+    return route;
+  };
   const hop = legs[index + 1]?.kind === 'hop' ? legs[index + 1] : undefined;
   const here = scene(position);
   // A doorway is single file, and a takeoff may be on someone's way to the
@@ -802,16 +1216,60 @@ function localDetour(floor: Floor, legs: CatMotionLeg[], elapsed: number, positi
   const landing = hop && scene(hop.path[hop.path.length - 1]);
   const kept = (q: Vec3, i: number) => i < 3 || !!landing && distance(q, landing) < 1.4;
   const route = solve(occupants.filter((q, i) => kept(q, i) || distance(q, here) >= STEP_TAKEN));
+  // Without any route it is quicker to wait for them to move off.
+  const behind = route && passBehind();
+  if (behind && behind.duration + 1 < route.duration) return behind;
   const first = route?.legs[0];
   if (!first || !floorRun(first) ||
       pathLength(first.path) < 1.5 * distance(position, first.path[first.path.length - 1])) return route;
   const direct = solve(occupants.filter(kept));
   return direct && direct.duration + 1.5 < route.duration ? direct : route;
+
+  // Nobody is on their present spot and on their next steps at once.
+  // Blocking both doubles the cat back around floor that is clear by the
+  // time it has turned. Aim behind the walker instead, but only along a
+  // line that clears them at every moment on the way.
+  function passBehind() {
+    const walks = occupants.slice(0, 3).map(q => [q]);
+    // The steps are listed walker by walker. Give each one to a single
+    // walker, so that someone standing nearby keeps their place.
+    let owner = 0;
+    for (const q of occupants.slice(3)) {
+      const next = walks.findIndex((steps, i) => {
+        const last = steps[steps.length - 1];
+        return i >= owner && distance(q, last) < .41 && distance(q, steps[0]) > distance(last, steps[0]) + .001;
+      });
+      if (next < 0) continue;
+      owner = next;
+      walks[owner].push(q);
+    }
+    // Someone turning or shuffling on the spot is not leaving it.
+    const leaves = (steps: Vec3[]) => distance(steps[0], steps[steps.length - 1]) > .6;
+    if (!walks.some(steps => leaves(steps) && distance(here, steps[0]) < 2.6)) return;
+    const lanes = [...occupants.slice(0, 3), ...walks.flatMap(steps => [...steps.slice(1), [LANE_END, 0, LANE_END] as Vec3])];
+    const detour = solve([...walks.flatMap(steps => leaves(steps) ? steps.slice(-1) : steps),
+      ...occupants.filter((q, i) => i > 2 && kept(q, i))]);
+    const step = detour?.legs[0];
+    if (!detour || !step || !floorRun(step)) return;
+    // The feet stay planted for the turn away from the old line.
+    const old = catMotionSample(legs, elapsed + .05).position;
+    const angle = distance(old, position) > .001
+      ? turnBetween(bearing(position, old), bearing(step.path[0], step.path[1])) : 0;
+    const turn = angle > .35 ? catTurnDuration(angle) : 0;
+    // A walker often finishes a turn before the first step. Allow for
+    // half a second of that as well as for leaving at once.
+    for (const late of [0, .5]) for (let t = 0; t < TRAIL_LOOKAHEAD; t += .07) {
+      const cat = scene(catMotionSample(detour.legs, t).position);
+      // Someone brushing past the resting cat is as close on any line.
+      if (residentsAt(lanes, turn + t - late).some(q => distance(cat, q) < Math.min(.73, distance(here, q) - .001))) return;
+    }
+    return detour;
+  }
 }
 
 function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, position: Vec3,
   occupants: Vec3[], offset: Vec3 | undefined, scale: number, world: NativeRoomWorld | undefined,
-  changeJump: boolean, incoming?: Vec3) {
+  changeJump: boolean, incoming: Vec3 | undefined, pinStart: boolean) {
   const sample = catMotionSample(legs, elapsed);
   const run = legs[sample.index];
   const crouched = run.kind === 'hop' && !run.runningPush && sample.actionTime <= .07;
@@ -901,10 +1359,18 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
   }
 
   // Undefined unless the way there is open and is not a tour of the home.
+  // Many candidate joins share a launch and the same occupants.
+  // Build the padded occupancy grid just once for that search.
+  let router: ReturnType<typeof catFloorRouter> | undefined;
+  let launch: Vec3 | undefined;
   const around = (origin: Vec3, goal: Vec3, span: number, after?: Vec3) => {
     const target = shift(goal);
     if (occupants.some(q => distance(target, q) < .73) || sealedDoor(origin, goal, .73)) return;
-    const route = catFloorRoute(floor, shift(origin), target, occupants);
+    if (!router || launch !== origin) {
+      router = catFloorRouter(floor, shift(origin), occupants);
+      launch = origin;
+    }
+    const route = router(target);
     if (!route) return;
     const raw = route.map(p => offset ? translated(p, offset, -1) : p);
     raw[0] = origin;
@@ -933,10 +1399,11 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
     return catPacedPath(radius ? roundCatPath(raw, radius, clear) : smoothApartmentFloor(raw, scale, clear), scale, true);
   }
 
-  const approachWalk = (path: Vec3[]): CatMotionLeg => {
+  const approachWalk = (path: Vec3[], resume?: number[]): CatMotionLeg => {
     const speed = incoming && distance(path[0],position) < .001 ? distance(incoming,position)/strideSample : 0;
     return { kind: 'walk', path, trailLength: pathLength(path),
-      ...catWalkTiming(path, scale, 'run', undefined, false, 'gallop', undefined, 'standing', speed) };
+      ...catWalkTiming(path, scale, 'run', undefined, false, 'gallop', undefined, 'standing', speed,
+        resume?.length ? { resume } : undefined) };
   };
 
   // Plant the feet for a jump from rest, then pivot towards it if needed.
@@ -1067,14 +1534,16 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
   // a pair of jumps across furniture. Rejoin before the next drawn stop.
   function crossFurniture(origin: Vec3, goal: Vec3, span: number) {
     if (!world || !changeJump || !standing(goal)) return;
-    if ([origin, goal].some(p => Math.max(Math.abs(p[0]), Math.abs(p[2])) > 2.32)) {
+    const outsideRoom = [origin, goal].some(p => Math.max(Math.abs(p[0]), Math.abs(p[2])) > 2.32);
+    if (outsideRoom || !incoming && floor.rooms && apartment && !nearTrailDoor(shift(origin)) &&
+        neighbors.slice(0,3).some(q => distance(origin,q) < .85)) {
       // The household grid fits a dog. Check narrow gaps on both sides
       // with the cat's own footprint, including furniture across doors.
       if (!floor.rooms || !apartment || sealedDoor(origin, goal, .73)) return;
       const axis = (k: 0 | 2) => Array.from({ length: Math.ceil((Math.abs(origin[k]-goal[k])+3)/.14)+1 },
         (_,i) => Math.min(origin[k],goal[k])-1.5+i*.14);
       let route = searchFloor(origin,goal,axis(0),axis(2),scale,standing,clear);
-      if (route.path.length < 2) {
+      if (route.path.length < 2 || !outsideRoom && pathLength(route.path) > span + allowance) {
         // A chair can close the short side of an aisle. Reach the far
         // side of the furniture, keeping the full .73 m swept clearance
         // without requiring a standing jump's extra launch space.
@@ -1083,8 +1552,9 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
         route = searchFloor(origin, goal, wide(0), wide(2), scale,
           p => neighbors.every(q => distance(p,q) >= .74) && apartment.free(global(p)), clear);
       }
-      if (route.path.length < 2 || pathLength(route.path) > span + allowance) return;
-      return [approachWalk(roundedApproach(route.path))];
+      if (route.path.length > 1 && pathLength(route.path) <= span + allowance)
+        return [approachWalk(roundedApproach(route.path))];
+      if (outsideRoom) return;
     }
     const solid = solidRoom(world, office);
     // Use the same head, tail and whisker clearance as a drawn underpass.
@@ -1105,9 +1575,53 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
     return result;
   }
 
+  // When both sides of a loop hit the same occupant, move its whole
+  // turning arc sideways. Fade the shift along the entry and exit.
+  function passLoop(path: Vec3[], costs: number[], peak: number, obstacle: Vec3) {
+    let end = peak;
+    for (let i=peak+1;i<path.length && costs[i]-costs[peak]<4;i++) {
+      if (distance(path[i],obstacle)<.85) end=i;
+    }
+    const length = costs[costs.length-1];
+    if (costs[end]-costs[peak]<1.35 || costs[peak]<1.7 || length-costs[end]<.9) return;
+    // A long straight pass never needs a loop correction. Require a
+    // return towards the same point, and keep door crossings intact.
+    if (distance(path[peak],path[end]) > .8*(costs[end]-costs[peak]) || !room || !apartment) return;
+    let begin=peak;
+    while (begin>1 && distance(path[begin],obstacle)<.95) begin--;
+    const heading=bearing(path[0],path[peak]);
+    const start=Math.max(.38,costs[peak]-2.1), finish=Math.min(length-.18,costs[end]+2.5);
+    // Try the normals to the approach first, then room-aligned shifts.
+    for(const angle of [heading-Math.PI/2, heading+Math.PI/2,heading+Math.PI,0,Math.PI,-Math.PI/2,Math.PI/2]) {
+      const x=Math.sin(angle), z=Math.cos(angle);
+      let amount=0;
+      for(let i=begin;i<=end;i++){
+        const dx=path[i][0]-obstacle[0], dz=path[i][2]-obstacle[2];
+        // Intersect this sample's displacement ray with the clearance
+        // circle. One common shift keeps the apex and both leads intact.
+        const d=.97*.97-(dx*z-dz*x)**2;
+        if(d>0) amount=Math.max(amount,Math.sqrt(d)-dx*x-dz*z);
+      }
+      if(amount>1.38) continue;
+      const result=[path[0]];
+      for(let i=1;i<path.length;i++){
+        const t=Math.max(0, Math.min(1,(costs[i]-start)/(costs[peak]-start),(finish-costs[i])/(finish-costs[end])));
+        const q=path[i], w=amount*t*t*(3-2*t);
+        const p: Vec3 = w ? [q[0]+x*w,q[1],q[2]+z*w] : q;
+        const at = global(p);
+        if (at[0]<room.left || at[0]>room.left+room.width || at[2]<room.top || at[2]>room.top+room.depth ||
+            !pastResidents(result[i-1],p,.82) || !apartment.clear(global(result[i-1]),at) ||
+            !catFloorFree(floor,shift(p))) break;
+        result.push(p);
+        if(costs[i]>=finish) return result.concat(path.slice(i+1));
+      }
+    }
+  }
+
   // Offset the drawn line smoothly in distance space. Reuse its timing
-  // samples and return to its tangent before any planned takeoff.
-  function passOnStride(path: Vec3[], costs: number[], peak: number, obstacle: Vec3) {
+  // samples and return to its tangent before any planned takeoff. A final
+  // run needs less floor past the resident, as the cat only has to stop.
+  function passOnStride(path: Vec3[], costs: number[], peak: number, obstacle: Vec3, final: boolean) {
     const mid = path[peak], before = path[peak-1], after = path[peak+1];
     if (!before || !after || costs[peak] < 1.25) return;
     const length = distance(before, after);
@@ -1118,7 +1632,7 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
     const room = costs[costs.length-1]-costs[peak];
     for (const width of [4, 3, 2.5, 1.5]) for (const sign of [first,-first]) {
       const span = Math.min(width,room);
-      if (span < 1.2) return;
+      if (span < (final ? 1 : 1.2)) return;
       const amount = sign*.85-side;
       const bend = { start: Math.max(0,costs[peak]-width), peak: costs[peak],
         end: costs[peak]+span, x: x*amount, z: z*amount };
@@ -1159,38 +1673,20 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
   // The grid can reach a safe point on the stroke at a different
   // bearing. Match both tangents before retiming, or a centimetre-long
   // seam can demand almost a full stop. Never shorten a takeoff.
-  function joinFloor(prefix: Vec3[], tail: Vec3[]) {
+  function joinFloor(prefix: Vec3[], tail: Vec3[], pinned = false) {
     const n = prefix.length-1, seam = prefix[n];
     const raw = () => prefix.concat(tail.slice(1));
     if (n < 2 || tail.length < 3 || turnBetween(bearing(prefix[n-1],seam),bearing(seam,tail[1])) < .25) return raw();
     // A grid bypass can approach the opening from the far side of the
     // stroke. Cut out the hairpin only if the entire chord is free.
-    if (!incoming && nearTrailDoor(shift(seam)) &&
+    if (!pinned && !incoming && nearTrailDoor(shift(seam)) &&
         turnBetween(bearing(prefix[n-1],seam),bearing(seam,tail[1])) > 1.55) {
       let i=n-1, j=1;
       while (i>1 && distance(prefix[i],seam)<.7) i--;
       while (j<tail.length-2 && distance(tail[j],seam)<.68) j++;
       if (clear(prefix[i],tail[j])) return prefix.slice(0,i+1).concat(tail.slice(j));
     }
-    for (const reach of [.48,.3,.18]) {
-      let i=n-1, j=1;
-      while (i>1 && distance(prefix[i],seam)<reach) i--;
-      while (j<tail.length-2 && distance(tail[j],seam)<reach) j++;
-      const a=prefix[i], b=tail[j], left=distance(a,seam), right=distance(b,seam);
-      if (Math.min(left,right)<reach*.7 || distance(a,b)<reach) continue;
-      const incoming=bearing(prefix[i-1],a), outgoing=bearing(b,tail[j+1]);
-      const arc: Vec3[] = [a];
-      for (let k=1; k<24; k++) {
-        const t=k/24, u=1-t, w=t*t*(3-2*t);
-        const x=1.8*t*u*u*left, y=1.8*t*t*u*right;
-        arc.push([a[0]+(b[0]-a[0])*w+Math.sin(incoming)*x-Math.sin(outgoing)*y, FLOOR_Y,
-          a[2]+(b[2]-a[2])*w+Math.cos(incoming)*x-Math.cos(outgoing)*y]);
-      }
-      arc.push(b);
-      if (arc.every((p,k) => !k || clear(arc[k-1],p)) && arc.some(p=>distance(p,seam)<.19))
-        return prefix.slice(0,i).concat(arc,tail.slice(j+1));
-    }
-    return raw();
+    return blendJoin(prefix,tail,clear,pinned);
   }
 
   const drawnFrom = (leg: TrailLeg, costs: number[], i: number) =>
@@ -1203,7 +1699,11 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
     // it went around have moved, so head straight for the drawn stroke.
     const { drawn, path } = legs[first] as TrailLeg;
     const left = drawn !== undefined && floorRun(legs[first]) ? pathLength(path.slice(cursor-1)) - drawn : 0;
-    return left > .1 && rejoin(origin, first, cursor, left) || rejoin(origin, first, cursor);
+    const route = left > .1 && rejoin(origin, first, cursor, left) || rejoin(origin, first, cursor);
+    // A stationary resident can cover both halves of a hairpin. Try
+    // the next clear stride on this same floor run before giving up.
+    if (route || incoming || legs[first+1] || !drawn && !legs[first].cutWindows?.length) return route;
+    return rejoin(origin, first, cursor, 3.1);
   }
 
   function rejoin(origin: Vec3, first: number, cursor: number, skip = 0): CatMotionLeg[] | undefined {
@@ -1220,6 +1720,11 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
       }
       if (!floorRun(leg)) break;
       const tail = catPathCosts(leg.path);
+      // A replacement drop can land short of a checkpoint at the
+      // very first floor sample. Run to that point before moving on.
+      const begin = pinStart && index !== sample.index && leg.replayJoin === 0 ? 0 : index === first ? cursor : 1;
+      const checkpoint = pinStart && leg.replayJoin !== undefined && (index !== sample.index || leg.replayJoin >= begin)
+        ? leg.replayJoin : undefined;
       if (incoming && index === first && origin === position) {
         const path = [origin, ...leg.path.slice(cursor)];
         const costs = catPathCosts(path);
@@ -1242,17 +1747,37 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
           if (rounded) return [rounded, ...legs.slice(index+2)];
         }
         if (!skip && !leg.through) {
-          const arc = passOnStride(path,costs,peak,obstacle);
-          if (arc) return [approachWalk(arc), ...legs.slice(index+1)];
+          const loop = !next && checkpoint===undefined && leg.cutWindows?.length && leg.paces &&
+            passLoop(path,costs,peak,obstacle);
+          const arc = loop || passOnStride(path,costs,peak,obstacle,!next);
+          if (arc) {
+            // Both offsets preserve the sample order. At the edges of a
+            // sidestep the line has barely moved. Keep the original pace
+            // there so the preceding door turn doesn't become a new start.
+            const resume = loop ? leg.paces?.slice(cursor-1)
+              : (!next || next.kind==='hop' && leg.replayJoin !== undefined) ? resumedCuts(leg,arc) ?? [] : undefined;
+            if (!loop && !next && resume && leg.paces && leg.cutWindows?.length) {
+              for (let j=1; j<peak && distance(path[j],arc[j])<.14; j++) {
+                if (turnBetween(bearing(path[j-1],path[j]),bearing(arc[j-1],arc[j]))>.14) break;
+                resume[j] = leg.paces[cursor+j-1];
+              }
+            }
+            const run = approachWalk(arc,resume);
+            if (!next || next.kind==='hop') {
+              run.exitHeading=leg.exitHeading;
+              run.exitTurnTime=leg.exitTurnTime;
+            }
+            return [run, ...legs.slice(index+1)];
+          }
         }
       }
-      for (let i = index === first ? cursor : 1; i < leg.path.length; i++) {
+      for (let i = begin; i <= (checkpoint ?? leg.path.length - 1); i++) {
         const goal = leg.path[i];
         span += distance(at, goal);
         at = goal;
         if (span > reach && i > 1) break;
         const last = i === leg.path.length - 1;
-        if (span < attempt && !(last && !next)) continue;
+        if (span < attempt && i !== checkpoint && !(last && !next)) continue;
         // Keep the last segment of the original alignment, and two strides
         // of straight run-up in front of a running jump.
         if (next && (last || next.runningPush && tail[tail.length - 1] - tail[i] < 2 * scale)) break;
@@ -1273,16 +1798,19 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
             crossing = { goal, span, index, i };
           continue;
         }
-        const path = next?.runningPush ? prefix.concat(leg.path.slice(i+1)) : joinFloor(prefix,leg.path.slice(i));
+        const pinned = checkpoint !== undefined && tail[checkpoint] - tail[i] < .8;
+        const path = next?.runningPush ? prefix.concat(leg.path.slice(i+1)) : joinFloor(prefix,leg.path.slice(i),pinned);
+        const resume = !next ? resumedCuts(leg,path) : undefined;
         const timing = next?.runningPush ? launchTiming(path, next, scale)
           : catWalkTiming(path, scale, 'run', undefined, !!leg.through, 'gallop', undefined, 1,
-            incoming ? distance(incoming,position)/strideSample : 0);
+            incoming ? distance(incoming,position)/strideSample : 0, resume?.length ? { resume } : undefined);
         if (!timing) continue;
         return [{ kind: 'walk', path, trailLength: pathLength(path), drawn: drawnFrom(leg, tail, i), ...timing,
           ...(next?.runningPush || leg.through ? { through: true } : {}),
-          ...(next?.kind === 'hop' ? { exitHeading: leg.exitHeading, exitTurnTime: leg.exitTurnTime } : {}),
+          ...(!next || next.kind === 'hop' ? { exitHeading: leg.exitHeading, exitTurnTime: leg.exitTurnTime } : {}),
         } as TrailLeg, ...legs.slice(index + 1)];
       }
+      if (checkpoint !== undefined) break;
     }
     if (crossing) {
       const { goal, span, index, i } = crossing;
@@ -1297,17 +1825,21 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
       const rest = legs.slice(index + 1);
       if (tail.length > 1) {
         const finish = steps.at(-1)!;
-        const drawn = drawnFrom(legs[index], catPathCosts(legs[index].path), i);
+        const costs = catPathCosts(legs[index].path);
+        const drawn = drawnFrom(legs[index], costs, i);
+        const gate = legs[index].replayJoin;
+        const pinned = pinStart && gate !== undefined && gate>=i && costs[gate]-costs[i]<.8;
         if (floorRun(finish)) steps[steps.length - 1] = {
-          ...approachWalk(joinFloor(finish.path, tail)), passBeside: finish.passBeside, drawn,
+          ...approachWalk(joinFloor(finish.path, tail, pinned)),
+          passBeside: finish.passBeside, drawn,
         } as TrailLeg;
         else rest.unshift(approachWalk(tail));
       }
       const finish = steps[steps.length - 1], last = finish.path;
       const planned = legs[index];
-      // When the bypass rejoins the same final stride, retain the
-      // anticipatory turn into the jump and its residual pivot together.
-      if (floorRun(finish) && planned.exitHeading !== undefined &&
+      // Rejoining the same stride preserves both the shoulder lead
+      // into a jump and a sliding reversal at the end of a floor run.
+      if (floorRun(finish) && (planned.exitHeading !== undefined || floorRun(rest[0])) &&
           last.at(-2) === planned.path.at(-2) && last.at(-1) === planned.path.at(-1) &&
           finish.duration > .76) {
         finish.exitHeading = planned.exitHeading;
@@ -1329,14 +1861,22 @@ function detourAround(floor: Floor, legs: CatMotionLeg[], elapsed: number, posit
       floorRun(next) && distance(run.stepTo, next.path[0]) < .001;
     if (!runOut && !free(run, next)) return;
     if (next.kind === 'hop') return approach(position, sample.index + 1, 0, run);
-    const exits = otherJumps(run, solidRoom(world, office), flight, standing);
+    const solid = solidRoom(world, office);
+    const exits = otherJumps(run, solid, flight, standing);
+    if (room && run.supportId && !inRoomFloor(end, world) && floorRun(next)) {
+      exits.push(...forwardDrops(solid, room, run.supportId, run.path[0], end,
+        foot => standing(foot) && flight(run.path[0], foot), true));
+    }
     exits.sort((a, b) => distance(a.to, end) - distance(b.to, end));
     for (const { leg: other } of exits) {
       const rest = resume(other.path[1], sample.index + 1, 1);
       if (!rest) continue;
       const arrival = bearing(other.path[0], other.path[1]);
-      // The actor turns towards the first leg of any new route by itself.
-      return [other, pivotFrom(arrival, rest[0]), ...rest.slice(1)];
+      // Match the drawn drop's gather and recovery without mutating
+      // the cached jump. The actor handles its initial turn separately.
+      const drop = { ...other };
+      paceTrailLaunches([drop], scale);
+      return [drop, pivotFrom(arrival, rest[0]), ...rest.slice(1)];
     }
   }
 
@@ -1368,20 +1908,6 @@ function replacement(remaining: CatMotionLeg[]) {
     duration: remaining.reduce((total, leg) => total + leg.duration, 0) };
 }
 
-// The dog trots to stay ahead of a cat running up behind her, and to get
-// through a doorway. See `followed` in household-motion.
-const DOG_TROT = 1.45;
-function dogTrots(scene: Scene, frame: Playback) {
-  'worklet';
-  const dog = frame.actors.maple, trip = scene.trips.maple, to = trip.path[dog.next], cat = frame.cat;
-  if (!to || !cat || trip.activity !== 'sniff' || dog.aside) return false;
-  const dx = to[0] - dog.position[0], dz = to[2] - dog.position[2], left = Math.hypot(dx, dz);
-  const x = dog.position[0] - cat.point[0], z = dog.position[2] - cat.point[2], ahead = x * dx + z * dz;
-  return ahead > -.55 * left && Math.hypot(x, z) < 2.8 && (
-    (ahead > .5 * left && Math.abs(x * dz - z * dx) < .8 * left && cat.vx * dx + cat.vz * dz > 1.45 * left) ||
-    APARTMENT_DOORS.some(door => distance(door, to) < 1.25));
-}
-
 // Reserve the next few steps too. A cat approaching a narrow passage
 // should wait on its own side, not in the middle of the doorway.
 // List the steps walker by walker for residentsAt. Places to stand or
@@ -1394,8 +1920,12 @@ export function residentLanes(scene: Scene, frame: Playback, points: Vec3[]) {
       trip = scene.trips[id];
     // Keep the body and seat reserved while the walker gives way, but
     // don't project a walking velocity through a stationary person's lane.
-    const waiting = actor.doorYield || (id !== 'maple' && frame.seconds === 0 && !actor.speed);
-    const pace = id === 'maple' && dogTrots(scene, frame) ? DOG_TROT : RESIDENT_PACE;
+    const waiting = actor.doorYield || actor.flagYield || (id !== 'maple' && frame.seconds === 0 && !actor.speed);
+    const trot = id === 'maple' && trip.activity === 'sniff' && !actor.aside && frame.cat &&
+      trip.path[actor.next] && dogClearsLane(actor.position, trip.path[actor.next], frame.cat.point, frame.cat);
+    const clearing = actor.aside?.hurry && actor.next < actor.aside.next;
+    const pace = trot ? DOG_TROT : clearing && actor.walk && actor.walk.length > .7 && !actor.walk.close
+      ? DOOR_PACE : RESIDENT_PACE;
     // A faster walker needs steps further ahead for the same forecast.
     let last = actor.position,
       remaining = waiting ? 0 : 2.3 * pace / RESIDENT_PACE;
@@ -1417,8 +1947,10 @@ export function residentLanes(scene: Scene, frame: Playback, points: Vec3[]) {
     // way about a second before they get there. Nobody has set off in the
     // first frame of an errand, so there is no start to time yet.
     const slower = frame.seconds ? Math.max(0, pace - actor.speed) : 0;
-    lanes.push([LANE_END, (actor.turn ? (1 - actor.turn.t) * turnDuration(actor.turn.angle) : 0) +
-      slower * slower / (2 * RESIDENT_ACCELERATION * pace), pace]);
+    const turning = actor.turn ? (1 - actor.turn.t) * turnDuration(actor.turn.angle) : 0;
+    const acceleration = clearing ? DOOR_ACCELERATION : RESIDENT_ACCELERATION;
+    lanes.push([LANE_END, turning / (clearing ? DOOR_TURN_RATE : 1) +
+      slower * slower / (2 * acceleration * pace), pace]);
     if (id !== 'maple') {
       if (trip.errand?.spot || trip.sit || trip.errand?.night) places.push(trip.goal);
       const reach = fridgeStepPoint(trip);

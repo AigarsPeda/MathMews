@@ -1,22 +1,89 @@
 import { APARTMENT_ZOOM, apartmentBoundary, apartmentFrame, clampApartmentFrame, type ApartmentStop, type CareView } from '@/utils/room-camera';
 import { isFree } from '@/utils/native-room-collisions';
-import { OUTLINE, PARTITIONS, PLAN_ROOMS, RETURNS } from '@/constants/apartment-layout';
+import { APARTMENT_WALL_BOUNDS, CUTAWAYS, FURNISHED, KIDS_CABINET, NORTH, OUTLINE, PARTITIONS, PLAN_ROOMS, RETURNS, WEST } from '@/constants/apartment-layout';
 import type { HomeRoomId } from '@/constants/home-rooms';
-import { elevation, projectWorld, topElevation, type NativeTravel, type NativeRoomWorld, type NativeRoomObject, type Vec3 } from '@/utils/native-room-geometry';
+import { elevation, FLOOR_Y, projectWorld, ROOM_SPAN, topElevation, type NativeTravel, type NativeRoomWorld, type NativeRoomObject, type Vec3 } from '@/utils/native-room-geometry';
 
 // All renderers share this immutable origin. Moving the cat must never move
 // the shell, weather, cutaway planes, lights or mounted furniture.
 export const APARTMENT_ORIGIN: HomeRoomId = 'diningRoom';
 const anchor = PLAN_ROOMS.find(room => room.id === APARTMENT_ORIGIN)!;
-// The upper panels retract during playback. The 23 cm wide base and cap
-// remain in the shell. Keep each span separate so doorways stay open.
-export const APARTMENT_LOW_WALLS = [...PARTITIONS, ...RETURNS].flatMap(([x, z, endX, endZ]) => [
+// Keep each 23 cm wide span separate so doorways stay open.
+const wallSpan = ([x, z, endX, endZ]: number[]) => [
   Math.min(x, endX) - anchor.x - .115, Math.min(z, endZ) - anchor.z - .115,
   Math.max(x, endX) - anchor.x + .115, Math.max(z, endZ) - anchor.z + .115, 1.216,
-]);
+];
+// The exterior panels retract, leaving the 33 cm wide cap at 29 cm.
+// Only edges facing the +X,+Z camera can hide a passing cat.
+const trailPanel = CUTAWAYS.find(cut => cut.target === 'trail');
+const recess = PLAN_ROOMS.find(room => room.id === trailPanel?.room);
+const sills = (chasing: boolean) => OUTLINE.flatMap(([x,z],i) => {
+  const [u,v] = OUTLINE[(i+1)%OUTLINE.length];
+  if (v <= z && u >= x) return [];
+  // The adjoining cap folds down with the partitions. The bronze strip
+  // underneath it stays fixed and is slightly taller than the folded cap.
+  const lowered = chasing && u === recess?.left && v === recess.top;
+  return [Math.min(x,u)-anchor.x-.165, Math.min(z,v)-anchor.z-.165,
+    Math.max(x,u)-anchor.x+.165, Math.max(z,v)-anchor.z+.165, lowered ? .087 : .29];
+});
+// Playback lowers the panels, so the stepped returns stand at full height
+// at the inside corners. Match the risers built in scripts/3d/apartment.py.
+const steps = CUTAWAYS.flatMap(({ target, room, side, ...cut }) => {
+  if ('exterior' in cut) return [];
+  const a = PLAN_ROOMS.find(({ id }) => id === room)!, b = PLAN_ROOMS.find(({ id }) => id === target)!;
+  const x = a.x - FURNISHED / 2, z = a.z - FURNISHED / 2;
+  const overhang = Math.max(0, Math.abs(x - b.left - z + b.top) - FURNISHED);
+  let start = 0;
+  return [[.34, 2.797], [.72, 2.257], [1.1, 1.737]].flatMap(([distance, top]) => {
+    const from = start, to = start = distance + overhang;
+    const [left, back, right, front] = side === 'W' ? [-.118, from, .118, to] : [from, -.118, to, .118];
+    return [x+left-anchor.x, z+back-anchor.z, x+right-anchor.x, z+front-anchor.z, top];
+  });
+});
+// The door linings are 14 cm higher and slightly deeper than the walls.
+const posts = PLAN_ROOMS.flatMap(({ door }) => door ? [-.593, .593].flatMap(offset => {
+  const x = door.x - anchor.x + (door.vertical ? 0 : offset), z = door.z - anchor.z + (door.vertical ? offset : 0);
+  const [u, v] = door.vertical ? [.135, .058] : [.058, .135];
+  return [x-u, z-v, x+u, z+v, 1.355];
+}) : []);
+// The fitted cabinet shares the retractable shell mesh. Its footprint
+// still blocks the route even when the camera can see over the top.
+const partitions = PARTITIONS.flatMap(wallSpan).concat(steps, posts,
+  KIDS_CABINET[0]-anchor.x, KIDS_CABINET[1]-anchor.z, KIDS_CABINET[2]-anchor.x, KIDS_CABINET[3]-anchor.z, .832);
+const fixedBase = RETURNS.flatMap(wallSpan);
+export const APARTMENT_LOW_WALLS = partitions.concat(fixedBase, sills(false));
+// At an inside corner the trim of a neighbouring room can cross the
+// sightline. The chase panel folds down with its sill about the floor.
+const facadeBounds = (chasing: boolean) => OUTLINE.flatMap(([x,z],i) => {
+  const [u,v] = OUTLINE[(i+1)%OUTLINE.length];
+  if (!(u > x && z > NORTH || v < z && x > WEST)) return [];
+  const cut = CUTAWAYS.find(cut => cut.exterior && PLAN_ROOMS.some(room =>
+    room.id === cut.room && room.x-FURNISHED/2 === x && room.z-FURNISHED/2 === z));
+  if (cut && cut.target !== 'trail') return [];
+  if (cut && chasing) return [x-anchor.x-.165, v-anchor.z-.165, u-anchor.x+.165, z-anchor.z+.165,
+    FLOOR_Y + (2.823 - FLOOR_Y) * .025];
+  // A fixed left panel can continue along the partition beyond
+  // the exterior corner. Match the span used by useApartmentWalls.
+  const panel = v < z && PLAN_ROOMS.find(room => room.x-FURNISHED/2 === x &&
+    room.z-FURNISHED/2 === v && room.onlyWall !== 2);
+  const end = panel ? Math.max(z, v + panel.wallSpans.left) : z;
+  return [x-anchor.x-.158, v-anchor.z-.158, u-anchor.x+.158, end-anchor.z+.158, 2.823];
+});
+export const APARTMENT_CAMERA_WALLS = APARTMENT_LOW_WALLS.concat(facadeBounds(false));
+// Only the visual shell retracts. Navigation and dust keep the full footprint.
+// Keep the edge readable, but below the sightline to a resting pad
+// 9 cm behind the partition at the ordinary side angle.
+export const TRAIL_WALL_SCALE = .055;
+export const TRAIL_CAMERA_WALLS = partitions.map((v, i) =>
+  i % 5 === 4 ? FLOOR_Y + (v - FLOOR_Y) * TRAIL_WALL_SCALE : v).concat(fixedBase, sills(true), facadeBounds(true));
+// The cutaway also leaves an opaque lip along the exterior outline.
+export const APARTMENT_DUST_WALLS = APARTMENT_WALL_BOUNDS.flatMap(wallSpan);
 // Door centres in the same scene coordinates as the household and the cat.
 export const APARTMENT_DOORS: Vec3[] = PLAN_ROOMS.flatMap(({ door }) => door
   ? [[door.x - anchor.x, 0, door.z - anchor.z] as Vec3] : []);
+
+// Index of the normal in the same order as APARTMENT_DOORS.
+export const DOOR_AXES = PLAN_ROOMS.flatMap(({ door }) => door ? [door.vertical ? 0 : 2] : []);
 
 // Project both the slab and the highest wall trim. The live lens is local to
 // the selected room until ApartmentViewport translates it to the common origin.
@@ -92,13 +159,23 @@ export type ArrivalFrame = { from: Frame; to: Frame };
 
 // Keep the paws readable without breathing in and out on each landing.
 // The drawing lens and the room's normal zoom stay independent.
-export const TRAIL_ZOOM = 1.4;
-
-function chaseFrame(x: number, z: number, width: number, height: number): Frame {
+export const TRAIL_ZOOM = 1.5;
+// On repeated floor turns, keep the paws and the skid readable at phone
+// size. Hold one magnification until the player returns to drawing.
+// In landscape, keep the same vertical room for the tail as on a
+// portrait phone. A loop can reverse before the camera catches up.
+function loopZoom(width: number, height: number) {
   'worklet';
-  const pan = projectWorld([-x, .9, -z], width * TRAIL_ZOOM);
-  const ground = apartmentFrame(width, height).y * TRAIL_ZOOM / APARTMENT_ZOOM;
-  return { x: pan.x, y: pan.y + ground, scale: TRAIL_ZOOM };
+  // Keep 1.2 m for the full pose plus up to .28 m of tracking lag
+  // inside 49% of the shorter viewport dimension on either side.
+  return Math.max(TRAIL_ZOOM, 2.45 * Math.min(1, height / width));
+}
+
+function chaseFrame(x: number, z: number, width: number, height: number, zoom: number): Frame {
+  'worklet';
+  const pan = projectWorld([-x, .9, -z], width * zoom);
+  const ground = apartmentFrame(width, height).y * zoom / APARTMENT_ZOOM;
+  return { x: pan.x, y: pan.y + ground, scale: zoom };
 }
 
 // The running duration bounds the zoom on a short stroke. Only this number
@@ -111,6 +188,12 @@ export type TrailCamera = {
   width: number; height: number;
   x: number; z: number;
   sampleX: number; sampleZ: number;
+  strideX: number; strideZ: number;
+  bend?: number;
+  leadX?: number; leadZ?: number;
+  awayStride?: number;
+  departure?: number;
+  closeLoop?: boolean;
   progress: number;
   finished: boolean;
 };
@@ -141,7 +224,7 @@ function blendFrame(from: Frame, to: Frame, t: number): Frame {
 // Follow the floor under the cat, independently of jump height, doorways and
 // route endpoints. Only the brief push in uses the drawing lens.
 export function trailCameraAt(prior: TrailCamera | undefined, phase: TrailCameraPhase | undefined,
-  lens: Frame, position: Vec3, width: number, height: number, seconds: number, reduceMotion: boolean): TrailCamera | undefined {
+  lens: Frame, position: Vec3, width: number, height: number, seconds: number, reduceMotion: boolean, closeLoop = false): TrailCamera | undefined {
   'worklet';
   if (phase === 'drawing') return;
   const dt = Math.min(1 / 15, Math.max(0, seconds));
@@ -164,28 +247,92 @@ export function trailCameraAt(prior: TrailCamera | undefined, phase: TrailCamera
     const ease = t * t * (3 - 2 * t);
     return { ...prior, frame: blendFrame(from, lens, ease), exit: { from, target: lens, elapsed: time, ease } };
   }
-  if (prior?.exit) prior = undefined;
+  // Fast Refresh can leave a retained flag camera from an older
+  // worklet. Never pass a stale or non-finite centre on to Filament.
+  if (prior && (prior.exit || !Number.isFinite(prior.strideX) || !Number.isFinite(prior.strideZ) ||
+      !Number.isFinite(prior.x) || !Number.isFinite(prior.z))) prior = undefined;
   const finished = phase === 'finished';
+  // A replay or a switch to the overhead lens can change the requested
+  // magnification after the push-in. Begin at the last displayed scale.
+  const goal = closeLoop && !reduceMotion ? loopZoom(width, height) : TRAIL_ZOOM;
+  const zoom = prior?.progress === 1 && !reduceMotion
+    ? Math.max(prior.frame.scale-dt, Math.min(prior.frame.scale+dt, goal)) : goal;
   // The actor can return to idle while the result is still showing. Hold
   // the last rendered view, including the small amount of trailing space.
   // Reduced motion can publish the final position and completion together.
   if (finished && prior && (prior.finished || !reduceMotion)) {
     if (prior.width === width && prior.height === height)
       return prior.finished ? prior : { ...prior, finished };
-    const frame = chaseFrame(prior.x, prior.z, width, height);
+    const frame = chaseFrame(prior.x+(prior.leadX ?? 0), prior.z+(prior.leadZ ?? 0), width, height, prior.frame.scale);
     return { ...prior, width, height, frame, finished };
   }
-  const previous = prior?.finished ? undefined : prior;
+  // Replay starts at the flag. Keep the tracking lens through the
+  // connector to the start, even when the drawing was an overview.
+  const previous = prior;
   const sampleX = position[0], sampleZ = position[2];
-  let x = sampleX, z = sampleZ;
+  let x = sampleX, z = sampleZ, strideX = x, strideZ = z;
+  let awayStride = 0, departure = 0;
+  let bend = 0, leadX = 0, leadZ = 0;
   if (previous && !reduceMotion) {
-    // Integrate an exponential follower over the line between samples. A
-    // constant-speed stride then gives the same lag at every refresh rate.
+    // Keep an independent stride estimate for the obstruction rays.
+    // A speed-limited pan can still be catching up after a reversal.
     const time = dt / .095;
     const decay = Math.exp(-time);
     const lag = time > 0 ? (1 - decay) / time : 1;
-    x += decay * (previous.x - previous.sampleX) - lag * (sampleX - previous.sampleX);
-    z += decay * (previous.z - previous.sampleZ) - lag * (sampleZ - previous.sampleZ);
+    strideX += decay * (previous.strideX - previous.sampleX) - lag * (sampleX - previous.sampleX);
+    strideZ += decay * (previous.strideZ - previous.sampleZ) - lag * (sampleZ - previous.sampleZ);
+
+    // On repeated floor loops compare the new step with the smoothed
+    // stride. This gives the side camera warning before a crossing.
+    if (closeLoop || previous.leadX || previous.leadZ) {
+      const vx = previous.sampleX-previous.strideX, vz = previous.sampleZ-previous.strideZ;
+      const mx = sampleX-previous.sampleX, mz = sampleZ-previous.sampleZ;
+      const angle = Math.atan2(vz*mx-vx*mz, Math.max(.00001,vx*mx+vz*mz));
+      const priorBend = previous.bend ?? 0;
+      bend = priorBend + (angle-priorBend)*(1-Math.exp(-dt/.055));
+      // Leave space in front of the runner without changing the pursuit
+      // used for obstacle checks. Ease the offset away as the cat stops.
+      const weight = 1-Math.exp(-dt/.085);
+      // Let the cat move away from the flag before looking ahead.
+      // Measure the first stride in metres so waiting for a clear lane
+      // cannot consume it. Keep the obstruction rays on the real stride.
+      departure = closeLoop ? Math.max(0, (previous.finished ? .95 : previous.departure ?? 0) - Math.hypot(mx,mz)) : 0;
+      const hold = Math.min(1,departure/.70);
+      const amount = closeLoop ? (1 - 1.8*hold*hold*(3-2*hold)) *
+        Math.min(1.05,.34/Math.max(.001,Math.hypot(sampleX-strideX,sampleZ-strideZ))) : 0;
+      leadX = (previous.leadX ?? 0)*(1-weight) + (sampleX-strideX)*amount*weight;
+      leadZ = (previous.leadZ ?? 0)*(1-weight) + (sampleZ-strideZ)*amount*weight;
+    }
+
+    // On a sustained stride away from the viewer the tail can hide
+    // all four feet. Open the view gently, ignoring brief reversals
+    // and slow foot adjustments. Keep the floor axes fixed.
+    const dxAway = strideX - sampleX, dzAway = strideZ - sampleZ;
+    const distance = Math.hypot(dxAway, dzAway);
+    const away = (dxAway + dzAway) * Math.SQRT1_2 / Math.max(.001, distance);
+    const weightAway = Math.max(0, Math.min(1, (away-.67)/.14, (distance-.14)/.07));
+    const from = previous.awayStride ?? 0;
+    awayStride = from + (weightAway-from) * (1-Math.exp(-dt/.42));
+
+    // Cap world travel at the normal lens’s 42% screen pan. Allow
+    // catch-up on long straights once the cat is a body length ahead.
+    // Subdivide the changing limit for consistent low-FPS reversals.
+    const count = Math.max(1, Math.ceil(dt * 120 - 1e-6)), step = dt / count;
+    const t = step / .045, weight = 1 - Math.exp(-t);
+    const lead = t > 0 ? 1 - weight / t : 0;
+    const dx = (sampleX - previous.sampleX) / count, dz = (sampleZ - previous.sampleZ) / count;
+    x = previous.x;
+    z = previous.z;
+    for (let i=0; i<count; i++) {
+      const gapX = previous.sampleX + i*dx - x, gapZ = previous.sampleZ + i*dz - z;
+      const panX = gapX*weight + dx*lead, panZ = gapZ*weight + dz*lead;
+      const length = Math.hypot(panX-panZ, (panX+panZ)*elevation)*Math.SQRT1_2;
+      const catchUp = Math.max(0, Math.hypot(gapX,gapZ)-.265)*32;
+      const limit = (.419*ROOM_SPAN/TRAIL_ZOOM + catchUp)*step;
+      const fraction = length > limit ? limit/length : 1;
+      x += panX*fraction;
+      z += panZ*fraction;
+    }
   }
   const progress = reduceMotion || finished ? 1
     : Math.min(1, (previous?.progress ?? 0) + dt / Math.max(.15, Math.min(.45, phase * .9)));
@@ -193,10 +340,10 @@ export function trailCameraAt(prior: TrailCamera | undefined, phase: TrailCamera
   // Ease the relative magnification. Starting at the apartment overview,
   // a linear change in scale spends most of the zoom on the first frames.
   // Use the same fraction for the projected pan to keep the cat in view.
-  const ratio = TRAIL_ZOOM / lens.scale;
+  const ratio = zoom / lens.scale;
   const blend = t > 0 && t < 1 && ratio > 1.01 ? (ratio ** t - 1) / (ratio - 1) : t;
-  const frame = blendFrame(lens, chaseFrame(x, z, width, height), blend);
-  return { frame, drawing: lens, width, height, x, z, sampleX, sampleZ, progress, finished };
+  const frame = blendFrame(lens, chaseFrame(x+leadX, z+leadZ, width, height, zoom), blend);
+  return { frame, drawing: lens, width, height, x, z, sampleX, sampleZ, strideX, strideZ, bend, leadX, leadZ, awayStride, departure, progress, finished, closeLoop: closeLoop && !reduceMotion };
 }
 
 // The JS scheduler and the UI camera publish on different threads. Hold the

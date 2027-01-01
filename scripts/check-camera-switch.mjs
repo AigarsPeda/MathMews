@@ -232,6 +232,7 @@ const modes = {
     const { world } = h.scene();
     await h.settle(() => h.stage().onCreateTrail(h.viewRoom, world, world.home));
     assert.ok(h.scene().inkLens, 'The trail editor is open');
+    assert.equal(h.scene().inkLens.topDown, false, 'A new trail opens from the side');
   },
   async follow(h) {
     // Tap marked landings until the planner accepts a route.
@@ -241,7 +242,7 @@ const modes = {
       if (!h.props('trail-action').disabled) break;
     }
     await h.settle(() => h.props('trail-action').onPress());
-    assert.ok(h.scene().travel, 'The cat is following the trail');
+    assert.ok(h.scene().readTrail?.(), 'The cat is following the trail');
   },
 };
 const was = await home('lens'), now = await home();
@@ -308,7 +309,17 @@ const was = await home('lens'), now = await home();
 // Scroll the drawing into another room, turn the lens, and compare the floor
 // point in the middle of the screen. Picking a room still centres it.
 async function pannedTurn(h) {
-  const { apartmentGroundY, configureRoomCamera } = h.load('@/utils/native-room-camera');
+  const { advanceInkPan, apartmentGroundY, configureRoomCamera } = h.load('@/utils/native-room-camera');
+  // The scene stub has no render loop. Submit the new lens and let
+  // Filament's next frame acknowledge it before switching views.
+  const pan = (x, y) => h.settle(() => {
+    h.props('Trace').onPan({ x, y });
+    const { inkPan, onInkPan } = h.scene();
+    const step = inkPan.value.step;
+    const frame = { value: { submitted: 0, reported: 0 } };
+    assert.equal(advanceInkPan(frame, step), 0);
+    onInkPan(advanceInkPan(frame, step), 1/60);
+  });
   const middle = () => {
     // Scene prefers a live pan of the same view over the resting lens.
     const { inkLens, inkPan, world: { width, height } } = h.scene();
@@ -326,7 +337,7 @@ async function pannedTurn(h) {
   await h.toggle();
   const room = h.scene().apartmentFocus;
   for (const [x, y] of [[14, 9], [-14, 9], [14, -9], [-14, -9]]) {
-    for (let i = 0; i < 24; i++) await h.settle(() => { h.props('Trace').onPan({ x, y }); });
+    for (let i = 0; i < 24; i++) await pan(x, y);
     if (h.scene().apartmentFocus !== room) break;
   }
   const start = middle(), moved = gap(home, start), reached = h.scene().apartmentFocus;
@@ -348,10 +359,10 @@ async function pannedTurn(h) {
   assert.ok(gap(home, middle()) < rest + .01, 'Picking a room centres it');
   await h.toggle(); await h.toggle();
   assert.ok(gap(home, middle()) < rest + .01, 'A later turn does not bring back the old pan');
-  await h.settle(() => h.props('Trace').onPan({ x: 27, y: 18 }));
+  await pan(27, 18);
   await h.toggle(); await h.toggle();
   assert.ok(gap(home, middle()) > .1, 'The same room is panned after turning twice');
-  await h.settle(() => h.props('Trace').onPan({ x: 20, y: 10 }));
+  await pan(20, 10);
   await h.settle(() => h.props('home.trail.apartment').onPress());
   await h.settle(() => h.props('home.trail.room').onPress());
   assert.ok(gap(home, middle()) < .01, 'Leaving the overview centres the room without resurrecting an earlier tilt');
@@ -363,11 +374,12 @@ async function closeTurned(h) {
   assert.equal(!!h.stage().topDown, before, 'A stage under the drawing is left alone');
   h.lens.length = 0;
   await h.settle(() => h.props('home.trail.close').onPress());
-  assert.ok(!h.scene().inkLens && !!h.stage().topDown === !before, 'Closing shows the stage at the new angle');
+  assert.ok(!h.scene().inkLens && !!h.stage().topDown === before, 'Closing restores the apartment angle');
   const room = h.lens.filter(step => !step.ink);
-  assert.ok(room.length && room.every(({ frame }) => !!frame.topDown === !before), 'Closing never flashes the old angle');
+  assert.ok(room.length && room.every(({ frame }) => !!frame.topDown === before), 'Closing never flashes the drawing angle');
   const { world } = h.scene();
   await h.settle(() => h.stage().onCreateTrail(h.viewRoom, world, world.home));
+  assert.equal(h.scene().inkLens.topDown, false, 'Reopening resets the drawing angle');
 }
 const rows = {};
 for (const [mode, enter] of Object.entries(modes)) {
@@ -427,7 +439,7 @@ const trails = {};
     await h.settle(() => { onDrawing(true); onTap(width / 2 + goal.x, height / 2 + goal.y); });
     assert.ok(!h.props('trail-action').disabled, 'The selected landing must be reachable');
     await h.settle(() => h.props('trail-action').onPress());
-    const { activityKey, travel, onRoomStepComplete } = h.scene(), end = travel.path.at(-1);
+    const { activityKey, readTrail, onRoomStepComplete } = h.scene(), end = readTrail().path.at(-1);
     await h.settle(() => onRoomStepComplete(activityKey, end, { heading: 0 }));
     assert.equal(h.props('trail-action').accessibilityLabel, 'home.trail.replay', 'The trail is complete');
     return translated(translated(end, apartmentOffset(from)), apartmentOffset(to), -1);

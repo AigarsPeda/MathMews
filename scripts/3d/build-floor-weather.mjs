@@ -204,7 +204,7 @@ async function pattern(kind, count) {
 }
 
 const gltf = {
-  asset: { version: '2.0', generator: 'Math Mews floor light' }, scene: 0, scenes: [{ nodes: [] }],
+  asset: { version: '2.0', generator: 'Zinika floor light' }, scene: 0, scenes: [{ nodes: [] }],
   extensionsUsed: ['KHR_materials_unlit', 'KHR_texture_transform'], nodes: [], meshes: [], materials: [],
   textures: [], images: [], accessors: [], bufferViews: [], buffers: [],
 };

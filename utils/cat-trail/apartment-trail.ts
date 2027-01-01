@@ -17,6 +17,21 @@ export type TrailDrawing = { points: Ink[]; result: TrailResult; detour?: boolea
 export type TrailWorlds = Partial<Record<HomeRoomId, NativeRoomWorld>>;
 const slot = (room: HomeRoomId) => PLAN_ROOMS.find(place => place.id === room)!;
 
+// Face the first playable stride while the player is still looking at
+// the preview. Keep the actual landing heading on elevated supports.
+export function trailStartHeading(drawing?: TrailDrawing) {
+  const result = drawing?.result;
+  if (!result || result.blocked !== undefined) return;
+  const leg = result.beats[0]?.native.legs?.[0];
+  if (!leg || leg.kind !== 'walk' || leg.supportId || leg.animation || leg.turnDuration) return;
+  const start = leg.path[0];
+  if (!start || Math.abs(start[1]-FLOOR_Y) >= .04) return;
+  for (const p of leg.path) {
+    const x = p[0]-start[0], z = p[2]-start[2];
+    if (Math.hypot(x,z) > .01) return Math.atan2(x,z);
+  }
+}
+
 // Measure against the actual stroke. A detour can stay inside the
 // bounding box of an L-shaped line while missing both arms by a room.
 function wideDetour(stroke: Ink[], route: Ink[], show: (p: Ink) => Ink, radius: number, previous?: Ink[]) {
@@ -151,8 +166,87 @@ export function apartmentTrail(world: NativeRoomWorld, start: Vec3, room: HomeRo
   const inRoom = (p: Ink) => {
     return inRoomFloor(unprojectFloor(p, FLOOR_Y, world.width), world);
   };
+  function solve(points: Ink[], pinnedStart = false) {
+    const outside = start[1] <= FLOOR_Y + .01 && !isFree(start, world);
+    const across = outside || points.some(p => !inRoom(p) && !closestMarker(p, perches, 8));
+    // Keep the specialised furniture planner for local jumps and crawls.
+    // The placement square must never truncate a route over open floor.
+    // A saved start carries the support ID to follow furniture edits.
+    // It isn't an additional requested landing on the way down.
+    const pinned = pinnedStart || points.some((p,i) => i > 0 && 'id' in p);
+    // Plain floor strokes don't need to build the full room traversal graph.
+    // Retain the local solver for tunnels and a fresh descent from furniture.
+    const local = !connected || !across && !pinned && (hasPassage || start[1] > FLOOR_Y + .01)
+      ? drawTrail(world, points, true, map, start) : undefined;
+    let result: TrailResult;
+    const travel = local?.beats[0]?.native;
+    // A room boundary can force a long slow shuffle along furniture.
+    // Compare floor-only runs against the continuous apartment, with
+    // the same stroke. Leave crawls, jumps and short starts alone.
+    const slowFloor = travel && travel.distance > 1.5 && travel.duration > travel.distance &&
+      travel.legs?.every(leg => leg.kind === 'walk' && !leg.animation && !leg.supportId);
+    if (!local || (connected && (local.blocked !== undefined || local.trimmed || slowFloor))) {
+      const detour = apartment().plan(points);
+      // Reaching the finish takes priority over an incidental jump on a
+      // partial route. Explicit furniture stops are pinned by both planners.
+      const better = !detour.trimmed && detour.blocked === undefined &&
+        (local?.trimmed || local?.blocked !== undefined || (travel && !detour.jumps &&
+          detour.beats[0].native.duration < .85 * travel.duration));
+      result = !local || better ? detour : local;
+    } else result = local;
+    // A local descent can snap the last floor touch away from the
+    // previously resolved flag. Check the apartment path in that case.
+    if (local && result === local && connected && 'id' in points[0] && travel) {
+      const last = points.at(-1)!;
+      const goal = unprojectFloor(last, last.surfaceY ?? FLOOR_Y, world.width);
+      const end = travel.path.at(-1)!;
+      if (Math.hypot(goal[0]-end[0],goal[1]-end[1],goal[2]-end[2]) > .02) {
+        const other = apartment().plan(points);
+        if (!other.trimmed && other.blocked === undefined) return other;
+      }
+    }
+    return result;
+  }
+
+  // One run back to the same flag can reuse the checked approach.
+  // The course owns one layout. A moved lamp or a new drawing needs a
+  // new plan. Live residents are always handled by the playback actor.
+  let previousReplay: { drawing: TrailDrawing; from: Vec3; playback: TrailDrawing } | undefined;
+  function replay(drawing: TrailDrawing, from: Vec3): TrailDrawing | undefined {
+    // A continuation can temporarily be blocked before the next undo.
+    const original = drawing.result.beats[0]?.native;
+    if (!original || drawing.result.blocked !== undefined) return;
+    if (Math.hypot(from[0]-start[0],from[1]-start[1],from[2]-start[2]) < 1e-6) return drawing;
+    const cached = previousReplay;
+    if (cached?.drawing === drawing && from[0] === cached.from[0] &&
+        from[1] === cached.from[1] && from[2] === cached.from[2]) return cached.playback;
+    // Timing changes at the join, but the furnished graph and the
+    // checked connections along the original stroke can be reused.
+    const finish = original.path.at(-1)!;
+    const supported = start[1] > FLOOR_Y + .01 ? original.legs : undefined;
+    let points = drawing.points;
+    if (!supported && !original.apartment) {
+      // A room planner can snap a raw lift under a cabinet to the nearest
+      // safe pad. Use that resolved flag when entering from another room.
+      points = points.slice();
+      points[points.length - 1] = { ...points.at(-1), ...projectWorld(finish, world.width), surfaceY: finish[1] };
+    }
+    const result = apartment().plan(points, from, supported);
+    const end = result.beats[0]?.native.path.at(-1);
+    if (!end || result.trimmed || result.blocked !== undefined ||
+        Math.hypot(end[0] - finish[0], end[1] - finish[1], end[2] - finish[2]) > .02) return;
+    // A rounded join may pass the authored start without landing on it.
+    // Only announce a run-up where the checked path actually passes it.
+    const distance = (p: Vec3) => Math.hypot(p[0]-start[0],p[1]-start[1],p[2]-start[2]);
+    const travel = result.beats[0].native;
+    if (distance(from) > .6 && travel.path.some(p => distance(p) < .20)) travel.trailStart = start;
+    const playback = { ...drawing, result };
+    previousReplay = { drawing, from: [from[0], from[1], from[2]], playback };
+    return playback;
+  }
+
   function plan(previous: TrailDrawing | undefined, stroke: Ink[], size: number, lens?: ReturnType<typeof trailLens>,
-    overview = false, initial = lens, omit?: string | false): TrailDrawing {
+    overview = false, initial = lens, continuing = false, omit?: string | false): TrailDrawing {
     const scale = lens?.scale ?? size / world.width;
     const show = lens?.show ?? ((p: Ink) => p);
     const focus = lens?.focus ?? room;
@@ -176,7 +270,9 @@ export function apartmentTrail(world: NativeRoomWorld, start: Vec3, room: HomeRo
     const flagDistance = Math.min(shownEnd ? distance(shownEnd) : Infinity, center ? distance(center) : Infinity);
     // On small screens the flag icon can sit over the cat. Prefer the
     // closer target so both the finish and the cat remain draggable.
-    const fromCat = catDistance <= (overview ? 10 : 22) && catDistance <= flagDistance;
+    // At a closed loop the only visible handle is the flag. Round-off
+    // when projecting a raised pad must not turn a drag into a new route.
+    const fromCat = catDistance <= (overview ? 10 : 22) && catDistance + .5 < flagDistance;
     const fromFlag = !fromCat && flagDistance < 22;
     // A close-up in another room may not contain the flag at all. Connect
     // to the first touch there, retaining it as part of the new stroke.
@@ -184,7 +280,7 @@ export function apartmentTrail(world: NativeRoomWorld, start: Vec3, room: HomeRo
     // A small scroll inside one room must not turn every later swipe
     // into an extension. Judge where the new contact actually began.
     const remote = !overview && (offscreen || (initial?.centerRoom ?? focus) !== room || lastRoom !== room);
-    const extend = end && (tap || fromFlag || (!fromCat && remote));
+    const extend = end && (continuing || tap || fromFlag || (!fromCat && remote));
     // The projected flag has only x/y. Preserve the selected surface and
     // stroke boundary when the next swipe starts at a previous landing.
     const lastPoint = previous?.points.at(-1);
@@ -372,31 +468,7 @@ export function apartmentTrail(world: NativeRoomWorld, start: Vec3, room: HomeRo
     else if (overview && lens && !segment.some(p => 'id' in p)) segment = overviewStroke(segment, show, scale, apartment().freeInk);
     if (extend) segment[1] = { ...segment[1], strokeStart: true };
     const points = compactStroke([...prefix, ...segment], scale);
-    const outside = start[1] <= FLOOR_Y + .01 && !isFree(start, world);
-    const across = outside || points.some(p => !inRoom(p) && !closestMarker(p, perches, 8));
-    // Keep the specialised furniture planner for local jumps and crawls.
-    // The placement square must never truncate a route over open floor.
-    const pinned = points.some(p => 'id' in p) || extend && closestMarker(anchor, perches, .01);
-    // Plain floor strokes don't need to build the full room traversal graph.
-    // Retain the local solver for tunnels and a fresh descent from furniture.
-    const local = !connected || !across && !pinned && (hasPassage || start[1] > FLOOR_Y + .01)
-      ? drawTrail(world, points, true, map, start) : undefined;
-    let result: TrailResult;
-    const travel = local?.beats[0]?.native;
-    // A room boundary can force a long slow shuffle along furniture.
-    // Compare floor-only runs against the continuous apartment, with
-    // the same stroke. Leave crawls, jumps and short starts alone.
-    const slowFloor = travel && travel.distance > 1.5 && travel.duration > travel.distance &&
-      travel.legs?.every(leg => leg.kind === 'walk' && !leg.animation && !leg.supportId);
-    if (!local || (connected && (local.blocked !== undefined || local.trimmed || slowFloor))) {
-      const detour = apartment().plan(points);
-      // Reaching the finish takes priority over an incidental jump on a
-      // partial route. Explicit furniture stops are pinned by both planners.
-      const better = !detour.trimmed && detour.blocked === undefined &&
-        (local?.trimmed || local?.blocked !== undefined || (travel && !detour.jumps &&
-          detour.beats[0].native.duration < .85 * travel.duration));
-      result = !local || better ? detour : local;
-    } else result = local;
+    const result = solve(points, !!extend && !!closestMarker(anchor, perches, .01));
     // A changed layout may leave no safe launch or exit. A guessed
     // landing must never truncate a previously playable floor stroke.
     if (inferred.size && (result.trimmed || result.blocked !== undefined)) {
@@ -417,11 +489,11 @@ export function apartmentTrail(world: NativeRoomWorld, start: Vec3, room: HomeRo
           const failed = blocked && candidates.find(p => p === blocked[1] || p === blocked[0]);
           if (failed) candidates.unshift(...candidates.splice(candidates.indexOf(failed), 1));
           for (const pad of candidates.slice(0, 2)) {
-            const retry = plan(previous, stroke, size, lens, overview, initial, pad.id);
+            const retry = plan(previous, stroke, size, lens, overview, initial, continuing, pad.id);
             if (!retry.result.trimmed && retry.result.blocked === undefined) return retry;
           }
         }
-        return plan(previous, stroke, size, lens, overview, initial, false);
+        return plan(previous, stroke, size, lens, overview, initial, continuing, false);
       }
     }
     if (result.trimmed) points.length -= result.trimmed.length - 1;
@@ -444,5 +516,7 @@ export function apartmentTrail(world: NativeRoomWorld, start: Vec3, room: HomeRo
   }
   // Keep the furnished world inside the planner. React only needs the source
   // dimensions to reproject a stroke when the camera or the room changes.
-  return { width: world.width, height: world.height, start, perches, markers, plan };
+  const matches = (current: TrailWorlds) => PLAN_ROOMS.every(({ id }) => current[id] === worlds[id]);
+  return { width: world.width, height: world.height, start, perches, markers, plan, solve, replay, matches,
+    supportAt: (p: Vec3) => apartment().supportAt(p) };
 }

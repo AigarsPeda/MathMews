@@ -12,7 +12,8 @@
     { "target": "bedroom", "room": "diningRoom", "side": "N" },
     { "target": "kidsRoom", "room": "diningRoom", "side": "W" },
     { "target": "office", "room": "kitchen", "side": "W" },
-    { "target": "bathroom", "room": "livingRoom", "side": "N", "exterior": true }
+    { "target": "bathroom", "room": "livingRoom", "side": "N", "exterior": true },
+    { "target": "trail", "room": "bathroom", "side": "N", "exterior": true }
   ],
   "panelCutaways": [
     { "target": "bedroom", "room": "bathroom", "side": "W" },

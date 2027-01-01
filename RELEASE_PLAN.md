@@ -1,4 +1,4 @@
-# Math Mews release checklist
+# Zinika release checklist
 
 ## Apple first
 
@@ -8,6 +8,7 @@ See the [launch settings](release/ios/README.md), [listing](release/ios/App-Stor
 - [x] Built and verified the local Apple Distribution archive for iOS 1.0.0 (2). Checked the TEST icon, Apple sign-in entitlement, sandbox wallet selection, coin pack IDs, native launch resources, matching crash symbols and exclusion of private keys. No upload.
 - [ ] Confirm release countries and set public values for remote EAS builds.
 - [x] Registered `com.mathmews.app`, enabled Sign in with Apple and created the App Store Connect app.
+- [x] Renamed the App Store Connect draft, its three coin pack references and descriptions, the RevenueCat project and Apple integration, and the Supabase project to Zinika. The bundle, product and service IDs are unchanged.
 - [ ] Complete Apple banking and tax forms. Verify Paid Apps Agreement is Active before App Store sandbox checkout. Complete applicable trader verification before EU distribution.
 - [x] Enabled Apple in Supabase Authentication for `com.mathmews.app` and enabled manual identity linking.
 - [x] Configured `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_CLIENT_ID` and `APPLE_PRIVATE_KEY` in Supabase Edge Function Secrets for account deletion.

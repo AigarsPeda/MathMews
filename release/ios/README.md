@@ -1,4 +1,4 @@
-# Math Mews 1.0.0 izlaidums Latvijā
+# Zinika 1.0.0 izlaidums Latvijā
 
 Šī mape ir lokāla sagatave. Veikala ieraksts, vietne un maksājumu iestatījumi jāpublicē atsevišķi pēc apstiprināšanas.
 
@@ -22,7 +22,7 @@
 
 [Apple lokalizāciju tabulā](https://developer.apple.com/help/app-store-connect/reference/app-information/app-store-localizations/) Latvijai norādīta angļu valoda (Lielbritānija). App Store Connect nav atsevišķa latviešu apraksta lauka. Saglabā esošo en-US pamatvalodu un pievieno en-GB. Krievu tekstu izmanto ru lokalizācijai. Tā pieejamība Latvijas veikala skatā nav garantēta.
 
-Virsraksts saglabā zīmolu un pasaka, ka tā ir spēle ar kaķi. Apakšvirsraksts izceļ reizrēķinu un rēķināšanu galvā. Latvijas variantā iekļauti latviski meklējumi, piemēram, “matemātika”, “reizrēķins” un “atņemšana”. Pirmais teikums nosauc visas trīs spēles valodas. Latviskā sākumlapa ir en-GB mārketinga saite. Pārbaudi, vai Apple pieļauj izvēlēto nosaukumu un atslēgvārdus attiecīgajā lokalizācijā.
+Nosaukums visās valodās ir “Zinika”. Apakšvirsraksts izceļ reizrēķinu un rēķināšanu galvā. Latvijas variantā iekļauti latviski meklējumi, piemēram, “matemātika”, “reizrēķins” un “atņemšana”. Pirmais teikums nosauc visas trīs spēles valodas. Latviskā sākumlapa ir en-GB mārketinga saite. Pārbaudi, vai Apple pieļauj izvēlēto nosaukumu un atslēgvārdus attiecīgajā lokalizācijā.
 
 Vārdi izvēlēti pēc spēles satura un [Apple meklēšanas ieteikumiem](https://developer.apple.com/app-store/search/). Pēc izlaišanas pārbaudi Latvijas App Store Search skatījumu un lejupielāžu attiecību. Pagaidām nav datu par šo frāžu pieprasījumu vai rezultātu pozīcijām.
 

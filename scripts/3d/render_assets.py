@@ -1,4 +1,4 @@
-"""Original Math Mews 3D assets. Run with Blender --background --python this_file -- --only preview."""
+"""Original Zinika 3D assets. Run with Blender --background --python this_file -- --only preview."""
 import bpy, bmesh, math, json, os, sys
 from mathutils import Vector
 from pathlib import Path

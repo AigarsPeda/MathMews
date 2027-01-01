@@ -2103,13 +2103,19 @@ export function catFloorFree(floor: Floor, p: Vec3) {
 // Plan in apartment space on the JS thread. Keep the requested endpoint
 // exact, including the final approach to a toy or bowl.
 export function catFloorRoute(floor: Floor, from: Vec3, goal: Vec3, occupants: Vec3[]) {
+  return catFloorRouter(floor, from, occupants)(goal);
+}
+
+export function catFloorRouter(floor: Floor, from: Vec3, occupants: Vec3[]) {
   const grid = unoccupied(floor.dog, from, occupants, 0.81);
   grid[index(from[0], from[2])] = 0;
-  if (grid[index(goal[0], goal[2])]) return;
-  const path = route(grid, from, goal);
-  if (path.length < 2 || range(path.at(-1)!, goal) > 0.08) return;
-  path[path.length - 1] = goal;
-  return path;
+  return (goal: Vec3) => {
+    if (grid[index(goal[0], goal[2])]) return;
+    const path = route(grid, from, goal);
+    if (path.length < 2 || range(path.at(-1)!, goal) > 0.08) return;
+    path[path.length - 1] = goal;
+    return path;
+  };
 }
 
 export function fridgeStepPoint(trip: Trip) {
@@ -2132,7 +2138,8 @@ export function detour(floor: Floor, id: Resident, trip: Trip, position: Vec3, n
 // Back out of a single-file opening, then move sideways so the cat can
 // keep going straight past the jamb. The nearest point straight back
 // would only move the blockage down the same corridor.
-export function stepAsideAtDoor(floor: Floor, id: Resident, position: Vec3, door: Vec3, neighbors: Vec3[], gap = id === 'maple' ? .85 : .65): Vec3[] | undefined {
+export function stepAsideAtDoor(floor: Floor, id: Resident, position: Vec3, door: Vec3, neighbors: Vec3[], gap = id === 'maple' ? .85 : .65,
+  clearOfTrail?: (p: Vec3) => boolean): Vec3[] | undefined {
   // The dog may yield while the cat is still running. Leave space for
   // its next stride. unoccupied still permits steps away from the cat.
   const grid = unoccupied(id === 'maple' ? floor.dog : floor.adult, position, neighbors, gap);
@@ -2147,7 +2154,7 @@ export function stepAsideAtDoor(floor: Floor, id: Resident, position: Vec3, door
   const parent = flood(grid, start, (i) => {
     const p = gridPoint(i);
     if (range(p, position) > 2.5 || Math.abs(p[side] - door[side]) < 1.15 ||
-        range(p, neighbors[0]) < 1.5 || range(p, door) < 1.35) return false;
+        range(p, neighbors[0]) < 1.5 || range(p, door) < 1.35 || (clearOfTrail && !clearOfTrail(p))) return false;
     // Prefer a recess on this side. Crossing through the doorway to
     // yield can put the dog in front of the cat again on the far side.
     if (id === 'maple' && (position[normal]-door[normal])*(p[normal]-door[normal]) < 0) {
@@ -2167,28 +2174,78 @@ export function stepAsideAtDoor(floor: Floor, id: Resident, position: Vec3, door
   if (stop !== -1) return smoothRoute(grid, position, stop, parent);
   // In a narrow recess there may be room to step away only with the
   // normal clearance. Keep the same checks on the final waiting spot.
-  if (gap > .65) return stepAsideAtDoor(floor, id, position, door, neighbors, .65);
+  if (gap > .65) return stepAsideAtDoor(floor, id, position, door, neighbors, .65, clearOfTrail);
 }
 
 // Leave the spot to a cat waiting right behind, well to the side of its
 // line of travel. It may be heading for this very place or straight on.
-export function stepClearOfCat(floor: Floor, position: Vec3, neighbors: Vec3[], id: Resident) {
+export function stepClearOfCat(floor: Floor, position: Vec3, neighbors: Vec3[], id: Resident,
+  direction?: Vec3, heading = 0, clearOfTrail?: (p: Vec3) => boolean, redirectSniff = false) {
   const cat = neighbors[0], room = roomAt(position)?.id, gap = range(position, cat);
   if (gap < .01) return;
   const x = (position[0] - cat[0]) / gap, z = (position[2] - cat[2]) / gap;
   const grid = unoccupied(id === 'maple' ? floor.dog : floor.adult, position, neighbors, .65);
   const start = index(position[0], position[2]);
   grid[start] = 0;
-  let stop = -1;
+  // Leave the sprint line on the side the person already occupies.
+  // On the centreline prefer the shorter turn. If that side is
+  // blocked, the nearest legal exit is still available.
+  const length = direction && Math.hypot(direction[0],direction[2]);
+  const offset = direction && length ? gap*(x*direction[2]-z*direction[0])/length : 0;
+  let side = Math.abs(offset) > .12 ? Math.sign(offset)
+    : direction ? Math.sign(Math.sin(heading)*z-Math.cos(heading)*x) : 0;
+  // Two residents at a bend can close the gap if both step to the
+  // same side. When the cat is still turning, leave the occupied
+  // side to the nearer neighbour instead of crossing their path.
+  if (direction && Math.abs(offset) < .55) {
+    let nearest = 1.5;
+    for (let i=1; i<Math.min(neighbors.length, residents.length); i++) {
+      const other = neighbors[i];
+      // Measure along the approach. A dog one step ahead and off to
+      // the side still blocks a sidestep around the return bend.
+      if ((other[0]-position[0])*x + (other[2]-position[2])*z > .5) continue;
+      const d = range(position, other);
+      const across = (position[0]-other[0])*z - (position[2]-other[2])*x;
+      if (d < nearest && Math.abs(across) > .35) {
+        nearest = d;
+        side = Math.sign(across);
+      }
+    }
+  }
+  let stop = -1, fallback = -1;
   const parent = flood(grid, start, (i) => {
     const p = gridPoint(i);
-    const side = Math.abs((p[0] - cat[0]) * z - (p[2] - cat[2]) * x);
-    if (side < .95 || range(p, position) > 2.5 || range(p, cat) < 1.2 || roomAt(p)?.id !== room ||
+    const across = (p[0] - cat[0]) * z - (p[2] - cat[2]) * x;
+    // A fresh sniff can turn a dog back across the line mid-departure.
+    // Finish clearing the drawn lane. Re-aiming at the dog's new position
+    // can send it too far, straight into the return arc.
+    const clearance = redirectSniff && direction && length
+      ? ((p[0]-cat[0])*direction[2]-(p[2]-cat[2])*direction[0])/length : across;
+    if ((!clearOfTrail && Math.abs(clearance) < .95) || range(p, position) > 2.5 || range(p, cat) < 1.2 || roomAt(p)?.id !== room ||
         APARTMENT_DOORS.some((door) => range(p, door) < 1.35)) return false;
+    if (clearOfTrail && !clearOfTrail(p)) return false;
+    // When the dog has to cross the launch line, a full step away
+    // from the cat can still leave it on the return sprint. Measure
+    // the clearance from the drawn heading as well as the current cat.
+    if (id === 'maple' && direction && length && side*across < 0 &&
+        Math.abs((p[0]-cat[0])*direction[2]-(p[2]-cat[2])*direction[0]) < .9*length) return false;
+    if (side*across < 0) {
+      if (fallback < 0) fallback = i;
+      return false;
+    }
     stop = i;
     return true;
   });
-  if (stop !== -1) return smoothRoute(grid, position, stop, parent);
+  if (stop < 0) stop = fallback;
+  if (stop < 0) return;
+  const path = smoothRoute(grid, position, stop, parent);
+  // A dog winding around furniture can come back towards the runner.
+  // Prefer one clear step across the line before the cat launches.
+  if (id === 'maple' && direction && path.length > 2 && fallback >= 0 && fallback !== stop) {
+    const other = smoothRoute(grid, position, fallback, parent);
+    if (other.length === 2) return other;
+  }
+  return path;
 }
 
 // When a doorway cannot accommodate two walkers abreast, step clear

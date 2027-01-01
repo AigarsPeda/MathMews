@@ -1,4 +1,4 @@
-# Math Mews puzzle progression and hint design research
+# Zinika puzzle progression and hint design research
 
 Implementation note, 19 October 2026: the later [three-life system](puzzle-curriculum.md#three-shared-lives) replaces the unlimited-retry behavior described in this historical review.
 
@@ -96,11 +96,11 @@ The existing game-systems check passed during this review, including all 246 loc
 
 ## What the evidence supports
 
-The following findings inform the design. Chapter lengths, unlock rules and adaptation thresholds later in this proposal are product hypotheses to test with Math Mews players.
+The following findings inform the design. Chapter lengths, unlock rules and adaptation thresholds later in this proposal are product hypotheses to test with Zinika players.
 
 ### Make the mathematical action part of the play
 
-Habgood and Ainsworth compared versions of a mathematics game for children aged 7 to 11. One study involved 58 children under fixed play time; a second involved 16 children choosing freely. Integrating the mathematics into the game action produced stronger learning in the first study and much longer voluntary play in the second. The small free-choice study does not predict a retention multiplier for Math Mews. [Habgood and Ainsworth, 2011](https://shura.shu.ac.uk/3556/)
+Habgood and Ainsworth compared versions of a mathematics game for children aged 7 to 11. One study involved 58 children under fixed play time; a second involved 16 children choosing freely. Integrating the mathematics into the game action produced stronger learning in the first study and much longer voluntary play in the second. The small free-choice study does not predict a retention multiplier for Zinika. [Habgood and Ainsworth, 2011](https://shura.shu.ac.uk/3556/)
 
 Application: let children arrange equal rows to fill a toy shelf, divide deliveries among cats, or repair a route with number jumps. Their mathematical choice should visibly change the mission. Keep the shop and room rewards, while giving individual puzzles a satisfying outcome of their own.
 
@@ -154,7 +154,7 @@ Application: offer the smallest useful hint first, then let children request a d
 
 The EEF's September 2026 Mathematical Reasoning evaluation involved 238 schools and 6,443 pupils. It found a modest positive overall mathematics effect, reported as an effect size of 0.09, with high evidence security. The programme combined structured lessons, teacher training, teaching-assistant support and computer games over 12 to 15 weeks. Its result cannot isolate the contribution of the games or predict the effect of a standalone app. [EEF Mathematical Reasoning evaluation, 2026](https://educationendowmentfoundation.org.uk/projects-and-evaluation/projects/mathematical-reasoning-2023-24-trial)
 
-Application: treat a coherent curriculum and dependable support as part of the product. Test what children can solve after play before making learning claims about Math Mews. More content and more time in the game are insufficient evidence on their own.
+Application: treat a coherent curriculum and dependable support as part of the product. Test what children can solve after play before making learning claims about Zinika. More content and more time in the game are insufficient evidence on their own.
 
 ## Proposed progression
 

@@ -90,6 +90,44 @@ for(const [name,pts,limit,rate] of [['S',arc,1.7,2.6],['loop',loop,1.5,1.6],
   }
 }
 
+// Opposite bends on open floor used to aim past each other. The kink on
+// the straight between them stopped the sprint, even with room to spare.
+const {floorRuns}=load('@/utils/cat-trail/floor-bends');
+const {paceCatLegs}=load('@/utils/native-room-navigation');
+// Exact retraces have no preferred lead. The apex must remain on the
+// stroke, with no side excursion when the shoulder lane is blocked.
+for (const sign of [-1,1]) {
+  const at=point(40,40), tip=point(40+sign*2,40), outAndBack=[at,tip,at];
+  const runs=floorRuns(outAndBack,.28548,()=>true,false);
+  assert.equal(runs.length,1);
+  assert.ok(runs[0].some(p=>Math.hypot(p[0]-tip[0],p[2]-tip[2])<.01));
+  assert.ok(runs[0].every(p=>Math.abs(p[2]-40)<.19));
+  const narrow=floorRuns(outAndBack,.28548,(a,b)=>Math.max(Math.abs(a[2]-40),Math.abs(b[2]-40))<.08,false);
+  assert.equal(narrow.length,2);
+  assert.ok(narrow.flat().every(p=>p[2]===40));
+  assert.equal(floorRuns(outAndBack,.28548,()=>true,true).length,2);
+}
+for(const [degrees,length,seconds,slowest] of [[90,1.8,4.4,1.25],[110,1.8,4.8,1.05],[130,1.8,5,.85],[130,1.2,4.3,.55]]) {
+  // Far from any door, so only the shape of the line limits the cat.
+  const zigzag=[point(40,40)];
+  for(let i=0,heading=0;i<4;heading+=(i++%2?-1:1)*degrees*Math.PI/180) {
+    const [x,,z]=zigzag.at(-1);
+    zigzag.push(point(x+length*Math.sin(heading),z+length*Math.cos(heading)));
+  }
+  const runs=floorRuns(zigzag,.28548,()=>true,false);
+  const legs=paceCatLegs(runs.map(path=>({kind:'walk',path})),.28548,'toyPlay',false,()=>true,'run','gallop');
+  const flat=([x,,z])=>({x,y:z}), drawn=zigzag.map(flat), route=runs.flat().map(flat);
+  const error=Math.max(...drawn.map(p=>distance(p,route)),...route.map(p=>distance(p,drawn)));
+  const {duration}=legs[0];
+  let minimum=Infinity;
+  for(let i=Math.ceil(.6*120);i<(duration-.6)*120;i++) {
+    const a=catMotionSample(legs,(i-1)/120).position, b=catMotionSample(legs,i/120).position;
+    minimum=Math.min(minimum,120*Math.hypot(b[0]-a[0],b[2]-a[2]));
+  }
+  console.log('Clear zigzag',degrees+'° × '+length+' m',duration.toFixed(2)+' s. Slowest',minimum.toFixed(2),'m/s. Line error',error.toFixed(3),'m');
+  assert.ok(legs.length===1 && error<.19 && duration<seconds && minimum>slowest,'Stalled between two open bends');
+}
+
 // Collinear reversals used to disappear entirely during simplification.
 const ink=[0,45,15,65].map(x=>({x:x-32,y:38}));
 const {unprojectFloor}=load('@/utils/native-room-geometry');
